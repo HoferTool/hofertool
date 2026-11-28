@@ -63,6 +63,14 @@ with sync_playwright() as p:
     pg.fill("#kalk-suche", "20220001"); pg.wait_for_selector("[data-kalk='r1']"); pg.click("[data-kalk='r1']"); pg.wait_for_selector("#kalk-band")
     nachher = pg.locator("#kalk-band .kalk-band__staffel b").all_inner_texts()
     pruefe(vorher == nachher and "Nicht gespeichert" not in pg.inner_text("#kalk-stand"), "Preis gleich: %s / %s" % (vorher, nachher))
+    # Neue Kalkulation: Einrichten mit Standard-Rüstzeit 5 h (1.955.1)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    if pg.locator("button:has-text('Nicht speichern')").count(): pg.click("button:has-text('Nicht speichern')")
+    pg.wait_for_selector(".kalk-huelle", state="detached")
+    pg.click("#kalk-neu"); pg.wait_for_selector("#kalk-kunde"); pg.wait_for_timeout(500)
+    neu = [x for x in pg.evaluate("TEST.daten.kalkulationen") if x["id"] not in ("r1", "r2")]
+    e = [a for a in (neu[0]["daten"]["ags"] if neu else []) if a["bez"] == "Maschine einrichten"]
+    pruefe(len(e) == 1 and e[0]["erst"] == "5" and e[0]["folge"] == "5" and e[0]["masch"] == sid and e[0]["fgk"] == "56", "neue Kalkulation: Einrichten 5 h: %s" % e)
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
     br.close()
 print("Fehler: " + (", ".join(fehler) if fehler else "keine"))

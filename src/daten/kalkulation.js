@@ -583,7 +583,8 @@ export function startArbeitsplan(maschinen) {
   const ag = (bez, masch, ruest, fgk = "") => ({ bez, art: "intern", masch, te: "0", erst: ruest, folge: ruest, fgk });
   return [
     ag("Material bereitstellen", "", "0"),
-    ag("Maschine einrichten", id(RUEST_STELLE), "0", FGK_DREHEN),
+    // Standard-Rüstzeit 5 h für Erst- und Folgerüsten (Wunsch Patrick 28. November 2026)
+    ag("Maschine einrichten", id(RUEST_STELLE), "5", FGK_DREHEN),
     ag("Erstteilprüfung", id("Kontrolle"), "0.5"),
     ag("Drehen komplett", "", "0", FGK_DREHEN),
     ag("Waschen fettfrei", id("Reinigungsanlage"), "0"),
