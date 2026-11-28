@@ -325,6 +325,7 @@ function Umsatz({ d }) {
       {gw.laedt && <span className="klein">Gewatec lädt …</span>}
       {gw.fehlt && <span className="klein">Gewatec-Verlauf auf dem Server noch nicht eingerichtet, frühere Jahre fehlen.</span>}
     </div>
+    {vorjahre.length > 0 && <UmsatzGrafik jahr={jahr} fakt={fakt} vorjahre={vorjahre} monate={monate} bud={bud} />}
     <div className="gf-tab-huelle">
       <table className="gf-tab umsatz__tab">
         <thead><tr><th>Umsätze</th>{monate.map((i) => <th key={i} className="rechts">{MONATE[i]}{i === 11 ? <><br /><small>(auf Abruf)</small></> : null}</th>)}<th className="rechts">Total</th></tr></thead>
@@ -374,4 +375,88 @@ function umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre) {
   if (!w) { alt.meldung("Das Fenster wurde vom Browser blockiert.", "warn"); return; }
   w.document.write(briefBlatt(roh));
   w.document.close();
+}
+
+// ---------- Grafik zum Vorjahresvergleich (seit 1.962.0, Wunsch Patrick 28. November 2026: „sobald ich
+// mit vorjahren vergleiche, will ich eine coole graphische ansicht“) ----------
+// Oben Kacheln: Umsatz im gewählten Zeitraum gegen jedes Vorjahr (gleiche Monate) mit Prozent.
+// Links Balken je Monat (gewähltes Jahr kräftig blau, Vorjahre heller), Budget als gestrichelte Linie;
+// rechts der aufgelaufene Umsatz als Linien, damit man sieht, wann ein Jahr das andere überholt.
+// Reines SVG ohne Zusatzbibliothek, passt sich der Breite an (viewBox), Werte beim Darüberfahren.
+const FARBEN = ["#0b5cad", "#f39c12", "#16a085", "#8e44ad", "#c0392b", "#7f8c8d"];
+const kurzChf = (n) => (Math.abs(n) >= 1e6 ? (Math.round(n / 1e5) / 10) + " Mio" : Math.abs(n) >= 1e3 ? Math.round(n / 1e3) + "k" : String(Math.round(n)));
+function schritt(max) {
+  const roh = max / 4; const p = Math.pow(10, Math.floor(Math.log10(roh || 1)));
+  return [1, 2, 2.5, 5, 10].map((f) => f * p).find((x) => x >= roh) || p * 10;
+}
+
+function UmsatzGrafik({ jahr, fakt, vorjahre, monate, bud }) {
+  const [zeige, setZeige] = useState(null);
+  const jetzt = new Date();
+  // Im laufenden Jahr nur bis zum aktuellen Monat vergleichen, sonst wäre der Rest immer „schlechter“
+  const bisMonat = jahr === jetzt.getFullYear() ? jetzt.getMonth() : 11;
+  const reihen = [{ y: jahr, w: fakt, farbe: FARBEN[0] }].concat(vorjahre.map((v, k) => ({ y: v.y, w: v.fakt, farbe: FARBEN[(k + 1) % FARBEN.length] })));
+  const vergleichMonate = monate.filter((i) => i <= bisMonat);
+  const summe = (w) => vergleichMonate.reduce((s, i) => s + (w[i] || 0), 0);
+  const aktuell = summe(fakt);
+  // Balken
+  const B = 640, H = 240, L = 48, U = 26, O = 12;
+  const maxBalken = Math.max(1, ...monate.flatMap((i) => reihen.map((r) => r.w[i] || 0)), ...monate.map((i) => bud[i] || 0));
+  const st = schritt(maxBalken); const top = Math.ceil(maxBalken / st) * st;
+  const yB = (v) => O + (H - O - U) * (1 - v / top);
+  const gruppe = (B - L - 8) / Math.max(1, monate.length);
+  const breite = Math.max(3, Math.min(26, (gruppe - 8) / reihen.length));
+  // Kumuliert
+  const kum = reihen.map((r) => { let s = 0; return { ...r, k: monate.map((i) => (r.y === jahr && i > bisMonat ? null : (s += r.w[i] || 0))) }; });
+  const maxKum = Math.max(1, ...kum.flatMap((r) => r.k.filter((x) => x != null)));
+  const st2 = schritt(maxKum); const top2 = Math.ceil(maxKum / st2) * st2;
+  const xK = (j) => L + (monate.length > 1 ? j * (B - L - 30) / (monate.length - 1) : (B - L) / 2);
+  const yK = (v) => O + (H - O - U) * (1 - v / top2);
+  const achse = (topW, stW, yF) => { const z = []; for (let v = 0; v <= topW + 1e-6; v += stW) z.push(v); return z.map((v) =>
+    <g key={v}><line x1={L} x2={B - 4} y1={yF(v)} y2={yF(v)} className="ug__gitter" /><text x={L - 6} y={yF(v) + 4} textAnchor="end" className="ug__achse">{kurzChf(v)}</text></g>); };
+  return <div className="ug" data-umsatz-grafik="">
+    <div className="ug__kacheln">
+      <div className="ug__kachel ug__kachel--haupt" style={{ borderColor: FARBEN[0] }}>
+        <span>{jahr}{vergleichMonate.length < monate.length ? " bis " + MONATE[bisMonat] : ""}</span><b>{rund(aktuell)}</b><small>CHF fakturiert</small></div>
+      {reihen.slice(1).map((r) => { const v = summe(r.w); const d = v ? (aktuell - v) / v * 100 : 0; const auf = aktuell >= v;
+        return <div key={r.y} className="ug__kachel" style={{ borderColor: r.farbe }} data-ug-kachel={r.y}>
+          <span>gegen {r.y}</span><b className={auf ? "umsatz__plus" : "umsatz__minus"}>{auf ? "▲" : "▼"} {v ? (d >= 0 ? "+" : "") + (Math.round(d * 10) / 10) + " %" : "–"}</b>
+          <small>{r.y}: {rund(v)} · {auf ? "+" : ""}{rund(aktuell - v)}</small></div>; })}
+    </div>
+    <div className="ug__flaechen">
+      <figure className="ug__bild">
+        <figcaption>Umsatz fakturiert je Monat</figcaption>
+        <svg viewBox={"0 0 " + B + " " + H} role="img" aria-label="Umsatz je Monat im Vergleich">
+          {achse(top, st, yB)}
+          {monate.map((i, j) => <g key={i}>
+            {reihen.map((r, k) => { const v = r.w[i] || 0; const x = L + 4 + j * gruppe + (gruppe - breite * reihen.length) / 2 + k * breite;
+              return <rect key={r.y} x={x} y={yB(v)} width={Math.max(1, breite - 1.5)} height={Math.max(0, yB(0) - yB(v))} rx="2" fill={r.farbe}
+                className={"ug__balken" + (r.y === jahr ? "" : " ug__balken--alt") + (zeige && zeige.m === i ? " ug__balken--hell" : "")}
+                onMouseEnter={() => setZeige({ m: i })} onMouseLeave={() => setZeige(null)}>
+                <title>{MONATE[i] + " " + r.y + ": " + rund(v) + " CHF"}</title></rect>; })}
+            {bud[i] > 0 && <line x1={L + 2 + j * gruppe} x2={L + 2 + (j + 1) * gruppe - 4} y1={yB(bud[i])} y2={yB(bud[i])} className="ug__budget"><title>{"Budget " + MONATE[i] + ": " + rund(bud[i])}</title></line>}
+            <text x={L + 4 + j * gruppe + gruppe / 2} y={H - 8} textAnchor="middle" className="ug__achse">{MONATE[i]}</text>
+          </g>)}
+        </svg>
+      </figure>
+      <figure className="ug__bild">
+        <figcaption>Aufgelaufener Umsatz</figcaption>
+        <svg viewBox={"0 0 " + B + " " + H} role="img" aria-label="Aufgelaufener Umsatz im Vergleich">
+          {achse(top2, st2, yK)}
+          {kum.slice().reverse().map((r) => { const p = r.k.map((v, j) => (v == null ? null : [xK(j), yK(v)])).filter(Boolean);
+            const letzte = p[p.length - 1];
+            return <g key={r.y}>
+              <polyline points={p.map((q) => q.join(",")).join(" ")} fill="none" stroke={r.farbe} className={"ug__linie" + (r.y === jahr ? " ug__linie--haupt" : "")} />
+              {p.map((q, j) => <circle key={j} cx={q[0]} cy={q[1]} r={r.y === jahr ? 3.5 : 2.5} fill={r.farbe}><title>{r.y + " bis " + MONATE[monate[j]] + ": " + rund(r.k[j])}</title></circle>)}
+              {letzte && <text x={Math.min(letzte[0] + 6, B - 2)} y={letzte[1] - 6} className="ug__ende" fill={r.farbe} textAnchor={letzte[0] > B - 60 ? "end" : "start"}>{r.y}</text>}
+            </g>; })}
+          {monate.map((i, j) => <text key={i} x={xK(j)} y={H - 8} textAnchor="middle" className="ug__achse">{MONATE[i]}</text>)}
+        </svg>
+      </figure>
+    </div>
+    <div className="ug__legende">
+      {reihen.map((r) => <span key={r.y}><i style={{ background: r.farbe }} />{r.y}</span>)}
+      {bud.some((x) => x > 0) && <span><i className="ug__legende-budget" />Budget {jahr}</span>}
+    </div>
+  </div>;
 }

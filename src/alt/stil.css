@@ -18057,3 +18057,33 @@ body.dunkel .journal__nr { color: #8cc4ff !important; }
 body.dunkel .umsatz__plus { color: #6fdc6f !important; }
 body.dunkel .umsatz__minus { color: #ff8080 !important; }
 .umsatz__vorjahr td { border-top: 1px solid #c9d2dd; color: #4a5563; }
+
+/* HOFER-ERP → Umsatzentwicklung: Grafik zum Vorjahresvergleich (seit 1.962.0) */
+.ug { margin: 10px 0 14px; padding: 14px; border-radius: 14px; background: linear-gradient(160deg, #f5f8fc, #eaf1f9); border: 1px solid #d6e0ec; }
+.ug__kacheln { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.ug__kachel { flex: 1 1 150px; min-width: 0; background: #fff; border-radius: 10px; border-left: 5px solid; padding: 8px 12px; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(20,40,80,.08); }
+.ug__kachel span { font-size: .8em; color: #556; }
+.ug__kachel b { font-size: 1.45em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ug__kachel small { color: #667; font-variant-numeric: tabular-nums; }
+.ug__kachel--haupt b { color: #0b5cad; }
+.ug__flaechen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; }
+.ug__bild { margin: 0; background: #fff; border-radius: 10px; padding: 8px; min-width: 0; box-shadow: 0 1px 3px rgba(20,40,80,.08); }
+.ug__bild figcaption { font-weight: 600; font-size: .9em; margin: 0 0 4px 4px; }
+.ug__bild svg { width: 100%; height: auto; display: block; }
+.ug__gitter { stroke: #e3e8ef; stroke-width: 1; }
+.ug__achse { font-size: 10px; fill: #6b7685; }
+.ug__balken { transition: opacity .2s, y .5s ease, height .5s ease; }
+.ug__balken--alt { opacity: .55; }
+.ug__balken--hell { opacity: 1; filter: brightness(1.12); }
+.ug__budget { stroke: #c0392b; stroke-width: 2; stroke-dasharray: 5 3; }
+.ug__linie { stroke-width: 2; opacity: .75; stroke-linejoin: round; }
+.ug__linie--haupt { stroke-width: 3.5; opacity: 1; }
+.ug__ende { font-size: 11px; font-weight: 700; }
+.ug__legende { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: .85em; }
+.ug__legende i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.ug__legende .ug__legende-budget { background: none; border-top: 2px dashed #c0392b; height: 0; width: 16px; vertical-align: 3px; }
+body.dunkel .ug { background: linear-gradient(160deg, #1b2330, #161d27); border-color: #2c3746; }
+body.dunkel .ug__kachel, body.dunkel .ug__bild { background: #202a37; }
+body.dunkel .ug__gitter { stroke: #2f3b4b; }
+body.dunkel .ug__achse { fill: #aab4c2; }
+body.dunkel .ug__kachel--haupt b { color: #7fb8ff !important; }
