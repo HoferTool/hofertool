@@ -86,7 +86,12 @@ with sync_playwright() as p:
     pruefe(pg.locator(".rr-pause").count() == 1, "Escape pausiert")
     pg.screenshot(path=BILD + "/rr-fahrt-pc.png")
     pg.click("text=▶ Weiter", timeout=60000)
-    # Rest richtig
+    # Rest richtig. Auf sehr langsamen Prüfrechnern (nächtlicher Lauf mit
+    # vielen Tests gleichzeitig) läuft ab und zu eine der 3-Sekunden-Aufgaben
+    # ab, bevor Playwright tippen kann (dann 7/10 statt 8/10). Darum zählt ein
+    # Beobachter im Browser, wie viele Antworten wirklich grün wurden, und die
+    # Endkarte muss genau diese Zahl zeigen; höchstens eine darf so verloren gehen.
+    pg.evaluate("""() => { window.__rrGutZahl = 0; let war = false; const o = new MutationObserver(() => { const ist = !!document.querySelector('.rr-frage--gut'); if (ist && !war) window.__rrGutZahl++; war = ist; }); o.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); }""")
     for i in range(10):
         if pg.locator("[data-rr-ende]").count(): break
         frisch(pg)
@@ -98,7 +103,9 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-rr-ende]", timeout=20000); pg.wait_for_timeout(1500)
     pg.screenshot(path=BILD + "/rr-ende-pc.png")
     t = pg.inner_text(".rr-karte--ende")
-    pruefe("8/10" in t, "8 von 10 richtig: %s" % t[:120].replace("\n", " "))
+    gut_rest = pg.evaluate("window.__rrGutZahl")
+    pruefe(gut_rest >= 6, "Rest fast alles richtig: %s von 7" % gut_rest)
+    pruefe("%d/10" % (1 + gut_rest) in t, "%d von 10 richtig: %s" % (1 + gut_rest, t[:120].replace("\n", " ")))
     pruefe("XP" in t and "LEVEL UP" in t, "XP und Level up")
     stand = pg.evaluate("(TEST.daten.profiles.find(x => x.id === 'u1').einstellungen || {}).reihen_stand || ''")
     pruefe('"xp"' in stand and '"7x' in stand or 'x7"' in stand, "Stand am Konto gespeichert")
