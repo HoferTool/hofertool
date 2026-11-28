@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.958.0 (28. November 2026)
+- Test ERP: alte Gewatec-Belege seit 2016 als Verlauf zum Ansehen (Wunsch Patrick: „es wäre jetzt zeit zum alle bewegungsdaten holen“, gewählt „Als Verlauf“): rund 62'000 Positionen (Bestellungen, Wareneingänge, Aufträge, Lieferscheine, Rechnungen, Gutschriften) in der Tabelle `erp_belege_gewatec` (`sql/erp-belege-gewatec.sql`; die Daten selbst in der Projektablage `gewatec/sql/belege-verlauf/`, gebaut mit `gewatec/belege-verlauf.py`). Sie rechnen nirgends mit und werden erst beim Anzeigen geholt (`src/seiten/erp/GewatecBelege.jsx`). Sichtbar in den Belegslisten (Häkchen „Gewatec-Verlauf“, bei Bestellungen von Anfang an an, je Person gemerkt), beim Artikel (Reiter Belege, Knopf „Alle Bestellungen“ zeigt alte und neue Bestellungen mit Wareneingängen) und beim Kunden/Lieferanten. Ein alter Beleg öffnet ein Lesefenster mit Positionen und Bezug (Bestellung → Wareneingänge, Auftrag → Lieferscheine, Lieferschein → Rechnungen). Schon echt übernommene Belege erscheinen nicht doppelt.
+- Rohmaterial-Artikel zeigen „Aus dem Gewatec“: Werkstoff-Nr., Gruppe, Erstelldatum, DIN, Zolltarif. Der Artikeltext (z. B. „Stangenlänge 3000 mm / angespitzt + angefast / PTX“) fehlte im Export; er kommt für 683 Rohmaterialien aus den Materialbeschreibungen der Gewatec-Kalkulationen (nur leere Texte). Prüfstand `erp_gewatec_belege.py`.
+
 ## 1.957.0 (28. November 2026)
 - Kalkulation: Knopf „Schliessen“ oben rechts; bei Änderungen fragt er „Speichern“ oder „Nicht speichern“.
 

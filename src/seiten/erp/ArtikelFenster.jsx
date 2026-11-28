@@ -21,6 +21,7 @@ import { cockpitOeffnen } from "./Cockpit.jsx";
 import { belegOeffnen, belegStand } from "./Belege.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { umbuchenOeffnen, BewegungListe } from "./Bewegungen.jsx";
+import { useGewatecBelege, gwReiterZeilen, gwPositionen, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
 import { ZiehListe } from "../../teile/ZiehListe.jsx";
 
 let agZaehler = 0;
@@ -219,6 +220,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
             <KF label="Art.-Nr. Lieferant" name="lieferant_nr" wert={w.lieferant_nr} setzen={set("lieferant_nr")} />
           </Gruppe>}
           <KF label="Text" name="text" typ="textarea" wert={w.text} setzen={set("text")} platzhalter="Text für Belege" breit />
+          {!hofer && a && <GewatecAngaben a={a} />}
         </div>
         <div>
           <NotizMitBildern w={w} setW={setW} set={set} />
@@ -588,24 +590,62 @@ function LagerReiter({ d, a, neu, aussen }) {
 // Häkchen je Belegart (Wunsch Patrick 27. November 2026: „hier will ich
 // checkboxen für die belegart“), wie bei den Lagerbewegungen. Nur Arten, die
 // beim Artikel vorkommen; abgewählte merkt sich das Fenster nur, solange es offen ist.
+// Angaben aus dem Gewatec-Artikelstamm (seit 1.958.0, Wunsch Patrick 28. November 2026:
+// „schau dir diesen rohmaterial artikel genau an. wir brauchen die infos auch im hofertool“).
+// Sie lagen schon beim Artikel (daten.werkstoff, daten.gruppe, daten.gewatec), waren aber
+// nicht zu sehen. Nur lesen: geändert wird im HoferTool über die übrigen Felder.
+function GewatecAngaben({ a }) {
+  const ad = a.daten || {};
+  const g = ad.gewatec || {};
+  const erstellt = String(g.ErstellungsDatum || "").slice(0, 10);
+  const felder = [["Werkstoff-Nr.", ad.werkstoff || g.IdentNr], ["Gruppe", ad.gruppe || g.Gkuerzel || g.gruppe],
+    ["Erstellt", /^\d{4}-\d\d-\d\d$/.test(erstellt) ? datumText(erstellt) : ""], ["DIN", g.DIN], ["Zolltarif", g.Zolltarifnummer]]
+    .filter(([, v]) => v && String(v).trim());
+  if (!felder.length) return null;
+  return <Gruppe titel="Aus dem Gewatec"><div data-erp-art-gewatec="">
+    {felder.map(([l, v]) => <KF key={l} label={l} wert={String(v)} nurLesen />)}
+  </div></Gruppe>;
+}
+
 function BelegeReiter({ d, a, aussen }) {
   const [aus, setAus] = useState({});
+  // Alte Gewatec-Belege gleich mit anzeigen (seit 1.958.0, Wunsch Patrick 28. November 2026:
+  // „ich brauche auch einen bezug zu den bestellungen“), erst beim Öffnen des Reiters geholt
+  const [gwAn, setGwAn] = useState(true);
+  const [gwAnzahl, setGwAnzahl] = useState(300);
+  // Knopf „Alle Bestellungen“ (Patrick 28. November 2026: „von einem rohmaterial alle bestellungen
+  // sehen … altes und neues“): nur Bestellungen und Wareneingänge, alt und neu
+  const [nurBe, setNurBe] = useState(false);
+  const gw = useGewatecBelege({ an: gwAn && !!a, artikelId: a && a.id, anzahl: gwAnzahl });
   if (!a) return <p className="klein">Erst speichern.</p>;
   const alle = d.positionen.filter((p) => p.artikel_id === a.id).map((p) => ({ p, b: d.belegMap.get(p.beleg_id) })).filter((x) => x.b)
     .sort((x, y) => (y.b.datum || "").localeCompare(x.b.datum || ""));
   const typen = Object.keys(BELEGTYP).filter((t) => alle.some((x) => x.b.typ === t));
-  const pos = alle.filter((x) => !aus[x.b.typ]);
+  const pos = alle.filter((x) => (nurBe ? x.b.typ === "bestellung" : !aus[x.b.typ]));
+  const gwZeilen = gwReiterZeilen(d, gw.zeilen, false)
+    .filter((z) => (nurBe ? z.zellen[0] === GW_TYPEN.bestellung || z.zellen[0] === GW_TYPEN.wareneingang : !aus["gw:" + z.zellen[0]]));
+  const gwTypen = [...new Set(gwPositionen(d, gw.zeilen).map((z) => GW_TYPEN[z.typ]))];
+  const echte = pos.map(({ p, b }) => ({ key: p.id, klick: () => belegOeffnen(d, aussen, b), datum: b.datum || "",
+    zellen: [BELEGTYP[b.typ].name, <b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)),
+      mengeText(p.menge) + " " + (p.einheit || ""), p.preis != null ? chf(p.preis) : "", belegStand(d, b)[0]] }));
+  const zeilen = echte.concat(gwZeilen).sort((x, y) => y.datum.localeCompare(x.datum));
   return <>
-    {typen.length > 1 && <div className="mat-kopf"><span className="erp-bew-arten">
-      {typen.map((t) => <label key={t} data-erp-beleg-art={t}>
+    <div className="mat-kopf">
+      <button type="button" className={"knopf knopf--klein" + (nurBe ? " knopf--haupt" : "")} data-erp-alle-bestellungen=""
+        onClick={() => { setNurBe(!nurBe); if (!nurBe) setGwAn(true); }}>{nurBe ? "Alle Belege" : "Alle Bestellungen"}</button>
+      {!nurBe && <span className="erp-bew-arten">
+      {typen.length > 1 && typen.map((t) => <label key={t} data-erp-beleg-art={t}>
         <input type="checkbox" checked={!aus[t]} onChange={(e) => setAus({ ...aus, [t]: !e.target.checked })} /> {BELEGTYP[t].name}
         {" "}<span className="klein">({alle.filter((x) => x.b.typ === t).length})</span>
       </label>)}
-    </span></div>}
+      <GwHaken an={gwAn} setAn={setGwAn} st={gw} name="artikel" />
+      {gwAn && gwTypen.length > 1 && gwTypen.map((t) => <label key={"gw" + t} data-erp-gw-art={t}>
+        <input type="checkbox" checked={!aus["gw:" + t]} onChange={(e) => setAus({ ...aus, ["gw:" + t]: !e.target.checked })} /> {t}
+      </label>)}
+    </span>}</div>
     <GTabelle kopf={["Beleg", "Nr.", "Datum", "Partner", "Menge", "Preis", "Stand"]} rechts={[4, 5]} leer="Noch in keinem Beleg."
-    zeilen={pos.map(({ p, b }) => ({ key: p.id, klick: () => belegOeffnen(d, aussen, b),
-      zellen: [BELEGTYP[b.typ].name, <b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)),
-        mengeText(p.menge) + " " + (p.einheit || ""), p.preis != null ? chf(p.preis) : "", belegStand(d, b)[0]] }))} />
+      zeilen={zeilen} />
+    <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 500)} />
   </>;
 }
 

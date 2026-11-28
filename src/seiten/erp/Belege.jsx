@@ -19,6 +19,7 @@ import { GFenster, KF, GTabelle, schliessenFragen } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, AG_FORM } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
+import { useGewatecBelege, useGwAn, gwBelege, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
 
 const heute = () => new Date().toISOString().slice(0, 10);
 const mitPreis = (typ) => typ !== "lieferschein" && typ !== "fertigung";
@@ -126,6 +127,15 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
   // Bestellungen sind wenige: wie Fertigung gleich alle zeigen, gefiltert mit den Häkchen
   const [listeAn, listeHaken] = useListeAnzeigen("belege-" + typ);
   const warten = !mitStand && !mitArt && ohneSuche(suche) && !nurOffen && !listeAn;
+  // Alte Belege aus dem Gewatec (seit 1.958.0, Wunsch Patrick 28. November 2026: „ich sehe nur sehr
+  // wenige bestellungen im hofertool für rohmaterial. es wäre jetzt zeit zum alle bewegungsdaten holen“).
+  // Nur zum Ansehen, nie bei „Nur offene“; bei Bestellungen von Anfang an an.
+  const mitGw = !!GW_TYPEN[typ];
+  const [gwAn, setGwAn] = useGwAn(typ, typ === "bestellung");
+  const [gwAnzahl, setGwAnzahl] = useState(400);
+  const gw = useGewatecBelege({ an: mitGw && gwAn && !warten && !nurOffen, typen: [typ], suche, anzahl: gwAnzahl });
+  const gwListe = gwBelege(d, gw.zeilen).filter((b) => !mitArt || arten.has(gwBestellArt(d, b)))
+    .filter((b) => passt(suche, [b.nr, b.partner, b.pos.map((z) => (z.artikelcode || "") + " " + (z.text || "") + " " + (z.charge || "")).join(" "), datumText(b.datum)].join(" ")));
   const liste = warten ? [] : d.belege.filter((b) => b.typ === typ).filter((b) => {
     const p = d.partnerMap.get(b.partner_id) || {};
     const pos = (d.posJe.get(b.id) || []).map((x) => artikelText(d.artikelMap.get(x.artikel_id)) + " " + (x.text || "")).join(" ");
@@ -145,6 +155,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
         {!mitStand && <label className="feld-haken"><input type="checkbox" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
           <span>Nur offene</span></label>}
         {!mitStand && !mitArt && listeHaken}
+        {mitGw && <GwHaken an={gwAn} setAn={setGwAn} st={gw} name={typ} />}
         {mitArt && BE_ARTEN.map(([w, text]) => <label key={w} className="feld-haken" data-erp-be-art={w}>
           <input type="checkbox" checked={arten.has(w)} onChange={(e) => artUm(w, e.target.checked)} /><span>{text}</span></label>)}
         {mitStand && FA_STAENDE.map((w) => <label key={w} className="feld-haken" data-erp-fa-stand={w}>
@@ -165,7 +176,8 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
               mitPreis(typ) ? chf(belegSumme(d, b).netto) : mengeText(pos.reduce((s, x) => s + zahl(x.menge), 0))]
               .concat(mitStand ? [planwandZelle(b)] : []).concat([stand[0]]),
           };
-        })} />
+        }).concat(gwListenZeilen(d, gwListe, typ))} />
+      {mitGw && gwAn && !warten && !nurOffen && <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 1000)} />}
     </>
   );
 }
