@@ -64,7 +64,7 @@ export const lagerFuer = (lager, art) => {
 export const HOFER_NR = /^\d{5}-\d{4}$/;
 export const MWST = 8.1;
 
-const FEHLT = "Das Test ERP ist in der Datenbank noch nicht eingerichtet (sql/erp-test.sql).";
+const FEHLT = "Das HOFER-ERP ist in der Datenbank noch nicht eingerichtet (sql/erp-test.sql).";
 
 function pruefen(r) {
   if (r.error) {

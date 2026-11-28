@@ -2,6 +2,9 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.961.0 (28. November 2026)
+- Das Test ERP heisst jetzt **HOFER-ERP** und steht im Menü zuoberst vor der Planwand (Wunsch Patrick: „nimm das ERP zu oberst vor Planwand und nenn es HOFER-ERP“). Pfad bleibt `#/erp`, Vermerk `erpSehen` bleibt.
+
 ## 1.960.1 (28. November 2026)
 - Umsatzentwicklung an Patricks Gewatec-Blatt angeglichen: fakturiert enthält Porto und Verpackung aus dem Gewatec-Rechnungskopf (`belegNebenkosten`, Januar 1'100 CHF), für frühere Jahre als eigene Verlaufszeilen „Porto und Verpackung“ (`gewatec/sql/belege-verlauf/07-porto.sql`). Auftragsbestand ohne Abrufe (Patrick: „die abrufe dürfen nicht zählen“) und ohne Termine anderer Jahre; geliefert ohne abgeschlossene (im Gewatec fakturierte) Lieferscheine.
 

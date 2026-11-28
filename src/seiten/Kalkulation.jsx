@@ -412,7 +412,7 @@ function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
           </span>
           <button className={"knopf knopf--klein" + (geaendert ? " knopf--haupt" : "")} id="kalk-speichern"
             disabled={stand === "speichert"} onClick={speichern}>Speichern</button>
-          <button className="knopf knopf--klein" id="kalk-erp-uebernehmen" title="Artikel, Preisliste und Arbeitsplan dieser Kalkulation ins Test ERP übernehmen" onClick={async () => {
+          <button className="knopf knopf--klein" id="kalk-erp-uebernehmen" title="Artikel, Preisliste und Arbeitsplan dieser Kalkulation ins HOFER-ERP übernehmen" onClick={async () => {
             try { const r = await artikelAusKalkulation({ id: eintrag.id, nr, daten: k }, maschinen); if (r) { alt.meldung(r, "gut"); window.dispatchEvent(new Event("hofer-erp-neu")); } }
             catch (e) { alt.meldung(String(e?.message || e), "fehler"); }
           }}>Artikel und Arbeitsplan übernehmen</button>
@@ -853,7 +853,7 @@ function Kopf({ k, setze, setK, nr, setNr, maschinen, liste, eigeneId }) {
       {/* Kunde und Anschrift rechts unten: links nur, was man zur Eingabe braucht (Wunsch Patrick 28. November 2026) */}
       <section className="karte">
         <h2>Kunde und Anschrift</h2>
-        {imStamm && <p className="hinweis" id="kalk-adr-stamm">Aus dem Kundenstamm ({imStamm.nr}). Ändern im Test ERP unter Stammdaten → Kunden.</p>}
+        {imStamm && <p className="hinweis" id="kalk-adr-stamm">Aus dem Kundenstamm ({imStamm.nr}). Ändern im HOFER-ERP unter Stammdaten → Kunden.</p>}
         <F label="Kunde" id="kalk-kunde" text platz={stamm.partner.length ? "Name oder Nr. tippen, Vorschlag wählen" : undefined} wahl={imStamm ? undefined : kundeWahl} gesperrt={!!imStamm} {...f("kunde")} />
         <F label="Zusatz" id="kalk-adr-zusatz" text platz="Abteilung, z. Hd. …" gesperrt={!!(imStamm && partnerAdresse(imStamm).zusatz)} {...a("zusatz")} />
         <F label="Strasse" id="kalk-adr-strasse" text gesperrt={!!imStamm} {...a("strasse")} />

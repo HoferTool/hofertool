@@ -6,7 +6,7 @@ const Inhalt = lazy(() => import("./erp/ErpInhalt.jsx"));
 
 export default function Erp(props) {
   return (
-    <Suspense fallback={<div className="laedt">Test ERP lädt …</div>}>
+    <Suspense fallback={<div className="laedt">HOFER-ERP lädt …</div>}>
       <Inhalt {...props} />
     </Suspense>
   );

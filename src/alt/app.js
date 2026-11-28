@@ -179,7 +179,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.960.1";
+const APP_VERSION = "1.961.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -11251,6 +11251,9 @@ const SEITEN = [
   // Vorschau der Startseite mit Modulen, nur Admins, nicht im Menü
   // (Wunsch Patrick 20. November 2026: „zuerst bauen, dann übernehmen“)
   { pfad: "startneu",     titel: "Start (Vorschau)", gruppe: "vorschau", zeichen: SYM.start, zeige: reactSeite(StartModule) },
+  // ERP zuoberst vor der Planwand und heisst HOFER-ERP (Wunsch Patrick 28. November 2026:
+  // „nimm das ERP zu oberst vor Planwand und nenn es HOFER-ERP“)
+  { pfad: "erp",          titel: "HOFER-ERP",    zeichen: SYM.erp, zeige: reactSeite(Erp) },
   { pfad: "planwand",     titel: "Planwand",     zeichen: SYM.planwand, zeige: seitePlanwand },
   { pfad: "produktion",   titel: "Produktion",   zeichen: SYM.produktion, zeige: seiteProduktion },
   // Parks, Typen und jede Maschine mit Infos, Wartung und Batterien,
@@ -11265,7 +11268,6 @@ const SEITEN = [
   // Kalkulation seit 1.672.0 im Menü des Test ERP (Wunsch Patrick 20. November 2026),
   // #/kalkulation geht weiter, steht aber nicht mehr im Menü
   { pfad: "kalkulation",  titel: "Kalkulation",  zeichen: SYM.kalkulation, zeige: reactSeite(Kalkulation), gruppe: "erp" },
-  { pfad: "erp",          titel: "Test ERP",     zeichen: SYM.erp, zeige: reactSeite(Erp) },
   // Den Reiter QM (1.458.0 bis 1.473.x) gibt es nicht mehr, nur noch
   // QMS (Wunsch Patrick 10. November 2026)
   // QMS: schlankes QM-System nach ISO 9001 (seit 1.463.0, bis 1.473.x „QM alternativ“)

@@ -38,7 +38,7 @@ export default function ErpInhalt({ auffrischen }) {
           onClick={() => setReiter(w)}>{t}</button>)}
       </div>
       {fehler && <div className="karte karte--fehler"><p>{String(fehler.message || fehler)}</p></div>}
-      {!d && !fehler && <div className="laedt">Test ERP lädt …</div>}
+      {!d && !fehler && <div className="laedt">HOFER-ERP lädt …</div>}
       {d && <>
         {reiter === "auftrag" && <BelegListe d={d} neu={neu} typ="auftrag"
           hinweis="Einzelauftrag mit Termin je Position, Rahmenauftrag mit Lieferplan (Abrufe). Daraus Fertigungsauftrag, Lieferschein und Proforma." />}
@@ -76,7 +76,7 @@ function ErpHeld() {
       <div className="erp-held__kopf">
         <img className="erp-held__logo" src={import.meta.env.BASE_URL + "logo-weiss.svg"} alt="Hofer + Co" />
         <div className="erp-held__titel">
-          <h1 className="seitentitel">Test ERP <span className="erp-schild">Testversion</span></h1>
+          <h1 className="seitentitel">HOFER-ERP <span className="erp-schild">Testversion</span></h1>
           <div className="erp-held__unter">Hofer + Co Präzisionsdrehteile · {heute}</div>
         </div>
         <div className="erp-held__status"><span className="erp-held__punkt" />System online</div>
