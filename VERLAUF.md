@@ -2,6 +2,9 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.955.0 (28. November 2026)
+- Kalkulation: Rüsten nicht mehr bei der Maschine (Drehen), sondern im Arbeitsgang „Maschine einrichten“ mit der neuen Kostenstelle „Maschine rüsten“ (Stundensatz von Hand, Rüstsatz = häufigster Rüstsatz der Maschinen, wird von selbst angelegt). Einrichten übernimmt Erst-/Folgerüsten (auch je Staffel) und die FGK der Maschine, der Preis bleibt gleich. Bestehende Kalkulationen werden beim Öffnen umgebaut („Nicht gespeichert“); Knopf „Rüsten in allen Kalkulationen umbauen“ macht es einmal für alle (auch die aus dem Gewatec). Neuer Test `kalk_ruesten.py`.
+
 ## 1.954.0 (28. November 2026)
 - Kalkulation, externer Arbeitsgang: Kostensatz und Nebenkosten je Stück nur noch einmal in einer Tabelle mit einer Spalte je Staffel, daneben „CHF pauschal“ und „Verrechnen“. Ohne Staffeln wie bisher die Felder beim Arbeitsgang.
 

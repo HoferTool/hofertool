@@ -25,7 +25,7 @@ import { useListeAnzeigen } from "./erp/teile.jsx";
 import { useSortierung, sortiert, sortPfeil } from "../teile/sortieren.js";
 import {
   z, chf, stundensatz, staffelRechnen, leereKalkulation, kalkulationenLaden, kalkulationLaden, kalkVorschau, maschinenLaden,
-  kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
+  kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, istRuestStelle, istMaschine, istEinrichten, ruestStelleSichern, ruestStelleOffen, ruestenUmbauen, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
 } from "../daten/kalkulation.js";
 
 // Nummer der Kalkulation: Jahr + laufende Nr., mit Startwert aus den
@@ -64,6 +64,14 @@ export default function Kalkulation({ auffrischen }) {
   useGemerkt(gemerkt, { offen, saetze });
   const liste = useDaten(kalkulationenLaden, [auffrischen]);
   const masch = useDaten(maschinenLaden, [auffrischen]);
+  // Kostenstelle „Maschine rüsten“ einmal anlegen, bevor eine Kalkulation aufgeht
+  // (seit 1.955.0); klappt es nicht (keine Rechte), geht es ohne weiter
+  const [stelleLos, setStelleLos] = useState(false);
+  const stelleFehlt = !!masch.daten && ruestStelleOffen(masch.daten) && !stelleLos;
+  useEffect(() => {
+    if (!stelleFehlt) return;
+    ruestStelleSichern(masch.daten).then((m) => { if (ruestStelleOffen(m)) setStelleLos(true); masch.neu(); }, (e) => { alt.fehlerMerken("Kalkulation", "Maschine rüsten: " + (e?.message || e)); setStelleLos(true); });
+  }, [stelleFehlt]);
   const zuRef = useRef(null);
   const zuFenster = useRef(null);
   const [fensterEl, setFensterEl] = useState(null);
@@ -74,7 +82,7 @@ export default function Kalkulation({ auffrischen }) {
   // auf einen anderen Bildschirm ziehen. Jeder Weg zum Schliessen (X, Escape, daneben
   // tippen, Fensterleiste, eigenes Fenster) fragt vorher nach Ungespeichertem.
   useEffect(() => {
-    if (!offen || !masch.daten) return undefined;
+    if (!offen || !masch.daten || stelleFehlt) return undefined;
     const id = offen;
     let fertig = false;
     let zu = null;
@@ -105,7 +113,7 @@ export default function Kalkulation({ auffrischen }) {
       if (h) { h.removeEventListener("pointerdown", daneben, true); h.removeEventListener("click", daneben, true); }
       if (!fertig) { fertig = true; zu(); }
     };
-  }, [offen, !!masch.daten]);
+  }, [offen, !!masch.daten && !stelleFehlt]);
 
   zurueckFn = () => {
     if (saetze) { setSaetze(false); return true; }
@@ -127,7 +135,7 @@ export default function Kalkulation({ auffrischen }) {
     return <><h1 className="seitentitel">Kalkulation</h1>
       <div className="karte karte--fehler"><p>{alt.fehlertext(fehler)}</p></div></>;
   }
-  if (!masch.daten) {
+  if (!masch.daten || stelleFehlt) {
     return <><h1 className="seitentitel">Kalkulation</h1><div className="laedt">Wird geladen …</div></>;
   }
 
@@ -197,6 +205,44 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
   const reihe = sortiert(gefunden, sort, kalkSortText);
   const KOPF = [["Nr."], ["Kunde"], ["Artikel"], ["Staffeln"], ["Preis", "rechts"], ["Geändert"]];
 
+  // Einmal alle Kalkulationen umbauen: Rüsten von der Maschine ins „Maschine
+  // einrichten“ (Wunsch Patrick 28. November 2026, auch die aus dem Gewatec)
+  const [umgebaut, setUmgebaut] = useState(() => String(alt.einstellungWert ? alt.einstellungWert("kalkRuestUmgebaut", "") : "") === "1");
+  async function alleUmbauen() {
+    const stelle = maschinen.find(istRuestStelle);
+    if (!(await alt.nachfragen({ titel: "Rüsten umbauen",
+      text: "In allen " + alt.zahlText(liste.length) + " Kalkulationen wandern Erst- und Folgerüsten von der Maschine in den Arbeitsgang „Maschine einrichten“ mit der Kostenstelle „" + stelle.name + "“ (Rüstsatz " + chf(stundensatz(stelle).ruest) + " CHF/h) und derselben FGK. Das dauert einige Minuten.",
+      bestaetigen: "Umbauen" }))) return;
+    setLaeuft(true);
+    let gesehen = 0, n = 0, anders = 0;
+    try {
+      for (let ab = 0; ab < 200000; ab += 200) {
+        const r = await alt.zeitlimit(alt.db.from("kalkulationen").select("id, daten").order("id").range(ab, ab + 199), 30000, "Kalkulationen");
+        if (r.error) throw r.error;
+        const teil = r.data || [];
+        for (const e of teil) {
+          gesehen++;
+          if (!e.daten) continue;
+          const u = ruestenUmbauen(mitVorgaben(e.daten), maschinen);
+          if (!u.geaendert) continue;
+          const rech = u.k.staffeln.filter((st) => z(st.menge) > 0).map((st) => staffelRechnen(u.k, st, maschinen));
+          const w = await alt.zeitlimit(alt.db.from("kalkulationen").update({ daten: u.k, vorschau: kalkVorschau(u.k, rech) }).eq("id", e.id), 15000, "Kalkulation");
+          if (w.error) throw w.error;
+          n++; if (u.satzAnders) anders++;
+        }
+        if (gesehen % 1000 === 0) alt.meldung(alt.zahlText(gesehen) + " Kalkulationen geprüft …");
+        if (teil.length < 200) break;
+      }
+      if (alt.einstellungSetzenWert) alt.einstellungSetzenWert("kalkRuestUmgebaut", "1");
+      setUmgebaut(true);
+      alt.meldung(alt.zahlText(n) + " von " + alt.zahlText(gesehen) + " Kalkulationen umgebaut"
+        + (anders ? ", davon " + alt.zahlText(anders) + " mit anderem Rüstsatz als „" + stelle.name + "“ (Preis kann sich dort ändern)" : "") + ".", "gut");
+      neu();
+    } catch (e) {
+      alt.meldung("Umbauen nach " + alt.zahlText(n) + " Kalkulationen abgebrochen: " + alt.fehlertext(e) + ". Nochmals drücken macht weiter.", "fehler");
+    } finally { setLaeuft(false); }
+  }
+
   async function anlegen(beispiel) {
     setLaeuft(true);
     try {
@@ -207,7 +253,8 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
         && !masch.some((x) => x.name === m.name));
       for (const m of fehlt) await maschineSpeichern(m);
       if (fehlt.length) masch = await maschinenLaden();
-      if (beispiel) daten = beispielKalkulation(masch);
+      if (ruestStelleOffen(masch)) masch = await ruestStelleSichern(masch);
+      if (beispiel) daten = ruestenUmbauen(beispielKalkulation(masch), masch).k;
       else daten.ags = startArbeitsplan(masch);
       const id = await kalkulationSpeichern({ nr: beispiel ? "20225174" : await kalkNr(liste), daten });
       neu();
@@ -223,6 +270,8 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
       <div className="kalk-knoepfe">
         <button className="knopf knopf--haupt" id="kalk-neu" disabled={laeuft} onClick={() => anlegen(false)}>+ Neue Kalkulation</button>
         <button className="knopf" id="kalk-saetze" onClick={saetze}>Stundensätze der Maschinen ({maschinen.length})</button>
+        {!umgebaut && maschinen.some(istRuestStelle) && liste && liste.length > 0 &&
+          <button className="knopf" id="kalk-ruest-umbauen" disabled={laeuft} onClick={alleUmbauen}>Rüsten in allen Kalkulationen umbauen</button>}
         {liste && !liste.some((k) => k.nr === "20225174") &&
           <button className="knopf" id="kalk-beispiel" disabled={laeuft} onClick={() => anlegen(true)}>Beispiel aus Gewatec anlegen</button>}
       </div>
@@ -266,7 +315,10 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
 // ---------- Eine Kalkulation bearbeiten ----------
 function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
   const [nr, setNr] = useState(eintrag.nr || "");
-  const [k, setK] = useState(() => mitVorgaben(eintrag.daten));
+  // Alte Kalkulationen mit Rüsten bei der Maschine werden beim Öffnen umgebaut
+  // und gelten dann als „Nicht gespeichert“ (seit 1.955.0)
+  const [vorUmbau] = useState(() => mitVorgaben(eintrag.daten));
+  const [k, setK] = useState(() => ruestenUmbauen(vorUmbau, maschinen).k);
   // Jede geöffnete Kalkulation holt die Stammdaten frisch (gelöschte oder
   // geänderte Artikel und Arbeitspläne gelten sofort), Reiterwechsel nicht
   useState(() => { stammZeit = 0; return 0; });
@@ -277,7 +329,7 @@ function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
   // Nicht mehr von selbst speichern (Wunsch Patrick 26. November 2026): Knopf
   // Speichern, und beim Schliessen fragt die App, ob gespeichert werden soll.
   const rechnungRef = useRef([]);
-  const basis = useRef(JSON.stringify({ nr, k }));
+  const basis = useRef(JSON.stringify({ nr, k: vorUmbau }));
   const geaendert = JSON.stringify({ nr, k }) !== basis.current;
   const zustand = useRef();
   // Kunde und Adresse immer aus dem Kundenstamm (Patrick 28. November 2026: „es
@@ -733,7 +785,8 @@ function Kopf({ k, setze, setK, nr, setNr, maschinen, liste, eigeneId }) {
       } catch (f) { alt.meldung("Kalkulation konnte nicht geladen werden: " + alt.fehlertext(f), "fehler"); return; }
     }
     if (!ags) return;
-    setK((x) => ({ ...x, ags }));
+    // Übernommene Arbeitspläne mit Rüsten bei der Maschine gleich umbauen (seit 1.955.0)
+    setK((x) => ruestenUmbauen({ ...x, ags }, maschinen || []).k);
     alt.meldung(ags.length + " Arbeitsgänge übernommen. Bitte im Reiter Arbeitsgänge prüfen.", "gut");
   };
   // Gefragt wird erst beim Verlassen des Feldes, nicht schon beim Tippen: sonst
@@ -1109,6 +1162,10 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
           const satz1 = ext ? ((((k.staffeln.find((q) => z(q.menge) > 0) || {}).ag || {})[a.key] || {}).extern || a.extern) : "";
           const mm = !ext && maschinen.find((q) => q.id === a.masch);
           const ruest = [a.erst, a.folge].filter((x) => String(x || "").trim()).join(" / ");
+          // Rüsten nur noch im Einrichten mit der Kostenstelle „Maschine rüsten“ (seit 1.955.0);
+          // bei einer Maschine stehen die Rüstfelder nur noch, solange noch Werte drin sind
+          const einrichten = !ext && istEinrichten(a) && istRuestStelle(mm);
+          const ohneRuest = !ext && istMaschine(mm) && !(z(a.erst) > 0 || z(a.folge) > 0);
           return { key: a.key, inhalt:
             <div className={"kalk-ag" + (ext ? " kalk-ag--extern" : "") + (offen ? " kalk-ag--auf" : "")} data-ag={i}
               onPointerDown={(e) => { if (e.target.closest("input, select, textarea, button")) e.stopPropagation(); }}>
@@ -1126,7 +1183,7 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     // Kostenstelle aus dem Namen; eine selbst gewählte Maschine bleibt (Wunsch Patrick 25. November 2026)
                     if (a.art !== "extern") {
                       const ks = kostenstelleFuer(t, maschinen);
-                      const kids = START_MASCHINEN.map((n) => kostenstelleFuer(n, maschinen)).filter(Boolean);
+                      const kids = [...START_MASCHINEN, "Maschine einrichten"].map((n) => kostenstelleFuer(n, maschinen)).filter(Boolean);
                       if (ks && ks !== a.masch && (!a.masch || kids.includes(a.masch))) setze("ags." + i + ".masch", ks);
                     }
                   }} />
@@ -1174,20 +1231,22 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     </table>}
                   </div>
                 : <div className="kalk-reihe">
-                    <label className="feld kalk-feld"><span>Maschine</span>
+                    {einrichten ? <p className="hinweis kalk-ruest-stelle" id={"kalk-ag-stelle-" + i}>Kostenstelle <b>{mm.name}</b>
+                      {r && r.satz ? <>, Rüstsatz {chf(r.satz.ruest)} CHF/h</> : null}. Ändern unter „Stundensätze der Maschinen“.</p>
+                    : <label className="feld kalk-feld"><span>Maschine</span>
                       <select id={"kalk-ag-m-" + i} value={a.masch || ""} onChange={(e) => setze("ags." + i + ".masch", e.target.value)}>
                         <option value="">– wählen –</option>
                         {/* „Nicht mehr vorhanden“ (seit 1.918.0) nur, wenn sie hier schon steht: alte Kalkulationen rechnen weiter */}
                         {maschinen.filter((m) => !(m.daten && m.daten.weg) || m.id === a.masch)
                           .map((m) => <option key={m.id} value={m.id}>{m.name}{m.daten && m.daten.weg ? " (nicht mehr vorhanden)" : ""}</option>)}
                       </select>
-                      {r && r.satz && <span className="feldhinweis">{chf(r.satz.eff)} CHF/h{r.satz.lauf ? " bei " + chf(r.satz.lauf, 1) + " Std/Tag" : ""}, Rüsten {chf(r.satz.ruest)} CHF/h</span>}
-                    </label>
-                    <F label="Laufzeit" einheit="Std/Tag" id={"kalk-ag-lt-" + i} {...f("laufTag")}
-                      platz={(() => { const mm = maschinen.find((q) => q.id === a.masch); return mm && mm.daten && mm.daten.laufTag ? String(mm.daten.laufTag) : ""; })()} />
-                    <F label="Stückzeit" einheit="Sek." id={"kalk-ag-te-" + i} {...f("te")} />
-                    <F label="Erstrüsten" einheit="Std" id={"kalk-ag-er-" + i} {...f("erst")} />
-                    <F label="Folgerüsten" einheit="Std" id={"kalk-ag-fr-" + i} {...f("folge")} />
+                      {r && r.satz && <span className="feldhinweis">{chf(r.satz.eff)} CHF/h{r.satz.lauf ? " bei " + chf(r.satz.lauf, 1) + " Std/Tag" : ""}{ohneRuest ? "" : ", Rüsten " + chf(r.satz.ruest) + " CHF/h"}</span>}
+                    </label>}
+                    {!einrichten && <F label="Laufzeit" einheit="Std/Tag" id={"kalk-ag-lt-" + i} {...f("laufTag")}
+                      platz={(() => { const mm = maschinen.find((q) => q.id === a.masch); return mm && mm.daten && mm.daten.laufTag ? String(mm.daten.laufTag) : ""; })()} />}
+                    {!einrichten && <F label="Stückzeit" einheit="Sek." id={"kalk-ag-te-" + i} {...f("te")} />}
+                    {!ohneRuest && <F label="Erstrüsten" einheit="Std" id={"kalk-ag-er-" + i} {...f("erst")} />}
+                    {!ohneRuest && <F label="Folgerüsten" einheit="Std" id={"kalk-ag-fr-" + i} {...f("folge")} />}
                     <F label="FGK" einheit="%" id={"kalk-ag-fgk-" + i} {...f("fgk")} />
                     <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
                       onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Werte</label>
@@ -1298,6 +1357,8 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
     <td key={j} className="rechts"><input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-s" + j + "-" + name + "-" + i}
       placeholder={a[name] || ""} value={eigen[name] || ""} onChange={(e) => setzen(j, name, e.target.value)} /></td>));
   const pe = peWert(k.preis.pe);
+  const mJe = maschinen.find((q) => q.id === a.masch);
+  const zeigeRuest = !istMaschine(mJe) || z(a.erst) > 0 || z(a.folge) > 0 || spalten.some(({ eigen }) => z(eigen.erst) > 0 || z(eigen.folge) > 0);
   const wert = (fn, st) => spalten.map(({ j, r, menge }) => <td key={j} className="rechts">{r && menge ? chf(fn(r, menge), st) : "–"}</td>);
   return (
     <div className="kalk-jestaffel kalk-rolle">
@@ -1310,9 +1371,9 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
           <tr className="kalk-blass"><td>Stundensatz var</td>{wert((r) => r.satz.var)}</tr>
           <tr className="kalk-blass"><td>Stundensatz eff</td>{wert((r) => r.satz.eff)}</tr>
           <tr><td>Zeit je Stück <span className="kalk-einheit">Sek.</span></td>{feld("te")}</tr>
-          <tr className="kalk-blass"><td>Rüstsatz</td>{wert((r) => r.satz.ruest)}</tr>
-          <tr><td>Rüstzeit Erstrüsten <span className="kalk-einheit">Std</span></td>{feld("erst")}</tr>
-          <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>
+          {zeigeRuest && <tr className="kalk-blass"><td>Rüstsatz</td>{wert((r) => r.satz.ruest)}</tr>}
+          {zeigeRuest && <tr><td>Rüstzeit Erstrüsten <span className="kalk-einheit">Std</span></td>{feld("erst")}</tr>}
+          {zeigeRuest && <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>}
           <tr><td>FGK <span className="kalk-einheit">%</span></td>{feld("fgk")}</tr>
           <tr><td>Fixkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.fix / m * pe, 4)}</tr>
           <tr><td>Varkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.var / m * pe, 4)}</tr>

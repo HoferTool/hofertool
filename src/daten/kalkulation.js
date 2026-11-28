@@ -468,11 +468,110 @@ export const BEISPIEL_MASCHINEN = [
 export const FGK_DREHEN = "56";
 export const START_MASCHINEN = ["Kontrolle", "Reinigungsanlage", "Spedition"];
 
+// ---------- Rüsten als eigener Arbeitsgang ----------
+// Wunsch Patrick 28. November 2026: Rüsten nicht mehr beim Drehen, sondern im
+// Arbeitsgang „Maschine einrichten“ mit der Kostenstelle „Maschine rüsten“
+// („die Rüstsätze sind ja immer gleich“, keine Maschine wählen). Das
+// Einrichten übernimmt die FGK der Maschine (56 %), damit der Preis gleich bleibt.
+export const RUEST_STELLE = "Maschine rüsten";
+export const istRuestStelle = (m) => !!m && String(m.name || "").startsWith(RUEST_STELLE);
+// Echte Maschine = Stundensatz gerechnet, nicht von Hand (Kontrolle, Spedition …)
+export const istMaschine = (m) => !!m && ((m.daten || {}).modus !== "hand") && !istRuestStelle(m);
+export const istEinrichten = (a) => !!a && a.art !== "extern" && /einricht/i.test(String(a.bez || ""));
+const hatRuest = (x) => !!x && (z(x.erst) > 0 || z(x.folge) > 0);
+
+// Rüstsatz der neuen Kostenstelle: der häufigste der Maschinen
+export function ruestSatzVorschlag(maschinen) {
+  const zahl = new Map();
+  for (const m of maschinen || []) {
+    if (!istMaschine(m) || (m.daten && m.daten.weg)) continue;
+    const r = Math.round(stundensatz(m).ruest * 100) / 100;
+    if (r > 0) zahl.set(r, (zahl.get(r) || 0) + 1);
+  }
+  let best = 0, n = 0;
+  for (const [r, c] of zahl) if (c > n || (c === n && r > best)) { best = r; n = c; }
+  return best;
+}
+
+// Fehlt die Kostenstelle oder hat sie noch keinen Rüstsatz (angelegt, bevor es
+// Maschinen gab), wird sie angelegt bzw. mit dem Vorschlag ergänzt
+export function ruestStelleOffen(maschinen) {
+  const st = (maschinen || []).find(istRuestStelle);
+  if (!st) return true;
+  const d = st.daten || {};
+  return !String(d.ruest ?? "").trim() && ruestSatzVorschlag(maschinen) > 0;
+}
+
+export async function ruestStelleSichern(maschinen) {
+  const st = (maschinen || []).find(istRuestStelle);
+  if (st && !ruestStelleOffen(maschinen)) return maschinen;
+  if (st) {
+    await maschineSpeichern({ id: st.id, name: st.name, sort: st.sort, daten: { ...(st.daten || {}), ruest: String(ruestSatzVorschlag(maschinen)) } });
+    return await maschinenLaden();
+  }
+  await maschineSpeichern({ name: RUEST_STELLE, sort: 9999,
+    daten: { modus: "hand", fix: "0", var: "0", ruest: String(ruestSatzVorschlag(maschinen) || "") } });
+  return await maschinenLaden();
+}
+
+// Baut eine Kalkulation um: Erst- und Folgerüsten (auch je Staffel) einer
+// Maschine wandern in „Maschine einrichten“ davor, mit derselben FGK.
+// satzAnders: der Rüstsatz der Maschine war nicht der der Kostenstelle.
+export function ruestenUmbauen(k0, maschinen) {
+  const stelle = (maschinen || []).find(istRuestStelle);
+  if (!stelle || !k0 || !Array.isArray(k0.ags)) return { k: k0, geaendert: false, satzAnders: false };
+  const k = structuredClone(k0);
+  const staffeln = Array.isArray(k.staffeln) ? k.staffeln : [];
+  const eigen = (s, key) => ((s.ag || {})[key]) || null;
+  const satzStelle = stundensatz(stelle).ruest;
+  let geaendert = false, satzAnders = false;
+  const benutzt = new Set();
+  const neu = [];
+  for (const a of k.ags) {
+    const m = a.art === "extern" ? null : maschinen.find((x) => x.id === a.masch);
+    if (istEinrichten(a)) {
+      // Einrichten ohne Maschine oder noch auf einer Maschine: Kostenstelle
+      if (a.masch !== stelle.id && (!m || !istRuestStelle(m))) {
+        if (m && istMaschine(m) && hatRuest(a) && Math.abs(stundensatz(m).ruest - satzStelle) > 0.001) satzAnders = true;
+        a.masch = stelle.id; geaendert = true;
+      }
+      neu.push(a); continue;
+    }
+    const stRuest = a.multi && staffeln.some((s) => hatRuest(eigen(s, a.key)));
+    if (!m || !istMaschine(m) || !(hatRuest(a) || stRuest)) { neu.push(a); continue; }
+    if (Math.abs(stundensatz(m).ruest - satzStelle) > 0.001) satzAnders = true;
+    // Ein leeres Einrichten davor nehmen, sonst ein neues einfügen
+    let e = [...neu].reverse().find((x) => istEinrichten(x) && x.masch === stelle.id && !benutzt.has(x.key)
+      && !hatRuest(x) && !staffeln.some((s) => hatRuest(eigen(s, x.key))));
+    if (!e) {
+      e = { bez: "Maschine einrichten", art: "intern", masch: stelle.id, te: "0", erst: "0", folge: "0", fgk: "", key: "agr" + (a.key || neu.length) };
+      neu.push(e);
+    }
+    benutzt.add(e.key);
+    e.erst = a.erst || "0"; e.folge = a.folge || "0"; e.fgk = a.fgk || "";
+    a.erst = "0"; a.folge = "0";
+    if (a.multi) {
+      for (const s of staffeln) {
+        const q = eigen(s, a.key);
+        if (!q) continue;
+        const w = {};
+        for (const n of ["erst", "folge", "fgk"]) if (String(q[n] ?? "").trim()) w[n] = q[n];
+        if (Object.keys(w).length) { e.multi = true; s.ag = { ...(s.ag || {}), [e.key]: { ...((s.ag || {})[e.key] || {}), ...w } }; }
+        delete q.erst; delete q.folge;
+      }
+    }
+    neu.push(a); geaendert = true;
+  }
+  k.ags = neu;
+  return { k: geaendert ? k : k0, geaendert, satzAnders };
+}
+
 // Kostenstelle aus dem Namen des Arbeitsgangs (Wunsch Patrick 25. November 2026): Waschen → Reinigungsanlage,
 // Kontrolle → Kontrolle, Abpacken/Versand → Spedition. Bei einem Maschinen-AG wählt man selbst (null).
 export function kostenstelleFuer(bez, maschinen) {
   const t = String(bez || "");
-  const name = /wasch|reinig/i.test(t) ? "Reinigungsanlage"
+  const name = /einricht/i.test(t) ? RUEST_STELLE
+    : /wasch|reinig/i.test(t) ? "Reinigungsanlage"
     : /abpack|versand|einlager|spedition|verpack/i.test(t) ? "Spedition"
     : /kontroll|prüf|pruef/i.test(t) ? "Kontrolle" : "";
   if (!name) return null;
@@ -484,7 +583,7 @@ export function startArbeitsplan(maschinen) {
   const ag = (bez, masch, ruest, fgk = "") => ({ bez, art: "intern", masch, te: "0", erst: ruest, folge: ruest, fgk });
   return [
     ag("Material bereitstellen", "", "0"),
-    ag("Maschine einrichten", "", "0"),
+    ag("Maschine einrichten", id(RUEST_STELLE), "0", FGK_DREHEN),
     ag("Erstteilprüfung", id("Kontrolle"), "0.5"),
     ag("Drehen komplett", "", "0", FGK_DREHEN),
     ag("Waschen fettfrei", id("Reinigungsanlage"), "0"),
