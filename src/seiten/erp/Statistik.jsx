@@ -277,10 +277,15 @@ function Umsatz({ d }) {
   const [von, setVon] = useState(1);
   const [bis, setBis] = useState(12);
   const [budget, setBudget] = useState(null);
-  useGemerkt(gemerkt, { umsatzJahr: jahr });
+  // Vergleich mit Vorjahren (Wunsch Patrick 28. November 2026: „option mit vergleich zu vorjahren“):
+  // fakturierter Umsatz der gewählten Vorjahre je Monat und die Abweichung dazu
+  const [vergleich, setVergleich] = useState(gemerkt.umsatzVergleich || 0);
+  useGemerkt(gemerkt, { umsatzJahr: jahr, umsatzVergleich: vergleich });
   useEffect(() => { let weg = false; budgetLaden().then((b) => { if (!weg) setBudget(b); }); return () => { weg = true; }; }, []);
-  const gw = useGewatecBelege({ an: true, typen: ["rechnung", "gutschrift"], von: jahr + "-01-01", bis: jahr + "-12-31", anzahl: 20000, suche: "" });
+  const gw = useGewatecBelege({ an: true, typen: ["rechnung", "gutschrift"], von: (jahr - vergleich) + "-01-01", bis: jahr + "-12-31", anzahl: 20000 * (vergleich + 1), suche: "" });
   const { fakt, lief, best } = useMemo(() => umsatzRechnen(d, jahr, gw.zeilen), [d, jahr, gw.zeilen]);
+  const vorjahre = useMemo(() => Array.from({ length: vergleich }, (x, k) => jahr - 1 - k)
+    .map((y) => ({ y, fakt: umsatzRechnen(d, y, gw.zeilen).fakt })), [d, jahr, vergleich, gw.zeilen]);
   const bud = ((budget || {})[jahr] || []).map(zahl);
   const monate = MONATE.map((m, i) => i).filter((i) => i + 1 >= von && i + 1 <= bis);
   const gesamt = (i) => fakt[i] + lief[i] + best[i];
@@ -297,7 +302,7 @@ function Umsatz({ d }) {
   };
   const zeilen = [["Umsatz (fakt.)", (i) => fakt[i]], ["Umsatz (geliefert)", (i) => lief[i]], ["Umsatz Auftr. Best.", (i) => best[i]]];
   const jahre = []; for (let j = jetzt + 1; j >= 2016; j--) jahre.push(j);
-  const drucken = () => umsatzDrucken(jahr, monate, zeilen, gesamt, bud);
+  const drucken = () => umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre.map(({ y, fakt: vf }) => [y, (i) => vf[i], (i) => fakt[i] - vf[i]]));
   return <div className="umsatz" data-umsatz={jahr}>
     <div className="mat-kopf">
       <label className="gf-f"><span className="gf-l">Jahr</span>
@@ -306,6 +311,10 @@ function Umsatz({ d }) {
         <select value={von} onChange={(e) => setVon(Number(e.target.value))} data-umsatz-von="">{MONATE.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
       <label className="gf-f"><span className="gf-l">bis Monat</span>
         <select value={bis} onChange={(e) => setBis(Number(e.target.value))} data-umsatz-bis="">{MONATE.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
+      <label className="gf-f"><span className="gf-l">Vergleich</span>
+        <select value={vergleich} onChange={(e) => setVergleich(Number(e.target.value))} data-umsatz-vergleich="">
+          {[[0, "ohne"], [1, "mit Vorjahr"], [2, "2 Vorjahre"], [3, "3 Vorjahre"], [5, "5 Vorjahre"]].map(([w, t]) => <option key={w} value={w}>{t}</option>)}
+        </select></label>
       {alt.istAdmin && alt.istAdmin() && <button className="knopf knopf--klein" data-umsatz-budget="" onClick={budgetAendern}>Budget {jahr}</button>}
       <button className="knopf knopf--klein" onClick={drucken}>Drucken</button>
       {gw.laedt && <span className="klein">Gewatec lädt …</span>}
@@ -320,13 +329,17 @@ function Umsatz({ d }) {
           <tr><td>Budget</td>{monate.map((i) => <td key={i} className="rechts">{rund(bud[i] || 0)}</td>)}<td className="rechts"><b>{rund(summe((i) => bud[i] || 0))}</b></td></tr>
           <tr data-umsatz-zeile="differenz"><td>Differenz</td>{monate.map((i) => { const n = gesamt(i) - (bud[i] || 0); return <td key={i} className={"rechts " + diffKlasse(n)}>{rund(n)}</td>; })}
             <td className={"rechts " + diffKlasse(summe(gesamt) - summe((i) => bud[i] || 0))}><b>{rund(summe(gesamt) - summe((i) => bud[i] || 0))}</b></td></tr>
+          {vorjahre.map(({ y, fakt: vf }) => { const ab = (i) => fakt[i] - vf[i]; const tv = summe(vf), ta = summe(ab); return [
+            <tr key={y} className="umsatz__vorjahr" data-umsatz-zeile={"vorjahr-" + y}><td>Umsatz (fakt.) {y}</td>{monate.map((i) => <td key={i} className="rechts">{rund(vf[i])}</td>)}<td className="rechts"><b>{rund(tv)}</b></td></tr>,
+            <tr key={y + "a"} data-umsatz-zeile={"abweichung-" + y}><td>Abweichung fakt. zu {y}</td>{monate.map((i) => <td key={i} className={"rechts " + diffKlasse(ab(i))}>{rund(ab(i))}</td>)}
+              <td className={"rechts " + diffKlasse(ta)}><b>{rund(ta)}</b>{tv ? " (" + (ta >= 0 ? "+" : "") + (Math.round(ta / tv * 1000) / 10) + " %)" : ""}</td></tr>]; })}
         </tbody>
       </table>
     </div>
   </div>;
 }
 
-function umsatzDrucken(jahr, monate, zeilen, gesamt, bud) {
+function umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre) {
   const esc = alt.esc;
   const zelle = (n, fett, farbe) => "<td class='r" + (farbe ? (n < 0 ? " minus" : " plus") : "") + "'>" + (fett ? "<b>" : "") + esc(rund(n)) + (fett ? "</b>" : "") + "</td>";
   const tot = (fn) => monate.reduce((s, i) => s + fn(i), 0);
@@ -341,11 +354,16 @@ function umsatzDrucken(jahr, monate, zeilen, gesamt, bud) {
     + zeilen.map(([t, fn]) => "<tr><td>" + esc(t) + "</td>" + monate.map((i) => zelle(fn(i), true)).join("") + "</tr>").join("")
     + "<tr class='g'><td><b>Umsatz gesamt</b></td>" + monate.map((i) => zelle(gesamt(i), true)).join("") + "</tr>"
     + "<tr><td>Budget</td>" + monate.map((i) => zelle(b(i), true)).join("") + "</tr>"
-    + "<tr><td>Differenz</td>" + monate.map((i) => zelle(gesamt(i) - b(i), true, true)).join("") + "</tr></tbody></table>"
+    + "<tr><td>Differenz</td>" + monate.map((i) => zelle(gesamt(i) - b(i), true, true)).join("") + "</tr>"
+    + (vorjahre || []).map(([y, vf, ab]) => "<tr class='g'><td>Umsatz (fakt.) " + y + "</td>" + monate.map((i) => zelle(vf(i))).join("") + "</tr>"
+      + "<tr><td>Abweichung fakt. zu " + y + "</td>" + monate.map((i) => zelle(ab(i), false, true)).join("") + "</tr>").join("")
+    + "</tbody></table>"
     + "<h2>Jahreswerte " + jahr + "</h2><table class='j' style='width:auto'>"
     + zeilen.map(([t, fn]) => "<tr><td>" + esc(t) + "</td>" + zelle(tot(fn)) + "</tr>").join("")
     + "<tr class='g'><td><b>Umsatz gesamt</b></td>" + zelle(tot(gesamt), true) + "</tr><tr><td>Budget</td>" + zelle(tot(b), true) + "</tr>"
-    + "<tr><td>Differenz</td>" + zelle(tot(gesamt) - tot(b), true, true) + "</tr></table>"
+    + "<tr><td>Differenz</td>" + zelle(tot(gesamt) - tot(b), true, true) + "</tr>"
+    + (vorjahre || []).map(([y, vf, ab]) => "<tr><td>Umsatz (fakt.) " + y + "</td>" + zelle(tot(vf)) + "</tr><tr><td>Abweichung fakt. zu " + y + "</td>" + zelle(tot(ab), false, true) + "</tr>").join("")
+    + "</table>"
     + "<script>setTimeout(()=>print(),300)</script></body></html>";
   const w = window.open("", "_blank");
   if (!w) { alt.meldung("Das Fenster wurde vom Browser blockiert.", "warn"); return; }

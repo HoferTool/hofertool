@@ -2,6 +2,9 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.960.0 (28. November 2026)
+- Test ERP → Statistik → Umsatzentwicklung: Auswahl „Vergleich“ (ohne, Vorjahr, 2, 3 oder 5 Vorjahre) zeigt je Vorjahr den fakturierten Umsatz je Monat und die Abweichung dazu, im Total mit Prozent; auch im Druck (Wunsch Patrick: „option mit vergleich zu vorjahren“).
+
 ## 1.959.0 (28. November 2026)
 - Test ERP: neuer Hauptreiter **Statistik** (Wunsch Patrick: „darin will ich als erstes auftrags, und bestell journale“) mit Auftragsjournal, Bestelljournal und Umsatzentwicklung (`src/seiten/erp/Statistik.jsx`). Journale wie im Gewatec: Filter Kunde/Lieferant, Artikel, Nr. von–bis, Bestell-Nr., Liefertermin, Datum, Art; Liefertermine Offen/Erledigt/Alle und Termine/Abrufe/Alle; eine Zeile je Liefertermin (Lieferplan wird mit der gelieferten Menge abgehakt), Summe offen, Summe markiert, offener Wert, Drucken und CSV; Erledigtes auf Wunsch mit Gewatec-Verlauf. Umsatzentwicklung je Monat mit Jahr und Monat von–bis: fakturiert (Rechnungen minus Gutschriften, frühere Jahre aus dem Gewatec-Verlauf), geliefert (Lieferscheine ohne Rechnung), Auftragsbestand (ohne Termin/Abruf im Dezember), Budget je Monat (`app_config` „erp_budget“, nur Admins ändern) und Differenz, Druck wie das Gewatec-Blatt.
 - Fibu ist kein Hauptreiter mehr, sondern ein Knopf unter Rechnungen (Wunsch Patrick).
