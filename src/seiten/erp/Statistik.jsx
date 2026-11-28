@@ -287,10 +287,12 @@ function Umsatz({ d }) {
   const [vergleich, setVergleich] = useState(gemerkt.umsatzVergleich || 0);
   useGemerkt(gemerkt, { umsatzJahr: jahr, umsatzVergleich: vergleich });
   useEffect(() => { let weg = false; budgetLaden().then((b) => { if (!weg) setBudget(b); }); return () => { weg = true; }; }, []);
-  const gw = useGewatecBelege({ an: true, typen: ["rechnung", "gutschrift"], von: (jahr - vergleich) + "-01-01", bis: jahr + "-12-31", anzahl: 20000 * (vergleich + 1), suche: "" });
+  // 99 = „alle bis 2016“ (Wunsch Patrick 28. November 2026); nie vor 2016 zurück, dort beginnt der Gewatec-Verlauf
+  const nVj = Math.max(0, Math.min(vergleich, jahr - ERSTES_JAHR));
+  const gw = useGewatecBelege({ an: true, typen: ["rechnung", "gutschrift"], von: (jahr - nVj) + "-01-01", bis: jahr + "-12-31", anzahl: 20000 * (nVj + 1), suche: "" });
   const { fakt, lief, best } = useMemo(() => umsatzRechnen(d, jahr, gw.zeilen), [d, jahr, gw.zeilen]);
-  const vorjahre = useMemo(() => Array.from({ length: vergleich }, (x, k) => jahr - 1 - k)
-    .map((y) => ({ y, fakt: umsatzRechnen(d, y, gw.zeilen).fakt })), [d, jahr, vergleich, gw.zeilen]);
+  const vorjahre = useMemo(() => Array.from({ length: nVj }, (x, k) => jahr - 1 - k)
+    .map((y) => ({ y, fakt: umsatzRechnen(d, y, gw.zeilen).fakt })), [d, jahr, nVj, gw.zeilen]);
   const bud = ((budget || {})[jahr] || []).map(zahl);
   const monate = MONATE.map((m, i) => i).filter((i) => i + 1 >= von && i + 1 <= bis);
   const gesamt = (i) => fakt[i] + lief[i] + best[i];
@@ -306,7 +308,7 @@ function Umsatz({ d }) {
     setBudget(neu); alt.meldung("Budget gespeichert.", "gut");
   };
   const zeilen = [["Umsatz (fakt.)", (i) => fakt[i]], ["Umsatz (geliefert)", (i) => lief[i]], ["Umsatz Auftr. Best.", (i) => best[i]]];
-  const jahre = []; for (let j = jetzt + 1; j >= 2016; j--) jahre.push(j);
+  const jahre = []; for (let j = jetzt + 1; j >= ERSTES_JAHR; j--) jahre.push(j);
   const drucken = () => umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre.map(({ y, fakt: vf }) => [y, (i) => vf[i], (i) => fakt[i] - vf[i]]));
   return <div className="umsatz" data-umsatz={jahr}>
     <div className="mat-kopf">
@@ -318,7 +320,7 @@ function Umsatz({ d }) {
         <select value={bis} onChange={(e) => setBis(Number(e.target.value))} data-umsatz-bis="">{MONATE.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
       <label className="gf-f"><span className="gf-l">Vergleich</span>
         <select value={vergleich} onChange={(e) => setVergleich(Number(e.target.value))} data-umsatz-vergleich="">
-          {[[0, "ohne"], [1, "mit Vorjahr"], [2, "2 Vorjahre"], [3, "3 Vorjahre"], [5, "5 Vorjahre"]].map(([w, t]) => <option key={w} value={w}>{t}</option>)}
+          {[[0, "ohne"], [1, "mit Vorjahr"], [2, "2 Vorjahre"], [3, "3 Vorjahre"], [5, "5 Vorjahre"], [99, "alle bis " + ERSTES_JAHR]].map(([w, t]) => <option key={w} value={w}>{t}</option>)}
         </select></label>
       {alt.istAdmin && alt.istAdmin() && <button className="knopf knopf--klein" data-umsatz-budget="" onClick={budgetAendern}>Budget {jahr}</button>}
       <button className="knopf knopf--klein" onClick={drucken}>Drucken</button>
@@ -383,7 +385,8 @@ function umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre) {
 // Links Balken je Monat (gewähltes Jahr kräftig blau, Vorjahre heller), Budget als gestrichelte Linie;
 // rechts der aufgelaufene Umsatz als Linien, damit man sieht, wann ein Jahr das andere überholt.
 // Reines SVG ohne Zusatzbibliothek, passt sich der Breite an (viewBox), Werte beim Darüberfahren.
-const FARBEN = ["#0b5cad", "#f39c12", "#16a085", "#8e44ad", "#c0392b", "#7f8c8d"];
+const ERSTES_JAHR = 2016;
+const FARBEN = ["#0b5cad", "#f39c12", "#16a085", "#8e44ad", "#c0392b", "#7f8c8d", "#d35400", "#2c3e50", "#27ae60", "#e84393", "#6c5ce7", "#00838f"];
 const kurzChf = (n) => (Math.abs(n) >= 1e6 ? (Math.round(n / 1e5) / 10) + " Mio" : Math.abs(n) >= 1e3 ? Math.round(n / 1e3) + "k" : String(Math.round(n)));
 function schritt(max) {
   const roh = max / 4; const p = Math.pow(10, Math.floor(Math.log10(roh || 1)));
@@ -400,7 +403,7 @@ function UmsatzGrafik({ jahr, fakt, vorjahre, monate, bud }) {
   const summe = (w) => vergleichMonate.reduce((s, i) => s + (w[i] || 0), 0);
   const aktuell = summe(fakt);
   // Balken
-  const B = 640, H = 240, L = 48, U = 26, O = 12;
+  const B = reihen.length > 6 ? 1100 : reihen.length > 4 ? 820 : 640, H = 240, L = 48, U = 26, O = 12;
   const maxBalken = Math.max(1, ...monate.flatMap((i) => reihen.map((r) => r.w[i] || 0)), ...monate.map((i) => bud[i] || 0));
   const st = schritt(maxBalken); const top = Math.ceil(maxBalken / st) * st;
   const yB = (v) => O + (H - O - U) * (1 - v / top);
@@ -414,7 +417,7 @@ function UmsatzGrafik({ jahr, fakt, vorjahre, monate, bud }) {
   const yK = (v) => O + (H - O - U) * (1 - v / top2);
   const achse = (topW, stW, yF) => { const z = []; for (let v = 0; v <= topW + 1e-6; v += stW) z.push(v); return z.map((v) =>
     <g key={v}><line x1={L} x2={B - 4} y1={yF(v)} y2={yF(v)} className="ug__gitter" /><text x={L - 6} y={yF(v) + 4} textAnchor="end" className="ug__achse">{kurzChf(v)}</text></g>); };
-  return <div className="ug" data-umsatz-grafik="">
+  return <div className={"ug" + (reihen.length > 4 ? " ug--viele" : "")} data-umsatz-grafik="">
     <div className="ug__kacheln">
       <div className="ug__kachel ug__kachel--haupt" style={{ borderColor: FARBEN[0] }}>
         <span>{jahr}{vergleichMonate.length < monate.length ? " bis " + MONATE[bisMonat] : ""}</span><b>{rund(aktuell)}</b><small>CHF fakturiert</small></div>

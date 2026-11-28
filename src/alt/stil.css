@@ -18087,3 +18087,5 @@ body.dunkel .ug__kachel, body.dunkel .ug__bild { background: #202a37; }
 body.dunkel .ug__gitter { stroke: #2f3b4b; }
 body.dunkel .ug__achse { fill: #aab4c2; }
 body.dunkel .ug__kachel--haupt b { color: #7fb8ff !important; }
+/* Viele Vorjahre (1.963.0): Bilder untereinander und breit, damit die Balken lesbar bleiben */
+.ug--viele .ug__flaechen { grid-template-columns: 1fr; }

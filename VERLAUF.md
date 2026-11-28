@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.963.0 (28. November 2026)
+
+Umsatzentwicklung: Vergleich „alle bis 2016“ (alle Vorjahre mit Gewatec-Verlauf). Bei mehr als drei Vorjahren stehen die Bilder untereinander und breiter, zwölf Farben.
+
 ## 1.962.0 (28. November 2026)
 
 HOFER-ERP → Statistik → Umsatzentwicklung: sobald ein Vorjahresvergleich gewählt ist, erscheint oben eine Grafik (Kacheln mit % gegen jedes Vorjahr für die gleichen Monate, Balken je Monat mit gestrichelter Budget-Linie, aufgelaufener Umsatz als Linien). Test `pruefstand/erp_statistik.py`.

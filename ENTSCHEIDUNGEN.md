@@ -247,3 +247,4 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 - **HOFER-ERP** (seit 1.961.0, Wunsch Patrick 28. November 2026): das Test ERP heisst im Menü und auf der Seite HOFER-ERP und steht zuoberst vor der Planwand; Pfad `#/erp` und Sichtbarkeit (Vermerk `erpSehen`, Admins) unverändert.
 
 - Umsatzentwicklung (1.962.0, Patrick 28. November 2026): mit Vorjahresvergleich immer eine grafische Ansicht (Kacheln, Balken je Monat mit Budget, aufgelaufene Linien); ohne Vergleich keine Grafik. Laufendes Jahr in den Kacheln nur bis zum aktuellen Monat.
+- Umsatzentwicklung (1.963.0): Vergleich bis „alle bis 2016“ (Patrick: „bis alle vorhandenen vorjahre“); nie vor 2016, dort beginnt der Gewatec-Verlauf.
