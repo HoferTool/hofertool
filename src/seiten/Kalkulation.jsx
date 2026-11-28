@@ -418,6 +418,8 @@ function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
           }}>Artikel und Arbeitsplan übernehmen</button>
           <button className="knopf knopf--klein" id="kalk-kopieren" onClick={kopieren}>Kopieren</button>
           <button className="knopf knopf--klein knopf--gefahr-leise" id="kalk-loeschen" onClick={loeschen}>Löschen</button>
+          {/* Schliessen fragt bei Änderungen, ob gespeichert werden soll (Wunsch Patrick 28. November 2026) */}
+          <button className="knopf knopf--klein" id="kalk-schliessen" onClick={schliessen}>Schliessen</button>
         </div>
       </div>
 
