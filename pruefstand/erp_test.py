@@ -176,7 +176,7 @@ with sync_playwright() as p:
     while pg.locator("[data-erp-beleg]").count(): pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(200)
 
     # Fibu: Rechnung und Gutschrift
-    pg.click("[data-erp-reiter='fibu']"); pg.click("text=Alle offenen wählen")
+    pg.click("[data-erp-reiter='rechnung']"); pg.click("[data-erp-reart='fibu']"); pg.click("text=Alle offenen wählen")
     with pg.expect_download() as dl:
         pg.click("[data-erp-aktion='fibu']")
     text = open(dl.value.path(), encoding="utf-8-sig", newline="").read()

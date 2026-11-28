@@ -1,0 +1,354 @@
+// Test ERP → Statistik (seit 1.959.0, Wunsch Patrick 28. November 2026: „mach mir einen
+// bereich statistik. darin will ich als erstes auftrags, und bestell journale“, Vorlage
+// Auftragsjournal aus dem Gewatec). Je Journal oben die Filter, darunter eine Zeile je
+// Liefertermin (Termin oder Abruf) mit offener Menge und offenem Wert, unten die Summen.
+// Zeilen anhaken ergibt „Summe offen (markiert)“. Drucken und CSV für Excel.
+// Erledigtes kann den Gewatec-Verlauf (erp_belege_gewatec) mitnehmen; der hat keine Termine.
+import { useState, useMemo, useEffect } from "react";
+import { alt } from "../../bruecke.jsx";
+import { useGemerkt } from "../../bruecke.jsx";
+import { teilMerken } from "../../teile/wiederherstellen.js";
+import { briefBlatt } from "../../teile/briefkopf.js";
+import { useSortierung, sortiert } from "../../teile/sortieren.js";
+import { SortKopf } from "./teile.jsx";
+import { belegOeffnen, geliefert, bestellArt } from "./Belege.jsx";
+import { useGewatecBelege, gwBelegOeffnen, gwBestellArt } from "./GewatecBelege.jsx";
+import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, belegSumme } from "../../daten/erp.js";
+
+const JOURNALE = [["auftrag", "Auftragsjournal"], ["bestellung", "Bestelljournal"], ["umsatz", "Umsatzentwicklung"]];
+const gemerkt = { journal: "auftrag", filter: {} };
+teilMerken("erp-statistik", () => ({ ...gemerkt }), (z) => { Object.assign(gemerkt, z); });
+
+export default function Statistik({ d, neu }) {
+  const [journal, setJournal] = useState(gemerkt.journal);
+  useGemerkt(gemerkt, { journal });
+  return <>
+    <div className="mat-kopf">
+      {JOURNALE.map(([w, t]) => <button key={w} className={"knopf" + (journal === w ? " knopf--haupt" : "")} data-erp-statistik={w}
+        onClick={() => setJournal(w)}>{t}</button>)}
+    </div>
+    {journal === "umsatz" ? <Umsatz d={d} /> : <Journal key={journal} d={d} neu={neu} typ={journal} />}
+  </>;
+}
+
+const LEER = { partnerCode: "", partnerName: "", artCode: "", artName: "", zeichnung: "", ident: "", nrVon: "", nrBis: "",
+  ihreVon: "", ihreBis: "", terminVon: "", terminBis: "", datumVon: "", datumBis: "", art: "", stand: "offen", termine: "alle", gw: false };
+
+// Liefertermin einer Abrufzeile als Datum (für Filter und Sortierung)
+const terminIso = (x) => x.termin || (x.kw ? kwZuDatum(x.kw) : "");
+const terminAnzeige = (x) => (x.abruf ? "Abruf" + (x.bis ? " bis " + datumText(x.bis) : "")
+  : x.kw && !x.termin ? "KW " + x.kw : x.termin ? (x.kw ? "KW " + kwText(x.termin) + " · " : "") + datumText(x.termin) : "–");
+
+// Eine Zeile je Liefertermin. Bei Rahmen mit Lieferplan wird die gelieferte bzw.
+// eingegangene Menge der Reihe nach auf die Termine verteilt (wie im Lieferplan).
+function journalZeilen(d, typ) {
+  const z = [];
+  d.belege.filter((b) => b.typ === typ && b.status !== "storniert").forEach((b) => {
+    const partner = d.partnerMap.get(b.partner_id) || {};
+    (d.posJe.get(b.id) || []).forEach((p, pi) => {
+      const a = d.artikelMap.get(p.artikel_id) || {};
+      const pd = p.daten || {};
+      const da = typ === "auftrag" ? geliefert(d, p) : gebucht(d, p.id, "eingang") + zahl(pd.geliefert_gewatec);
+      // Wert je Stück wie im Beleg (mit Rabatt und Teuerung)
+      const preis = zahl(p.menge) > 0 ? posBetrag(p) / zahl(p.menge) : p.preis != null ? zahl(p.preis) / (posPe(p) || 1) : 0;
+      const abrufe = (pd.abrufe || []).filter((x) => zahl(x.menge) > 0);
+      const termine = abrufe.length ? abrufe : [{ termin: p.termin || "", kw: p.termin_kw ? (p.termin ? kwText(p.termin) : p.termin_kw) : "", menge: zahl(p.menge) }];
+      let rest = da;
+      termine.forEach((x, ti) => {
+        const m = zahl(x.menge);
+        const weg = Math.min(m, Math.max(0, rest)); rest -= weg;
+        const offen = b.status === "abgeschlossen" ? 0 : Math.max(0, m - weg);
+        z.push({ key: p.id + ":" + ti, b, p, echt: true, partnerCode: partner.nr || "", partnerName: partner.name || "",
+          artCode: a.nr ? a.nr + (pd.idx || a.idx ? " " + (pd.idx || a.idx) : "") : p.text || "", artName: a.bezeichnung || p.text || "",
+          zeichnung: a.zeichnung || "", ident: (a.daten || {}).kunden_nr || "", nr: b.nr, pos: p.pos || (pi + 1) * 10,
+          ihre: (b.daten || {}).ihre_nr || (b.daten || {}).bestellung || "", datum: b.datum || "", art: b.art || "einzel",
+          beArt: typ === "bestellung" ? bestellArt(d, b) : "", abruf: !!x.abruf, termin: terminIso(x), terminText: terminAnzeige(x),
+          menge: m, da: weg, offen, me: p.einheit || a.einheit || "", wert: offen * preis });
+      });
+    });
+  });
+  return z;
+}
+
+// Gewatec-Verlauf als erledigte Zeilen (eine je Position, ohne Termin)
+function gwZeilen(d, typ, zeilen) {
+  return zeilen.map((g) => {
+    const a = (g.artikel_id && d.artikelMap.get(g.artikel_id)) || {};
+    const pa = (g.partner_id && d.partnerMap.get(g.partner_id)) || {};
+    return { key: g.gw_key, gw: g, echt: false, partnerCode: pa.nr || "", partnerName: pa.name || g.partner || "",
+      artCode: a.nr || g.artikelcode || "", artName: a.bezeichnung || g.text || "", zeichnung: a.zeichnung || "", ident: (a.daten || {}).kunden_nr || "",
+      nr: g.nr, pos: (g.daten || {}).pos || "", ihre: g.ihre_nr || "", datum: g.datum || "", art: "einzel",
+      beArt: typ === "bestellung" ? gwBestellArt(d, { pos: [g] }) : "", abruf: false, termin: "", terminText: "Gewatec",
+      menge: zahl(g.menge), da: zahl(g.menge), offen: 0, me: g.einheit || "", wert: 0 };
+  });
+}
+
+const enthaelt = (t, s) => !s.trim() || String(t || "").toLowerCase().includes(s.trim().toLowerCase());
+const zwischen = (w, von, bis) => (!von || (w && w >= von)) && (!bis || (w && w <= bis));
+const nrZwischen = (w, von, bis) => (!von || String(w) >= von.trim()) && (!bis || String(w) <= bis.trim());
+
+function Journal({ d, neu, typ }) {
+  const auftrag = typ === "auftrag";
+  const [f, setF] = useState(() => ({ ...LEER, ...((gemerkt.filter || {})[typ] || {}) }));
+  useGemerkt(gemerkt, { filter: { ...(gemerkt.filter || {}), [typ]: f } });
+  const set = (n) => (e) => { const v = e.target.type === "checkbox" ? e.target.checked : e.target.value; setF((x) => ({ ...x, [n]: v })); };
+  const [mark, setMark] = useState(() => new Set());
+  const [sort, sortKlick] = useSortierung();
+  const [gwAnzahl, setGwAnzahl] = useState(3000);
+  const gwAn = f.gw && f.stand !== "offen" && f.termine !== "abrufe";
+  const gw = useGewatecBelege({ an: gwAn, typen: [typ], anzahl: gwAnzahl, suche: "" });
+  const alle = useMemo(() => journalZeilen(d, typ), [d, typ]);
+  const echteNr = useMemo(() => new Set(d.belege.filter((b) => b.typ === typ).map((b) => b.nr)), [d, typ]);
+  const zeilen = alle.concat(gwAn ? gwZeilen(d, typ, gw.zeilen.filter((g) => !echteNr.has(g.nr))) : []).filter((z) =>
+    enthaelt(z.partnerCode, f.partnerCode) && enthaelt(z.partnerName, f.partnerName) && enthaelt(z.artCode, f.artCode)
+    && enthaelt(z.artName, f.artName) && enthaelt(z.zeichnung, f.zeichnung) && enthaelt(z.ident, f.ident)
+    && nrZwischen(z.nr, f.nrVon, f.nrBis) && nrZwischen(z.ihre, f.ihreVon, f.ihreBis)
+    && zwischen(z.termin, f.terminVon, f.terminBis) && zwischen(z.datum, f.datumVon, f.datumBis)
+    && (!f.art || (auftrag ? z.art === f.art : z.beArt === f.art))
+    && (f.stand === "alle" || (f.stand === "offen" ? z.offen > 0 : z.offen <= 0))
+    && (f.termine === "alle" || (f.termine === "abrufe" ? z.abruf : !z.abruf)));
+  const spalten = [
+    ["Artikel-Code", (z) => z.artCode], ["Artikel-Matchcode", (z) => z.artName], ["Zeichnungs-Nr.", (z) => z.zeichnung],
+    ["Ident-Nr.", (z) => z.ident], [auftrag ? "Kunden-Code" : "Lieferanten-Code", (z) => z.partnerCode], [auftrag ? "Kunde" : "Lieferant", (z) => z.partnerName],
+    [auftrag ? "Auftrags-Nr-Pos." : "Bestell-Nr-Pos.", (z) => z.nr + (z.pos ? "-" + z.pos : "")], ["Liefertermin", (z) => z.terminText, (z) => z.termin],
+    ["Fälligkeitsmenge", (z) => mengeText(z.menge), (z) => z.menge], [auftrag ? "Geliefert" : "Eingegangen", (z) => mengeText(z.da), (z) => z.da],
+    ["Offene Menge", (z) => mengeText(z.offen), (z) => z.offen], ["ME", (z) => z.me],
+    [auftrag ? "Offener Auftragswert" : "Offener Bestellwert", (z) => chf(z.wert), (z) => z.wert],
+  ];
+  const RECHTS = [8, 9, 10, 12];
+  const textVon = (z, i) => { const s = spalten[i - 1]; return s ? String(s[2] ? s[2](z) : s[1](z)) : ""; };
+  const reihe = sortiert(zeilen, sort, textVon);
+  const summeOffen = zeilen.reduce((s, z) => s + z.offen, 0);
+  const summeMark = zeilen.filter((z) => mark.has(z.key)).reduce((s, z) => s + z.offen, 0);
+  const summeWert = zeilen.reduce((s, z) => s + z.wert, 0);
+  const oeffnen = (z) => (z.echt ? belegOeffnen(d, neu, z.b) : gwBelegOeffnen(d, typ, z.nr));
+  const markUm = (k) => setMark((m) => { const n = new Set(m); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const titel = auftrag ? "Auftragsjournal" : "Bestelljournal";
+  const F = ({ l, n, typ: t, w }) => <label className="gf-f"><span className="gf-l">{l}</span>
+    <input type={t || "text"} value={f[n]} onChange={set(n)} data-journal-feld={n} style={w ? { maxWidth: w } : undefined} /></label>;
+  return <div className="journal" data-journal={typ}>
+    <div className="journal__filter">
+      <fieldset className="gf-gruppe"><legend>{auftrag ? "Kunde" : "Lieferant"}</legend>
+        {F({ l: "Code", n: "partnerCode" })}{F({ l: "Matchcode", n: "partnerName" })}</fieldset>
+      <fieldset className="gf-gruppe"><legend>Artikel</legend>
+        {F({ l: "Code", n: "artCode" })}{F({ l: "Matchcode", n: "artName" })}{F({ l: "Zeichnungs-Nr.", n: "zeichnung" })}{F({ l: "Ident-Nr.", n: "ident" })}</fieldset>
+      <fieldset className="gf-gruppe journal__bereich"><legend>{auftrag ? "Auftrag" : "Bestellung"}</legend>
+        <div className="journal__vonbis"><span>{auftrag ? "Auftrags-Nr." : "Bestell-Nr."}</span>{F({ l: "von", n: "nrVon" })}{F({ l: "bis", n: "nrBis" })}</div>
+        <div className="journal__vonbis"><span>{auftrag ? "Bestell-Nr. Kunde" : "Bestätigung"}</span>{F({ l: "von", n: "ihreVon" })}{F({ l: "bis", n: "ihreBis" })}</div>
+        <div className="journal__vonbis"><span>Liefertermin</span>{F({ l: "von", n: "terminVon", typ: "date" })}{F({ l: "bis", n: "terminBis", typ: "date" })}</div>
+        <div className="journal__vonbis"><span>{auftrag ? "Auftragsdatum" : "Bestelldatum"}</span>{F({ l: "von", n: "datumVon", typ: "date" })}{F({ l: "bis", n: "datumBis", typ: "date" })}</div>
+        <label className="gf-f"><span className="gf-l">{auftrag ? "Auftragsart" : "Bestellart"}</span>
+          <select value={f.art} onChange={set("art")} data-journal-feld="art">
+            <option value="">Alle</option>
+            {(auftrag ? [["einzel", "Einzelauftrag"], ["rahmen", "Rahmenauftrag"]] : [["roh", "Rohmaterial"], ["za", "ZA extern"], ["andere", "Andere"]])
+              .map(([w, t]) => <option key={w} value={w}>{t}</option>)}
+          </select></label>
+      </fieldset>
+      <fieldset className="gf-gruppe"><legend>Liefertermine</legend>
+        {[["offen", "Offen"], ["erledigt", "Erledigt"], ["alle", "Alle"]].map(([w, t]) => <label key={w} className="feld-haken" data-journal-stand={w}>
+          <input type="radio" name={"stand-" + typ} checked={f.stand === w} onChange={() => setF((x) => ({ ...x, stand: w }))} /><span>{t}</span></label>)}
+        <hr />
+        {[["termine", "Termine"], ["abrufe", "Abrufe"], ["alle", "Alle"]].map(([w, t]) => <label key={w} className="feld-haken" data-journal-termine={w}>
+          <input type="radio" name={"termine-" + typ} checked={f.termine === w} onChange={() => setF((x) => ({ ...x, termine: w }))} /><span>{t}</span></label>)}
+        <hr />
+        <label className="feld-haken" title="Alte Belege aus dem Gewatec, nur bei Erledigt oder Alle" data-journal-gw="">
+          <input type="checkbox" checked={f.gw} onChange={set("gw")} /><span>Gewatec-Verlauf{gwAn && gw.laedt ? " …" : ""}</span></label>
+      </fieldset>
+    </div>
+    <div className="mat-kopf">
+      <button className="knopf knopf--klein" onClick={() => { setF({ ...LEER }); setMark(new Set()); }}>Filter leeren</button>
+      <span className="klein" data-journal-anzahl="">{alt.zahlText(zeilen.length)} Zeilen</span>
+      {gwAn && gw.mehr && <button className="knopf knopf--klein" onClick={() => setGwAnzahl((n) => n + 10000)}>Mehr aus dem Gewatec</button>}
+      {gwAn && gw.fehlt && <span className="klein">Gewatec-Verlauf auf dem Server noch nicht eingerichtet.</span>}
+    </div>
+    <div className="gf-tab-huelle journal__tabelle">
+      <table className="gf-tab">
+        <thead><tr><th></th>{spalten.map(([k], i) => <SortKopf key={i} k={k} i={i + 1} sort={sort} klick={sortKlick} className={RECHTS.includes(i) ? "rechts" : ""} />)}</tr></thead>
+        <tbody>
+          {!reihe.length && <tr><td colSpan={spalten.length + 1} className="gf-tab__leer">Keine Zeilen für diese Filter.</td></tr>}
+          {reihe.slice(0, 2000).map((z) => <tr key={z.key} className={"erp-klick" + (z.echt ? "" : " erp-gewatec") + (mark.has(z.key) ? " gewaehlt" : "")}
+            data-journal-zeile={z.nr} onDoubleClick={() => oeffnen(z)}>
+            <td><input type="checkbox" checked={mark.has(z.key)} onChange={() => markUm(z.key)} aria-label="markieren" /></td>
+            {spalten.map(([, fn], i) => <td key={i} className={RECHTS.includes(i) ? "rechts" : ""} onClick={i === 6 ? () => oeffnen(z) : undefined}>
+              {i === 6 ? <b className="journal__nr">{fn(z)}</b> : fn(z)}</td>)}
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+    {reihe.length > 2000 && <p className="klein">Es werden die ersten 2'000 von {alt.zahlText(reihe.length)} Zeilen gezeigt. Summen, Druck und CSV enthalten alle.</p>}
+    <div className="journal__summen">
+      <span>Summe offen <b data-journal-summe="offen">{mengeText(summeOffen)}</b></span>
+      <span>Summe offen (markiert) <b data-journal-summe="markiert">{mengeText(summeMark)}</b></span>
+      <span>{auftrag ? "Offener Auftragswert" : "Offener Bestellwert"} CHF <b data-journal-summe="wert">{chf(summeWert)}</b></span>
+      <button className="knopf" data-journal-drucken="" onClick={() => journalDrucken(titel, spalten, RECHTS, reihe, f, summeOffen, summeWert)}>Journal drucken</button>
+      <button className="knopf" data-journal-csv="" onClick={() => journalCsv(titel, spalten, reihe)}>⬇ CSV für Excel</button>
+    </div>
+  </div>;
+}
+
+function journalDrucken(titel, spalten, rechts, reihe, f, summeOffen, summeWert) {
+  const esc = alt.esc;
+  const filter = [f.partnerCode, f.partnerName, f.artCode, f.artName, f.nrVon && "Nr. ab " + f.nrVon, f.nrBis && "bis " + f.nrBis,
+    f.terminVon && "Termin ab " + datumText(f.terminVon), f.terminBis && "bis " + datumText(f.terminBis),
+    { offen: "offene", erledigt: "erledigte", alle: "alle" }[f.stand] + " Liefertermine"].filter(Boolean).join(" · ");
+  const roh = "<!doctype html><html><head><meta charset='utf-8'><title>" + esc(titel) + "</title><style>"
+    + "@page{size:A4 landscape;margin:10mm}body{font:8.5pt Arial,sans-serif;color:#111}h1{font-size:14pt;margin:24px 0 2px}"
+    + "table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border-bottom:1px solid #ccc;padding:3px 3px;text-align:left;vertical-align:top}"
+    + "th{background:#eef2f7}.r{text-align:right}.summe{margin-top:8px;font-size:10pt}small{color:#555}</style></head><body><!--INHALT-->"
+    + "<h1>" + esc(titel) + "</h1><small>" + esc(filter) + " · Stand " + esc(datumText(new Date().toISOString().slice(0, 10))) + "</small>"
+    + "<table><thead><tr>" + spalten.map(([k], i) => "<th" + (rechts.includes(i) ? " class='r'" : "") + ">" + esc(k) + "</th>").join("") + "</tr></thead><tbody>"
+    + reihe.map((z) => "<tr>" + spalten.map(([, fn], i) => "<td" + (rechts.includes(i) ? " class='r'" : "") + ">" + esc(String(fn(z))) + "</td>").join("") + "</tr>").join("")
+    + "</tbody></table><p class='summe'>Summe offen <b>" + esc(mengeText(summeOffen)) + "</b> · Offener Wert CHF <b>" + esc(chf(summeWert)) + "</b></p>"
+    + "<script>setTimeout(()=>print(),300)</script></body></html>";
+  const w = window.open("", "_blank");
+  if (!w) { alt.meldung("Das Fenster wurde vom Browser blockiert.", "warn"); return; }
+  w.document.write(briefBlatt(roh));
+  w.document.close();
+}
+
+function journalCsv(titel, spalten, reihe) {
+  const feld = (t) => '"' + String(t ?? "").replace(/"/g, '""') + '"';
+  const text = [spalten.map(([k]) => feld(k)).join(";")]
+    .concat(reihe.map((z) => spalten.map(([, fn, roh]) => feld(roh && typeof roh(z) === "number" ? String(roh(z)).replace(".", ".") : fn(z))).join(";"))).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" }));
+  const l = document.createElement("a");
+  l.href = url; l.download = titel + "-" + new Date().toISOString().slice(0, 10) + ".csv";
+  document.body.appendChild(l); l.click(); l.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// ---------- Umsatzentwicklung (seit 1.959.0, Wunsch Patrick 28. November 2026: „dann brauche ich das
+// in den statistiken, mit auswahl für den zeitraum“, Vorlage Gewatec-Blatt „Umsatzentwicklung“) ----------
+// Je Monat: Umsatz fakturiert (Rechnungen minus Gutschriften, netto), Umsatz geliefert (Lieferscheine
+// ohne Rechnung, zum Auftragspreis), Umsatz Auftragsbestand (offene Liefertermine; ohne Termin bzw. Abruf
+// im Dezember wie im Gewatec „auf Abruf“, überfällige aus Vorjahren im Januar), Budget und Differenz.
+// Frühere Jahre kommen aus dem Gewatec-Verlauf. Das Budget je Monat steht in app_config „erp_budget“.
+const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+const BUDGET_KONFIG = "erp_budget";
+const rund = (n) => alt.zahlText(Math.round(n));
+
+async function budgetLaden() {
+  const r = await alt.db.from("app_config").select("wert").eq("schluessel", BUDGET_KONFIG).maybeSingle();
+  try { return r.data && r.data.wert ? (typeof r.data.wert === "string" ? JSON.parse(r.data.wert) : r.data.wert) : {}; } catch { return {}; }
+}
+
+function umsatzRechnen(d, jahr, gwZeilen) {
+  const leer = () => Array(12).fill(0);
+  const fakt = leer(), lief = leer(), best = leer();
+  const imJahr = (iso) => iso && iso.slice(0, 4) === String(jahr);
+  const monat = (iso) => Number(iso.slice(5, 7)) - 1;
+  const echteRe = new Set();
+  d.belege.filter((b) => (b.typ === "rechnung" || b.typ === "gutschrift") && b.status !== "storniert").forEach((b) => {
+    echteRe.add(b.typ + ":" + b.nr);
+    if (!imJahr(b.datum)) return;
+    const n = belegSumme(d, b).netto;
+    fakt[monat(b.datum)] += b.typ === "gutschrift" ? -Math.abs(n) : n;
+  });
+  gwZeilen.forEach((g) => {
+    if (echteRe.has(g.typ + ":" + g.nr) || !imJahr(g.datum) || (g.daten && g.daten.storniert)) return;
+    const w = zahl(g.betrag);
+    fakt[monat(g.datum)] += g.typ === "gutschrift" ? -Math.abs(w) : w;
+  });
+  // Lieferscheine ohne Rechnung
+  const verrechnet = new Set();
+  d.positionen.forEach((p) => { if (p.bezug_id && (d.belegMap.get(p.beleg_id) || {}).typ === "rechnung") verrechnet.add(p.bezug_id); });
+  const posMap = new Map(d.positionen.map((p) => [p.id, p]));
+  d.belege.filter((b) => b.typ === "lieferschein" && b.status !== "storniert" && imJahr(b.datum)).forEach((b) => {
+    (d.posJe.get(b.id) || []).forEach((p) => {
+      if (verrechnet.has(p.id)) return;
+      const ap = p.bezug_id && posMap.get(p.bezug_id);
+      const quelle = p.preis != null ? p : ap;
+      if (!quelle || quelle.preis == null) return;
+      lief[monat(b.datum)] += zahl(p.menge) * zahl(quelle.preis) / (posPe(quelle) || 1) * (1 - zahl((quelle.daten || {}).rabatt) / 100);
+    });
+  });
+  // Auftragsbestand
+  journalZeilen(d, "auftrag").filter((z) => z.offen > 0 && z.b.status !== "abgeschlossen").forEach((z) => {
+    const t = z.termin;
+    if (!t || z.abruf || t.slice(0, 4) > String(jahr)) { if (!t || z.abruf) best[11] += z.wert; return; }
+    best[t.slice(0, 4) < String(jahr) ? 0 : monat(t)] += z.wert;
+  });
+  return { fakt, lief, best };
+}
+
+function Umsatz({ d }) {
+  const jetzt = new Date().getFullYear();
+  const [jahr, setJahr] = useState(gemerkt.umsatzJahr || jetzt);
+  const [von, setVon] = useState(1);
+  const [bis, setBis] = useState(12);
+  const [budget, setBudget] = useState(null);
+  useGemerkt(gemerkt, { umsatzJahr: jahr });
+  useEffect(() => { let weg = false; budgetLaden().then((b) => { if (!weg) setBudget(b); }); return () => { weg = true; }; }, []);
+  const gw = useGewatecBelege({ an: true, typen: ["rechnung", "gutschrift"], von: jahr + "-01-01", bis: jahr + "-12-31", anzahl: 20000, suche: "" });
+  const { fakt, lief, best } = useMemo(() => umsatzRechnen(d, jahr, gw.zeilen), [d, jahr, gw.zeilen]);
+  const bud = ((budget || {})[jahr] || []).map(zahl);
+  const monate = MONATE.map((m, i) => i).filter((i) => i + 1 >= von && i + 1 <= bis);
+  const gesamt = (i) => fakt[i] + lief[i] + best[i];
+  const summe = (arr) => monate.reduce((s, i) => s + (typeof arr === "function" ? arr(i) : arr[i] || 0), 0);
+  const diffKlasse = (n) => (n < 0 ? "umsatz__minus" : "umsatz__plus");
+  const budgetAendern = async () => {
+    const w = await alt.dialogFelder({ titel: "Budget " + jahr + " je Monat (CHF)",
+      felder: MONATE.map((m, i) => ({ name: "m" + i, label: m, wert: bud[i] != null ? String(bud[i]) : "" })), bestaetigen: "Speichern" });
+    if (!w) return;
+    const neu = { ...(budget || {}), [jahr]: MONATE.map((m, i) => zahl(w["m" + i])) };
+    const r = await alt.db.from("app_config").upsert([{ schluessel: BUDGET_KONFIG, wert: JSON.stringify(neu) }], { onConflict: "schluessel" });
+    if (r.error) { alt.meldung("Budget nicht gespeichert: " + r.error.message, "fehler"); return; }
+    setBudget(neu); alt.meldung("Budget gespeichert.", "gut");
+  };
+  const zeilen = [["Umsatz (fakt.)", (i) => fakt[i]], ["Umsatz (geliefert)", (i) => lief[i]], ["Umsatz Auftr. Best.", (i) => best[i]]];
+  const jahre = []; for (let j = jetzt + 1; j >= 2016; j--) jahre.push(j);
+  const drucken = () => umsatzDrucken(jahr, monate, zeilen, gesamt, bud);
+  return <div className="umsatz" data-umsatz={jahr}>
+    <div className="mat-kopf">
+      <label className="gf-f"><span className="gf-l">Jahr</span>
+        <select value={jahr} onChange={(e) => setJahr(Number(e.target.value))} data-umsatz-jahr="">{jahre.map((j) => <option key={j} value={j}>{j}</option>)}</select></label>
+      <label className="gf-f"><span className="gf-l">von Monat</span>
+        <select value={von} onChange={(e) => setVon(Number(e.target.value))} data-umsatz-von="">{MONATE.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
+      <label className="gf-f"><span className="gf-l">bis Monat</span>
+        <select value={bis} onChange={(e) => setBis(Number(e.target.value))} data-umsatz-bis="">{MONATE.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
+      {alt.istAdmin && alt.istAdmin() && <button className="knopf knopf--klein" data-umsatz-budget="" onClick={budgetAendern}>Budget {jahr}</button>}
+      <button className="knopf knopf--klein" onClick={drucken}>Drucken</button>
+      {gw.laedt && <span className="klein">Gewatec lädt …</span>}
+      {gw.fehlt && <span className="klein">Gewatec-Verlauf auf dem Server noch nicht eingerichtet, frühere Jahre fehlen.</span>}
+    </div>
+    <div className="gf-tab-huelle">
+      <table className="gf-tab umsatz__tab">
+        <thead><tr><th>Umsätze</th>{monate.map((i) => <th key={i} className="rechts">{MONATE[i]}{i === 11 ? <><br /><small>(auf Abruf)</small></> : null}</th>)}<th className="rechts">Total</th></tr></thead>
+        <tbody>
+          {zeilen.map(([t, fn]) => <tr key={t} data-umsatz-zeile={t}><td>{t}</td>{monate.map((i) => <td key={i} className="rechts">{rund(fn(i))}</td>)}<td className="rechts"><b>{rund(summe(fn))}</b></td></tr>)}
+          <tr className="umsatz__gesamt" data-umsatz-zeile="gesamt"><td><b>Umsatz gesamt</b></td>{monate.map((i) => <td key={i} className="rechts"><b>{rund(gesamt(i))}</b></td>)}<td className="rechts"><b>{rund(summe(gesamt))}</b></td></tr>
+          <tr><td>Budget</td>{monate.map((i) => <td key={i} className="rechts">{rund(bud[i] || 0)}</td>)}<td className="rechts"><b>{rund(summe((i) => bud[i] || 0))}</b></td></tr>
+          <tr data-umsatz-zeile="differenz"><td>Differenz</td>{monate.map((i) => { const n = gesamt(i) - (bud[i] || 0); return <td key={i} className={"rechts " + diffKlasse(n)}>{rund(n)}</td>; })}
+            <td className={"rechts " + diffKlasse(summe(gesamt) - summe((i) => bud[i] || 0))}><b>{rund(summe(gesamt) - summe((i) => bud[i] || 0))}</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>;
+}
+
+function umsatzDrucken(jahr, monate, zeilen, gesamt, bud) {
+  const esc = alt.esc;
+  const zelle = (n, fett, farbe) => "<td class='r" + (farbe ? (n < 0 ? " minus" : " plus") : "") + "'>" + (fett ? "<b>" : "") + esc(rund(n)) + (fett ? "</b>" : "") + "</td>";
+  const tot = (fn) => monate.reduce((s, i) => s + fn(i), 0);
+  const b = (i) => bud[i] || 0;
+  const roh = "<!doctype html><html><head><meta charset='utf-8'><title>Umsatzentwicklung " + jahr + "</title><style>"
+    + "@page{size:A4 landscape;margin:10mm}body{font:9pt Arial,sans-serif;color:#111}h1{font-size:15pt;margin:24px 0 2px}"
+    + "table{width:100%;border-collapse:collapse;margin-top:12px}th,td{padding:3px 4px;text-align:left}th{border-bottom:1px solid #111}"
+    + ".r{text-align:right}.plus{color:#0a7a0a}.minus{color:#c00}tr.g td{border-top:1px solid #111}h2{font-size:13pt;margin-top:24px}"
+    + ".j td{font-size:11pt;padding:2px 30px 2px 0}</style></head><body><!--INHALT-->"
+    + "<h1>Umsatzentwicklung " + jahr + "</h1><small>Druckdatum " + esc(datumText(new Date().toISOString().slice(0, 10))) + "</small>"
+    + "<table><thead><tr><th>Umsätze</th>" + monate.map((i) => "<th class='r'>" + MONATE[i] + (i === 11 ? "<br>(auf Abruf)" : "") + "</th>").join("") + "</tr></thead><tbody>"
+    + zeilen.map(([t, fn]) => "<tr><td>" + esc(t) + "</td>" + monate.map((i) => zelle(fn(i), true)).join("") + "</tr>").join("")
+    + "<tr class='g'><td><b>Umsatz gesamt</b></td>" + monate.map((i) => zelle(gesamt(i), true)).join("") + "</tr>"
+    + "<tr><td>Budget</td>" + monate.map((i) => zelle(b(i), true)).join("") + "</tr>"
+    + "<tr><td>Differenz</td>" + monate.map((i) => zelle(gesamt(i) - b(i), true, true)).join("") + "</tr></tbody></table>"
+    + "<h2>Jahreswerte " + jahr + "</h2><table class='j' style='width:auto'>"
+    + zeilen.map(([t, fn]) => "<tr><td>" + esc(t) + "</td>" + zelle(tot(fn)) + "</tr>").join("")
+    + "<tr class='g'><td><b>Umsatz gesamt</b></td>" + zelle(tot(gesamt), true) + "</tr><tr><td>Budget</td>" + zelle(tot(b), true) + "</tr>"
+    + "<tr><td>Differenz</td>" + zelle(tot(gesamt) - tot(b), true, true) + "</tr></table>"
+    + "<script>setTimeout(()=>print(),300)</script></body></html>";
+  const w = window.open("", "_blank");
+  if (!w) { alt.meldung("Das Fenster wurde vom Browser blockiert.", "warn"); return; }
+  w.document.write(briefBlatt(roh));
+  w.document.close();
+}

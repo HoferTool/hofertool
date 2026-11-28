@@ -1256,7 +1256,9 @@ export function FertigFenster({ d, b, zu, fertig }) {
 }
 
 // ---------- Rechnungen ----------
-const RE_ARTEN = [["rechnung", "Rechnungen"], ["gutschrift", "Gutschriften"], ["proforma", "Proforma"]];
+// Fibu steht seit 1.959.0 hier statt als eigener Hauptreiter (Wunsch Patrick 28. November 2026:
+// „den bereich fibu kannst du aus dem hauptreiter nehmen und bei rechnungen integrieren“)
+const RE_ARTEN = [["rechnung", "Rechnungen"], ["gutschrift", "Gutschriften"], ["proforma", "Proforma"], ["fibu", "Fibu"]];
 const gemerkt = { re: "rechnung" };
 
 export function Rechnungen({ d, neu }) {
@@ -1269,14 +1271,14 @@ export function Rechnungen({ d, neu }) {
         {RE_ARTEN.map(([w, t]) => <button key={w} className={"knopf" + (typ === w ? " knopf--haupt" : "")} data-erp-reart={w}
           onClick={() => setTyp(w)}>{t}</button>)}
       </div>
-      <div className="mat-kopf">
+      {typ === "fibu" ? <Fibu d={d} neu={neu} /> : <><div className="mat-kopf">
         <button className="knopf knopf--haupt" data-erp-aktion="re-ls" onClick={() => fensterOeffnen((zu) => <AusLsFenster d={d} zu={zu} neu={neu} />)}>
           Rechnungen aus Lieferscheinen{offeneLs.length ? " (" + offeneLs.length + ")" : ""}</button>
         <button className="knopf" onClick={() => belegOeffnen(d, neu, null, { typ: "rechnung" })}>+ Freie Rechnung</button>
         <button className="knopf" onClick={() => belegOeffnen(d, neu, null, { typ: "gutschrift" })}>+ Freie Gutschrift</button>
         <button className="knopf" onClick={() => belegOeffnen(d, neu, null, { typ: "proforma" })}>+ Proformarechnung</button>
       </div>
-      <BelegListe d={d} neu={neu} typ={typ} ohneNeu />
+      <BelegListe d={d} neu={neu} typ={typ} ohneNeu /></>}
     </>
   );
 }

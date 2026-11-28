@@ -18037,3 +18037,22 @@ body.dunkel .pst-leiste-knoepfe .formlage__liste button { color: #fff; }
 /* Kalkulation, externer Arbeitsgang: Kosten je Staffel in einer Tabelle (1.954.0) */
 .kalk-extern__staffeln td:first-child { white-space: nowrap; }
 .kalk-extern__staffeln .kalk-haken { white-space: nowrap; }
+
+/* Test ERP → Statistik: Journale und Umsatzentwicklung (seit 1.959.0) */
+.journal__filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+.journal__filter .gf-gruppe { flex: 1 1 220px; min-width: 0; }
+.journal__filter .journal__bereich { flex: 2 1 340px; }
+.journal__filter .gf-f input, .journal__filter .gf-f select { width: 100%; min-width: 0; box-sizing: border-box; }
+.journal__vonbis { display: grid; grid-template-columns: minmax(90px, 1fr) 1fr 1fr; gap: 6px; align-items: end; }
+.journal__vonbis > span { font-size: 0.85em; padding-bottom: 6px; }
+.journal__filter hr { border: 0; border-top: 1px solid #d5dbe3; margin: 4px 0; }
+.journal__tabelle { max-height: 60vh; overflow: auto; }
+.journal__nr { cursor: pointer; color: #1b4f8f; text-decoration: underline; }
+.journal__summen { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 8px; }
+.umsatz__tab td, .umsatz__tab th { white-space: nowrap; }
+.umsatz__gesamt td { border-top: 2px solid #333; }
+.umsatz__plus { color: #0a7a0a; }
+.umsatz__minus { color: #c00; }
+body.dunkel .journal__nr { color: #8cc4ff !important; }
+body.dunkel .umsatz__plus { color: #6fdc6f !important; }
+body.dunkel .umsatz__minus { color: #ff8080 !important; }

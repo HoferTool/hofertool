@@ -31,27 +31,41 @@ const suchWort = (s) => String(s || "").trim().replace(/[,()*%]/g, " ").split(/\
 
 // Zeilen holen: je Artikel, je Partner oder je Belegart (Liste).
 // fehlt = Tabelle noch nicht auf dem Server (SQL nicht eingespielt).
-export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzahl }) {
+export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzahl, von, bis }) {
   const [st, setSt] = useState({ zeilen: [], mehr: false, laedt: false, fehlt: false });
   const typText = (typen || []).join(",");
   useEffect(() => {
     if (!an || (!artikelId && !partnerId && !typText)) { setSt({ zeilen: [], mehr: false, laedt: false, fehlt: false }); return; }
     let weg = false;
     setSt((v) => ({ ...v, laedt: true }));
-    let q = alt.db.from(TABELLE).select(SPALTEN);
-    if (artikelId) q = q.eq("artikel_id", artikelId);
-    if (partnerId) q = q.eq("partner_id", partnerId);
-    if (typText) q = typen.length === 1 ? q.eq("typ", typen[0]) : q.in("typ", typen);
-    const s = suchWort(suche);
-    if (s) q = q.or(["nr", "partner", "artikelcode", "text", "charge", "ihre_nr"].map((k) => k + ".ilike.*" + s + "*").join(","));
-    q.order("datum", { ascending: false, nullsFirst: false }).order("gw_key", { ascending: false }).limit(anzahl + 1).then((r) => {
+    const abfrage = () => {
+      let q = alt.db.from(TABELLE).select(SPALTEN);
+      if (artikelId) q = q.eq("artikel_id", artikelId);
+      if (partnerId) q = q.eq("partner_id", partnerId);
+      if (typText) q = typen.length === 1 ? q.eq("typ", typen[0]) : q.in("typ", typen);
+      if (von) q = q.gte("datum", von);
+      if (bis) q = q.lte("datum", bis);
+      const s = suchWort(suche);
+      if (s) q = q.or(["nr", "partner", "artikelcode", "text", "charge", "ihre_nr"].map((k) => k + ".ilike.*" + s + "*").join(","));
+      return q.order("datum", { ascending: false, nullsFirst: false }).order("gw_key", { ascending: false });
+    };
+    // Der Server gibt höchstens 1'000 Zeilen je Anfrage: darüber seitenweise holen
+    (async () => {
+      const z = [];
+      const SEITE = 1000;
+      for (let ab = 0; ab <= anzahl; ab += SEITE) {
+        const r = await abfrage().range(ab, Math.min(ab + SEITE, anzahl + 1) - 1);
+        if (r.error) throw r.error;
+        z.push(...(r.data || []));
+        if ((r.data || []).length < Math.min(SEITE, anzahl + 1 - ab)) break;
+      }
+      return z;
+    })().then((z) => {
       if (weg) return;
-      if (r.error) { setSt({ zeilen: [], mehr: false, laedt: false, fehlt: true }); return; }
-      const z = r.data || [];
       setSt({ zeilen: z.slice(0, anzahl), mehr: z.length > anzahl, laedt: false, fehlt: false });
     }, () => { if (!weg) setSt({ zeilen: [], mehr: false, laedt: false, fehlt: true }); });
     return () => { weg = true; };
-  }, [an, typText, artikelId, partnerId, suche, anzahl]);
+  }, [an, typText, artikelId, partnerId, suche, anzahl, von, bis]);
   return st;
 }
 

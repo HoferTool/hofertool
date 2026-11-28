@@ -6,16 +6,18 @@ import { useDaten, useGemerkt } from "../../bruecke.jsx";
 import { allesLaden } from "../../daten/erp.js";
 import Stammdaten, { Artikel } from "./Stammdaten.jsx";
 import Kalkulation from "../Kalkulation.jsx";
-import { BelegListe, Rechnungen, Fibu } from "./Belege.jsx";
+import { BelegListe, Rechnungen } from "./Belege.jsx";
+import Statistik from "./Statistik.jsx";
 import Logistik from "./Logistik.jsx";
 
 // Reihenfolge: zuerst Kalkulation, Stammdaten gleich nach Rechnungen
 // (Wunsch Patrick 21. November 2026; 27. November 2026: Artikel nach Kalkulation,
-// Stammdaten nach Rechnungen, kein Lagerjournal mehr)
+// Stammdaten nach Rechnungen, kein Lagerjournal mehr; 28. November 2026: Fibu unter
+// Rechnungen, neu Statistik mit Auftrags- und Bestelljournal)
 const REITER = [
   ["kalk", "Kalkulation"], ["artikel", "Artikel"],
   ["auftrag", "Aufträge"], ["fertigung", "Fertigung"], ["bestellung", "Bestellungen"], ["logistik", "Logistik"], ["lieferschein", "Lieferscheine"],
-  ["rechnung", "Rechnungen"], ["stamm", "Stammdaten"], ["fibu", "Fibu"],
+  ["rechnung", "Rechnungen"], ["stamm", "Stammdaten"], ["statistik", "Statistik"],
 ];
 const gemerkt = { reiter: "kalk", kalk: "modul" };
 // Nach dem Neuladen wieder im selben Reiter und Unterreiter (Wunsch Patrick 25. November 2026)
@@ -47,7 +49,6 @@ export default function ErpInhalt({ auffrischen }) {
         {reiter === "lieferschein" && <BelegListe d={d} neu={neu} typ="lieferschein" ohneNeu
           hinweis="Lieferscheine entstehen im Auftrag und liefern nur Bestand mit demselben Index." />}
         {reiter === "rechnung" && <Rechnungen d={d} neu={neu} />}
-        {reiter === "fibu" && <Fibu d={d} neu={neu} />}
         {reiter === "logistik" && <Logistik d={d} neu={neu} />}
         {reiter === "artikel" && <Artikel d={d} neu={neu} />}
         {reiter === "kalk" && <div className="erp-kalk">
@@ -56,6 +57,7 @@ export default function ErpInhalt({ auffrischen }) {
           <Kalkulation auffrischen={auffrischen} />
         </div>}
         {reiter === "stamm" && <Stammdaten d={d} neu={neu} />}
+        {reiter === "statistik" && <Statistik d={d} neu={neu} />}
       </>}
     </div>
   );
