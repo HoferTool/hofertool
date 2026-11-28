@@ -473,19 +473,27 @@ export const START_MASCHINEN = ["Kontrolle", "Reinigungsanlage", "Spedition"];
 // Arbeitsgang „Maschine einrichten“ mit der Kostenstelle „Maschine rüsten“
 // („die Rüstsätze sind ja immer gleich“, keine Maschine wählen). Das
 // Einrichten übernimmt die FGK der Maschine (56 %), damit der Preis gleich bleibt.
+// Eine Maschine mit anderem Rüstsatz (WM 508: 82.75) bekommt eine eigene
+// Kostenstelle „Maschine rüsten <Name>“ (daten.fuer = Maschinen-Id); das
+// Einrichten nimmt immer die Kostenstelle der Maschine im nächsten Arbeitsgang
+// danach (Patrick: „sobald die im Drehen komplett ausgewählt ist, muss sie
+// auch beim Einrichten stimmen“).
 export const RUEST_STELLE = "Maschine rüsten";
 export const istRuestStelle = (m) => !!m && String(m.name || "").startsWith(RUEST_STELLE);
+const istStandardStelle = (m) => istRuestStelle(m) && !(m.daten || {}).fuer;
+export const standardStelle = (maschinen) => (maschinen || []).find(istStandardStelle) || null;
 // Echte Maschine = Stundensatz gerechnet, nicht von Hand (Kontrolle, Spedition …)
 export const istMaschine = (m) => !!m && ((m.daten || {}).modus !== "hand") && !istRuestStelle(m);
 export const istEinrichten = (a) => !!a && a.art !== "extern" && /einricht/i.test(String(a.bez || ""));
 const hatRuest = (x) => !!x && (z(x.erst) > 0 || z(x.folge) > 0);
+const satzVon = (m) => Math.round(stundensatz(m).ruest * 100) / 100;
 
-// Rüstsatz der neuen Kostenstelle: der häufigste der Maschinen
+// Rüstsatz der Standard-Kostenstelle: der häufigste der Maschinen
 export function ruestSatzVorschlag(maschinen) {
   const zahl = new Map();
   for (const m of maschinen || []) {
     if (!istMaschine(m) || (m.daten && m.daten.weg)) continue;
-    const r = Math.round(stundensatz(m).ruest * 100) / 100;
+    const r = satzVon(m);
     if (r > 0) zahl.set(r, (zahl.get(r) || 0) + 1);
   }
   let best = 0, n = 0;
@@ -493,61 +501,102 @@ export function ruestSatzVorschlag(maschinen) {
   return best;
 }
 
-// Fehlt die Kostenstelle oder hat sie noch keinen Rüstsatz (angelegt, bevor es
-// Maschinen gab), wird sie angelegt bzw. mit dem Vorschlag ergänzt
+// Rüst-Kostenstelle für eine Maschine: die eigene, sonst die Standard-Kostenstelle
+export function ruestStelleFuer(m, maschinen) {
+  const eigene = m && (maschinen || []).find((x) => istRuestStelle(x) && (x.daten || {}).fuer === m.id);
+  return eigene || standardStelle(maschinen);
+}
+
+// Maschinen, deren Rüstsatz von der Standard-Kostenstelle abweicht und die
+// noch keine eigene Kostenstelle haben
+function fehlendeEigene(maschinen) {
+  const st = standardStelle(maschinen);
+  if (!st) return [];
+  const satz = satzVon(st);
+  return (maschinen || []).filter((m) => istMaschine(m) && satzVon(m) > 0 && Math.abs(satzVon(m) - satz) > 0.001
+    && !maschinen.some((x) => istRuestStelle(x) && (x.daten || {}).fuer === m.id));
+}
+
+// Fehlt die Standard-Kostenstelle, hat sie noch keinen Rüstsatz (angelegt,
+// bevor es Maschinen gab) oder fehlt einer Maschine ihre eigene?
 export function ruestStelleOffen(maschinen) {
-  const st = (maschinen || []).find(istRuestStelle);
+  const st = standardStelle(maschinen);
   if (!st) return true;
-  const d = st.daten || {};
-  return !String(d.ruest ?? "").trim() && ruestSatzVorschlag(maschinen) > 0;
+  if (!String((st.daten || {}).ruest ?? "").trim()) return ruestSatzVorschlag(maschinen) > 0;
+  return fehlendeEigene(maschinen).length > 0;
 }
 
 export async function ruestStelleSichern(maschinen) {
-  const st = (maschinen || []).find(istRuestStelle);
-  if (st && !ruestStelleOffen(maschinen)) return maschinen;
-  if (st) {
+  if (!ruestStelleOffen(maschinen)) return maschinen;
+  const st = standardStelle(maschinen);
+  if (!st) {
+    await maschineSpeichern({ name: RUEST_STELLE, sort: 9999,
+      daten: { modus: "hand", fix: "0", var: "0", ruest: String(ruestSatzVorschlag(maschinen) || "") } });
+    maschinen = await maschinenLaden();
+  } else if (!String((st.daten || {}).ruest ?? "").trim()) {
     await maschineSpeichern({ id: st.id, name: st.name, sort: st.sort, daten: { ...(st.daten || {}), ruest: String(ruestSatzVorschlag(maschinen)) } });
-    return await maschinenLaden();
+    maschinen = await maschinenLaden();
   }
-  await maschineSpeichern({ name: RUEST_STELLE, sort: 9999,
-    daten: { modus: "hand", fix: "0", var: "0", ruest: String(ruestSatzVorschlag(maschinen) || "") } });
-  return await maschinenLaden();
+  const fehlt = fehlendeEigene(maschinen);
+  for (const m of fehlt) {
+    await maschineSpeichern({ name: RUEST_STELLE + " " + m.name, sort: 9999,
+      daten: { modus: "hand", fix: "0", var: "0", ruest: String(satzVon(m)), fuer: m.id } });
+  }
+  return fehlt.length ? await maschinenLaden() : maschinen;
+}
+
+// Jedes Einrichten bekommt die Rüst-Kostenstelle der Maschine im nächsten
+// Arbeitsgang danach (bis zum nächsten Einrichten); ohne Maschine danach die
+// Standard-Kostenstelle. Gibt dasselbe Objekt zurück, wenn nichts ändert.
+export function einrichtenAbgleichen(k, maschinen) {
+  if (!k || !Array.isArray(k.ags) || !standardStelle(maschinen)) return k;
+  let ags = null;
+  k.ags.forEach((a, i) => {
+    if (!istEinrichten(a)) return;
+    let m = null;
+    for (let j = i + 1; j < k.ags.length && !istEinrichten(k.ags[j]); j++) {
+      const q = k.ags[j].art === "extern" ? null : (maschinen || []).find((x) => x.id === k.ags[j].masch);
+      if (istMaschine(q)) { m = q; break; }
+    }
+    const jetzt = (maschinen || []).find((x) => x.id === a.masch);
+    const soll = m ? ruestStelleFuer(m, maschinen) : (istRuestStelle(jetzt) ? jetzt : standardStelle(maschinen));
+    if (soll && soll.id !== a.masch) { ags = ags || [...k.ags]; ags[i] = { ...a, masch: soll.id }; }
+  });
+  return ags ? { ...k, ags } : k;
 }
 
 // Baut eine Kalkulation um: Erst- und Folgerüsten (auch je Staffel) einer
 // Maschine wandern in „Maschine einrichten“ davor, mit derselben FGK.
 // satzAnders: der Rüstsatz der Maschine war nicht der der Kostenstelle.
 export function ruestenUmbauen(k0, maschinen) {
-  const stelle = (maschinen || []).find(istRuestStelle);
+  const stelle = standardStelle(maschinen);
   if (!stelle || !k0 || !Array.isArray(k0.ags)) return { k: k0, geaendert: false, satzAnders: false };
   const k = structuredClone(k0);
   const staffeln = Array.isArray(k.staffeln) ? k.staffeln : [];
   const eigen = (s, key) => ((s.ag || {})[key]) || null;
-  const satzStelle = stundensatz(stelle).ruest;
   let geaendert = false, satzAnders = false;
   const benutzt = new Set();
   const neu = [];
   for (const a of k.ags) {
     const m = a.art === "extern" ? null : maschinen.find((x) => x.id === a.masch);
     if (istEinrichten(a)) {
-      // Einrichten ohne Maschine oder noch auf einer Maschine: Kostenstelle
-      if (a.masch !== stelle.id && (!m || !istRuestStelle(m))) {
-        if (m && istMaschine(m) && hatRuest(a) && Math.abs(stundensatz(m).ruest - satzStelle) > 0.001) satzAnders = true;
-        a.masch = stelle.id; geaendert = true;
-      }
+      // Einrichten noch auf einer Maschine: Rüst-Kostenstelle dieser Maschine
+      if (m && istMaschine(m)) { a.masch = ruestStelleFuer(m, maschinen).id; geaendert = true; }
       neu.push(a); continue;
     }
     const stRuest = a.multi && staffeln.some((s) => hatRuest(eigen(s, a.key)));
     if (!m || !istMaschine(m) || !(hatRuest(a) || stRuest)) { neu.push(a); continue; }
-    if (Math.abs(stundensatz(m).ruest - satzStelle) > 0.001) satzAnders = true;
+    const ziel = ruestStelleFuer(m, maschinen);
+    if (Math.abs(satzVon(m) - satzVon(ziel)) > 0.001) satzAnders = true;
     // Ein leeres Einrichten davor nehmen, sonst ein neues einfügen
-    let e = [...neu].reverse().find((x) => istEinrichten(x) && x.masch === stelle.id && !benutzt.has(x.key)
+    let e = [...neu].reverse().find((x) => istEinrichten(x) && !benutzt.has(x.key)
       && !hatRuest(x) && !staffeln.some((s) => hatRuest(eigen(s, x.key))));
     if (!e) {
-      e = { bez: "Maschine einrichten", art: "intern", masch: stelle.id, te: "0", erst: "0", folge: "0", fgk: "", key: "agr" + (a.key || neu.length) };
+      e = { bez: "Maschine einrichten", art: "intern", masch: ziel.id, te: "0", erst: "0", folge: "0", fgk: "", key: "agr" + (a.key || neu.length) };
       neu.push(e);
     }
     benutzt.add(e.key);
+    e.masch = ziel.id;
     e.erst = a.erst || "0"; e.folge = a.folge || "0"; e.fgk = a.fgk || "";
     a.erst = "0"; a.folge = "0";
     if (a.multi) {
@@ -563,7 +612,8 @@ export function ruestenUmbauen(k0, maschinen) {
     neu.push(a); geaendert = true;
   }
   k.ags = neu;
-  return { k: geaendert ? k : k0, geaendert, satzAnders };
+  const fertig = einrichtenAbgleichen(geaendert ? k : k0, maschinen);
+  return { k: fertig, geaendert: geaendert || fertig !== k0, satzAnders };
 }
 
 // Kostenstelle aus dem Namen des Arbeitsgangs (Wunsch Patrick 25. November 2026): Waschen → Reinigungsanlage,
@@ -575,6 +625,7 @@ export function kostenstelleFuer(bez, maschinen) {
     : /abpack|versand|einlager|spedition|verpack/i.test(t) ? "Spedition"
     : /kontroll|prüf|pruef/i.test(t) ? "Kontrolle" : "";
   if (!name) return null;
+  if (name === RUEST_STELLE) return (standardStelle(maschinen) || {}).id || null;
   return (maschinen.find((m) => String(m.name || "").startsWith(name)) || {}).id || null;
 }
 
@@ -584,7 +635,7 @@ export function startArbeitsplan(maschinen) {
   return [
     ag("Material bereitstellen", "", "0"),
     // Standard-Rüstzeit 5 h für Erst- und Folgerüsten (Wunsch Patrick 28. November 2026)
-    ag("Maschine einrichten", id(RUEST_STELLE), "5", FGK_DREHEN),
+    ag("Maschine einrichten", (standardStelle(maschinen) || {}).id || "", "5", FGK_DREHEN),
     ag("Erstteilprüfung", id("Kontrolle"), "0.5"),
     ag("Drehen komplett", "", "0", FGK_DREHEN),
     ag("Waschen fettfrei", id("Reinigungsanlage"), "0"),

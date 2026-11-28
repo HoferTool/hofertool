@@ -25,7 +25,7 @@ import { useListeAnzeigen } from "./erp/teile.jsx";
 import { useSortierung, sortiert, sortPfeil } from "../teile/sortieren.js";
 import {
   z, chf, stundensatz, staffelRechnen, leereKalkulation, kalkulationenLaden, kalkulationLaden, kalkVorschau, maschinenLaden,
-  kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, istRuestStelle, istMaschine, istEinrichten, ruestStelleSichern, ruestStelleOffen, ruestenUmbauen, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
+  kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, istRuestStelle, istMaschine, istEinrichten, ruestStelleSichern, ruestStelleOffen, ruestenUmbauen, standardStelle, einrichtenAbgleichen, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
 } from "../daten/kalkulation.js";
 
 // Nummer der Kalkulation: Jahr + laufende Nr., mit Startwert aus den
@@ -207,11 +207,11 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
 
   // Einmal alle Kalkulationen umbauen: Rüsten von der Maschine ins „Maschine
   // einrichten“ (Wunsch Patrick 28. November 2026, auch die aus dem Gewatec)
-  const [umgebaut, setUmgebaut] = useState(() => String(alt.einstellungWert ? alt.einstellungWert("kalkRuestUmgebaut", "") : "") === "1");
+  const [umgebaut, setUmgebaut] = useState(() => String(alt.einstellungWert ? alt.einstellungWert("kalkRuestUmgebaut2", "") : "") === "1");
   async function alleUmbauen() {
-    const stelle = maschinen.find(istRuestStelle);
+    const stelle = standardStelle(maschinen);
     if (!(await alt.nachfragen({ titel: "Rüsten umbauen",
-      text: "In allen " + alt.zahlText(liste.length) + " Kalkulationen wandern Erst- und Folgerüsten von der Maschine in den Arbeitsgang „Maschine einrichten“ mit der Kostenstelle „" + stelle.name + "“ (Rüstsatz " + chf(stundensatz(stelle).ruest) + " CHF/h) und derselben FGK. Das dauert einige Minuten.",
+      text: "In allen " + alt.zahlText(liste.length) + " Kalkulationen wandern Erst- und Folgerüsten von der Maschine in den Arbeitsgang „Maschine einrichten“ mit der Kostenstelle „" + stelle.name + "“ (Rüstsatz " + chf(stundensatz(stelle).ruest) + " CHF/h) und derselben FGK. Maschinen mit eigenem Rüstsatz nehmen ihre eigene Kostenstelle. Das dauert einige Minuten.",
       bestaetigen: "Umbauen" }))) return;
     setLaeuft(true);
     let gesehen = 0, n = 0, anders = 0;
@@ -233,10 +233,10 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
         if (gesehen % 1000 === 0) alt.meldung(alt.zahlText(gesehen) + " Kalkulationen geprüft …");
         if (teil.length < 200) break;
       }
-      if (alt.einstellungSetzenWert) alt.einstellungSetzenWert("kalkRuestUmgebaut", "1");
+      if (alt.einstellungSetzenWert) alt.einstellungSetzenWert("kalkRuestUmgebaut2", "1");
       setUmgebaut(true);
       alt.meldung(alt.zahlText(n) + " von " + alt.zahlText(gesehen) + " Kalkulationen umgebaut"
-        + (anders ? ", davon " + alt.zahlText(anders) + " mit anderem Rüstsatz als „" + stelle.name + "“ (Preis kann sich dort ändern)" : "") + ".", "gut");
+        + (anders ? ", davon " + alt.zahlText(anders) + " mit anderem Rüstsatz als vorher (Preis kann sich dort ändern)" : "") + ".", "gut");
       neu();
     } catch (e) {
       alt.meldung("Umbauen nach " + alt.zahlText(n) + " Kalkulationen abgebrochen: " + alt.fehlertext(e) + ". Nochmals drücken macht weiter.", "fehler");
@@ -319,6 +319,8 @@ function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
   // und gelten dann als „Nicht gespeichert“ (seit 1.955.0)
   const [vorUmbau] = useState(() => mitVorgaben(eintrag.daten));
   const [k, setK] = useState(() => ruestenUmbauen(vorUmbau, maschinen).k);
+  // Einrichten folgt der Maschine im Drehen danach (eigene Rüst-Kostenstelle, z. B. WM 508)
+  useEffect(() => { setK((x) => einrichtenAbgleichen(x, maschinen)); }, [k.ags, maschinen]);
   // Jede geöffnete Kalkulation holt die Stammdaten frisch (gelöschte oder
   // geänderte Artikel und Arbeitspläne gelten sofort), Reiterwechsel nicht
   useState(() => { stammZeit = 0; return 0; });

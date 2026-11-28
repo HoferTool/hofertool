@@ -2,6 +2,9 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.956.0 (28. November 2026)
+- Kalkulation: Maschinen mit anderem Rüstsatz (WM 508: 82.75) bekommen eine eigene Kostenstelle „Maschine rüsten <Maschine>“ (wird von selbst angelegt). „Maschine einrichten“ nimmt immer die Kostenstelle der Maschine im Arbeitsgang danach (`einrichtenAbgleichen`). Knopf „Rüsten in allen Kalkulationen umbauen“ erscheint nochmals, damit die schon umgebauten WM-508-Kalkulationen nachgezogen werden.
+
 ## 1.955.1 (28. November 2026)
 - Kalkulation: neue Kalkulationen starten mit „Maschine einrichten“ 5 h Erst- und Folgerüsten (Wunsch Patrick).
 
