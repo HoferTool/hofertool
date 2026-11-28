@@ -65,7 +65,7 @@ with sync_playwright() as p:
     f = zeile("Umsatz (fakt.)"); l = zeile("Umsatz (geliefert)"); b = zeile("Umsatz Auftr. Best.")
     pruefe(f[2] == "2000", "fakturiert Feb 2'000: %s" % f[:4])
     pruefe(l[11] == "150", "geliefert Nov 150 (100 Stk zu 1.50): %s" % l[11])
-    pruefe(b[11] == "600" and b[12] == "4000", "Bestand Nov 600, Dez 4'000 mit Abruf: %s %s" % (b[11], b[12]))
+    pruefe(b[11] == "600" and b[12] == "2000", "Bestand Nov 600, Dez 2'000 ohne Abruf: %s %s" % (b[11], b[12]))
     d = zeile("differenz")
     pruefe(d[2] == "1000", "Differenz Feb 2'000 − 1'000: %s" % d[2])
     pg.select_option("[data-umsatz-vergleich]", "1"); pg.wait_for_timeout(800)

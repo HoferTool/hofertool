@@ -392,6 +392,10 @@ export function belegNebenkosten(d, beleg) {
   });
   let summe = 0;
   ls.forEach((l) => { summe += betrag((l.daten || {}).verp_kosten) + betrag((l.daten || {}).porto); });
+  // Aus dem Gewatec übernommene Rechnungen: Porto und Verpackung stehen im Rechnungskopf
+  // (gefunden beim Abgleich der Umsatzentwicklung, 28. November 2026: Januar 1'100 CHF zu wenig)
+  const g = (beleg.daten || {}).gewatec;
+  if (!summe && g) summe = betrag(g.hausporto) + betrag(g.hausverpackung);
   return Math.round(summe * 100) / 100;
 }
 

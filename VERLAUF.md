@@ -2,6 +2,9 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.960.1 (28. November 2026)
+- Umsatzentwicklung an Patricks Gewatec-Blatt angeglichen: fakturiert enthält Porto und Verpackung aus dem Gewatec-Rechnungskopf (`belegNebenkosten`, Januar 1'100 CHF), für frühere Jahre als eigene Verlaufszeilen „Porto und Verpackung“ (`gewatec/sql/belege-verlauf/07-porto.sql`). Auftragsbestand ohne Abrufe (Patrick: „die abrufe dürfen nicht zählen“) und ohne Termine anderer Jahre; geliefert ohne abgeschlossene (im Gewatec fakturierte) Lieferscheine.
+
 ## 1.960.0 (28. November 2026)
 - Test ERP → Statistik → Umsatzentwicklung: Auswahl „Vergleich“ (ohne, Vorjahr, 2, 3 oder 5 Vorjahre) zeigt je Vorjahr den fakturierten Umsatz je Monat und die Abweichung dazu, im Total mit Prozent; auch im Druck (Wunsch Patrick: „option mit vergleich zu vorjahren“).
 

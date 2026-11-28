@@ -35,7 +35,8 @@ const LEER = { partnerCode: "", partnerName: "", artCode: "", artName: "", zeich
   ihreVon: "", ihreBis: "", terminVon: "", terminBis: "", datumVon: "", datumBis: "", art: "", stand: "offen", termine: "alle", gw: false };
 
 // Liefertermin einer Abrufzeile als Datum (für Filter und Sortierung)
-const terminIso = (x) => x.termin || (x.kw ? kwZuDatum(x.kw) : "");
+// Ein Abruf ohne Termin zählt wie im Gewatec mit seinem „bis“-Datum
+const terminIso = (x) => x.termin || (x.kw ? kwZuDatum(x.kw) : "") || (x.abruf && x.bis) || "";
 const terminAnzeige = (x) => (x.abruf ? "Abruf" + (x.bis ? " bis " + datumText(x.bis) : "")
   : x.kw && !x.termin ? "KW " + x.kw : x.termin ? (x.kw ? "KW " + kwText(x.termin) + " · " : "") + datumText(x.termin) : "–");
 
@@ -253,7 +254,8 @@ function umsatzRechnen(d, jahr, gwZeilen) {
   const verrechnet = new Set();
   d.positionen.forEach((p) => { if (p.bezug_id && (d.belegMap.get(p.beleg_id) || {}).typ === "rechnung") verrechnet.add(p.bezug_id); });
   const posMap = new Map(d.positionen.map((p) => [p.id, p]));
-  d.belege.filter((b) => b.typ === "lieferschein" && b.status !== "storniert" && imJahr(b.datum)).forEach((b) => {
+  // Abgeschlossene Lieferscheine sind verrechnet (aus dem Gewatec übernommen: dort fakturiert)
+  d.belege.filter((b) => b.typ === "lieferschein" && b.status !== "storniert" && b.status !== "abgeschlossen" && imJahr(b.datum)).forEach((b) => {
     (d.posJe.get(b.id) || []).forEach((p) => {
       if (verrechnet.has(p.id)) return;
       const ap = p.bezug_id && posMap.get(p.bezug_id);
@@ -264,9 +266,12 @@ function umsatzRechnen(d, jahr, gwZeilen) {
   });
   // Auftragsbestand
   journalZeilen(d, "auftrag").filter((z) => z.offen > 0 && z.b.status !== "abgeschlossen").forEach((z) => {
+    // Wie das Gewatec (Abgleich mit Patricks Blatt 28. November 2026): Termine anderer Jahre zählen
+    // nicht, Abrufe gar nicht (Patrick: „die abrufe dürfen nicht zählen“), ohne Datum im Dezember
+    if (z.abruf) return;
     const t = z.termin;
-    if (!t || z.abruf || t.slice(0, 4) > String(jahr)) { if (!t || z.abruf) best[11] += z.wert; return; }
-    best[t.slice(0, 4) < String(jahr) ? 0 : monat(t)] += z.wert;
+    if (!t) { best[11] += z.wert; return; }
+    if (imJahr(t)) best[monat(t)] += z.wert;
   });
   return { fakt, lief, best };
 }
