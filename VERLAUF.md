@@ -1564,3 +1564,4 @@ Prüfberichte (1.967.4): die Knöpfe § ↑ ↓ ✕ neben jeder Zeile des Masse-
 Strg + Z (1.967.5): im Masse-Blatt der Prüfberichte nimmt Strg + Z jeden Schritt zurück (Abschnitt, Zeile, Verschieben …); allgemein greift Strg + Z jetzt auch, wenn der Fokus in einem Textfeld steht, in dem noch nichts getippt wurde (Patrick 29. November 2026).
 
 Stammdaten (1.967.6): Material der HOCO Nr. lässt sich antippen und ändern (rechnet Materialmengen gleich neu); Länge speichern prüft, ob die Datenbank sie übernommen hat, sonst klare Meldung (Patrick 29. November 2026).
+- Prüfstand (29.11.2026, nächtliche Kontrolle): kontrast bekommt 900 s statt 400 s, weil es auf GitHub knapp über 400 s braucht und den Lauf sonst rot machte.

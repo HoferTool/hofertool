@@ -13,16 +13,22 @@ freie = queue.Queue()
 for i in range(STRAENGE):
     freie.put(GRUND + i * 7)
 
+# Einzelne Prüfungen gehen sehr viele Seiten in hell und dunkel durch
+# (kontrast) und brauchen auf GitHub inzwischen knapp über 400 s, obwohl
+# alles stimmt (Nachtkontrolle 29. November 2026). Sie bekommen mehr Zeit,
+# statt dass der ganze Lauf rot wird.
+ZEIT_LANG = {"kontrast": 900}
+
 def pruefen(t):
     port = freie.get()
     try:
         umg = dict(os.environ, PRUEFSTAND_PORT=str(port))
         a = time.time()
         try:
-            r = subprocess.run([sys.executable, t + ".py"], capture_output=True, text=True, timeout=400, env=umg)
+            r = subprocess.run([sys.executable, t + ".py"], capture_output=True, text=True, timeout=ZEIT_LANG.get(t, 400), env=umg)
             text, code = r.stdout + r.stderr, r.returncode
         except subprocess.TimeoutExpired:
-            text, code = "Fehler: Zeit abgelaufen (400 s)", 1
+            text, code = "Fehler: Zeit abgelaufen (%d s)" % ZEIT_LANG.get(t, 400), 1
         return t, text, code, time.time() - a
     finally:
         freie.put(port)
