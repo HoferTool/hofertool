@@ -113,15 +113,17 @@ function GewatecStand() {
   }, []);
   if (!st?.am) return null;
   const am = new Date(st.am);
-  const alt60 = Date.now() - am.getTime() > 3600000;
+  // geprueft = letzte Prüfung ohne Änderung (seit 1.967.2); orange erst, wenn auch die über eine Stunde her ist
+  const zuletzt = st.geprueft && new Date(st.geprueft) > am ? new Date(st.geprueft) : am;
+  const alt60 = Date.now() - zuletzt.getTime() > 3600000;
   const schlecht = st.ok === false || alt60;
-  const zeit = am.toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  const zeit = zuletzt.toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
   const titel = st.ok === false ? "Fehler: " + (st.fehler || "unbekannt") + (st.zuletzt_gut ? " · zuletzt gut " + new Date(st.zuletzt_gut).toLocaleString("de-CH") : "")
     : Object.entries(st.zahlen || {}).filter(([, n]) => n).map(([k, n]) => k.replace(/_/g, " ") + " " + n).join(" · ") || "keine Änderungen";
   return (
     <button type="button" className={"erp-held__status erp-held__gewatec" + (schlecht ? " erp-held__gewatec--warn" : "")}
       title={titel + " · Klick: letzte Aktualisierungen"} data-erp-gewatec="" onClick={gewatecLogOeffnen}>
-      <span className="erp-held__punkt" />Gewatec {st.ok === false ? "Fehler" : "abgeglichen"} {zeit}
+      <span className="erp-held__punkt" />Gewatec {st.ok === false ? "Fehler" : zuletzt > am ? "geprüft" : "abgeglichen"} {zeit}
     </button>
   );
 }

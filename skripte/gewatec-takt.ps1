@@ -82,7 +82,9 @@ function Holen($verb, $tr, [string]$name, [string]$wo = "") {
     $zeilen.Add($z)
   }
   $rd.Close()
-  return ,$zeilen
+  # Zeilen einzeln ausgeben, damit „Holen … | Where-Object“ jede Zeile prüft (mit „return ,$zeilen“ kam die
+  # ganze Liste als ein Stück an und der Filter liess nichts durch: erster Lauf 29.11.2026 ohne Aufträge und Lager)
+  return $zeilen.ToArray()
 }
 function Feld($z, [string]$n) { if ($z.Contains($n)) { return [string]$z[$n] } else { return "" } }
 function AbTag($z, [string]$n, [int]$tage) {
@@ -108,12 +110,12 @@ function LesenPPS {
     $F = @(Holen $verb $tr "vFaelligkeitsposition" "Aktuell = 1 AND Erledigt = 0" | Where-Object { (Feld $_ "Aktuell") -eq "1" -and (Feld $_ "Erledigt") -eq "0" })
     $erg["vFaelligkeitsposition"] = $F
     $offAP = Menge $F "Auftragsposition"
-    $AP = Holen $verb $tr "vAuftragsPosition" ("Auftrag IN (" + $offenAU + ") OR Auftragsdatum >= " + (Tag 60))
+    $AP = @(Holen $verb $tr "vAuftragsPosition" ("Auftrag IN (" + $offenAU + ") OR Auftragsdatum >= " + (Tag 60)))
     $offAU = New-Object 'System.Collections.Generic.HashSet[string]'
     foreach ($z in $AP) { if ($offAP.Contains((Feld $z "AuftragsPosition"))) { [void]$offAU.Add((Feld $z "Auftrag")) } }
     $erg["vAuftragsPosition"] = @($AP | Where-Object { $offAU.Contains((Feld $_ "Auftrag")) -or (AbTag $_ "Auftragsdatum" 60) })
     $erg["vAuftrag"] = @(Holen $verb $tr "vAuftrag" ("Auftrag IN (" + $offenAU + ") OR Auftragsdatum >= " + (Tag 120)) | Where-Object { $offAU.Contains((Feld $_ "Auftrag")) -or (AbTag $_ "Auftragsdatum" 120) })
-    $BK = Holen $verb $tr "vBestellung"; $BP = Holen $verb $tr "vBestellPosition"
+    $BK = @(Holen $verb $tr "vBestellung"); $BP = @(Holen $verb $tr "vBestellPosition")
     $neuB = Menge @($BK | Where-Object { AbTag $_ "Bestelldatum" 120 }) "Bestellung"
     $offB = Menge @($BP | Where-Object { (Feld $_ "Erledigt") -eq "0" }) "Bestellung"
     $offBP = Menge @($BP | Where-Object { (Feld $_ "Erledigt") -eq "0" }) "BestellPosition"
@@ -319,6 +321,10 @@ function FasHochladen([string]$liste) {
       $neu++
     } catch {
       Schreibe ("FA $name nicht hochgeladen: " + $_.Exception.Message)
+      # Datei gesperrt oder kein Zugriff: diese überspringen, die anderen weiter; Serverfehler: aufhören, nächstes Mal weiter
+      if ($_.Exception -is [UnauthorizedAccessException] -or $_.Exception -is [IO.IOException] -or $_.Exception.Message -match "Zugriff|verweigert|denied|being used") {
+        [void]$fertig.Add($doku); $fehlt++; continue
+      }
       break
     }
   }
@@ -357,6 +363,10 @@ try {
   }
   # Ohne frische Gewatec-Daten kein Abgleich (sonst würde mit altem Stand gerechnet)
   if (-not $ppsGut) { Schreibe "Kein Abgleich, weil das Lesen im Gewatec nicht klappte"; exit 1 }
+  if ($geaendert -eq 0 -and -not $Jetzt) {
+    # nichts Neues im Gewatec: nur melden, dass geprüft wurde (kleiner Eintrag, damit der Punkt im HOFER-ERP grün bleibt)
+    try { Rpc "gewatec_geprueft" "{}" | Out-Null } catch { }
+  }
   $alt = $true
   if ($stand.abgleich) { try { $alt = ((Get-Date) - [datetime]::Parse($stand.abgleich, $kultur)).TotalHours -ge 6 } catch { } }
   if ($geaendert -gt 0 -or $alt -or $Jetzt) {

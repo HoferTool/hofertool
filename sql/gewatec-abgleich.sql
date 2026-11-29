@@ -363,6 +363,16 @@ begin
        and x.daten->>'BestellPosition' = p.d->>'BestellPosition' and coalesce(x.daten->>'Erledigt', '0') = '0'
        order by (x.daten->>'Aktuell') desc, x.daten->>'AktualisierungsDatum' desc limit 1) f on true
     where not exists (select 1 from erp_positionen q where q.beleg_id = b.id and q.pos = coalesce(gw_n(p.d->>'BestellPosNr')::int, 1) * 10);
+    -- Liefertermin nachtragen, wo er beim Anlegen noch fehlte (z. B. erster Lauf 29.11.2026 ohne Fälligkeiten)
+    update erp_positionen p set termin = gw_d(f.daten->>'Faelligkeitsdatum'), termin_kw = f.daten->>'FaelligkeitsKW',
+      daten = p.daten || jsonb_build_object('abrufe', jsonb_build_array(jsonb_build_object('kw', f.daten->>'FaelligkeitsKW',
+        'menge', trim_scale(gw_n(f.daten->>'Faelligkeitsmenge')), 'termin', left(f.daten->>'Faelligkeitsdatum', 10), 'bemerkung', '')))
+    from erp_belege b, (select distinct on (x.daten->>'BestellPosition') x.daten->>'BestellPosition' bp, x.daten from gewatec_roh x
+        where x.quelle = 'vBestellLieferFaelligkeit' and coalesce(x.daten->>'Erledigt', '0') = '0'
+        order by x.daten->>'BestellPosition', (x.daten->>'Aktuell') desc, x.daten->>'AktualisierungsDatum' desc) f
+    where b.id = p.beleg_id and b.typ = 'bestellung' and b.status = 'offen' and b.daten ? 'gewatec'
+      and p.termin is null and coalesce(p.daten->'abrufe', '[]'::jsonb) = '[]'::jsonb
+      and f.bp = p.daten->'gewatec'->>'BestellPosition';
     -- im Gewatec erledigt → abgeschlossen
     with x as (update erp_belege b set status = 'abgeschlossen', geaendert_am = now()
     where b.typ = 'bestellung' and b.status = 'offen' and b.daten ? 'gewatec'
@@ -554,6 +564,17 @@ begin
 end $$;
 grant execute on function public.gewatec_fehler(text) to authenticated;
 
+-- Ohne Änderung im Gewatec ruft das Programm am PC nur dies: merkt die Uhrzeit der letzten Prüfung,
+-- damit der Punkt im HOFER-ERP zeigt, dass der Abgleich läuft (ein kleiner Wert alle 15 Minuten)
+create or replace function public.gewatec_geprueft() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not (select gw_darf()) then raise exception 'keine Berechtigung'; end if;
+  update app_config set wert = ((wert::jsonb) || jsonb_build_object('geprueft', now()))::text
+  where schluessel = 'gewatec_abgleich';
+end $$;
+grant execute on function public.gewatec_geprueft() to authenticated;
+
 -- Der Abgleich läuft nur für das Dienstkonto bzw. das HOFER-ERP; die Hilfsfunktionen braucht niemand direkt
 revoke execute on function public.gw_kalk_bauen(text) from anon, authenticated;
 
@@ -562,5 +583,5 @@ notify pgrst, 'reload schema';
 -- Probe
 select case when to_regclass('public.gewatec_roh') is not null and to_regclass('public.gewatec_lager_stand') is not null
   and to_regprocedure('public.gewatec_abgleich()') is not null and to_regprocedure('public.gewatec_hochladen(text,jsonb,boolean)') is not null
-  and to_regclass('public.gewatec_abgleich_log') is not null
+  and to_regclass('public.gewatec_abgleich_log') is not null and to_regprocedure('public.gewatec_geprueft()') is not null
   then 'ok' else 'FEHLT' end as probe;
