@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## Gewatec-Takt (29. November 2026, ohne neue App-Version)
+
+- `gewatec-takt.ps1`: `$lk`/`$rk` überschrieben `$LK`/`$RK` (PowerShell kennt kein Gross/Klein), darum kamen Lieferschein- und Rechnungsköpfe nur als Nummern an und neue LS/RE fehlten im Verlauf. Umbenannt in `$lkNr`/`$rkNr`.
+
 ## 1.967.3 (29. November 2026)
 
 - HOFER-ERP-Kopf: Knopf heisst „🧪 Teststand merken“, solange keiner gemerkt ist, danach „↺ Testdaten zurücksetzen“.

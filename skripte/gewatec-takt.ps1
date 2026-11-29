@@ -125,12 +125,13 @@ function LesenPPS {
       (Feld $_ "Aktuell") -eq "1" -and (Feld $_ "Erledigt") -eq "0" -and $offBP.Contains((Feld $_ "BestellPosition")) })
     $erg["vLagerbestand"] = @(Holen $verb $tr "vLagerbestand" "Rest > 0" | Where-Object { $r = 0.0
       [double]::TryParse((Feld $_ "Rest"), [Globalization.NumberStyles]::Float, $kultur, [ref]$r) -and $r -gt 0 })
-    $LK = @(Holen $verb $tr "vLieferscheinKopf" ("Lieferscheindatum >= " + (Tag 60)) | Where-Object { AbTag $_ "Lieferscheindatum" 60 }); $lk = Menge $LK "Lieferscheinkopf"
+    $LK = @(Holen $verb $tr "vLieferscheinKopf" ("Lieferscheindatum >= " + (Tag 60)) | Where-Object { AbTag $_ "Lieferscheindatum" 60 }); $lkNr = Menge $LK "Lieferscheinkopf"
+    # $lkNr statt $lk: PowerShell unterscheidet Gross/Klein nicht, $lk überschrieb $LK (29.11.2026 kamen nur Nummern an)
     $erg["vLieferscheinKopf"] = $LK
-    $erg["vLieferscheinPosition"] = @(Holen $verb $tr "vLieferscheinPosition" ('Lieferscheinkopf IN (SELECT k.Lieferscheinkopf FROM "DBA"."vLieferscheinKopf" k WHERE k.Lieferscheindatum >= ' + (Tag 60) + ')') | Where-Object { $lk.Contains((Feld $_ "Lieferscheinkopf")) })
-    $RK = @(Holen $verb $tr "vRechnungskopf" ("Rechnungsdatum >= " + (Tag 60)) | Where-Object { AbTag $_ "Rechnungsdatum" 60 }); $rk = Menge $RK "Rechnungskopf"
+    $erg["vLieferscheinPosition"] = @(Holen $verb $tr "vLieferscheinPosition" ('Lieferscheinkopf IN (SELECT k.Lieferscheinkopf FROM "DBA"."vLieferscheinKopf" k WHERE k.Lieferscheindatum >= ' + (Tag 60) + ')') | Where-Object { $lkNr.Contains((Feld $_ "Lieferscheinkopf")) })
+    $RK = @(Holen $verb $tr "vRechnungskopf" ("Rechnungsdatum >= " + (Tag 60)) | Where-Object { AbTag $_ "Rechnungsdatum" 60 }); $rkNr = Menge $RK "Rechnungskopf"
     $erg["vRechnungskopf"] = $RK
-    $erg["vRechnungsposition"] = @(Holen $verb $tr "vRechnungsposition" ('Rechnungskopf IN (SELECT k.Rechnungskopf FROM "DBA"."vRechnungskopf" k WHERE k.Rechnungsdatum >= ' + (Tag 60) + ')') | Where-Object { $rk.Contains((Feld $_ "Rechnungskopf")) })
+    $erg["vRechnungsposition"] = @(Holen $verb $tr "vRechnungsposition" ('Rechnungskopf IN (SELECT k.Rechnungskopf FROM "DBA"."vRechnungskopf" k WHERE k.Rechnungsdatum >= ' + (Tag 60) + ')') | Where-Object { $rkNr.Contains((Feld $_ "Rechnungskopf")) })
     $erg["vReEingangBe"] = @(Holen $verb $tr "vReEingangBe" ("buchung >= " + (Tag 60)) | Where-Object { AbTag $_ "buchung" 60 })
     $erg["vKundenLieferanschrift"] = @(Holen $verb $tr "vKundenLieferanschrift")
     $erg["vKundenRechnungsanschrift"] = @(Holen $verb $tr "vKundenRechnungsanschrift")
