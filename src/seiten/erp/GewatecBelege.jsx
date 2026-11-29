@@ -31,7 +31,8 @@ const suchWort = (s) => String(s || "").trim().replace(/[,()*%]/g, " ").split(/\
 
 // Zeilen holen: je Artikel, je Partner oder je Belegart (Liste).
 // fehlt = Tabelle noch nicht auf dem Server (SQL nicht eingespielt).
-export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzahl, von, bis }) {
+// offen: nur nicht Erledigtes (z. B. Lieferscheine, die im Gewatec noch nicht verrechnet sind)
+export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzahl, von, bis, offen }) {
   const [st, setSt] = useState({ zeilen: [], mehr: false, laedt: false, fehlt: false });
   const typText = (typen || []).join(",");
   useEffect(() => {
@@ -45,6 +46,7 @@ export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzah
       if (typText) q = typen.length === 1 ? q.eq("typ", typen[0]) : q.in("typ", typen);
       if (von) q = q.gte("datum", von);
       if (bis) q = q.lte("datum", bis);
+      if (offen) q = q.eq("erledigt", false);
       const s = suchWort(suche);
       if (s) q = q.or(["nr", "partner", "artikelcode", "text", "charge", "ihre_nr"].map((k) => k + ".ilike.*" + s + "*").join(","));
       return q.order("datum", { ascending: false, nullsFirst: false }).order("gw_key", { ascending: false });
@@ -65,7 +67,7 @@ export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzah
       setSt({ zeilen: z.slice(0, anzahl), mehr: z.length > anzahl, laedt: false, fehlt: false });
     }, () => { if (!weg) setSt({ zeilen: [], mehr: false, laedt: false, fehlt: true }); });
     return () => { weg = true; };
-  }, [an, typText, artikelId, partnerId, suche, anzahl, von, bis]);
+  }, [an, typText, artikelId, partnerId, suche, anzahl, von, bis, offen]);
   return st;
 }
 

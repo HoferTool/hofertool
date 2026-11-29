@@ -459,15 +459,25 @@ begin
     jsonb_strip_nulls(jsonb_build_object('pos', gw_n(p.daten->>'AuftragsPosNr')::int, 'bestelldatum', gw_d(p.daten->>'BestellDatum')))
   from gewatec_roh p where p.quelle = 'vAuftragsPosition';
   -- Lieferscheine (die Ansicht wiederholt Positionen je Lieferplan: nur einmal)
-  insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, gw_artikel, text, menge, einheit, charge, bezug, ihre_nr, daten)
+  -- Seit 29.11.2026 mit Preis und Betrag aus der Auftragsposition und erledigt = verrechnet: nicht erledigt
+  -- ist eine Position ohne Faktura-Datum, deren Kopf nicht „ohne Berechnung“ ist. So rechnet auch die
+  -- Gewatec-Umsatzentwicklung „Umsatz (geliefert)“ (Liefermenge × Preis / Preiseinheit, geprüft: Nov. 2'059.72).
+  insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, gw_artikel, text, menge, einheit, preis, preis_pro, betrag, erledigt, charge, bezug, ihre_nr, daten)
   select distinct on (p.daten->>'LieferscheinPosition') 'LS' || (p.daten->>'LieferscheinPosition'), 'lieferschein', k.daten->>'LieferscheinIDIntern',
     gw_d(k.daten->>'Lieferscheindatum'), 'kunde', gw_n(k.daten->>'Kundenstamm')::int, gw_n(p.daten->>'ArtikelID')::int, trim(p.daten->>'Beschreibung'),
     gw_n(p.daten->>'Menge'),
     coalesce(ap.daten->>'kuerzel', (select v.einheit from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition')), ''),
+    coalesce(gw_n(ap.daten->>'Preis'), (select v.preis from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition'))),
+    (case when ap.daten is not null then gw_pe(ap.daten->>'PreisPro') else (select v.preis_pro from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition')) end),
+    round(coalesce(gw_n(p.daten->>'Liefermenge'), gw_n(p.daten->>'Menge'), 0)
+      * coalesce(gw_n(ap.daten->>'Preis'), (select v.preis from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition')), 0)
+      / coalesce(case when ap.daten is not null then gw_pe(ap.daten->>'PreisPro') else (select v.preis_pro from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition')) end, 1), 2),
+    coalesce(p.daten->>'FaktuDatum', '') <> '' or coalesce(k.daten->>'OhneBerechnung', '0') = '1',
     coalesce(trim(p.daten->>'Chargennummer'), ''),
     coalesce(au.daten->>'AuftragsIDIntern', ap.daten->>'AuftragsIDIntern', (select v.nr from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition')), ''),
     coalesce(ap.daten->>'BestellNr', (select v.ihre_nr from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition')), ''),
-    jsonb_strip_nulls(jsonb_build_object('pos', gw_n(p.daten->>'LieferscheinPosNr')::int))
+    jsonb_strip_nulls(jsonb_build_object('pos', gw_n(p.daten->>'LieferscheinPosNr')::int, 'faktu', gw_d(p.daten->>'FaktuDatum'),
+      'ohne_berechnung', case when k.daten->>'OhneBerechnung' = '1' then true end))
   from gewatec_roh p
   join gewatec_roh k on k.quelle = 'vLieferscheinKopf' and k.daten->>'Lieferscheinkopf' = p.daten->>'Lieferscheinkopf'
   left join gewatec_roh ap on ap.quelle = 'vAuftragsPosition' and ap.daten->>'AuftragsPosition' = p.daten->>'AuftragsPosition'

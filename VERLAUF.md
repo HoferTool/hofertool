@@ -2,6 +2,11 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.968.1 – Umsatzentwicklung geliefert und Abrufe wie Gewatec (29.11.2026)
+
+- „Umsatz (geliefert)“ zählt jetzt die im Gewatec noch nicht verrechneten Lieferscheine (Position ohne FaktuDatum, Kopf nicht OhneBerechnung, Liefermenge × Preis der Auftragsposition / Preiseinheit; Nov. 2'059.72 = Gewatec 2'060). `gewatec_abgleich` füllt dafür bei LS-Verlaufszeilen preis, preis_pro, betrag und erledigt; `gewatec-takt.ps1` liest dazu ältere, noch nicht verrechnete Lieferscheine. `useGewatecBelege` kann `offen`.
+- Auftragsbestand: Abruf mit Datum im gewählten Jahr zählt in seinem Monat (Gewatec Dez. 288'182 = 287'511 + Abruf bis 31.12.2026 671).
+
 ## 1.968.0 – Gewatec-Kontrolle (29.11.2026)
 
 - `gewatec-takt.ps1` zählt nach dem Lesen im Gewatec mit derselben Einschränkung nach (Fälligkeiten, LS/RE-Köpfe und -Positionen, Artikel, Anschriften, Bestellungen, Kalkulationen) und prüft, ob jede offene Fälligkeit ihre Auftragsposition und jede Position ihren Auftrag hat. Weicht etwas ab: nichts hochladen, kein Abgleich, `gewatec_fehler` mit der Liste, nächstes Mal alles neu. Gewatec-Knopf bei Fehler rot (`erp-held__gewatec--fehler`).

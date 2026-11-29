@@ -13,7 +13,7 @@ TEST.daten.erp_belege = [
  { id:'be1', typ:'bestellung', nr:'2026008001', partner_id:'l1', art:'einzel', status:'offen', datum:'2026-11-01', daten:{} } ];
 TEST.daten.erp_positionen = [
  { id:'p1', beleg_id:'au1', pos:1, artikel_id:'a1', menge:3000, preis:2, einheit:'Stk', daten:{ pe:1, idx:'B',
-   abrufe:[{ termin:'2026-02-02', menge:1000 }, { termin:'2026-12-07', menge:1000 }, { abruf:true, menge:1000 }] } },
+   abrufe:[{ termin:'2026-02-02', menge:1000 }, { termin:'2026-12-07', menge:1000 }, { abruf:true, menge:1000 }, { abruf:true, bis:'2026-12-31', menge:100 }, { abruf:true, bis:'2027-12-31', menge:500 }] } },
  { id:'p2', beleg_id:'au2', pos:1, artikel_id:'a1', menge:500, preis:150, einheit:'Stk', termin:'2026-11-30', daten:{ pe:100, idx:'B' } },
  { id:'p3', beleg_id:'ls1', pos:1, artikel_id:'a1', menge:1000, einheit:'Stk', bezug_id:'p1', daten:{ idx:'B' } },
  { id:'p4', beleg_id:'re1', pos:1, artikel_id:'a1', menge:1000, preis:2, einheit:'Stk', bezug_id:'p3', daten:{ pe:1 } },
@@ -23,7 +23,13 @@ TEST.daten.erp_belege_gewatec = [
  { gw_key:'RE7', typ:'rechnung', nr:'2025008001', datum:'2025-05-10', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
    text:'Bolzen', menge:1000, einheit:'Stk', preis:5, preis_pro:1, betrag:5000, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} },
  { gw_key:'AU9', typ:'auftrag', nr:'2025006001', datum:'2025-04-01', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
-   text:'Bolzen', menge:1000, einheit:'Stk', preis:5, preis_pro:1, betrag:5000, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} } ];
+   text:'Bolzen', menge:1000, einheit:'Stk', preis:5, preis_pro:1, betrag:5000, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} },
+ { gw_key:'LS1', typ:'lieferschein', nr:'15627', datum:'2026-10-27', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
+   text:'Bolzen', menge:100, einheit:'Stk', preis:2, preis_pro:1, betrag:200, erledigt:false, charge:'', bezug:'', ihre_nr:'', daten:{} },
+ { gw_key:'LS2', typ:'lieferschein', nr:'15600', datum:'2026-10-20', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
+   text:'Bolzen', menge:100, einheit:'Stk', preis:9.99, preis_pro:1, betrag:999, erledigt:true, charge:'', bezug:'', ihre_nr:'', daten:{} },
+ { gw_key:'LS3', typ:'lieferschein', nr:'2026015002', datum:'2026-10-21', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
+   text:'Bolzen', menge:100, einheit:'Stk', preis:7, preis_pro:1, betrag:700, erledigt:false, charge:'', bezug:'', ihre_nr:'', daten:{} } ];
 TEST.daten.app_config = (TEST.daten.app_config || []).concat([{ schluessel:'erp_budget', wert: JSON.stringify({ 2026: [1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000] }) }]);
 """
 def zahl(t): return t.replace("'", "").strip()
@@ -40,12 +46,12 @@ with sync_playwright() as p:
     pg.click("[data-erp-reiter='statistik']"); pg.wait_for_selector("[data-journal='auftrag']")
     # Offen: Rahmen Dez + Abruf (Feb ist geliefert), Einzel 400 offen
     z = pg.locator("[data-journal='auftrag'] tbody tr")
-    pruefe(z.count() == 3, "drei offene Liefertermine: %d" % z.count())
-    pruefe(zahl(pg.inner_text("[data-journal-summe='offen']")) == "2400", "Summe offen 2'400: " + pg.inner_text("[data-journal-summe='offen']"))
-    # 1000*2 + 1000*2 + 400*1.5 = 4600
-    pruefe(zahl(pg.inner_text("[data-journal-summe='wert']")) == "4600.00", "offener Auftragswert 4'600: " + pg.inner_text("[data-journal-summe='wert']"))
+    pruefe(z.count() == 5, "fünf offene Liefertermine (mit zwei Abrufen bis): %d" % z.count())
+    pruefe(zahl(pg.inner_text("[data-journal-summe='offen']")) == "3000", "Summe offen 3000: " + pg.inner_text("[data-journal-summe='offen']"))
+    # 1000*2 + 1000*2 + 400*1.5 + Abrufe bis 100*2 + 500*2 = 5800
+    pruefe(zahl(pg.inner_text("[data-journal-summe='wert']")) == "5800.00", "offener Auftragswert 5800: " + pg.inner_text("[data-journal-summe='wert']"))
     pg.click("[data-journal-termine='abrufe'] input"); pg.wait_for_timeout(200)
-    pruefe(pg.locator("[data-journal='auftrag'] tbody tr").count() == 1, "nur Abrufe: eine Zeile")
+    pruefe(pg.locator("[data-journal='auftrag'] tbody tr").count() == 3, "nur Abrufe: drei Zeilen")
     pg.click("[data-journal-termine='alle'] input")
     pg.fill("[data-journal-feld='nrVon']", "2026007002"); pg.wait_for_timeout(200)
     pruefe(pg.locator("[data-journal='auftrag'] tbody tr").count() == 1, "Auftrags-Nr. von filtert")
@@ -68,7 +74,9 @@ with sync_playwright() as p:
     f = zeile("Umsatz (fakt.)"); l = zeile("Umsatz (geliefert)"); b = zeile("Umsatz Auftr. Best.")
     pruefe(f[2] == "2000", "fakturiert Feb 2'000: %s" % f[:4])
     pruefe(l[11] == "150", "geliefert Nov 150 (100 Stk zu 1.50): %s" % l[11])
-    pruefe(b[11] == "600" and b[12] == "2000", "Bestand Nov 600, Dez 2'000 ohne Abruf: %s %s" % (b[11], b[12]))
+    pruefe(l[10] == "200", "geliefert Okt 200 aus Gewatec-LS ohne Rechnung (verrechnete und doppelte nicht): %s" % l[10])
+    pruefe(f[10] in ("", "0"), "Gewatec-LS zählen nicht als fakturiert: %s" % f[10])
+    pruefe(b[11] == "600" and b[12] == "2200", "Bestand Nov 600, Dez 2'000 + Abruf bis 31.12.2026 200 (ohne Abruf ohne Datum, ohne 2027): %s %s" % (b[11], b[12]))
     d = zeile("differenz")
     pruefe(d[2] == "1000", "Differenz Feb 2'000 − 1'000: %s" % d[2])
     pg.select_option("[data-umsatz-vergleich]", "1"); pg.wait_for_timeout(800)

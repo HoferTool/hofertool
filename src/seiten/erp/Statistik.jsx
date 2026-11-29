@@ -233,7 +233,7 @@ async function budgetLaden() {
   try { return r.data && r.data.wert ? (typeof r.data.wert === "string" ? JSON.parse(r.data.wert) : r.data.wert) : {}; } catch { return {}; }
 }
 
-function umsatzRechnen(d, jahr, gwZeilen) {
+function umsatzRechnen(d, jahr, gwZeilen, gwLs) {
   const leer = () => Array(12).fill(0);
   const fakt = leer(), lief = leer(), best = leer();
   const imJahr = (iso) => iso && iso.slice(0, 4) === String(jahr);
@@ -246,7 +246,7 @@ function umsatzRechnen(d, jahr, gwZeilen) {
     fakt[monat(b.datum)] += b.typ === "gutschrift" ? -Math.abs(n) : n;
   });
   gwZeilen.forEach((g) => {
-    if (echteRe.has(g.typ + ":" + g.nr) || !imJahr(g.datum) || (g.daten && g.daten.storniert)) return;
+    if ((g.typ !== "rechnung" && g.typ !== "gutschrift") || echteRe.has(g.typ + ":" + g.nr) || !imJahr(g.datum) || (g.daten && g.daten.storniert)) return;
     const w = zahl(g.betrag);
     fakt[monat(g.datum)] += g.typ === "gutschrift" ? -Math.abs(w) : w;
   });
@@ -264,11 +264,22 @@ function umsatzRechnen(d, jahr, gwZeilen) {
       lief[monat(b.datum)] += zahl(p.menge) * zahl(quelle.preis) / (posPe(quelle) || 1) * (1 - zahl((quelle.daten || {}).rabatt) / 100);
     });
   });
+  // Gewatec-Lieferscheine, die dort noch nicht verrechnet sind (wie die Gewatec-Umsatzentwicklung:
+  // Position ohne Faktura-Datum, Kopf nicht „ohne Berechnung“, Liefermenge × Preis des Auftrags; der
+  // Abgleich setzt dafür erledigt = false und den Betrag, seit sql/gewatec-abgleich.sql vom 29.11.2026)
+  const echteLs = new Set(d.belege.filter((b) => b.typ === "lieferschein").map((b) => b.nr));
+  (gwLs || []).forEach((g) => {
+    if (g.typ !== "lieferschein" || g.erledigt !== false || echteLs.has(g.nr) || !imJahr(g.datum)) return;
+    lief[monat(g.datum)] += zahl(g.betrag);
+  });
   // Auftragsbestand
   journalZeilen(d, "auftrag").filter((z) => z.offen > 0 && z.b.status !== "abgeschlossen").forEach((z) => {
     // Wie das Gewatec (Abgleich mit Patricks Blatt 28. November 2026): Termine anderer Jahre zählen
     // nicht, Abrufe gar nicht (Patrick: „die abrufe dürfen nicht zählen“), ohne Datum im Dezember
-    if (z.abruf) return;
+    // Seit 1.968.1: ein Abruf mit Datum im gewählten Jahr zählt in seinem Monat wie im Gewatec (Abruf bis
+    // 31.12.2026 = 671 im Dezember, Vergleich mit der Gewatec-Umsatzentwicklung 29. November 2026); Abrufe
+    // ohne Datum oder mit Datum in späteren Jahren (die meisten, 31.12.2027) zählen weiterhin nicht
+    if (z.abruf) { if (z.termin && imJahr(z.termin)) best[monat(z.termin)] += z.wert; return; }
     const t = z.termin;
     if (!t) { best[11] += z.wert; return; }
     if (imJahr(t)) best[monat(t)] += z.wert;
@@ -290,7 +301,8 @@ function Umsatz({ d }) {
   // 99 = „alle bis 2016“ (Wunsch Patrick 28. November 2026); nie vor 2016 zurück, dort beginnt der Gewatec-Verlauf
   const nVj = Math.max(0, Math.min(vergleich, jahr - ERSTES_JAHR));
   const gw = useGewatecBelege({ an: true, typen: ["rechnung", "gutschrift"], von: (jahr - nVj) + "-01-01", bis: jahr + "-12-31", anzahl: 20000 * (nVj + 1), suche: "" });
-  const { fakt, lief, best } = useMemo(() => umsatzRechnen(d, jahr, gw.zeilen), [d, jahr, gw.zeilen]);
+  const gwLs = useGewatecBelege({ an: true, typen: ["lieferschein"], offen: true, von: jahr + "-01-01", bis: jahr + "-12-31", anzahl: 5000, suche: "" });
+  const { fakt, lief, best } = useMemo(() => umsatzRechnen(d, jahr, gw.zeilen, gwLs.zeilen), [d, jahr, gw.zeilen, gwLs.zeilen]);
   const vorjahre = useMemo(() => Array.from({ length: nVj }, (x, k) => jahr - 1 - k)
     .map((y) => ({ y, fakt: umsatzRechnen(d, y, gw.zeilen).fakt })), [d, jahr, nVj, gw.zeilen]);
   const bud = ((budget || {})[jahr] || []).map(zahl);

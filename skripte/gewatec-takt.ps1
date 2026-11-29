@@ -154,10 +154,16 @@ function LesenPPS {
       (Feld $_ "Aktuell") -eq "1" -and (Feld $_ "Erledigt") -eq "0" -and $offBP.Contains((Feld $_ "BestellPosition")) })
     $erg["vLagerbestand"] = @(Holen $verb $tr "vLagerbestand" "Rest > 0" | Where-Object { $r = 0.0
       [double]::TryParse((Feld $_ "Rest"), [Globalization.NumberStyles]::Float, $kultur, [ref]$r) -and $r -gt 0 })
-    $LK = @(Holen $verb $tr "vLieferscheinKopf" ("Lieferscheindatum >= " + (Tag 60)) | Where-Object { AbTag $_ "Lieferscheindatum" 60 }); $lkNr = Menge $LK "Lieferscheinkopf"
+    # Dazu ältere Lieferscheine, die noch nicht verrechnet sind (Position ohne FaktuDatum): die zählt die
+    # Statistik als „Umsatz (geliefert)“ wie die Gewatec-Umsatzentwicklung, und sobald sie verrechnet
+    # sind, muss der Abgleich das noch sehen (29.11.2026)
+    $offLSK = Menge @(Holen $verb $tr "vLieferscheinPosition" "FaktuDatum IS NULL" | Where-Object { (Feld $_ "FaktuDatum") -eq "" }) "Lieferscheinkopf"
+    $woLK = "Lieferscheindatum >= " + (Tag 60) + ' OR Lieferscheinkopf IN (SELECT p.Lieferscheinkopf FROM "DBA"."vLieferscheinPosition" p WHERE p.FaktuDatum IS NULL)'
+    $LK = @(Holen $verb $tr "vLieferscheinKopf" $woLK | Where-Object { (AbTag $_ "Lieferscheindatum" 60) -or $offLSK.Contains((Feld $_ "Lieferscheinkopf")) }); $lkNr = Menge $LK "Lieferscheinkopf"
     # $lkNr statt $lk: PowerShell unterscheidet Gross/Klein nicht, $lk überschrieb $LK (29.11.2026 kamen nur Nummern an)
     $erg["vLieferscheinKopf"] = $LK
-    $erg["vLieferscheinPosition"] = @(Holen $verb $tr "vLieferscheinPosition" ('Lieferscheinkopf IN (SELECT k.Lieferscheinkopf FROM "DBA"."vLieferscheinKopf" k WHERE k.Lieferscheindatum >= ' + (Tag 60) + ')') | Where-Object { $lkNr.Contains((Feld $_ "Lieferscheinkopf")) })
+    $woLP = 'Lieferscheinkopf IN (SELECT k.Lieferscheinkopf FROM "DBA"."vLieferscheinKopf" k WHERE k.' + $woLK.Replace(" OR Lieferscheinkopf IN", " OR k.Lieferscheinkopf IN") + ')'
+    $erg["vLieferscheinPosition"] = @(Holen $verb $tr "vLieferscheinPosition" $woLP | Where-Object { $lkNr.Contains((Feld $_ "Lieferscheinkopf")) })
     $RK = @(Holen $verb $tr "vRechnungskopf" ("Rechnungsdatum >= " + (Tag 60)) | Where-Object { AbTag $_ "Rechnungsdatum" 60 }); $rkNr = Menge $RK "Rechnungskopf"
     $erg["vRechnungskopf"] = $RK
     $erg["vRechnungsposition"] = @(Holen $verb $tr "vRechnungsposition" ('Rechnungskopf IN (SELECT k.Rechnungskopf FROM "DBA"."vRechnungskopf" k WHERE k.Rechnungsdatum >= ' + (Tag 60) + ')') | Where-Object { $rkNr.Contains((Feld $_ "Rechnungskopf")) })
@@ -169,8 +175,8 @@ function LesenPPS {
     Pruefen $verb $tr "vFaelligkeitsposition" $F "Aktuell = 1 AND Erledigt = 0" "Auftragsposition"
     PruefenBezug "Auftragspositionen zu offenen Fälligkeiten" $F "Auftragsposition" $erg["vAuftragsPosition"] "AuftragsPosition"
     PruefenBezug "Aufträge zu Auftragspositionen" $erg["vAuftragsPosition"] "Auftrag" $erg["vAuftrag"] "Auftrag"
-    Pruefen $verb $tr "vLieferscheinKopf" $LK ("Lieferscheindatum >= " + $d60) "Lieferscheinkopf"
-    Pruefen $verb $tr "vLieferscheinPosition" $erg["vLieferscheinPosition"] ('Lieferscheinkopf IN (SELECT k.Lieferscheinkopf FROM "DBA"."vLieferscheinKopf" k WHERE k.Lieferscheindatum >= ' + $d60 + ')') "Lieferscheinkopf"
+    Pruefen $verb $tr "vLieferscheinKopf" $LK $woLK "Lieferscheinkopf"
+    Pruefen $verb $tr "vLieferscheinPosition" $erg["vLieferscheinPosition"] $woLP "Lieferscheinkopf"
     Pruefen $verb $tr "vRechnungskopf" $RK ("Rechnungsdatum >= " + $d60) "Rechnungskopf"
     Pruefen $verb $tr "vRechnungsposition" $erg["vRechnungsposition"] ('Rechnungskopf IN (SELECT k.Rechnungskopf FROM "DBA"."vRechnungskopf" k WHERE k.Rechnungsdatum >= ' + $d60 + ')') "Rechnungskopf"
     Pruefen $verb $tr "vArtikel" $erg["vArtikel"] ("ErstellungsDatum >= " + $d60) "ArtikelID"
