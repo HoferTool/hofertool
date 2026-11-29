@@ -185,14 +185,6 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
   );
 }
 
-function Knoepfe({ i, schieben, weg }) {
-  return <>
-    <button type="button" className="knopf knopf--klein" title="Nach oben" onClick={() => schieben(i, -1)}>↑</button>
-    <button type="button" className="knopf knopf--klein" title="Nach unten" onClick={() => schieben(i, 1)}>↓</button>
-    <button type="button" className="knopf knopf--klein knopf--gefahr-leise" title="Zeile löschen" data-pstweg="" onClick={weg}>✕</button>
-  </>;
-}
-
 // ---------- Masse-Blatt: A4 hochkant wie das Prüfprotokoll, eine Zeile je Mass ----------
 // Wunsch Patrick 24. November 2026: „wie ein A4 aufgehen … nicht per Tabelle
 // direkt … automatisch auf einer weiteren Seite, wenn es mehr sind … Abschnitte“.
@@ -253,6 +245,21 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
   const dialogDarueber = () => [...document.querySelectorAll(".dialog-huelle")].some((d) =>
     huelle.current && !d.contains(huelle.current) && (huelle.current.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING));
   const markiert = [...mark].filter((id) => idx(id) >= 0);
+  // Markierte Zeilen gemeinsam eine Stelle nach oben oder unten schieben.
+  // Die Knöpfe § ↑ ↓ ✕ standen früher neben jeder Zeile und ragten aus dem
+  // Blatt (Patrick 29. November 2026: „diese Symbole aus dem Blatt, dass es
+  // nicht so komisch aussieht“); jetzt in der Leiste oben bei markierten Zeilen.
+  // schieben() wirkt nacheinander auf den jeweils neuen Stand, darum von der
+  // Seite her, in die geschoben wird.
+  const markSchieben = (d) => {
+    const pos = markiert.map(idx).sort((a, b) => (d < 0 ? a - b : b - a));
+    // Am Rand stehende Zeilen (und markierte direkt dahinter) bleiben stehen
+    const fest = new Set();
+    for (const i of pos) {
+      if (i + d < 0 || i + d >= w.zeilen.length || fest.has(i + d)) { fest.add(i); continue; }
+      schieben(i, d);
+    }
+  };
   const leeren = () => { if (markiert.length) zeilenLeeren(new Set(markiert)); };
   const loeschen = async () => {
     if (!markiert.length) return;
@@ -365,6 +372,10 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
           {schreibt ? <>
             {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
               <b>{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert</b>
+              <button type="button" className="knopf knopf--klein" id="pst-mark-hoch" title="Nach oben" onClick={() => markSchieben(-1)}>↑</button>
+              <button type="button" className="knopf knopf--klein" id="pst-mark-runter" title="Nach unten" onClick={() => markSchieben(1)}>↓</button>
+              <button type="button" className="knopf knopf--klein" data-pstabschnittdavor="" title="Abschnitt vor der markierten Zeile einfügen"
+                onClick={() => { const i = Math.min(...markiert.map(idx)); setMark(new Set()); zeileDazu(true, i); }}>§ davor</button>
               <button type="button" className="knopf knopf--klein" id="pst-mark-leeren" onClick={leeren}>Leeren</button>
               <button type="button" className="knopf knopf--klein" id="pst-mark-weg" onClick={loeschen}>Löschen</button>
               <button type="button" className="knopf knopf--klein" onClick={() => setMark(new Set())}>Aufheben</button>
@@ -411,14 +422,13 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
             <table className="pb-tabelle pst-a4-tabelle pst-wie-protokoll">
               <thead><tr>{schreibt ? <th className="pst-c-kopf" title="Zeilen markieren: antippen, ziehen, Shift oder Strg" /> : null}<th className="pst-c-nr">Nr.</th><th className="pst-c-soll">Soll</th>
                 {[1, 2, 3, 4, 5].map((t) => <th key={t} className="pst-c-teil">Teil {t}</th>)}
-                <th>Prüfmittel/Hinweis</th><th className="pst-c-ll" title="Kommt auf die Langläufer-Liste">LL</th><th className="pst-c-ll pst-c-aql" title="Wird bei der AQL-Prüfung gemessen (ohne Häkchen: alle Masse)">AQL</th>{schreibt ? <th className="pst-c-kn" /> : null}</tr></thead>
+                <th>Prüfmittel/Hinweis</th><th className="pst-c-ll" title="Kommt auf die Langläufer-Liste">LL</th><th className="pst-c-ll pst-c-aql" title="Wird bei der AQL-Prüfung gemessen (ohne Häkchen: alle Masse)">AQL</th></tr></thead>
               <tbody>
                 {seite.map(({ z, i }) => "abschnitt" in z ? (
                   <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "")} data-pstzeile={z.id}>
                     {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{i + 1}</td> : null}
                     <td colSpan={10}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
                       onChange={(e) => zeileSetzen(z.id, "abschnitt", e.target.value)} onKeyDown={enter(i)} /></td>
-                    {schreibt ? <td className="pst-c-kn"><Knoepfe i={i} schieben={schieben} weg={() => zeileWeg(z.id)} /></td> : null}
                   </tr>
                 ) : (
                   <tr key={z.id} className={mark.has(z.id) ? "pst-markiert" : ""} data-pstzeile={z.id}>
@@ -447,9 +457,6 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                       onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} /></td>
                     <td className="pst-c-ll"><input type="checkbox" checked={!!z.ll} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "ll", !z.ll)} /></td>
                     <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} /></td>
-                    {schreibt ? <td className="pst-c-kn">
-                      <button type="button" className="knopf knopf--klein" title="Abschnitt davor einfügen" data-pstabschnittdavor="" onClick={() => zeileDazu(true, i)}>§</button>
-                      <Knoepfe i={i} schieben={schieben} weg={() => zeileWeg(z.id)} /></td> : null}
                   </tr>
                 ))}
               </tbody>
