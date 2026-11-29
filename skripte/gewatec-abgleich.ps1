@@ -82,12 +82,12 @@ function Durchgang($dsn, $liste, $ordner, $suche) {
 
 if (Test-Path $wurzel) { Remove-Item -Recurse -Force $wurzel }
 Durchgang "PPS" $pps "$wurzel\gewatec" $muster
-Durchgang "Kalkulation" $kalk "$wurzel\winkalk" $null
+# WinKalk laeuft separat (skripte/winkalk-abgleich.ps1): beide Treiber im gleichen 32-Bit-Fenster stuerzten ab
 (Get-Date).ToString("yyyy-MM-dd HH:mm") | Out-File "$wurzel\stand.txt"
 $zip = "$env:USERPROFILE\Gewatec-Abgleich.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory($wurzel, $zip)
+[System.IO.Compression.ZipFile]::CreateFromDirectory("$wurzel\gewatec", $zip)
 "Fertig: $zip"
 try { Stop-Transcript | Out-Null } catch {}
 
