@@ -120,7 +120,7 @@ function GewatecStand() {
   const titel = st.ok === false ? "Fehler: " + (st.fehler || "unbekannt") + (st.zuletzt_gut ? " · zuletzt gut " + new Date(st.zuletzt_gut).toLocaleString("de-CH") : "")
     : Object.entries(st.zahlen || {}).filter(([, n]) => n).map(([k, n]) => k.replace(/_/g, " ") + " " + n).join(" · ") || "keine Änderungen";
   return (
-    <button type="button" className={"erp-held__status erp-held__gewatec" + (schlecht ? " erp-held__gewatec--warn" : "")}
+    <button type="button" className={"erp-held__status erp-held__gewatec" + (st.ok === false ? " erp-held__gewatec--fehler" : schlecht ? " erp-held__gewatec--warn" : "")}
       title={titel + " · Klick: letzte Aktualisierungen"} data-erp-gewatec="" onClick={gewatecLogOeffnen}>
       <span className="erp-held__punkt" />Gewatec {st.ok === false ? "Fehler" : zuletzt > am ? "geprüft" : "abgeglichen"} {zeit}
     </button>

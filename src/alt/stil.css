@@ -18134,3 +18134,6 @@ body.dunkel .gwlog__hinweis { color: #ffcf70 !important; }
 .erp-teststand__klein { color: #5b6573; font-size: 13px; }
 .erp-teststand__knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 body.dunkel .erp-teststand__klein { color: #c5d0dc !important; }
+/* Gewatec-Knopf rot bei Fehler, z. B. Kontrolle meldet fehlende Zeilen (1.968.0); orange bleibt „lange nichts gehört“ */
+.erp-held__gewatec--fehler .erp-held__punkt { background: #ff4d4d; box-shadow: 0 0 8px #ff4d4d; }
+.erp-held__gewatec--fehler { border-color: rgba(255,90,90,.8); }

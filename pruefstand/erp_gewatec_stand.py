@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pruefe("abgeglichen" in t.lower() and "warn" not in k, "frischer Abgleich grün: %s %s" % (t, k))
     pruefe("auftraege neu 2" in ti and "lagerbuchungen" not in ti, "Zahlen im Hinweis: " + ti)
     t, k, ti = lauf(p, "{ am: new Date().toISOString(), ok: false, fehler: 'Verbindung weg' }")
-    pruefe("fehler" in t.lower() and "warn" in k and "Verbindung weg" in ti, "Fehler orange: %s %s" % (t, ti))
+    pruefe("fehler" in t.lower() and "gewatec--fehler" in k and "Verbindung weg" in ti, "Fehler rot: %s %s" % (t, ti))
     t, k, ti = lauf(p, "{ am: new Date(Date.now() - 2*3600000).toISOString(), ok: true, zahlen: {} }")
     pruefe("warn" in k, "über eine Stunde alt orange")
     # Liste der letzten Aktualisierungen und eingescannte FAs im Artikel

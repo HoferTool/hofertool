@@ -98,6 +98,35 @@ function Menge([object]$liste, [string]$feld) {
   return ,$h
 }
 
+# ---------- Kontrolle (seit 29.11.2026) ----------
+# Patrick: „wir müssen hier sicher unterwegs sein“. Nach dem Lesen wird im Gewatec gezählt, wie viele
+# Zeilen es mit derselben Einschränkung hat, und mit dem Gelesenen verglichen (nur Zeilen, die das
+# Kennfeld wirklich enthalten). So fällt auf, wenn Zeilen fehlen oder leer ankommen, wie beim ersten
+# Lauf. Stimmt etwas nicht, wird nichts hochgeladen und kein Abgleich gemacht.
+$script:kontrolle = New-Object System.Collections.Generic.List[string]
+function Zaehlen($verb, $tr, [string]$name, [string]$wo) {
+  try {
+    $bef = $verb.CreateCommand(); $bef.Transaction = $tr; $bef.CommandTimeout = 300
+    $bef.CommandText = 'SELECT COUNT(*) FROM "DBA"."' + $name + '"' + $(if ($wo) { ' WHERE ' + $wo } else { '' })
+    return [int64]$bef.ExecuteScalar()
+  } catch { return -1 }
+}
+function Pruefen($verb, $tr, [string]$name, [object]$zeilen, [string]$wo, [string]$kenn) {
+  $soll = Zaehlen $verb $tr $name $wo
+  if ($soll -lt 0) { return }   # Zählen geht nicht (z. B. Einschränkung unbekannt): nicht prüfbar
+  $ist = 0
+  foreach ($z in @($zeilen)) {
+    if ($z -is [System.Collections.IDictionary] -and $z.Count -gt 0 -and (-not $kenn -or (Feld $z $kenn) -ne "")) { $ist++ }
+  }
+  $script:kontrolle.Add(($name, $ist, $soll) -join "`t")
+}
+# Zusammenhang: z. B. jede offene Fälligkeit braucht ihre Auftragsposition
+function PruefenBezug([string]$name, [object]$kinder, [string]$feld, [object]$eltern, [string]$elternFeld) {
+  $da = Menge $eltern $elternFeld; $soll = 0; $ist = 0
+  foreach ($z in @($kinder)) { $w = Feld $z $feld; if (-not $w) { continue }; $soll++; if ($da.Contains($w)) { $ist++ } }
+  $script:kontrolle.Add(($name, $ist, $soll) -join "`t")
+}
+
 function Tag([int]$tage) { return "'" + (Get-Date).AddDays(-$tage).ToString("yyyy-MM-dd") + "'" }
 function LesenPPS {
   $erg = [ordered]@{}
@@ -136,6 +165,19 @@ function LesenPPS {
     $erg["vKundenLieferanschrift"] = @(Holen $verb $tr "vKundenLieferanschrift")
     $erg["vKundenRechnungsanschrift"] = @(Holen $verb $tr "vKundenRechnungsanschrift")
     $erg["vArtikel"] = @(Holen $verb $tr "vArtikel" ("ErstellungsDatum >= " + (Tag 60)) | Where-Object { AbTag $_ "ErstellungsDatum" 60 })
+    $d60 = Tag 60
+    Pruefen $verb $tr "vFaelligkeitsposition" $F "Aktuell = 1 AND Erledigt = 0" "Auftragsposition"
+    PruefenBezug "Auftragspositionen zu offenen Fälligkeiten" $F "Auftragsposition" $erg["vAuftragsPosition"] "AuftragsPosition"
+    PruefenBezug "Aufträge zu Auftragspositionen" $erg["vAuftragsPosition"] "Auftrag" $erg["vAuftrag"] "Auftrag"
+    Pruefen $verb $tr "vLieferscheinKopf" $LK ("Lieferscheindatum >= " + $d60) "Lieferscheinkopf"
+    Pruefen $verb $tr "vLieferscheinPosition" $erg["vLieferscheinPosition"] ('Lieferscheinkopf IN (SELECT k.Lieferscheinkopf FROM "DBA"."vLieferscheinKopf" k WHERE k.Lieferscheindatum >= ' + $d60 + ')') "Lieferscheinkopf"
+    Pruefen $verb $tr "vRechnungskopf" $RK ("Rechnungsdatum >= " + $d60) "Rechnungskopf"
+    Pruefen $verb $tr "vRechnungsposition" $erg["vRechnungsposition"] ('Rechnungskopf IN (SELECT k.Rechnungskopf FROM "DBA"."vRechnungskopf" k WHERE k.Rechnungsdatum >= ' + $d60 + ')') "Rechnungskopf"
+    Pruefen $verb $tr "vArtikel" $erg["vArtikel"] ("ErstellungsDatum >= " + $d60) "ArtikelID"
+    Pruefen $verb $tr "vKundenLieferanschrift" $erg["vKundenLieferanschrift"] "" ""
+    Pruefen $verb $tr "vKundenRechnungsanschrift" $erg["vKundenRechnungsanschrift"] "" ""
+    Pruefen $verb $tr "vBestellung" $BK "" "Bestellung"
+    Pruefen $verb $tr "vBestellPosition" $BP "" "BestellPosition"
     # Eingescannte FAs an den Artikeln (DokuTyp 5 = Fertigungsaufträge, Modul 1 = Artikel).
     # Kommt nicht in gewatec_roh, sondern als Liste fas.txt für das Hochladen unten.
     $code = @{}
@@ -161,8 +203,11 @@ function LesenKalk {
     $kn = Menge $KK "Kalkulationsnummer"
     $erg["tblKLKKopf"] = $KK
     foreach ($t in @("tblKLKStaffel", "tblKLKStaffelZusatz", "tblKLKAVG", "tblKLKKommentar", "tblKLKTexte")) {
-      $erg[$t] = @(Holen $verb $tr $t ('Kalkulationsnummer IN (SELECT k.Kalkulationsnummer FROM "DBA"."tblKLKKopf" k WHERE ' + $neuK.Replace("SaveDateTime", "k.SaveDateTime").Replace("UnserErstellungsdatum", "k.UnserErstellungsdatum") + ')') | Where-Object { $kn.Contains((Feld $_ "Kalkulationsnummer")) })
+      $woK = 'Kalkulationsnummer IN (SELECT k.Kalkulationsnummer FROM "DBA"."tblKLKKopf" k WHERE ' + $neuK.Replace("SaveDateTime", "k.SaveDateTime").Replace("UnserErstellungsdatum", "k.UnserErstellungsdatum") + ')'
+      $erg[$t] = @(Holen $verb $tr $t $woK | Where-Object { $kn.Contains((Feld $_ "Kalkulationsnummer")) })
+      Pruefen $verb $tr $t $erg[$t] $woK "Kalkulationsnummer"
     }
+    Pruefen $verb $tr "tblKLKKopf" $KK $neuK "Kalkulationsnummer"
   } finally { $tr.Rollback(); $verb.Close() }
   return $erg
 }
@@ -172,6 +217,8 @@ if ($Teil) {
   try {
     $script:faZeilen = $null
     $erg = if ($Teil -eq "PPS") { LesenPPS } else { LesenKalk }
+    # Kontrolle als .txt (nicht .json, die werden alle hochgeladen); je Teil eine Datei
+    [IO.File]::WriteAllLines((Join-Path $Ziel ("kontrolle-" + $Teil + ".txt")), [string[]]@($script:kontrolle), (New-Object System.Text.UTF8Encoding($false)))
     if ($script:faZeilen) { [IO.File]::WriteAllLines((Join-Path $Ziel "fas.txt"), [string[]]$script:faZeilen, (New-Object System.Text.UTF8Encoding($false))) }
     # je Ansicht Stücke zu 400 Zeilen (q.000.json, q.001.json …); so muss der Hauptlauf nichts mehr umwandeln
     $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -345,6 +392,23 @@ try {
     $null = $p.Handle
     if (-not $p.WaitForExit(10 * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"; continue }
     if ($p.ExitCode -ne 0) { Schreibe "$t lesen fehlgeschlagen (siehe oben)" } elseif ($t -eq "PPS") { $ppsGut = $true }
+  }
+  # Kontrolle auswerten: fehlt etwas, nichts hochladen und keinen Abgleich (sonst würde mit
+  # unvollständigen Daten gerechnet); Meldung ins HOFER-ERP (Gewatec-Knopf rot, Liste zeigt es)
+  $abw = New-Object System.Collections.Generic.List[string]
+  foreach ($k in @(Get-ChildItem -Path $tmp -Filter "kontrolle-*.txt")) {
+    foreach ($l in [IO.File]::ReadAllLines($k.FullName, [Text.Encoding]::UTF8)) {
+      $f = $l.Split("`t"); if ($f.Count -lt 3) { continue }
+      if ([int64]$f[1] -ne [int64]$f[2]) { $abw.Add($f[0] + ": " + $f[1] + " statt " + $f[2]) }
+    }
+  }
+  if ($abw.Count -gt 0) {
+    $text = "Kontrolle: Daten aus Gewatec unvollständig, kein Abgleich. " + ($abw -join "; ")
+    Schreibe $text
+    try { Rpc "gewatec_fehler" ('{"p_text":' + (ConvertTo-Json $text) + '}') | Out-Null } catch { }
+    # beim nächsten Mal alles neu hochladen und abgleichen, damit der Fehler wieder verschwindet
+    $stand.summen = @{}; StandSichern
+    exit 1
   }
   $gruppen = Get-ChildItem -Path $tmp -Filter "*.json" | Sort-Object Name | Group-Object { $_.Name.Substring(0, $_.Name.Length - 9) }
   foreach ($g in $gruppen) {

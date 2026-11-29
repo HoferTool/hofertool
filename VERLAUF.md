@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.968.0 – Gewatec-Kontrolle (29.11.2026)
+
+- `gewatec-takt.ps1` zählt nach dem Lesen im Gewatec mit derselben Einschränkung nach (Fälligkeiten, LS/RE-Köpfe und -Positionen, Artikel, Anschriften, Bestellungen, Kalkulationen) und prüft, ob jede offene Fälligkeit ihre Auftragsposition und jede Position ihren Auftrag hat. Weicht etwas ab: nichts hochladen, kein Abgleich, `gewatec_fehler` mit der Liste, nächstes Mal alles neu. Gewatec-Knopf bei Fehler rot (`erp-held__gewatec--fehler`).
+
 ## Gewatec-Takt (29. November 2026, ohne neue App-Version)
 
 - `gewatec-takt.ps1`: `$lk`/`$rk` überschrieben `$LK`/`$RK` (PowerShell kennt kein Gross/Klein), darum kamen Lieferschein- und Rechnungsköpfe nur als Nummern an und neue LS/RE fehlten im Verlauf. Umbenannt in `$lkNr`/`$rkNr`.
