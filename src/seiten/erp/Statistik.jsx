@@ -256,7 +256,10 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs) {
   d.positionen.forEach((p) => { if (p.bezug_id && (d.belegMap.get(p.beleg_id) || {}).typ === "rechnung") verrechnet.add(p.bezug_id); });
   const posMap = new Map(d.positionen.map((p) => [p.id, p]));
   // Abgeschlossene Lieferscheine sind verrechnet (aus dem Gewatec übernommen: dort fakturiert)
-  d.belege.filter((b) => b.typ === "lieferschein" && b.status !== "storniert" && b.status !== "abgeschlossen" && imJahr(b.datum)).forEach((b) => {
+  // Aus dem Gewatec übernommene Lieferscheine zählen unten über den Gewatec-Verlauf (dort steht, ob
+  // verrechnet); sonst fiel ein übernommener, noch nicht verrechneter LS ganz weg (Patrick 29.11.2026)
+  const ausGw = (b) => !!(b.daten && b.daten.gewatec);
+  d.belege.filter((b) => b.typ === "lieferschein" && !ausGw(b) && b.status !== "storniert" && b.status !== "abgeschlossen" && imJahr(b.datum)).forEach((b) => {
     (d.posJe.get(b.id) || []).forEach((p) => {
       if (verrechnet.has(p.id)) return;
       const ap = p.bezug_id && posMap.get(p.bezug_id);
@@ -268,7 +271,7 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs) {
   // Gewatec-Lieferscheine, die dort noch nicht verrechnet sind (wie die Gewatec-Umsatzentwicklung:
   // Position ohne Faktura-Datum, Kopf nicht „ohne Berechnung“, Liefermenge × Preis des Auftrags; der
   // Abgleich setzt dafür erledigt = false und den Betrag, seit sql/gewatec-abgleich.sql vom 29.11.2026)
-  const echteLs = new Set(d.belege.filter((b) => b.typ === "lieferschein").map((b) => b.nr));
+  const echteLs = new Set(d.belege.filter((b) => b.typ === "lieferschein" && !ausGw(b)).map((b) => b.nr));
   (gwLs || []).forEach((g) => {
     if (g.typ !== "lieferschein" || g.erledigt !== false || echteLs.has(g.nr) || !imJahr(g.datum)) return;
     lief[monat(g.datum)] += zahl(g.betrag);

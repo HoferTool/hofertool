@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.970.1 – Statistik geliefert: übernommene Lieferscheine (29.11.2026)
+
+- Aus dem Gewatec übernommene Lieferscheine (`daten.gewatec`) zählen bei „geliefert“ nur noch über den Gewatec-Verlauf (erledigt = false). Vorher fiel LS 2026015417 (1'296) weg, weil er als abgeschlossener ERP-Beleg mit gleicher Nummer die Gewatec-Zeile verdeckte; Nov. zeigte 764 statt 2'060.
+
 ## 1.970.0 – Materialzertifikate (29.11.2026)
 
 - HOFER-ERP: in jeder Bestellung (auch alten aus dem Gewatec-Verlauf) Bereich „Materialzertifikate“: PDF oder Foto anfügen (auch hineinziehen), Position wählen, Charge/Schmelze eintragen, löschen mit einer Rückfrage. Beim FA und beim Artikel (Reiter Dokumente, mit FA) erscheinen sie von selbst über die Bestellnummer im Material der Planwand und die WE-Charge im ERP. Tabelle `material_zertifikate` (`sql/material-zertifikate.sql`), Ablage `zeichnungen/erp/zertifikate/<BE-Nr>/`. Test `pruefstand/erp_zertifikate.py`.

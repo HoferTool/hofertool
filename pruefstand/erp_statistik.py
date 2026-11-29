@@ -9,6 +9,7 @@ TEST.daten.erp_belege = [
  { id:'au2', typ:'auftrag', nr:'2026007002', partner_id:'k1', art:'einzel', status:'offen', datum:'2026-03-01', daten:{} },
  { id:'ls1', typ:'lieferschein', nr:'2026015001', partner_id:'k1', art:'einzel', status:'abgeschlossen', datum:'2026-02-05', daten:{} },
  { id:'ls2', typ:'lieferschein', nr:'2026015002', partner_id:'k1', art:'einzel', status:'offen', datum:'2026-11-20', daten:{} },
+ { id:'ls3', typ:'lieferschein', nr:'15627', partner_id:'k1', art:'einzel', status:'abgeschlossen', datum:'2026-10-27', daten:{ gewatec:{ Lieferscheinkopf:'1' } } },
  { id:'re1', typ:'rechnung', nr:'2026009001', partner_id:'k1', art:'einzel', status:'abgeschlossen', datum:'2026-02-06', daten:{} },
  { id:'be1', typ:'bestellung', nr:'2026008001', partner_id:'l1', art:'einzel', status:'offen', datum:'2026-11-01', daten:{} } ];
 TEST.daten.erp_positionen = [
