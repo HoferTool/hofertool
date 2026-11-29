@@ -7,7 +7,8 @@
 --   wird gelöscht, was gelöscht wurde, kommt wieder, was geändert wurde, wird wie vorher. Danach läuft
 --   gleich der Gewatec-Abgleich, damit alles, was seither im Gewatec passiert ist, wieder drin ist
 --   (der Lager-Startstand gewatec_lager_stand wird dafür mit zurückgesetzt).
--- Nicht betroffen: Kalkulationen, Gewatec-Verlauf, Planwand und alles ausserhalb des HOFER-ERP.
+-- Seit 1.967.1 auch die Kalkulationen (Patrick 29. November 2026: „Ja, Kalkulationen auch“).
+-- Nicht betroffen: Gewatec-Verlauf, Planwand und alles ausserhalb des HOFER-ERP.
 -- Alles in einer Transaktion: klappt ein Schritt nicht, bleibt alles wie es war.
 --
 -- Gefahrlos mehrfach ausführbar. Die App läuft auch ohne diese Datei (Knopf meldet es dann).
@@ -18,7 +19,7 @@ revoke all on schema erp_teststand from anon, authenticated;
 -- Tabellen in der Reihenfolge Eltern → Kinder
 create or replace function public.erp_teststand_tabellen() returns text[]
 language sql immutable as $$
-  select array['erp_partner', 'erp_lager', 'erp_bedingungen', 'erp_artikel', 'erp_belege', 'erp_positionen', 'erp_bewegungen', 'gewatec_lager_stand']
+  select array['erp_partner', 'erp_lager', 'erp_bedingungen', 'erp_artikel', 'erp_belege', 'erp_positionen', 'erp_bewegungen', 'gewatec_lager_stand', 'kalk_maschinen', 'kalkulationen']
 $$;
 
 create or replace function public.erp_teststand_merken() returns jsonb

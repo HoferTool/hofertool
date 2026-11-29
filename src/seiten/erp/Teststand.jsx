@@ -13,7 +13,7 @@ export function teststandOeffnen() {
 }
 
 const NAMEN = { erp_partner: "Kunden/Lieferanten", erp_lager: "Lagerplätze", erp_bedingungen: "Bedingungen", erp_artikel: "Artikel",
-  erp_belege: "Belege", erp_positionen: "Positionen", erp_bewegungen: "Lagerbewegungen", gewatec_lager_stand: "Gewatec-Lagerstand" };
+  erp_belege: "Belege", erp_positionen: "Positionen", erp_bewegungen: "Lagerbewegungen", gewatec_lager_stand: "Gewatec-Lagerstand", kalkulationen: "Kalkulationen", kalk_maschinen: "Kalkulations-Maschinen" };
 const liste = (o) => Object.entries(o || {}).filter(([k]) => k !== "gewatec_lager_stand").map(([k, n]) => (NAMEN[k] || k) + " " + n).join(", ");
 const zeit = (t) => new Date(t).toLocaleString("de-CH", { weekday: "short", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const ohneSql = (e) => /erp_teststand|function|schema cache/i.test(String(e?.message || e)) ? "Der Knopf geht erst nach dem nächsten Server-Update." : String(e?.message || e);
@@ -65,8 +65,8 @@ function Teststand({ zu }) {
       <div className="erp-teststand">
         <p>Zum Testen im HOFER-ERP: Zuerst den Stand merken, dann testen. Der Knopf „Zurücksetzen“ macht danach alles rückgängig,
           was im HOFER-ERP angelegt, geändert oder gelöscht wurde (Artikel, Kunden, Lieferanten, Belege, Lagerbewegungen,
-          Belegnummern). Was inzwischen im Gewatec dazukam, wird gleich danach wieder übernommen.</p>
-        <p className="erp-teststand__klein">Nicht betroffen: Kalkulationen, Planwand und alles ausserhalb des HOFER-ERP.</p>
+          Kalkulationen, Belegnummern). Was inzwischen im Gewatec dazukam, wird gleich danach wieder übernommen.</p>
+        <p className="erp-teststand__klein">Nicht betroffen: Planwand und alles ausserhalb des HOFER-ERP.</p>
         {stand === undefined ? <p>Lädt …</p> : stand
           ? <p data-erp-teststand-am="">Gemerkter Stand: <b>{zeit(stand.am)}</b>{stand.von ? " (" + stand.von + ")" : ""}</p>
           : <p><b>Noch kein Stand gemerkt.</b></p>}
