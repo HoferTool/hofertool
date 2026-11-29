@@ -75,6 +75,7 @@ export function stileUebertragen(d) {
 }
 
 export const eigeneFensterOffen = () => offen.size > 0;
+export const eigeneFensterListe = () => [...offen];
 
 // Beim Abmelden und vor dem Neuladen: alles zu
 export function eigeneFensterZu() {
@@ -125,6 +126,12 @@ export function inEigenesFenster(huelle, zu, { titel, lage, still } = {}) {
     if (Date.now() - bewegt > 3000) { bewegt = Date.now(); aktiv(); }
   }, { passive: true });
 
+  // Eine Datei, die neben ein Ablegefeld fällt, öffnet sonst der Browser
+  // anstelle des Fensters, und die Arbeit darin ist weg
+  ["dragover", "drop"].forEach((art) => d.addEventListener(art, (e) => {
+    if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files")) e.preventDefault();
+  }));
+
   // Escape schliesst das oberste Fenster hier drin: eine Rückfrage über
   // ihren Rand (wie ein Klick daneben), sonst das Fenster selbst
   d.addEventListener("keydown", (e) => {
@@ -160,9 +167,15 @@ export function inEigenesFenster(huelle, zu, { titel, lage, still } = {}) {
     document.addEventListener(art, merkDort, { capture: true, passive: true });
   });
   const neue = new MutationObserver((meldungen) => {
+    if (dort > hier) return;
     if (!d.hasFocus() && !(hier > dort)) return;
     meldungen.forEach((m) => m.addedNodes.forEach((n) => {
       if (n.nodeType !== 1 || !n.classList || !n.classList.contains("dialog-huelle")) return;
+      // Ein grosses Fenster hat der Fensterverwalter schon in ein eigenes
+      // Browserfenster gesetzt: nicht wieder hierher holen. Sonst blieb das
+      // neue Browserfenster leer (Patrick 27. November 2026: Folgebelege
+      // im Auftrag öffnen „ein leeres Fenster“)
+      if (n.parentNode !== document.body || n.classList.contains("dialog-huelle--eigen")) return;
       eintrittBeenden(n);
       d.body.appendChild(n);
       try { w.focus(); } catch (f) { /* dann eben ohne */ }
@@ -173,7 +186,12 @@ export function inEigenesFenster(huelle, zu, { titel, lage, still } = {}) {
   neue.observe(document.body, { childList: true });
 
   let fertig = false;
+  // w, huelle und der Titel stehen am Eintrag, damit die Fensterleiste
+  // auch Fenster zeigen kann, die in einem eigenen Browserfenster laufen
   const eintrag = {
+    w,
+    huelle,
+    titel: () => { try { return d.title || titel || ""; } catch (f) { return titel || ""; } },
     schliessen: () => {
       if (fertig) return;
       fertig = true;

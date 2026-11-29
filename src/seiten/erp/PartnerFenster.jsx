@@ -14,6 +14,7 @@ import { allesLaden, einfuegen, aendern, loeschen, naechstePartnerNr, mapsLink, 
 import { belegOeffnen, belegStand } from "./Belege.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
+import { useGewatecBelege, useGwAn, gwBelege, gwBelegOeffnen, gwSumme, gwStand, mitPreisGw, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
 
 // p: bestehender Partner oder null; art: kunde | lieferant (für neue)
 export function partnerFensterOeffnen(d, aussen, p, art, reiter) {
@@ -76,7 +77,7 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
     alt.meldung((kunde ? "Kunde " : "Lieferant ") + r.nr + " gespeichert.", "gut");
   };
 
-  const schliessen = async () => { if (await schliessenFragen(geaendert, alt)) zu(); };
+  const schliessen = async () => { if (await schliessenFragen(geaendert, alt, speichern)) zu(); };
   const weg = async () => {
     if (!p) return zu();
     if (d.belege.some((b) => b.partner_id === p.id) || d.artikel.some((a) => a.kunde_id === p.id)) {
@@ -177,9 +178,7 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
 
       {reiter === "kontakte" && <Kontakte w={w} setW={setW} />}
 
-      {reiter === "belege" && <GTabelle kopf={["Beleg", "Nr.", "Datum", "Netto CHF", "Stand"]} rechts={[3]} leer="Noch keine Belege."
-        zeilen={belege.map((b) => ({ key: b.id, klick: () => belegOeffnen(d, aussen, b),
-          zellen: [BELEGTYP[b.typ].name, <b>{b.nr}</b>, datumText(b.datum), chf(belegSumme(d, b).netto), belegStand(d, b)[0]] }))} />}
+      {reiter === "belege" && <PartnerBelege d={d} p={p} belege={belege} aussen={aussen} />}
 
       {reiter === "artikel" && <GTabelle kopf={["Artikel", "Index", "Matchcode", "Zeichnung"]} leer="Noch keine Artikel."
         zeilen={artikel.map((a) => ({ key: a.id, klick: () => artikelFensterOeffnen(d, aussen, a),
@@ -189,6 +188,23 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
 }
 
 // Liefer- oder Rechnungsanschriften als Tabelle mit Neu / Ändern / Löschen
+// Belege des Partners, dazu die alten aus dem Gewatec (seit 1.958.0, Wunsch Patrick 28. November 2026)
+function PartnerBelege({ d, p, belege, aussen }) {
+  const [gwAn, setGwAn] = useGwAn("partner", true);
+  const [gwAnzahl, setGwAnzahl] = useState(500);
+  const gw = useGewatecBelege({ an: gwAn && !!p, partnerId: p && p.id, anzahl: gwAnzahl });
+  const zeilen = belege.map((b) => ({ key: b.id, klick: () => belegOeffnen(d, aussen, b), datum: b.datum || "",
+    zellen: [BELEGTYP[b.typ].name, <b>{b.nr}</b>, datumText(b.datum), chf(belegSumme(d, b).netto), belegStand(d, b)[0]] }))
+    .concat(gwBelege(d, gw.zeilen).map((b) => ({ key: b.key, klasse: "erp-gewatec", klick: () => gwBelegOeffnen(d, b.typ, b.nr), datum: b.datum || "",
+      zellen: [GW_TYPEN[b.typ], <b>{b.nr}</b>, datumText(b.datum), mitPreisGw(b.typ) ? chf(gwSumme(b.pos)) : "", gwStand(b)] })))
+    .sort((x, y) => y.datum.localeCompare(x.datum));
+  return <>
+    <div className="mat-kopf"><GwHaken an={gwAn} setAn={setGwAn} st={gw} name="partner" /></div>
+    <GTabelle kopf={["Beleg", "Nr.", "Datum", "Netto CHF", "Stand"]} rechts={[3]} leer="Noch keine Belege." zeilen={zeilen} />
+    <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 1000)} />
+  </>;
+}
+
 function Anschriften({ w, setW, typ }) {
   const [wahl, setWahl] = useState(null);
   const liste = w.anschriften.map((a, i) => ({ a, i })).filter(({ a }) => (a.typ || "liefer") === typ);

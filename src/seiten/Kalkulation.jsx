@@ -10,23 +10,29 @@
 //  Vermerk kalkulationSehen am Konto, auch in der Datenbank.
 // =================================================================
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { alt, useDaten, useGemerkt } from "../bruecke.jsx";
 import { Reiter, Uebergang } from "../teile/Reiter.jsx";
 import { ZiehListe } from "../teile/ZiehListe.jsx";
 import { useSeitenSuche } from "../teile/seitenSuche.js";
 import { teilMerken } from "../teile/wiederherstellen.js";
 import { auswahlDialog } from "../teile/Dialoge.jsx";
+import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { materialZerlegen, werkstoffGenau } from "../daten/material.js";
-import { naechsteNummer, nummernLaden } from "../daten/erp.js";
+import { naechsteNummer, nummernLaden, seitenweise } from "../daten/erp.js";
 import { artikelAusKalkulation } from "./erp/KalkTab.jsx";
+import { useListeAnzeigen } from "./erp/teile.jsx";
+import { useSortierung, sortiert, sortPfeil } from "../teile/sortieren.js";
 import {
   z, chf, stundensatz, staffelRechnen, leereKalkulation, kalkulationenLaden, kalkulationLaden, kalkVorschau, maschinenLaden,
-  kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
+  kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, istRuestStelle, istMaschine, istEinrichten, ruestStelleSichern, ruestStelleOffen, ruestenUmbauen, standardStelle, einrichtenAbgleichen, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
 } from "../daten/kalkulation.js";
 
 // Nummer der Kalkulation: Jahr + laufende Nr., mit Startwert aus den
 // Nummernkreisen des Test ERP (app_config.erp_nummern, Wunsch Patrick 25. November 2026)
-const kalkNr = async (liste) => naechsteNummer(await nummernLaden().catch(() => ({})), "kalkulation", liste.map((k) => k.nr));
+// Ist die Liste noch nicht geladen (sie lädt still im Hintergrund), holt die Nummer sie selbst
+const kalkNr = async (liste) => naechsteNummer(await nummernLaden().catch(() => ({})), "kalkulation",
+  (liste && liste.length ? liste : await kalkulationenLaden()).map((k) => k.nr));
 
 const REITER = [
   ["kopf", "Kopfdaten"], ["material", "Staffeln und Material"], ["ags", "Arbeitsgänge"],
@@ -58,10 +64,60 @@ export default function Kalkulation({ auffrischen }) {
   useGemerkt(gemerkt, { offen, saetze });
   const liste = useDaten(kalkulationenLaden, [auffrischen]);
   const masch = useDaten(maschinenLaden, [auffrischen]);
+  // Kostenstelle „Maschine rüsten“ einmal anlegen, bevor eine Kalkulation aufgeht
+  // (seit 1.955.0); klappt es nicht (keine Rechte), geht es ohne weiter
+  const [stelleLos, setStelleLos] = useState(false);
+  const stelleFehlt = !!masch.daten && ruestStelleOffen(masch.daten) && !stelleLos;
+  useEffect(() => {
+    if (!stelleFehlt) return;
+    ruestStelleSichern(masch.daten).then((m) => { if (ruestStelleOffen(m)) setStelleLos(true); masch.neu(); }, (e) => { alt.fehlerMerken("Kalkulation", "Maschine rüsten: " + (e?.message || e)); setStelleLos(true); });
+  }, [stelleFehlt]);
+  const zuRef = useRef(null);
+  const zuFenster = useRef(null);
+  const [fensterEl, setFensterEl] = useState(null);
+  const listeRef = useRef(liste);
+  listeRef.current = liste;
+  // Seit 1.886.0 geht eine Kalkulation als Fenster auf (Wunsch Patrick 27. November 2026):
+  // so lässt es sich verschieben und mit dem Fensterverwalter als eigenes Browserfenster
+  // auf einen anderen Bildschirm ziehen. Jeder Weg zum Schliessen (X, Escape, daneben
+  // tippen, Fensterleiste, eigenes Fenster) fragt vorher nach Ungespeichertem.
+  useEffect(() => {
+    if (!offen || !masch.daten || stelleFehlt) return undefined;
+    const id = offen;
+    let fertig = false;
+    let zu = null;
+    const pruefenZu = async () => { if (fertig) return; if (await verlassenOk()) zu && zu(); };
+    // Das Fenster hat eine eigene React-Wurzel, die nur einmal zeichnet. Der Inhalt kommt
+    // darum als Portal von hier, damit Maschinen und Liste frisch bleiben.
+    zu = fensterOeffnen((z) => {
+      zuFenster.current = z;
+      return <div className="kalk-fenster" ref={(el) => { if (el) setFensterEl(el); }} />;
+    }, () => { fertig = true; zuRef.current = null; zuFenster.current = null; setFensterEl(null); setOffen((v) => (v === id ? null : v)); listeRef.current.neu(); }, "kalk-huelle");
+    const h = [...document.querySelectorAll(".dialog-huelle.kalk-huelle")].pop();
+    const taste = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !h || !h.isConnected) return;
+      const alle = [...document.querySelectorAll("body > .dialog-huelle")];
+      if (alle[alle.length - 1] !== h) return;
+      e.preventDefault(); e.stopImmediatePropagation(); pruefenZu();
+    };
+    const daneben = (e) => { if (e.target === h) { e.stopImmediatePropagation(); if (e.type === "click") pruefenZu(); } };
+    if (h) {
+      h.__hoferZu = pruefenZu;
+      h.addEventListener("pointerdown", daneben, true);
+      h.addEventListener("click", daneben, true);
+    }
+    window.addEventListener("keydown", taste, true);
+    zuRef.current = pruefenZu;
+    return () => {
+      window.removeEventListener("keydown", taste, true);
+      if (h) { h.removeEventListener("pointerdown", daneben, true); h.removeEventListener("click", daneben, true); }
+      if (!fertig) { fertig = true; zu(); }
+    };
+  }, [offen, !!masch.daten && !stelleFehlt]);
 
   zurueckFn = () => {
     if (saetze) { setSaetze(false); return true; }
-    if (offen) { verlassenOk().then((ok) => { if (ok) { setOffen(null); liste.neu(); } }); return true; }
+    if (offen && zuRef.current) { zuRef.current(); return true; }
     return false;
   };
   useEffect(() => () => { zurueckFn = null; }, []);
@@ -79,19 +135,25 @@ export default function Kalkulation({ auffrischen }) {
     return <><h1 className="seitentitel">Kalkulation</h1>
       <div className="karte karte--fehler"><p>{alt.fehlertext(fehler)}</p></div></>;
   }
-  if (!liste.daten || !masch.daten) {
+  if (!masch.daten || stelleFehlt) {
     return <><h1 className="seitentitel">Kalkulation</h1><div className="laedt">Wird geladen …</div></>;
   }
 
   if (saetze) {
-    return <Stundensaetze maschinen={masch.daten} neu={masch.neu} zurueck={() => setSaetze(false)} />;
+    return <>{offen && fensterEl ? createPortal(<Offen key={offen} id={offen} maschinen={masch.daten}
+      zurueck={() => zuFenster.current && zuFenster.current()} neu={liste.neu}
+      oeffnen={(n) => { if (zuFenster.current) zuFenster.current(); setTimeout(() => setOffen(n)); }}
+      liste={liste.daten || []} />, fensterEl) : null}
+      <Stundensaetze maschinen={masch.daten} neu={masch.neu} zurueck={() => setSaetze(false)} /></>;
   }
-  if (offen) {
-    return <Offen key={offen} id={offen} maschinen={masch.daten}
-      zurueck={() => { setOffen(null); liste.neu(); }} neu={liste.neu} oeffnen={setOffen} liste={liste.daten} />;
-  }
-  return <Liste liste={liste.daten} maschinen={masch.daten} oeffnen={setOffen}
-    neu={() => { liste.neu(); masch.neu(); }} saetze={() => setSaetze(true)} />;
+  const fensterInhalt = offen && fensterEl ? createPortal(
+    <Offen key={offen} id={offen} maschinen={masch.daten}
+      zurueck={() => zuFenster.current && zuFenster.current()} neu={liste.neu}
+      oeffnen={(n) => { if (zuFenster.current) zuFenster.current(); setTimeout(() => setOffen(n)); }}
+      liste={liste.daten || []} />, fensterEl) : null;
+  return <>{fensterInhalt}<Liste liste={liste.daten} maschinen={masch.daten}
+    oeffnen={async (n) => { if (offen && !(await verlassenOk())) return; setOffen(n); }}
+    neu={() => { liste.neu(); masch.neu(); }} saetze={() => setSaetze(true)} /></>;
 }
 
 // Die Liste hat nur Kopf und Vorschau (über 7'000 Kalkulationen aus WinKalk),
@@ -118,13 +180,68 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
   const [laeuft, setLaeuft] = useState(false);
   // Suche in der Liste (Wunsch Patrick 27. Oktober 2026): alle Wörter müssen irgendwo im Kopf der Kalkulation stehen
   const [suche, setSuche] = useState(gemerkt.suche || "");
+  // Häkchen „Liste anzeigen“: alle ohne Suchbegriff, nach Nr. absteigend, damit
+  // man die höchste Nummer sieht (Wunsch Patrick 28. November 2026)
+  // je Person gemerkt wie überall (seit 1.950.0)
+  const [alleZeigen, listeHaken] = useListeAnzeigen("kalkulationen");
   useGemerkt(gemerkt, { suche });
   const woerter = suche.toLowerCase().split(/\s+/).filter(Boolean);
-  const gefunden = !woerter.length ? liste : liste.filter((k) => {
+  // Liste erst mit Suchbegriff (Wunsch Patrick 26. November 2026): die Seite steht
+  // sofort da, die über 7'000 Kalkulationen laden still im Hintergrund
+  const gefunden = !liste ? [] : !woerter.length ? (alleZeigen
+    ? liste.slice().sort((a, b) => String(b.nr || "").localeCompare(String(a.nr || ""), undefined, { numeric: true })) : []) : liste.filter((k) => {
     const kopf = k.kopf || {};
     const text = [k.nr, k.kunde, k.artikel, ...Object.values(kopf)].filter((x) => typeof x === "string").join(" ").toLowerCase();
     return woerter.every((w) => text.includes(w));
   });
+  // Spaltenkopf antippen sortiert alle Treffer, nicht nur die gezeigten 200 (seit 1.898.0)
+  const [sort, sortKlick] = useSortierung();
+  const kalkSortText = (k, i) => {
+    const v = k.vorschau || {};
+    return i === 0 ? k.nr || "" : i === 1 ? k.kunde || "" : i === 2 ? (k.artikel || "") + " " + ((k.kopf && k.kopf.bezeichnung) || "")
+      : i === 3 ? String((v.mengen || [])[0] ?? "") : i === 4 ? (v.preis != null ? String(v.preis) : "")
+      : k.geaendert_am ? String(Date.parse(k.geaendert_am) || "") : "";
+  };
+  const reihe = sortiert(gefunden, sort, kalkSortText);
+  const KOPF = [["Nr."], ["Kunde"], ["Artikel"], ["Staffeln"], ["Preis", "rechts"], ["Geändert"]];
+
+  // Einmal alle Kalkulationen umbauen: Rüsten von der Maschine ins „Maschine
+  // einrichten“ (Wunsch Patrick 28. November 2026, auch die aus dem Gewatec)
+  const [umgebaut, setUmgebaut] = useState(() => String(alt.einstellungWert ? alt.einstellungWert("kalkRuestUmgebaut2", "") : "") === "1");
+  async function alleUmbauen() {
+    const stelle = standardStelle(maschinen);
+    if (!(await alt.nachfragen({ titel: "Rüsten umbauen",
+      text: "In allen " + alt.zahlText(liste.length) + " Kalkulationen wandern Erst- und Folgerüsten von der Maschine in den Arbeitsgang „Maschine einrichten“ mit der Kostenstelle „" + stelle.name + "“ (Rüstsatz " + chf(stundensatz(stelle).ruest) + " CHF/h) und derselben FGK. Maschinen mit eigenem Rüstsatz nehmen ihre eigene Kostenstelle. Das dauert einige Minuten.",
+      bestaetigen: "Umbauen" }))) return;
+    setLaeuft(true);
+    let gesehen = 0, n = 0, anders = 0;
+    try {
+      for (let ab = 0; ab < 200000; ab += 200) {
+        const r = await alt.zeitlimit(alt.db.from("kalkulationen").select("id, daten").order("id").range(ab, ab + 199), 30000, "Kalkulationen");
+        if (r.error) throw r.error;
+        const teil = r.data || [];
+        for (const e of teil) {
+          gesehen++;
+          if (!e.daten) continue;
+          const u = ruestenUmbauen(mitVorgaben(e.daten), maschinen);
+          if (!u.geaendert) continue;
+          const rech = u.k.staffeln.filter((st) => z(st.menge) > 0).map((st) => staffelRechnen(u.k, st, maschinen));
+          const w = await alt.zeitlimit(alt.db.from("kalkulationen").update({ daten: u.k, vorschau: kalkVorschau(u.k, rech) }).eq("id", e.id), 15000, "Kalkulation");
+          if (w.error) throw w.error;
+          n++; if (u.satzAnders) anders++;
+        }
+        if (gesehen % 1000 === 0) alt.meldung(alt.zahlText(gesehen) + " Kalkulationen geprüft …");
+        if (teil.length < 200) break;
+      }
+      if (alt.einstellungSetzenWert) alt.einstellungSetzenWert("kalkRuestUmgebaut2", "1");
+      setUmgebaut(true);
+      alt.meldung(alt.zahlText(n) + " von " + alt.zahlText(gesehen) + " Kalkulationen umgebaut"
+        + (anders ? ", davon " + alt.zahlText(anders) + " mit anderem Rüstsatz als vorher (Preis kann sich dort ändern)" : "") + ".", "gut");
+      neu();
+    } catch (e) {
+      alt.meldung("Umbauen nach " + alt.zahlText(n) + " Kalkulationen abgebrochen: " + alt.fehlertext(e) + ". Nochmals drücken macht weiter.", "fehler");
+    } finally { setLaeuft(false); }
+  }
 
   async function anlegen(beispiel) {
     setLaeuft(true);
@@ -136,7 +253,8 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
         && !masch.some((x) => x.name === m.name));
       for (const m of fehlt) await maschineSpeichern(m);
       if (fehlt.length) masch = await maschinenLaden();
-      if (beispiel) daten = beispielKalkulation(masch);
+      if (ruestStelleOffen(masch)) masch = await ruestStelleSichern(masch);
+      if (beispiel) daten = ruestenUmbauen(beispielKalkulation(masch), masch).k;
       else daten.ags = startArbeitsplan(masch);
       const id = await kalkulationSpeichern({ nr: beispiel ? "20225174" : await kalkNr(liste), daten });
       neu();
@@ -152,20 +270,26 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
       <div className="kalk-knoepfe">
         <button className="knopf knopf--haupt" id="kalk-neu" disabled={laeuft} onClick={() => anlegen(false)}>+ Neue Kalkulation</button>
         <button className="knopf" id="kalk-saetze" onClick={saetze}>Stundensätze der Maschinen ({maschinen.length})</button>
-        {!liste.some((k) => k.nr === "20225174") &&
+        {!umgebaut && maschinen.some(istRuestStelle) && liste && liste.length > 0 &&
+          <button className="knopf" id="kalk-ruest-umbauen" disabled={laeuft} onClick={alleUmbauen}>Rüsten in allen Kalkulationen umbauen</button>}
+        {liste && !liste.some((k) => k.nr === "20225174") &&
           <button className="knopf" id="kalk-beispiel" disabled={laeuft} onClick={() => anlegen(true)}>Beispiel aus Gewatec anlegen</button>}
       </div>
-      {!liste.length
+      {liste && !liste.length
         ? <div className="karte karte--hinweis"><p>Noch keine Kalkulation. Mit „Beispiel aus Gewatec anlegen“ kommt die
             Kalkulation 20225174 mit allen Zahlen herein, zum Vergleichen mit dem Gewatec.</p></div>
         : <section className="karte kalk-rolle">
-            <input type="text" id="kalk-suche" className="kalk-suche" value={suche} placeholder="Suchen: Nummer, Kunde, Artikel, Zeichnung, Bezeichnung …"
+            <input type="text" id="kalk-suche" className="kalk-suche" autoFocus value={suche} placeholder="Suchen: Nummer, Kunde, Artikel, Zeichnung, Bezeichnung …"
               onChange={(e) => setSuche(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && suche) { e.preventDefault(); setSuche(""); } }} />
-            {!gefunden.length ? <p className="hinweis" id="kalk-nichts">Keine Kalkulation gefunden.</p> :
+            <div className="kalk-alle" id="kalk-alle">{listeHaken}</div>
+            {!woerter.length && !alleZeigen ? <p className="hinweis" id="kalk-leer">Suchbegriff eintippen oder „Liste anzeigen“ anhaken, dann erscheinen die Kalkulationen.</p> :
+             !liste ? <p className="hinweis laedt" id="kalk-laedt">Kalkulationen werden geladen …</p> :
+             !gefunden.length ? <p className="hinweis" id="kalk-nichts">Keine Kalkulation gefunden.</p> :
             <table className="tabelle kalk-liste">
-              <thead><tr><th>Nr.</th><th>Kunde</th><th>Artikel</th><th>Staffeln</th><th className="rechts">Preis</th><th>Geändert</th></tr></thead>
+              <thead><tr>{KOPF.map(([t, kl], i) => <th key={t} className={(kl ? kl + " " : "") + "erp-sortkopf" + (sort && sort.spalte === i ? " erp-sortkopf--an" : "")}
+                data-erp-sort={i} title="Antippen sortiert" onClick={() => sortKlick(i)}>{t}{sortPfeil(sort, i)}</th>)}</tr></thead>
               <tbody>
-                {gefunden.slice(0, 200).map((k) => {
+                {reihe.slice(0, 200).map((k) => {
                   const v = k.vorschau || {};
                   return (
                     // Die Klassen je Zelle braucht das Handy: dort wird jede Zeile ein Kärtchen (seit 1.237.1)
@@ -191,7 +315,15 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
 // ---------- Eine Kalkulation bearbeiten ----------
 function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
   const [nr, setNr] = useState(eintrag.nr || "");
-  const [k, setK] = useState(() => mitVorgaben(eintrag.daten));
+  // Alte Kalkulationen mit Rüsten bei der Maschine werden beim Öffnen umgebaut
+  // und gelten dann als „Nicht gespeichert“ (seit 1.955.0)
+  const [vorUmbau] = useState(() => mitVorgaben(eintrag.daten));
+  const [k, setK] = useState(() => ruestenUmbauen(vorUmbau, maschinen).k);
+  // Einrichten folgt der Maschine im Drehen danach (eigene Rüst-Kostenstelle, z. B. WM 508)
+  useEffect(() => { setK((x) => einrichtenAbgleichen(x, maschinen)); }, [k.ags, maschinen]);
+  // Jede geöffnete Kalkulation holt die Stammdaten frisch (gelöschte oder
+  // geänderte Artikel und Arbeitspläne gelten sofort), Reiterwechsel nicht
+  useState(() => { stammZeit = 0; return 0; });
   const [reiter, setReiter] = useState(gemerkt.reiter);
   const [stand, setStand] = useState("gespeichert");
   useGemerkt(gemerkt, { reiter });
@@ -199,9 +331,27 @@ function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
   // Nicht mehr von selbst speichern (Wunsch Patrick 26. November 2026): Knopf
   // Speichern, und beim Schliessen fragt die App, ob gespeichert werden soll.
   const rechnungRef = useRef([]);
-  const basis = useRef(JSON.stringify({ nr, k }));
+  const basis = useRef(JSON.stringify({ nr, k: vorUmbau }));
   const geaendert = JSON.stringify({ nr, k }) !== basis.current;
   const zustand = useRef();
+  // Kunde und Adresse immer aus dem Kundenstamm (Patrick 28. November 2026: „es
+  // muss überall die Adresse sein aus dem Kundenstamm“). Alte Kalkulationen (aus
+  // WinKalk) tragen eine eigene Kopie; beim Öffnen gilt still die aus dem Stamm,
+  // ohne dass die Kalkulation als geändert gilt.
+  const stammB = useErpStamm();
+  const stammAbgeglichen = useRef(false);
+  useEffect(() => {
+    const p = kundeAusStamm(k.kopf, stammB.partner);
+    if (!p) return;
+    const soll = stammKopf(p, k.kopf);
+    if (!Object.keys(soll).some((n) => String(k.kopf[n] || "") !== String(soll[n] || ""))) { stammAbgeglichen.current = true; return; }
+    const still = !stammAbgeglichen.current && JSON.stringify({ nr, k }) === basis.current;
+    stammAbgeglichen.current = true;
+    const kopf = { ...k.kopf, ...soll }; delete kopf.adresse;
+    const neu = { ...k, kopf };
+    if (still) basis.current = JSON.stringify({ nr, k: neu });
+    setK(neu);
+  }, [stammB.partner, k.kopf.kunde_id, k.kopf.kundencode]);
   async function speichern() {
     const jetzt = JSON.stringify({ nr, k });
     setStand("speichert");
@@ -262,12 +412,14 @@ function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
           </span>
           <button className={"knopf knopf--klein" + (geaendert ? " knopf--haupt" : "")} id="kalk-speichern"
             disabled={stand === "speichert"} onClick={speichern}>Speichern</button>
-          <button className="knopf knopf--klein" id="kalk-erp-uebernehmen" title="Artikel, Preisliste und Arbeitsplan dieser Kalkulation ins Test ERP übernehmen" onClick={async () => {
+          <button className="knopf knopf--klein" id="kalk-erp-uebernehmen" title="Artikel, Preisliste und Arbeitsplan dieser Kalkulation ins HOFER-ERP übernehmen" onClick={async () => {
             try { const r = await artikelAusKalkulation({ id: eintrag.id, nr, daten: k }, maschinen); if (r) { alt.meldung(r, "gut"); window.dispatchEvent(new Event("hofer-erp-neu")); } }
             catch (e) { alt.meldung(String(e?.message || e), "fehler"); }
           }}>Artikel und Arbeitsplan übernehmen</button>
           <button className="knopf knopf--klein" id="kalk-kopieren" onClick={kopieren}>Kopieren</button>
           <button className="knopf knopf--klein knopf--gefahr-leise" id="kalk-loeschen" onClick={loeschen}>Löschen</button>
+          {/* Schliessen fragt bei Änderungen, ob gespeichert werden soll (Wunsch Patrick 28. November 2026) */}
+          <button className="knopf knopf--klein" id="kalk-schliessen" onClick={schliessen}>Schliessen</button>
         </div>
       </div>
 
@@ -284,7 +436,7 @@ function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
       <Reiter reiter={REITER} aktiv={reiter} waehlen={setReiter} merkmal="kalk-reiter" />
       <Uebergang key={reiter}>
         <div id="kalk-inhalt">
-          <Inhalt k={k} setze={setze} setK={setK} nr={nr} setNr={setNr} maschinen={maschinen} rechnung={rechnung} winkalk={eintrag.winkalk} />
+          <Inhalt k={k} setze={setze} setK={setK} nr={nr} setNr={setNr} maschinen={maschinen} rechnung={rechnung} winkalk={eintrag.winkalk} liste={liste} eigeneId={eintrag.id} />
         </div>
       </Uebergang>
      </div>
@@ -353,15 +505,15 @@ function mitVorgaben(d) {
 }
 
 // Ein Eingabefeld; Zahlen als Text, damit Komma und Apostroph gehen
-function F({ label, wert, setzen, einheit, id, text, mehrzeilig, hinweis, typ, platz, liste, breit, wahl }) {
+function F({ label, wert, setzen, einheit, id, text, mehrzeilig, hinweis, typ, platz, liste, breit, wahl, verlassen, gesperrt }) {
   return (
     <label className={"feld kalk-feld" + (breit ? " kalk-feld--breit" : "") + (wahl ? " kalk-feld--wahl" : "")}>
       <span>{label}{einheit ? <em> {einheit}</em> : null}</span>
       {mehrzeilig
         ? <textarea id={id} rows={3} value={wert || ""} onChange={(e) => setzen(e.target.value)} />
-        : <input id={id} type={typ || "text"} inputMode={text || typ ? undefined : "decimal"} value={wert == null ? "" : wert}
+        : <input id={id} type={typ || "text"} inputMode={text || typ ? undefined : "decimal"} value={wert == null ? "" : wert} readOnly={gesperrt || undefined}
             placeholder={platz} list={liste} autoComplete={wahl ? "off" : undefined}
-            onFocus={wahl ? () => wahl.auf(true) : undefined} onBlur={wahl ? () => setTimeout(() => wahl.auf(false), 200) : undefined}
+            onFocus={wahl ? () => wahl.auf(true) : undefined} onBlur={wahl || verlassen ? () => { if (wahl) setTimeout(() => wahl.auf(false), 200); if (verlassen) verlassen(); } : undefined}
             onKeyDown={wahl ? (e) => { if (e.key === "Escape" && wahl.offen) { e.preventDefault(); e.stopPropagation(); wahl.auf(false); } } : undefined}
             onChange={(e) => { setzen(e.target.value); if (wahl) wahl.auf(true); }} />}
       {wahl && wahl.offen && wahl.treffer.length > 0 && (
@@ -381,18 +533,31 @@ function F({ label, wert, setzen, einheit, id, text, mehrzeilig, hinweis, typ, p
 // in die Kalkulation (Wunsch Patrick 25. November 2026: „bestehende
 // Stammdaten hineinziehen können, wie Kunde, Artikel“). Einmal je Laden der
 // Seite geholt; ohne Leserecht im ERP bleiben die Listen leer und man tippt
-// wie bisher.
+// wie bisher. Seit 1.946.1 frisch geholt, wenn der Vorrat älter als eine
+// Minute ist oder im Test ERP etwas gespeichert wurde: vorher galt ein
+// gelöschter Arbeitsplan bis zum Neuladen der Seite weiter (Patrick 28.
+// November 2026: „sagst du immer noch, dass es den Artikel mit Arbeitsplan gibt“).
 let stammVorrat = null;
+let stammZeit = 0;
+let stammLaedt = null;
+if (typeof window !== "undefined") window.addEventListener("hofer-erp-neu", () => { stammZeit = 0; });
 function useErpStamm() {
   const [st, setSt] = useState(stammVorrat || { partner: [], lieferanten: [], artikel: [], bed: [] });
   useEffect(() => {
-    if (stammVorrat) return undefined;
+    if (stammVorrat && Date.now() - stammZeit < 60000) return undefined;
     let weg = false;
+    if (stammLaedt) { stammLaedt.then(() => { if (!weg && stammVorrat) setSt(stammVorrat); }); return () => { weg = true; }; }
+    let fertig;
+    stammLaedt = new Promise((r) => { fertig = r; });
     (async () => {
       try {
+        // Seitenweise: der Server gibt höchstens 1'000 Zeilen je Abfrage. Mit
+        // .limit(20000) fehlten so die meisten der über 2'000 Hofer-Artikel, und
+        // ein bestehender Artikel wurde nicht gefunden (Patrick 28. November 2026)
+        const ok = (data) => ({ data });
         const [p, a, b] = await Promise.all([
-          alt.db.from("erp_partner").select("id, art, nr, name, aktiv, daten").in("art", ["kunde", "lieferant"]).limit(10000),
-          alt.db.from("erp_artikel").select("id, art, nr, idx, bezeichnung, zeichnung, kunde_id, aktiv, daten").limit(20000),
+          seitenweise("erp_partner", "id, art, nr, name, aktiv, daten", (q) => q.in("art", ["kunde", "lieferant"])).then(ok, (error) => ({ error })),
+          seitenweise("erp_artikel", "id, art, nr, idx, bezeichnung, zeichnung, kunde_id, aktiv, daten, arbeitsplan").then(ok, (error) => ({ error })),
           alt.db.from("erp_bedingungen").select("id, art, code, text").limit(500)]);
         const alle = p && !p.error && Array.isArray(p.data) ? p.data.filter((x) => x.aktiv !== false) : [];
         const neu = {
@@ -401,9 +566,10 @@ function useErpStamm() {
           // Lieferanten für externe Arbeitsgänge (Wunsch Patrick 26. November 2026)
           lieferanten: alle.filter((x) => x.art === "lieferant"),
           artikel: a && !a.error && Array.isArray(a.data) ? a.data.filter((x) => x.aktiv !== false) : [] };
-        stammVorrat = neu;
+        stammVorrat = neu; stammZeit = Date.now();
         if (!weg) setSt(neu);
       } catch (e) { /* ohne Verbindung oder Recht: von Hand tippen */ }
+      stammLaedt = null; fertig();
     })();
     return () => { weg = true; };
   }, []);
@@ -463,7 +629,7 @@ function partnerBedingungen(p, bed) {
   return aus;
 }
 
-function Kopf({ k, setze, setK, nr, setNr }) {
+function Kopf({ k, setze, setK, nr, setNr, maschinen, liste, eigeneId }) {
   const f = (name) => ({ wert: k.kopf[name], setzen: (w) => setze("kopf." + name, w) });
   // Adresse in einzelnen Feldern; ein alter Block `adresse` wird beim ersten
   // Ändern in die Felder übernommen und fällt dann weg
@@ -491,6 +657,7 @@ function Kopf({ k, setze, setK, nr, setNr }) {
   const kundeWahl = useWahl(stammTreffer(stamm.partner, k.kopf.kunde, (p) => [p.nr, p.name]).map((p) => ({
     id: p.id, titel: p.name, unter: [p.nr, partnerAdresse(p).ort].filter(Boolean).join(" · "), p })), (t) => kundeSetzen(t.p));
   const hofer = stamm.artikel.filter((x) => x.art === "hofer");
+  const imStamm = kundeAusStamm(k.kopf, stamm.partner);
   const artikelSetzen = (a) => {
     const d = a.daten || {};
     const roh = d.rohmaterial_id ? stamm.artikel.find((x) => x.id === d.rohmaterial_id) : null;
@@ -524,9 +691,28 @@ function Kopf({ k, setze, setK, nr, setNr }) {
     if (a) { if (a.id !== k.kopf.artikel_id) { artikelSetzen(a); return; } setze("kopf.artikel", w); return; }
     setK((x) => { const kopf = { ...x.kopf, artikel: w }; if (kopf.artikel_id) delete kopf.artikel_id; return { ...x, kopf }; });
   };
+  // Auch Artikel, die es nur in früheren Kalkulationen gibt, werden
+  // vorgeschlagen (Wunsch Patrick 28. November 2026: „bestehende Artikel aus
+  // den Stammdaten oder Kalkulationen soll er erkennen“)
+  const kalkArtikel = kalkArtikelListe(liste, hofer, eigeneId);
   const artikelWahl = useWahl(stammTreffer(hofer, k.kopf.artikel, (a) => [a.nr, a.idx, a.bezeichnung, a.zeichnung, (a.daten || {}).ident])
-    .map((a) => ({ id: a.id, titel: a.nr + (a.idx ? " Ind. " + a.idx : ""), unter: [a.bezeichnung, a.zeichnung].filter(Boolean).join(" · "), a })),
-  (t) => artikelSetzen(t.a));
+    .map((a) => ({ id: a.id, titel: a.nr + (a.idx ? " Ind. " + a.idx : ""), unter: [a.bezeichnung, a.zeichnung].filter(Boolean).join(" · "), a }))
+    .concat(stammTreffer(kalkArtikel, k.kopf.artikel, (x) => [x.nr, x.kopf.bezeichnung, x.kopf.zeichnung, x.kopf.ident], 5)
+      .map((x) => ({ id: "kk-" + x.nr, titel: x.nr + (x.kopf.index ? " Ind. " + x.kopf.index : ""),
+        unter: ["aus Kalkulation " + (x.kalkNr || ""), x.kopf.bezeichnung].filter(Boolean).join(" · "), kk: x }))),
+  (t) => (t.a ? artikelSetzen(t.a) : kalkArtikelSetzen(t.kk)));
+  // Artikel aus einer früheren Kalkulation: Code sofort, Bezeichnung, Zeichnung,
+  // Index und Ident aus deren Kopf (die Liste hat ihn meist schon, sonst nachladen)
+  const kalkArtikelSetzen = async (kk) => {
+    const setzeKopf = (q) => setK((x) => {
+      const kopf = { ...x.kopf, artikel: kk.nr, bezeichnung: q.bezeichnung || "", zeichnung: q.zeichnung || "", index: q.index || "", ident: q.ident || "" };
+      delete kopf.artikel_id;
+      return { ...x, kopf };
+    });
+    setzeKopf(kk.kopf || {});
+    if (kk.kopf && (kk.kopf.bezeichnung || kk.kopf.zeichnung)) return;
+    try { const e = await kalkulationLaden(kk.id); if (e && e.daten && e.daten.kopf) setzeKopf(e.daten.kopf); } catch (f) { /* bleibt beim Code */ }
+  };
   // Ist der Artikel-Code eine bekannte HOCO Nr., kommt das Material des
   // jüngsten Auftrags von selbst, solange noch keins eingetragen ist
   // (Wunsch Patrick 27. Oktober 2026)
@@ -575,30 +761,172 @@ function Kopf({ k, setze, setK, nr, setNr }) {
     }, 600);
     return () => { weg = true; clearTimeout(zeit); };
   }, [artikel, laengeLeer]);
+  // Bestehender Artikel erkannt: zeigen, welche Kalkulationen es schon gibt,
+  // und fragen, ob ein bestehender Arbeitsplan übernommen werden soll (Wunsch
+  // Patrick 28. November 2026). Gefragt wird nur, wenn der Artikel-Code
+  // während der Arbeit wechselt, nicht schon beim Öffnen einer Kalkulation.
+  const code = artikel.toLowerCase();
+  const stammA = code ? hofer.find((x) => String(x.nr || "").trim().toLowerCase() === code) : null;
+  const stammAp = stammA && Array.isArray(stammA.arbeitsplan) ? stammA.arbeitsplan.filter((g) => g && (g.bez || g.maschine)) : [];
+  const fruehere = code ? (liste || []).filter((x) => x.id !== eigeneId && String(x.artikel || "").trim().toLowerCase() === code) : [];
+  const gefragtFuer = useRef(artikel);
+  const apFragen = async () => {
+    const opt = [];
+    if (stammAp.length) opt.push({ wert: "stamm", text: "Arbeitsplan aus den Stammdaten (" + stammAp.length + " Arbeitsgänge)" });
+    fruehere.slice(0, 10).forEach((x) => opt.push({ wert: "k:" + x.id,
+      text: "Aus Kalkulation " + (x.nr || "ohne Nr.") + (x.kunde ? " · " + x.kunde : "") + (x.geaendert_am ? " · " + datumText(String(x.geaendert_am).slice(0, 10)) : "") }));
+    if (!opt.length) return;
+    opt.push({ wert: "nein", text: "Nein, Arbeitsplan selbst erfassen" });
+    const w = await auswahlDialog("Bestehenden Arbeitsplan übernehmen?", opt,
+      "Den Artikel " + artikel + " gibt es schon." + (k.ags.length ? " Die " + k.ags.length + " Arbeitsgänge dieser Kalkulation werden dabei ersetzt." : ""), true);
+    if (!w || w === "nein") return;
+    let ags = null;
+    if (w === "stamm") ags = agsAusArbeitsplan(stammAp, maschinen || [], stamm.lieferanten);
+    else {
+      try {
+        const e = await kalkulationLaden(w.slice(2));
+        ags = ((e && e.daten && e.daten.ags) || []).map((g) => ({ ...structuredClone(g), key: schluessel() }));
+      } catch (f) { alt.meldung("Kalkulation konnte nicht geladen werden: " + alt.fehlertext(f), "fehler"); return; }
+    }
+    if (!ags) return;
+    // Übernommene Arbeitspläne mit Rüsten bei der Maschine gleich umbauen (seit 1.955.0)
+    setK((x) => ruestenUmbauen({ ...x, ags }, maschinen || []).k);
+    alt.meldung(ags.length + " Arbeitsgänge übernommen. Bitte im Reiter Arbeitsgänge prüfen.", "gut");
+  };
+  // Gefragt wird erst beim Verlassen des Feldes, nicht schon beim Tippen: sonst
+  // kam bei der ersten Ziffer „1“ gleich die Frage zum Artikel 1 (Wunsch Patrick
+  // 28. November 2026: „erst, wenn ich ins nächste Feld klicke“)
+  // Höchste Artikel-Nr. des gewählten Kunden aus Stammdaten und Kalkulationen,
+  // damit man die nächste freie sieht (Wunsch Patrick 28. November 2026)
+  const hoechste = artikelZaehler(k.kopf, hofer, liste, eigeneId);
+  const frage = useRef(null);
+  frage.current = { artikel, n: stammAp.length + fruehere.length, apFragen };
+  const artikelVerlassen = () => setTimeout(() => {
+    const f = frage.current;
+    if (!f || !f.artikel || gefragtFuer.current === f.artikel || !f.n) return;
+    gefragtFuer.current = f.artikel;
+    f.apFragen();
+  }, 250);
+
   return (
     <div className="kalk-zwei">
       <section className="karte">
         <h2>Kunde und Artikel</h2>
         <F label="Kalkulation Nr." id="kalk-nr" text wert={nr} setzen={setNr} />
         <F label="Kunden-Code" id="kalk-kundecode" text platz={stamm.partner.length ? "Kunden-Nr., z. B. 10804" : undefined} wahl={codeWahl} wert={k.kopf.kundencode} setzen={codeSetzen} />
-        <F label="Kunde" id="kalk-kunde" text platz={stamm.partner.length ? "Name oder Nr. tippen, Vorschlag wählen" : undefined} wahl={kundeWahl} {...f("kunde")} />
-        <F label="Zusatz" id="kalk-adr-zusatz" text platz="Abteilung, z. Hd. …" {...a("zusatz")} />
-        <F label="Strasse" id="kalk-adr-strasse" text {...a("strasse")} />
-        <F label="Land" id="kalk-adr-land" text platz="CH" {...a("land")} />
-        <F label="PLZ" id="kalk-adr-plz" text {...a("plz")} />
-        <F label="Ort" id="kalk-adr-ort" text {...a("ort")} />
-        <F label="Artikel-Code" id="kalk-artikel" text platz={hofer.length ? "HOCO Nr. oder Bezeichnung tippen" : undefined} wahl={artikelWahl} wert={k.kopf.artikel} setzen={artikelCodeSetzen} />
+        {k.kopf.kunde && <p className="hinweis kalk-kunde-kurz" id="kalk-kunde-kurz">{k.kopf.kunde}{k.kopf.ort ? ", " + k.kopf.ort : ""}</p>}
+        <F label="Artikel-Code" id="kalk-artikel" text platz={hofer.length ? "HOCO Nr. oder Bezeichnung tippen" : undefined} wahl={artikelWahl} wert={k.kopf.artikel} setzen={artikelCodeSetzen} verlassen={artikelVerlassen} />
+        {hoechste && (artikelWahl.offen || !artikel) && <p className="hinweis" id="kalk-hoechste">
+          {hoechste.nr ? <>Höchste Artikel-Nr. bei {k.kopf.kunde || "diesem Kunden"}: <b>{hoechste.nr}</b> ({hoechste.wo}). </> : <>Noch keine Artikel-Nr. bei {k.kopf.kunde || "diesem Kunden"}. </>}
+          Nächste frei: <b>{hoechste.naechste}</b>{" "}
+          <button type="button" className="knopf knopf--klein" id="kalk-naechste" onMouseDown={(e) => { e.preventDefault(); artikelCodeSetzen(hoechste.naechste); }}>übernehmen</button></p>}
         {matHinweis && <p className="hinweis" id="kalk-mat-hinweis">{matHinweis}</p>}
+        {(stammA || fruehere.length > 0) && <div className="hinweis kalk-artikel-da" id="kalk-artikel-da">
+          {stammA && <p>Artikel {stammA.nr}{stammA.idx ? " Ind. " + stammA.idx : ""} ist in den Stammdaten
+            {stammAp.length ? ", Arbeitsplan mit " + stammAp.length + " Arbeitsgängen" : ", ohne Arbeitsplan"}.</p>}
+          {fruehere.length > 0 && <><p>{fruehere.length === 1 ? "Schon 1 Kalkulation" : "Schon " + fruehere.length + " Kalkulationen"} mit diesem Artikel:</p>
+            <ul className="kalk-artikel-da__liste">{fruehere.slice(0, 20).map((x) => (
+              <li key={x.id} data-kalk-frueher={x.id}><b>{x.nr || "ohne Nr."}</b>{x.kunde ? " · " + x.kunde : ""}
+                {x.geaendert_am ? " · " + datumText(String(x.geaendert_am).slice(0, 10)) : ""}
+                {x.vorschau && x.vorschau.preis != null ? " · " + chf(x.vorschau.preis) + " " + (x.vorschau.waehrung || "CHF") + (x.vorschau.pe > 1 ? " / " + x.vorschau.pe + " Stk" : "") : ""}</li>))}
+            </ul></>}
+          {(stammAp.length > 0 || fruehere.length > 0) && <button type="button" className="knopf knopf--klein" id="kalk-ap-uebernehmen" onClick={apFragen}>Arbeitsplan übernehmen …</button>}
+        </div>}
         <F label="Zeichnung" id="kalk-zeichnung" text {...f("zeichnung")} />
         <F label="Kunden Ident-Nr." id="kalk-ident" text {...f("ident")} />
         <F label="Index" id="kalk-index" text {...f("index")} />
         <F label="Teilebezeichnung" id="kalk-bez" text {...f("bezeichnung")} />
+        {/* Zusatzinfo steht im Angebot beim Teil, Notizen bleiben intern (Wunsch Patrick 28. November 2026) */}
+        <F label="Zusatzinfo (im Angebot)" id="kalk-zusatzinfo" text mehrzeilig breit {...f("zusatzinfo")} />
+        <F label="Notizen (intern)" id="kalk-notizen" text mehrzeilig breit hinweis="Erscheint nicht im Angebot." {...f("notizen")} />
       </section>
+      <div className="kalk-spalte">
       <section className="karte">
         <h2>Anfrage und Bearbeitung</h2>
+        {/* Anfragenummer des Kunden (Wunsch Patrick 28. November 2026) */}
+        <F label="Anfrage-Nr." id="kalk-anfrage-nr" text {...f("anfrage_nr")} />
         <F label="Anfrage vom" id="kalk-anfrage" typ="date" {...f("anfrage")} />
         <F label="Ihr Zeichen" id="kalk-zeichen" text {...f("zeichen")} />
+        {/* Kundenanfrage und Zeichnung als Dokumente hineinziehen, antippen zeigt sie (Wunsch Patrick 28. November 2026) */}
+        <KalkDokumente k={k} setK={setK} />
       </section>
+      {/* Kunde und Anschrift rechts unten: links nur, was man zur Eingabe braucht (Wunsch Patrick 28. November 2026) */}
+      <section className="karte">
+        <h2>Kunde und Anschrift</h2>
+        {imStamm && <p className="hinweis" id="kalk-adr-stamm">Aus dem Kundenstamm ({imStamm.nr}). Ändern im HOFER-ERP unter Stammdaten → Kunden.</p>}
+        <F label="Kunde" id="kalk-kunde" text platz={stamm.partner.length ? "Name oder Nr. tippen, Vorschlag wählen" : undefined} wahl={imStamm ? undefined : kundeWahl} gesperrt={!!imStamm} {...f("kunde")} />
+        <F label="Zusatz" id="kalk-adr-zusatz" text platz="Abteilung, z. Hd. …" gesperrt={!!(imStamm && partnerAdresse(imStamm).zusatz)} {...a("zusatz")} />
+        <F label="Strasse" id="kalk-adr-strasse" text gesperrt={!!imStamm} {...a("strasse")} />
+        <F label="Land" id="kalk-adr-land" text platz="CH" gesperrt={!!imStamm} {...a("land")} />
+        <F label="PLZ" id="kalk-adr-plz" text gesperrt={!!imStamm} {...a("plz")} />
+        <F label="Ort" id="kalk-adr-ort" text gesperrt={!!imStamm} {...a("ort")} />
+      </section>
+      </div>
+    </div>
+  );
+}
+
+// Dokumente der Kalkulation (k.dokumente [{ art: "anfrage" | "zeichnung" | "diverses", name,
+// pfad, url, typ }]) in der Ablage zeichnungen/erp/kalkulation/. Hineinziehen
+// oder „+ Datei“; antippen zeigt sie im Betrachter.
+const DOK_ARTEN = [["anfrage", "Kundenanfrage"], ["zeichnung", "Zeichnung"], ["diverses", "Diverses"]];
+function KalkDokumente({ k, setK }) {
+  const [laedt, setLaedt] = useState("");
+  const [ueber, setUeber] = useState("");
+  const hatDateien = (e) => !!(e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files"));
+  const doks = Array.isArray(k.dokumente) ? k.dokumente : [];
+  async function hochladen(art, dateien) {
+    if (!dateien.length) return;
+    setLaedt(art);
+    try {
+      const neu = [];
+      for (const d of dateien) {
+        const endung = ((d.name || "").match(/\.([a-z0-9]+)$/i) || [, (d.type || "").split("/")[1] || "bin"])[1].toLowerCase();
+        const pfad = "erp/kalkulation/" + art + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + endung;
+        const r = await alt.zeitlimit(alt.db.storage.from("zeichnungen").upload(pfad, d,
+          { contentType: d.type || "application/octet-stream", upsert: false }), 120000, "Dokument hochladen");
+        if (r.error) throw r.error;
+        neu.push({ art, name: d.name || "Dokument", pfad, typ: d.type || "", url: alt.db.storage.from("zeichnungen").getPublicUrl(pfad).data.publicUrl });
+      }
+      setK((x) => ({ ...x, dokumente: [...(Array.isArray(x.dokumente) ? x.dokumente : []), ...neu] }));
+      alt.meldung(neu.length === 1 ? "Dokument abgelegt. Mit Speichern sichern." : neu.length + " Dokumente abgelegt. Mit Speichern sichern.", "gut");
+    } catch (f) { alt.meldung("Dokument nicht hochgeladen: " + alt.fehlertext(f), "fehler"); }
+    setLaedt("");
+  }
+  const ansehen = (d) => alt.betrachter(d.url, d.name, /pdf/i.test(d.typ || "") || /\.pdf$/i.test(d.name || ""));
+  async function weg(d) {
+    const w = await auswahlDialog("Dokument entfernen?", [{ wert: "ja", text: "Entfernen" }], d.name);
+    if (w !== "ja") return;
+    setK((x) => ({ ...x, dokumente: (x.dokumente || []).filter((y) => y.pfad !== d.pfad) }));
+  }
+  return (
+    <div className="kalk-doks">
+      {DOK_ARTEN.map(([art, titel]) => {
+        const liste = doks.filter((d) => d.art === art);
+        return (
+          // Eigenes Ablegen je Zeile: der allgemeine Helfer wirkt nur im
+          // Hauptfenster, die Kalkulation läuft aber im eigenen Browserfenster
+          // (Patrick 28. November 2026: „hineinziehen geht nicht“)
+          <div key={art} className={"kalk-dok" + (ueber === art ? " kalk-dok--ueber" : "")} data-kalk-dok={art}
+            onDragEnter={(e) => { if (hatDateien(e)) { e.preventDefault(); setUeber(art); } }}
+            onDragOver={(e) => { if (hatDateien(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (ueber !== art) setUeber(art); } }}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setUeber(""); }}
+            onDrop={(e) => { if (!hatDateien(e)) return; e.preventDefault(); e.stopPropagation(); setUeber(""); hochladen(art, [...e.dataTransfer.files]); }}>
+            <span className="kalk-dok__titel">{titel}</span>
+            <div className="kalk-dok__liste">
+              {liste.map((d) => (
+                <span key={d.pfad} className="kalk-dok__datei">
+                  <button type="button" className="knopf knopf--klein knopf--still" data-kalk-dok-ansehen={d.pfad} title="Ansehen" onClick={() => ansehen(d)}>{/pdf/i.test(d.typ || d.name) ? "📄" : "🖼"} {d.name}</button>
+                  <button type="button" className="knopf knopf--klein knopf--still" title="Entfernen" onClick={() => weg(d)}>✕</button>
+                </span>))}
+              <label className="knopf knopf--klein kalk-dok__neu">
+                {laedt === art ? "Lädt …" : liste.length ? "+ weitere" : "+ Datei hineinziehen oder wählen"}
+                <input type="file" multiple hidden accept=".pdf,image/*,.tif,.tiff" data-kalk-dok-datei={art}
+                  onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; hochladen(art, f); }} />
+              </label>
+            </div>
+          </div>);
+      })}
     </div>
   );
 }
@@ -812,6 +1140,7 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
   };
   // Jeder Arbeitsgang braucht einen festen Schlüssel fürs Ziehen
   const ags = k.ags.map((a, i) => (a.key ? a : { ...a, key: "ag" + i }));
+  const mitStaffeln = k.staffeln.some((q) => z(q.menge) > 0);
 
   return (
     <>
@@ -833,8 +1162,14 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
           const f = (name) => ({ wert: a[name], setzen: (w) => setze("ags." + i + "." + name, w) });
           const offen = auf.has(a.key);
           const ext = a.art === "extern";
+          // Satz der ersten Staffel für die Kopfzeile, sonst der alte Satz beim Arbeitsgang
+          const satz1 = ext ? ((((k.staffeln.find((q) => z(q.menge) > 0) || {}).ag || {})[a.key] || {}).extern || a.extern) : "";
           const mm = !ext && maschinen.find((q) => q.id === a.masch);
           const ruest = [a.erst, a.folge].filter((x) => String(x || "").trim()).join(" / ");
+          // Rüsten nur noch im Einrichten mit der Kostenstelle „Maschine rüsten“ (seit 1.955.0);
+          // bei einer Maschine stehen die Rüstfelder nur noch, solange noch Werte drin sind
+          const einrichten = !ext && istEinrichten(a) && istRuestStelle(mm);
+          const ohneRuest = !ext && istMaschine(mm) && !(z(a.erst) > 0 || z(a.folge) > 0);
           return { key: a.key, inhalt:
             <div className={"kalk-ag" + (ext ? " kalk-ag--extern" : "") + (offen ? " kalk-ag--auf" : "")} data-ag={i}
               onPointerDown={(e) => { if (e.target.closest("input, select, textarea, button")) e.stopPropagation(); }}>
@@ -852,12 +1187,12 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     // Kostenstelle aus dem Namen; eine selbst gewählte Maschine bleibt (Wunsch Patrick 25. November 2026)
                     if (a.art !== "extern") {
                       const ks = kostenstelleFuer(t, maschinen);
-                      const kids = START_MASCHINEN.map((n) => kostenstelleFuer(n, maschinen)).filter(Boolean);
+                      const kids = [...START_MASCHINEN, "Maschine einrichten"].map((n) => kostenstelleFuer(n, maschinen)).filter(Boolean);
                       if (ks && ks !== a.masch && (!a.masch || kids.includes(a.masch))) setze("ags." + i + ".masch", ks);
                     }
                   }} />
                 <span className="kalk-ag__ort">{ext ? <><i>Extern</i> {a.lieferant || ""}</> : (mm ? mm.name : <i>keine Maschine</i>)}</span>
-                <span className="kalk-ag__zahl">{ext ? (a.extern ? chf(z(a.extern), 2) + " /" + ({ stk: "Stk", "100stk": "100", "1000stk": "1000", kg: "kg" }[a.je || "stk"]) : "") : (a.te || "")}</span>
+                <span className="kalk-ag__zahl">{ext ? (satz1 ? chf(z(satz1), 2) + " /" + ({ stk: "Stk", "100stk": "100", "1000stk": "1000", kg: "kg" }[a.je || "stk"]) : "") : (a.te || "")}</span>
                 <span className="kalk-ag__zahl">{ext ? "" : ruest}</span>
                 <span className="kalk-ag__zahl">{ext || !String(a.fgk || "").trim() ? "" : a.fgk + " %"}</span>
                 <b className="kalk-ag__summe" title={"Kosten je " + peText(pe) + " bei der ersten Staffel"}>{r ? chf(r.kosten / r0.menge * pe, 4) : "–"}</b>
@@ -875,7 +1210,8 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                           <option value="1000stk">1000 Stk</option><option value="kg">kg</option>
                         </select>
                       </label>
-                      <F label="Kostensatz" einheit="CHF" id={"kalk-ag-ext-" + i} {...f("extern")} />
+                      {/* Mit Staffeln steht der Kostensatz nur noch in der Tabelle je Staffel (Wunsch Patrick 28. November 2026) */}
+                      {!mitStaffeln && <F label="Kostensatz" einheit="CHF" id={"kalk-ag-ext-" + i} {...f("extern")} />}
                       <F label="Gewicht je Stück" einheit="kg" id={"kalk-ag-kg-" + i} {...f("kgStk")}
                         platz={r ? chf(r.kgStk, 4) : ""} hinweis="Leer = Materialeinsatz je Stück" />
                     </div>
@@ -884,7 +1220,7 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                       <F label="bis" einheit="kg" id={"kalk-ag-postenbis-" + i} {...f("postenBis")}
                         hinweis="Postensatz statt Kostensatz bis zu diesem Gewicht, leer = immer" />
                     </div>
-                    <table className="kalk-extern__neben">
+                    {mitStaffeln ? <ExternJeStaffel a={a} i={i} k={k} setK={setK} setze={setze} rechnung={rechnung} /> : <table className="kalk-extern__neben">
                       <thead><tr><th></th><th>CHF je Stk</th><th>CHF pauschal</th><th></th></tr></thead>
                       <tbody>{EXTERN_NEBEN.map(([n, titel, verr]) => (
                         <tr key={n}><td>{titel}</td>
@@ -896,22 +1232,25 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                           <td>{verr && <label className="kalk-haken"><input type="checkbox" id={"kalk-ag-" + n + "v-" + i}
                             checked={a[n + "Verr"] !== false} onChange={(e) => setze("ags." + i + "." + n + "Verr", e.target.checked)} /> Verrechnen</label>}</td>
                         </tr>))}</tbody>
-                    </table>
-                    <ExternJeStaffel a={a} i={i} k={k} setK={setK} rechnung={rechnung} />
+                    </table>}
                   </div>
                 : <div className="kalk-reihe">
-                    <label className="feld kalk-feld"><span>Maschine</span>
+                    {einrichten ? <p className="hinweis kalk-ruest-stelle" id={"kalk-ag-stelle-" + i}>Kostenstelle <b>{mm.name}</b>
+                      {r && r.satz ? <>, Rüstsatz {chf(r.satz.ruest)} CHF/h</> : null}. Ändern unter „Stundensätze der Maschinen“.</p>
+                    : <label className="feld kalk-feld"><span>Maschine</span>
                       <select id={"kalk-ag-m-" + i} value={a.masch || ""} onChange={(e) => setze("ags." + i + ".masch", e.target.value)}>
                         <option value="">– wählen –</option>
-                        {maschinen.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                        {/* „Nicht mehr vorhanden“ (seit 1.918.0) nur, wenn sie hier schon steht: alte Kalkulationen rechnen weiter */}
+                        {maschinen.filter((m) => !(m.daten && m.daten.weg) || m.id === a.masch)
+                          .map((m) => <option key={m.id} value={m.id}>{m.name}{m.daten && m.daten.weg ? " (nicht mehr vorhanden)" : ""}</option>)}
                       </select>
-                      {r && r.satz && <span className="feldhinweis">{chf(r.satz.eff)} CHF/h{r.satz.lauf ? " bei " + chf(r.satz.lauf, 1) + " Std/Tag" : ""}, Rüsten {chf(r.satz.ruest)} CHF/h</span>}
-                    </label>
-                    <F label="Laufzeit" einheit="Std/Tag" id={"kalk-ag-lt-" + i} {...f("laufTag")}
-                      platz={(() => { const mm = maschinen.find((q) => q.id === a.masch); return mm && mm.daten && mm.daten.laufTag ? String(mm.daten.laufTag) : ""; })()} />
-                    <F label="Stückzeit" einheit="Sek." id={"kalk-ag-te-" + i} {...f("te")} />
-                    <F label="Erstrüsten" einheit="Std" id={"kalk-ag-er-" + i} {...f("erst")} />
-                    <F label="Folgerüsten" einheit="Std" id={"kalk-ag-fr-" + i} {...f("folge")} />
+                      {r && r.satz && <span className="feldhinweis">{chf(r.satz.eff)} CHF/h{r.satz.lauf ? " bei " + chf(r.satz.lauf, 1) + " Std/Tag" : ""}{ohneRuest ? "" : ", Rüsten " + chf(r.satz.ruest) + " CHF/h"}</span>}
+                    </label>}
+                    {!einrichten && <F label="Laufzeit" einheit="Std/Tag" id={"kalk-ag-lt-" + i} {...f("laufTag")}
+                      platz={(() => { const mm = maschinen.find((q) => q.id === a.masch); return mm && mm.daten && mm.daten.laufTag ? String(mm.daten.laufTag) : ""; })()} />}
+                    {!einrichten && <F label="Stückzeit" einheit="Sek." id={"kalk-ag-te-" + i} {...f("te")} />}
+                    {!ohneRuest && <F label="Erstrüsten" einheit="Std" id={"kalk-ag-er-" + i} {...f("erst")} />}
+                    {!ohneRuest && <F label="Folgerüsten" einheit="Std" id={"kalk-ag-fr-" + i} {...f("folge")} />}
                     <F label="FGK" einheit="%" id={"kalk-ag-fgk-" + i} {...f("fgk")} />
                     <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
                       onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Werte</label>
@@ -1022,6 +1361,8 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
     <td key={j} className="rechts"><input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-s" + j + "-" + name + "-" + i}
       placeholder={a[name] || ""} value={eigen[name] || ""} onChange={(e) => setzen(j, name, e.target.value)} /></td>));
   const pe = peWert(k.preis.pe);
+  const mJe = maschinen.find((q) => q.id === a.masch);
+  const zeigeRuest = !istMaschine(mJe) || z(a.erst) > 0 || z(a.folge) > 0 || spalten.some(({ eigen }) => z(eigen.erst) > 0 || z(eigen.folge) > 0);
   const wert = (fn, st) => spalten.map(({ j, r, menge }) => <td key={j} className="rechts">{r && menge ? chf(fn(r, menge), st) : "–"}</td>);
   return (
     <div className="kalk-jestaffel kalk-rolle">
@@ -1034,9 +1375,9 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
           <tr className="kalk-blass"><td>Stundensatz var</td>{wert((r) => r.satz.var)}</tr>
           <tr className="kalk-blass"><td>Stundensatz eff</td>{wert((r) => r.satz.eff)}</tr>
           <tr><td>Zeit je Stück <span className="kalk-einheit">Sek.</span></td>{feld("te")}</tr>
-          <tr className="kalk-blass"><td>Rüstsatz</td>{wert((r) => r.satz.ruest)}</tr>
-          <tr><td>Rüstzeit Erstrüsten <span className="kalk-einheit">Std</span></td>{feld("erst")}</tr>
-          <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>
+          {zeigeRuest && <tr className="kalk-blass"><td>Rüstsatz</td>{wert((r) => r.satz.ruest)}</tr>}
+          {zeigeRuest && <tr><td>Rüstzeit Erstrüsten <span className="kalk-einheit">Std</span></td>{feld("erst")}</tr>}
+          {zeigeRuest && <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>}
           <tr><td>FGK <span className="kalk-einheit">%</span></td>{feld("fgk")}</tr>
           <tr><td>Fixkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.fix / m * pe, 4)}</tr>
           <tr><td>Varkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.var / m * pe, 4)}</tr>
@@ -1047,28 +1388,42 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
   );
 }
 
-// Externer Arbeitsgang wie im Gewatec: Kostensatz je Staffel (leer = Satz
-// oben), darunter Gewicht und Einzelkosten je Staffel
-function ExternJeStaffel({ a, i, k, setK, rechnung }) {
+// Externer Arbeitsgang: alle Kosten in einer Tabelle mit einer Spalte je
+// Staffel, so wie man den Lieferanten anfragt (Wunsch Patrick 28. November
+// 2026: „jetzt gebe ich es einmal oben ein und unten nochmal pro Staffel“).
+// Die Werte stehen je Staffel in staffeln[j].ag[key]; ein alter Wert beim
+// Arbeitsgang gilt weiter für die Staffeln ohne eigenen Wert.
+function ExternJeStaffel({ a, i, k, setK, setze, rechnung }) {
   const idx = k.staffeln.map((s, j) => (z(s.menge) > 0 ? j : -1)).filter((j) => j >= 0);
   if (!idx.length) return null;
-  const setzen = (j, wert) => setK((x) => ({ ...x, staffeln: x.staffeln.map((s, n) => (n !== j ? s
-    : { ...s, ag: { ...(s.ag || {}), [a.key]: { ...((s.ag || {})[a.key] || {}), extern: wert } } })) }));
+  const setzen = (j, wert, feld) => setK((x) => ({ ...x, staffeln: x.staffeln.map((s, n) => (n !== j ? s
+    : { ...s, ag: { ...(s.ag || {}), [a.key]: { ...((s.ag || {})[a.key] || {}), [feld]: wert } } })) }));
+  const jeText = a.je === "kg" ? "je kg" : a.je === "100stk" ? "je 100 Stk" : a.je === "1000stk" ? "je 1000 Stk" : "je Stk";
   const sp = idx.map((j, n) => ({ j, r: rechnung[n] && rechnung[n].ags[i], menge: rechnung[n] ? rechnung[n].menge : 0,
     eigen: ((k.staffeln[j].ag || {})[a.key]) || {} }));
   const pe = peWert(k.preis.pe);
+  const wert = (eigen, feld) => (String(eigen[feld] ?? "").trim() ? eigen[feld] : a[feld] || "");
+  const zelle = (feld, idTeil) => sp.map(({ j, eigen }) => (
+    <td key={j} className="rechts"><input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-s" + j + "-" + idTeil + "-" + i}
+      value={wert(eigen, feld)} onChange={(e) => setzen(j, e.target.value, feld)} /></td>));
   return (
     <div className="kalk-jestaffel kalk-rolle">
-      <table className="kalk-tab">
+      <table className="kalk-tab kalk-extern__staffeln">
         <tbody>
-          <tr className="kalk-fett"><td>Stückzahl</td>{sp.map(({ j, menge }) => <td key={j} className="rechts">{chf(menge, 0)}</td>)}</tr>
-          <tr><td>Fertigungslose</td>{sp.map(({ j }, n) => <td key={j} className="rechts">{rechnung[n] ? rechnung[n].lose : "–"}</td>)}</tr>
-          <tr className="kalk-blass"><td>Gewicht <span className="kalk-einheit">kg</span></td>{sp.map(({ j, r }) => <td key={j} className="rechts">{r ? chf(r.gewicht, 2) : "–"}</td>)}</tr>
-          <tr><td>Kostensatz <span className="kalk-einheit">CHF</span></td>{sp.map(({ j, eigen }) => (
-            <td key={j} className="rechts"><input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-s" + j + "-extern-" + i}
-              placeholder={a.extern || ""} value={eigen.extern || ""} onChange={(e) => setzen(j, e.target.value)} /></td>))}</tr>
+          <tr className="kalk-fett"><td>Stückzahl</td>{sp.map(({ j, menge }) => <td key={j} className="rechts">{chf(menge, 0)}</td>)}
+            <td className="rechts">CHF pauschal</td><td></td></tr>
+          <tr><td>Kostensatz <span className="kalk-einheit">CHF {jeText}</span></td>{zelle("extern", "extern")}<td></td><td></td></tr>
+          {EXTERN_NEBEN.map(([nb, titel, verr]) => (
+            <tr key={nb}><td>{titel} <span className="kalk-einheit">CHF je Stk</span></td>{zelle(nb + "Stk", nb + "stk")}
+              <td className="rechts"><input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-" + nb + "p-" + i}
+                value={(nb === "ruest" && a.ruestPausch == null ? a.externRuest : a[nb + "Pausch"]) || ""}
+                onChange={(e) => setze("ags." + i + "." + nb + "Pausch", e.target.value)} /></td>
+              <td>{verr && <label className="kalk-haken"><input type="checkbox" id={"kalk-ag-" + nb + "v-" + i}
+                checked={a[nb + "Verr"] !== false} onChange={(e) => setze("ags." + i + "." + nb + "Verr", e.target.checked)} /> Verrechnen</label>}</td></tr>))}
+          <tr><td>Fertigungslose</td>{sp.map(({ j }, n) => <td key={j} className="rechts">{rechnung[n] ? rechnung[n].lose : "–"}</td>)}<td></td><td></td></tr>
+          <tr className="kalk-blass"><td>Gewicht <span className="kalk-einheit">kg</span></td>{sp.map(({ j, r }) => <td key={j} className="rechts">{r ? chf(r.gewicht, 2) : "–"}</td>)}<td></td><td></td></tr>
           <tr className="kalk-fett kalk-hervor"><td>Einzelkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{sp.map(({ j, r }) => (
-            <td key={j} className="rechts">{r ? chf(r.einzel * pe, 4) + (r.posten ? " (Posten)" : "") : "–"}</td>))}</tr>
+            <td key={j} className="rechts">{r ? chf(r.einzel * pe, 4) + (r.posten ? " (Posten)" : "") : "–"}</td>))}<td></td><td></td></tr>
         </tbody>
       </table>
     </div>
@@ -1232,13 +1587,44 @@ function Ergebnis({ k, rechnung }) {
   );
 }
 
-function Angebot({ k, setze, nr, rechnung }) {
+function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
   const f = (name) => ({ wert: k.angebot[name], setzen: (w) => setze("angebot." + name, w) });
   const [laeuft, setLaeuft] = useState(false);
   async function pdf() {
     setLaeuft(true);
-    try { const { angebotPdf } = await import("../daten/kalkulationPdf.js"); await angebotPdf(k, nr, rechnung); }
+    // Seit 1.935.0 wie das Angebot aus dem Gewatec, als Druckblatt im
+    // eigenen Fenster (Drucken → „Als PDF speichern“), gleich wie die
+    // übrigen Formulare
+    try {
+      const { angebotDrucken } = await import("./erp/formulare.js");
+      angebotDrucken({ k, nr, datumText, adresse: [k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n"),
+        zeilen: angebotZeilen(rechnung) });
+    }
     catch (e) { alt.meldung(alt.fehlertext(e), "fehler"); }
+    setLaeuft(false);
+  }
+  // Sammelangebot (Wunsch Patrick 28. November 2026): alle Kalkulationen mit
+  // derselben Sammelnummer bzw. demselben Text werden Positionen eines Angebots.
+  // Kunde, Anfrage und Bedingungen kommen aus dieser Kalkulation, diese selbst
+  // zählt mit ihrem aktuellen (auch ungespeicherten) Stand.
+  const sammel = String(k.kopf.sammel || "").trim();
+  const andere = sammel ? (liste || []).filter((x) => x.id !== eigeneId && String(kopfAusListe(x).sammel || "").trim().toLowerCase() === sammel.toLowerCase()) : [];
+  async function sammelPdf() {
+    setLaeuft(true);
+    try {
+      const teile = [{ k, nr, zeilen: angebotZeilen(rechnung) }];
+      for (const x of andere) {
+        const e = await kalkulationLaden(x.id);
+        if (!e || !e.daten) continue;
+        const kk = mitVorgaben(e.daten);
+        const r = kk.staffeln.filter((st) => z(st.menge) > 0).map((st) => staffelRechnen(kk, st, maschinen || []));
+        teile.push({ k: kk, nr: e.nr, zeilen: angebotZeilen(r) });
+      }
+      teile.sort((a, b) => String(a.nr || "").localeCompare(String(b.nr || "")));
+      const { angebotDrucken } = await import("./erp/formulare.js");
+      angebotDrucken({ k, nr, datumText, adresse: [k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n"),
+        zeilen: angebotZeilen(rechnung), teile, sammel });
+    } catch (e) { alt.meldung(alt.fehlertext(e), "fehler"); }
     setLaeuft(false);
   }
   return (
@@ -1254,7 +1640,16 @@ function Angebot({ k, setze, nr, rechnung }) {
         <datalist id="kalk-zahlung-liste">{ZAHLUNGSBEDINGUNGEN.map(([kurz, t]) => <option key={kurz} value={t}>{kurz}</option>)}</datalist>
         <F label="Schlusstext" id="kalk-gueltig" mehrzeilig {...f("gueltig")} />
         <button className="knopf knopf--haupt knopf--breit" id="kalk-pdf" disabled={laeuft || !rechnung.length} onClick={pdf}>
-          {laeuft ? "PDF wird erstellt …" : "Angebot als PDF"}</button>
+          {laeuft ? "Angebot wird erstellt …" : "Angebot drucken / PDF"}</button>
+        <F label="Sammelangebot" id="kalk-sammel" text platz="Sammelnummer oder Text, gleich bei allen Kalkulationen" wert={k.kopf.sammel} setzen={(w) => setze("kopf.sammel", w)} />
+        {sammel && <div className="hinweis" id="kalk-sammel-info">
+          <p>{andere.length ? "Zusammen mit " + andere.length + (andere.length === 1 ? " weiteren Kalkulation" : " weiteren Kalkulationen") + ":"
+            : "Noch keine andere Kalkulation mit „" + sammel + "“. Gespeicherte Kalkulationen mit demselben Eintrag kommen dazu."}</p>
+          {andere.length > 0 && <ul className="kalk-artikel-da__liste">{andere.map((x) => (
+            <li key={x.id} data-kalk-sammel={x.id}><b>{x.nr || "ohne Nr."}</b>{x.artikel ? " · " + x.artikel : ""}{kopfAusListe(x).bezeichnung ? " · " + kopfAusListe(x).bezeichnung : ""}</li>))}</ul>}
+          <button className="knopf knopf--breit" id="kalk-sammel-pdf" disabled={laeuft || !rechnung.length} onClick={sammelPdf}>
+            Sammelangebot drucken / PDF ({andere.length + 1} {andere.length ? "Positionen" : "Position"})</button>
+        </div>}
       </section>
       <section className="karte kalk-blatt" id="kalk-vorschau" aria-label="Vorschau des Angebots">
         <div className="kalk-blatt__band"><b>HOFER + CO</b><span>Hofer+Co Präzisionsdrehteile AG · Alte Bernstrasse 24 · CH-4573 Lohn-Ammannsegg</span></div>
@@ -1263,7 +1658,7 @@ function Angebot({ k, setze, nr, rechnung }) {
             </div>
           <div className="kalk-blatt__an">{[k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n")}</div>
         </div>
-        {k.kopf.anfrage && <p><b>Ihre Anfrage vom {datumText(k.kopf.anfrage)}</b></p>}
+        {(k.kopf.anfrage || k.kopf.anfrage_nr) && <p><b>Ihre Anfrage{k.kopf.anfrage_nr ? " Nr. " + k.kopf.anfrage_nr : ""}{k.kopf.anfrage ? " vom " + datumText(k.kopf.anfrage) : ""}</b></p>}
         <dl className="kalk-blatt__teil">
           <dt>Bezeichnung</dt><dd>{k.kopf.bezeichnung}</dd>
           <dt>Werkstoff</dt><dd>{k.material.bez}</dd>
@@ -1311,7 +1706,8 @@ function Stundensaetze({ maschinen, neu, zurueck }) {
       <h1 className="seitentitel">Stundensätze der Maschinen</h1>
       <p className="hinweis kalk-hinweis-oben">Wie im Gewatec unter Produktionsmittel → Stundensatz, aber jede Maschine
         nur einmal: Die Laufzeit am Tag trägst du beim Arbeitsgang ein, der Stundensatz passt sich an.</p>
-      {maschinen.map((m) => (
+      {/* Nicht mehr vorhandene Maschinen unten */}
+      {[...maschinen].sort((a, b) => !!(a.daten && a.daten.weg) - !!(b.daten && b.daten.weg)).map((m) => (
         <MaschineKarte key={m.id} m={m} offen={offen === m.id} umschalten={() => setOffen(offen === m.id ? null : m.id)} neu={neu} />
       ))}
       <button className="knopf knopf--haupt" id="kalk-masch-neu" onClick={anlegen}>+ Maschine</button>
@@ -1333,14 +1729,14 @@ function MaschineKarte({ m, offen, umschalten, neu }) {
   }, [x]);
   const f = (name) => ({ wert: x.daten[name], setzen: (w) => setX((v) => ({ ...v, daten: { ...v.daten, [name]: w } })) });
   async function loeschen() {
-    const weg = await alt.loeschen({ titel: "Stundensatz löschen?", text: m.name + " wird gelöscht. Kalkulationen, die ihn brauchen, rechnen dort mit 0.",
+    const weg = await alt.loeschen({ titel: "Stundensatz löschen?", text: m.name + " wird gelöscht. Kalkulationen, die ihn brauchen, rechnen dort mit 0. Gibt es die Maschine nur nicht mehr, besser „Nicht mehr vorhanden“ anhaken.",
       tabelle: "kalk_maschinen", id: m.id, rueckText: "Stundensatz löschen" });
     if (weg) neu();
   }
   return (
     <section className="karte kalk-masch" data-kmasch={m.id}>
-      <button className="kalk-masch__kopf" onClick={umschalten} aria-expanded={offen}>
-        <b>{x.name}</b>
+      <button className={"kalk-masch__kopf" + (x.daten.weg ? " kalk-masch--weg" : "")} onClick={umschalten} aria-expanded={offen}>
+        <b>{x.name}{x.daten.weg ? " · nicht mehr vorhanden" : ""}</b>
         <span>{chf(s.eff)} CHF/h <small>fix {chf(s.fix)} · var {chf(s.var)} · Rüsten {chf(s.ruest)}</small></span>
       </button>
       {offen && <div className="kalk-masch__inhalt">
@@ -1413,8 +1809,98 @@ function MaschineKarte({ m, offen, umschalten, neu }) {
                 </table>
               </div>}
             </>}
+        {/* Statt löschen (seit 1.918.0, Patrick 27. November 2026: Maschinen, die wir nicht mehr haben):
+            Sätze bleiben, alte Kalkulationen rechnen weiter, für neue Arbeitsgänge nicht mehr wählbar */}
+        <label className="feld-haken kalk-masch-weg" data-kmasch-nichtmehr={m.id}>
+          <input type="checkbox" checked={!!x.daten.weg} onChange={(e) => setX((v) => ({ ...v, daten: { ...v.daten, weg: e.target.checked } }))} />
+          <span>Nicht mehr vorhanden (alte Kalkulationen rechnen weiter, für neue nicht mehr wählbar)</span></label>
         <button className="linkknopf linkknopf--gefahr" data-kmasch-weg={m.id} onClick={loeschen}>Diese Maschine löschen</button>
       </div>}
     </section>
   );
+}
+
+// Artikel-Codes aus früheren Kalkulationen, die es (noch) nicht in den
+// Stammdaten gibt; je Code die jüngste Kalkulation (Liste ist neu zuerst)
+function kalkArtikelListe(liste, hofer, eigeneId) {
+  const imStamm = new Set(hofer.map((a) => String(a.nr || "").trim().toLowerCase()));
+  const je = new Map();
+  for (const x of liste || []) {
+    const nr = String(x.artikel || "").trim();
+    const n = nr.toLowerCase();
+    if (!nr || x.id === eigeneId || imStamm.has(n) || je.has(n)) continue;
+    je.set(n, { nr, kopf: kopfAusListe(x), kalkNr: x.nr, id: x.id });
+  }
+  return [...je.values()];
+}
+
+// Arbeitsplan eines Hofer-Artikels (Stammdaten) als Arbeitsgänge der
+// Kalkulation: Maschine über den Namen der Stundensätze, extern mit Lieferant
+function agsAusArbeitsplan(ap, maschinen, lieferanten) {
+  const norm = (x) => String(x || "").trim().toLowerCase();
+  return ap.map((g) => {
+    const key = schluessel();
+    if (g.extern || g.lieferant_nr) {
+      const l = (lieferanten || []).find((p) => g.lieferant_nr && String(p.nr) === String(g.lieferant_nr))
+        || (lieferanten || []).find((p) => norm(p.name) && norm(p.name) === norm(g.maschine));
+      return { key, bez: g.bez || "", art: "extern", je: "stk", extern: "", ruestPausch: "",
+        lieferant: l ? l.name : g.maschine || "", ...(l ? { lieferant_id: l.id, lieferant_nr: l.nr } : {}) };
+    }
+    const m = maschinen.find((x) => norm(x.name) && norm(x.name) === norm(g.maschine));
+    return { key, bez: g.bez || "", art: "intern", masch: m ? m.id : "", te: g.te != null && g.te !== "" ? String(g.te) : "",
+      erst: g.ruest != null && g.ruest !== "" ? String(g.ruest) : "", folge: "", fgk: "" };
+  });
+}
+
+// Kopf einer Kalkulation aus der Liste (sie holt nur daten->kopf als „kopf“)
+function kopfAusListe(x) { return (x && (x.kopf || (x.daten && x.daten.kopf))) || {}; }
+
+function angebotZeilen(rechnung) {
+  return rechnung.map((r) => ({ menge: chf(r.menge, 0), preis: chf(r.angebotPe), waehrung: r.waehrung, pe: chf(r.pe || 1, 0) }));
+}
+
+// Höchste Artikel-Nr. (Muster Kunden-Nr.-laufende Nr., z. B. 10332-0706) eines
+// Kunden in den Stammdaten und in den übrigen Kalkulationen, dazu die nächste
+// Die 9000er Nummern sind Spezialartikel und zählen bei keinem Kunden für die
+// nächste Nr. (Patrick 28. November 2026: „vergiss alle 9000er Nummern für die Vergabe“)
+const SPEZIAL = (lauf) => lauf >= 9000 && lauf <= 9999;
+function artikelZaehler(kopf, hofer, liste, eigeneId) {
+  const code = String(kopf.kundencode || "").trim();
+  const kid = kopf.kunde_id;
+  const kname = String(kopf.kunde || "").trim().toLowerCase();
+  if (!code && !kid && !kname) return null;
+  const treffer = [];
+  const nimm = (nr, wo) => {
+    const m = /^(\d{4,6})-(\d{1,5})$/.exec(String(nr || "").trim());
+    if (m && SPEZIAL(Number(m[2]))) return;
+    if (m && (!code || m[1] === code)) treffer.push({ nr: m[0], vor: m[1], lauf: Number(m[2]), stellen: m[2].length, wo });
+  };
+  for (const a of hofer) {
+    if ((kid && a.kunde_id === kid) || (code && String(a.nr || "").startsWith(code + "-"))) nimm(a.nr, "Stammdaten");
+  }
+  for (const x of liste || []) {
+    if (x.id === eigeneId || !x.artikel) continue;
+    const q = kopfAusListe(x);
+    const passt = (code && (String(q.kundencode || "").trim() === code || String(x.artikel).startsWith(code + "-")))
+      || (kname && String(x.kunde || "").trim().toLowerCase() === kname);
+    if (passt) nimm(x.artikel, "Kalkulation " + (x.nr || ""));
+  }
+  if (!treffer.length) return code ? { nr: "", wo: "", naechste: code + "-0001" } : null;
+  treffer.sort((a, b) => b.lauf - a.lauf);
+  const h = treffer[0];
+  return { nr: h.nr, wo: h.wo, naechste: h.vor + "-" + String(h.lauf + 1).padStart(h.stellen, "0") };
+}
+
+// Kunde der Kalkulation im Kundenstamm: über den Kunden-Code, sonst die
+// gemerkte Verknüpfung. Ein getippter Code ohne Treffer löst nichts aus, damit
+// man ihn frei ändern kann.
+function kundeAusStamm(kopf, partner) {
+  if (!partner || !partner.length) return null;
+  const code = String(kopf.kundencode || "").trim();
+  if (code) return partner.find((p) => String(p.nr) === code) || null;
+  return kopf.kunde_id ? partner.find((p) => p.id === kopf.kunde_id) || null : null;
+}
+function stammKopf(p, kopf) {
+  const ad = partnerAdresse(p);
+  return { kunde: p.name || "", kunde_id: p.id, kundencode: p.nr || "", ...ad, zusatz: ad.zusatz || kopf.zusatz || "" };
 }

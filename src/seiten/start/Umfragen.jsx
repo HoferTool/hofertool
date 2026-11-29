@@ -13,7 +13,7 @@
 //  Tabellen: sql/umfragen.sql. Bilder in der Ablage „zeichnungen“ unter
 //  umfragen/.
 // =================================================================
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { alt, useDaten } from "../../bruecke.jsx";
 import { Symbol } from "../../teile/zeichnen.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
@@ -23,6 +23,7 @@ const ABLAGE = "zeichnungen";
 const PLUS = "M12 5v14M5 12h14";
 const NAME_SPEICHER = "hofer.umfrage.name";
 const STIMME_SPEICHER = "hofer.umfrage.stimmen";
+const KLAPP_SPEICHER = "hofer.umfrage.zu";
 
 function lesen(schluessel, standard) {
   try { const w = localStorage.getItem(schluessel); return w == null ? standard : JSON.parse(w); }
@@ -31,6 +32,37 @@ function lesen(schluessel, standard) {
 function ablegen(schluessel, wert) {
   try { localStorage.setItem(schluessel, JSON.stringify(wert)); } catch (f) { /* privat */ }
 }
+
+// Zugeklappte Umfragen: am Gerät (hofer.umfrage.zu) und für Angemeldete
+// auch am Konto (Einstellung „umfrageZu“), damit es überall zu bleibt.
+const KLAPP_EINSTELLUNG = "umfrageZu";
+const KLAPP_EREIGNIS = "hofer-umfrage-zu";
+function konto() { return !!(alt.profil && alt.profil.id) && !(alt.istAndererNutzer && alt.istAndererNutzer()); }
+function klappStand() {
+  const m = { ...lesen(KLAPP_SPEICHER, {}) };
+  if (konto() && alt.einstellungWert) {
+    try { Object.assign(m, JSON.parse(alt.einstellungWert(KLAPP_EINSTELLUNG, "") || "{}") || {}); } catch (f) { /* alt */ }
+  }
+  return m;
+}
+function klappSetzen(id, zu) {
+  const m = { ...lesen(KLAPP_SPEICHER, {}), [id]: !!zu };
+  ablegen(KLAPP_SPEICHER, m);
+  if (konto() && alt.einstellungAblegen) {
+    let k = {};
+    try { k = JSON.parse(alt.einstellungWert(KLAPP_EINSTELLUNG, "") || "{}") || {}; } catch (f) { k = {}; }
+    k[id] = !!zu;
+    // Nur die letzten 60 Umfragen, damit die Einstellung klein bleibt
+    const ids = Object.keys(k); if (ids.length > 60) for (const x of ids.slice(0, ids.length - 60)) delete k[x];
+    alt.einstellungAblegen(KLAPP_EINSTELLUNG, JSON.stringify(k));
+  }
+  window.dispatchEvent(new Event(KLAPP_EREIGNIS));
+}
+function ichName() {
+  if (alt.istAndererNutzer && alt.istAndererNutzer()) return "";
+  return String((alt.meinName && alt.meinName()) || "").trim();
+}
+function namGleich(a, b) { return String(a || "").trim().toLowerCase().replace(/\s+/g, " ") === String(b || "").trim().toLowerCase().replace(/\s+/g, " "); }
 
 function fehltTabelle(f) {
   return /umfrage|PGRST205|42P01|schema cache/i.test(String((f && (f.message || f.code)) || ""));
@@ -139,10 +171,32 @@ function Umfrage({ u, neu, admin }) {
   const verwalten = admin || meine;
   const gemerkt = lesen(STIMME_SPEICHER, {})[u.id];
   const [wahl, setWahl] = useState(() => new Set());
-  const [name, setName] = useState(() => lesen(NAME_SPEICHER, "") || "");
+  // Beim ersten Mal steht der Name der angemeldeten Person schon da (Wunsch Patrick
+  // 26.11.2026), nicht bei Gerätekonten wie Pad oder Infoboard, wo viele abstimmen.
+  const [name, setName] = useState(() => lesen(NAME_SPEICHER, "")
+    || ((alt.istAndererNutzer && alt.istAndererNutzer()) ? "" : (alt.meinName && alt.meinName()) || ""));
   const [nochmals, setNochmals] = useState(false);
   const [sendet, setSendet] = useState(false);
   const [fehlt, setFehlt] = useState("");
+  // Zuklappen bis auf den Titel (seit 1.867.0, Wunsch Patrick 26. November
+  // 2026: „so zuklappen, dass nur noch der Titel da ist, oder wenn
+  // abgestimmt worden ist, soll es zugehen. Neue sind immer offen“).
+  // Seit 1.891.1 (Wunsch Patrick 27. November 2026: „wenn man es
+  // eingeklappt hat oder eine Antwort gegeben hat, soll es eingeklappt
+  // bleiben“): gemerkt am Konto (alle Geräte) und am Gerät, alle Stellen
+  // mit derselben Umfrage gleichen sich ab. Zu ist auch, wer unter seinem
+  // Namen schon abgestimmt hat, egal auf welchem Gerät.
+  const zuGemerkt = klappStand()[u.id];
+  const meinN = ichName();
+  const schonGestimmt = !!gemerkt || (!!meinN && (u.stimmen || []).some((s) => namGleich(s.name, meinN)));
+  const [, auffrischen] = useState(0);
+  useEffect(() => {
+    const f = () => auffrischen((n) => n + 1);
+    window.addEventListener(KLAPP_EREIGNIS, f);
+    return () => window.removeEventListener(KLAPP_EREIGNIS, f);
+  }, []);
+  const zu = zuGemerkt !== undefined ? !!zuGemerkt : schonGestimmt;
+  const setZu = (w) => klappSetzen(u.id, w);
   const { je, leute, max } = auswerten(u);
   const abgestimmt = !!gemerkt && !nochmals;
   const ergebnis = !u.offen || abgestimmt || verwalten;
@@ -168,15 +222,20 @@ function Umfrage({ u, neu, admin }) {
     if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
     ablegen(NAME_SPEICHER, n);
     ablegen(STIMME_SPEICHER, { ...lesen(STIMME_SPEICHER, {}), [u.id]: n });
-    setNochmals(false); setWahl(new Set());
+    setNochmals(false); setWahl(new Set()); setZu(true);
     alt.meldung("Danke, " + n + "! Deine Stimme ist gezählt.", "gut");
     neu();
   };
 
   return (
-    <article className={"umf" + (u.offen ? "" : " umf--zu")} data-umfrage={u.id}>
+    <article className={"umf" + (u.offen ? "" : " umf--zu") + (zu ? " umf--klapp" : "")} data-umfrage={u.id}>
       <div className="umf__kopf">
-        <h3 className="umf__titel">{u.titel}</h3>
+        <button type="button" className="umf__klapp" data-umfklapp={u.id} aria-expanded={!zu}
+          title={zu ? "Aufklappen" : "Zuklappen"} onClick={() => setZu(!zu)}>
+          <span className="umf__pfeil" aria-hidden="true">{zu ? "▸" : "▾"}</span>
+          <h3 className="umf__titel">{u.titel}</h3>
+          {zu && gemerkt && u.offen && <span className="umf__klapp-info klein">✓ abgestimmt</span>}
+        </button>
         <div className="umf__admin">
           {verwalten && u.offen && <button className="linkknopf" data-umfqr={u.id} onClick={() => qrOeffnen(u, neu)}>QR-Code</button>}
           {/* Bearbeiten (Text, Vorschläge, Stimmen) dürfen seit 1.821.0 alle, die Umfragen sehen,
@@ -187,6 +246,7 @@ function Umfrage({ u, neu, admin }) {
           <button className="linkknopf linkknopf--gefahr" data-umfweg={u.id} onClick={() => umfrageLoeschen(u, neu)}>Löschen</button></>}
         </div>
       </div>
+      {!zu && <>
       {u.beschreibung && <p className="umf__text">{u.beschreibung}</p>}
       {u.bild_url && <button type="button" className="umf__bild" onClick={() => alt.betrachter(u.bild_url, u.titel, false)}>
         <img src={u.bild_url} alt="" loading="lazy" /></button>}
@@ -238,6 +298,7 @@ function Umfrage({ u, neu, admin }) {
             Jemand anderes stimmt ab</button>
           <button className="linkknopf" onClick={() => { setNochmals(true); setName(gemerkt); }}>Meine Stimme ändern</button>
         </p>)}
+      </>}
     </article>
   );
 }

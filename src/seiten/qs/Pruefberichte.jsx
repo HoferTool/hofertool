@@ -25,11 +25,15 @@ import { alt, useDaten } from "../../bruecke.jsx";
 import { passtWoerter } from "../../teile/Suchfeld.jsx";
 import { useSeitenSuche } from "../../teile/seitenSuche.js";
 import { STIL, briefkopf } from "./achtdBlatt.js";
-import { qsSprung, masseInQsOeffnen } from "./qsSprung.js";
-import Pruefung from "../../hoco/Pruefung.jsx";
+import { qsSprung } from "./qsSprung.js";
+import { istFaellig } from "../../daten/pruefmittel.js";
+import Pruefung, { MasseBlatt } from "../../hoco/Pruefung.jsx";
+import { createPortal } from "react-dom";
+import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
+import { dokZeigen } from "../../teile/DokAbruf.jsx";
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, AQL_WERTE, aqlPlan, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
-  stammLaden, stammMitMassen, toleranz, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText,
+  stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -48,6 +52,20 @@ const zeitText = (d) => { if (!d) return ""; const x = new Date(d); return datum
 // (Wunsch Patrick 25. November 2026: „dafür brauchts keine Rechte, jeder darf das ausfüllen und Freigabe erteilen“)
 const darf = () => !alt.istExtern() && alt.meineRolle() !== "dienst";
 
+// Zeichnung zur HOCO Nr. ansehen, jederzeit aus Protokoll, Checkliste und
+// Vorlage (Wunsch Patrick 27. November 2026: „zum Ansehen und Nachschauen“).
+async function zeichnungZeigen(hoco) {
+  try {
+    const { data } = await alt.db.from("hoco_parts").select("zeichnung_url").eq("hoco_nr", hoco).maybeSingle();
+    dokZeigen({ art: "zeichnung", titel: "Zeichnung " + hoco, adresse: (data && data.zeichnung_url) || null, hoco });
+  } catch (f) { alt.meldung("Zeichnung ging nicht: " + fehlerText(f), "fehler"); }
+}
+function ZeichnungKnopf({ hoco }) {
+  if (!hoco || alt.istExtern()) return null;
+  return <button type="button" className="knopf knopf--klein" data-pbzeichnung={hoco} onClick={() => zeichnungZeigen(hoco)}>📄 Zeichnung</button>;
+}
+
+
 const ENTSCHEIDE = [["freigabe", "Freigabe"], ["nacharbeit", "Nacharbeit / Sortieren"], ["neu", "Neuanfertigung"]];
 const entscheidText = (e) => (ENTSCHEIDE.find((x) => x[0] === e) || [])[1] || "";
 
@@ -64,9 +82,9 @@ export function auswerten(p) {
     for (const z of zeilen) { const v = (w[z.id] || {}).nio; if (v === undefined || v === "") offen++; else if (Number(v) > 0) schlecht += Number(v); else gut++; }
   } else if (k.art === "ll") {
     const aus = new Set(k.auswahl || []);
-    for (const pr of w.proben || []) for (const z of zeilen) if (aus.has(z.id)) zaehle((pr.w || {})[z.id], toleranz(z.soll));
+    for (const pr of w.proben || []) for (const z of zeilen) if (aus.has(z.id)) zaehle((pr.w || {})[z.id], tolVon(z));
   } else {
-    for (const z of zeilen) { const t = toleranz(z.soll); for (let i = 0; i < TEILE; i++) zaehle((w[z.id] || [])[i], t); }
+    for (const z of zeilen) { const t = tolVon(z); for (let i = 0; i < TEILE; i++) zaehle((w[z.id] || [])[i], t); }
   }
   return { gut, schlecht, offen };
 }
@@ -81,11 +99,11 @@ function aqlStand(k, w) {
 
 const STAND = { laeuft: "läuft", ruesten: "Rüsten", geplant: "geplant", fertig: "fertig" };
 
-// Prüfmasse der HOCO Nr. hier in der QS bearbeiten (seit 1.837.0, Wunsch
-// Patrick 25. November 2026: „prüfbericht soll im qs selber bearbeitet werden
-// nicht stammdaten“). Die Stammdaten haben nur noch die Häkchen der Arten.
+// Stammdaten der HOCO Nr. öffnen, dort stehen die Prüfmasse zum Ändern
+// (seit 1.889.0, Wunsch Patrick 27. November 2026: „prüfmasse knopf soll weg,
+// und dort stammdaten knopf das man es gleich dort ändert“).
 function stammdatenOeffnen(nr) {
-  masseInQsOeffnen(nr);
+  alt.prod.hocoOffen = nr; alt.prod.hocoSuche = nr; alt.hocoFenster();
 }
 
 // Gehört ein Protokoll zu diesem Auftrag? Über die Kennung, sonst die FA Nr.
@@ -101,9 +119,9 @@ export function anstehend(jobs, stamm, protokolle) {
   const t = heute();
   const aus = { erstteil: [], endkontrolle: [], aql: [], ll: [] };
   for (const j of jobs || []) {
+    // Ohne Stamm gelten Erstteil und Endkontrolle wie bei allen HOCO Nr. (seit 1.869.0)
     const s = st.get(j.job_number);
-    if (!s) continue;
-    const arten = s.arten || [];
+    const arten = s ? (s.arten || []) : ["erstteil", "endkontrolle"];
     const meine = (protokolle || []).filter((p) => gehoertZu(p, j));
     const von = (art) => meine.filter((p) => (p.kopf || {}).art === art);
     const offenes = (art) => von(art).find((p) => !p.abgeschlossen_am) || null;
@@ -111,11 +129,14 @@ export function anstehend(jobs, stamm, protokolle) {
     const altDa = (art) => von(art).some((p) => p.abgeschlossen_am && (p.kopf || {}).alt);
     // Erstteil gilt erst mit Freigabe als erledigt (seit 1.785.0)
     const fertig = (art) => von(art).some((p) => p.abgeschlossen_am && (art !== "erstteil" || p.entscheid === "freigabe"));
-    const fa = String(j.fa_nr || "").trim();
-    if (j.plan_status === "ruesten" && fa && arten.includes("erstteil") && !fertig("erstteil")) aus.erstteil.push({ j, art: "erstteil", p: offenes("erstteil") });
+    // Jeder Auftrag auf Rüsten, auch ohne FA Nr. (seit 1.869.0, Wunsch Patrick 26. November 2026)
+    if (j.plan_status === "ruesten" && arten.includes("erstteil") && !fertig("erstteil")) aus.erstteil.push({ j, art: "erstteil", p: offenes("erstteil") });
     // Eine Zwischenkontrolle erledigt die Endkontrolle nicht
     const endFertig = von("endkontrolle").some((p) => p.abgeschlossen_am && !istZwischen(p.kopf));
     if (j.plan_status === "fertig" && arten.includes("endkontrolle") && !endFertig) aus.endkontrolle.push({ j, art: "endkontrolle", p: offenes("endkontrolle") });
+    // Läuft er, steht er als Zwischenkontrolle an, bis eine abgeschlossen ist (seit 1.869.0)
+    const zwDa = von("endkontrolle").some((p) => p.abgeschlossen_am);
+    if (j.plan_status === "laeuft" && arten.includes("endkontrolle") && !zwDa) aus.endkontrolle.push({ j, art: "endkontrolle", zwischen: true, p: offenes("endkontrolle") });
     if (j.plan_status !== "laeuft") continue;
     if (arten.includes("aql") && !fertig("aql")) aus.aql.push({ j, art: "aql", p: offenes("aql") });
     if (arten.includes("ll") && !altDa("ll")) {
@@ -134,22 +155,29 @@ export function anstehend(jobs, stamm, protokolle) {
 // Erstteilprüfung geht der Auftrag danach auf „läuft“.
 async function altGeprueft(t) {
   const name = artName({ art: t.art }).name;
-  if (!(await alt.nachfragen({ titel: "Im alten System geprüft?", text: name + " für " + t.j.job_number + (t.j.fa_nr ? " (FA " + t.j.fa_nr + ")" : "") + " wurde mit dem bisherigen System gemacht. Der Punkt fällt weg, im Tool wird nichts dokumentiert." + (t.art === "erstteil" ? " Der Auftrag geht danach auf „läuft“." : ""), bestaetigen: "Ja, weitergeben" }))) return false;
+  // Seit 1.940.0 heisst der Knopf „Skip“ (Patrick 27. November 2026: „den dürfen die Leute
+  // brauchen, wenn sie es manuell machen ohne System, aber der Prozess soll weitergehen“):
+  // Erstteil → Auftrag läuft → Zwischenkontrolle; Zwischenkontrolle → später Endkontrolle.
+  const stufe = t.zwischen ? "Zwischenkontrolle" : name;
+  const weiter = t.art === "erstteil" ? " Der Auftrag geht danach auf „läuft“, dann kommt die Zwischenkontrolle."
+    : t.zwischen ? " Die Endkontrolle kommt später trotzdem." : "";
+  if (!(await alt.nachfragen({ titel: stufe + " überspringen?", text: stufe + " für " + t.j.job_number + (t.j.fa_nr ? " (FA " + t.j.fa_nr + ")" : "") + " wird von Hand ohne System gemacht. Im Tool wird nichts dokumentiert, der Ablauf geht weiter." + weiter, bestaetigen: "Skip" }))) return false;
   const jetzt = new Date().toISOString();
   const { data, error } = await alt.db.from("pruefprotokolle").insert({
     hoco_nr: t.j.job_number, fa_nr: t.j.fa_nr || null, job_id: t.j.id || null,
-    kopf: { art: t.art, alt: true, zeilen: [], vorlage: {}, bemerkung: "Im alten System geprüft", ...(t.j.maschine ? { maschine: t.j.maschine } : {}) },
-    werte: {}, datum: heute(), entscheid: "freigabe", visum: "altes System", abgeschlossen_am: jetzt,
+    kopf: { art: t.art, alt: true, zeilen: [], vorlage: {}, bemerkung: "Übersprungen (Skip), von Hand ohne System geprüft",
+      ...(t.zwischen ? { kontrolle: "zwischen" } : {}), ...(t.j.maschine ? { maschine: t.j.maschine } : {}) },
+    werte: {}, datum: heute(), entscheid: "freigabe", visum: "Skip", abgeschlossen_am: jetzt,
   }).select().single();
   if (error) { alt.meldung("Konnte nicht speichern: " + error.message, "fehler"); return false; }
-  alt.merkeSchritt(name + " im alten System " + t.j.job_number, [alt.rueckWeg("pruefprotokolle", { id: data.id })]);
+  alt.merkeSchritt(stufe + " übersprungen " + t.j.job_number, [alt.rueckWeg("pruefprotokolle", { id: data.id })]);
   if (t.art === "erstteil" && t.j.id) {
     try {
       const { data: j } = await alt.db.from("jobs").select("*").eq("id", t.j.id).maybeSingle();
       if (j && j.plan_status !== "laeuft" && j.plan_status !== "fertig" && !j.ended_at) await alt.zustandSetzen(j, "laeuft");
     } catch (e) { alt.meldung("Weitergegeben, aber „läuft“ ging nicht: " + fehlerText(e), "warn"); return true; }
   }
-  alt.meldung(name + " " + t.j.job_number + " weitergegeben.", "gut");
+  alt.meldung(stufe + " " + t.j.job_number + " übersprungen, es geht weiter.", "gut");
   return true;
 }
 
@@ -165,10 +193,10 @@ function materialText(j) {
 
 // ---------- Neues Protokoll ----------
 // Masse und Vorgaben kommen aus den Stammdaten der HOCO Nr.
-async function protokollAnlegen(hoco, art, j, protokolle) {
+async function protokollAnlegen(hoco, art, j, protokolle, zwischen) {
   const st = await stammMitMassen(hoco);
   if (!st || !(st.zeilen || []).length) {
-    const ok = await alt.nachfragen({ titel: "Noch keine Masse", text: "Für " + hoco + " sind noch keine Prüfmasse erfasst. Unter „Prüfmasse bearbeiten“ eintragen oder einen Excel-Prüfbericht einlesen.", bestaetigen: "Prüfmasse bearbeiten" });
+    const ok = await alt.nachfragen({ titel: "Noch keine Masse", text: "Für " + hoco + " sind noch keine Prüfmasse erfasst. Bitte zuerst im Prüfbericht eintragen.", bestaetigen: "Stammdaten öffnen" });
     if (ok) stammdatenOeffnen(hoco);
     return null;
   }
@@ -178,10 +206,27 @@ async function protokollAnlegen(hoco, art, j, protokolle) {
     catch (f) { if (alt.fehlerMerken) alt.fehlerMerken("Prüfung aus Excel speichern", String((f && f.message) || f)); }
   }
   const kopf = { art, zeilen: st.zeilen, vorlage: st.kopf || {}, menge: j.target_quantity || "" };
+  if (zwischen) kopf.kontrolle = "zwischen";
   if (j.maschine) kopf.maschine = j.maschine;
   const mat = materialText(j);
   if (mat) kopf.material = mat;
-  if (art === "aql") { kopf.los = j.target_quantity || ""; kopf.aql = st.aql ?? 1.0; kopf.niveau = st.niveau || "II"; }
+  if (art === "aql") {
+    kopf.los = j.target_quantity || ""; kopf.aql = st.aql ?? 1.0; kopf.niveau = st.niveau || "II";
+    // Häkchen AQL in den Stammdaten (seit 1.943.0, Wunsch Patrick 27. November 2026):
+    // dann kommen nur diese Masse ins AQL-Protokoll, ohne Häkchen wie bisher alle.
+    // Abschnitte bleiben, wenn darunter ein gewähltes Mass steht.
+    if (st.zeilen.some((z) => !z.abschnitt && z.aql)) {
+      const raus = [];
+      let ab = null;
+      for (const z of st.zeilen) {
+        if ("abschnitt" in z) { ab = z; continue; }
+        if (!z.aql) continue;
+        if (ab) { raus.push(ab); ab = null; }
+        raus.push(z);
+      }
+      kopf.zeilen = raus;
+    }
+  }
   if (art === "ll") {
     // Masse mit Häkchen LL in den Stammdaten, sonst die Wahl vom letzten LL
     const ids = new Set(st.zeilen.map((z) => z.id));
@@ -209,6 +254,34 @@ async function protokollLoeschen(p) {
 
 // =================================================================
 const JOB_SPALTEN = "id, fa_nr, job_number, plan_status, target_quantity, machine_id, planned_from, ended_at, material_bez, material_dm";
+// Maschine als Auswahlliste statt Freitext (Wunsch Patrick 27. November 2026:
+// „maschine soll dropdown menu sein“). Die Liste wird einmal je Sitzung geladen;
+// ein alter Freitext-Wert bleibt als eigener Eintrag sichtbar, damit nichts verloren geht.
+let maschinenVorrat = null;
+function MaschineWahl({ wert, schreibt, setzen }) {
+  const [liste, setListe] = useState(maschinenVorrat || []);
+  useEffect(() => {
+    if (maschinenVorrat) return;
+    let weg = false;
+    // Ohne Maschinen externer Parks (Patrick 27. November 2026: „externe Maschinen müssen
+    // nicht mitbedacht werden, sie brauchen von uns nur die Planwand“)
+    (async () => {
+      await alt.ladeParks(false);
+      const m = (await alt.ladeMaschinen(false)).filter((x) => !alt.parkIstExtern(x.park_id));
+      const n = [...new Set(m.map((x) => x.name).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+      maschinenVorrat = n;
+      if (!weg) setListe(n);
+    })().catch(() => {});
+    return () => { weg = true; };
+  }, []);
+  const namen = wert && !liste.includes(wert) ? [wert, ...liste] : liste;
+  return <select data-pbmaschinewahl value={wert} disabled={!schreibt} onChange={(x) => setzen(x.target.value)}>
+    <option value="">– wählen –</option>
+    {namen.map((n) => <option key={n} value={n}>{n}</option>)}
+  </select>;
+}
+
 export default function Pruefberichte() {
   if (qsSprung.masse) { pbZustand.masse = qsSprung.masse; qsSprung.masse = null; }
   const [, setF] = useState(0);
@@ -222,9 +295,13 @@ export default function Pruefberichte() {
       alt.db.from("jobs").select(JOB_SPALTEN).eq("plan_status", "fertig").gte("ended_at", new Date(Date.now() - 60 * 864e5).toISOString()),
       dateienLaden().catch(() => []),
     ]);
-    const jobs = (jobsR.data || []).concat(fertigR.data || []);
+    let jobs = (jobsR.data || []).concat(fertigR.data || []);
     const ids = [...new Set(jobs.map((j) => j.machine_id).filter(Boolean))];
-    const m = ids.length ? (await alt.db.from("machines").select("id, name").in("id", ids)).data || [] : [];
+    const m = ids.length ? (await alt.db.from("machines").select("id, name, park_id").in("id", ids)).data || [] : [];
+    // Aufträge auf Maschinen externer Parks prüft die QS nicht (Patrick 27. November 2026)
+    try { await alt.ladeParks(false); } catch (_) { /* ohne Parks alle zeigen */ }
+    const extern = new Set(m.filter((x) => alt.parkIstExtern(x.park_id)).map((x) => x.id));
+    if (extern.size) jobs = jobs.filter((j) => !extern.has(j.machine_id));
     const name = new Map(m.map((x) => [x.id, x.name]));
     for (const j of jobs) j.maschine = name.get(j.machine_id) || "";
     // Index der Stammdaten für Berichte, aus denen die Aufgabe keinen lesen konnte
@@ -281,6 +358,9 @@ function MasseAuf({ zeichnen }) {
 // ---------- Übersicht: was ansteht und die zuletzt bearbeiteten ----------
 function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const [suche, setSuche] = useState(pbZustand.suche);
+  // „Weitere anzeigen“ wie in den anderen Listen: je 30 mehr (Wunsch Patrick 27. November 2026)
+  const [anzahl, setAnzahl] = useState(30);
+  const [letzteAnzahl, setLetzteAnzahl] = useState(30);
   const [legt, setLegt] = useState(false);
   // Je Spalte ein eigenes Suchfeld (seit 1.839.0, Patrick: „bei allen separat“)
   // Die Suche bleibt seit 1.843.1 nicht über das Neuladen stehen: ein vergessener
@@ -290,11 +370,11 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const todo = useMemo(() => anstehend(daten.jobs, daten.stamm, daten.protokolle), [daten]);
   const jobMaschine = useMemo(() => new Map((daten.jobs || []).map((j) => [j.id, j.maschine])), [daten]);
 
-  const anlegen = async (hoco, art, j) => {
+  const anlegen = async (hoco, art, j, zwischen) => {
     if (!darf() || legt) return;
     setLegt(true);
     try {
-      const p = await protokollAnlegen(hoco, art, j, daten.protokolle);
+      const p = await protokollAnlegen(hoco, art, j, daten.protokolle, zwischen);
       if (p) oeffnen(p);
     } catch (f) { alt.meldung(fehlerText(f), "fehler"); }
     finally { setLegt(false); }
@@ -302,12 +382,12 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
 
   // Seit 1.784.0 kein „+ Protokoll“ mehr: Protokolle entstehen nur aus dem, was
   // die Stammdaten verlangen und hier ansteht (Wunsch Patrick 24. November 2026).
-  const todoTippen = (t) => { if (t.p) oeffnen(t.p); else anlegen(t.j.job_number, t.art, t.j); };
+  const todoTippen = (t) => { if (t.p) oeffnen(t.p); else anlegen(t.j.job_number, t.art, t.j, t.zwischen); };
 
   const liste = [...daten.protokolle]
     .sort((a, b) => String(b.geaendert_am || b.erstellt_am).localeCompare(String(a.geaendert_am || a.erstellt_am)))
     .filter((p) => passtWoerter(suche, [p.hoco_nr, p.fa_nr, artName(p.kopf).name, p.visum, ((p.kopf || {}).vorlage || {}).bezeichnung]));
-  const zeigen = suche ? liste.slice(0, 200) : liste.slice(0, 30);
+  const zeigen = suche ? liste.slice(0, 200) : liste.slice(0, anzahl);
 
   const loeschen = async (p) => { if (await protokollLoeschen(p)) neu(); };
 
@@ -341,14 +421,14 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const letzte = [...jeIndex.values()]
     .filter((x) => passtWoerter(suche, [x.hoco, x.idx, x.d.name]))
     .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)) || String(a.hoco).localeCompare(String(b.hoco)));
-  const letzteZeigen = suche ? letzte.slice(0, 200) : letzte.slice(0, 30);
+  const letzteZeigen = suche ? letzte.slice(0, 200) : letzte.slice(0, letzteAnzahl);
   // Das Excel selbst zeigt die App nie: daraus wird eine leere Vorlage (seit 1.823.0)
   const vorlageAnsehen = (x) => { pbZustand.vorlage = { hoco: x.hoco, idx: x.idx, dateien: x.dateien }; zeichnen(); };
 
-  const gefiltert = (id) => todo[id].filter((t) => passtWoerter(sp[id], [t.j.job_number, t.j.fa_nr, t.j.maschine, STAND[t.j.plan_status], t.j.material_bez, t.j.material_dm]));
+  const gefiltert = (id) => todo[id].filter((t) => passtWoerter(sp[id], [t.j.job_number]));
   const SPALTEN = [
-    ["erstteil", "Erstteilprüfung", "Aufträge mit FA Nr. in Rüsten ohne freigegebene Erstteilprüfung"],
-    ["endkontrolle", "Endkontrolle", "Fertige Aufträge (60 Tage) ohne abgeschlossene Endkontrolle, wählbar End- oder Zwischenkontrolle"],
+    ["erstteil", "Erstteilprüfung", "Aufträge auf Rüsten ohne freigegebene Erstteilprüfung"],
+    ["endkontrolle", "End- / Zwischenkontrolle", "Laufende Aufträge als Zwischenkontrolle, fertige (60 Tage) als Endkontrolle"],
     ["aql", "AQL", "Laufende Aufträge ohne abgeschlossene AQL-Stichprobe"],
     ["ll", "LL Langläufer", "Laufende Aufträge ohne Stichprobe von heute"],
   ];
@@ -357,24 +437,23 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
       <div className="pb-todo" id="pb-todo">
         {SPALTEN.map(([id, titel, erkl]) => (
           <section key={id} className="pb-todo__spalte" data-pbtodo={id}>
-            <h3>{titel} <span className={"marke" + (todo[id].length ? " pb-todo__zahl" : "")}>{(sp[id] || "").trim() ? gefiltert(id).length + " von " + todo[id].length : todo[id].length}</span></h3>
-            <input type="search" className="pb-suche pb-todo__suche" data-pbtodosuche={id} placeholder="Suchen …"
+            <h3>{titel} <span className={"marke" + (todo[id].length ? " pb-todo__zahl" : "")}>{todo[id].length}</span></h3>
+            <input type="search" className="pb-suche pb-todo__suche" data-pbtodosuche={id} placeholder="HOCO Nr. suchen …"
               value={sp[id] || ""} onChange={(x) => spSetzen(id, x.target.value)}
               onKeyDown={(x) => { if (x.key === "Escape" && sp[id]) { x.preventDefault(); x.stopPropagation(); spSetzen(id, ""); } }} />
-            {(sp[id] || "").trim() && gefiltert(id).length < todo[id].length ? (
-              <button type="button" className="knopf klein" data-pbtodoalle={id} onClick={() => spSetzen(id, "")}>✕ Suche löschen, alle {todo[id].length} zeigen</button>
-            ) : null}
+            {/* Seit 1.871.0 wieder alle offenen gleich sichtbar, kompakt je eine Zeile
+                (Wunsch Patrick 26. November 2026: „soll wieder Einträge anzeigen, sieht so leer aus,
+                aber so, dass viele angezeigt werden können“); 1.869.0 bis 1.870.x erst mit Suche */}
             {!todo[id].length ? <p className="klein">Nichts offen.</p> : !gefiltert(id).length ? <p className="klein">Nichts gefunden.</p> : (
-              <ul>
-                {gefiltert(id).map((t) => (
+              <ul className="pb-todo__kompakt">
+                {gefiltert(id).slice(0, 300).map((t) => (
                   <li key={t.j.id}>
                     <button type="button" className="pb-todo__eintrag" data-pbtodoauftrag={t.j.id} disabled={!darf() && !t.p} onClick={() => todoTippen(t)}>
                       <b>{t.j.job_number}</b>
-                      <span>{t.j.fa_nr ? "FA " + t.j.fa_nr : "ohne FA"} · {t.j.maschine || "?"} · {STAND[t.j.plan_status] || ""}</span>
-                      <small>{t.p ? (t.art === "ll" ? "heute noch keine Stichprobe" : "in Arbeit, weiterführen") : "noch nicht angefangen"}</small>
+                      <small>{t.j.maschine || "?"} · {t.zwischen ? "Zwischenkontrolle" : (STAND[t.j.plan_status] || "")}{t.p ? " · in Arbeit" : ""}</small>
                     </button>
-                    {darf() ? <button type="button" className="pb-todo__alt" data-pbalt={t.j.id} title="Wurde mit dem bisherigen System geprüft, nur weitergeben"
-                      onClick={async () => { if (await altGeprueft(t)) neu(); }}>✓ Im alten System geprüft</button> : null}
+                    {darf() ? <button type="button" className="pb-todo__alt" data-pbalt={t.j.id} title="Von Hand ohne System geprüft: überspringen, der Ablauf geht weiter"
+                      onClick={async () => { if (await altGeprueft(t)) neu(); }}>Skip</button> : null}
                   </li>
                 ))}
               </ul>
@@ -406,7 +485,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                     <td data-pbmaschine>{(p.kopf || {}).maschine || (jobMaschine.get(p.job_id) || "") || <span className="klein">–</span>}</td>
                     <td>{datumText(p.datum || p.erstellt_am)}</td>
                     <td className="nowrap">{e.schlecht ? <b className="pb-rot">{e.schlecht} n.i.O. </b> : null}<span className="klein">{e.gut} i.O.</span></td>
-                    <td>{p.abgeschlossen_am ? ((p.kopf || {}).alt ? "✓ im alten System" : "✓ " + (entscheidText(p.entscheid) || "abgeschlossen")) : "in Arbeit"}</td>
+                    <td>{p.abgeschlossen_am ? ((p.kopf || {}).alt ? "⏭ übersprungen (Skip)" : "✓ " + (entscheidText(p.entscheid) || "abgeschlossen")) : "in Arbeit"}</td>
                     <td className="klein nowrap">{zeitText(p.geaendert_am || p.erstellt_am)}</td>
                     <td className="nowrap">{darf() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" title="Protokoll löschen" data-pbweg={p.id}
                       onClick={(x) => { x.stopPropagation(); loeschen(p); }}>✕</button> : null}</td>
@@ -416,7 +495,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
             </tbody>
           </table>
         )}
-        {!suche && liste.length > zeigen.length ? <p className="klein">Die letzten {zeigen.length} von {liste.length}. Ältere findest du mit der Suche.</p> : null}
+        {!suche && liste.length > zeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">Die letzten {zeigen.length} von {alt.zahlText(liste.length)}.</span>
+          <button type="button" className="knopf" id="pb-mehr" onClick={() => setAnzahl((n) => n + 30)}>Weitere anzeigen ({Math.min(30, liste.length - zeigen.length)} weitere)</button></div> : null}
       </section>
 
       {(daten.dateien || []).length ? (
@@ -442,7 +522,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
               </tbody>
             </table>
           )}
-          {!suche && letzte.length > letzteZeigen.length ? <p className="klein">Die neusten {letzteZeigen.length} von {letzte.length}. Ältere findest du mit der Suche.</p> : null}
+          {!suche && letzte.length > letzteZeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">Die neusten {letzteZeigen.length} von {alt.zahlText(letzte.length)}.</span>
+            <button type="button" className="knopf" id="pb-letzte-mehr" onClick={() => setLetzteAnzahl((n) => n + 30)}>Weitere anzeigen ({Math.min(30, letzte.length - letzteZeigen.length)} weitere)</button></div> : null}
         </section>
       ) : null}
     </div>
@@ -459,69 +540,115 @@ function KopfRaster({ kopf, w, hoco }) {
   );
 }
 
-// ---------- Leere Vorlage aus dem Excel der letzten Produktion (seit 1.823.0,
-// Wunsch Patrick 25. November 2026: „das efektive excel braucht man nicht zu
-// sehen, und die vorlage soll dan leer sein“). Alle Seiten eines Index sind ein
-// Bericht; was sich nicht lesen liess, steht mit ⚠ darüber. ----------
+// ---------- Vorlage aus dem Excel der letzten Produktion (seit 1.823.0, seit
+// 1.872.0 gleich bearbeitbar, Wunsch Patrick 26. November 2026: „will nicht auf
+// prüfmasse drücken müssen, soll alles gleich bearbeitbar sein … soll einfach
+// gespeichert werden können … drucken … soll wie beim Excel Prüfbericht heissen“).
+// Das Masse-Blatt geht gleich auf, Speichern legt die Masse in die Stammdaten. ----------
 function VorlageLeer({ v, zurueck }) {
   const [st, setSt] = useState({ laedt: true });
   const [stamm, setStamm] = useState(undefined);
-  const [speichert, setSpeichert] = useState(false);
+  const [w, setW0] = useState(null);
+  const [geaendert, setGeaendert] = useState(true);
+  const [laeuft, setLaeuft] = useState(false);
+  const neuFokus = useRef(null);
+  const setW = (f) => { setW0(f); setGeaendert(true); };
   useEffect(() => {
     let weg = false;
-    vorlageLaden(v.dateien).then((x) => { if (!weg) setSt({ v: x }); }, (f) => { if (!weg) setSt({ fehler: fehlerText(f) }); });
-    stammLaden(v.hoco).then((x) => { if (!weg) setStamm(x); }, () => { if (!weg) setStamm(null); });
+    Promise.all([vorlageLaden(v.dateien), stammLaden(v.hoco).catch(() => null)]).then(([x, s]) => {
+      if (weg) return;
+      const zeilen = [];
+      for (const z of (x.zeilen || [])) zeilen.push({ ...z, id: z.id || zeilenId(zeilen, z) });
+      const kopf = { ...((s && s.kopf) || {}), ...(x.kopf || {}) };
+      kopf.index = (x.kopf || {}).index || v.idx || kopf.index || "";
+      setStamm(s); setSt({ v: x }); setW0({ zeilen, kopf }); setGeaendert(true);
+    }, (f) => { if (!weg) setSt({ fehler: fehlerText(f) }); });
     return () => { weg = true; };
   }, [v]);
   const vor = st.v;
   const teilweise = (vor && vor.teilweise) || [];
   const hatMasse = !!(stamm && (stamm.zeilen || []).length);
-  // „Ist okay so“: was gelesen wurde, kommt als Masse in die Stammdaten der HOCO Nr.
-  // Danach gilt nur noch der Stamm (Protokolle, Endkontrolle), das Excel nicht mehr.
-  const okay = async () => {
-    if (!vor || speichert) return;
-    if (hatMasse) {
-      const ok = await alt.nachfragen({ titel: "Masse ersetzen?", text: "Für " + v.hoco + " stehen schon " + stamm.zeilen.length + " Masse in den Stammdaten. Mit „Ist okay so“ werden sie durch diese Vorlage ersetzt.", bestaetigen: "Ersetzen" });
+  const idx = (w && w.kopf && w.kopf.index) || v.idx || "";
+  const titel = "Prüfbericht" + (idx ? " · Index " + idx : "");
+
+  const zeileSetzen = (id, n, val) => setW((x) => ({ ...x, zeilen: x.zeilen.map((z) => (z.id === id ? { ...z, [n]: val } : z)) }));
+  const zeileWeg = (id) => setW((x) => ({ ...x, zeilen: x.zeilen.filter((z) => z.id !== id) }));
+  const zeilenLeeren = (ids) => setW((x) => ({ ...x, zeilen: x.zeilen.map((z) => (!ids.has(z.id) ? z : "abschnitt" in z ? { ...z, abschnitt: "" } : { ...z, nr: "", soll: "", pm: "", ll: false, aql: false, pm_nr: null, pm_id: null, pm_ids: null, pm_art: null, tol_min: undefined, tol_max: undefined })) }));
+  const zeilenWeg = (ids) => setW((x) => ({ ...x, zeilen: x.zeilen.filter((z) => !ids.has(z.id)) }));
+  const zeileDazu = (abschnitt, bei) => setW((x) => {
+    const nrn = x.zeilen.map((z) => parseInt(z.nr, 10)).filter((n) => !isNaN(n));
+    const z = abschnitt ? { abschnitt: "Neuer Abschnitt" } : { nr: String((nrn.length ? Math.max(...nrn) : 0) + 1), soll: "", pm: "" };
+    const neu = { ...z, id: zeilenId(x.zeilen, z) };
+    const l = [...x.zeilen]; l.splice(bei == null ? l.length : bei, 0, neu);
+    neuFokus.current = neu.id;
+    return { ...x, zeilen: l };
+  });
+  const schieben = (i, d) => setW((x) => { const z = [...x.zeilen]; const j = i + d; if (j < 0 || j >= z.length) return x; [z[i], z[j]] = [z[j], z[i]]; return { ...x, zeilen: z }; });
+
+  // Speichern: die Masse kommen in die Stammdaten der HOCO Nr.; danach nehmen
+  // Erstteilprüfung und Endkontrolle sie von dort.
+  const speichern = async () => {
+    if (!w || laeuft) return;
+    if (hatMasse && !stamm.__bestaetigt) {
+      const ok = await alt.nachfragen({ titel: "Masse ersetzen?", text: "Für " + v.hoco + " stehen schon " + stamm.zeilen.length + " Masse in den Stammdaten. Speichern ersetzt sie durch dieses Blatt.", bestaetigen: "Ersetzen" });
       if (!ok) return;
     }
-    setSpeichert(true);
+    setLaeuft(true);
     try {
-      const kopf = { ...((stamm && stamm.kopf) || {}), ...(vor.kopf || {}) };
-      if (!kopf.index && v.idx) kopf.index = v.idx;
       const arten = stamm && (stamm.arten || []).length ? stamm.arten : ["erstteil", "endkontrolle"];
+      const kopf = await kopfInStammdaten(v.hoco, w.kopf);
       await stammSpeichern(v.hoco, { arten, aql: stamm ? stamm.aql ?? null : null, niveau: stamm ? stamm.niveau || null : null,
-        zeilen: (vor.zeilen || []).map((z) => ({ ...z })), kopf });
-      setStamm(await stammLaden(v.hoco).catch(() => null));
-      alt.meldung("Vorlage übernommen: " + (vor.zeilen || []).filter((z) => z.soll).length + " Masse in den Stammdaten von " + v.hoco + ".", "gut");
+        zeilen: w.zeilen.map((z) => ({ ...z })), kopf });
+      const s = await stammLaden(v.hoco).catch(() => null);
+      if (s) s.__bestaetigt = true;
+      setStamm(s); setGeaendert(false);
+      alt.meldung("Gespeichert: " + w.zeilen.filter((z) => z.soll).length + " Masse in den Stammdaten von " + v.hoco + ".", "gut");
     } catch (f) { alt.meldung(fehlerText(f), "fehler"); }
-    setSpeichert(false);
+    setLaeuft(false);
   };
-  return (
+
+  const drucken = async () => {
+    if (!w) return;
+    const k = w.kopf || {};
+    const kf = [["HOCO Nr.", v.hoco], ["Artikel", k.bezeichnung], ["Zeichnung", k.zeichnung], ["Index", k.index], ["Allg. Toleranz", k.alltol]]
+      .filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small><b>" + h(x) + "</b></div>").join("");
+    const sp = TEILE + 4;
+    const reihen = w.zeilen.map((z) => ("abschnitt" in z)
+      ? "<tr class='ab'><td colspan='" + sp + "'>" + h(z.abschnitt) + "</td></tr>"
+      : "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(toleranzText(tolVon(z))) + "</td>" + "<td></td>".repeat(TEILE) + "<td>" + h(pmAnzeige(z)) + "</td></tr>").join("");
+    const html = "<style>" + STIL + "</style><style>.pbp{font-family:Arial,sans-serif;color:#111;font-size:10pt}.pbp h1{font-size:15pt;margin:0 0 6px;color:#003884}.pbp .pbp-kf{display:grid;grid-template-columns:repeat(4,1fr);gap:3px 12px;margin-bottom:8px}.pbp .pbp-kf small{color:#666;display:block;font-size:8pt}.pbp table{width:100%;border-collapse:collapse}.pbp th,.pbp td{border:1px solid #999;padding:2px 4px;text-align:left;font-size:9pt;height:7mm}.pbp th{background:#e8eef6}.pbp tr.ab td{background:#f3f3f3;font-weight:700}</style>"
+      + briefkopf() + "<div class='inhalt pbp'><h1>" + h(titel) + "</h1><div class='pbp-kf'>" + kf + "</div><table><thead><tr><th>Nr.</th><th>Soll</th><th>Toleranz</th>"
+      + [...Array(TEILE)].map((_, i) => "<th>Teil " + (i + 1) + "</th>").join("") + "<th>Prüfmittel/Hinweis</th></tr></thead><tbody>" + reihen + "</tbody></table></div>";
+    try {
+      const { blattPdf } = await import("./achtdPdf.js");
+      const blob = await blattPdf(html, titel);
+      alt.betrachter(URL.createObjectURL(blob), "Prüfbericht " + v.hoco + (idx ? " Index " + idx : "") + ".pdf", true);
+    } catch (f) { alt.meldung("Drucken ging nicht: " + fehlerText(f), "fehler"); }
+  };
+
+  if (!w) return (
     <div className="pb pb-blattseite" data-pbvorlage={v.hoco}>
       <div className="pb-kopfzeile pb-werkzeug">
         <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zurueck}>← Prüfberichte</button>
-        <span className="pst-platz" />
-        {vor && darf() ? (
-          <button type="button" className="knopf knopf--klein knopf--haupt" id="pb-vorlage-okay" disabled={speichert} onClick={okay}>
-            {speichert ? "Wird gespeichert …" : "✓ Ist okay so"}</button>
-        ) : null}
-        <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(v.hoco)}>{hatMasse ? "Prüfmasse ändern" : "Prüfmasse " + v.hoco}</button>
       </div>
       {st.laedt ? <p className="klein">Vorlage wird gelesen …</p> : null}
       {st.fehler ? <p className="pb-rot" id="pb-vorlage-fehler">⚠ Datei konnte nicht gelesen werden: {st.fehler}</p> : null}
-      {teilweise.length ? <p className="pb-rot" id="pb-vorlage-teilweise">⚠ Datei konnte zum Teil nicht gelesen werden: {teilweise.join("; ")}. Bitte durchschauen und fehlende Masse unter „Prüfmasse“ ergänzen.</p> : null}
-      {vor ? (hatMasse
-        ? <p className="klein" id="pb-vorlage-stand">✓ In den Stammdaten stehen {stamm.zeilen.length} Zeilen{stamm.geaendert_am ? " (Stand " + zeitText(stamm.geaendert_am) + ")" : ""}. Protokolle nehmen die Masse von dort.</p>
-        : <p className="klein" id="pb-vorlage-stand">Durchschauen, ob alles stimmt, dann „✓ Ist okay so“. Danach kommen die Masse in die Stammdaten, und Erstteilprüfung und Endkontrolle nehmen sie von dort.</p>) : null}
-      {vor ? (
-        <div className="pb-blatt hell-bleibt" id="pb-blatt">
-          <div className="rkpdf pb-briefkopf" dangerouslySetInnerHTML={{ __html: "<style>" + STIL + "</style>" + briefkopf() }} />
-          <h2 className="pb-blatt__titel">Vorlage aus letzter Produktion{v.idx ? " · Index " + v.idx : ""}</h2>
-          <KopfRaster kopf={{ ...(vor.kopf || {}), index: (vor.kopf || {}).index || v.idx }} w={{ kopf: {}, werte: {} }} hoco={v.hoco} />
-          {(vor.zeilen || []).length ? <TeileTabelle zeilen={vor.zeilen} w={{ kopf: {}, werte: {} }} schreibt={false} aendern={() => {}} />
-            : <p className="klein">Keine Masse gefunden.</p>}
-        </div>
-      ) : null}
+    </div>
+  );
+  const extra = (
+    <>
+      <ZeichnungKnopf hoco={v.hoco} />
+      <button type="button" className="knopf knopf--klein" id="pb-vorlage-drucken" onClick={drucken}>Drucken</button>
+      {teilweise.length ? <span className="pb-rot klein" id="pb-vorlage-teilweise">⚠ Zum Teil nicht lesbar: {teilweise.join("; ")}. Fehlende Masse direkt im Blatt ergänzen.</span> : null}
+      <span className="klein" id="pb-vorlage-stand">{hatMasse && !geaendert ? "✓ In den Stammdaten gespeichert" : hatMasse ? "In den Stammdaten stehen " + stamm.zeilen.length + " Zeilen" : "Noch nicht in den Stammdaten"}</span>
+    </>
+  );
+  return (
+    <div className="pb" data-pbvorlage={v.hoco}>
+      {createPortal(<MasseBlatt w={w} hoco={v.hoco} schreibt={darf()} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren}
+        zeilenWeg={zeilenWeg} zeileDazu={zeileDazu} schieben={schieben} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft}
+        speichern={speichern} zu={zurueck} titel={titel} label={"Prüfbericht " + v.hoco} weiterText={"Prüfbericht " + v.hoco + " · Fortsetzung"}
+        extra={extra} zuText="Die Änderungen an der Vorlage sind noch nicht in den Stammdaten gespeichert." />, document.body)}
     </div>
   );
 }
@@ -572,8 +699,9 @@ function Protokoll({ p, zurueck }) {
     if (!w.visum) { alt.meldung("Bitte das Visum eintragen.", "warn"); return; }
     // Nicht jedes Mass ist bei jeder Prüfung dran (z. B. nach Eloxieren oder
     // Schleifen erst bei Zwischen- oder Endkontrolle): leere Felder sind
-    // nur bei AQL eine Frage wert (seit 1.826.0, Wunsch Patrick)
-    if (e.offen && art === "aql") {
+    // nur bei AQL und der echten Endkontrolle eine Frage wert, nie bei der
+    // Zwischenkontrolle (seit 1.887.2, Wunsch Patrick: „erst bei end“)
+    if (e.offen && (art === "aql" || (art === "endkontrolle" && !istZwischen(w.kopf)))) {
       const ok = await alt.nachfragen({ titel: "Noch leere Felder", text: e.offen + " Felder sind noch leer. Trotzdem abschliessen?", bestaetigen: "Abschliessen" });
       if (!ok) return;
     }
@@ -627,21 +755,23 @@ function Protokoll({ p, zurueck }) {
   // Ältere Protokolle mit schon eingetragenen Werten brauchen sie nicht.
   const braucheCheck = art === "erstteil" && !zu && !(w.kopf.checkliste || {}).am && !(e.gut + e.schlecht);
   if (braucheCheck) return <Checkliste w={w} hoco={hoco} schreibt={schreibt} zurueck={zurueck}
-    quittieren={(c) => { const n = { ...w, kopf: { ...w.kopf, checkliste: c } }; setW(n); speichern(n); }} />;
+    quittieren={(c) => { const n = { ...w, kopf: { ...w.kopf, checkliste: c } }; setW(n); speichern(n); }}
+    kopfNeu={(k) => { const n = { ...w, kopf: { ...w.kopf, ...k } }; setW(n); speichern(n); }} />;
   return (
     <div className="pb pb-blattseite" data-pbprotokolloffen={w.id}>
       <div className="pb-kopfzeile pb-werkzeug">
         <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zurueck}>← Prüfberichte</button>
         <span className="klein" id="pb-stand">{stand}</span>
         <span className="pst-platz" />
-        <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Prüfmasse {hoco}</button>
+        <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Stammdaten</button>
+        <ZeichnungKnopf hoco={hoco} />
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={drucken}>🖨 Drucken</button>
         {darf() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
       </div>
 
       <div className="pb-blatt hell-bleibt" id="pb-blatt">
         <div className="rkpdf pb-briefkopf" dangerouslySetInnerHTML={{ __html: "<style>" + STIL + "</style>" + briefkopf() }} />
-        <h2 className="pb-blatt__titel">Prüfprotokoll · {artName(w.kopf).name}</h2>
+        <h2 className="pb-blatt__titel">Prüfprotokoll</h2>
         {art === "endkontrolle" ? (
           <div className="pb-kontrolle" id="pb-kontrolle">
             <b>Art der Kontrolle</b>
@@ -656,7 +786,7 @@ function Protokoll({ p, zurueck }) {
         <div className="pb-felder">
           <label className={!String(w.fa_nr || "").trim() ? "pb-pflicht" : ""}>FA Nr.<input value={w.fa_nr || ""} disabled={!schreibt} onChange={(x) => setzen("fa_nr", x.target.value)} /></label>
           {art === "aql" ? <AqlKopf k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} werte={w.werte} /> : null}
-          <label className="pb-felder__rechts">Maschine<input value={w.kopf.maschine || ""} disabled={!schreibt} onChange={(x) => kopfSetzen("maschine", x.target.value)} /></label>
+          <label className="pb-felder__rechts">Maschine<MaschineWahl wert={w.kopf.maschine || ""} schreibt={schreibt} setzen={(v) => kopfSetzen("maschine", v)} /></label>
         </div>
 
         {art === "aql" ? <AqlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
@@ -731,11 +861,27 @@ async function ausbuchen(w, hoco) {
     const { error: fs } = await alt.db.rpc("pruefmittel_schrank_lesen");
     const ohneRpc = !!fs;
     if (ohneRpc && !alt.istAdmin()) return;
-    let pm = (await pruefmittelAlleLaden()).filter((p) => (!p.ort_art || p.ort_art === "schrank") && (p.status || "aktiv") === "aktiv");
-    if (!pm.length && ohneRpc) pm = (await schrankLaden()).data;
+    // Seit 1.891.0 auch gesperrte (Wunsch Patrick 27. November 2026: „wird jetzt ausgebucht,
+    // muss aber bald zur Kontrolle“). Zuerst wird ein gutes Mittel gesucht; nur wenn keines
+    // passt, ein gesperrtes oder fälliges, und dann kommt die Meldung.
+    let pm = (await pruefmittelAlleLaden()).filter((p) => (!p.ort_art || p.ort_art === "schrank") && ["aktiv", "gesperrt"].includes(p.status || "aktiv"));
+    if (!pm.length && ohneRpc) pm = (await schrankLaden()).data.filter((p) => (p.status || "aktiv") !== "weg");
     if (!pm || !pm.length) return;
+    // Prüfdaten (Intervall, letzte Prüfung) für alle lesbar über sql/pruefmittel-ausbuchen-gesperrt.sql
+    const { data: stand } = await alt.db.rpc("pruefmittel_pruefstand_lesen");
+    const standVon = new Map((stand || []).map((x) => [x.id, x]));
+    pm = pm.map((p) => ({ ...p, ...(standVon.get(p.id) || {}), id: p.id }));
+    const schlecht = (p) => (p.status || "aktiv") === "gesperrt" || istFaellig({ ...p, status: "aktiv" });
+    const gut = pm.filter((p) => !schlecht(p));
+    // für die Suche gelten gesperrte als aktiv, sonst übergeht pruefmittelFuer sie
+    const rest = pm.filter(schlecht).map((p) => ({ ...p, status: "aktiv", _vorher: p.status || "aktiv" }));
     const ids = new Set();
-    lehren.forEach((l) => { const x = pruefmittelFuer(l, pm.filter((p) => !ids.has(p.id)), hoco)[0]; if (x) ids.add(x.id); });
+    const kritisch = [];
+    lehren.forEach((l) => {
+      let x = pruefmittelFuer(l, gut.filter((p) => !ids.has(p.id)), hoco)[0];
+      if (!x) { x = pruefmittelFuer(l, rest.filter((p) => !ids.has(p.id)), hoco)[0]; if (x) kritisch.push(x); }
+      if (x) ids.add(x.id);
+    });
     if (!ids.size) return;
     const liste = [...ids];
     const vorher = [];
@@ -757,12 +903,29 @@ async function ausbuchen(w, hoco) {
     if (!n) return;
     if (vorher.length) alt.merkeSchritt(n + " Prüfmittel ausgebucht", alt.rueckRein("pruefmittel", vorher));
     alt.meldung(n + " Prüfmittel auf den Auftrag ausgebucht.", "gut");
+    if (kritisch.length) {
+      const namen = kritisch.map((p) => (p.nr ? p.nr + " " : "") + (p.bezeichnung || "") + (p._vorher === "gesperrt" ? " (gesperrt)" : " (fällig)")).join(", ");
+      alt.meldung("Wird jetzt ausgebucht, muss aber bald zur Kontrolle: " + namen, "warn");
+    }
   } catch (e) { /* still: ohne Prüfmittel geht es weiter */ }
 }
 
-function Checkliste({ w, hoco, schreibt, zurueck, quittieren }) {
+function Checkliste({ w, hoco, schreibt, zurueck, quittieren, kopfNeu }) {
   const punkte = useMemo(() => checkPunkte(w.kopf), [w.kopf]);
   const [haken, setHaken] = useState({});
+  // Anpassen (Wunsch Patrick 27. November 2026: „wenn die Liste mit Prüfmittel nicht stimmt,
+  // soll Anpassen kommen, dann der Bericht, man fügt was hinzu und checkt nochmals die Liste“):
+  // öffnet die Masse der Stammdaten; beim Zurückkommen werden Masse und Kopf neu übernommen
+  // und alle Haken zurückgesetzt, damit die Liste nochmals geprüft wird.
+  const [anpassen, setAnpassen] = useState(false);
+  const fertigAngepasst = async () => {
+    setAnpassen(false);
+    try {
+      const st = await stammMitMassen(hoco);
+      if (st && (st.zeilen || []).length) kopfNeu({ zeilen: st.zeilen, vorlage: st.kopf || {} });
+    } catch (f) { alt.meldung("Masse konnten nicht neu gelesen werden: " + fehlerText(f), "warn"); }
+    setHaken({});
+  };
   const alle = punkte.every(([id]) => haken[id]);
   // Welches Prüfmittel der Verwaltung passt zu jeder Lehre? (seit 1.838.0, Wunsch Patrick:
   // „das nr vom prüfmittel dort auch steht … es soll das mittel selber suchen“)
@@ -777,12 +940,14 @@ function Checkliste({ w, hoco, schreibt, zurueck, quittieren }) {
       {t.slice(0, 3).map((p) => "Prüfmittel " + (p.nr || p.bezeichnung) + " · " + pmOrtText(p)).join(" / ")}
       {t.length > 3 ? " … (" + t.length + ")" : ""}</small>;
   };
+  if (anpassen) return <Pruefung hoco={hoco} modus="qs" darf={schreibt} zurueck={fertigAngepasst} zurueckText="← Zurück zur Checkliste" />;
   return (
     <div className="pb pb-blattseite" data-pbcheckliste={w.id}>
       <div className="pb-kopfzeile pb-werkzeug">
         <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zurueck}>← Prüfberichte</button>
         <span className="pst-platz" />
-        <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Prüfmasse {hoco}</button>
+        <ZeichnungKnopf hoco={hoco} />
+        <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Stammdaten</button>
       </div>
       <div className="pb-check karte">
         <h2>Erstteilprüfung {hoco}{w.fa_nr ? " · FA " + w.fa_nr : ""}</h2>
@@ -800,6 +965,7 @@ function Checkliste({ w, hoco, schreibt, zurueck, quittieren }) {
         </ul>
         {schreibt ? (
           <div className="pb-check__fuss">
+            <button type="button" className="knopf" id="pb-check-anpassen" title="Masse und Prüfmittel in den Stammdaten ergänzen, danach die Liste nochmals prüfen" onClick={() => setAnpassen(true)}>Anpassen</button>
             <button type="button" className="knopf" onClick={() => setHaken(Object.fromEntries(punkte.map(([id]) => [id, true])))}>Alle abhaken</button>
             <button type="button" className="knopf knopf--haupt" id="pb-check-quittieren" disabled={!alle}
               onClick={() => quittieren({ am: new Date().toISOString(), punkte: punkte.map(([id, t]) => t) })}>✓ Quittieren, weiter zum Protokoll</button>
@@ -817,8 +983,14 @@ function IstFeld({ wert, t, an, setzen, name }) {
 }
 
 function SollZelle({ z }) {
-  const t = toleranz(z.soll);
-  return <><td className="pb-nr">{z.nr}</td><td className="pb-soll" title={t ? "Toleranz " + toleranzText(t) : ""}>{z.soll}</td></>;
+  const t = tolVon(z);
+  return <><td className="pb-nr">{z.nr}</td><td className="pb-soll" title={t ? "Toleranz " + toleranzText(t) : ""}>{bildVon(z) ? <img className="pb-massbild" src={bildVon(z)} alt="" data-pbbild /> : null}<Gdt t={z.soll} /></td></>;
+}
+
+// Form- und Lagetoleranzen in eigener Symbolschrift, damit alle gleich gross und lesbar sind
+function Gdt({ t }) {
+  const p = gdtTeile(t);
+  return typeof p === "string" ? p : p.map((x) => (typeof x === "string" ? x : <span className="gdt" key={x.k}>{x.gdt}</span>));
 }
 
 // Erstteilprüfung / Endkontrolle: 5 Teile, alle Masse
@@ -838,8 +1010,8 @@ function TeileTabelle({ zeilen, w, schreibt, aendern }) {
             : (
               <tr key={z.id}>
                 <SollZelle z={z} />
-                {[...Array(TEILE)].map((_, i) => <td key={i}><IstFeld wert={(w.werte[z.id] || [])[i]} t={toleranz(z.soll)} an={schreibt} name={z.id + "-" + i} setzen={(v) => setze(z.id, i, v)} /></td>)}
-                <td className="pb-pm">{z.pm}</td>
+                {[...Array(TEILE)].map((_, i) => <td key={i}><IstFeld wert={(w.werte[z.id] || [])[i]} t={tolVon(z)} an={schreibt} name={z.id + "-" + i} setzen={(v) => setze(z.id, i, v)} /></td>)}
+                <td className="pb-pm">{pmAnzeige(z)}</td>
               </tr>
             ))}
         </tbody>
@@ -880,7 +1052,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
         <tbody>
           {zeilen.map((z) => {
             if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={7}>{z.abschnitt}</td></tr>;
-            const v = w.werte[z.id] || {}, t = toleranz(z.soll);
+            const v = w.werte[z.id] || {}, t = tolVon(z);
             const nio = Number(v.nio) || 0;
             return (
               <tr key={z.id} className={plan && nio > plan.ac ? "pb-zeile--rot" : ""}>
@@ -889,7 +1061,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
                 <td><input className={"pb-ist" + (v.nio === undefined || v.nio === "" ? "" : nio > 0 ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id} inputMode="numeric" disabled={!schreibt} value={v.nio ?? ""} onChange={(x) => setze(z.id, "nio", x.target.value.replace(/\D/g, ""))} /></td>
                 <td><IstFeld wert={v.min} t={t} an={schreibt} name={z.id + "-min"} setzen={(x) => setze(z.id, "min", x)} /></td>
                 <td><IstFeld wert={v.max} t={t} an={schreibt} name={z.id + "-max"} setzen={(x) => setze(z.id, "max", x)} /></td>
-                <td className="pb-pm">{z.pm}</td>
+                <td className="pb-pm">{pmAnzeige(z)}</td>
               </tr>
             );
           })}
@@ -929,7 +1101,7 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
           {masse(zeilen).map((z) => (
             <label key={z.id} className={"pb-wahl" + (auswahl.has(z.id) ? " pb-wahl--an" : "")} data-pbll={z.id}>
               <input type="checkbox" checked={auswahl.has(z.id)} disabled={!schreibt} onChange={() => umschalten(z.id)} />
-              <b>{z.nr}</b> {z.soll} <small>{z.pm}</small>
+              <b>{z.nr}</b> <Gdt t={z.soll} /> <small>{pmAnzeige(z)}</small>
             </label>
           ))}
         </div>
@@ -961,9 +1133,9 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
           {liste.map((z) => (
             <tr key={z.id}>
               <SollZelle z={z} />
-              {proben.map((pr) => <td key={pr.id}><IstFeld wert={(pr.w || {})[z.id]} t={toleranz(z.soll)} an={schreibt} name={z.id + "-" + pr.id}
+              {proben.map((pr) => <td key={pr.id}><IstFeld wert={(pr.w || {})[z.id]} t={tolVon(z)} an={schreibt} name={z.id + "-" + pr.id}
                 setzen={(v) => probeSetzen(pr.id, (p) => ({ ...p, w: { ...(p.w || {}), [z.id]: v } }))} /></td>)}
-              <td className="pb-pm">{z.pm}</td>
+              <td className="pb-pm">{pmAnzeige(z)}</td>
             </tr>
           ))}
           <tr className="pb-visum"><td colSpan={2}>Visum</td>
@@ -976,6 +1148,8 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
 }
 
 // ---------- PDF mit dem Briefkopf ----------
+// Soll im PDF, mit dem Bild des Masses aus dem alten Bericht oder von Hand
+const sollHtml = (z) => (bildVon(z) ? '<img class="pb-massbild" style="max-height:12mm;max-width:45mm;display:block" src="' + h(bildVon(z)) + '" alt="">' : "") + gdtHtml(h(z.soll));
 const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function protokollHtml(w, hoco) {
   const k = w.kopf || {}, art = k.art || "erstteil", v = k.vorlage || {};
@@ -987,25 +1161,25 @@ function protokollHtml(w, hoco) {
     kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th>";
     koerper = zeilen.map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='7'>" + h(z.abschnitt) + "</td></tr>";
-      const x = w.werte[z.id] || {}, t = toleranz(z.soll);
-      return "<tr><td>" + h(z.nr) + "</td><td>" + h(z.soll) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"
-        + (Number(x.nio) > 0 ? " style='color:#c00;font-weight:700'" : "") + ">" + h(x.nio) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(z.pm) + "</td></tr>";
+      const x = w.werte[z.id] || {}, t = tolVon(z);
+      return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"
+        + (Number(x.nio) > 0 ? " style='color:#c00;font-weight:700'" : "") + ">" + h(x.nio) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(pmAnzeige(z)) + "</td></tr>";
     }).join("");
   } else if (art === "ll") {
     const aus = new Set(k.auswahl || []), proben = (w.werte || {}).proben || [];
     kopfZ = proben.map((p) => "<th>" + h(datumText(p.datum)) + "<br>" + h(p.zeit) + "</th>").join("");
     koerper = zeilen.filter((z) => !z.abschnitt && aus.has(z.id)).map((z) => {
-      const t = toleranz(z.soll);
-      return "<tr><td>" + h(z.nr) + "</td><td>" + h(z.soll) + "</td>"
-        + proben.map((p) => "<td" + farbe((p.w || {})[z.id], t) + ">" + h((p.w || {})[z.id]) + "</td>").join("") + "<td>" + h(z.pm) + "</td></tr>";
+      const t = tolVon(z);
+      return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td>"
+        + proben.map((p) => "<td" + farbe((p.w || {})[z.id], t) + ">" + h((p.w || {})[z.id]) + "</td>").join("") + "<td>" + h(pmAnzeige(z)) + "</td></tr>";
     }).join("") + "<tr><td colspan='2'>Visum</td>" + proben.map((p) => "<td>" + h(p.visum) + "</td>").join("") + "<td></td></tr>";
   } else {
     kopfZ = [...Array(TEILE)].map((_, i) => "<th>Teil " + (i + 1) + "</th>").join("");
     koerper = zeilen.map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='" + (TEILE + 3) + "'>" + h(z.abschnitt) + "</td></tr>";
-      const t = toleranz(z.soll), a = w.werte[z.id] || [];
-      return "<tr><td>" + h(z.nr) + "</td><td>" + h(z.soll) + "</td>"
-        + [...Array(TEILE)].map((_, i) => "<td" + farbe(a[i], t) + ">" + h(a[i]) + "</td>").join("") + "<td>" + h(z.pm) + "</td></tr>";
+      const t = tolVon(z), a = w.werte[z.id] || [];
+      return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td>"
+        + [...Array(TEILE)].map((_, i) => "<td" + farbe(a[i], t) + ">" + h(a[i]) + "</td>").join("") + "<td>" + h(pmAnzeige(z)) + "</td></tr>";
     }).join("");
   }
   const plan = art === "aql" ? aqlPlan(k.los, k.aql, k.niveau) : null;
@@ -1018,7 +1192,7 @@ function protokollHtml(w, hoco) {
     + ".pbp table{width:100%;border-collapse:collapse}.pbp th,.pbp td{border:1px solid #999;padding:2px 4px;text-align:left;font-size:9pt}.pbp th{background:#e8eef6}.pbp tr.ab td{background:#f3f3f3;font-weight:700}"
     + ".pbp .pbp-fuss{display:flex;gap:24px;margin-top:10px}.pbp .pbp-fuss div{flex:1}</style>"
     + briefkopf() + "<div class='inhalt pbp'>"
-    + "<h1>Prüfprotokoll · " + h(artName(w.kopf).name) + "</h1>"
+    + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
     + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(w.visum) + "</div></div>"

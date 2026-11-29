@@ -64,7 +64,7 @@ export const lagerFuer = (lager, art) => {
 export const HOFER_NR = /^\d{5}-\d{4}$/;
 export const MWST = 8.1;
 
-const FEHLT = "Das Test ERP ist in der Datenbank noch nicht eingerichtet (sql/erp-test.sql).";
+const FEHLT = "Das HOFER-ERP ist in der Datenbank noch nicht eingerichtet (sql/erp-test.sql).";
 
 function pruefen(r) {
   if (r.error) {
@@ -82,6 +82,20 @@ async function alleZeilen(t) {
   const alle = [];
   for (let ab = 0; ab < 200000; ab += SEITE) {
     const teil = pruefen(await alt.zeitlimit(alt.db.from(t).select("*").order("id").range(ab, ab + SEITE - 1), 15000, t)) || [];
+    alle.push(...teil);
+    if (teil.length < SEITE) break;
+  }
+  return alle;
+}
+
+// Für andere Seiten (Kalkulation): eine Tabelle seitenweise mit eigener
+// Spaltenauswahl, weil der Server nie mehr als 1'000 Zeilen auf einmal gibt
+export async function seitenweise(t, spalten, filter) {
+  const alle = [];
+  for (let ab = 0; ab < 200000; ab += SEITE) {
+    let q = alt.db.from(t).select(spalten || "*");
+    if (filter) q = filter(q);
+    const teil = pruefen(await alt.zeitlimit(q.order("id").range(ab, ab + SEITE - 1), 15000, t)) || [];
     alle.push(...teil);
     if (teil.length < SEITE) break;
   }
@@ -148,7 +162,9 @@ export function naechstePartnerNr(d, art) {
 // nie kleiner als der Startwert und nie kleiner als die höchste + 1.
 export const NUMMERN_KONFIG = "erp_nummern";
 export const NUMMERNKREISE = [
-  ...Object.entries(BELEGTYP).map(([typ, t]) => ({ typ, name: t.mehr, muster: (j) => String(j), stellen: 4 })),
+  // Fertigungsaufträge mit 6 Stellen wie die FA Nr. der WBGs (2026008598): seit 1.907.0
+  // stehen die FAs der Planwand im Test ERP, neue zählen dort weiter (Wunsch Patrick 27. November 2026)
+  ...Object.entries(BELEGTYP).map(([typ, t]) => ({ typ, name: t.mehr, muster: (j) => String(j), stellen: typ === "fertigung" ? 6 : 4 })),
   { typ: "kalkulation", name: "Kalkulationen", muster: (j) => String(j), stellen: 4 },
 ];
 export const nummerText = (kreis, jahr, n) => kreis.muster(jahr) + String(n).padStart(kreis.stellen, "0");
@@ -362,12 +378,35 @@ export function preisFuerMenge(a, menge) {
   return a.preis != null ? { preis: Number(a.preis), pe: 1, ab: 0 } : null;
 }
 
+// Verpackung und Porto der Lieferscheine, aus denen eine Rechnung
+// entstand (seit 1.935.0, wie im Gewatec „Summe Porto u. Verpackung“).
+// Jeder Lieferschein zählt einmal, auch wenn er mehrere Positionen hat.
+export function belegNebenkosten(d, beleg) {
+  if (!beleg || (beleg.typ !== "rechnung" && beleg.typ !== "gutschrift" && beleg.typ !== "proforma")) return 0;
+  const betrag = (v) => { const m = /-?\d[\d']*(?:[.,]\d+)?/.exec(String(v ?? "")); return m ? Number(m[0].replace(/'/g, "").replace(",", ".")) || 0 : 0; };
+  const ls = new Map();
+  (d.posJe.get(beleg.id) || []).forEach((p) => {
+    const lp = p.bezug_id && d.posMap && d.posMap.get(p.bezug_id);
+    const l = lp && d.belegMap.get(lp.beleg_id);
+    if (l && l.typ === "lieferschein") ls.set(l.id, l);
+  });
+  let summe = 0;
+  ls.forEach((l) => { summe += betrag((l.daten || {}).verp_kosten) + betrag((l.daten || {}).porto); });
+  // Aus dem Gewatec übernommene Rechnungen: Porto und Verpackung stehen im Rechnungskopf
+  // (gefunden beim Abgleich der Umsatzentwicklung, 28. November 2026: Januar 1'100 CHF zu wenig)
+  const g = (beleg.daten || {}).gewatec;
+  if (!summe && g) summe = betrag(g.hausporto) + betrag(g.hausverpackung);
+  return Math.round(summe * 100) / 100;
+}
+
 export function belegSumme(d, beleg) {
   const pos = d.posJe.get(beleg.id) || [];
-  const netto = pos.reduce((s, p) => s + posBetrag(p), 0);
+  const waren = pos.reduce((s, p) => s + posBetrag(p), 0);
+  const neben = belegNebenkosten(d, beleg);
+  const netto = waren + neben;
   const satz = beleg.daten && beleg.daten.mwst != null && beleg.daten.mwst !== "" ? zahl(beleg.daten.mwst) : MWST;
   const steuer = Math.round(netto * satz) / 100;
-  return { netto, satz, steuer, brutto: netto + steuer };
+  return { netto, satz, steuer, brutto: netto + steuer, waren, neben };
 }
 
 // ---------- Rückverfolgung ----------

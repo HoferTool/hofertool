@@ -12,10 +12,13 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { STIL, briefkopf } from "../seiten/qs/achtdBlatt.js";
 import { alt } from "../bruecke.jsx";
-import { masseInQsOeffnen } from "../seiten/qs/qsSprung.js";
 import {
   ARTEN, AQL_WERTE, stammMitMassen, stammSpeichern, excelMasse, zeilenId, toleranz, toleranzText, fehltTabelle, lehrenAus,
+  bildVon, massBildHochladen, kopfInStammdaten, pmAnzeige,
 } from "../daten/pruefbericht.js";
+import { FormLage } from "../einrichtblatt/markiert.jsx";
+import { masseInQsOeffnen } from "../seiten/qs/qsSprung.js";
+import { pmWaehlen, pmAutomatisch } from "./PmWahl.jsx";
 
 const KOPF = [["bezeichnung", "Artikel"], ["zeichnung", "Zeichnung"], ["index", "Index"], ["alltol", "Allg. Toleranz"]];
 
@@ -24,7 +27,7 @@ const KOPF = [["bezeichnung", "Artikel"], ["zeichnung", "Zeichnung"], ["index", 
 // Kopf, Blatt und Excel. Seit 1.837.0, Wunsch Patrick 25. November 2026:
 // „prüfbericht soll im qs selber bearbeitet werden nicht stammdaten, dort
 // soll dan nur hacken gestzet werden was notwenig ist“.
-export default function Pruefung({ hoco, darf, modus = "stamm", zurueck }) {
+export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueckText = "← Prüfberichte" }) {
   const qs = modus === "qs";
   const [st, setSt] = useState(null);      // gespeicherter bzw. geladener Stand
   const [w, setW] = useState(null);        // Arbeitsstand
@@ -53,7 +56,7 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck }) {
   const zeileWeg = (id) => setW((x) => ({ ...x, zeilen: x.zeilen.filter((z) => z.id !== id) }));
   // Markierte Zeilen im Masse-Blatt leeren oder löschen (seit 1.786.0)
   const zeilenLeeren = (ids) => setW((x) => ({ ...x, zeilen: x.zeilen.map((z) => (!ids.has(z.id) ? z
-    : "abschnitt" in z ? { ...z, abschnitt: "" } : { ...z, nr: "", soll: "", pm: "", ll: false })) }));
+    : "abschnitt" in z ? { ...z, abschnitt: "" } : { ...z, nr: "", soll: "", pm: "", ll: false, aql: false, pm_nr: null, pm_id: null, pm_ids: null, pm_art: null, tol_min: undefined, tol_max: undefined })) }));
   const zeilenWeg = (ids) => setW((x) => ({ ...x, zeilen: x.zeilen.filter((z) => !ids.has(z.id)) }));
   // bei = Index, vor dem eingefügt wird (leer = ans Ende)
   const zeileDazu = (abschnitt, bei) => setW((x) => {
@@ -91,12 +94,15 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck }) {
     setLaeuft(true);
     try {
       // jede Ansicht schreibt nur ihren Teil, damit sie sich nicht überschreiben
-      const felder = qs ? { zeilen: w.zeilen, kopf: w.kopf }
+      // Artikel, Zeichnung, Index mit den Stammdaten abgleichen (Index nur nach Rückfrage)
+      const kopf = qs ? await kopfInStammdaten(hoco, w.kopf) : w.kopf;
+      const felder = qs ? { zeilen: w.zeilen, kopf }
         : { arten: w.arten, aql: w.aql === "" ? null : Number(w.aql), niveau: w.niveau || null };
       await stammSpeichern(hoco, felder);
       alt.meldung("Prüfung gespeichert", "gut");
       setSt({ ...st, ...felder, aus: "stamm" });
       if (!qs) setW({ ...w, aql: felder.aql ?? "", niveau: felder.niveau || "" });
+      else setW({ ...w, kopf });
     } catch (f) { alt.meldung(fehltTabelle(f) ? "sql/pruef-stamm.sql fehlt noch." : alt.fehlertext(f), "fehler"); }
     finally { setLaeuft(false); }
   };
@@ -122,7 +128,13 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck }) {
   if (!qs) return (
     <section className="karte hocoteil__karte pst" id="pst">
       <div className="karte__kopf"><h2>Prüfung</h2>
-        <span className="klein">was bei jedem Auftrag geprüft werden muss</span></div>
+        <span className="klein">was bei jedem Auftrag geprüft werden muss</span>
+        {/* Knopf Prüfbericht (seit 1.908.0, Wunsch Patrick 27. November 2026: „einfach im Feld
+            Prüfung noch einen Button Prüfbericht, und dann springt es zu QS und macht den Bericht
+            auf als Vorlage zum Bearbeiten“) */}
+        <button type="button" className="knopf knopf--klein" id="pst-zu-qs" style={{ marginLeft: "auto" }}
+          title="In QS → Prüfberichte die Masse dieser HOCO Nr. bearbeiten" onClick={() => masseInQsOeffnen(hoco)}>
+          📄 Prüfbericht{anzahl ? " (" + anzahl + " Masse)" : ""}</button></div>
       <div className="pst-arten">
         <b>Nötig bei jedem Auftrag:</b>
         {ARTEN.map((a) => (
@@ -139,10 +151,6 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck }) {
             <option value="">II (Vorgabe)</option><option>I</option><option>II</option><option>III</option></select></label>
         </div>
       ) : null}
-      <div className="pst-blattknopf">
-        <span className="klein">{anzahl ? anzahl + " Prüfmasse hinterlegt." : "Noch keine Prüfmasse."} Bearbeitet werden sie unter Qualitätssicherung → Prüfberichte.</span>
-        <button type="button" className="knopf knopf--klein" id="pst-zu-qs" onClick={() => masseInQsOeffnen(hoco)}>Prüfmasse in der QS öffnen</button>
-      </div>
       {knoepfeUnten(false)}
     </section>
   );
@@ -150,7 +158,7 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck }) {
   return (
     <section className="karte pst" id="pst">
       <div className="karte__kopf">
-        {zurueck ? <button type="button" className="knopf knopf--klein" id="pst-zurueck" onClick={zurueck}>← Prüfberichte</button> : null}
+        {zurueck ? <button type="button" className="knopf knopf--klein" id="pst-zurueck" onClick={zurueck}>{zurueckText}</button> : null}
         <h2>Prüfmasse {hoco}</h2>
         <span className="klein">{anzahl} Masse · gilt für alle Prüfprotokolle dieser HOCO Nr.</span></div>
 
@@ -165,12 +173,14 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck }) {
         <button type="button" className="knopf knopf--haupt" id="pst-blatt-auf" onClick={() => setBlatt(true)}>📄 Masse-Blatt öffnen</button>
         <span className="klein">{anzahl
           ? anzahl + " Masse" + (w.zeilen.some((z) => z.abschnitt) ? " in " + w.zeilen.filter((z) => z.abschnitt).length + " Abschnitten" : "")
-          : "Noch keine Masse. Öffne das Blatt oder lies einen Excel-Prüfbericht ein."}</span>
+          : "Noch keine Masse. Öffne das Blatt und trage sie ein."}</span>
       </div>
-      {blatt ? createPortal(<MasseBlatt w={w} hoco={hoco} schreibt={schreibt} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren} zeilenWeg={zeilenWeg} zeileDazu={zeileDazu}
+      {blatt ? createPortal(<MasseBlatt w={w} hoco={hoco} schreibt={schreibt} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren} zeilenWeg={zeilenWeg} zeileDazu={zeileDazu}
         schieben={schieben} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft} speichern={speichern} zu={() => setBlatt(false)} />, document.body) : null}
       {lehren.lehren.length ? <p className="klein">Benötigte Lehren: {lehren.lehren.map((l) => l.name + " " + l.mass).join(" · ")}</p> : null}
-      {knoepfeUnten(true)}
+      {/* Kein Knopf „Excel einlesen“ mehr (Patrick 27. November 2026: „reicht per Ordner,
+          eines Tages braucht es ihn gar nicht mehr“); Excel kommt über den Ordner-Abgleich. */}
+      {knoepfeUnten(false)}
     </section>
   );
 }
@@ -200,8 +210,14 @@ function seitenTeilen(zeilen) {
   return s;
 }
 
-function MasseBlatt({ w, hoco, schreibt, zeileSetzen, zeileWeg, zeilenLeeren, zeilenWeg, zeileDazu, schieben, neuFokus, geaendert, laeuft, speichern, zu }) {
+// Auch für die Vorlage in QS → Prüfberichte gebraucht (seit 1.872.0), dort
+// mit eigenem Titel und Knopf Drucken (titel, weiterText, label, extra, zuText).
+export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, zeileWeg, zeilenLeeren, zeilenWeg, zeileDazu, schieben, neuFokus, geaendert, laeuft, speichern, zu, titel, weiterText, label, extra, zuText }) {
   const huelle = useRef(null);
+  // Vorschau (seit 1.943.0, Wunsch Patrick 27. November 2026): zeigt das Blatt ohne
+  // Bearbeiten-Knöpfe, so wie das Prüfprotokoll später aussieht
+  const [vorschau, setVorschau] = useState(false);
+  const schreibt = darf && !vorschau;
   // Zeilen markieren wie in Excel (seit 1.786.0, Wunsch Patrick 24. November
   // 2026: „ganze Bereiche markieren, zum Beispiel leeren“): Zeilenkopf links
   // antippen, ziehen oder mit Shift erweitern, Strg einzeln dazu
@@ -256,8 +272,8 @@ function MasseBlatt({ w, hoco, schreibt, zeileSetzen, zeileWeg, zeilenLeeren, ze
     return () => window.removeEventListener("keydown", t, true);
   });
   const zuFragen = async () => {
-    if (geaendert && schreibt) {
-      const ok = await alt.nachfragen({ titel: "Noch nicht gespeichert", text: "Die Änderungen bleiben in den Stammdaten stehen, sind aber noch nicht gespeichert.", bestaetigen: "Trotzdem schliessen" });
+    if (geaendert && darf) {
+      const ok = await alt.nachfragen({ titel: "Noch nicht gespeichert", text: zuText || "Die Änderungen bleiben in den Stammdaten stehen, sind aber noch nicht gespeichert.", bestaetigen: "Trotzdem schliessen" });
       if (!ok) return;
     }
     zu();
@@ -279,44 +295,128 @@ function MasseBlatt({ w, hoco, schreibt, zeileSetzen, zeileWeg, zeilenLeeren, ze
     neuFokus.current = null;
     if (el) { el.focus(); if (el.value === "Neuer Abschnitt") el.select(); el.scrollIntoView({ block: "nearest" }); }
   });
+  // Zeichen und Form- und Lagetoleranzen ins zuletzt angetippte Feld Soll
+  // (seit 1.867.0, Wunsch Patrick 26. November 2026: „die form und lage
+  // toleranzen … als symbol einfügbar“)
+  const sollFeld = useRef(null);
+  const zeichenEinsetzen = (zeichen) => {
+    const el = sollFeld.current;
+    if (!el || !el.isConnected) { alt.meldung("Zuerst ins Feld Soll tippen.", "warn"); return; }
+    const id = el.getAttribute("data-pstfokus");
+    const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a;
+    const neu = el.value.slice(0, a) + zeichen + el.value.slice(b);
+    zeileSetzen(id, "soll", neu);
+    requestAnimationFrame(() => { try { el.focus(); el.setSelectionRange(a + zeichen.length, a + zeichen.length); } catch (_) { /* egal */ } });
+  };
+  // Lehren, die nur als Text dastehen, beim Öffnen gleich mit dem passenden Mittel der
+  // Verwaltung verbinden (seit 1.939.0); was nicht passt, bleibt zum Wählen von Hand
+  useEffect(() => {
+    if (!schreibt) return;
+    let weg = false;
+    pmAutomatisch(w.zeilen, hoco).then((l) => {
+      if (weg || !l.length) return;
+      for (const { id, felder } of l) for (const [k, v] of Object.entries(felder)) zeileSetzen(id, k, v);
+      alt.meldung(l.length + " Prüfmittel automatisch aus der Verwaltung gewählt. Bitte prüfen und speichern.", "gut");
+    }, () => {});
+    return () => { weg = true; };
+  }, []);
+  // Prüfmittel/Hinweis über ein kleines Fenster wählen (seit 1.897.0)
+  const pmFenster = async (z) => {
+    if (!schreibt) return;
+    const r = await pmWaehlen(z, hoco);
+    if (r) for (const [k, v] of Object.entries(r)) zeileSetzen(z.id, k, v);
+  };
+  // Bild je Mass: aus dem Excel gelesen, hochgeladen oder mit Strg + V
+  const [laedt, setLaedt] = useState(null);
+  const bildSetzen = async (id, datei) => {
+    if (!datei || !/^image\//.test(datei.type || "")) { alt.meldung("Nur Bilder gehen hier.", "warn"); return; }
+    setLaedt(id);
+    try {
+      const url = await massBildHochladen(hoco, datei);
+      zeileSetzen(id, "_bild", null); zeileSetzen(id, "_bildUrl", null); zeileSetzen(id, "bild", url);
+    } catch (f) { alt.meldung("Bild liess sich nicht hochladen: " + ((f && f.message) || f), "fehler"); }
+    setLaedt(null);
+  };
+  const bildWeg = (id) => { zeileSetzen(id, "bild", ""); zeileSetzen(id, "_bild", null); zeileSetzen(id, "_bildUrl", null); };
+  const bildWaehlen = (id) => {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = () => bildSetzen(id, inp.files && inp.files[0]);
+    inp.click();
+  };
+  const einfuegen = (id) => (e) => {
+    const f = [...((e.clipboardData && e.clipboardData.files) || [])].find((x) => /^image\//.test(x.type));
+    if (!f) return;
+    e.preventDefault();
+    bildSetzen(id, f);
+  };
   const seiten = seitenTeilen(w.zeilen);
   const v = w.kopf || {};
   const enter = (i) => (e) => { if (e.key === "Enter") { e.preventDefault(); zeileDazu(false, i + 1); } };
   return (
-    <div className="pst-blattfenster" ref={huelle} data-pstblatt="">
-      <div className="pst-blattleiste">
-        <b>Masse {hoco}</b>
-        <span className="klein">{w.zeilen.filter((z) => !z.abschnitt).length} Masse · {seiten.length} {seiten.length === 1 ? "Seite" : "Seiten"}</span>
-        <span className="pst-platz" />
-        {schreibt ? <>
-          {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
-            <b>{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert</b>
-            <button type="button" className="knopf knopf--klein" id="pst-mark-leeren" onClick={leeren}>Leeren</button>
-            <button type="button" className="knopf knopf--klein" id="pst-mark-weg" onClick={loeschen}>Löschen</button>
-            <button type="button" className="knopf knopf--klein" onClick={() => setMark(new Set())}>Aufheben</button>
-          </span> : null}
-          <button type="button" className="knopf knopf--klein" id="pst-mass-neu" onClick={() => zeileDazu(false)}>+ Mass</button>
-          <button type="button" className="knopf knopf--klein" id="pst-abschnitt-neu" onClick={() => zeileDazu(true)}>+ Abschnitt</button>
-          {geaendert ? <span className="klein pb-rot">Noch nicht gespeichert</span> : null}
-          <button type="button" className="knopf knopf--haupt" id="pst-blatt-speichern" disabled={laeuft || !geaendert} onClick={speichern}>Speichern</button>
-        </> : null}
-        <button type="button" className="knopf knopf--klein" id="pst-blatt-zu" onClick={zuFragen}>Schliessen</button>
+    <div className={"pst-blattfenster" + (vorschau ? " pst-vorschau" : "")} ref={huelle} data-pstblatt="">
+      {/* Obere Leiste wie beim Einrichtblatt (seit 1.943.0, Patrick 27. November 2026:
+          „oben die weisse Bar anpassen … ähnlich wie bei EB“): dunkel, Titel links,
+          Knöpfe rechts */}
+      <div className="pst-blattleiste betrachter__kopf">
+        <span className="betrachter__titel">{label || "Prüfprotokoll-Vorlage " + hoco}
+          <span className="pst-leiste-info">{w.zeilen.filter((z) => !z.abschnitt).length} Masse · {seiten.length} {seiten.length === 1 ? "Seite" : "Seiten"}{vorschau ? " · Vorschau" : ""}</span></span>
+        <div className="betrachter__knoepfe pst-leiste-knoepfe">
+          {schreibt ? <>
+            {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
+              <b>{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert</b>
+              <button type="button" className="knopf knopf--klein" id="pst-mark-leeren" onClick={leeren}>Leeren</button>
+              <button type="button" className="knopf knopf--klein" id="pst-mark-weg" onClick={loeschen}>Löschen</button>
+              <button type="button" className="knopf knopf--klein" onClick={() => setMark(new Set())}>Aufheben</button>
+            </span> : null}
+            <span className="pst-zeichen" data-pstzeichen="">
+              {["Ø", "±"].map((z) => <button key={z} type="button" className="knopf knopf--klein" data-pstzeichen-knopf={z}
+                title={z + " einfügen"} onMouseDown={(e) => e.preventDefault()} onClick={() => zeichenEinsetzen(z)}>{z}</button>)}
+              <FormLage behalten={(e) => e.preventDefault()} einsetzen={zeichenEinsetzen} />
+            </span>
+            <button type="button" className="knopf knopf--klein" id="pst-mass-neu" onClick={() => zeileDazu(false)}>+ Mass</button>
+            <button type="button" className="knopf knopf--klein" id="pst-abschnitt-neu" onClick={() => zeileDazu(true)}>+ Abschnitt</button>
+          </> : null}
+          {darf ? <button type="button" className={"knopf knopf--klein" + (vorschau ? " pst-vorschau-an" : "")} id="pst-vorschau"
+            title={vorschau ? "Zurück zum Bearbeiten" : "So sieht das Prüfprotokoll aus"} onClick={() => { setMark(new Set()); setVorschau((x) => !x); }}>
+            {vorschau ? "✎ Bearbeiten" : "👁 Vorschau"}</button> : null}
+          {extra || null}
+          {darf ? <>
+            {geaendert ? <span className="pst-leiste-hinweis">Noch nicht gespeichert</span> : null}
+            <button type="button" className="knopf knopf--klein knopf--haupt" id="pst-blatt-speichern" disabled={laeuft || !geaendert} onClick={speichern}>Speichern</button>
+          </> : null}
+          <button type="button" className="knopf knopf--klein" id="pst-blatt-zu" onClick={zuFragen}>Schliessen</button>
+        </div>
       </div>
+      {/* Seit 1.938.0 sieht die Vorlage aus wie das Prüfprotokoll beim Ausfüllen, nur
+          bearbeitbar (Patrick 27. November 2026: „die Vorlage zum Bearbeiten soll genau
+          gleich anzeigen wie wenn man es ausfüllt“). Teil 1–5, FA, Maschine, Entscheid usw.
+          stehen grau da, ausgefüllt werden sie erst im Protokoll. */}
       <div className="pst-seiten">
         {seiten.map((seite, n) => (
           <div className="pb-blatt pst-a4 hell-bleibt" key={n} data-pstseite={n + 1}>
             {n === 0 ? <>
               <div className="rkpdf pb-briefkopf" dangerouslySetInnerHTML={{ __html: "<style>" + STIL + "</style>" + briefkopf() }} />
-              <h2 className="pb-blatt__titel">Prüfmasse · {hoco}</h2>
-              <p className="klein pst-a4-kopf">{[v.bezeichnung, v.zeichnung ? "Zeichnung " + v.zeichnung : "", v.index ? "Index " + v.index : "", v.alltol ? "Allg. Toleranz " + v.alltol : ""].filter(Boolean).join(" · ")}</p>
-            </> : <p className="klein pst-a4-weiter">Prüfmasse {hoco} · Fortsetzung</p>}
-            <table className="pst-a4-tabelle">
-              <thead><tr>{schreibt ? <th className="pst-c-kopf" title="Zeilen markieren: antippen, ziehen, Shift oder Strg" /> : null}<th className="pst-c-nr">Nr.</th><th>Soll</th><th className="pst-c-tol">Toleranz</th><th>Prüfmittel</th><th className="pst-c-ll" title="Kommt auf die Langläufer-Liste">LL</th>{schreibt ? <th className="pst-c-kn" /> : null}</tr></thead>
+              <h2 className="pb-blatt__titel">Prüfprotokoll</h2>
+              <div className="pb-kopf pst-kopfraster">
+                <div><small>HOCO Nr.</small><b>{hoco}</b></div>
+                {KOPF.map(([k, t]) => <div key={k}><small>{t}</small>{kopfSetzen && schreibt
+                  ? <input className="pst-kopffeld" data-pstkopffeld={k} value={v[k] || ""} placeholder="–" onChange={(e) => kopfSetzen(k, e.target.value)} />
+                  : <b>{v[k] || "–"}</b>}</div>)}
+                <div className="pst-grau"><small>Material</small><b>vom Auftrag</b></div>
+                <div className="pst-grau"><small>Bestellte Menge</small><b>vom Auftrag</b></div>
+              </div>
+              <div className="pb-felder pst-grau"><label>FA Nr.<input disabled /></label><label className="pb-felder__rechts">Maschine<select disabled><option>vom Auftrag</option></select></label></div>
+            </> : <p className="klein pst-a4-weiter">{weiterText || "Prüfprotokoll " + hoco + " · Fortsetzung"}</p>}
+            <table className="pb-tabelle pst-a4-tabelle pst-wie-protokoll">
+              <thead><tr>{schreibt ? <th className="pst-c-kopf" title="Zeilen markieren: antippen, ziehen, Shift oder Strg" /> : null}<th className="pst-c-nr">Nr.</th><th className="pst-c-soll">Soll</th>
+                {[1, 2, 3, 4, 5].map((t) => <th key={t} className="pst-c-teil">Teil {t}</th>)}
+                <th>Prüfmittel/Hinweis</th><th className="pst-c-ll" title="Kommt auf die Langläufer-Liste">LL</th><th className="pst-c-ll pst-c-aql" title="Wird bei der AQL-Prüfung gemessen (ohne Häkchen: alle Masse)">AQL</th>{schreibt ? <th className="pst-c-kn" /> : null}</tr></thead>
               <tbody>
                 {seite.map(({ z, i }) => "abschnitt" in z ? (
-                  <tr key={z.id} className={"pst-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "")} data-pstzeile={z.id}>
+                  <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "")} data-pstzeile={z.id}>
                     {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{i + 1}</td> : null}
-                    <td colSpan={5}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
+                    <td colSpan={10}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
                       onChange={(e) => zeileSetzen(z.id, "abschnitt", e.target.value)} onKeyDown={enter(i)} /></td>
                     {schreibt ? <td className="pst-c-kn"><Knoepfe i={i} schieben={schieben} weg={() => zeileWeg(z.id)} /></td> : null}
                   </tr>
@@ -324,10 +424,29 @@ function MasseBlatt({ w, hoco, schreibt, zeileSetzen, zeileWeg, zeilenLeeren, ze
                   <tr key={z.id} className={mark.has(z.id) ? "pst-markiert" : ""} data-pstzeile={z.id}>
                     {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{i + 1}</td> : null}
                     <td className="pst-c-nr"><input value={z.nr || ""} disabled={!schreibt} onChange={(e) => zeileSetzen(z.id, "nr", e.target.value)} /></td>
-                    <td><input data-pstfokus={z.id} className="pst-soll" value={z.soll || ""} disabled={!schreibt} placeholder="z.B. Ø 6.00 ±0.02" onChange={(e) => zeileSetzen(z.id, "soll", e.target.value)} /></td>
-                    <td className="pst-c-tol">{(() => { const t = toleranz(z.soll); return t ? toleranzText(t) : "—"; })()}</td>
-                    <td><input value={z.pm || ""} disabled={!schreibt} onChange={(e) => zeileSetzen(z.id, "pm", e.target.value)} onKeyDown={enter(i)} /></td>
+                    <td className="pst-c-soll"><div className="pst-sollzelle">
+                      {bildVon(z) ? <img className="pst-massbild" src={bildVon(z)} alt="Mass" data-pstbild={z.id}
+                        onClick={() => alt.betrachter && alt.betrachter(bildVon(z), "Mass " + (z.nr || ""), false)} /> : null}
+                      <input data-pstfokus={z.id} className="pst-soll" value={z.soll || ""} disabled={!schreibt} placeholder={bildVon(z) ? "Soll (frei)" : "z.B. Ø 6.00 ±0.02"}
+                        onFocus={(e) => { sollFeld.current = e.target; }}
+                        onChange={(e) => zeileSetzen(z.id, "soll", e.target.value)} />
+                      {schreibt && bildVon(z) ? (laedt === z.id ? <span className="klein">…</span>
+                        : <button type="button" className="pst-bildknopf" title="Bild entfernen" data-pstbildweg={z.id} onClick={() => bildWeg(z.id)}>✕</button>) : null}
+                    </div>
+                    {!String(z.soll || "").trim() && z.tol_min == null && z.tol_max == null ? null : (() => { const t = toleranz(z.soll);
+                      // Min und Max klein unter dem Soll, wie gerechnet; was man ändert, gilt (tolVon)
+                      const feld = (k, auto) => <input className="pst-tol" data-psttol={z.id + ":" + k} inputMode="decimal" disabled={!schreibt}
+                        value={z["tol_" + k] !== undefined && z["tol_" + k] !== null ? z["tol_" + k] : auto === null || auto === undefined ? "" : String(auto)}
+                        placeholder={k === "min" ? "Min" : "Max"} title={k === "min" ? "Kleinstes Mass" : "Grösstes Mass"}
+                        onChange={(e) => zeileSetzen(z.id, "tol_" + k, e.target.value)} />;
+                      return <span className="pst-tolfelder" title="Toleranz: kleinstes und grösstes Mass">{feld("min", t ? t.min : null)}<span>–</span>{feld("max", t ? t.max : null)}</span>; })()}
+                    </td>
+                    {[0, 1, 2, 3, 4].map((t) => <td key={t} className="pst-c-teil"><span className="pst-teilfeld" /></td>)}
+                    <td><input className="pst-pm" data-pstpm={z.id} readOnly value={pmAnzeige(z)} disabled={!schreibt} placeholder={schreibt ? "wählen …" : ""}
+                      title="Antippen: Prüfmittel, Prüfstifte oder Hinweis wählen"
+                      onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} /></td>
                     <td className="pst-c-ll"><input type="checkbox" checked={!!z.ll} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "ll", !z.ll)} /></td>
+                    <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} /></td>
                     {schreibt ? <td className="pst-c-kn">
                       <button type="button" className="knopf knopf--klein" title="Abschnitt davor einfügen" data-pstabschnittdavor="" onClick={() => zeileDazu(true, i)}>§</button>
                       <Knoepfe i={i} schieben={schieben} weg={() => zeileWeg(z.id)} /></td> : null}
@@ -335,7 +454,12 @@ function MasseBlatt({ w, hoco, schreibt, zeileSetzen, zeileWeg, zeilenLeeren, ze
                 ))}
               </tbody>
             </table>
-            {!w.zeilen.length ? <p className="hinweis">Noch keine Masse. Mit „+ Mass“ beginnen, Enter im Feld Prüfmittel gibt die nächste Zeile.</p> : null}
+            {!w.zeilen.length ? <p className="hinweis">Noch keine Masse. Mit „+ Mass“ beginnen, Prüfmittel/Hinweis antippen zum Wählen, Enter dort gibt die nächste Zeile.</p> : null}
+            {n === seiten.length - 1 ? <div className="pst-grau pst-fuss-vorschau">
+              <div className="pb-entscheid"><b>Prüf-Entscheid</b>{["Freigabe", "Nacharbeit / Sortieren", "Neuanfertigung"].map((x) => <label key={x} className="pb-wahl"><input type="radio" disabled /> {x}</label>)}</div>
+              <label className="pst-fuss-feld">Bemerkung<textarea disabled rows={2} /></label>
+              <div className="pst-fuss-zeile"><label>Datum<input disabled /></label><label>Visum<input disabled /></label></div>
+            </div> : null}
             <p className="pst-a4-fuss klein">Seite {n + 1} von {seiten.length}</p>
           </div>
         ))}

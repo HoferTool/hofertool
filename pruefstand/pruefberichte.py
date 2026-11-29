@@ -7,6 +7,13 @@ from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
 server_starten(); time.sleep(0.4)
 fehler = []
+def suche(pg, text="99999-0001"):
+    # Seit 1.870.0 zeigen die Spalten erst mit HOCO Nr. in der Suche etwas
+    for sp in ("erstteil", "endkontrolle", "aql", "ll"):
+        if pg.locator(f"[data-pbtodosuche={sp}]").count():
+            pg.fill(f"[data-pbtodosuche={sp}]", text)
+    pg.wait_for_timeout(250)
+
 def pruefe(ok, text):
     print(("ok   " if ok else "FEHLT") + " " + text)
     if not ok: fehler.append(text)
@@ -30,7 +37,8 @@ with sync_playwright() as p:
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
     pg.evaluate("""s => { TEST.daten.pruef_stamm = [s]; TEST.daten.pruefbericht_dateien = []; TEST.daten.pruefprotokolle = [];
-        TEST.daten.pruefmittel = [{ id: 'pmx', nr: 'PM-9', bezeichnung: 'Grenzlehrdorn', mass: '5.45 / 5.55', ort_art: 'schrank', status: 'aktiv' }];
+        TEST.daten.pruefmittel = [{ id: 'pmx', nr: 'PM-9', bezeichnung: 'Grenzlehrdorn', mass: '5.45 / 5.55', ort_art: 'schrank', status: 'aktiv' }, { id: 'pst1', nr: 'PS-1', bezeichnung: 'Prüfstift', mass: '2.98', ort_art: 'schrank', status: 'aktiv' }, { id: 'pst2', nr: 'PS-2', bezeichnung: 'Prüfstift', mass: '3.02', ort_art: 'schrank', status: 'aktiv' }];
+        TEST.rpc.pruefmittel_pruefstand_lesen = () => [{ id: 'pmx', intervall_monate: 12, letzte_pruefung: '2024-01-01' }];
         const m = (TEST.daten.machines || [])[0];
         // Nachbau der Funktionen aus sql/pruefmittel-ausbuchen-alle.sql
         TEST.rpc.pruefmittel_suchen_lesen = () => TEST.daten.pruefmittel;
@@ -42,6 +50,8 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(800)
     pg.evaluate("() => { const b = [...document.querySelectorAll('[data-qs=pruefberichte], .nav a, .nav button, .reiter button, .reiter a')].find(x => x.offsetParent && /Prüfberichte/.test(x.textContent)); b && b.click(); }")
     pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(500)
+    pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 1, "auch ohne Suche sichtbar (1.871.0)")
+    suche(pg)
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 1, "Erstteil steht an")
     pruefe(pg.locator("[data-pbtodo=aql] [data-pbtodoauftrag=jpb1]").count() == 0, "AQL erst bei läuft")
     pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb1]").count() == 0, "Endkontrolle nicht beim Rüsten")
@@ -49,12 +59,12 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pb-hochladen").count() == 0, "kein Excel-Hochladen im Reiter")
     pruefe(pg.locator("#pb-neu").count() == 0, "kein Knopf + Protokoll")
     # Suche je Spalte filtert nur ihre Spalte
-    pg.fill("[data-pbtodosuche=endkontrolle]", "2025000999"); pg.wait_for_timeout(200)
-    pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]").count() == 1, "Suche findet FA in Endkontrolle")
+    pg.fill("[data-pbtodosuche=endkontrolle]", "99999-0001"); pg.wait_for_timeout(200)
+    pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]").count() == 1, "Suche findet HOCO Nr. in Endkontrolle")
     pg.fill("[data-pbtodosuche=endkontrolle]", "gibtsnicht"); pg.wait_for_timeout(200)
     pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]").count() == 0, "Suche blendet aus")
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 1, "andere Spalte unberührt")
-    pg.fill("[data-pbtodosuche=endkontrolle]", ""); pg.wait_for_timeout(200)
+    pg.fill("[data-pbtodosuche=endkontrolle]", "99999-0001"); pg.wait_for_timeout(200)
     hoehen = pg.eval_on_selector_all("[data-pbtodosuche]", "els => els.map(e => e.offsetHeight)")
     pruefe(len(hoehen) == 4 and max(hoehen) < 50, f"Suchfeld in allen Spalten, klein {hoehen}")
     # Erstteil aus dem Todo
@@ -65,6 +75,12 @@ with sync_playwright() as p:
     ct = pg.inner_text("[data-pbcheckliste]")
     pruefe("Isoma" not in ct and "Prüfstift" not in ct, "Isoma und Prüfstift nicht zum Checken")
     pruefe(pg.locator("#pb-check-quittieren").is_disabled(), "Quittieren erst wenn alles abgehakt")
+    # Anpassen: Masse der Stammdaten öffnen, zurück, Haken sind zurückgesetzt
+    pg.locator("[data-pbcheck]").first.check()
+    pg.click("#pb-check-anpassen"); pg.wait_for_selector("#pst-zurueck", timeout=8000)
+    pruefe("Checkliste" in pg.inner_text("#pst-zurueck"), "Anpassen öffnet die Masse mit Knopf zurück zur Checkliste")
+    pg.click("#pst-zurueck"); pg.wait_for_selector("[data-pbcheckliste]", timeout=8000); pg.wait_for_timeout(400)
+    pruefe(pg.locator("[data-pbcheck]:checked").count() == 0 and pg.locator("[data-pbcheckliste] [data-pbpm='PM-9']").count() >= 1, "nach Anpassen Liste neu, ohne Haken")
     for c in pg.locator("[data-pbcheck]").all(): c.check()
     pg.click("#pb-check-quittieren"); pg.wait_for_selector("#pb-blatt"); pg.wait_for_timeout(300)
     pmo = pg.evaluate("() => TEST.daten.pruefmittel.find(p => p.id === 'pmx').ort_art")
@@ -73,24 +89,28 @@ with sync_playwright() as p:
     pruefe(780 < bb[0] < 810 and bb[1] > 1000, "A4-Blatt: %s" % bb)
     pg.fill("[data-pbist='n1-0']", "5.52"); pg.fill("[data-pbist='n1-1']", "5.60"); pg.mouse.move(5, 5); pg.wait_for_timeout(300)
     k0 = pg.get_attribute("[data-pbist='n1-0']", "class"); k1 = pg.get_attribute("[data-pbist='n1-1']", "class")
+    pg.screenshot(path="/tmp/pb_protokoll.png")
     pruefe("pb-ist--gut" in k0 and "pb-ist--schlecht" in k1, "gut/schlecht")
     pruefe("rd 011" in pg.inner_text("#pb-blatt"), "Material mit Durchmesser im Kopf")
     pg.wait_for_timeout(1300)
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle")
     pruefe(len(pp) == 1 and pp[0].get("fa_nr") == "2026000111" and pp[0].get("job_id") == "jpb1", "Erstteil mit FA und Auftrag")
     pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("label:has-text('Visum') input").last.fill("TE"); pg.wait_for_timeout(200)
+    pruefe(pg.locator("select[data-pbmaschinewahl]").count() == 1, "Maschine als Auswahlliste")
+    pg.evaluate("() => { window.__toasts = []; new MutationObserver(() => document.querySelectorAll('.toast-bereich > *').forEach(t => window.__toasts.includes(t.textContent) || window.__toasts.push(t.textContent))).observe(document.body, { childList: true, subtree: true }); }")
     pg.click("#pb-abschliessen"); pg.wait_for_timeout(600)
     if pg.locator(".dialog-huelle").count():
         pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(1000)
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle")
     pruefe(pp and pp[0].get("abgeschlossen_am"), "abgeschlossen")
-    pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600)
+    pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600); suche(pg)
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 0, "Erstteil nicht mehr offen")
     pruefe(pg.locator("#pb-liste [data-pbprotokoll]").count() == 1, "in der Liste zuletzt bearbeitet")
     st1 = pg.evaluate("() => TEST.daten.jobs.find(j => j.id === 'jpb1').plan_status")
     pruefe(st1 == "laeuft", "Freigabe stellt jpb1 auf läuft: %s" % st1)
     pmx = pg.evaluate("() => TEST.daten.pruefmittel.find(p => p.id === 'pmx')")
     pruefe(pmx.get("ort_art") == "maschine" and pmx.get("job_id") == "jpb1", "nach Freigabe ausgebucht: %s %s" % (pmx.get("ort_art"), pmx.get("job_id")))
+    tt = " | ".join(pg.evaluate("() => window.__toasts || []")); pruefe("bald zur Kontrolle" in tt, "Meldung bei fälligem Prüfmittel: %s" % tt[:200])
     pruefe(pg.locator("[data-pbtodo=aql] [data-pbtodoauftrag=jpb1]").count() == 1, "AQL steht an bei läuft")
     # Endkontrolle als Zwischenkontrolle: nichts muss ausgefüllt sein, Auftrag bleibt bei Endkontrolle
     pg.click("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]"); pg.wait_for_selector("#pb-kontrolle")
@@ -104,7 +124,7 @@ with sync_playwright() as p:
         pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(800)
     zw = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("kontrolle") == "zwischen"]
     pruefe(zw and zw[0].get("abgeschlossen_am"), "Zwischenkontrolle abgeschlossen")
-    pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600)
+    pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600); suche(pg)
     pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]").count() == 1, "nach Zwischenkontrolle weiter bei Endkontrolle")
     # LL aus dem Todo
     pg.click("[data-pbtodo=ll] [data-pbtodoauftrag=jpb1]")
@@ -122,12 +142,13 @@ with sync_playwright() as p:
     pg.click("#pb-loeschen"); pg.wait_for_selector(".dialog-huelle"); pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle .knopf--gefahr, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(800)
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle")
     pruefe(len(pp) == 2, "LL gelöscht: %d" % len(pp))
-    pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(400)
+    pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(400); suche(pg)
     # Auftrag im Rüsten: Erstteil mit Freigabe stellt ihn auf läuft
     pg.evaluate("() => TEST.daten.jobs.push({ id: 'jpb3', job_number: '99999-0001', fa_nr: '2026000333', plan_status: 'ruesten', planned_from: '2026-11-24', target_quantity: 300 })")
     pg.locator("button:has-text('← Prüfberichte'), [data-qs=pruefberichte]").count()
     pg.evaluate("location.hash='#/start'"); pg.wait_for_timeout(500); pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(800)
     pg.evaluate("() => { const b = [...document.querySelectorAll('[data-qs=pruefberichte], .nav a, .nav button, .reiter button, .reiter a')].find(x => x.offsetParent && /Prüfberichte/.test(x.textContent)); b && b.click(); }")
+    pg.wait_for_selector("#pb-todo"); suche(pg)
     pg.wait_for_selector("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb3]")
     pg.click("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb3]"); pg.wait_for_selector("[data-pbcheckliste]")
     pg.click("button:has-text('Alle abhaken')"); pg.click("#pb-check-quittieren"); pg.wait_for_selector("#pb-blatt")
@@ -138,16 +159,55 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1000)
     st = pg.evaluate("() => TEST.daten.jobs.find(j => j.id === 'jpb3').plan_status")
     pruefe(st == "laeuft", "nach Freigabe läuft der Auftrag: %s" % st)
-    pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600)
+    pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600); suche(pg)
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb3]").count() == 0, "Erstteil jpb3 nicht mehr in der Liste")
     pg.screenshot(path="/tmp/pb_uebersicht.png")
     # Stammdaten: Karte Prüfung mit Masse-Blatt
     pg.locator("#pb-liste [data-pbprotokoll]").first.click()
     pg.wait_for_selector("#pb-blatt"); pg.wait_for_timeout(300)
-    pg.locator("button:has-text('Prüfmasse 99999-0001')").click()
+    pg.locator("button:text-is('Stammdaten')").first.click()
+    pg.wait_for_selector("#pst-zu-qs", timeout=8000)
+    pruefe(pg.locator("#pst-blatt-auf").count() == 0, "Stammdaten ohne eigenes Masse-Blatt, nur Knopf Prüfbericht")
+    pruefe(pg.locator("[data-hocoangabe=bezeichnung]").count() == 1 and pg.locator("[data-hocoangabe=alltol]").count() == 1, "Stammdaten zeigen Artikel und Allg. Toleranz")
+    pg.click("#pst-zu-qs")
     pg.wait_for_selector("#pst-blatt-auf", timeout=8000); pg.click("#pst-blatt-auf")
     pg.wait_for_selector("[data-pstblatt] [data-pstseite]")
     pruefe(pg.locator("[data-pstseite]").count() == 1 and pg.locator("[data-pstblatt] tbody tr").count() == 5, "Masse-Blatt mit 5 Massen")
+    mins = pg.evaluate("() => [...document.querySelectorAll('[data-psttol$=\":min\"]')].map(i => i.value)")
+    pruefe(len(mins) >= 1 and any(m for m in mins), "Toleranz Min/Max vorausgefüllt: %s" % mins[:3])
+    # Prüfmittel/Hinweis über das kleine Fenster wählen
+    pruefe(pg.locator("[data-pstblatt] th:has-text('Prüfmittel/Hinweis')").count() == 1, "Spalte heisst Prüfmittel/Hinweis")
+    pg.locator("[data-pstpm]").nth(0).click(); pg.wait_for_selector("[data-pmwahl]")
+    pg.click("[data-pmwart=pruefmittel]"); pg.wait_for_selector("[data-pmwid='PM-9']"); pg.click("[data-pmwid='PM-9']"); pg.click("[data-pmwok]"); pg.wait_for_timeout(200)
+    v0 = pg.locator("[data-pstpm]").nth(0).input_value()
+    pruefe("PM-9" in v0 and "GLD" in v0, "Prüfmittel gewählt, mit Nr. und abgekürzt: %s" % v0)
+    pg.locator("[data-pstpm]").nth(1).click(); pg.wait_for_selector("[data-pmwahl]")
+    pg.click("[data-pmwart=stift]"); pg.click("[data-pmwstift='PS-1']"); pg.click("[data-pmwstift='PS-2']"); pg.click("[data-pmwok]"); pg.wait_for_timeout(200)
+    v1 = pg.locator("[data-pstpm]").nth(1).input_value()
+    pruefe("Prüfstift" in v1 and "2.98" in v1 and "3.02" in v1, "zwei Prüfstifte gewählt: %s" % v1)
+    pg.locator("[data-pstpm]").nth(2).click(); pg.wait_for_selector("[data-pmwahl]")
+    pg.click("[data-pmwart=hinweis]"); pg.fill("[data-pmwhinweis]", "Sichtprüfung"); pg.click("[data-pmwok]"); pg.wait_for_timeout(200)
+    pruefe(pg.locator("[data-pstpm]").nth(2).input_value() == "Sichtprüfung", "Hinweis gesetzt")
+    # Hinweis „Grenzlehrdorn“ + Soll: das passende Mittel wird gleich vorgewählt
+    pg.locator(".pst-soll").nth(4).fill("Ø5.5 ±0.05")
+    pg.locator("[data-pstpm]").nth(4).click(); pg.wait_for_selector("[data-pmwahl]")
+    pg.click("[data-pmwart=hinweis]"); pg.fill("[data-pmwhinweis]", "Grenzlehrdorn"); pg.click("[data-pmwok]"); pg.wait_for_timeout(200)
+    pg.locator("[data-pstpm]").nth(4).click(); pg.wait_for_selector("[data-pmwid='PM-9']"); pg.wait_for_timeout(300)
+    pruefe(pg.locator("[data-pmwid='PM-9']").is_checked(), "Grenzlehrdorn aus Hinweis und Mass gefunden")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pg.locator("[data-pstpm]").nth(3).click(); pg.wait_for_selector("[data-pmwahl]"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pruefe(pg.locator("[data-pmwahl]").count() == 0 and pg.locator("[data-pstblatt]").count() == 1, "Escape schliesst nur das kleine Fenster")
+    # Leiste wie beim EB, Spalte AQL, Vorschau (seit 1.943.0)
+    pruefe(pg.locator(".pst-blattleiste.betrachter__kopf .betrachter__titel").count() == 1, "obere Leiste wie beim EB")
+    pruefe(pg.locator("[data-pstblatt] th:text-is('AQL')").count() == 1, "Spalte AQL neben LL")
+    pg.locator("[data-pstaql]").nth(3).check(); pg.locator("[data-pstaql]").nth(4).check(); pg.wait_for_timeout(100)
+    kn = pg.locator("[data-pstblatt] td.pst-c-kn .knopf").first
+    pruefe(kn.is_visible() and float(kn.evaluate("e => getComputedStyle(e).opacity")) == 1, "Zeilenknöpfe neben dem Blatt gut sichtbar")
+    pg.click("#pst-vorschau"); pg.wait_for_timeout(200)
+    pruefe(pg.locator("#pst-mass-neu").count() == 0 and pg.locator("[data-pstblatt] td.pst-c-kn").count() == 0 and pg.locator("[data-pstkopf]").count() == 0, "Vorschau ohne Bearbeiten-Knöpfe")
+    pg.screenshot(path="/tmp/pst_vorschau.png")
+    pg.click("#pst-vorschau"); pg.wait_for_timeout(200)
+    pruefe(pg.locator("#pst-mass-neu").count() == 1, "zurück zum Bearbeiten")
     for i in range(18):
         pg.click("#pst-mass-neu")
     pg.wait_for_timeout(300)
@@ -169,11 +229,26 @@ with sync_playwright() as p:
     pg.locator(".dialog-huelle button:has-text('Löschen')").click(); pg.wait_for_timeout(200)
     pruefe(pg.locator("[data-pstblatt] tbody tr").count() == 23, "2 Zeilen gelöscht: %d" % pg.locator("[data-pstblatt] tbody tr").count())
     pg.screenshot(path="/tmp/pst_blatt.png")
-    pg.click("#pst-blatt-speichern"); pg.wait_for_timeout(1000)
+    pg.click("#pst-blatt-speichern"); pg.wait_for_timeout(600)
+    # anderer Index als in den Stammdaten: Rückfrage, „Ja“ übernimmt ihn in die Stammdaten
+    frage = pg.locator(".dialog-huelle:has-text('Neuer Index')").count()
+    if frage: pg.locator(".dialog-huelle button:has-text('Ja, neuer Index')").click(); pg.wait_for_timeout(800)
+    hp = pg.evaluate("() => (TEST.daten.hoco_parts || []).find(x => x.hoco_nr === '99999-0001') || {}")
+    pruefe(not frage or hp.get("index_nr") == "B", "Index-Rückfrage übernimmt in die Stammdaten: %s %s" % (frage, hp.get("index_nr")))
     st = pg.evaluate("() => TEST.daten.pruef_stamm[0]")
     pruefe(len(st.get("zeilen") or []) == 23, "gespeichert: %d Zeilen" % len(st.get("zeilen") or []))
+    pruefe(len([z for z in st.get("zeilen") or [] if z.get("aql")]) == 2, "zwei Masse mit Häkchen AQL gespeichert")
     pg.click("#pst-blatt-zu"); pg.wait_for_timeout(400)
     pruefe(pg.locator("[data-pstblatt]").count() == 0, "Blatt zu")
+    # AQL-Protokoll nimmt nur die Masse mit Häkchen AQL (seit 1.943.0)
+    for _ in range(3):
+        if pg.locator("#pb-todo").count() or not pg.locator("button:has-text('← Prüfberichte')").count(): break
+        pg.locator("button:has-text('← Prüfberichte')").first.click(); pg.wait_for_timeout(600)
+    pg.wait_for_selector("#pb-todo", timeout=8000); pg.wait_for_timeout(600); suche(pg)
+    pg.click("[data-pbtodo=aql] [data-pbtodoauftrag=jpb1]"); pg.wait_for_timeout(1000)
+    aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
+    zz = [z for z in ((aq[-1].get("kopf") or {}).get("zeilen") or []) if "abschnitt" not in z] if aq else []
+    pruefe(len(zz) == 2 and all(z.get("aql") for z in zz), "AQL-Protokoll nur mit den 2 gewählten Massen: %d" % len(zz))
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
     br.close()
 print("Fehler:", "keine" if not fehler else fehler)
