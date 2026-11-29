@@ -1508,3 +1508,4 @@ Planwand mit Ziehen, Verlängern, Nachrücken und Lücke schliessen · Produktio
 - **1.521.0** (13. November 2026): Planer nicht mehr im Pad Mode, sondern als eigener Tab über den Knopf neben Symbole auf der Planwand (nur Admins); neue Todos mit Schieber „Nur für mich“ (Vorgabe) oder „Alle Admins“ (`sql/planer-todos-fuer.sql`, eingespielt).
 - 1.891.1 (27.11.2026): Umfragen bleiben zugeklappt (am Konto und Gerät gemerkt, auch nach Neuladen).
 - Prüfstand (28.11.2026, nächtliche Kontrolle): Test reihen zählt die grünen Antworten im Browser mit, statt fest 8/10 zu erwarten; auf langsamen Prüfrechnern lief sonst ab und zu eine 3-Sekunden-Aufgabe ab (7/10).
+- 1.964.0 (29.11.2026): HOFERTIME rechnet die Spätschicht-Gutschrift nur bei mehr als 5 h Anwesenheit am Tag (rückwirkend), der Admin kann sie je Tag löschen und zurückholen (`zeit_personen.spaet_aus`); Stempel-Animation für Fatih Semiz.

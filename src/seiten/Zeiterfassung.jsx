@@ -414,6 +414,7 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
                       {buchungsartName(b.art)}: {buchungText(b)}
                     </span>))}
                   {t && t.gutschrift ? <span className="ze-abw ze-gutschrift">Spätschicht +{dauerText(t.gutschrift)}</span> : null}
+                  {t && t.spaetAus ? <span className="ze-abw ze-gutschrift ze-gutschrift--aus" data-ze-spaet-aus={d}>Spätschicht gelöscht</span> : null}
                   {t && t.fehler ? <span className="ze-hinweis">Stempelung fehlt</span> : null}
                 </span>
                 <span className="ze-zahl">{im ? dauerText(im) : ""}</span>
@@ -426,7 +427,7 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
               </button>
               {offen === d && <TagOffen tag={d} stempel={stempelAlle.filter((x) => tagVon(x.zeit) === d)} personId={personId} neu={neu}
                 abwesend={(ferien || []).filter((f) => f.id && alt.arbeitstage(f.von, Number(f.tage) || 1).includes(d))}
-                alle={stempelAlle} tagInfo={t} soll={sollTag(d, einst, abw)}
+                alle={stempelAlle} tagInfo={t} soll={sollTag(d, einst, abw)} einst={einst} spaetDarf={admin}
                 abwesendDarf={admin || eigene} selbst={!admin} planName={planName(einst, konto, name)} />}
             </div>);
         })}
@@ -493,7 +494,7 @@ function GleitzeitVerlauf({ verlauf, liste, heute, zumTag, titel }) {
     </section>);
 }
 
-function TagOffen({ tag, stempel, personId, neu, abwesendDarf, selbst, planName: wer, alle, tagInfo, soll, abwesend }) {
+function TagOffen({ tag, stempel, personId, neu, abwesendDarf, selbst, planName: wer, alle, tagInfo, soll, abwesend, einst, spaetDarf }) {
   const rest = soll - (tagInfo ? tagInfo.minuten : 0);
   const gearbeitet = tagInfo && tagInfo.paare.some((p) => !p.stempelart && p.kommen);
   return (
@@ -521,6 +522,10 @@ function TagOffen({ tag, stempel, personId, neu, abwesendDarf, selbst, planName:
           Rest vom Tag ({dauerText(rest)}) …</button>}
         <button className="knopf knopf--klein" data-ze-einzeln onClick={() => nachtragen(personId, tag, neu)}>Einzelne Stempelung</button>
         {abwesendDarf && <button className="knopf knopf--klein" data-ze-abwesend onClick={() => abwesendEintragen(wer, tag, neu, selbst)}>Abwesend …</button>}
+        {spaetDarf && tagInfo && tagInfo.gutschrift > 0 && <button className="knopf knopf--klein knopf--gefahr" data-ze-spaet-loeschen
+          onClick={() => spaetSetzen(personId, einst, tag, true, tagInfo.gutschrift, neu)}>Spätschicht löschen</button>}
+        {spaetDarf && tagInfo && tagInfo.spaetAus > 0 && <button className="knopf knopf--klein" data-ze-spaet-zurueck
+          onClick={() => spaetSetzen(personId, einst, tag, false, tagInfo.spaetAus, neu)}>Spätschicht wieder rechnen</button>}
       </div>
     </div>
   );
@@ -692,6 +697,31 @@ async function abwesenheitAendern(personId, f, neu, selbst) {
     alt.merkeSchritt(name + " geändert", alt.rueckSetz("vacations", alte, { id }));
   }
   alt.meldung(name + " geändert.", "gut");
+  neu();
+}
+
+// ---------- Spätschicht eines Tages löschen ----------
+// Wunsch Patrick 29. November 2026: „Ein Spätschicht-Eintrag soll auch
+// gelöscht werden können.“ Die Gutschrift wird immer neu gerechnet, darum
+// merkt sich zeit_personen.spaet_aus die Tage, an denen sie nicht gilt.
+// Nur der Admin von HOFERTIME (Regel in der Datenbank), mit Rückgängig.
+async function spaetSetzen(personId, einst, tag, weg, minuten, neu) {
+  if (!einst) { alt.meldung("Kein Profil für diese Person.", "fehler"); return; }
+  if (weg && !await alt.nachfragen({ titel: "Spätschicht löschen?", text: "Die Gutschrift +" + dauerText(minuten) + " am "
+    + alt.kurzDatum(tag) + " wird nicht mehr gerechnet.", bestaetigen: "Löschen", gefahr: true })) return;
+  const vorher = await alt.rueckSichern("zeit_personen", { person_id: personId });
+  const liste = (Array.isArray(einst.spaet_aus) ? einst.spaet_aus : []).filter((x) => x !== tag);
+  if (weg) liste.push(tag);
+  liste.sort();
+  const r = await alt.db.from("zeit_personen").update({ spaet_aus: liste }).eq("person_id", personId);
+  if (r.error) {
+    alt.meldung(/spaet_aus/.test(r.error.message || "")
+      ? "Spätschicht löschen ist in der Datenbank noch nicht eingerichtet (sql/hofertime-22-spaet-loeschen.sql)."
+      : "Nicht gespeichert: " + alt.fehlertext(r.error), "fehler");
+    return;
+  }
+  if (vorher.length) alt.merkeSchritt(weg ? "Spätschicht gelöscht" : "Spätschicht wieder gerechnet", alt.rueckSetz("zeit_personen", { spaet_aus: (vorher[0] && vorher[0].spaet_aus) || [] }, { person_id: personId }));
+  alt.meldung(weg ? "Spätschicht am " + alt.kurzDatum(tag) + " gelöscht." : "Spätschicht am " + alt.kurzDatum(tag) + " wird wieder gerechnet.", "gut");
   neu();
 }
 
