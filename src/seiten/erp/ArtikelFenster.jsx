@@ -248,10 +248,44 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
         <div className="erp-art-modell" data-erp-art-modell="">
           <ModellFeld nr={hofer && a ? a.nr : ""} w={w} setW={setW} titel={titel} />
         </div>
+        {a && a.nr && <GewatecFas nr={a.nr} />}
       </div>}
 
       {reiter === "reklamationen" && <ReklamationenReiter a={a} />}
     </GFenster>
+  );
+}
+
+// Eingescannte FAs aus dem Gewatec (Wunsch Patrick 29. November 2026: „bei den
+// artikeln eingescannte fa's in dokumenten angehängt“). gewatec-takt.ps1 lädt sie
+// von G:\Dokumente hoch und trägt sie in dokumente (art „fa“) ein.
+function GewatecFas({ nr }) {
+  const [liste, setListe] = useState(null);
+  useEffect(() => {
+    let weg = false;
+    (async () => {
+      try {
+        const { data, error } = await alt.zeitlimit(alt.db.from("dokumente").select("id,titel,dateiname,datei_url,erstellt_am")
+          .eq("hoco_nr", nr).eq("art", "fa").order("erstellt_am", { ascending: false }).limit(500), 15000, "FAs laden");
+        if (error) throw error;
+        if (!weg) setListe(data || []);
+      } catch { if (!weg) setListe([]); }
+    })();
+    return () => { weg = true; };
+  }, [nr]);
+  if (!liste || !liste.length) return null;
+  return (
+    <div className="erp-art-fas" data-erp-art-fas="">
+      <b>Eingescannte FAs ({liste.length})</b>
+      <div className="erp-art-fas__liste">
+        {liste.map((f) => (
+          <button key={f.id} type="button" className="erp-art-fas__fa" data-erp-fa={f.dateiname}
+            onClick={() => alt.betrachter(f.datei_url, (f.titel || "FA") + " · " + nr, /\.pdf$/i.test(f.dateiname || f.datei_url))}>
+            📄 {f.titel || f.dateiname}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

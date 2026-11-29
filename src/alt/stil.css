@@ -18100,3 +18100,28 @@ body.dunkel .ug__kachel--haupt b { color: #7fb8ff !important; }
 .erp-held__gewatec { font-size: 11px; cursor: default; }
 .erp-held__gewatec--warn .erp-held__punkt { background: #ffb347; box-shadow: 0 0 8px #ffb347; }
 @media (max-width: 600px) { .erp-held__rechts { align-items: flex-start; } }
+
+/* HOFER-ERP Artikel → Dokumente: eingescannte FAs aus dem Gewatec (1.966.0), über die ganze Breite */
+.erp-art-fas { grid-column: 1 / -1; border: 1px solid var(--linie, #d5dde6); border-radius: 8px; padding: 10px 12px; background: var(--flaeche, #f5f7fa); }
+.erp-art-fas__liste { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 220px; overflow-y: auto; }
+.erp-art-fas__fa { border: 1px solid var(--linie, #d5dde6); border-radius: 6px; background: #fff; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.erp-art-fas__fa:hover { border-color: #1f5fa8; }
+body.dunkel .erp-art-fas { background: #1c2530; border-color: #3a4656; }
+body.dunkel .erp-art-fas__fa { background: #243041; border-color: #3a4656; }
+
+/* Gewatec: letzte Aktualisierungen (1.966.0) */
+.erp-held__gewatec { cursor: pointer; font: inherit; font-size: 11px; }
+.erp-held__gewatec:hover { border-color: rgba(140,210,255,.8); }
+.gwlog-hinweis { color: #5b6573; margin: 0 0 10px; }
+.gwlog { display: flex; flex-direction: column; gap: 8px; max-width: 100%; }
+.gwlog__lauf { border: 1px solid var(--linie, #d5dde6); border-left: 4px solid #2e9e6a; border-radius: 8px; padding: 8px 12px; }
+.gwlog__lauf--fehler { border-left-color: #e0752d; }
+.gwlog__zeit { font-weight: 600; margin-bottom: 4px; }
+.gwlog__teil { margin: 2px 0; overflow-wrap: anywhere; }
+.gwlog__liste { color: #3d4652; }
+.gwlog__fehler { color: #b42318; overflow-wrap: anywhere; }
+.gwlog__hinweis { color: #8a5a00; font-size: 13px; }
+.gwlog__mehr { padding: 0 6px; min-height: 0; font-size: 12px; }
+body.dunkel .gwlog-hinweis, body.dunkel .gwlog__liste { color: #c5d0dc !important; }
+body.dunkel .gwlog__fehler { color: #ff8a80 !important; }
+body.dunkel .gwlog__hinweis { color: #ffcf70 !important; }

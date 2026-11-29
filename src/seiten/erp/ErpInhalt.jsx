@@ -10,6 +10,7 @@ import { BelegListe, Rechnungen } from "./Belege.jsx";
 import Statistik from "./Statistik.jsx";
 import Logistik from "./Logistik.jsx";
 import { alt } from "../../bruecke.jsx";
+import { gewatecLogOeffnen } from "./GewatecLog.jsx";
 
 // Reihenfolge: zuerst Kalkulation, Stammdaten gleich nach Rechnungen
 // (Wunsch Patrick 21. November 2026; 27. November 2026: Artikel nach Kalkulation,
@@ -115,8 +116,9 @@ function GewatecStand() {
   const titel = st.ok === false ? "Fehler: " + (st.fehler || "unbekannt") + (st.zuletzt_gut ? " · zuletzt gut " + new Date(st.zuletzt_gut).toLocaleString("de-CH") : "")
     : Object.entries(st.zahlen || {}).filter(([, n]) => n).map(([k, n]) => k.replace(/_/g, " ") + " " + n).join(" · ") || "keine Änderungen";
   return (
-    <div className={"erp-held__status erp-held__gewatec" + (schlecht ? " erp-held__gewatec--warn" : "")} title={titel} data-erp-gewatec="">
+    <button type="button" className={"erp-held__status erp-held__gewatec" + (schlecht ? " erp-held__gewatec--warn" : "")}
+      title={titel + " · Klick: letzte Aktualisierungen"} data-erp-gewatec="" onClick={gewatecLogOeffnen}>
       <span className="erp-held__punkt" />Gewatec {st.ok === false ? "Fehler" : "abgeglichen"} {zeit}
-    </div>
+    </button>
   );
 }

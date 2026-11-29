@@ -2,6 +2,11 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.966.0 (29. November 2026)
+
+- HOFER-ERP: Klick auf „Gewatec abgeglichen“ im Kopf öffnet „Gewatec: letzte Aktualisierungen“ (Tabelle `gewatec_abgleich_log`, nur Läufe mit Änderungen, mit Auftrags-, Bestell-, Artikel- und Kalkulationsnummern und Lagerbuchungen).
+- Artikel → Dokumente: eingescannte FAs aus dem Gewatec (dokumente, Art „fa“). `gewatec-takt.ps1` lädt sie von G:\Dokumente hoch (höchstens 8 Minuten je Lauf). Neu `skripte/gewatec-einrichten.ps1`.
+
 ## 1.965.0 (29. November 2026)
 
 - Gewatec-Abgleich alle 15 Minuten bis zum Echtstart: `skripte/gewatec-takt.ps1` (über hofertool.ps1, nur auf eingeschaltetem Rechner) und `sql/gewatec-abgleich.sql` (`gewatec_hochladen`, `gewatec_abgleich`, `gewatec_fehler`). Im HOFER-ERP-Kopf steht neu, wann zuletzt abgeglichen wurde (orange bei Fehler oder über einer Stunde alt).

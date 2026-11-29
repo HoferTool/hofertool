@@ -133,6 +133,17 @@ function LesenPPS {
     $erg["vKundenLieferanschrift"] = @(Holen $verb $tr "vKundenLieferanschrift")
     $erg["vKundenRechnungsanschrift"] = @(Holen $verb $tr "vKundenRechnungsanschrift")
     $erg["vArtikel"] = @(Holen $verb $tr "vArtikel" ("ErstellungsDatum >= " + (Tag 60)) | Where-Object { AbTag $_ "ErstellungsDatum" 60 })
+    # Eingescannte FAs an den Artikeln (DokuTyp 5 = Fertigungsaufträge, Modul 1 = Artikel).
+    # Kommt nicht in gewatec_roh, sondern als Liste fas.txt für das Hochladen unten.
+    $code = @{}
+    foreach ($z in (Holen $verb $tr "vIMSArtikel")) { $code[(Feld $z "ArtikelID")] = (Feld $z "Code") }
+    $fa = New-Object System.Collections.Generic.List[string]
+    foreach ($z in (Holen $verb $tr "vDoku" "DokuTyp = 5 AND Modul = 1")) {
+      if ((Feld $z "DokuTyp") -ne "5" -or (Feld $z "ModulName") -ne "Artikel") { continue }
+      $c = $code[(Feld $z "Referenz")]; if (-not $c) { continue }
+      $fa.Add(((Feld $z "Doku"), $c, (Feld $z "QuellKriterium1"), (Feld $z "Datum"), (Feld $z "PathFilename"), (Feld $z "Extension"), (Feld $z "Groesse")) -join "`t")
+    }
+    $script:faZeilen = $fa
   } finally { $tr.Rollback(); $verb.Close() }
   return $erg
 }
@@ -156,7 +167,9 @@ function LesenKalk {
 if ($Teil) {
   # Kind-Lauf in 32 Bit: lesen und je Ansicht eine JSON-Datei in $Ziel schreiben
   try {
+    $script:faZeilen = $null
     $erg = if ($Teil -eq "PPS") { LesenPPS } else { LesenKalk }
+    if ($script:faZeilen) { [IO.File]::WriteAllLines((Join-Path $Ziel "fas.txt"), [string[]]$script:faZeilen, (New-Object System.Text.UTF8Encoding($false))) }
     # je Ansicht Stücke zu 400 Zeilen (q.000.json, q.001.json …); so muss der Hauptlauf nichts mehr umwandeln
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     foreach ($q in $erg.Keys) {
@@ -246,6 +259,72 @@ function Pruefsumme([string]$text) {
   return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace("-", "")
 }
 
+# ---------- Eingescannte FAs (G:\Dokumente\pdf\<Nr>.pdf) ----------
+# Wunsch Patrick 29. November 2026: die im Gewatec an den Artikeln angehängten
+# FA-Scans auch im HOFER-ERP (Artikel → Dokumente). Alle 8'199 (rund 6 GB, auf
+# LNX01 genug Platz). Pro Lauf höchstens 8 Minuten, der Rest kommt beim nächsten
+# Mal; danach nur noch die neuen. Ablage „zeichnungen“, Ordner gewatec-fa.
+$FA_WURZEL = "G:\Dokumente"
+$faStandDatei = Join-Path $ordnerHier "gewatec-fa-stand.txt"
+function FasHochladen([string]$liste) {
+  if (-not (Test-Path $liste)) { return }
+  $fertig = New-Object 'System.Collections.Generic.HashSet[string]'
+  if (Test-Path $faStandDatei) {
+    foreach ($l in [IO.File]::ReadAllLines($faStandDatei)) { if ($l) { [void]$fertig.Add($l) } }
+  } else {
+    # Stand fehlt (neuer Rechner): aus der Datenbank holen, was schon oben ist
+    $von = 0
+    while ($true) {
+      Anmelden
+      $r = @(Invoke-RestMethod -Uri ("$U/rest/v1/dokumente?select=dateiname&art=eq.fa&order=dateiname&limit=1000&offset=" + $von) `
+        -Headers @{ apikey = $KEY; Authorization = "Bearer " + $stand.token } -TimeoutSec 120)
+      foreach ($d in $r) { [void]$fertig.Add(([string]$d.dateiname -replace '\.[^.]*$', '')) }
+      if ($r.Count -lt 1000) { break }
+      $von += 1000
+    }
+    [IO.File]::WriteAllLines($faStandDatei, [string[]]@($fertig), (New-Object System.Text.UTF8Encoding($false)))
+  }
+  $start = Get-Date; $neu = 0; $fehlt = 0
+  foreach ($zeile in [IO.File]::ReadAllLines($liste, [Text.Encoding]::UTF8)) {
+    $f = $zeile.Split("`t"); if ($f.Count -lt 7) { continue }
+    $doku = $f[0]; if ($fertig.Contains($doku)) { continue }
+    if (((Get-Date) - $start).TotalMinutes -ge 8) { break }
+    $endung = $f[5].ToLower(); if (-not $endung) { $endung = ".pdf" }
+    $datei = $null
+    foreach ($o in @($endung.TrimStart("."), "pdf", "jpg", "jpeg")) {
+      $k = Join-Path (Join-Path $FA_WURZEL $o) $f[4]
+      if (Test-Path -LiteralPath $k) { $datei = $k; break }
+    }
+    if (-not $datei) { $fehlt++; continue }
+    $art = if ($endung -eq ".pdf") { "application/pdf" } elseif ($endung -match "jpe?g") { "image/jpeg" } elseif ($endung -eq ".png") { "image/png" } else { "application/octet-stream" }
+    $name = $doku + $endung
+    try {
+      Anmelden
+      $h = @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; "x-upsert" = "true" }
+      Invoke-RestMethod -Method Post -Uri "$U/storage/v1/object/zeichnungen/gewatec-fa/$name" -Headers $h -ContentType $art -InFile $datei -TimeoutSec 300 | Out-Null
+      $tag = if ($f[3].Length -ge 10) { $f[3].Substring(8, 2) + "." + $f[3].Substring(5, 2) + "." + $f[3].Substring(0, 4) } else { "" }
+      $titel = "FA " + $(if ($f[2]) { $f[2] } else { $doku }) + $(if ($tag) { " vom " + $tag } else { "" })
+      $zeilenJson = @{ art = "fa"; hoco_nr = $f[1]; titel = $titel; dateiname = $name; notiz = "Gewatec"
+        datei_url = "$U/storage/v1/object/public/zeichnungen/gewatec-fa/$name"; groesse = [int64]("0" + $f[6])
+        erstellt_am = $(if ($f[3]) { $f[3].Replace(" ", "T") } else { (Get-Date).ToString("s") }) } | ConvertTo-Json -Compress
+      try {
+        Invoke-RestMethod -Method Post -Uri "$U/rest/v1/dokumente" -TimeoutSec 60 -ContentType "application/json; charset=utf-8" `
+          -Headers @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; Prefer = "return=minimal" } `
+          -Body ([Text.Encoding]::UTF8.GetBytes($zeilenJson)) | Out-Null
+      } catch {
+        # 409 = steht schon drin (gleiche Datei), das ist gut
+        if (-not ($_.Exception.Message -match "409")) { throw }
+      }
+      [void]$fertig.Add($doku); Add-Content -Path $faStandDatei -Value $doku -Encoding ASCII
+      $neu++
+    } catch {
+      Schreibe ("FA $name nicht hochgeladen: " + $_.Exception.Message)
+      break
+    }
+  }
+  if ($neu -gt 0 -or $fehlt -gt 0) { Schreibe ("FAs: $neu hochgeladen" + $(if ($fehlt) { ", $fehlt Dateien nicht gefunden" } else { "" })) }
+}
+
 $tmp = Join-Path $env:TEMP ("gewatec-takt-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $ps32 = Join-Path $env:windir "SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
@@ -295,6 +374,7 @@ try {
       exit 1
     }
   }
+  FasHochladen (Join-Path $tmp "fas.txt")
 } finally {
   try { Remove-Item -Recurse -Force $tmp } catch { }
 }

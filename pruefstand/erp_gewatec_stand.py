@@ -21,4 +21,28 @@ with sync_playwright() as p:
     pruefe("fehler" in t.lower() and "warn" in k and "Verbindung weg" in ti, "Fehler orange: %s %s" % (t, ti))
     t, k, ti = lauf(p, "{ am: new Date(Date.now() - 2*3600000).toISOString(), ok: true, zahlen: {} }")
     pruefe("warn" in k, "über eine Stunde alt orange")
+    # Liste der letzten Aktualisierungen und eingescannte FAs im Artikel
+    SAAT = GRUND + """
+TEST.daten.app_config = (TEST.daten.app_config || []).concat([{ schluessel:'gewatec_abgleich', wert: JSON.stringify({ am: new Date().toISOString(), ok: true, zahlen: {} }) }]);
+TEST.daten.gewatec_abgleich_log = [
+ { id: 2, am: new Date().toISOString(), ok: true, zahlen: { auftraege_neu: 2, lagerbuchungen: 1 }, details: { auftraege_neu: ['2026007095', '2026007096'], lagerbuchungen: ['10000-0355 +3835'] }, hinweise: [] },
+ { id: 1, am: new Date(Date.now() - 3600000).toISOString(), ok: false, fehler: 'Verbindung weg' } ];
+TEST.daten.dokumente = (TEST.daten.dokumente || []).concat([
+ { id: 'fa1', art: 'fa', hoco_nr: '10007-0589', titel: 'FA 2026000123 vom 02.02.2026', dateiname: '41.pdf', datei_url: 'https://x/41.pdf', erstellt_am: '2026-02-02T12:00:00' }]);
+"""
+    br, pg, pf = start(p, True)
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp"); pg.wait_for_selector("[data-erp-gewatec]", timeout=8000)
+    pg.click("[data-erp-gewatec]"); pg.wait_for_selector("[data-gewatec-lauf='2']")
+    t = pg.inner_text("[data-gewatec-log]")
+    pruefe("Neue Aufträge: 2" in t and "2026007095" in t and "10000-0355 +3835" in t, "Liste zeigt Änderungen mit Nummern")
+    pruefe("Verbindung weg" in t, "Liste zeigt Fehler")
+    breite = pg.evaluate("() => document.querySelector('[data-gewatec-log]').getBoundingClientRect().width")
+    pruefe(breite <= pg.viewport_size["width"], "Fenster nicht breiter als der Bildschirm")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pg.click("[data-erp-reiter='stamm']"); pg.wait_for_timeout(300)
+    pg.click("[data-erp-stamm='artikel']"); pg.wait_for_timeout(300)
+    pg.locator("[data-erp-zeile='a1']").click(); pg.wait_for_selector("[data-erp-artfenster]")
+    pg.click("[data-erp-artfenster] [data-gf-reiter='dokumente']"); pg.wait_for_selector("[data-erp-art-fas]", timeout=5000)
+    pruefe("FA 2026000123" in pg.inner_text("[data-erp-art-fas]"), "Artikel zeigt eingescannte FA")
+    br.close()
 print("Fehler:", "keine" if not fehler else fehler)
