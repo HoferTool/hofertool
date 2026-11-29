@@ -12,6 +12,7 @@ import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { Gruppe } from "./teile.jsx";
 import { zuschneiden } from "../teile/Zuschnitt.jsx";
 import { istAndererNutzer } from "../huelle/Anmeldung.jsx";
+import { ERP_BEREICHE, erpEinstellungenNeu, darfErpRechteSetzen, gruppenLaden } from "../daten/erpRechte.js";
 
 export default function Nutzer() {
   const bin = alt.istAdmin();
@@ -451,6 +452,8 @@ function NutzerFenster({ person, typen = [], mitPin: pinAnfang, zu }) {
         </div>
       )}
 
+      {darfErpRechteSetzen() && u.role !== "extern" && u.role !== "dienst" && <ErpRechte u={u} setU={setU} />}
+
       <div className="nutzerfenster__teil">
         <h3>Anmeldung</h3>
         <p className="es-gruppe__text">{anmeldungText} „Passwort setzen“ nimmt eine PIN weg.</p>
@@ -466,6 +469,59 @@ function NutzerFenster({ person, typen = [], mitPin: pinAnfang, zu }) {
           data-wert={u.is_active ? "0" : "1"} onClick={aktiv}>{u.is_active ? "Deaktivieren" : "Aktivieren"}</button>}
         <button className="knopf knopf--haupt" data-zu="" onClick={zu}>Fertig</button>
       </div>
+    </div>
+  );
+}
+
+// HOFER-ERP: Zugang und Benutzergruppe je Person (seit 1.969.0, Wunsch
+// Patrick 29. November 2026). Sieht nur Patrick; Externe und Dienstkonten
+// bekommen das Feld gar nicht, Admins dürfen alles (24. November 2026).
+// Die Gruppen selbst stehen unter Einstellungen → ERP-Rechte.
+function ErpRechte({ u, setU }) {
+  const [gruppen, setGruppen] = useState(null);
+  useEffect(() => { gruppenLaden().then(setGruppen); }, []);
+  const istAdm = u.role === "admin";
+  const ein = u.einstellungen || {};
+  const zugang = istAdm || !!ein.erpSehen;
+
+  // Liest die einstellungen frisch, damit nichts überschrieben wird,
+  // was die Person inzwischen selbst gespeichert hat
+  const speichern = async (was, gut) => {
+    const alt0 = u.einstellungen;
+    // gleich anzeigen, damit das Häkchen beim Klick umspringt
+    setU((x) => ({ ...x, einstellungen: erpEinstellungenNeu(x.einstellungen, was, gruppen) }));
+    const r = await alt.db.from("profiles").select("einstellungen").eq("id", u.id).maybeSingle();
+    if (r.error) { alt.meldung(alt.fehlertext(r.error), "fehler"); setU((x) => ({ ...x, einstellungen: alt0 })); return; }
+    const neu = erpEinstellungenNeu(r.data && r.data.einstellungen, was, gruppen);
+    setU((x) => ({ ...x, einstellungen: neu }));
+    const { error } = await alt.db.from("profiles").update({ einstellungen: neu }).eq("id", u.id);
+    if (error) { alt.meldung(alt.fehlertext(error), "fehler"); setU((x) => ({ ...x, einstellungen: alt0 })); return; }
+    alt.meldung(gut, "gut");
+  };
+  const g = gruppen && ein.erpGruppe ? gruppen.find((x) => x.id === ein.erpGruppe) : null;
+
+  return (
+    <div className="nutzerfenster__teil" data-erp-rechte={u.id}>
+      <h3>HOFER-ERP</h3>
+      {istAdm
+        ? <p className="es-gruppe__text">Admins dürfen im HOFER-ERP alles.</p>
+        : <>
+          <label className="schalter"><input type="checkbox" data-erp-zugang={u.id} checked={zugang}
+            onChange={(e) => speichern({ zugang: e.target.checked },
+              e.target.checked ? "Sieht jetzt das HOFER-ERP." : "Sieht das HOFER-ERP nicht mehr.")} />
+            <span>Zugriff auf das HOFER-ERP</span></label>
+          {zugang && gruppen && <label className="feld"><span>Benutzergruppe</span>
+            <select className="auswahl" data-erp-gruppe-wahl={u.id} value={ein.erpGruppe || ""}
+              onChange={(e) => speichern({ gruppe: e.target.value }, "Gruppe gespeichert.")}>
+              <option value="">Ohne Gruppe: darf alles</option>
+              {gruppen.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              {ein.erpGruppe && !g && <option value={ein.erpGruppe}>(gelöschte Gruppe: sieht nichts)</option>}
+            </select></label>}
+          {zugang && g && <p className="es-gruppe__text" data-erp-gruppe-rechte="">{ERP_BEREICHE
+            .filter(([w]) => (g.rechte || {})[w]).map(([w, t]) => t + ": " + (g.rechte[w] === "schreiben" ? "schreiben" : "lesen")).join(" · ")
+            || "Diese Gruppe sieht noch keinen Bereich."}</p>}
+          {zugang && <p className="es-gruppe__text">Gruppen anlegen und Rechte festlegen: Einstellungen → ERP-Rechte.</p>}
+        </>}
     </div>
   );
 }

@@ -21,6 +21,7 @@
 //    × (1 + Gewinn), ÷ (1 − Provision − Skonto − Rabatt), gerundet.
 // =================================================================
 import { alt } from "../bruecke.jsx";
+import { schreibenPruefen } from "./erpRechte.js";
 
 // Zahl aus einem Feld: Komma oder Punkt, Apostroph als Tausender
 export function z(wert) {
@@ -420,6 +421,7 @@ export async function maschinenLaden() {
 }
 
 export async function kalkulationSpeichern(k) {
+  await schreibenPruefen(["kalk"]); // Gruppe mit „Lesen“ ändert nichts (seit 1.969.0)
   const zeile = { nr: k.nr || null, kunde: k.daten.kopf.kunde || null, artikel: k.daten.kopf.artikel || null,
     daten: k.daten, geaendert_am: new Date().toISOString(), geaendert_von: alt.meineProfilId() };
   if (k.vorschau) zeile.vorschau = k.vorschau;
@@ -433,6 +435,7 @@ export async function kalkulationSpeichern(k) {
 }
 
 export async function maschineSpeichern(m) {
+  await schreibenPruefen(["kalk"]); // Gruppe mit „Lesen“ ändert nichts (seit 1.969.0)
   const zeile = { name: m.name || "Ohne Namen", sort: m.sort || 0, daten: m.daten || {},
     geaendert_am: new Date().toISOString(), geaendert_von: alt.meineProfilId() };
   if (m.id) {

@@ -14,6 +14,7 @@ import { SortKopf } from "./teile.jsx";
 import { belegOeffnen, geliefert, bestellArt } from "./Belege.jsx";
 import { useGewatecBelege, gwBelegOeffnen, gwBestellArt } from "./GewatecBelege.jsx";
 import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, belegSumme } from "../../daten/erp.js";
+import { erpDarfSchreiben } from "../../daten/erpRechte.js";
 
 const JOURNALE = [["auftrag", "Auftragsjournal"], ["bestellung", "Bestelljournal"], ["umsatz", "Umsatzentwicklung"]];
 const gemerkt = { journal: "auftrag", filter: {} };
@@ -315,6 +316,7 @@ function Umsatz({ d }) {
       felder: MONATE.map((m, i) => ({ name: "m" + i, label: m, wert: bud[i] != null ? String(bud[i]) : "" })), bestaetigen: "Speichern" });
     if (!w) return;
     const neu = { ...(budget || {}), [jahr]: MONATE.map((m, i) => zahl(w["m" + i])) };
+    if (!erpDarfSchreiben("statistik")) { alt.meldung("Nur lesen: In der Statistik darfst du nichts ändern.", "warn"); return; }
     const r = await alt.db.from("app_config").upsert([{ schluessel: BUDGET_KONFIG, wert: JSON.stringify(neu) }], { onConflict: "schluessel" });
     if (r.error) { alt.meldung("Budget nicht gespeichert: " + r.error.message, "fehler"); return; }
     setBudget(neu); alt.meldung("Budget gespeichert.", "gut");

@@ -15,6 +15,7 @@
 // =================================================================
 import { alt } from "../../bruecke.jsx";
 import { briefkopfHtml, BRIEF_CSS } from "../../teile/briefkopf.js";
+import { schreibenPruefen } from "../../daten/erpRechte.js";
 import { adresseText, chf, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
   posBetrag, kwText, folgePositionen, BELEGTYP } from "../../daten/erp.js";
 
@@ -229,6 +230,7 @@ export async function formularEinstellungenLaden(neu) {
   return einstellungen;
 }
 export async function formularEinstellungenSpeichern(neu) {
+  await schreibenPruefen(["stamm"]);
   const vorher = await alt.rueckSichern("app_config", { schluessel: FORMULAR_SCHLUESSEL });
   const r = await alt.db.from("app_config").upsert([{ schluessel: FORMULAR_SCHLUESSEL, wert: JSON.stringify(neu) }], { onConflict: "schluessel" });
   if (r.error) throw r.error;

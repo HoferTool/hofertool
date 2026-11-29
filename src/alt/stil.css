@@ -18137,3 +18137,14 @@ body.dunkel .erp-teststand__klein { color: #c5d0dc !important; }
 /* Gewatec-Knopf rot bei Fehler, z. B. Kontrolle meldet fehlende Zeilen (1.968.0); orange bleibt „lange nichts gehört“ */
 .erp-held__gewatec--fehler .erp-held__punkt { background: #ff4d4d; box-shadow: 0 0 8px #ff4d4d; }
 .erp-held__gewatec--fehler { border-color: rgba(255,90,90,.8); }
+
+/* HOFER-ERP: Hinweis „Nur lesen“ für Gruppen ohne Schreibrecht (seit 1.969.0) */
+.erp-nurlesen { margin: 8px 0; padding: 6px 12px; border-radius: 8px; background: #fff4d6; color: #6b4e00; font-weight: 600; font-size: 14px; }
+body.dunkel .erp-nurlesen { background: #4a3a10; }
+.erp-gruppen { display: grid; gap: 10px; }
+.erp-gruppe { border: 1px solid var(--linie, #d6dbe3); border-radius: 10px; padding: 10px 12px; }
+.erp-gruppe__kopf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.erp-gruppe__kopf input { flex: 1 1 160px; min-width: 0; }
+.erp-gruppe__rechte { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; margin-top: 8px; }
+.erp-gruppe__recht { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.erp-gruppe__recht select { max-width: 130px; }

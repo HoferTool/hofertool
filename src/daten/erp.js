@@ -7,6 +7,7 @@
 //  Bestand und Rückverfolgung rechnet die App aus erp_bewegungen.
 // =================================================================
 import { alt } from "../bruecke.jsx";
+import { schreibenPruefen, bereicheFuer, belegeMerken } from "./erpRechte.js";
 
 export const TABELLEN = ["erp_partner", "erp_bedingungen", "erp_lager", "erp_artikel",
   "erp_belege", "erp_positionen", "erp_bewegungen"];
@@ -49,6 +50,7 @@ export async function lagerplatzId(d, lagerart, platz) {
   if (!p) throw new Error("Lagerplatz fehlt (" + lagerart + ").");
   const da = d.lager.find((l) => l.lagerart === lagerart && l.platz.toLowerCase() === p.toLowerCase());
   if (da) return da.id;
+  await schreibenPruefen(bereicheFuer("erp_lager"));
   const r = await alt.zeitlimit(alt.db.from("erp_lager").insert({ lagerart, platz: p }).select("*").single(), 10000, "erp_lager");
   if (r.error) throw r.error;
   d.lager.push(r.data); d.lagerMap.set(r.data.id, r.data);
@@ -117,12 +119,15 @@ export async function allesLaden() {
   });
   d.posMap = new Map(d.positionen.map((p) => [p.id, p]));
   d.belege.sort((a, b) => String(b.nr).localeCompare(String(a.nr)));
+  belegeMerken(d.belege);
   d.nummern = await nummernLaden().catch(() => ({}));
   return d;
 }
 
 // ---------- Schreiben ----------
+// Jedes Schreiben prüft zuerst „Lesen oder Schreiben“ der Gruppe (seit 1.969.0)
 export async function einfuegen(tabelle, zeile) {
+  await schreibenPruefen(bereicheFuer(tabelle, zeile));
   const r = await alt.zeitlimit(alt.db.from(tabelle).insert(zeile).select("*").single(), 10000, tabelle);
   if (r.error) throw r.error;
   alt.merkeSchritt("ERP anlegen", alt.rueckWeg(tabelle, { id: r.data.id }));
@@ -131,6 +136,7 @@ export async function einfuegen(tabelle, zeile) {
 
 export async function aendern(tabelle, id, werte) {
   const vorher = await alt.rueckSichern(tabelle, { id });
+  await schreibenPruefen(bereicheFuer(tabelle, { ...(vorher[0] || {}), ...werte }));
   const r = await alt.zeitlimit(alt.db.from(tabelle).update(werte).eq("id", id).select("*").maybeSingle(), 10000, tabelle);
   if (r.error) throw r.error;
   if (vorher.length) alt.merkeSchritt("ERP ändern", alt.rueckSetz(tabelle, vorher[0], { id }));
@@ -139,6 +145,7 @@ export async function aendern(tabelle, id, werte) {
 
 export async function loeschen(tabelle, id) {
   const vorher = await alt.rueckSichern(tabelle, { id });
+  await schreibenPruefen(bereicheFuer(tabelle, vorher[0] || {}));
   const r = await alt.zeitlimit(alt.db.from(tabelle).delete().eq("id", id), 10000, tabelle);
   if (r.error) throw r.error;
   if (vorher.length) alt.merkeSchritt("ERP löschen", alt.rueckRein(tabelle, vorher));
@@ -198,6 +205,7 @@ export async function nummernLaden() {
   try { return r.data?.wert ? (typeof r.data.wert === "string" ? JSON.parse(r.data.wert) : r.data.wert) : {}; } catch { return {}; }
 }
 export async function nummernSpeichern(nummern) {
+  await schreibenPruefen(["stamm"]);
   const vorher = await alt.rueckSichern("app_config", { schluessel: NUMMERN_KONFIG });
   const r = await alt.db.from("app_config").upsert([{ schluessel: NUMMERN_KONFIG, wert: JSON.stringify(nummern) }], { onConflict: "schluessel" });
   if (r.error) throw r.error;

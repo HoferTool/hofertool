@@ -12,6 +12,7 @@ import Logistik from "./Logistik.jsx";
 import { alt } from "../../bruecke.jsx";
 import { gewatecLogOeffnen } from "./GewatecLog.jsx";
 import { teststandOeffnen } from "./Teststand.jsx";
+import { erpBereichDarf, erpDarfSchreiben, gruppenLaden } from "../../daten/erpRechte.js";
 
 // Reihenfolge: zuerst Kalkulation, Stammdaten gleich nach Rechnungen
 // (Wunsch Patrick 21. November 2026; 27. November 2026: Artikel nach Kalkulation,
@@ -27,7 +28,12 @@ const gemerkt = { reiter: "kalk", kalk: "modul" };
 teilMerken("erp", () => ({ ...gemerkt }), (z) => { Object.assign(gemerkt, z); });
 
 export default function ErpInhalt({ auffrischen }) {
-  const [reiter, setReiter] = useState(REITER.some(([w]) => w === gemerkt.reiter) ? gemerkt.reiter : "kalk");
+  // Nur die Reiter, die die Gruppe der Person sehen darf (seit 1.969.0, Einstellungen → Benutzer)
+  const [gruppenDa, setGruppenDa] = useState(false);
+  useEffect(() => { gruppenLaden().then(() => setGruppenDa(true)); }, [auffrischen]);
+  const reiterFrei = REITER.filter(([w]) => erpBereichDarf(w));
+  const [reiterWahl, setReiter] = useState(gemerkt.reiter);
+  const reiter = reiterFrei.some(([w]) => w === reiterWahl) ? reiterWahl : (reiterFrei[0] || [""])[0];
   const kalk = "modul";
   useGemerkt(gemerkt, { reiter, kalk });
   const { daten: d, fehler, neu } = useDaten(allesLaden, [auffrischen]);
@@ -37,17 +43,19 @@ export default function ErpInhalt({ auffrischen }) {
     <div className="erp">
       <ErpHeld />
       <div className="reiter">
-        {REITER.map(([w, t]) => <button key={w} className={"reiter__knopf" + (reiter === w ? " aktiv" : "")} data-erp-reiter={w}
+        {reiterFrei.map(([w, t]) => <button key={w} className={"reiter__knopf" + (reiter === w ? " aktiv" : "")} data-erp-reiter={w}
           onClick={() => setReiter(w)}>{t}</button>)}
       </div>
+      {gruppenDa && !reiterFrei.length && <div className="karte" data-erp-nichts=""><p>Für dich ist im HOFER-ERP noch kein Bereich freigegeben. Bitte beim Admin melden.</p></div>}
+      {reiter && !erpDarfSchreiben(reiter) && erpBereichDarf(reiter) && <div className="erp-nurlesen" data-erp-nurlesen="">👁 Nur lesen: hier kannst du nichts ändern.</div>}
       {fehler && <div className="karte karte--fehler"><p>{String(fehler.message || fehler)}</p></div>}
       {!d && !fehler && <div className="laedt">HOFER-ERP lädt …</div>}
-      {d && <>
-        {reiter === "auftrag" && <BelegListe d={d} neu={neu} typ="auftrag"
+      {d && gruppenDa && <>
+        {reiter === "auftrag" && <BelegListe d={d} neu={neu} typ="auftrag" ohneNeu={!erpDarfSchreiben("auftrag")}
           hinweis="Einzelauftrag mit Termin je Position, Rahmenauftrag mit Lieferplan (Abrufe). Daraus Fertigungsauftrag, Lieferschein und Proforma." />}
         {reiter === "fertigung" && <BelegListe d={d} neu={neu} typ="fertigung" ohneNeu
           hinweis="Fertigungsaufträge entstehen im Auftrag und übernehmen den Arbeitsplan des Artikels." />}
-        {reiter === "bestellung" && <BelegListe d={d} neu={neu} typ="bestellung"
+        {reiter === "bestellung" && <BelegListe d={d} neu={neu} typ="bestellung" ohneNeu={!erpDarfSchreiben("bestellung")}
           hinweis="Wie Aufträge, Einzel- oder Rahmenbestellung. Der Wareneingang bucht die Charge ins Lager." />}
         {reiter === "lieferschein" && <BelegListe d={d} neu={neu} typ="lieferschein" ohneNeu
           hinweis="Lieferscheine entstehen im Auftrag und liefern nur Bestand mit demselben Index." />}
@@ -84,7 +92,7 @@ function ErpHeld() {
         </div>
         <div className="erp-held__rechts">
           <div className="erp-held__status"><span className="erp-held__punkt" />System online</div>
-          <GewatecStand />
+          {erpBereichDarf("gewatec") && <GewatecStand />}
           {alt.istAdmin && alt.istAdmin() && <TeststandKnopf />}
         </div>
       </div>

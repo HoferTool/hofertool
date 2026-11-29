@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.969.0 (29. November 2026)
+
+- HOFER-ERP: Benutzergruppen mit „Kein Zugriff“, „Lesen“ oder „Schreiben“ je Bereich (Kalkulation, Artikel, Aufträge, Fertigung, Bestellungen, Logistik, Lieferscheine, Rechnungen, Stammdaten, Statistik, Gewatec-Abgleich nur lesen). Gruppen unter Einstellungen → ERP-Rechte, Zuteilung im Nutzerfenster; beides sieht nur Patrick. Gruppen in `app_config` „erp_gruppen“, je Person `einstellungen.erpGruppe`; Regeln in `src/daten/erpRechte.js`, Schreibsperre in `einfuegen`/`aendern`/`loeschen` und Kalkulation. Datenbank: `sql/erp-rechte.sql`. Test `pruefstand/erp_rechte.py`.
+
 ## 1.968.1 – Umsatzentwicklung geliefert und Abrufe wie Gewatec (29.11.2026)
 
 - „Umsatz (geliefert)“ zählt jetzt die im Gewatec noch nicht verrechneten Lieferscheine (Position ohne FaktuDatum, Kopf nicht OhneBerechnung, Liefermenge × Preis der Auftragsposition / Preiseinheit; Nov. 2'059.72 = Gewatec 2'060). `gewatec_abgleich` füllt dafür bei LS-Verlaufszeilen preis, preis_pro, betrag und erledigt; `gewatec-takt.ps1` liest dazu ältere, noch nicht verrechnete Lieferscheine. `useGewatecBelege` kann `offen`.
@@ -10,7 +14,6 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 ## 1.968.0 – Gewatec-Kontrolle (29.11.2026)
 
 - `gewatec-takt.ps1` zählt nach dem Lesen im Gewatec mit derselben Einschränkung nach (Fälligkeiten, LS/RE-Köpfe und -Positionen, Artikel, Anschriften, Bestellungen, Kalkulationen) und prüft, ob jede offene Fälligkeit ihre Auftragsposition und jede Position ihren Auftrag hat. Weicht etwas ab: nichts hochladen, kein Abgleich, `gewatec_fehler` mit der Liste, nächstes Mal alles neu. Gewatec-Knopf bei Fehler rot (`erp-held__gewatec--fehler`).
-
 ## Gewatec-Takt (29. November 2026, ohne neue App-Version)
 
 - `gewatec-takt.ps1`: `$lk`/`$rk` überschrieben `$LK`/`$RK` (PowerShell kennt kein Gross/Klein), darum kamen Lieferschein- und Rechnungsköpfe nur als Nummern an und neue LS/RE fehlten im Verlauf. Umbenannt in `$lkNr`/`$rkNr`.

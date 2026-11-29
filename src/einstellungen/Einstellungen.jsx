@@ -17,6 +17,8 @@ import Farben from "./Farben.jsx";
 import Symbole from "./Symbole.jsx";
 import MahnBilder from "./MahnBilder.jsx";
 import Nutzer from "./Nutzer.jsx";
+import ErpRechte from "./ErpRechte.jsx";
+import { darfErpRechteSetzen } from "../daten/erpRechte.js";
 import Sicherung from "./Sicherung.jsx";
 import PlanwandArchiv from "./PlanwandArchiv.jsx";
 import EinrichtblattPdf from "./EinrichtblattPdf.jsx";
@@ -51,7 +53,9 @@ const REITER = [["allgemein", "Allgemein"], ["temp", "Temp", "temp"], ["dokument
                 ["outlook", "Outlook", true], ["radio", "Radio", true],
                 ["fehler", "Fehlerprotokoll", true], ["farben", "Farben und Material", "mat"],
                 ["symbole", "Symbole", true],
-                ["nutzer", "Nutzer", true]];
+                ["nutzer", "Nutzer", true],
+                // Benutzergruppen fürs HOFER-ERP, nur Patrick (seit 1.969.0)
+                ["erprechte", "ERP-Rechte", "erp"]];
 
 const THEMEN = [["blau", "Blau"], ["rot", "Rot"], ["gruen", "Grün"], ["gelb", "Gelb"],
                 ["rosa", "Rosa"], ["violett", "Violett"], ["orange", "Orange"]];
@@ -80,7 +84,7 @@ function Einstellungen({ zu }) {
   // „Wartungsvorlagen sollen alle alle sehen“); ablegen und ändern weiter nur
   // mit Schreibrecht (`darf` in WartungVorlagen.jsx und Wartung.jsx)
   const wartung = !alt.istExtern() && alt.meineRolle() !== "dienst";
-  const reiter = REITER.filter(([, , wer]) => wer === "temp" ? temp : wer === "wartung" ? wartung
+  const reiter = REITER.filter(([, , wer]) => wer === "erp" ? darfErpRechteSetzen() : wer === "temp" ? temp : wer === "wartung" ? wartung
     : !wer || bin || (wer === "dok" && dok) || (wer === "mat" && mat));
   if (!reiter.some(([w]) => w === alt.einst.reiter)) alt.einst.reiter = reiter[0][0];
   const [offen, setOffen] = useState(alt.einst.reiter);
@@ -98,6 +102,7 @@ function Einstellungen({ zu }) {
   else if (offen === "outlook") inhalt = <><Mailkonto /><FerienVerteiler /></>;
   else if (offen === "radio") inhalt = <RadioSender />;
   else if (offen === "symbole") inhalt = <><Symbole /><MahnBilder /></>;
+  else if (offen === "erprechte") inhalt = <ErpRechte />;
   else inhalt = <Nutzer />;
 
   return (

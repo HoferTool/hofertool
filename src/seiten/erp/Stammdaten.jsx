@@ -14,6 +14,7 @@ import { artikelFensterOeffnen, neuerIndex } from "./ArtikelFenster.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { umbuchenOeffnen, BewegungListe } from "./Bewegungen.jsx";
 import FormularDesigner from "./FormularDesigner.jsx";
+import { schreibenPruefen } from "../../daten/erpRechte.js";
 
 export const STAMM_REITER = [
   ["lieferant", "Lieferanten"], ["kunde", "Kunden"], ["artikel", "Artikel"], ["betriebsmittel", "Betriebsmittel"],
@@ -214,6 +215,7 @@ async function ausHoferTool(art, d, neu) {
     text: alt.zahlText(neue.length) + " " + ARTIKELART[art] + " übernehmen?" + (art === "hofer" ? " Index bleibt leer, bitte bei Bedarf ergänzen." : ""),
     bestaetigen: "Übernehmen" });
   if (!ok) return;
+  await schreibenPruefen(["artikel", "stamm"]);
   for (let i = 0; i < neue.length; i += 500) {
     const r = await alt.db.from("erp_artikel").insert(neue.slice(i, i + 500));
     if (r.error) throw r.error;
