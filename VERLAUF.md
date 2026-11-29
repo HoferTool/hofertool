@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.965.0 (29. November 2026)
+
+- Gewatec-Abgleich alle 15 Minuten bis zum Echtstart: `skripte/gewatec-takt.ps1` (über hofertool.ps1, nur auf eingeschaltetem Rechner) und `sql/gewatec-abgleich.sql` (`gewatec_hochladen`, `gewatec_abgleich`, `gewatec_fehler`). Im HOFER-ERP-Kopf steht neu, wann zuletzt abgeglichen wurde (orange bei Fehler oder über einer Stunde alt).
+
 ## 1.963.0 (28. November 2026)
 
 Umsatzentwicklung: Vergleich „alle bis 2016“ (alle Vorjahre mit Gewatec-Verlauf). Bei mehr als drei Vorjahren stehen die Bilder untereinander und breiter, zwölf Farben.

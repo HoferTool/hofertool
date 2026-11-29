@@ -1,0 +1,520 @@
+-- Gewatec-Abgleich (Wunsch Patrick 29. November 2026: „automatisiert … bis wir dann echtstart haben“,
+-- „echtzeit, sobald sich in gewatec etwas ändert“).
+--
+-- Ein PC mit Gewatec (skripte/gewatec-abgleich.ps1) liest die Gewatec-Ansichten nur lesend, schickt
+-- sie mit gewatec_hochladen() in die Tabelle gewatec_roh und ruft danach gewatec_abgleich() auf.
+-- Der Abgleich ergänzt im HOFER-ERP, was im Gewatec neu oder anders ist:
+--   1. neue Artikel (Hofer-Artikel und Rohmaterial)
+--   2. offene Kundenaufträge: neue anlegen, offene Mengen und Termine nachführen, erledigte abschliessen
+--   3. offene Fremdleistungs-Bestellungen: neue anlegen, erledigte abschliessen
+--   4. Lagerbestand: Unterschied zum letzten Gewatec-Stand als Korrektur buchen
+--   5. Gewatec-Verlauf (erp_belege_gewatec) mit Porto und Verpackung
+--   6. neue Kalkulationen aus WinKalk
+-- Was jemand im HOFER-ERP selbst angelegt hat (ohne daten.gewatec), bleibt unberührt.
+-- Den Stand (wann, ob gut, wie viel) schreibt er in app_config „gewatec_abgleich“.
+--
+-- Gefahrlos mehrfach ausführbar. Die App läuft auch ohne diese Datei.
+
+-- ---------- Tabellen ----------
+create table if not exists public.gewatec_roh (
+  id bigserial primary key,
+  quelle text not null,
+  daten jsonb not null,
+  am timestamptz not null default now()
+);
+create index if not exists gewatec_roh_quelle on public.gewatec_roh (quelle);
+alter table public.gewatec_roh enable row level security;
+revoke all on public.gewatec_roh from anon, authenticated;
+
+-- Letzter Gewatec-Lagerstand je Lagerbestand-Zeile: der Abgleich bucht nur den Unterschied dazu
+create table if not exists public.gewatec_lager_stand (
+  lb text primary key,
+  gw_artikel text not null,
+  rest numeric not null,
+  kuerzel text,
+  bemerkung text,
+  idx text,
+  lager_id uuid
+);
+alter table public.gewatec_lager_stand enable row level security;
+revoke all on public.gewatec_lager_stand from anon, authenticated;
+
+-- Gewatec-Anschrift einer Bestellung → Lieferant (steht nur in den Wareneingängen)
+create table if not exists public.gewatec_anschrift_lieferant (
+  anschrift text primary key,
+  lieferant text not null
+);
+alter table public.gewatec_anschrift_lieferant enable row level security;
+revoke all on public.gewatec_anschrift_lieferant from anon, authenticated;
+
+-- ---------- Helfer ----------
+create or replace function public.gw_n(v text) returns numeric language sql immutable as $$
+  select case when v ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$' then trim(v)::numeric end $$;
+create or replace function public.gw_d(v text) returns date language sql immutable as $$
+  select case when v ~ '^\d{4}-\d{2}-\d{2}' then left(v, 10)::date end $$;
+create or replace function public.gw_pe(v text) returns numeric language sql immutable as $$
+  select case coalesce(nullif(trim(v), ''), '1') when '2' then 10 when '3' then 100 when '4' then 1000 else 1 end $$;
+create or replace function public.gw_z(v text) returns text language sql immutable as $$
+  select case when v is null or v = '' then '' when v ~ '^-?[0-9]+(\.[0-9]+)?$' then
+    case when v::numeric = 0 then '' when position('.' in v::numeric::text) > 0 then rtrim(rtrim(v::numeric::text, '0'), '.') else v::numeric::text end
+  else v end $$;
+create or replace function public.gw_darf() returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select bin_dienst()), false) or coalesce((select erp_darf()), false) $$;
+
+-- ---------- Hochladen ----------
+-- p_neu = true beim ersten Stück einer Ansicht: die alten Zeilen dieser Ansicht gehen weg
+create or replace function public.gewatec_hochladen(p_quelle text, p_zeilen jsonb, p_neu boolean default false)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not (select gw_darf()) then raise exception 'keine Berechtigung'; end if;
+  if p_neu then delete from gewatec_roh where quelle = p_quelle; end if;
+  insert into gewatec_roh (quelle, daten) select p_quelle, z from jsonb_array_elements(p_zeilen) z;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+grant execute on function public.gewatec_hochladen(text, jsonb, boolean) to authenticated;
+
+-- ---------- Kalkulation aus WinKalk bauen (wie beim ersten Import am 25. November 2026) ----------
+create or replace function public.gw_kalk_bauen(p_nr text) returns jsonb language plpgsql as $function$
+declare
+  k jsonb; z jsonb; st jsonb; avgs jsonb; n int; s jsonb; staffeln jsonb := '[]'; ags jsonb := '[]';
+  a jsonb; i int; key text; mid uuid; typ text; m1 text; multi boolean; ext boolean;
+  ag jsonb; sv jsonb; je text; f numeric; g numeric; te text; er text; fo text; rf numeric;
+begin
+  select daten into k from gewatec_roh where quelle='tblKLKKopf' and daten->>'Kalkulationsnummer'=p_nr limit 1;
+  if k is null then return null; end if;
+  select daten into z from gewatec_roh where quelle='tblKLKStaffelZusatz' and daten->>'Kalkulationsnummer'=p_nr limit 1;
+  n := greatest(coalesce(nullif(k->>'Staffeln','')::int,1),1);
+  select coalesce(jsonb_agg(daten order by (daten->>'StaffelNummer')::int),'[]') into st from gewatec_roh
+    where quelle='tblKLKStaffel' and daten->>'Kalkulationsnummer'=p_nr and (daten->>'StaffelNummer')::int <= n;
+  select coalesce(jsonb_agg(daten order by (daten->>'Nummer')::int),'[]') into avgs from gewatec_roh
+    where quelle='tblKLKAVG' and daten->>'Kalkulationsnummer'=p_nr;
+  n := jsonb_array_length(st);
+  for i in 0..n-1 loop
+    s := st->i;
+    staffeln := staffeln || jsonb_build_array(jsonb_build_object(
+      'menge', gw_z(s->>'Stueckzahl'), 'lose', gw_z(s->>'FertigungsLose'), 'lieferlose', gw_z(s->>'LieferLose'),
+      'angebot', gw_z(s->>'Angebotspreis'), 'ag', '{}'::jsonb,
+      'preis', jsonb_build_object(
+        'gewinn', gw_z(s->>'GewinnProzent'), 'skonto', gw_z(s->>'SkontoProzent'), 'prov', gw_z(s->>'ProvisionProzent'),
+        'vwgk', gw_z(s->>'VwVtGemeinkostenProzent'), 'zinsPct', gw_z(s->>'Verzinsung'), 'zinsMonate', gw_z(s->>'Monate'),
+        'transPausch', gw_z(s->>'FrachtPauschal'), 'transPct', gw_z(s->>'FrachtProzent'), 'transport', gw_z(s->>'FrachtPro'),
+        'verpPausch', gw_z(s->>'VerpackPauschal'), 'verpPct', gw_z(s->>'VerpackProzent'), 'verpackung', gw_z(s->>'VerpackPro'),
+        'sek', '', 'eil', '', 'rabatt', '', 'eilArt', 'pauschal', 'rundung', '0.01', 'waehrung', 'CHF')));
+  end loop;
+  if n = 0 then
+    staffeln := jsonb_build_array(jsonb_build_object('menge','','lose','1','lieferlose','1','angebot','','ag','{}'::jsonb,'preis','{}'::jsonb));
+  end if;
+  for a in select * from jsonb_array_elements(avgs) loop
+    if coalesce(a->>'Deaktiviert','0') <> '0' then continue; end if;
+    key := 'w' || (a->>'Nummer');
+    typ := nullif(a->>'MaschinenTyp1',''); m1 := nullif(a->>'Maschine1','');
+    mid := null;
+    if typ is not null then select id into mid from kalk_maschinen where lower(name)=lower(typ) limit 1; end if;
+    if mid is null and typ is not null then select id into mid from kalk_maschinen where lower(trim(split_part(name,' (',1)))=lower(trim(typ)) limit 1; end if;
+    if mid is null and typ is not null then select id into mid from kalk_maschinen where lower(replace(split_part(name,' (',1),'-',''))=lower(replace(trim(typ),'-','')) limit 1; end if;
+    if mid is null and substring(coalesce(m1,'') from '^\s*(\d{3})') is not null then
+      select id into mid from kalk_maschinen km where exists (
+        select 1 from regexp_matches(coalesce(substring(km.name from '\((.*)\)'),''), '(\d{3})(?:[–-](\d{3}))?', 'g') r
+        where substring(m1 from '^\s*(\d{3})')::int between r[1]::int and coalesce(r[2], r[1])::int) limit 1;
+    end if;
+    if mid is null and m1 = '1000' then select id into mid from kalk_maschinen where id = '62afb8c9-1a6a-4ca8-8d2a-61b7a98302ae'; end if;
+    if mid is null and m1 = '1002' then select id into mid from kalk_maschinen where id = '0ab6bd7f-ce5f-46a9-8ae1-b48f594ef39a'; end if;
+    if mid is null and m1 = '1003' then select id into mid from kalk_maschinen where id = '32cba0fd-024d-44ed-9443-16b4a999a22a'; end if;
+    ext := mid is null and coalesce(nullif(a->>'Kostensatz1',''),'0')::numeric > 0;
+    if ext then
+      je := case a->>'KostensatzEinheit' when '0' then 'kg' when '3' then '100stk' when '4' then '1000stk' else 'stk' end;
+      ag := jsonb_build_object('key',key,'art','extern','bez',coalesce(nullif(a->>'Beschreibung',''),a->>'Arbeitsvorgang',''),
+        'extern', gw_z(a->>'Kostensatz1'), 'je', je, 'posten', gw_z(a->>'Postensatz'), 'postenBis', gw_z(a->>'PostensatzBis'));
+      for i in 1..n loop
+        if i > 5 then exit; end if;
+        sv := jsonb_build_object('extern', gw_z(a->>('Kostensatz'||i)));
+        staffeln := jsonb_set(staffeln, array[(i-1)::text,'ag',key], sv);
+      end loop;
+    else
+      multi := coalesce(a->>'Multimaschinell','0') = '1';
+      for i in 1..least(n,5) loop
+        if coalesce(a->>('Stueckzeit'||i),'')<>coalesce(a->>'Stueckzeit1','') or coalesce(a->>('Ruestzeit'||i),'')<>coalesce(a->>'Ruestzeit1','')
+          or coalesce(a->>('RuestzeitFolgeruesten'||i),'')<>coalesce(a->>'RuestzeitFolgeruesten1','')
+          or coalesce(a->>('FertigungsGKProz'||i),'')<>coalesce(a->>'FertigungsGKProz1','')
+          or coalesce(a->>('stAuslastung'||i),'')<>coalesce(a->>'stAuslastung1','') then multi := true; end if;
+      end loop;
+      for i in 1..greatest(least(n,5),1) loop
+        f := case coalesce(a->>('Stueckzeiteinheit'||i),'0') when '1' then 60 when '2' then 3600 else 1 end;
+        g := nullif(coalesce(nullif(a->>('StueckzeitPro'||i),''),'1')::numeric,0);
+        rf := case coalesce(a->>('RuestzeitEinheit'||i),'2') when '1' then 1/60.0 when '0' then 1/3600.0 else 1 end;
+        te := gw_z(round(coalesce(nullif(a->>('Stueckzeit'||i),''),'0')::numeric * f / coalesce(g,1), 4)::text);
+        er := gw_z(round(coalesce(nullif(a->>('Ruestzeit'||i),''),'0')::numeric * rf, 4)::text);
+        fo := gw_z(round(coalesce(nullif(a->>('RuestzeitFolgeruesten'||i),''),'0')::numeric * rf, 4)::text);
+        sv := jsonb_build_object('te',te,'erst',er,'folge',fo,'fgk',gw_z(a->>('FertigungsGKProz'||i)),'laufTag',gw_z(a->>('stAuslastung'||i)));
+        if i = 1 then
+          ag := jsonb_build_object('key',key,'art','intern','bez',coalesce(nullif(a->>'Beschreibung',''),a->>'Arbeitsvorgang',''),
+            'masch', coalesce(mid::text,''), 'multi', multi) || sv;
+        end if;
+        if multi and n >= i then staffeln := jsonb_set(staffeln, array[(i-1)::text,'ag',key], sv); end if;
+      end loop;
+    end if;
+    ags := ags || jsonb_build_array(ag);
+  end loop;
+  return jsonb_build_object(
+    'kopf', jsonb_build_object('kunde',coalesce(k->>'Name1',''),'zusatz',coalesce(k->>'Name2',''),'strasse',coalesce(k->>'Strasse',''),
+      'land',coalesce(k->>'Land',''),'plz',coalesce(k->>'Postleitzahl',''),'ort',coalesce(k->>'Ort',''),'artikel',coalesce(k->>'Artikel',''),
+      'zeichnung',coalesce(k->>'ArtikelZeichnung',''),'index',coalesce(k->>'Zeichnungsindex',''),'ident',coalesce(k->>'ArtikelNummer',''),
+      'bezeichnung',coalesce(k->>'ArtTextZeile1',''),'anfrage',coalesce(k->>'AnfrageNummer',''),'zeichen',coalesce(k->>'AnfrageZeichen',''),
+      'notizen', coalesce((select string_agg(daten->>'Kommentar', E'\n' order by gw_n(daten->>'LfdNrKommentar')) from gewatec_roh
+                  where quelle='tblKLKKommentar' and daten->>'Kalkulationsnummer'=p_nr), ''),
+      'zusatzinfo', coalesce((select string_agg(daten->>'Text', E'\n' order by gw_n(daten->>'Nummer')) from gewatec_roh
+                  where quelle='tblKLKTexte' and daten->>'Kalkulationsnummer'=p_nr), '')),
+    'staffeln', staffeln,
+    'material', jsonb_build_object('bez',coalesce(nullif(k->>'MaterialCode',''),k->>'MatTextZeile1',''),'nr','',
+      'preis', gw_z(st->0->>'Materialpreis'),'gk','','gkPausch','','modus','hand','einsatz',gw_z(k->>'MaterialEinsatz'),
+      'd','','dichte','','stange','','rest','','laenge','','ausschuss',''),
+    'ags', ags,
+    'preis', jsonb_build_object('rundung','0.01','waehrung','CHF','eilArt','pauschal'),
+    'angebot', jsonb_build_object('lieferzeit',coalesce(k->>'Lieferzeit',''),'lieferbed','','versand','','zahlung','','gueltig',''),
+    'winkalk', jsonb_build_object('kopf',k,'staffeln',st,'avg',avgs,'zusatz',z));
+end $function$;
+
+-- ---------- Der Abgleich ----------
+create or replace function public.gewatec_abgleich() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  z jsonb := '{}'::jsonb; n int; hinweise text[] := '{}'; v_nr text; d jsonb; k jsonb; dt timestamptz;
+begin
+  if not (select gw_darf()) then raise exception 'keine Berechtigung'; end if;
+
+  -- Gewatec-Anschrift → Kunde bzw. Lieferant
+  create temp table t_kunde on commit drop as
+    select distinct on (a) a, ks from (
+      select daten->>'Anschrift' a, daten->>'Kundenstamm' ks, 1 o from gewatec_roh where quelle = 'vKundenRechnungsanschrift'
+      union all select daten->>'Anschrift', daten->>'Kundenstamm', 2 from gewatec_roh where quelle = 'vKundenLieferanschrift') x
+    where a is not null order by a, o;
+  insert into gewatec_anschrift_lieferant (anschrift, lieferant)
+    select distinct on (daten->>'Anschrift') daten->>'Anschrift', daten->>'lieferantenstamm' from gewatec_roh
+    where quelle = 'vReEingangBe' and coalesce(daten->>'Anschrift', '') <> '' and coalesce(daten->>'lieferantenstamm', '') <> ''
+    order by daten->>'Anschrift'
+  on conflict (anschrift) do update set lieferant = excluded.lieferant;
+
+  -- 1. Neue Artikel
+  insert into erp_artikel (art, nr, idx, bezeichnung, zeichnung, einheit, aktiv, kunde_id, daten)
+  select case when r.daten->>'Typtext' = 'Material' then 'rohmaterial' else 'hofer' end,
+    trim(r.daten->>'Code'),
+    case when r.daten->>'Typtext' = 'Material' then '' else coalesce(trim(r.daten->>'Zeichnungsindex'), '') end,
+    nullif(trim(r.daten->>'Matchcode'), ''), nullif(trim(r.daten->>'Zeichnung'), ''),
+    case when r.daten->>'Typtext' = 'Material' then 'kg' else 'Stk' end, true,
+    (select p.id from erp_partner p where p.art = 'kunde' and p.daten->>'gewatec_id' = r.daten->>'Kundenstamm' limit 1),
+    jsonb_strip_nulls(jsonb_build_object('gewatec_id', r.daten->>'ArtikelID', 'gewatec', r.daten,
+      'gruppe', nullif(r.daten->>'Gkuerzel', ''), 'aus_gewatec_import', true, 'aus_abgleich', current_date::text,
+      case when r.daten->>'Typtext' = 'Material' then 'werkstoff' else 'ident' end, nullif(trim(r.daten->>'IdentNr'), '')))
+  from gewatec_roh r
+  where r.quelle = 'vArtikel' and coalesce(r.daten->>'Inaktiv', '0') <> '1' and coalesce(trim(r.daten->>'Code'), '') <> ''
+    and not exists (select 1 from erp_artikel a where a.daten->>'gewatec_id' = r.daten->>'ArtikelID')
+    and not exists (select 1 from erp_artikel a where a.nr = trim(r.daten->>'Code')
+      and coalesce(a.idx, '') = case when r.daten->>'Typtext' = 'Material' then '' else coalesce(trim(r.daten->>'Zeichnungsindex'), '') end);
+  get diagnostics n = row_count; z := z || jsonb_build_object('artikel_neu', n);
+
+  -- 2. Kundenaufträge: offene Fälligkeiten je Auftragsposition
+  create temp table t_f on commit drop as
+    select daten->>'Auftragsposition' ap, gw_d(daten->>'Faelligkeitsdatum') t,
+      trim_scale(coalesce(gw_n(daten->>'AngezeigteMenge'), gw_n(daten->>'Faelligkeitsmenge'), 0)) m,
+      coalesce(daten->>'Bemerkung', '') bem,
+      (daten->>'Abruf' = '1' or to_char(gw_d(daten->>'Faelligkeitsdatum'), 'MM-DD') = '12-31') ab
+    from gewatec_roh where quelle = 'vFaelligkeitsposition' and daten->>'Aktuell' = '1' and daten->>'Erledigt' = '0';
+  create temp table t_ap on commit drop as
+    select ap,
+      jsonb_agg(case when ab then jsonb_build_object('kw', '', 'bis', t::text, 'abruf', true, 'menge', m, 'termin', '', 'bemerkung', bem)
+        else jsonb_build_object('kw', to_char(t, 'IW/IY'), 'menge', m, 'termin', t::text, 'bemerkung', bem) end order by ab, t) abrufe,
+      sum(m) menge, coalesce(min(t) filter (where not ab), min(t)) termin, bool_or(ab) rahmen
+    from t_f group by ap;
+
+  if (select count(*) from t_ap) < 50 then
+    hinweise := hinweise || 'Aufträge übersprungen: zu wenige offene Fälligkeiten geliefert'::text;
+  else
+    -- offene Positionen nachführen (nicht, wenn im HOFER-ERP schon selbst geliefert wurde)
+    update erp_positionen p set menge = a.menge, termin = a.termin, termin_kw = to_char(a.termin, 'IW/IY'),
+      daten = p.daten || jsonb_build_object('abrufe', a.abrufe)
+    from t_ap a, erp_belege b
+    where b.id = p.beleg_id and b.typ = 'auftrag' and b.daten ? 'gewatec' and p.daten->'gewatec'->>'AuftragsPosition' = a.ap
+      and not exists (select 1 from erp_positionen q join erp_belege qb on qb.id = q.beleg_id where q.bezug_id = p.id and not qb.daten ? 'gewatec')
+      and (p.menge is distinct from a.menge or p.termin is distinct from a.termin or p.daten->'abrufe' is distinct from a.abrufe);
+    get diagnostics n = row_count; z := z || jsonb_build_object('auftragspositionen_nachgefuehrt', n);
+    -- im Gewatec erledigte Positionen: keine offenen Termine mehr
+    update erp_positionen p set daten = p.daten - 'abrufe'
+    from erp_belege b
+    where b.id = p.beleg_id and b.typ = 'auftrag' and b.status = 'offen' and b.daten ? 'gewatec' and p.daten ? 'abrufe'
+      and p.daten->'gewatec' ? 'AuftragsPosition' and not exists (select 1 from t_ap a where a.ap = p.daten->'gewatec'->>'AuftragsPosition')
+      and not exists (select 1 from erp_positionen q join erp_belege qb on qb.id = q.beleg_id where q.bezug_id = p.id and not qb.daten ? 'gewatec');
+    update erp_belege b set status = 'abgeschlossen', daten = b.daten || '{"verlauf": true}'::jsonb, geaendert_am = now()
+    where b.typ = 'auftrag' and b.status = 'offen' and b.daten ? 'gewatec'
+      and exists (select 1 from erp_positionen p where p.beleg_id = b.id and p.daten->'gewatec' ? 'AuftragsPosition')
+      and not exists (select 1 from erp_positionen p join t_ap a on a.ap = p.daten->'gewatec'->>'AuftragsPosition' where p.beleg_id = b.id)
+      and not exists (select 1 from erp_positionen p join erp_positionen q on q.bezug_id = p.id join erp_belege qb on qb.id = q.beleg_id
+                      where p.beleg_id = b.id and not qb.daten ? 'gewatec');
+    get diagnostics n = row_count; z := z || jsonb_build_object('auftraege_abgeschlossen', n);
+    update erp_belege b set status = 'offen', daten = b.daten - 'verlauf', geaendert_am = now()
+    where b.typ = 'auftrag' and b.status = 'abgeschlossen' and b.daten ? 'gewatec'
+      and exists (select 1 from erp_positionen p join t_ap a on a.ap = p.daten->'gewatec'->>'AuftragsPosition' where p.beleg_id = b.id);
+
+    -- neue Aufträge mit offenen Positionen
+    create temp table t_au on commit drop as
+      select distinct on (p.daten->>'AuftragsIDIntern') p.daten->>'AuftragsIDIntern' nr, p.daten pd,
+        (select r.daten from gewatec_roh r where r.quelle = 'vAuftrag' and r.daten->>'Auftrag' = p.daten->>'Auftrag' limit 1) kd
+      from gewatec_roh p
+      where p.quelle = 'vAuftragsPosition' and exists (select 1 from t_ap a where a.ap = p.daten->>'AuftragsPosition')
+        and not exists (select 1 from erp_belege b where b.typ = 'auftrag' and b.nr = p.daten->>'AuftragsIDIntern')
+      order by p.daten->>'AuftragsIDIntern', gw_n(p.daten->>'AuftragsPosNr');
+    insert into erp_belege (typ, nr, partner_id, art, status, datum, daten)
+    select 'auftrag', t.nr,
+      (select pa.id from erp_partner pa join t_kunde k on k.ks = pa.daten->>'gewatec_id'
+        where pa.art = 'kunde' and k.a = coalesce(t.kd->>'Anschrift', t.pd->>'Anschrift') limit 1),
+      case when exists (select 1 from gewatec_roh p join t_ap a on a.ap = p.daten->>'AuftragsPosition'
+                        where p.quelle = 'vAuftragsPosition' and p.daten->>'AuftragsIDIntern' = t.nr and a.rahmen) then 'rahmen' else 'einzel' end,
+      'offen', coalesce(gw_d(t.kd->>'Auftragsdatum'), gw_d(t.pd->>'Auftragsdatum'), current_date),
+      jsonb_strip_nulls(jsonb_build_object('gewatec', coalesce(t.kd, '{}'::jsonb), 'ihre_nr', nullif(t.pd->>'BestellNr', ''),
+        'ihre_datum', gw_d(t.pd->>'BestellDatum')::text, 'zeichen', nullif(t.pd->>'BestellZeichen', ''),
+        'aus_abgleich', current_date::text,
+        'anschrift', (select jsonb_build_object('name', l.daten->>'Name1', 'strasse', l.daten->>'Strasse', 'plz', l.daten->>'Haus_PLZ', 'ort', l.daten->>'Ort')
+                      from gewatec_roh l where l.quelle = 'vKundenLieferanschrift'
+                        and l.daten->>'Anschrift' = coalesce(t.kd->>'VersandAnschrift', t.pd->>'VersandAnschrift') limit 1)))
+    from t_au t;
+    get diagnostics n = row_count; z := z || jsonb_build_object('auftraege_neu', n);
+    insert into erp_positionen (beleg_id, pos, artikel_id, text, menge, einheit, preis, termin, termin_kw, daten)
+    select b.id, coalesce(gw_n(p.daten->>'AuftragsPosNr')::int, 1),
+      (select a.id from erp_artikel a where a.daten->>'gewatec_id' = p.daten->>'ArtikelID' limit 1),
+      p.daten->>'Beschreibung', coalesce(o.menge, trim_scale(gw_n(p.daten->>'Menge'))), coalesce(nullif(p.daten->>'kuerzel', ''), 'Stk'),
+      gw_n(p.daten->>'Preis'), o.termin, to_char(o.termin, 'IW/IY'),
+      jsonb_strip_nulls(jsonb_build_object('pe', gw_pe(p.daten->>'PreisPro'), 'idx', coalesce(p.daten->>'Zeichnungsindex', ''),
+        'abrufe', o.abrufe, 'gewatec', p.daten))
+    from gewatec_roh p
+    join t_au t on t.nr = p.daten->>'AuftragsIDIntern'
+    join erp_belege b on b.typ = 'auftrag' and b.nr = t.nr
+    left join t_ap o on o.ap = p.daten->>'AuftragsPosition'
+    where p.quelle = 'vAuftragsPosition'
+      and not exists (select 1 from erp_positionen q where q.beleg_id = b.id and q.daten->'gewatec'->>'AuftragsPosition' = p.daten->>'AuftragsPosition');
+  end if;
+
+  -- 3. Offene Bestellungen: Fremdleistungen (Hofer-Artikel, nicht erledigt) und Einkauf (noch nicht ganz geliefert),
+  --    wie bei der Übernahme am 25. und 27. November 2026
+  create temp table t_bp on commit drop as
+    select p.daten d, a.id artikel_id, a.idx, a.einheit, a.art = 'hofer' fremd
+    from gewatec_roh p join erp_artikel a on a.daten->>'gewatec_id' = p.daten->>'ArtikelID'
+    where p.quelle = 'vBestellPosition' and p.daten->>'Erledigt' = '0'
+      and (a.art = 'hofer' or coalesce(gw_n(p.daten->>'Liefermenge'), 0) < coalesce(gw_n(p.daten->>'Menge'), 0));
+  if (select count(*) from t_bp) < 5 then
+    hinweise := hinweise || 'Bestellungen übersprungen: zu wenige offene Bestellpositionen geliefert'::text;
+  else
+    insert into erp_belege (typ, nr, partner_id, art, status, datum, daten)
+    select distinct on (p.d->>'BestellIDIntern') 'bestellung', p.d->>'BestellIDIntern',
+      (select pa.id from erp_partner pa join gewatec_anschrift_lieferant m on m.lieferant = pa.daten->>'gewatec_id'
+        where pa.art = 'lieferant' and m.anschrift = coalesce(k.daten->>'Anschrift', p.d->>'Anschrift') limit 1),
+      'einzel', 'offen', coalesce(gw_d(k.daten->>'Bestelldatum'), current_date),
+      jsonb_strip_nulls(jsonb_build_object('quelle', 'Gewatec-Abgleich ' || to_char(current_date, 'DD.MM.YYYY'),
+        'fremdleistung', case when exists (select 1 from t_bp f where f.fremd and f.d->>'BestellIDIntern' = p.d->>'BestellIDIntern') then true end,
+        'gewatec', coalesce(k.daten, '{}'::jsonb), 'zeichen', k.daten->>'UnsereZeichen'))
+    from t_bp p left join gewatec_roh k on k.quelle = 'vBestellung' and k.daten->>'Bestellung' = p.d->>'Bestellung'
+    where coalesce(k.daten->>'Deaktiv', '0') = '0'
+      -- ältere offene Bestellungen kamen mit der Übernahme vom 25./27. November 2026; was dort fehlte, ist im Gewatec liegen geblieben
+      and coalesce(gw_d(k.daten->>'Bestelldatum'), current_date) >= date '2026-11-25'
+      and not exists (select 1 from erp_belege b where b.typ = 'bestellung' and b.nr = p.d->>'BestellIDIntern')
+    order by p.d->>'BestellIDIntern';
+    get diagnostics n = row_count; z := z || jsonb_build_object('bestellungen_neu', n);
+    insert into erp_positionen (beleg_id, pos, artikel_id, text, menge, einheit, preis, termin, termin_kw, daten)
+    select b.id, coalesce(gw_n(p.d->>'BestellPosNr')::int, 1) * 10, p.artikel_id, p.d->>'artikelcode',
+      gw_n(p.d->>'Menge'), coalesce(nullif(p.d->>'lieferkuerzel', ''), p.einheit, 'Stk'), gw_n(p.d->>'Preis'),
+      gw_d(f.daten->>'Faelligkeitsdatum'), f.daten->>'FaelligkeitsKW',
+      jsonb_build_object('pe', coalesce(gw_n(p.d->>'PEinheit'), 1), 'idx', coalesce(p.idx, ''),
+        'abrufe', case when f.daten is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object('kw', f.daten->>'FaelligkeitsKW',
+          'menge', trim_scale(gw_n(f.daten->>'Faelligkeitsmenge')), 'termin', left(f.daten->>'Faelligkeitsdatum', 10), 'bemerkung', '')) end,
+        'gewatec', p.d, 'bestellt', trim_scale(gw_n(p.d->>'Menge')), 'geliefert_gewatec', 0)
+        || case when p.fremd then '{"fremdleistung": true}'::jsonb else '{}'::jsonb end
+    from t_bp p
+    join erp_belege b on b.typ = 'bestellung' and b.nr = p.d->>'BestellIDIntern' and b.daten ? 'gewatec'
+    left join lateral (select x.daten from gewatec_roh x where x.quelle = 'vBestellLieferFaelligkeit'
+       and x.daten->>'BestellPosition' = p.d->>'BestellPosition' and coalesce(x.daten->>'Erledigt', '0') = '0'
+       order by (x.daten->>'Aktuell') desc, x.daten->>'AktualisierungsDatum' desc limit 1) f on true
+    where not exists (select 1 from erp_positionen q where q.beleg_id = b.id and q.pos = coalesce(gw_n(p.d->>'BestellPosNr')::int, 1) * 10);
+    -- im Gewatec erledigt → abgeschlossen
+    update erp_belege b set status = 'abgeschlossen', geaendert_am = now()
+    where b.typ = 'bestellung' and b.status = 'offen' and b.daten ? 'gewatec'
+      and exists (select 1 from erp_positionen p where p.beleg_id = b.id and p.daten->'gewatec' ? 'BestellPosition')
+      and not exists (select 1 from erp_positionen p join t_bp o on o.d->>'BestellPosition' = p.daten->'gewatec'->>'BestellPosition' where p.beleg_id = b.id);
+    get diagnostics n = row_count; z := z || jsonb_build_object('bestellungen_abgeschlossen', n);
+  end if;
+
+  -- 4. Lagerbestand: nur der Unterschied zum letzten Gewatec-Stand wird gebucht
+  create temp table t_lb on commit drop as
+    select daten->>'Lagerbestand' lb, daten->>'ArtikelID' gw_artikel, gw_n(daten->>'Rest') rest, daten->>'kuerzel' kuerzel,
+      nullif(trim(daten->>'Bemerkung'), '') bemerkung, coalesce(daten->>'Zeichnungsindex', '') idx
+    from gewatec_roh where quelle = 'vLagerbestand' and coalesce(gw_n(daten->>'Rest'), 0) > 0;
+  if (select count(*) from t_lb) < 100 then
+    hinweise := hinweise || 'Lager übersprungen: zu wenige Lagerbestände geliefert'::text;
+  elsif not exists (select 1 from gewatec_lager_stand) then
+    -- ohne früheren Stand nichts buchen, nur merken
+    insert into gewatec_lager_stand (lb, gw_artikel, rest, kuerzel, bemerkung, idx) select lb, gw_artikel, rest, kuerzel, bemerkung, idx from t_lb;
+    hinweise := hinweise || 'Lager: erster Stand gemerkt, noch nichts gebucht'::text;
+  else
+    -- Lagerplatz wie bei der Übernahme: Rohmaterial nach Lagerort, Fertigteile nach Bemerkung
+    create temp table t_ld on commit drop as
+      select coalesce(n.lb, s.lb) lb, coalesce(n.gw_artikel, s.gw_artikel) gw_artikel, coalesce(n.rest, 0) - coalesce(s.rest, 0) delta,
+        coalesce(n.kuerzel, s.kuerzel) kuerzel, coalesce(n.bemerkung, s.bemerkung) bemerkung, coalesce(n.idx, s.idx, '') idx, s.lager_id
+      from t_lb n full join gewatec_lager_stand s on s.lb = n.lb
+      where coalesce(n.rest, 0) <> coalesce(s.rest, 0) or s.lb is null;
+    update t_ld set lager_id = (
+      select l.id from erp_lager l
+      where l.lagerart = case t_ld.kuerzel when 'FL' then 'FL' when 'HFL' then 'HFL' when 'Reserviert' then 'FL' when 'Sperrlager' then 'SPL' else 'RM' end
+        and (case when t_ld.kuerzel in ('FL', 'HFL', 'Reserviert', 'Sperrlager') then l.platz = t_ld.bemerkung else l.platz = t_ld.kuerzel end)
+      limit 1) where lager_id is null;
+    update t_ld set lager_id = (select l.id from erp_lager l where l.lagerart = case t_ld.kuerzel when 'HFL' then 'HFL' when 'Sperrlager' then 'SPL'
+        when 'FL' then 'FL' when 'Reserviert' then 'FL' else 'RM' end
+      order by (l.platz in ('Allgemein', t_ld.kuerzel)) desc, l.platz limit 1) where lager_id is null;
+    insert into erp_bewegungen (artikel_id, lager_id, charge, menge, art, herkunft, notiz, am, idx)
+    select a.id, t.lager_id, 'GEWATEC', t.delta, 'korrektur', 'Gewatec Abgleich',
+      'Abgleich mit Gewatec' || coalesce(' · ' || t.bemerkung, ''), now(), t.idx
+    from t_ld t join lateral (select id from erp_artikel a where a.daten->>'gewatec_id' = t.gw_artikel limit 1) a on true
+    where t.delta <> 0 and t.lager_id is not null;
+    get diagnostics n = row_count; z := z || jsonb_build_object('lagerbuchungen', n);
+    delete from gewatec_lager_stand s where not exists (select 1 from t_lb n where n.lb = s.lb);
+    insert into gewatec_lager_stand (lb, gw_artikel, rest, kuerzel, bemerkung, idx, lager_id)
+    select n.lb, n.gw_artikel, n.rest, n.kuerzel, n.bemerkung, n.idx, (select t.lager_id from t_ld t where t.lb = n.lb) from t_lb n
+    on conflict (lb) do update set rest = excluded.rest, kuerzel = excluded.kuerzel, bemerkung = excluded.bemerkung, idx = excluded.idx,
+      lager_id = coalesce(excluded.lager_id, gewatec_lager_stand.lager_id);
+  end if;
+
+  -- 5. Gewatec-Verlauf (wie gewatec/belege-verlauf.py vom 28. November 2026)
+  create temp table t_v (like erp_belege_gewatec including defaults) on commit drop;
+  -- Bestellungen
+  insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, gw_artikel, text, menge, einheit, preis, preis_pro, betrag, erledigt, charge, bezug, ihre_nr, daten)
+  select 'BE' || (p.daten->>'BestellPosition'), 'bestellung', p.daten->>'BestellIDIntern', gw_d(k.daten->>'Bestelldatum'), 'lieferant',
+    (select m.lieferant::int from gewatec_anschrift_lieferant m where m.anschrift = coalesce(k.daten->>'Anschrift', p.daten->>'Anschrift')),
+    gw_n(p.daten->>'ArtikelID')::int, trim(p.daten->>'Beschreibung'), gw_n(p.daten->>'Menge'), trim(p.daten->>'kuerzel'),
+    gw_n(p.daten->>'Preis'), gw_pe(p.daten->>'PreisPro'),
+    round(gw_n(p.daten->>'Menge') * gw_n(p.daten->>'Preis') / gw_pe(p.daten->>'PreisPro'), 2), p.daten->>'Erledigt' = '1',
+    coalesce(trim(p.daten->>'ChargeIntern'), ''), '', coalesce(trim(p.daten->>'Bestaetigungsnr'), ''),
+    jsonb_strip_nulls(jsonb_build_object('pos', gw_n(p.daten->>'BestellPosNr')::int, 'geliefert', gw_n(p.daten->>'Liefermenge'),
+      'bestaetigt', gw_d(p.daten->>'Bestaetigungsdatum'), 'zeichnung_idx', nullif(trim(p.daten->>'Zeichnungsindex'), '')))
+  from gewatec_roh p left join gewatec_roh k on k.quelle = 'vBestellung' and k.daten->>'Bestellung' = p.daten->>'Bestellung'
+  where p.quelle = 'vBestellPosition';
+  -- Wareneingänge
+  insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, gw_artikel, text, menge, einheit, preis, preis_pro, betrag, charge, bezug, ihre_nr, daten)
+  select distinct on (w.daten) 'WE' || (w.daten->>'lagerbewegung') || '-' || left(md5(w.daten::text), 12), 'wareneingang', w.daten->>'BestellIDIntern',
+    coalesce(gw_d(w.daten->>'buchung'), gw_d(w.daten->>'lieferscheindatumlieferant')), 'lieferant', gw_n(w.daten->>'lieferantenstamm')::int,
+    gw_n(w.daten->>'ArtikelID')::int, trim(w.daten->>'BestellposTextZeile1'), gw_n(w.daten->>'BuchungsMenge'),
+    coalesce((select v.einheit from erp_belege_gewatec v where v.typ = 'bestellung' and v.nr = w.daten->>'BestellIDIntern' limit 1), ''),
+    gw_n(w.daten->>'Preis'), gw_pe(w.daten->>'PPro'),
+    round(gw_n(w.daten->>'BuchungsMenge') * gw_n(w.daten->>'Preis') / gw_pe(w.daten->>'PPro'), 2), '', w.daten->>'BestellIDIntern',
+    coalesce(trim(w.daten->>'lieferscheinnrlieferant'), ''),
+    jsonb_strip_nulls(jsonb_build_object('pos', gw_n(w.daten->>'BestellPosNr')::int, 'ls_datum', gw_d(w.daten->>'lieferscheindatumlieferant'),
+      'bemerkung', nullif(trim(w.daten->>'Bemerkung'), '')))
+  from gewatec_roh w where w.quelle = 'vReEingangBe' and coalesce(w.daten->>'lagerbewegung', '') <> '';
+  -- Aufträge
+  insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, gw_artikel, text, menge, einheit, preis, preis_pro, betrag, charge, bezug, ihre_nr, daten)
+  select 'AU' || (p.daten->>'AuftragsPosition'), 'auftrag', p.daten->>'AuftragsIDIntern', gw_d(p.daten->>'Auftragsdatum'), 'kunde',
+    (select k.ks::int from t_kunde k where k.a = p.daten->>'Anschrift'), gw_n(p.daten->>'ArtikelID')::int, trim(p.daten->>'Beschreibung'),
+    gw_n(p.daten->>'Menge'), trim(p.daten->>'kuerzel'), gw_n(p.daten->>'Preis'), gw_pe(p.daten->>'PreisPro'), gw_n(p.daten->>'summe'),
+    coalesce(trim(p.daten->>'ChargeExtern'), ''), '', coalesce(trim(p.daten->>'BestellNr'), ''),
+    jsonb_strip_nulls(jsonb_build_object('pos', gw_n(p.daten->>'AuftragsPosNr')::int, 'bestelldatum', gw_d(p.daten->>'BestellDatum')))
+  from gewatec_roh p where p.quelle = 'vAuftragsPosition';
+  -- Lieferscheine (die Ansicht wiederholt Positionen je Lieferplan: nur einmal)
+  insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, gw_artikel, text, menge, einheit, charge, bezug, ihre_nr, daten)
+  select distinct on (p.daten->>'LieferscheinPosition') 'LS' || (p.daten->>'LieferscheinPosition'), 'lieferschein', k.daten->>'LieferscheinIDIntern',
+    gw_d(k.daten->>'Lieferscheindatum'), 'kunde', gw_n(k.daten->>'Kundenstamm')::int, gw_n(p.daten->>'ArtikelID')::int, trim(p.daten->>'Beschreibung'),
+    gw_n(p.daten->>'Menge'),
+    coalesce(ap.daten->>'kuerzel', (select v.einheit from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition')), ''),
+    coalesce(trim(p.daten->>'Chargennummer'), ''),
+    coalesce(au.daten->>'AuftragsIDIntern', ap.daten->>'AuftragsIDIntern', (select v.nr from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition')), ''),
+    coalesce(ap.daten->>'BestellNr', (select v.ihre_nr from erp_belege_gewatec v where v.gw_key = 'AU' || (p.daten->>'AuftragsPosition')), ''),
+    jsonb_strip_nulls(jsonb_build_object('pos', gw_n(p.daten->>'LieferscheinPosNr')::int))
+  from gewatec_roh p
+  join gewatec_roh k on k.quelle = 'vLieferscheinKopf' and k.daten->>'Lieferscheinkopf' = p.daten->>'Lieferscheinkopf'
+  left join gewatec_roh ap on ap.quelle = 'vAuftragsPosition' and ap.daten->>'AuftragsPosition' = p.daten->>'AuftragsPosition'
+  left join gewatec_roh au on au.quelle = 'vAuftrag' and au.daten->>'Auftrag' = p.daten->>'Auftrag'
+  where p.quelle = 'vLieferscheinPosition'
+  order by p.daten->>'LieferscheinPosition';
+  -- Rechnungen und Gutschriften
+  insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, gw_artikel, text, menge, einheit, preis, preis_pro, betrag, bezug, ihre_nr, daten)
+  select 'RE' || (p.daten->>'RechnungsPosition'), case when k.daten->>'Gutschrift' = '1' then 'gutschrift' else 'rechnung' end,
+    coalesce(nullif(p.daten->>'RechnungsIDIntern', ''), k.daten->>'RechnungsIDIntern'), gw_d(k.daten->>'Rechnungsdatum'), 'kunde',
+    gw_n(k.daten->>'Kundenstamm')::int, gw_n(p.daten->>'ArtikelID')::int, trim(p.daten->>'Beschreibung'), gw_n(p.daten->>'Menge'),
+    trim(p.daten->>'Kuerzel'), gw_n(p.daten->>'Preis'), gw_pe(p.daten->>'PreisPro'), gw_n(p.daten->>'kundensumme'),
+    coalesce(p.daten->>'LSID', ''), coalesce(trim(p.daten->>'Bestellnr'), ''),
+    jsonb_strip_nulls(jsonb_build_object('pos', gw_n(p.daten->>'RechnungsPosNr')::int, 'auftrag', nullif(trim(p.daten->>'ABID'), ''),
+      'storniert', case when p.daten->>'Storniert' = '1' or k.daten->>'Storniert' = '1' then true end))
+  from gewatec_roh p join gewatec_roh k on k.quelle = 'vRechnungskopf' and k.daten->>'Rechnungskopf' = p.daten->>'Rechnungskopf'
+  where p.quelle = 'vRechnungsposition';
+  -- Porto und Verpackung stehen im Rechnungskopf
+  insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, text, menge, einheit, preis, preis_pro, betrag, daten)
+  select 'RK' || (k.daten->>'Rechnungskopf'), case when k.daten->>'Gutschrift' = '1' then 'gutschrift' else 'rechnung' end,
+    k.daten->>'RechnungsIDIntern', gw_d(k.daten->>'Rechnungsdatum'), 'kunde', gw_n(k.daten->>'Kundenstamm')::int, 'Porto und Verpackung', 1, '',
+    coalesce(gw_n(k.daten->>'hausporto'), 0) + coalesce(gw_n(k.daten->>'hausverpackung'), 0), 1,
+    coalesce(gw_n(k.daten->>'hausporto'), 0) + coalesce(gw_n(k.daten->>'hausverpackung'), 0), '{"pos": 999, "nebenkosten": true}'::jsonb
+  from gewatec_roh k where k.quelle = 'vRechnungskopf' and coalesce(k.daten->>'Storniert', '0') <> '1'
+    and coalesce(gw_n(k.daten->>'hausporto'), 0) + coalesce(gw_n(k.daten->>'hausverpackung'), 0) <> 0;
+
+  update t_v v set partner = coalesce(p.name, ''), partner_id = p.id from erp_partner p
+   where p.art = v.partner_art and p.daten->>'gewatec_id' = v.gw_partner::text;
+  update t_v v set artikel_id = a.id, artikelcode = a.nr from erp_artikel a where a.daten->>'gewatec_id' = v.gw_artikel::text;
+  -- ein Wareneingang mit geänderten Angaben bekommt einen neuen Schlüssel: den alten entfernen
+  delete from erp_belege_gewatec g using t_v v
+   where v.typ = 'wareneingang' and g.typ = 'wareneingang' and g.gw_key <> v.gw_key
+     and split_part(g.gw_key, '-', 1) = split_part(v.gw_key, '-', 1)
+     and not exists (select 1 from t_v v2 where v2.gw_key = g.gw_key);
+  insert into erp_belege_gewatec (gw_key, typ, nr, datum, partner_art, gw_partner, partner, partner_id, gw_artikel, artikelcode, artikel_id,
+    text, menge, einheit, preis, preis_pro, betrag, erledigt, charge, bezug, ihre_nr, daten)
+  select distinct on (gw_key) gw_key, typ, coalesce(nr, ''), datum, partner_art, gw_partner, coalesce(partner, ''), partner_id, gw_artikel,
+    coalesce(artikelcode, ''), artikel_id, coalesce(text, ''), menge, coalesce(einheit, ''), preis, preis_pro, betrag, erledigt,
+    coalesce(charge, ''), coalesce(bezug, ''), coalesce(ihre_nr, ''), coalesce(daten, '{}'::jsonb)
+  from t_v where gw_key is not null order by gw_key
+  on conflict (gw_key) do update set typ = excluded.typ, nr = excluded.nr, datum = excluded.datum, partner_art = excluded.partner_art,
+    gw_partner = excluded.gw_partner, partner = excluded.partner, partner_id = excluded.partner_id, gw_artikel = excluded.gw_artikel,
+    artikelcode = excluded.artikelcode, artikel_id = excluded.artikel_id, text = excluded.text, menge = excluded.menge,
+    einheit = excluded.einheit, preis = excluded.preis, preis_pro = excluded.preis_pro, betrag = excluded.betrag,
+    erledigt = excluded.erledigt, charge = excluded.charge, bezug = excluded.bezug, ihre_nr = excluded.ihre_nr, daten = excluded.daten
+  where (erp_belege_gewatec.*) is distinct from (excluded.*);
+  get diagnostics n = row_count; z := z || jsonb_build_object('verlauf_geaendert', n);
+
+  -- 6. Neue Kalkulationen
+  for v_nr in select distinct r.daten->>'Kalkulationsnummer' from gewatec_roh r where r.quelle = 'tblKLKKopf'
+      and not exists (select 1 from kalkulationen x where x.nr = r.daten->>'Kalkulationsnummer') loop
+    d := gw_kalk_bauen(v_nr);
+    if d is null then continue; end if;
+    k := d->'winkalk'->'kopf';
+    begin dt := coalesce(nullif(k->>'SaveDateTime', '')::timestamptz, nullif(k->>'UnserErstellungsdatum', '')::timestamptz, now());
+    exception when others then dt := now(); end;
+    insert into kalkulationen (nr, kunde, artikel, daten, winkalk, vorschau, erstellt_am, geaendert_am)
+    values (v_nr, d->'kopf'->>'kunde', d->'kopf'->>'artikel', d - 'winkalk', d->'winkalk',
+      jsonb_build_object('mengen', coalesce((select jsonb_agg((s->>'menge')::numeric order by o) from jsonb_array_elements(d->'staffeln') with ordinality t(s, o)
+                where coalesce(nullif(s->>'menge', ''), '0')::numeric > 0), '[]'::jsonb),
+        'preis', nullif(d->'staffeln'->0->>'angebot', '')::numeric, 'waehrung', 'CHF', 'pe', 1), dt, dt);
+    z := z || jsonb_build_object('kalkulationen_neu', coalesce((z->>'kalkulationen_neu')::int, 0) + 1);
+  end loop;
+
+  z := jsonb_build_object('am', now(), 'ok', true, 'zahlen', z, 'hinweise', to_jsonb(hinweise),
+    'geliefert', (select jsonb_object_agg(x.quelle, x.anz) from (select quelle, count(*) anz from gewatec_roh group by quelle) x));
+  insert into app_config (schluessel, wert) values ('gewatec_abgleich', z::text)
+  on conflict (schluessel) do update set wert = excluded.wert;
+  return z;
+end $$;
+grant execute on function public.gewatec_abgleich() to authenticated;
+
+-- Fehler merken: ruft das Programm am PC auf, wenn der Abgleich nicht durchlief (die Änderungen sind dann zurückgenommen)
+create or replace function public.gewatec_fehler(p_text text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not (select gw_darf()) then raise exception 'keine Berechtigung'; end if;
+  insert into app_config (schluessel, wert)
+  values ('gewatec_abgleich', jsonb_build_object('am', now(), 'ok', false, 'fehler', left(p_text, 500),
+    'zuletzt_gut', (select (wert::jsonb)->'am' from app_config where schluessel = 'gewatec_abgleich' and (wert::jsonb)->>'ok' = 'true'))::text)
+  on conflict (schluessel) do update set wert = excluded.wert;
+end $$;
+grant execute on function public.gewatec_fehler(text) to authenticated;
+
+-- Der Abgleich läuft nur für das Dienstkonto bzw. das HOFER-ERP; die Hilfsfunktionen braucht niemand direkt
+revoke execute on function public.gw_kalk_bauen(text) from anon, authenticated;
+
+notify pgrst, 'reload schema';
+
+-- Probe
+select case when to_regclass('public.gewatec_roh') is not null and to_regclass('public.gewatec_lager_stand') is not null
+  and to_regprocedure('public.gewatec_abgleich()') is not null and to_regprocedure('public.gewatec_hochladen(text,jsonb,boolean)') is not null
+  then 'ok' else 'FEHLT' end as probe;

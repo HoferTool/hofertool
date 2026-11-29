@@ -9,6 +9,7 @@ import Kalkulation from "../Kalkulation.jsx";
 import { BelegListe, Rechnungen } from "./Belege.jsx";
 import Statistik from "./Statistik.jsx";
 import Logistik from "./Logistik.jsx";
+import { alt } from "../../bruecke.jsx";
 
 // Reihenfolge: zuerst Kalkulation, Stammdaten gleich nach Rechnungen
 // (Wunsch Patrick 21. November 2026; 27. November 2026: Artikel nach Kalkulation,
@@ -79,8 +80,43 @@ function ErpHeld() {
           <h1 className="seitentitel">HOFER-ERP <span className="erp-schild">Testversion</span></h1>
           <div className="erp-held__unter">Hofer + Co Präzisionsdrehteile · {heute}</div>
         </div>
-        <div className="erp-held__status"><span className="erp-held__punkt" />System online</div>
+        <div className="erp-held__rechts">
+          <div className="erp-held__status"><span className="erp-held__punkt" />System online</div>
+          <GewatecStand />
+        </div>
       </div>
+    </div>
+  );
+}
+
+// Letzter Gewatec-Abgleich (skripte/gewatec-takt.ps1 auf Patricks PC, alle
+// 15 Minuten bis zum Echtstart, Wunsch Patrick 29. November 2026). Orange,
+// wenn der letzte Lauf fehlschlug oder seit über einer Stunde keiner kam.
+function GewatecStand() {
+  const [st, setSt] = useState(null);
+  useEffect(() => {
+    let weg = false;
+    const holen = async () => {
+      try {
+        const r = await alt.db.from("app_config").select("wert").eq("schluessel", "gewatec_abgleich").maybeSingle();
+        if (!weg && r.data?.wert) setSt(JSON.parse(r.data.wert));
+      } catch { /* ohne Stand bleibt die Zeile leer */ }
+    };
+    holen();
+    // alle 5 Minuten, gestreut, damit nicht alle Geräte gleichzeitig fragen
+    const t = setInterval(holen, 300000 + Math.round(Math.random() * 60000));
+    return () => { weg = true; clearInterval(t); };
+  }, []);
+  if (!st?.am) return null;
+  const am = new Date(st.am);
+  const alt60 = Date.now() - am.getTime() > 3600000;
+  const schlecht = st.ok === false || alt60;
+  const zeit = am.toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  const titel = st.ok === false ? "Fehler: " + (st.fehler || "unbekannt") + (st.zuletzt_gut ? " · zuletzt gut " + new Date(st.zuletzt_gut).toLocaleString("de-CH") : "")
+    : Object.entries(st.zahlen || {}).filter(([, n]) => n).map(([k, n]) => k.replace(/_/g, " ") + " " + n).join(" · ") || "keine Änderungen";
+  return (
+    <div className={"erp-held__status erp-held__gewatec" + (schlecht ? " erp-held__gewatec--warn" : "")} title={titel} data-erp-gewatec="">
+      <span className="erp-held__punkt" />Gewatec {st.ok === false ? "Fehler" : "abgeglichen"} {zeit}
     </div>
   );
 }

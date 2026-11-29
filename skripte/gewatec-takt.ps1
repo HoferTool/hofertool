@@ -1,0 +1,281 @@
+﻿# =================================================================
+#  GEWATEC-ABGLEICH IM TAKT
+#
+#  Holt alle 15 Minuten aus dem Gewatec (ODBC "PPS") und WinKalk
+#  (ODBC "Kalkulation") nur lesend, was das HOFER-ERP braucht, schickt
+#  es an den Server (gewatec_hochladen) und startet dort den Abgleich
+#  (gewatec_abgleich, sql/gewatec-abgleich.sql). Wunsch Patrick
+#  29. November 2026: "automatisiert ... bis wir dann echtstart haben",
+#  "echtzeit, sobald sich in gewatec etwas ändert".
+#
+#  Hochgeladen wird eine Ansicht nur, wenn sie sich seit dem letzten Mal
+#  geändert hat (Prüfsumme). Ohne Änderung läuft kein Abgleich, ausser
+#  alle 6 Stunden einmal zur Sicherheit.
+#
+#  Die Gewatec-Verbindungen gibt es nur in 32 Bit: das Programm startet
+#  sich darum für das Lesen selbst in der 32-Bit-PowerShell, je Verbindung
+#  in einem eigenen Fenster (beide zusammen stürzten am 29.11. ab).
+#
+#  DAS PROGRAMM LIEST IM GEWATEC NUR. Alles läuft in einer Transaktion,
+#  die am Schluss immer zurückgenommen wird.
+#
+#  Aufruf:
+#     .\gewatec-takt.ps1            normaler Durchlauf (von hofertool.ps1)
+#     .\gewatec-takt.ps1 -Jetzt     sofort, ohne auf die 15 Minuten zu warten;
+#                                  schaltet den Takt auf diesem Rechner ein
+#     .\gewatec-takt.ps1 -Aus       schaltet ihn auf diesem Rechner wieder aus
+#  Braucht daneben abgleich-einstellungen.json (Dienstkonto).
+#  hofertool.ps1 ruft das Programm auf jedem Rechner auf; es läuft aber nur
+#  dort, wo es einmal mit -Jetzt eingeschaltet wurde (Datei gewatec-takt.ein),
+#  damit nicht mehrere Rechner gleichzeitig hochladen.
+# =================================================================
+
+param([switch]$Jetzt, [switch]$Aus, [string]$Teil = "", [string]$Ziel = "")
+
+$ErrorActionPreference = "Stop"
+$ordnerHier = Split-Path -Parent $MyInvocation.MyCommand.Path
+$einstDatei = Join-Path $ordnerHier "abgleich-einstellungen.json"
+$standDatei = Join-Path $ordnerHier "gewatec-takt-stand.json"
+$protDatei  = Join-Path $ordnerHier "gewatec-takt.log"
+$einDatei   = Join-Path $ordnerHier "gewatec-takt.ein"
+$TAKT_MIN = 15
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+function Schreibe([string]$text) {
+  $zeile = (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + "  " + $(if ($Teil) { "[$Teil] " } else { "" }) + $text
+  Write-Host $zeile
+  try {
+    Add-Content -Path $protDatei -Value $zeile -Encoding UTF8
+    $alle = Get-Content -Path $protDatei -Encoding UTF8
+    if ($alle.Count -gt 3000) { $alle | Select-Object -Last 2000 | Set-Content -Path $protDatei -Encoding UTF8 }
+  } catch { }
+}
+
+# ---------- Lesen (läuft in der 32-Bit-PowerShell, schreibt die Zeilen als JSON-Dateien) ----------
+$kultur = [System.Globalization.CultureInfo]::InvariantCulture
+function Wert($rd, $i) {
+  if ($rd.IsDBNull($i)) { return "" }
+  $w = $rd.GetValue($i)
+  if ($w -is [datetime]) { return $w.ToString("yyyy-MM-dd HH:mm:ss") }
+  if ($w -is [byte[]]) { return "" }
+  if ($w -is [bool]) { if ($w) { return "1" } else { return "0" } }
+  if ($w -is [System.IFormattable]) { return $w.ToString($null, $kultur) }
+  return [string]$w
+}
+# $wo schränkt schon im Gewatec ein (schneller); klappt das nicht, wird alles gelesen
+# und unten in PowerShell ausgewählt (die Filter dort gelten immer)
+function Holen($verb, $tr, [string]$name, [string]$wo = "") {
+  $bef = $verb.CreateCommand(); $bef.Transaction = $tr; $bef.CommandTimeout = 600
+  $rd = $null
+  if ($wo) {
+    try { $bef.CommandText = 'SELECT * FROM "DBA"."' + $name + '" WHERE ' + $wo; $rd = $bef.ExecuteReader() }
+    catch { Schreibe ("$name ohne Einschränkung gelesen: " + $_.Exception.Message); $rd = $null }
+  }
+  if (-not $rd) { $bef.CommandText = 'SELECT * FROM "DBA"."' + $name + '"'; $rd = $bef.ExecuteReader() }
+  $namen = 0..($rd.FieldCount - 1) | ForEach-Object { $rd.GetName($_) }
+  $zeilen = New-Object System.Collections.Generic.List[object]
+  while ($rd.Read()) {
+    $z = [ordered]@{}
+    for ($i = 0; $i -lt $rd.FieldCount; $i++) { $s = Wert $rd $i; if ($s -ne "") { $z[$namen[$i]] = $s } }
+    $zeilen.Add($z)
+  }
+  $rd.Close()
+  return ,$zeilen
+}
+function Feld($z, [string]$n) { if ($z.Contains($n)) { return [string]$z[$n] } else { return "" } }
+function AbTag($z, [string]$n, [int]$tage) {
+  $s = Feld $z $n
+  if ($s.Length -lt 10) { return $false }
+  return ($s.Substring(0, 10) -ge (Get-Date).AddDays(-$tage).ToString("yyyy-MM-dd"))
+}
+function Menge([object]$liste, [string]$feld) {
+  $h = New-Object 'System.Collections.Generic.HashSet[string]'
+  foreach ($z in $liste) { [void]$h.Add((Feld $z $feld)) }
+  return ,$h
+}
+
+function Tag([int]$tage) { return "'" + (Get-Date).AddDays(-$tage).ToString("yyyy-MM-dd") + "'" }
+function LesenPPS {
+  $erg = [ordered]@{}
+  $offen = 'SELECT f.Auftragsposition FROM "DBA"."vFaelligkeitsposition" f WHERE f.Aktuell = 1 AND f.Erledigt = 0'
+  $offenAU = 'SELECT p.Auftrag FROM "DBA"."vAuftragsPosition" p WHERE p.AuftragsPosition IN (' + $offen + ')'
+  $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=PPS"); $verb.Open()
+  $tr = $verb.BeginTransaction()
+  try {
+    # Gleiche Auswahl wie im Test vom 29. November 2026 (offenes, dazu die letzten Wochen)
+    $F = @(Holen $verb $tr "vFaelligkeitsposition" "Aktuell = 1 AND Erledigt = 0" | Where-Object { (Feld $_ "Aktuell") -eq "1" -and (Feld $_ "Erledigt") -eq "0" })
+    $erg["vFaelligkeitsposition"] = $F
+    $offAP = Menge $F "Auftragsposition"
+    $AP = Holen $verb $tr "vAuftragsPosition" ("Auftrag IN (" + $offenAU + ") OR Auftragsdatum >= " + (Tag 60))
+    $offAU = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($z in $AP) { if ($offAP.Contains((Feld $z "AuftragsPosition"))) { [void]$offAU.Add((Feld $z "Auftrag")) } }
+    $erg["vAuftragsPosition"] = @($AP | Where-Object { $offAU.Contains((Feld $_ "Auftrag")) -or (AbTag $_ "Auftragsdatum" 60) })
+    $erg["vAuftrag"] = @(Holen $verb $tr "vAuftrag" ("Auftrag IN (" + $offenAU + ") OR Auftragsdatum >= " + (Tag 120)) | Where-Object { $offAU.Contains((Feld $_ "Auftrag")) -or (AbTag $_ "Auftragsdatum" 120) })
+    $BK = Holen $verb $tr "vBestellung"; $BP = Holen $verb $tr "vBestellPosition"
+    $neuB = Menge @($BK | Where-Object { AbTag $_ "Bestelldatum" 120 }) "Bestellung"
+    $offB = Menge @($BP | Where-Object { (Feld $_ "Erledigt") -eq "0" }) "Bestellung"
+    $offBP = Menge @($BP | Where-Object { (Feld $_ "Erledigt") -eq "0" }) "BestellPosition"
+    $erg["vBestellung"] = @($BK | Where-Object { $neuB.Contains((Feld $_ "Bestellung")) -or $offB.Contains((Feld $_ "Bestellung")) })
+    $erg["vBestellPosition"] = @($BP | Where-Object { (Feld $_ "Erledigt") -eq "0" -or $neuB.Contains((Feld $_ "Bestellung")) })
+    $erg["vBestellLieferFaelligkeit"] = @(Holen $verb $tr "vBestellLieferFaelligkeit" "Aktuell = 1 AND Erledigt = 0" | Where-Object {
+      (Feld $_ "Aktuell") -eq "1" -and (Feld $_ "Erledigt") -eq "0" -and $offBP.Contains((Feld $_ "BestellPosition")) })
+    $erg["vLagerbestand"] = @(Holen $verb $tr "vLagerbestand" "Rest > 0" | Where-Object { $r = 0.0
+      [double]::TryParse((Feld $_ "Rest"), [Globalization.NumberStyles]::Float, $kultur, [ref]$r) -and $r -gt 0 })
+    $LK = @(Holen $verb $tr "vLieferscheinKopf" ("Lieferscheindatum >= " + (Tag 60)) | Where-Object { AbTag $_ "Lieferscheindatum" 60 }); $lk = Menge $LK "Lieferscheinkopf"
+    $erg["vLieferscheinKopf"] = $LK
+    $erg["vLieferscheinPosition"] = @(Holen $verb $tr "vLieferscheinPosition" ('Lieferscheinkopf IN (SELECT k.Lieferscheinkopf FROM "DBA"."vLieferscheinKopf" k WHERE k.Lieferscheindatum >= ' + (Tag 60) + ')') | Where-Object { $lk.Contains((Feld $_ "Lieferscheinkopf")) })
+    $RK = @(Holen $verb $tr "vRechnungskopf" ("Rechnungsdatum >= " + (Tag 60)) | Where-Object { AbTag $_ "Rechnungsdatum" 60 }); $rk = Menge $RK "Rechnungskopf"
+    $erg["vRechnungskopf"] = $RK
+    $erg["vRechnungsposition"] = @(Holen $verb $tr "vRechnungsposition" ('Rechnungskopf IN (SELECT k.Rechnungskopf FROM "DBA"."vRechnungskopf" k WHERE k.Rechnungsdatum >= ' + (Tag 60) + ')') | Where-Object { $rk.Contains((Feld $_ "Rechnungskopf")) })
+    $erg["vReEingangBe"] = @(Holen $verb $tr "vReEingangBe" ("buchung >= " + (Tag 60)) | Where-Object { AbTag $_ "buchung" 60 })
+    $erg["vKundenLieferanschrift"] = @(Holen $verb $tr "vKundenLieferanschrift")
+    $erg["vKundenRechnungsanschrift"] = @(Holen $verb $tr "vKundenRechnungsanschrift")
+    $erg["vArtikel"] = @(Holen $verb $tr "vArtikel" ("ErstellungsDatum >= " + (Tag 60)) | Where-Object { AbTag $_ "ErstellungsDatum" 60 })
+  } finally { $tr.Rollback(); $verb.Close() }
+  return $erg
+}
+
+function LesenKalk {
+  $erg = [ordered]@{}
+  $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=Kalkulation"); $verb.Open()
+  $tr = $verb.BeginTransaction()
+  try {
+    $neuK = "SaveDateTime >= " + (Tag 30) + " OR UnserErstellungsdatum >= " + (Tag 30)
+    $KK = @(Holen $verb $tr "tblKLKKopf" $neuK | Where-Object { (AbTag $_ "SaveDateTime" 30) -or (AbTag $_ "UnserErstellungsdatum" 30) })
+    $kn = Menge $KK "Kalkulationsnummer"
+    $erg["tblKLKKopf"] = $KK
+    foreach ($t in @("tblKLKStaffel", "tblKLKStaffelZusatz", "tblKLKAVG", "tblKLKKommentar", "tblKLKTexte")) {
+      $erg[$t] = @(Holen $verb $tr $t ('Kalkulationsnummer IN (SELECT k.Kalkulationsnummer FROM "DBA"."tblKLKKopf" k WHERE ' + $neuK.Replace("SaveDateTime", "k.SaveDateTime").Replace("UnserErstellungsdatum", "k.UnserErstellungsdatum") + ')') | Where-Object { $kn.Contains((Feld $_ "Kalkulationsnummer")) })
+    }
+  } finally { $tr.Rollback(); $verb.Close() }
+  return $erg
+}
+
+if ($Teil) {
+  # Kind-Lauf in 32 Bit: lesen und je Ansicht eine JSON-Datei in $Ziel schreiben
+  try {
+    $erg = if ($Teil -eq "PPS") { LesenPPS } else { LesenKalk }
+    # je Ansicht Stücke zu 400 Zeilen (q.000.json, q.001.json …); so muss der Hauptlauf nichts mehr umwandeln
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    foreach ($q in $erg.Keys) {
+      $z = @($erg[$q]); $k = 0
+      if ($z.Count -eq 0) { [IO.File]::WriteAllText((Join-Path $Ziel ($q + ".000.json")), "[]", $utf8) }
+      for ($i = 0; $i -lt $z.Count; $i += 400) {
+        $json = ConvertTo-Json -InputObject @($z[$i..([Math]::Min($i + 399, $z.Count - 1))]) -Compress -Depth 3
+        [IO.File]::WriteAllText((Join-Path $Ziel ($q + "." + $k.ToString("000") + ".json")), $json, $utf8)
+        $k++
+      }
+    }
+    exit 0
+  } catch { Schreibe ("Lesen fehlgeschlagen: " + $_.Exception.Message); exit 1 }
+}
+
+# ---------- Hauptlauf ----------
+if ($Aus) { Remove-Item -Force $einDatei -ErrorAction SilentlyContinue; Write-Host "Gewatec-Takt auf diesem Rechner ausgeschaltet"; exit 0 }
+if ($Jetzt) { Set-Content -Path $einDatei -Value $env:COMPUTERNAME -Encoding UTF8 }
+elseif (-not (Test-Path $einDatei)) { exit 0 }
+if (-not (Test-Path $einstDatei)) { Schreibe "abgleich-einstellungen.json fehlt"; exit 1 }
+$E = Get-Content -Raw -Path $einstDatei -Encoding UTF8 | ConvertFrom-Json
+$U = ($E.supabase_url).TrimEnd("/")
+$KEY = $E.anon_key
+
+$stand = @{ token = $null; ablauf = 0; auffrischen = $null; zuletzt = $null; abgleich = $null; summen = @{} }
+if (Test-Path $standDatei) {
+  try {
+    $g = Get-Content -Raw -Path $standDatei -Encoding UTF8 | ConvertFrom-Json
+    $stand.token = $g.token; $stand.ablauf = [double]$g.ablauf; $stand.auffrischen = $g.auffrischen
+    $stand.zuletzt = $g.zuletzt; $stand.abgleich = $g.abgleich
+    if ($g.summen) { $g.summen.PSObject.Properties | ForEach-Object { $stand.summen[$_.Name] = [string]$_.Value } }
+  } catch { }
+}
+function StandSichern { try { ($stand | ConvertTo-Json -Depth 4) | Set-Content -Path $standDatei -Encoding UTF8 } catch { } }
+
+# Nur alle 15 Minuten (hofertool.ps1 ruft alle 5 Minuten)
+if (-not $Jetzt -and $stand.zuletzt) {
+  try { if (((Get-Date) - [datetime]::Parse($stand.zuletzt, $kultur)).TotalMinutes -lt ($TAKT_MIN - 1)) { exit 0 } } catch { }
+}
+$stand.zuletzt = (Get-Date).ToString("o", $kultur); StandSichern
+
+function JetztSek { [double]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) }
+function Anmelden {
+  $jetzt = JetztSek
+  if ($stand.token -and $stand.ablauf -gt ($jetzt + 120)) { return }
+  $antw = $null
+  if ($stand.auffrischen) {
+    try {
+      $antw = Invoke-RestMethod -Method Post -Uri "$U/auth/v1/token?grant_type=refresh_token" -Headers @{ apikey = $KEY } `
+        -ContentType "application/json" -Body (@{ refresh_token = $stand.auffrischen } | ConvertTo-Json)
+    } catch { $antw = $null }
+  }
+  if (-not $antw) {
+    $antw = Invoke-RestMethod -Method Post -Uri "$U/auth/v1/token?grant_type=password" -Headers @{ apikey = $KEY } `
+      -ContentType "application/json" -Body (@{ email = $E.email; password = $E.passwort } | ConvertTo-Json)
+  }
+  $stand.token = $antw.access_token; $stand.auffrischen = $antw.refresh_token
+  $stand.ablauf = (JetztSek) + [double]$antw.expires_in
+  StandSichern
+}
+function Rpc([string]$name, [string]$jsonKoerper) {
+  Anmelden
+  return Invoke-RestMethod -Method Post -Uri "$U/rest/v1/rpc/$name" -TimeoutSec 600 `
+    -Headers @{ apikey = $KEY; Authorization = "Bearer " + $stand.token } -ContentType "application/json; charset=utf-8" `
+    -Body ([Text.Encoding]::UTF8.GetBytes($jsonKoerper))
+}
+function Pruefsumme([string]$text) {
+  $sha = [Security.Cryptography.SHA256]::Create()
+  return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace("-", "")
+}
+
+$tmp = Join-Path $env:TEMP ("gewatec-takt-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+$ps32 = Join-Path $env:windir "SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+if (-not (Test-Path $ps32)) { $ps32 = "powershell.exe" }
+$geaendert = 0
+$ppsGut = $false
+try {
+  foreach ($t in @("PPS", "Kalkulation")) {
+    $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
+      -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
+    $null = $p.Handle
+    if (-not $p.WaitForExit(10 * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"; continue }
+    if ($p.ExitCode -ne 0) { Schreibe "$t lesen fehlgeschlagen (siehe oben)" } elseif ($t -eq "PPS") { $ppsGut = $true }
+  }
+  $gruppen = Get-ChildItem -Path $tmp -Filter "*.json" | Sort-Object Name | Group-Object { $_.Name.Substring(0, $_.Name.Length - 9) }
+  foreach ($g in $gruppen) {
+    $q = $g.Name
+    $texte = @($g.Group | ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) })
+    $summe = Pruefsumme ($texte -join "`n")
+    if ($stand.summen[$q] -eq $summe) { continue }
+    $neu = $true
+    foreach ($text in $texte) {
+      $body = '{"p_quelle":"' + $q + '","p_neu":' + $(if ($neu) { "true" } else { "false" }) + ',"p_zeilen":' + $text + '}'
+      Rpc "gewatec_hochladen" $body | Out-Null
+      $neu = $false
+    }
+    $stand.summen[$q] = $summe; StandSichern
+    Schreibe ("$q hochgeladen (" + $texte.Count + " Stücke)")
+    $geaendert++
+  }
+  # Ohne frische Gewatec-Daten kein Abgleich (sonst würde mit altem Stand gerechnet)
+  if (-not $ppsGut) { Schreibe "Kein Abgleich, weil das Lesen im Gewatec nicht klappte"; exit 1 }
+  $alt = $true
+  if ($stand.abgleich) { try { $alt = ((Get-Date) - [datetime]::Parse($stand.abgleich, $kultur)).TotalHours -ge 6 } catch { } }
+  if ($geaendert -gt 0 -or $alt -or $Jetzt) {
+    try {
+      $erg = Rpc "gewatec_abgleich" "{}"
+      $stand.abgleich = (Get-Date).ToString("o", $kultur); StandSichern
+      Schreibe ("Abgleich: " + ($erg.zahlen | ConvertTo-Json -Compress) + $(if ($erg.hinweise) { " " + ($erg.hinweise -join "; ") } else { "" }))
+    } catch {
+      $f = $_.Exception.Message
+      try { if ($_.ErrorDetails.Message) { $f = $_.ErrorDetails.Message } } catch { }
+      Schreibe ("Abgleich fehlgeschlagen: " + $f)
+      try { Rpc "gewatec_fehler" ('{"p_text":' + (ConvertTo-Json $f) + '}') | Out-Null } catch { }
+      # beim nächsten Mal alles neu hochladen
+      $stand.summen = @{}; StandSichern
+      exit 1
+    }
+  }
+} finally {
+  try { Remove-Item -Recurse -Force $tmp } catch { }
+}
+exit 0

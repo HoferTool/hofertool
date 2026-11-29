@@ -18094,3 +18094,9 @@ body.dunkel .ug__achse { fill: #aab4c2; }
 body.dunkel .ug__kachel--haupt b { color: #7fb8ff !important; }
 /* Viele Vorjahre (1.963.0): Bilder untereinander und breit, damit die Balken lesbar bleiben */
 .ug--viele .ug__flaechen { grid-template-columns: 1fr; }
+
+/* HOFER-ERP Kopf: Stand des Gewatec-Abgleichs unter „System online“ (1.965.0) */
+.erp-held__rechts { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.erp-held__gewatec { font-size: 11px; cursor: default; }
+.erp-held__gewatec--warn .erp-held__punkt { background: #ffb347; box-shadow: 0 0 8px #ffb347; }
+@media (max-width: 600px) { .erp-held__rechts { align-items: flex-start; } }
