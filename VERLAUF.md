@@ -1538,3 +1538,5 @@ Planwand mit Ziehen, Verlängern, Nachrücken und Lücke schliessen · Produktio
 Prüfberichte (1.967.4): die Knöpfe § ↑ ↓ ✕ neben jeder Zeile des Masse-Blatts sind weg (ragten aus dem Blatt); markierte Zeilen verschiebt man jetzt oben in der Leiste mit ↑ ↓, dort auch „§ davor“, Leeren und Löschen (Wunsch Patrick 29. November 2026).
 
 Strg + Z (1.967.5): im Masse-Blatt der Prüfberichte nimmt Strg + Z jeden Schritt zurück (Abschnitt, Zeile, Verschieben …); allgemein greift Strg + Z jetzt auch, wenn der Fokus in einem Textfeld steht, in dem noch nichts getippt wurde (Patrick 29. November 2026).
+
+Stammdaten (1.967.6): Material der HOCO Nr. lässt sich antippen und ändern (rechnet Materialmengen gleich neu); Länge speichern prüft, ob die Datenbank sie übernommen hat, sonst klare Meldung (Patrick 29. November 2026).

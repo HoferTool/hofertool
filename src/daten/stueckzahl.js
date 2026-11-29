@@ -178,8 +178,14 @@ export async function laengeLaden(hocoNr) {
 export async function laengeSetzen(hocoNr, mm, quelle) {
   const r = await alt.db.from("hoco_parts").update({ teil_laenge_mm: mm,
     teil_mass_bestaetigt: !!mm, teil_mass_quelle: mm ? (quelle || "Pad") : null })
-    .eq("hoco_nr", hocoNr).select("hoco_nr");
+    .eq("hoco_nr", hocoNr).select("hoco_nr, teil_laenge_mm, teil_mass_bestaetigt");
   if (r.error) throw r.error;
+  // Nachschauen, ob die Datenbank die Länge wirklich übernommen hat (seit
+  // 1.967.6, Patrick 29. November 2026: „Länge speichert nicht“); sonst
+  // eine klare Meldung statt still nichts.
+  const zurueck = (r.data || [])[0];
+  if (zurueck && mm && (Math.abs(Number(zurueck.teil_laenge_mm) - Number(mm)) > 0.001 || !zurueck.teil_mass_bestaetigt))
+    throw new Error("Die Datenbank hat die Länge nicht übernommen (steht noch auf " + (zurueck.teil_laenge_mm ?? "leer") + " mm).");
   if (!(r.data || []).length) {
     const n = await alt.db.from("hoco_parts").insert({ hoco_nr: hocoNr, teil_laenge_mm: mm,
       teil_mass_bestaetigt: !!mm, teil_mass_quelle: mm ? (quelle || "Pad") : null });

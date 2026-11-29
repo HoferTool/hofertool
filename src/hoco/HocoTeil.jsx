@@ -4,7 +4,7 @@
 //  mit ihren Anhängen (WBG, Werkzeugwechsel).
 // =================================================================
 import { useEffect, useState } from "react";
-import { laengeFehlt, laengeVersuchen } from "../daten/material.js";
+import { laengeFehlt, laengeVersuchen, materialTeilGeaendert } from "../daten/material.js";
 import { alt, useDaten } from "../bruecke.jsx";
 import { teilLaden, pdfHochladen } from "./daten.js";
 import { dokZeigen } from "../teile/DokAbruf.jsx";
@@ -112,6 +112,8 @@ export default function HocoTeil({ t, darf, zurueck, nachAenderung }) {
       const u = await db.from("hoco_parts").update({ [feld]: neu }).eq("hoco_nr", t.hoco_nr);
       if (u.error) throw u.error;
       alt.merkeSchritt(label + " " + t.hoco_nr, [alt.rueckSetz("hoco_parts", { [feld]: t[feld] || null }, { hoco_nr: t.hoco_nr })]);
+      // Materialmengen gleich neu rechnen (Regel „Materialmengen live“)
+      if (feld === "material") materialTeilGeaendert(t.hoco_nr, { material: neu });
       fertig(label + " gespeichert.");
     } catch (f) { fehler(f); }
   };
@@ -195,7 +197,11 @@ export default function HocoTeil({ t, darf, zurueck, nachAenderung }) {
             ...(QS_NEU ? [["alltol", "Allg. Toleranz", (pstKopf || {}).alltol]] : [])].map(([f, l, v]) => (
             <span className="hocoteil__angabe" key={f} data-hocoangabe={f}><small>{l}</small>
               {darf ? <button className="knopf knopf--klein" onClick={() => angabeAendern(f, l, v)}>{v || "eintragen"}</button> : <b>{v || "—"}</b>}</span>))}
-          <span className="hocoteil__angabe"><small>Material</small><b>{t.material || "—"}</b></span>
+          {/* Material bearbeitbar (seit 1.967.6, Patrick 29. November 2026:
+              „kann das immer noch nicht bearbeiten“); vorher nur Text */}
+          <span className="hocoteil__angabe" data-hocoangabe="material"><small>Material</small>
+            {darf && !alt.istExtern() ? <button className="knopf knopf--klein" id="hoco-material-knopf" onClick={() => angabeAendern("material", "Material", t.material)}>{t.material || "eintragen"}</button>
+              : <b>{t.material || "—"}</b>}</span>
           {mitLaenge && <span className="hocoteil__angabe" data-hocolaenge={t.teil_laenge_mm || ""}>
             <small>Länge</small>
             {darf
