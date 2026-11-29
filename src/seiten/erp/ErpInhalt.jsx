@@ -85,8 +85,7 @@ function ErpHeld() {
         <div className="erp-held__rechts">
           <div className="erp-held__status"><span className="erp-held__punkt" />System online</div>
           <GewatecStand />
-          {alt.istAdmin && alt.istAdmin() && <button type="button" className="erp-held__status erp-held__test" data-erp-teststand-knopf=""
-            onClick={teststandOeffnen} title="Teststand merken und Testdaten zurücksetzen">↺ Testdaten zurücksetzen</button>}
+          {alt.istAdmin && alt.istAdmin() && <TeststandKnopf />}
         </div>
       </div>
     </div>
@@ -125,5 +124,22 @@ function GewatecStand() {
       title={titel + " · Klick: letzte Aktualisierungen"} data-erp-gewatec="" onClick={gewatecLogOeffnen}>
       <span className="erp-held__punkt" />Gewatec {st.ok === false ? "Fehler" : zuletzt > am ? "geprüft" : "abgeglichen"} {zeit}
     </button>
+  );
+}
+
+// Knopf zum Teststand: heisst „Teststand merken“, solange keiner gemerkt ist, danach
+// „Testdaten zurücksetzen“ (Patrick 29. November 2026: „das müsste ja vorher passieren“)
+function TeststandKnopf() {
+  const [gemerkt, setGemerkt] = useState(null);
+  const laden = () => alt.db.from("app_config").select("wert").eq("schluessel", "erp_teststand").maybeSingle()
+    .then((r) => setGemerkt(!!(r && r.data && r.data.wert)), () => setGemerkt(false));
+  useEffect(() => {
+    laden();
+    window.addEventListener("hofer-erp-teststand", laden);
+    return () => window.removeEventListener("hofer-erp-teststand", laden);
+  }, []);
+  return (
+    <button type="button" className="erp-held__status erp-held__test" data-erp-teststand-knopf="" onClick={teststandOeffnen}
+      title="Teststand merken und Testdaten zurücksetzen">{gemerkt ? "↺ Testdaten zurücksetzen" : "🧪 Teststand merken"}</button>
   );
 }

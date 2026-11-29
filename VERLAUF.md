@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.967.3 (29. November 2026)
+
+- HOFER-ERP-Kopf: Knopf heisst „🧪 Teststand merken“, solange keiner gemerkt ist, danach „↺ Testdaten zurücksetzen“.
+
 ## 1.967.2 (29. November 2026)
 
 - Gewatec-Takt: Filter liessen im ersten Lauf nichts durch (Aufträge, Lager, LS/RE, Artikel, Kalkulationen leer; Schutz griff, nichts kaputt). Korrigiert. Gesperrte FA-Dateien werden übersprungen statt das Hochladen zu stoppen. Bestellpositionen ohne Liefertermin bekommen ihn nachgetragen. Ohne Änderung meldet der PC `gewatec_geprueft()`, der ERP-Kopf zeigt „Gewatec geprüft HH:MM“.

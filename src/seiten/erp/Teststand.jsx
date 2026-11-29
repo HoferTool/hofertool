@@ -38,6 +38,7 @@ function Teststand({ zu }) {
       const { error } = await alt.zeitlimit(alt.db.rpc("erp_teststand_merken"), 120000, "Teststand merken");
       if (error) throw error;
       alt.meldung("Teststand gemerkt. Jetzt kannst du testen.", "gut");
+      window.dispatchEvent(new Event("hofer-erp-teststand"));
       await laden();
     } catch (e) { alt.meldung(ohneSql(e), "fehler"); }
     setLaeuft("");
@@ -60,7 +61,7 @@ function Teststand({ zu }) {
   };
 
   return (
-    <GFenster titel="Testdaten zurücksetzen" zu={zu} attr={{ "data-erp-teststand": "" }}
+    <GFenster titel="Teststand" zu={zu} attr={{ "data-erp-teststand": "" }}
       fuss={<><span className="gf-fuss__luecke" /><button className="knopf knopf--still" data-nein="" onClick={zu}>Schliessen</button></>}>
       <div className="erp-teststand">
         <p>Zum Testen im HOFER-ERP: Zuerst den Stand merken, dann testen. Der Knopf „Zurücksetzen“ macht danach alles rückgängig,
