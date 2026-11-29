@@ -1536,3 +1536,5 @@ Planwand mit Ziehen, Verlängern, Nachrücken und Lücke schliessen · Produktio
 - 1.964.0 (29.11.2026): HOFERTIME rechnet die Spätschicht-Gutschrift nur bei mehr als 5 h Anwesenheit am Tag (rückwirkend), der Admin kann sie je Tag löschen und zurückholen (`zeit_personen.spaet_aus`); Stempel-Animation für Fatih Semiz.
 
 Prüfberichte (1.967.4): die Knöpfe § ↑ ↓ ✕ neben jeder Zeile des Masse-Blatts sind weg (ragten aus dem Blatt); markierte Zeilen verschiebt man jetzt oben in der Leiste mit ↑ ↓, dort auch „§ davor“, Leeren und Löschen (Wunsch Patrick 29. November 2026).
+
+Strg + Z (1.967.5): im Masse-Blatt der Prüfberichte nimmt Strg + Z jeden Schritt zurück (Abschnitt, Zeile, Verschieben …); allgemein greift Strg + Z jetzt auch, wenn der Fokus in einem Textfeld steht, in dem noch nichts getippt wurde (Patrick 29. November 2026).

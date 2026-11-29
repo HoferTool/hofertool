@@ -648,7 +648,7 @@ function VorlageLeer({ v, zurueck }) {
       {createPortal(<MasseBlatt w={w} hoco={v.hoco} schreibt={darf()} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren}
         zeilenWeg={zeilenWeg} zeileDazu={zeileDazu} schieben={schieben} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft}
         speichern={speichern} zu={zurueck} titel={titel} label={"Prüfbericht " + v.hoco} weiterText={"Prüfbericht " + v.hoco + " · Fortsetzung"}
-        extra={extra} zuText="Die Änderungen an der Vorlage sind noch nicht in den Stammdaten gespeichert." />, document.body)}
+        standSetzen={setW} extra={extra} zuText="Die Änderungen an der Vorlage sind noch nicht in den Stammdaten gespeichert." />, document.body)}
     </div>
   );
 }

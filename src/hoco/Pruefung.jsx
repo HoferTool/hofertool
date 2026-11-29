@@ -19,6 +19,7 @@ import {
 import { FormLage } from "../einrichtblatt/markiert.jsx";
 import { masseInQsOeffnen } from "../seiten/qs/qsSprung.js";
 import { pmWaehlen, pmAutomatisch } from "./PmWahl.jsx";
+import { useEntwurfZurueck } from "../teile/lokalZurueck.js";
 
 const KOPF = [["bezeichnung", "Artikel"], ["zeichnung", "Zeichnung"], ["index", "Index"], ["alltol", "Allg. Toleranz"]];
 
@@ -176,7 +177,7 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
           : "Noch keine Masse. Öffne das Blatt und trage sie ein."}</span>
       </div>
       {blatt ? createPortal(<MasseBlatt w={w} hoco={hoco} schreibt={schreibt} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren} zeilenWeg={zeilenWeg} zeileDazu={zeileDazu}
-        schieben={schieben} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft} speichern={speichern} zu={() => setBlatt(false)} />, document.body) : null}
+        schieben={schieben} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft} speichern={speichern} zu={() => setBlatt(false)} standSetzen={setW} />, document.body) : null}
       {lehren.lehren.length ? <p className="klein">Benötigte Lehren: {lehren.lehren.map((l) => l.name + " " + l.mass).join(" · ")}</p> : null}
       {/* Kein Knopf „Excel einlesen“ mehr (Patrick 27. November 2026: „reicht per Ordner,
           eines Tages braucht es ihn gar nicht mehr“); Excel kommt über den Ordner-Abgleich. */}
@@ -204,8 +205,13 @@ function seitenTeilen(zeilen) {
 
 // Auch für die Vorlage in QS → Prüfberichte gebraucht (seit 1.872.0), dort
 // mit eigenem Titel und Knopf Drucken (titel, weiterText, label, extra, zuText).
-export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, zeileWeg, zeilenLeeren, zeilenWeg, zeileDazu, schieben, neuFokus, geaendert, laeuft, speichern, zu, titel, weiterText, label, extra, zuText }) {
+export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, zeileWeg, zeilenLeeren, zeilenWeg, zeileDazu, schieben, neuFokus, geaendert, laeuft, speichern, zu, titel, weiterText, label, extra, zuText, standSetzen }) {
   const huelle = useRef(null);
+  // Strg + Z nimmt im Masse-Blatt jeden Schritt zurück (Abschnitt dazu,
+  // Zeile gelöscht, verschoben …), solange nicht gespeichert (seit 1.967.5,
+  // Patrick 29. November 2026: „aus Versehen einen Abschnitt hinzugefügt,
+  // kann es per Strg + Z nicht rückgängig machen“).
+  useEntwurfZurueck(w, (s) => standSetzen(s), !!(darf && standSetzen && w), (t) => alt.meldung && alt.meldung(t));
   // Vorschau (seit 1.943.0, Wunsch Patrick 27. November 2026): zeigt das Blatt ohne
   // Bearbeiten-Knöpfe, so wie das Prüfprotokoll später aussieht
   const [vorschau, setVorschau] = useState(false);

@@ -179,7 +179,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.967.4";
+const APP_VERSION = "1.967.5";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -674,9 +674,24 @@ function istTextfeld(el) {
     .indexOf(typ) === -1;
 }
 
+// Wert eines Textfelds beim Antippen. Hat man darin noch nichts getippt
+// (z. B. ein eben eingefügter „Neuer Abschnitt“ mit Fokus), gibt es für den
+// Browser nichts zurückzunehmen; dann nimmt Strg + Z den letzten Schritt
+// der App zurück (seit 1.967.5, Patrick 29. November 2026: „kann es per
+// Strg + Z nicht rückgängig machen … allgemein nicht möglich“).
+const textfeldStart = new WeakMap();
+document.addEventListener("focusin", (e) => {
+  const el = e.target;
+  if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) textfeldStart.set(el, el.value);
+}, true);
+function textfeldUnveraendert(el) {
+  if (!el || el.isContentEditable || !textfeldStart.has(el)) return false;
+  return textfeldStart.get(el) === el.value;
+}
+
 document.addEventListener("keydown", (e) => {
   if (!((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z")) return;
-  if (istTextfeld(e.target)) return;
+  if (istTextfeld(e.target) && !textfeldUnveraendert(e.target)) return;
   // Zuerst ein offener Entwurf (Einrichtblatt beim Bearbeiten …), seit 1.613.0
   if (lokalZurueck()) { e.preventDefault(); return; }
   // Das Notizbuch nimmt selbst zurück. Seit 1.613.0 geht Strg + Z auch bei
