@@ -17486,3 +17486,6 @@ body.dunkel .pb-pm-fehlt { color: #ff9a92 !important; }
 
 /* 1.860.0: Video nach dem Stempeln (Zwerg beim Kommen von Renz) steht hochkant. */
 video.ze-bestaetigt__video { aspect-ratio: 9 / 16; width: auto; height: min(70vh, 640px); max-width: 90vw; object-fit: cover; background: #000; }
+
+/* 1.862.0: gelöschte Spätschicht-Gutschrift im Tag grau und durchgestrichen */
+.ze-gutschrift--aus { opacity: .6; text-decoration: line-through; }

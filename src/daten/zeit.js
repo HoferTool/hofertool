@@ -104,7 +104,11 @@ export function paareRechnen(stempel, jetzt = new Date()) {
 // Gehen nach 18:00, Tag ohne fehlende Stempelung → 2:30 h dazu. Nur für
 // Personen mit Häkchen im Profil (zeit_personen.spaet_gutschrift = true;
 // Patrick: „es können nur Gabriele, Sebastian, Tristan und Dominik sein“).
-export const SPAET = { ab: 11 * 60, nach: 18 * 60, minuten: 150 };
+// Seit 1.862.0 nur, wenn die Person an diesem Tag gesamthaft mehr als 5 h
+// anwesend war (Summe der Arbeitspaare, Wunsch Patrick 29. November 2026,
+// gilt auch rückwirkend: die Gutschrift wird nie gespeichert, sondern
+// immer neu gerechnet).
+export const SPAET = { ab: 11 * 60, nach: 18 * 60, minuten: 150, mindestens: 5 * 60 };
 const tagesMinute = (iso) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
 export function spaetGutschrift(t, einst) {
   if (!t || t.fehler || !einst || einst.spaet_gutschrift !== true) return 0;
@@ -114,6 +118,8 @@ export function spaetGutschrift(t, einst) {
   if (!kommen.length || !gehen.length) return 0;
   const letztes = gehen[gehen.length - 1];
   if (tagVon(letztes) !== t.tag) return 0;
+  const anwesend = arbeit.reduce((s, p) => s + (p.dauer || 0), 0);
+  if (anwesend <= SPAET.mindestens) return 0;
   return tagesMinute(kommen[0]) >= SPAET.ab && tagesMinute(letztes) > SPAET.nach ? SPAET.minuten : 0;
 }
 
@@ -129,7 +135,14 @@ export function tageRechnen(paare, einst) {
     if (p.stempelart) t.arten[p.stempelart] = (t.arten[p.stempelart] || 0) + p.dauer;
     if (p.fehlt) t.fehler++;
   }
-  if (einst !== undefined) tage.forEach((t) => { t.gutschrift = spaetGutschrift(t, einst); t.minuten += t.gutschrift; });
+  // Tage in einst.spaet_aus: Gutschrift vom Admin gelöscht (seit 1.862.0).
+  // t.spaetAus merkt, was sie gewesen wäre, damit man sie zurückholen kann.
+  const aus = einst && Array.isArray(einst.spaet_aus) ? einst.spaet_aus : [];
+  if (einst !== undefined) tage.forEach((t) => {
+    const g = spaetGutschrift(t, einst);
+    if (g && aus.includes(t.tag)) { t.gutschrift = 0; t.spaetAus = g; } else t.gutschrift = g;
+    t.minuten += t.gutschrift;
+  });
   return tage;
 }
 
