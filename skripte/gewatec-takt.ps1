@@ -25,7 +25,9 @@
 #                                  schaltet den Takt auf diesem Rechner ein
 #     .\gewatec-takt.ps1 -Aus       schaltet ihn auf diesem Rechner wieder aus
 #  Braucht daneben abgleich-einstellungen.json (Dienstkonto).
-#  hofertool.ps1 ruft das Programm auf jedem Rechner auf; es läuft aber nur
+#  Eingerichtet wird es mit gewatec-einrichten.ps1 (eigene Aufgabe
+#  "Hofer Gewatec" in C:\Hofer\Gewatec). hofertool.ps1 ruft das Programm
+#  zudem auf jedem Rechner auf; es läuft aber nur
 #  dort, wo es einmal mit -Jetzt eingeschaltet wurde (Datei gewatec-takt.ein),
 #  damit nicht mehrere Rechner gleichzeitig hochladen.
 # =================================================================
@@ -195,6 +197,24 @@ if (-not $Jetzt -and $stand.zuletzt) {
   try { if (((Get-Date) - [datetime]::Parse($stand.zuletzt, $kultur)).TotalMinutes -lt ($TAKT_MIN - 1)) { exit 0 } } catch { }
 }
 $stand.zuletzt = (Get-Date).ToString("o", $kultur); StandSichern
+
+# Im eigenen Ordner C:\Hofer\Gewatec (gewatec-einrichten.ps1) holt sich das
+# Programm einmal pro Stunde selbst die neueste Fassung; gilt ab dem nächsten Lauf.
+# Unter C:\Hofer\Abgleich macht das hofertool.ps1.
+if (-not (Test-Path (Join-Path $ordnerHier "hofertool.ps1"))) {
+  $ich = $MyInvocation.MyCommand.Path
+  try {
+    if (((Get-Date) - (Get-Item $ich).LastWriteTime).TotalMinutes -ge 60) {
+      $neuDatei = Join-Path $env:TEMP "gewatec-takt-neu.ps1"
+      Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/HoferTool/hofertool/main/skripte/gewatec-takt.ps1?t=" + (Get-Random)) -OutFile $neuDatei -TimeoutSec 60
+      $kopf = (Get-Content -Path $neuDatei -TotalCount 1 -Encoding UTF8)
+      if ($kopf -match "^\W*# ====" -and (Get-FileHash $neuDatei).Hash -ne (Get-FileHash $ich).Hash) {
+        Copy-Item -Force $neuDatei $ich; Schreibe "Neue Fassung geholt"
+      } else { (Get-Item $ich).LastWriteTime = Get-Date }
+      Remove-Item -Force $neuDatei -ErrorAction SilentlyContinue
+    }
+  } catch { }
+}
 
 function JetztSek { [double]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) }
 function Anmelden {
