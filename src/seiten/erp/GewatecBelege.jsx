@@ -14,6 +14,7 @@ import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { GFenster, KF, Gruppe, GTabelle } from "./Stamm.jsx";
 import { datumText, chf, mengeText, partnerText } from "../../daten/erp.js";
+import { BestellZertifikate } from "./Zertifikate.jsx";
 
 export const GW_TYPEN = {
   bestellung: "Bestellung", wareneingang: "Wareneingang", auftrag: "Auftrag",
@@ -160,6 +161,9 @@ function GwBelegFenster({ d, typ, nr, zu }) {
               .concat([z.charge || ""]) }))} />}
       {preis && p.length > 1 && <p className="gf-summe">Total <b>{chf(gwSumme(p))} CHF</b></p>}
     </Gruppe>
+    {/* Materialzertifikate auch an alten Bestellungen (seit 1.970.0): die Planwand nennt oft deren Nummer */}
+    {typ === "bestellung" && pos !== null && <BestellZertifikate d={d} beNr={nr}
+      positionen={p.map((z) => ({ pos: Number((z.daten && z.daten.pos) || 0) || null, artikel_id: z.artikel_id, text: z.text }))} />}
     {folge.length > 0 && <Gruppe titel={{ bestellung: "Wareneingänge", auftrag: "Lieferscheine", lieferschein: "Rechnungen" }[typ]}>
       <GTabelle kopf={["Nr.", "Datum", "Artikel", "Menge", "Charge"]} rechts={[3]}
         zeilen={folge.map((z) => ({ key: z.gw_key, klick: z.typ !== "wareneingang" ? () => gwBelegOeffnen(d, z.typ, z.nr) : undefined,

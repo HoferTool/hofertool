@@ -23,6 +23,7 @@ import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { umbuchenOeffnen, BewegungListe } from "./Bewegungen.jsx";
 import { useGewatecBelege, gwReiterZeilen, gwPositionen, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
 import { ZiehListe } from "../../teile/ZiehListe.jsx";
+import { ArtikelZertifikate } from "./Zertifikate.jsx";
 
 let agZaehler = 0;
 const agKey = () => "ag" + Date.now().toString(36) + "-" + (++agZaehler);
@@ -249,6 +250,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
           <ModellFeld nr={hofer && a ? a.nr : ""} w={w} setW={setW} titel={titel} />
         </div>
         {a && a.nr && <GewatecFas nr={a.nr} />}
+        {a && a.id && <ArtikelZertifikate d={d} a={a} />}
       </div>}
 
       {reiter === "reklamationen" && <ReklamationenReiter a={a} />}

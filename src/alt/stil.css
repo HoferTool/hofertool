@@ -18148,3 +18148,9 @@ body.dunkel .erp-nurlesen { background: #4a3a10; }
 .erp-gruppe__rechte { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; margin-top: 8px; }
 .erp-gruppe__recht { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
 .erp-gruppe__recht select { max-width: 130px; }
+/* 1.970.0 Materialzertifikate an Bestellungen, beim FA und beim Artikel */
+.erp-zert__neu { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 8px; }
+.erp-zert__neu select { max-width: 100%; }
+.erp-zert__datei { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.erp-zert__charge { width: 100%; min-width: 80px; max-width: 180px; }
+.erp-art-zert { margin-top: 10px; grid-column: 1 / -1; min-width: 0; }

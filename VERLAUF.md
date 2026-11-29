@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.970.0 – Materialzertifikate (29.11.2026)
+
+- HOFER-ERP: in jeder Bestellung (auch alten aus dem Gewatec-Verlauf) Bereich „Materialzertifikate“: PDF oder Foto anfügen (auch hineinziehen), Position wählen, Charge/Schmelze eintragen, löschen mit einer Rückfrage. Beim FA und beim Artikel (Reiter Dokumente, mit FA) erscheinen sie von selbst über die Bestellnummer im Material der Planwand und die WE-Charge im ERP. Tabelle `material_zertifikate` (`sql/material-zertifikate.sql`), Ablage `zeichnungen/erp/zertifikate/<BE-Nr>/`. Test `pruefstand/erp_zertifikate.py`.
+
 ## 1.969.0 (29. November 2026)
 
 - HOFER-ERP: Benutzergruppen mit „Kein Zugriff“, „Lesen“ oder „Schreiben“ je Bereich (Kalkulation, Artikel, Aufträge, Fertigung, Bestellungen, Logistik, Lieferscheine, Rechnungen, Stammdaten, Statistik, Gewatec-Abgleich nur lesen). Gruppen unter Einstellungen → ERP-Rechte, Zuteilung im Nutzerfenster; beides sieht nur Patrick. Gruppen in `app_config` „erp_gruppen“, je Person `einstellungen.erpGruppe`; Regeln in `src/daten/erpRechte.js`, Schreibsperre in `einfuegen`/`aendern`/`loeschen` und Kalkulation. Datenbank: `sql/erp-rechte.sql`. Test `pruefstand/erp_rechte.py`.

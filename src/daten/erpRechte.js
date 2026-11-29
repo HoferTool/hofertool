@@ -86,6 +86,8 @@ const TABELLE_BEREICHE = {
   erp_lager: ["stamm", "logistik", "bestellung", "lieferschein", "fertigung"],
   erp_artikel: ["artikel", "stamm", "kalk"],
   erp_bewegungen: ["logistik", "bestellung", "lieferschein", "fertigung", "auftrag"],
+  // Materialzertifikate fügt man an der Bestellung an (seit 1.970.0)
+  material_zertifikate: ["bestellung"],
 };
 // Belegart je Beleg, damit Ändern und Löschen den Bereich kennen
 const belegTyp = new Map();

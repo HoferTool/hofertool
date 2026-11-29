@@ -19,6 +19,7 @@ import { GFenster, KF, GTabelle, schliessenFragen } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, AG_FORM } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
+import { BestellZertifikate, FaZertifikate } from "./Zertifikate.jsx";
 import { useGewatecBelege, useGwAn, gwBelege, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
 
 const heute = () => new Date().toISOString().slice(0, 10);
@@ -344,6 +345,9 @@ function BelegFenster({ start, id, vorlage, aussen, zu }) {
         {b && !bearbeiten && typ === "fertigung" && <Arbeitsgaenge d={d} b={b} frisch={frisch} />}
         {b && !bearbeiten && <Aktionen d={d} b={b} aussen={aussen} frisch={frisch} />}
         {b && !bearbeiten && <Buchungen d={d} b={b} />}
+        {/* Materialzertifikate (seit 1.970.0): an der Bestellung anfügen, beim FA ansehen */}
+        {b && !bearbeiten && typ === "bestellung" && <BestellZertifikate d={d} beNr={b.nr} belegId={b.id} positionen={d.posJe.get(b.id) || []} />}
+        {b && !bearbeiten && typ === "fertigung" && <FaZertifikate d={d} b={b} />}
       </>}
       {reiter === "kopf" && (bearbeiten
         ? <KopfFelder d={d} kopf={kopf} setKopf={setKopf} setDaten={setDaten} teil="rest" />
