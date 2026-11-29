@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.967.0 (29. November 2026)
+
+- HOFER-ERP: Knopf „Testdaten zurücksetzen“ im Kopf (nur Admins). „Stand merken“ kopiert die ERP-Tabellen ins Schema `erp_teststand`, „Zurücksetzen“ macht alles seither Angelegte, Geänderte und Gelöschte rückgängig (inkl. Belegnummern) und gleicht danach gleich mit dem Gewatec ab (`sql/erp-teststand.sql`).
+
 ## 1.966.0 (29. November 2026)
 
 - HOFER-ERP: Klick auf „Gewatec abgeglichen“ im Kopf öffnet „Gewatec: letzte Aktualisierungen“ (Tabelle `gewatec_abgleich_log`, nur Läufe mit Änderungen, mit Auftrags-, Bestell-, Artikel- und Kalkulationsnummern und Lagerbuchungen).

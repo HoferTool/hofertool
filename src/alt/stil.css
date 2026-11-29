@@ -18125,3 +18125,12 @@ body.dunkel .erp-art-fas__fa { background: #243041; border-color: #3a4656; }
 body.dunkel .gwlog-hinweis, body.dunkel .gwlog__liste { color: #c5d0dc !important; }
 body.dunkel .gwlog__fehler { color: #ff8a80 !important; }
 body.dunkel .gwlog__hinweis { color: #ffcf70 !important; }
+
+/* HOFER-ERP: Testdaten zurücksetzen (1.967.0) */
+.erp-held__test { cursor: pointer; font: inherit; font-size: 11px; }
+.erp-held__test:hover { border-color: rgba(140,210,255,.8); }
+.erp-teststand { max-width: 640px; }
+.erp-teststand p { margin: 0 0 10px; }
+.erp-teststand__klein { color: #5b6573; font-size: 13px; }
+.erp-teststand__knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+body.dunkel .erp-teststand__klein { color: #c5d0dc !important; }

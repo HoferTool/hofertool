@@ -11,6 +11,7 @@ import Statistik from "./Statistik.jsx";
 import Logistik from "./Logistik.jsx";
 import { alt } from "../../bruecke.jsx";
 import { gewatecLogOeffnen } from "./GewatecLog.jsx";
+import { teststandOeffnen } from "./Teststand.jsx";
 
 // Reihenfolge: zuerst Kalkulation, Stammdaten gleich nach Rechnungen
 // (Wunsch Patrick 21. November 2026; 27. November 2026: Artikel nach Kalkulation,
@@ -84,6 +85,8 @@ function ErpHeld() {
         <div className="erp-held__rechts">
           <div className="erp-held__status"><span className="erp-held__punkt" />System online</div>
           <GewatecStand />
+          {alt.istAdmin && alt.istAdmin() && <button type="button" className="erp-held__status erp-held__test" data-erp-teststand-knopf=""
+            onClick={teststandOeffnen} title="Teststand merken und Testdaten zurücksetzen">↺ Testdaten zurücksetzen</button>}
         </div>
       </div>
     </div>

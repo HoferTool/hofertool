@@ -200,6 +200,8 @@ declare
   liste jsonb; det jsonb := '{}'::jsonb; kalk_neu jsonb := '[]'::jsonb;
 begin
   if not (select gw_darf()) then raise exception 'keine Berechtigung'; end if;
+  -- nie gleichzeitig mit dem Zurücksetzen des Teststands (sql/erp-teststand.sql)
+  perform pg_advisory_xact_lock(870011);
 
   -- Gewatec-Anschrift → Kunde bzw. Lieferant
   create temp table t_kunde on commit drop as

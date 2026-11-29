@@ -45,4 +45,21 @@ TEST.daten.dokumente = (TEST.daten.dokumente || []).concat([
     pg.click("[data-erp-artfenster] [data-gf-reiter='dokumente']"); pg.wait_for_selector("[data-erp-art-fas]", timeout=5000)
     pruefe("FA 2026000123" in pg.inner_text("[data-erp-art-fas]"), "Artikel zeigt eingescannte FA")
     br.close()
+    # Testdaten zurücksetzen (1.967.0)
+    SAAT = GRUND + """
+TEST.rpc.erp_teststand_merken = () => { TEST.daten.app_config = (TEST.daten.app_config || []).filter(z => z.schluessel !== 'erp_teststand')
+  .concat([{ schluessel: 'erp_teststand', wert: JSON.stringify({ am: new Date().toISOString(), zeilen: {} }) }]); return { am: 'x' }; };
+TEST.rpc.erp_teststand_zuruecksetzen = () => ({ geloescht: { erp_belege: 2 }, wieder: {}, geaendert: { erp_artikel: 1 } });
+"""
+    br, pg, pf = start(p, True)
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp"); pg.wait_for_selector("[data-erp-teststand-knopf]", timeout=8000)
+    pg.click("[data-erp-teststand-knopf]"); pg.wait_for_selector("[data-erp-teststand]")
+    pruefe(pg.locator("[data-erp-teststand-zurueck]").is_disabled(), "Ohne gemerkten Stand kein Zurücksetzen")
+    pg.click("[data-erp-teststand-merken]"); pg.wait_for_selector("[data-erp-teststand-am]", timeout=5000)
+    pg.click("[data-erp-teststand-zurueck]"); pg.wait_for_timeout(300)
+    pg.locator(".dialog-huelle button", has_text="Zurücksetzen").last.click(); pg.wait_for_timeout(800)
+    namen = [x["name"] for x in pg.evaluate("TEST.protokoll") if x.get("art") == "rpc"]
+    pruefe("erp_teststand_merken" in namen and "erp_teststand_zuruecksetzen" in namen, "Merken und Zurücksetzen rufen den Server: %s" % namen)
+    pruefe("Belege 2" in pg.inner_text("body"), "Meldung nennt, was zurückgesetzt wurde")
+    br.close()
 print("Fehler:", "keine" if not fehler else fehler)
