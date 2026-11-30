@@ -1,0 +1,62 @@
+# FA erstellen aus dem Auftragsfenster der Planwand (seit 1.986.0): Menge
+# vorgeschlagen und überschreibbar, FA im HOFER-ERP mit Arbeitsplan, Kunde,
+# Index und Planwand-Angaben, FA Nr. danach am Auftrag; ohne Artikel nur Hinweis
+import time, json
+from pruefstand import server_starten, FAKE, CH, PORT
+from playwright.sync_api import sync_playwright
+server_starten(); time.sleep(0.4)
+DAZU = """
+(function(){ const j = TEST.daten.jobs[0]; j.fa_nr = null; j.fa_erstellt = false; j.job_number = '10007-0589'; j.target_quantity = 1200;
+const k = TEST.daten.jobs[1]; if (k) { k.fa_nr = null; k.job_number = '19999-0001'; }
+TEST.daten.erp_partner = [{ id: 'k1', art: 'kunde', nr: '10001', name: 'Muster AG', aktiv: true, daten: {} }];
+TEST.daten.erp_artikel = [{ id: 'a1', art: 'hofer', nr: '10007-0589', idx: 'B', bezeichnung: 'Bolzen', einheit: 'Stk', kunde_id: 'k1', aktiv: true,
+  arbeitsplan: [{ pos: 10, bez: 'Drehen', maschine: '124' }, { pos: 20, bez: 'Waschen' }], daten: {} }];
+TEST.daten.erp_belege = [{ id: 'f0', typ: 'fertigung', nr: '2026008598', status: 'offen', daten: {} }];
+TEST.daten.erp_positionen = []; })();
+"""
+fehler = []
+def pruefe(name, ok):
+    print(("ok   " if ok else "FALSCH ") + name)
+    if not ok: fehler.append(name)
+with sync_playwright() as p:
+    br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
+    pg = br.new_context(viewport={"width": 1600, "height": 950}).new_page()
+    pg.on("pageerror", lambda e: fehler.append("SEITENFEHLER: " + str(e)[:160]))
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=FAKE + DAZU))
+    for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
+        pg.route(u, lambda r: r.abort())
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
+    pg.wait_for_selector("#inhalt"); pg.evaluate("location.hash='#planwand'")
+    pg.wait_for_selector(".pw-balken"); pg.wait_for_timeout(800)
+    jid = pg.evaluate("TEST.daten.jobs[0].id")
+    pg.locator(f".pw-balken[data-auftrag='{jid}']").first.dblclick(); pg.wait_for_selector(".dialog--auftrag")
+    pruefe("Knopf da ohne FA Nr.", pg.locator("#pl-fa-erstellen").count() == 1)
+    pg.click("#pl-fa-erstellen"); pg.wait_for_selector(".dialog-huelle [data-ja]")
+    feld = pg.locator(".dialog-huelle input").last
+    pruefe("Menge vorgeschlagen", feld.input_value() == "1200")
+    feld.fill("1000"); pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(1200)
+    fa = pg.evaluate("TEST.daten.erp_belege.filter(b => b.typ === 'fertigung' && b.id !== 'f0')")
+    pruefe("ein FA angelegt", len(fa) == 1)
+    if fa:
+        f = fa[0]
+        pruefe("Nummer aus Nummernkreis", f["nr"] == "2026008599")
+        pruefe("Kunde des Artikels", f.get("partner_id") == "k1")
+        pruefe("Arbeitsplan übernommen", len(f["daten"].get("ap", [])) == 2)
+        pruefe("aus Planwand vermerkt", f["daten"].get("aus_planwand") is True and f["daten"]["planwand"]["job_id"] == jid)
+        pos = pg.evaluate(f"TEST.daten.erp_positionen.filter(p => p.beleg_id === {json.dumps(f['id'])})")
+        pruefe("Position mit Menge 1000", len(pos) == 1 and pos[0]["menge"] == 1000 and pos[0]["artikel_id"] == "a1")
+        pruefe("FA Nr. am Auftrag", pg.evaluate("TEST.daten.jobs[0].fa_nr") == "2026008599")
+        pruefe("FA Nr. im Feld", pg.input_value("#pl-fa-nr") == "2026008599")
+        pruefe("Knopf weg", pg.locator("#pl-fa-erstellen").count() == 0)
+    pg.click("#pl-nein"); pg.wait_for_timeout(300)
+    # Ohne Artikel im ERP: Hinweis, nichts angelegt
+    kid = pg.evaluate("TEST.daten.jobs[1] && TEST.daten.jobs[1].id")
+    if kid and pg.locator(f".pw-balken[data-auftrag='{kid}']").count():
+        vorher = pg.evaluate("TEST.daten.erp_belege.length")
+        pg.locator(f".pw-balken[data-auftrag='{kid}']").first.dblclick(); pg.wait_for_selector(".dialog--auftrag")
+        pg.click("#pl-fa-erstellen"); pg.wait_for_timeout(800)
+        pruefe("ohne Artikel nichts angelegt", pg.evaluate("TEST.daten.erp_belege.length") == vorher)
+        pruefe("ohne Artikel Hinweis", "keinen Artikel" in pg.inner_text("body"))
+    pg.context.close()
+    br.close()
+print("Fehler:", ", ".join(fehler) if fehler else "keine")

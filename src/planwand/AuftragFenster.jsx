@@ -39,6 +39,8 @@ import { blattInProduktionBearbeiten } from "../einrichtblatt/Blatt.jsx";
 import { qsOeffnen } from "./QsMassnahmen.jsx";
 import { QS_NEU } from "../daten/pruefbericht.js";
 import { stueckzeitLaden, stueckzeitText } from "../daten/stueckzahl.js";
+import { faAusPlanwand } from "./faErstellen.js";
+import { erpDarfSchreiben } from "../daten/erpRechte.js";
 
 // Hinweis auf erledigte Probleme dieser HOCO Nr. (seit 1.634.0, Wunsch
 // Patrick 18. November 2026); nur wenn es welche gibt, nie für Externe
@@ -460,6 +462,21 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
     setIdxHand(neuIdx);
     alt.meldung("Index gespeichert.", "gut");
   };
+  // Knopf „FA erstellen“: die neue Nummer gleich ins Feld FA Nr. und als
+  // Ausgangsstand merken, damit Speichern sie nicht nochmals schreibt
+  const [faLaeuft, setFaLaeuft] = useState(false);
+  const faErstellenKlick = async () => {
+    if (faLaeuft) return;
+    setFaLaeuft(true);
+    try {
+      const nr = await faAusPlanwand(auftrag, idxJetzt);
+      if (nr) {
+        anfang.current = { ...anfang.current, faNr: nr };
+        setze("faNr", nr);
+        if (alt.neuZeichnen && b) alt.neuZeichnen(b);
+      }
+    } finally { setFaLaeuft(false); }
+  };
   const aktuell = useRef(w);
   aktuell.current = w;
   const tageVonHand = useRef(false);
@@ -805,6 +822,12 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
             onClick={() => qsOeffnen(auftrag)}>QS</button>}
           {/* Gemeldete Stückzahlen ändern oder auf 0 setzen (seit 1.824.0,
               Wunsch Patrick 25. November 2026), Schreibrecht, nicht Externe */}
+          {/* FA im HOFER-ERP anlegen (seit 1.986.0, Wunsch Patrick 30. November 2026: „ein FA wird
+              über die Planwand angelegt“); nur ohne FA Nr., mit Planrecht und Schreibrecht Fertigung.
+              Die FA Nr. aus dem Gewatec eintippen geht weiter, solange der Abgleich läuft. */}
+          {auftrag && !extern && darf && !w.faNr.trim() && erpDarfSchreiben("fertigung") && <button type="button"
+            className="knopf knopf--klein knopf--vorbereiten" id="pl-fa-erstellen" disabled={faLaeuft}
+            onClick={faErstellenKlick}>{faLaeuft ? "Lädt …" : "FA erstellen"}</button>}
           {auftrag && !extern && alt.darfSchreiben() && <button type="button" className="knopf knopf--klein knopf--vorbereiten"
             id="pl-stueckzahl" title="Gemeldete Stückzahlen ändern oder zurücksetzen"
             onClick={() => stueckzahlKorrigierenOeffnen(auftrag, b)}>Stückzahl</button>}
