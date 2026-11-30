@@ -12,6 +12,7 @@ import Logistik from "./Logistik.jsx";
 import { alt } from "../../bruecke.jsx";
 import { gewatecLogOeffnen } from "./GewatecLog.jsx";
 import { teststandOeffnen } from "./Teststand.jsx";
+import { druckEinstellungenOeffnen } from "./DruckEinstellungen.jsx";
 import { erpBereichDarf, erpDarfSchreiben, gruppenLaden } from "../../daten/erpRechte.js";
 
 // Reihenfolge: zuerst Kalkulation, Stammdaten gleich nach Rechnungen
@@ -93,6 +94,8 @@ function ErpHeld() {
         <div className="erp-held__rechts">
           <div className="erp-held__status"><span className="erp-held__punkt" />System online</div>
           {erpBereichDarf("gewatec") && <GewatecStand />}
+          {alt.istAdmin && alt.istAdmin() && <button type="button" className="erp-held__status erp-held__test" data-erp-druckeinst-knopf=""
+            onClick={druckEinstellungenOeffnen} title="Drucker, Fach, Kopien und Vorschau je Formular, Gruppe und Person">🖨 Einstellungen</button>}
           {alt.istAdmin && alt.istAdmin() && <TeststandKnopf />}
         </div>
       </div>

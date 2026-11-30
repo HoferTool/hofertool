@@ -133,32 +133,34 @@ function kopfHtml(k) {
     + "</div>";
 }
 
-// Druckfenster sofort beim Klick öffnen (sonst kann der Browser es als
-// ungefragtes Fenster sperren) und jeden Fehler beim Zusammensetzen im
-// Fenster und als Meldung zeigen, statt dass still nichts passiert
-// (1.935.1, Patrick 27. November 2026: „wenn ich drucken drücke passiert nichts“)
-let vorbereitet = null;
+// Jeden Fehler beim Zusammensetzen als Meldung zeigen, statt dass still
+// nichts passiert (1.935.1, Patrick 27. November 2026: „wenn ich drucken
+// drücke passiert nichts“). Seit 1.973.0 geht kein Tab mit Druckfenster
+// mehr auf: das fertige Blatt kommt in die Vorschau bzw. direkt auf den
+// Drucker, der für dieses Formular und diese Person eingestellt ist.
+let fangen = null;
 function sicher(fn) {
-  return (...args) => {
-    const w = window.open("", "_blank");
-    if (!w) { alt.meldung("Das Druckfenster wurde vom Browser blockiert. Bitte Popups für das HoferTool erlauben.", "warn"); return null; }
-    try { w.document.write("<p style='font:14px Arial;padding:20px'>Formular wird erstellt …</p>"); } catch (e) { /* leer lassen */ }
-    const los = () => {
-      vorbereitet = w;
-      try { return fn(...args); }
-      catch (e) { return fehler(e); }
-      finally { vorbereitet = null; }
-    };
+  return async (...args) => {
     const fehler = (e) => {
       const text = (e && e.message) || String(e);
-      try { w.document.open(); w.document.write("<p style='font:14px Arial;padding:20px;color:#b00'>Fehler beim Erstellen des Formulars: " + esc(text) + "</p>"); w.document.close(); } catch (f) { /* egal */ }
       alt.meldung("Drucken fehlgeschlagen: " + text, "fehler");
       if (alt.fehlerMerken) alt.fehlerMerken("Drucken", text, e && e.stack ? String(e.stack).split("\n").slice(0, 3).join(" | ") : "");
       return null;
     };
     // Die Einstellungen aus dem Designer kommen einmal aus der Datenbank;
     // ohne Verbindung druckt das Formular mit den Standardtexten
-    return formularEinstellungenLaden().then(los, los);
+    try { await formularEinstellungenLaden(); } catch (e) { /* Standardtexte */ }
+    let blatt = null;
+    fangen = {};
+    try { fn(...args); blatt = fangen.html ? fangen : null; }
+    catch (e) { return fehler(e); }
+    finally { fangen = null; }
+    if (!blatt) return null;
+    try {
+      const [{ formularDrucken }, { druckEinstLaden, druckFuer }] = await Promise.all([import("./DruckVorschau.jsx"), import("./druckEinst.js")]);
+      await formularDrucken({ html: blatt.html, titel: blatt.titel, druck: druckFuer(await druckEinstLaden(), blatt.form) });
+    } catch (e) { return fehler(e); }
+    return true;
   };
 }
 
@@ -178,12 +180,10 @@ function blattOeffnen({ titel, kopf, spalten, inhalt, fuss, fussHoehe = 0, form 
     + (fuss || "")
     + (vorschau ? "" : "<script>setTimeout(()=>print(),400)</script>") + "</body></html>";
   if (vorschau) return html;
-  const w = vorbereitet || window.open("", "_blank");
-  if (!w) { alt.meldung("Das Fenster wurde vom Browser blockiert.", "warn"); return null; }
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
-  return w;
+  if (fangen) { fangen.html = html; fangen.titel = titel; fangen.form = form; return html; }
+  // Ausserhalb von sicher() (sollte nicht vorkommen): wie früher im Druckfenster
+  import("./DruckVorschau.jsx").then((m) => m.aufGeraetDrucken(html));
+  return html;
 }
 
 // =================================================================

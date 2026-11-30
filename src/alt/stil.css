@@ -18162,3 +18162,24 @@ body.dunkel .erp-nurlesen { background: #4a3a10; }
 /* HOFER-ERP im eigenen Fenster (seit 1.971.0): keine Todos, kein Menü (Patrick 30. November 2026) */
 body.erp-eigenfenster .kopf-todos, body.erp-eigenfenster .kopf-todos__schleier, body.erp-eigenfenster .nav-todos,
 body.erp-eigenfenster [class*="todo-knopf"] { display: none !important; }
+
+/* ERP-Formulare: Vorschau und Druckeinstellungen (1.972.0) */
+.erp-vorschau__seiten { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 12px 0; background: #e6e9ee; border-radius: 8px; }
+.erp-vorschau__seite { width: min(794px, 100%); height: auto; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.25); display: block; }
+.erp-vorschau__warn { background: #fff4e0; border: 1px solid #e8b04a; color: #6b4300; padding: 8px 12px; border-radius: 6px; margin: 0 0 10px; }
+.erp-vorschau__hinweis { color: #5b6573; margin: 0 0 10px; }
+.erp-vorschau__kopien { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.erp-vorschau__kopien input { width: 56px; }
+body.dunkel .erp-vorschau__seiten { background: #1c2430; }
+body.dunkel .erp-vorschau__warn { background: #4a3510; border-color: #a77a20; }
+body.dunkel .erp-vorschau__hinweis { color: #c5d0dc !important; }
+.erp-druckeinst__fuer { display: flex; align-items: center; gap: 10px; font-weight: 600; margin-bottom: 8px; flex-wrap: wrap; }
+.erp-druckeinst__fuer select { min-width: 220px; max-width: 100%; }
+.erp-druckeinst__hinweis { color: #5b6573; font-size: 13px; margin: 0 0 10px; }
+.erp-druckeinst__tabelle { overflow-x: auto; }
+.erp-druckeinst__tabelle table { border-collapse: collapse; width: 100%; }
+.erp-druckeinst__tabelle th, .erp-druckeinst__tabelle td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #d9dee5; vertical-align: middle; }
+.erp-druckeinst__tabelle select { max-width: 220px; }
+.erp-druckeinst__tabelle input[type=number] { width: 64px; }
+body.dunkel .erp-druckeinst__hinweis { color: #c5d0dc !important; }
+body.dunkel .erp-druckeinst__tabelle th, body.dunkel .erp-druckeinst__tabelle td { border-color: #3a4656; }

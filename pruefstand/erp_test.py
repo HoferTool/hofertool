@@ -154,7 +154,8 @@ with sync_playwright() as p:
     lf = [x for x in tabelle(pg, "erp_bewegungen") if x["art"] == "lieferung"]
     pruefe(len(lf) == 1 and lf[0]["menge"] == -150 and lf[0]["charge"] == fa[0]["nr"], "Lieferschein bucht 150 aus der FA-Charge: %s" % lf)
     oben(pg).locator(".erp-folge button", has_text="LS").last.click(); pg.wait_for_selector("[data-erp-typ='lieferschein']")
-    with pg.expect_popup() as pop: pg.locator("[data-erp-typ='lieferschein'] [data-erp-drucken]").last.click(timeout=5000)
+    pg.locator("[data-erp-typ='lieferschein'] [data-erp-drucken]").last.click(timeout=5000)
+    with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     w = pop.value; w.wait_for_load_state(); pruefe("Gelieferte Menge" in w.content(), "Lieferschein druckt wie Gewatec"); w.close()
     pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(300)
     while pg.locator("[data-erp-beleg]").count(): pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(200)
@@ -454,7 +455,8 @@ with sync_playwright() as p:
     pruefe([x["menge"] for x in ab] == [4000, 2000], "Lieferplan gespeichert: %s" % ab)
     pruefe(len(ab) == 2 and ab[1].get("abruf") is True and ab[1].get("termin") == "" and ab[1].get("bis") == "2027-02-01", "auf Abruf gespeichert, bis = altes Datum: %s" % ab)
     # Auftragsbestätigung und Liefern je Position (1.818.0)
-    with pg.expect_popup() as pop: oben(pg).locator("[data-erp-ab-drucken]").click()
+    oben(pg).locator("[data-erp-ab-drucken]").click()
+    with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     w = pop.value; w.wait_for_load_state(); pruefe("Auftragsbestätigung" in w.content(), "Auftragsbestätigung druckt"); w.close()
     oben(pg).locator("[data-erp-zeile]").first.click(); pg.wait_for_selector("[data-erp-pos-ls]")
     # „Artikel-Nr.“ in der Position öffnet das Artikelfenster

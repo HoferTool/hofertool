@@ -294,7 +294,9 @@ function Bearbeiten($a, $einst) {
         $dateien += $d
       }
       if (-not $dateien.Count) { throw "Der Auftrag hat keine Seiten." }
-      BilderDrucken $dateien $drucker $kopien $titel ([bool]$a.a4) ([string]$einst.fach_a4)
+      # ERP-Formulare (seit 1.972.0) bringen ihr Fach selbst mit, in „blatt“ (bei Bildern sonst leer)
+      $fach = if ([string]$a.blatt) { [string]$a.blatt } else { [string]$einst.fach_a4 }
+      BilderDrucken $dateien $drucker $kopien $titel ([bool]$a.a4) $fach
     }
     Abschliessen $a "fertig" $null
     $script:zuletzt = @{ zeit = (Get-Date).ToUniversalTime().ToString("o"); titel = $titel; wer = [string]$a.wer }

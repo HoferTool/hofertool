@@ -1,0 +1,91 @@
+// =================================================================
+//  DRUCKVORSCHAU DER ERP-FORMULARE (seit 1.973.0)
+//  Patrick 30. November 2026: „können wir auch eine Vorschau einbauen?“
+//  Zeigt die Seiten genau so, wie sie auf den Drucker gehen (Bilder aus
+//  formularSeiten.js). „Drucken“ schickt sie über den Pool-Rechner auf
+//  den eingestellten Drucker (druckEinst.js), ohne Druckfenster;
+//  „Auf diesem Gerät“ öffnet wie früher das Druckfenster des Browsers.
+// =================================================================
+import { useState, useEffect } from "react";
+import { alt } from "../../bruecke.jsx";
+import { fensterOeffnen } from "../../teile/Fenster.jsx";
+import { GFenster } from "./Stamm.jsx";
+import { formularSeiten } from "./formularSeiten.js";
+import { poolDrucken, poolDruckLaden, poolLebt, druckerKurz } from "../../teile/poolDruck.js";
+import { druckEinstellungenOeffnen } from "./DruckEinstellungen.jsx";
+
+// Druckfenster des Browsers mit dem Formular (wie vor 1.973.0)
+export function aufGeraetDrucken(html) {
+  const w = window.open("", "_blank");
+  if (!w) { alt.meldung("Das Druckfenster wurde vom Browser blockiert. Bitte Popups für das HoferTool erlauben.", "warn"); return; }
+  const mitDruck = /setTimeout\(\(\)=>print\(\)/.test(html) ? html : html.replace("</body>", "<script>setTimeout(()=>print(),400)</script></body>");
+  w.document.open(); w.document.write(mitDruck); w.document.close();
+}
+
+async function direktDrucken({ seiten, titel, druck, kopien }) {
+  await poolDrucken({ art: "bilder", bilder: seiten.map((s) => s.blob), titel, kopien, fest: { drucker: druck.drucker, fach: druck.fach } });
+}
+
+// Einstieg aus formulare.js: html = fertiges Formular, druck = was für diese Person gilt
+export async function formularDrucken({ html, titel, druck }) {
+  // Externe drucken nie über den Pool-Rechner (poolDruckerName)
+  if (alt.istExtern && alt.istExtern()) druck = { ...druck, drucker: "" };
+  // Ohne Vorschau, aber mit Drucker: gleich hinschicken. Ohne Drucker kommt
+  // immer die Vorschau, weil der Browser ein Druckfenster nach dem Laden der
+  // Einstellungen nicht mehr ungefragt öffnen lässt; dort ein Klick auf
+  // „Auf diesem Gerät drucken“.
+  if (druck.drucker && !druck.vorschau) {
+    alt.meldung("Formular wird vorbereitet …");
+    try {
+      const seiten = await formularSeiten(html);
+      await direktDrucken({ seiten, titel, druck, kopien: druck.kopien });
+      seiten.forEach((s) => URL.revokeObjectURL(s.url));
+    } catch (e) { alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler"); }
+    return;
+  }
+  fensterOeffnen((zu) => <Vorschau zu={zu} html={html} titel={titel} druck={druck} />);
+}
+
+function Vorschau({ zu, html, titel, druck }) {
+  const [seiten, setSeiten] = useState(null);
+  const [fehler, setFehler] = useState("");
+  const [kopien, setKopien] = useState(druck.kopien || 1);
+  const [pool, setPool] = useState(null);
+  const [laeuft, setLaeuft] = useState(false);
+  useEffect(() => {
+    let weg = false, gemacht = null;
+    formularSeiten(html).then((s) => { gemacht = s; if (!weg) setSeiten(s); else s.forEach((x) => URL.revokeObjectURL(x.url)); },
+      (e) => { if (!weg) setFehler((e && e.message) || String(e)); });
+    poolDruckLaden().then((k) => { if (!weg) setPool(k); }, () => {});
+    return () => { weg = true; if (gemacht) gemacht.forEach((x) => URL.revokeObjectURL(x.url)); };
+  }, [html]);
+  const drucken = async () => {
+    setLaeuft(true);
+    try { await direktDrucken({ seiten, titel, druck, kopien }); zu(); }
+    catch (e) { alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler"); setLaeuft(false); }
+  };
+  const ziel = druck.drucker ? druckerKurz(druck.drucker) + (druck.fach ? ", " + druck.fach : "") : "";
+  return (
+    <GFenster titel={"Vorschau · " + titel} zu={zu} klasse="erp-vorschau" attr={{ "data-erp-vorschau": "" }}
+      fuss={<>
+        {alt.istAdmin && alt.istAdmin() && <button type="button" className="knopf knopf--still" data-erp-vorschau-einst=""
+          onClick={() => { zu(); druckEinstellungenOeffnen(); }}>Druckeinstellungen</button>}
+        <span className="gf-fuss__luecke" />
+        <button type="button" className="knopf" data-erp-vorschau-geraet="" onClick={() => { aufGeraetDrucken(html); zu(); }}>Auf diesem Gerät drucken</button>
+        {druck.drucker && <label className="erp-vorschau__kopien">Kopien
+          <input type="number" min="1" max="20" value={kopien} data-erp-vorschau-kopien=""
+            onChange={(e) => setKopien(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} /></label>}
+        {druck.drucker && <button type="button" className="knopf knopf--haupt" data-erp-vorschau-drucken="" data-fokus=""
+          disabled={!seiten || laeuft} onClick={drucken}>{laeuft ? "Schickt …" : "Drucken auf " + ziel}</button>}
+        <button type="button" className="knopf knopf--still" data-nein="" onClick={zu}>Schliessen</button>
+      </>}>
+      {druck.drucker && pool && !poolLebt(pool) && <p className="erp-vorschau__warn">Der Druck-Rechner im Büro hat sich länger nicht gemeldet. Der Auftrag wird gedruckt, sobald er wieder läuft.</p>}
+      {!druck.drucker && <p className="erp-vorschau__hinweis">Für dieses Formular ist kein Drucker eingestellt, es geht über das Druckfenster dieses Geräts.</p>}
+      {fehler ? <p className="erp-vorschau__warn">Vorschau nicht möglich: {fehler}</p>
+        : !seiten ? <p data-erp-vorschau-laedt="">Vorschau wird erstellt …</p>
+          : <div className="erp-vorschau__seiten" data-erp-vorschau-seiten={seiten.length}>
+            {seiten.map((s, i) => <img key={i} src={s.url} alt={"Seite " + (i + 1)} className="erp-vorschau__seite" />)}
+          </div>}
+    </GFenster>
+  );
+}

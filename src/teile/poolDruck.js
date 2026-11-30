@@ -136,10 +136,13 @@ export async function pdfSeitenAlsJpg(lib, daten) {
 //  art "excel":  quelle = Adresse der Datei, blatt = Name des Blatts
 //  a4: nicht der WBG-Drucker, sondern normal auf A4 (poolA4Drucker)
 //  drucker: einer der WBG-Drucker (poolWbgDrucker), sonst der erste
-export async function poolDrucken({ art, bilder, quelle, blatt, titel, kopien, a4, drucker: gewaehlt }) {
+//  fest: { drucker, fach } fest vorgegeben (ERP-Formulare, seit 1.973.0): A4 auf genau diesem
+//    Drucker; das Fach steht in „blatt“ (bei Bildern sonst leer), drucken.ps1 nimmt es von dort
+export async function poolDrucken({ art, bilder, quelle, blatt, titel, kopien, a4, drucker: gewaehlt, fest }) {
   const k = await poolDruckLaden();
   const wbgListe = poolWbgDrucker(k);
-  const drucker = a4 ? poolA4Drucker(k)
+  if (fest && fest.drucker) { a4 = true; blatt = fest.fach || null; }
+  const drucker = fest && fest.drucker ? fest.drucker : a4 ? poolA4Drucker(k)
     : (gewaehlt && wbgListe.includes(gewaehlt) ? gewaehlt : poolDruckerName(k));
   if (!drucker) throw new Error(a4 ? "Der Pool-Rechner meldet keinen Drucker für A4."
     : "Unter Einstellungen → Dokumente ist kein Drucker gewählt.");
@@ -172,7 +175,8 @@ export async function poolDrucken({ art, bilder, quelle, blatt, titel, kopien, a
   }
   if (r && r.error) throw r.error;
   // Mit zwei WBG-Druckern sagt die Meldung, auf welchem
-  const ort = a4 ? "Büro" : (wbgListe.length > 1 && drucker === wbgListe[1] ? "Spedition" : "Planbüro");
+  const ort = fest && fest.drucker ? "Büro (" + druckerKurz(drucker) + ")"
+    : a4 ? "Büro" : (wbgListe.length > 1 && drucker === wbgListe[1] ? "Spedition" : "Planbüro");
   verfolgen(id, ort, poolLebt(k));
   return id;
 }

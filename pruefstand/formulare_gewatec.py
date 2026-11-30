@@ -81,7 +81,10 @@ def blatt(pop, name):
 
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
-    pg = br.new_context(viewport={"width": 1440, "height": 900}).new_page()
+    kx = br.new_context(viewport={"width": 1440, "height": 900})
+    # Das Druckfenster (print() im Blatt) stört page.pdf(), darum stilllegen
+    kx.add_init_script("window.print = () => {}")
+    pg = kx.new_page()
     pg.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and PFL.append(m.text[:300])); pg.on("pageerror", lambda e: PFL.append(str(e)[:200]))
     body = FAKE + ";\n(TEST.daten.profiles.find(x => x.id === 'u1') || {}).einstellungen = { erpSehen: true, kalkulationSehen: true };\n" + SAAT
     pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=body))
@@ -101,7 +104,8 @@ with sync_playwright() as p:
 
     # Rechnung
     beleg("rechnung", "re1")
-    with pg.expect_popup() as pop: oben().locator("[data-erp-drucken]").click()
+    oben().locator("[data-erp-drucken]").click()
+    with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     t, s, u = blatt(pop, "rechnung")
     pruefe("Unsere UID Nr." in t and "Unsere AB 2026000640 / Lieferschein 2026015407 vom 27.11.2026" in t, "Rechnung: Kopf und Bezug zu AB und Lieferschein")
     pruefe("Summe Porto u. Verpackung" in t and "42.00" in t, "Rechnung: Verpackung aus dem Lieferschein")
@@ -113,7 +117,8 @@ with sync_playwright() as p:
 
     # Lieferschein
     beleg("lieferschein", "ls1")
-    with pg.expect_popup() as pop: oben().locator("[data-erp-drucken]").click()
+    oben().locator("[data-erp-drucken]").click()
+    with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     t, s, u = blatt(pop, "lieferschein")
     pruefe("Auftragsbestätigung: 2026000640 vom 27.11.2026" in t and "Gelieferte Menge" in t and "Ware erhalten" in t, "Lieferschein wie Gewatec")
     pruefe("CHF" in t and "42.00" in t and "präferenzbegünstigte Schweizer Ursprungswaren" in t, "Lieferschein: Verpackungskosten und Ursprung")
@@ -121,7 +126,8 @@ with sync_playwright() as p:
 
     # Auftragsbestätigung
     beleg("auftrag", "ab1")
-    with pg.expect_popup() as pop: oben().locator("[data-erp-ab-drucken]").click()
+    oben().locator("[data-erp-ab-drucken]").click()
+    with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     t, s, u = blatt(pop, "ab")
     pruefe("LIEFERPLAN:" in t and "KW 51/26" in t and "Netto-Warenwert in CHF" in t and "Mit freundlichen Grüssen" in t and "Ursprungswaren" in t, "Auftragsbestätigung wie Gewatec")
     pruefe("110'000.00" in t, "AB: Betrag 100'000 × 110 / 100")
@@ -134,7 +140,8 @@ with sync_playwright() as p:
         ("be3", "be-auftrag-ls", ["Auftrag / Lieferschein", "Trowalisieren", "LIEFERPLAN:"], ["E-PREIS", "Netto-Warenwert", "Auftragsbestätigung!"]),
         ("be4", "be-ls-bestellung", ["Lieferschein zu Bestellung", "Entgraten"], ["E-PREIS", "Netto-Warenwert", "Auftragsbestätigung!"])]:
         beleg("bestellung", bid)
-        with pg.expect_popup() as pop: oben().locator("[data-erp-drucken]").click()
+        oben().locator("[data-erp-drucken]").click()
+        with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
         t, s, u = blatt(pop, name)
         pruefe(all(x in t for x in muss) and not any(x in t for x in nicht), "Bestellung %s: %s" % (name, [x for x in muss if x not in t] + [x for x in nicht if x in t]))
         zu()
@@ -144,7 +151,8 @@ with sync_playwright() as p:
     pg.fill("#kalk-suche", "K-"); pg.wait_for_timeout(300)
     pg.click("tr[data-kalk='kk1']"); pg.wait_for_selector("#kalk-band")
     pg.locator("[data-kalk-reiter='angebot']").click(); pg.wait_for_timeout(300)
-    with pg.expect_popup() as pop: pg.click("#kalk-pdf")
+    pg.click("#kalk-pdf")
+    with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     t, s, u = blatt(pop, "angebot")
     pruefe("Ihre Anfrage vom 17.11.2026" in t and "Preis (exkl. MwSt.)" in t and "92.50" in t and "Offerte freibleibend" in t, "Angebot wie Gewatec")
     # Designer (1.936.0): Text ändern und ausschalten, Vorschau, Speichern, Druck danach
@@ -166,7 +174,8 @@ with sync_playwright() as p:
     gesp = pg.evaluate("JSON.stringify((TEST.daten.app_config || []).find(x => x.schluessel === 'formulare') || null)")
     pruefe(gesp and "Probe-Firmenzeile" in gesp, "Designer: in app_config gespeichert")
     beleg("rechnung", "re1")
-    with pg.expect_popup() as pop: oben().locator("[data-erp-drucken]").click()
+    oben().locator("[data-erp-drucken]").click()
+    with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     t, s, u = blatt(pop, "rechnung-designer")
     pruefe("Probe-Firmenzeile 2026009600" in t and "Ursprungswaren" not in t and "Bankverbindung" not in u, "Designer: Druck übernimmt die Einstellungen")
     zu()
