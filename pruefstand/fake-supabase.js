@@ -427,6 +427,14 @@ function bauer(tabelle) {
             return;
           }
         }
+        // Ein Test kann Leseabfragen scheitern lassen wie der schonende
+        // Abruf bei Stau: TEST.lesenStoerung = { production_records: 2 }
+        const stoer = window.TEST && TEST.lesenStoerung;
+        if (stoer && stoer[tabelle] > 0 && zustand.art !== "update" && zustand.art !== "insert" && zustand.art !== "delete") {
+          stoer[tabelle]--;
+          fertig({ data: null, error: { message: "Server überlastet, bitte kurz warten." } });
+          return;
+        }
         // Ein Test kann Spalten fehlen lassen, wie vor einem SQL-Nachtrag:
         // TEST.fehlendeSpalten = { suppliers: ["logo_url"] }
         const fehlt = ((window.TEST && TEST.fehlendeSpalten) || {})[tabelle] || [];

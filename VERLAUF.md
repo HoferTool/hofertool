@@ -1605,3 +1605,5 @@ Strg + Z (1.967.5): im Masse-Blatt der Prüfberichte nimmt Strg + Z jeden Schrit
 Stammdaten (1.967.6): Material der HOCO Nr. lässt sich antippen und ändern (rechnet Materialmengen gleich neu); Länge speichern prüft, ob die Datenbank sie übernommen hat, sonst klare Meldung (Patrick 29. November 2026).
 - Prüfstand (29.11.2026, nächtliche Kontrolle): kontrast bekommt 900 s statt 400 s, weil es auf GitHub knapp über 400 s braucht und den Lauf sonst rot machte.
 - 1.972.0 (30.11.2026): HOFERTIME Stempel-Pad: Kamera startet nicht mehr neu, wenn Safari sie kurz stumm schaltet (ging dauernd aus und ein), erst nach 30 s ohne Bild; ebenso beim Einlernen.
+
+Pad Mode (1.975.2): Kachel Stückzahl mahnt nach der Neuanmeldung nicht mehr fälschlich rot. Kam die Abfrage der Stände gleich nach der Anmeldung nicht durch (schonender Abruf „besetzt“), galt das als „keine Stände“; jetzt fasst `tagesmengen` zweimal nach, markiert sonst „unbekannt“ (keine Mahnung) und das Pad lädt nach 20 s still nochmals. Test `pad_stueckzahl_anmeldung.py`, im Fake `TEST.lesenStoerung` (Patrick 30. November 2026).
