@@ -566,7 +566,9 @@ $ppsGut = $false
 try {
   # Einmalige Textsuche (siehe SucheTexte), bis sie fertig ist
   $teile = @("PPS", "Kalkulation")
-  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.fertig"))) { $teile += "Suche" }
+  # läuft, bis das fertige Ergebnis auf dem Server ist (.hochgeladen); ist schon alles
+  # durchsucht, liest der Teil nur noch die Treffer-Datei, das geht schnell
+  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen"))) { $teile += "Suche" }
   foreach ($t in $teile) {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
@@ -583,6 +585,19 @@ try {
       $f = $l.Split("`t"); if ($f.Count -lt 3) { continue }
       if ([int64]$f[1] -ne [int64]$f[2]) { $abw.Add($f[0] + ": " + $f[1] + " statt " + $f[2]) }
     }
+  }
+  # Ergebnis der Textsuche gleich hochladen, auch wenn die Kontrolle unten den
+  # Abgleich stoppt (am 30.11. ging es so verloren: 638 statt 639, weil sich im
+  # Gewatec gerade etwas änderte)
+  $sucheDatei = Join-Path $tmp "suche_texte.000.json"
+  if (Test-Path $sucheDatei) {
+    try {
+      $text = [IO.File]::ReadAllText($sucheDatei, [Text.Encoding]::UTF8)
+      Rpc "gewatec_hochladen" ('{"p_quelle":"suche_texte","p_neu":true,"p_zeilen":' + $text + '}') | Out-Null
+      Remove-Item -Force $sucheDatei
+      Schreibe "Textsuche hochgeladen"
+      if (Test-Path (Join-Path $ordnerHier "gewatec-suche2.fertig")) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
+    } catch { Schreibe ("Textsuche nicht hochgeladen: " + $_.Exception.Message) }
   }
   if ($abw.Count -gt 0) {
     $text = "Kontrolle: Daten aus Gewatec unvollständig, kein Abgleich. " + ($abw -join "; ")
