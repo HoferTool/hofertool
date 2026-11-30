@@ -479,7 +479,7 @@ function FasHochladen([string]$liste) {
 }
 
 # ---------- Materialzertifikate an Bestellungen (G:\Dokumente\<endung>\<Datei>) ----------
-# Wie die FA-Scans: Datei in die Ablage „zeichnungen“ unter erp/zertifikate/<BE-Nr>/gw-<Doku>.<endung>,
+# Wie die FA-Scans: Datei in die Ablage „zeichnungen“ unter gewatec-fa/zert-<BE-Nr>-gw-<Doku>.<endung>,
 # Zeile in material_zertifikate (HOFER-ERP → Bestellung, FA, Artikel). Stand in gewatec-zert-stand.txt.
 $zertStandDatei = Join-Path $ordnerHier "gewatec-zert-stand.txt"
 function ZertifikateHochladen([string]$liste, [string]$moduleDatei) {
@@ -499,9 +499,9 @@ function ZertifikateHochladen([string]$liste, [string]$moduleDatei) {
     # Stand fehlt: aus der Datenbank holen, was schon oben ist (Pfad endet auf gw-<Doku>.<endung>)
     try {
       Anmelden
-      $r = @(Invoke-RestMethod -Uri "$U/rest/v1/material_zertifikate?select=pfad&pfad=like.erp/zertifikate/*/gw-*&limit=20000" `
+      $r = @(Invoke-RestMethod -Uri "$U/rest/v1/material_zertifikate?select=pfad&pfad=like.gewatec-fa/zert-*&limit=20000" `
         -Headers @{ apikey = $KEY; Authorization = "Bearer " + $stand.token } -TimeoutSec 120)
-      foreach ($d in $r) { if ([string]$d.pfad -match '/gw-([^/.]+)\.[^/]*$') { [void]$fertig.Add($matches[1]) } }
+      foreach ($d in $r) { if ([string]$d.pfad -match '-gw-([^/.]+)\.[^/]*$') { [void]$fertig.Add($matches[1]) } }
     } catch { Schreibe ("Zertifikate: Tabelle nicht lesbar (" + $_.Exception.Message + ")"); return }
     [IO.File]::WriteAllLines($zertStandDatei, [string[]]@($fertig), (New-Object System.Text.UTF8Encoding($false)))
   }
@@ -519,7 +519,9 @@ function ZertifikateHochladen([string]$liste, [string]$moduleDatei) {
     if (-not $datei) { $fehlt++; continue }
     $art = if ($endung -eq ".pdf") { "application/pdf" } elseif ($endung -match "jpe?g") { "image/jpeg" } elseif ($endung -eq ".png") { "image/png" } else { "application/octet-stream" }
     $nr = ($f[1] -replace '[^\w-]', '')
-    $pfad = "erp/zertifikate/$nr/gw-$doku$endung"
+    # Unter gewatec-fa/, weil das Konto des Abgleichs nur dort in die Ablage schreiben darf
+    # (erp/zertifikate/ gab am 30.11.2026 „new row violates row-level security policy“)
+    $pfad = "gewatec-fa/zert-$nr-gw-$doku$endung"
     $schritt = "Datei"
     try {
       Anmelden
