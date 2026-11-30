@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.976.0 (30. November 2026)
+
+Test ERP → Lieferschein anlegen: je Position die Fälligkeit wählen, die beliefert wird (Vorschlag = ihr offener Teil), und die Menge vom Lager frei eingeben, auch auf mehrere Chargen verteilt („+ weitere Charge“). Die gewählte Fälligkeit wird zuerst gedeckt (`abrufVerteilung` in Belege.jsx, genutzt von Lieferplan, Logistik und Journal); Lieferungen ohne Wahl wie bisher der Reihe nach (Wunsch Patrick).
+
 ## 1.975.1 – Beilagen: mehrere Zertifikate einer Bestellung (30.11.2026)
 
 Hat eine Bestellung mehrere Zertifikate (Rahmen mit Abrufen, mehrere Chargen), zeigt das Lieferschein-Fenster alle mit Position und Charge, hakt aber keines vor.
