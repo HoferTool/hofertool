@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.971.1 – Planwand: Zeitregler wieder flüssig (30.11.2026)
+
+- Patrick: „planwand zeitbereich verschieben, ist extrem träge“. Kurz nach einem Verschieben, Aufräumen (Überlappungen) oder Rückgängig ist während 4 Sekunden das „Gleiten“ der Balken eingeschaltet. `planBalkenMerken` nahm dabei die Lage mit dem schon neuen Beginn, darum galt auch das Blättern in der Zeit als „gleiche Lage“: Bei jedem Schritt am Zeitregler (und bei Pfeilen, Heute, Nachladen) wurde jeder Balken vermessen und glitt von der alten an die neue Stelle, und das Messen zwischen den Animationen liess den Browser alle Stile neu rechnen (Prüfstand: 685 Animationen und 1'536 Messungen auf 10 Schritte). Jetzt merkt sich die Tafel die gezeichnete Lage (`plan.gezeichneteLage`), beim Blättern wird weder gemessen noch geglitten; beim echten Gleiten zuerst alles gemessen, dann alles bewegt. Ein Schritt am Zeitregler ohne Vorrat im Prüfstand braucht 44 statt 66 ms, mit 82 statt 393 Layouts. Die ERP-Änderungen vom 29./30. November waren es nicht (gleich schnell wie 27. November gemessen). Test `zeitregler_ohne_gleiten.py`.
+
 ## 1.971.0 (30. November 2026)
 
 - HOFER-ERP geht über den Menüpunkt am Computer im eigenen Browserfenster auf (`#/erp/fenster`, Name „hofer-erp“, ganzer Bildschirm, echtes Vollbild beim ersten Klick), ohne Kopf, Menü und Todos; Escape führt dort nicht zur Startseite. iPad und Handy wie bisher. `src/seiten/erp/erpFenster.js`, Test `pruefstand/erp_fenster.py`.

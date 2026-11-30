@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.971.0";
+const APP_VERSION = "1.971.1";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -6747,6 +6747,8 @@ function planLage() {
 
 function planBalkenMerken() {
   if (!plan.fliessenBis || Date.now() > plan.fliessenBis) return null;
+  // Geblättert oder gezoomt: dann gleitet nichts, also auch nichts messen
+  if (plan.gezeichneteLage !== planLage()) return null;
   const tafel = document.querySelector(".pw-tafel");
   if (!tafel) return null;
   const o = tafel.getBoundingClientRect();
@@ -6755,7 +6757,13 @@ function planBalkenMerken() {
     const r = el.getBoundingClientRect();
     lagen.set(el.dataset.auftrag, { x: r.left - o.left, y: r.top - o.top });
   });
-  return { lage: planLage(), lagen: lagen };
+  // Die Lage der Tafel, wie sie jetzt gezeichnet ist (seit 1.971.1). Vorher
+  // wurde hier planLage() mit dem schon neuen Beginn genommen: Beim Ziehen am
+  // Zeitregler kurz nach einem Verschieben oder Aufräumen glitten darum alle
+  // Balken bei jedem Bild von der alten an die neue Stelle, und jedes Messen
+  // dazwischen liess den Browser alle Stile neu rechnen (Patrick 30. November
+  // 2026: „Zeitbereich verschieben extrem träge“).
+  return { lage: plan.gezeichneteLage, lagen: lagen };
 }
 
 function planBalkenGleiten(vorher) {
@@ -6768,28 +6776,31 @@ function planBalkenGleiten(vorher) {
   const o = tafel.getBoundingClientRect();
   const breite = window.innerWidth, hoehe = window.innerHeight;
   const draussen = (x, y, w, h) => x + w < 0 || x > breite || y + h < 0 || y > hoehe;
-  let anzahl = 0;
-  tafel.querySelectorAll(".pw-balken[data-auftrag]").forEach((el) => {
+  // Zuerst alles messen, dann alles bewegen (seit 1.971.1): Jedes animate()
+  // zwischen zwei Messungen zwang den Browser, alle Stile neu zu rechnen.
+  const gleiten = [];
+  let landen = null;
+  for (const el of tafel.querySelectorAll(".pw-balken[data-auftrag]")) {
     const id = el.dataset.auftrag;
-    if (id === gelandet) {
-      // Der abgelegte Balken setzt sich an seinem Platz
-      el.animate(wenig
-        ? [{ opacity: 0.4 }, { opacity: 1 }]
-        : [{ opacity: 0.4, transform: "scale(.96)" }, { opacity: 1, transform: "none" }],
-        { duration: 240, easing: "cubic-bezier(.16,1,.3,1)" });
-      return;
-    }
+    if (id === gelandet) { landen = el; continue; }
     const alt = vorher.lagen.get(id);
-    if (!alt || wenig || anzahl >= 80) return;
+    if (!alt || wenig || gleiten.length >= 80) continue;
     const r = el.getBoundingClientRect();
     const dx = alt.x - (r.left - o.left), dy = alt.y - (r.top - o.top);
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
     if (draussen(r.left, r.top, r.width, r.height)
-        && draussen(o.left + alt.x, o.top + alt.y, r.width, r.height)) return;
-    anzahl++;
+        && draussen(o.left + alt.x, o.top + alt.y, r.width, r.height)) continue;
+    gleiten.push([el, dx, dy]);
+  }
+  // Der abgelegte Balken setzt sich an seinem Platz
+  if (landen) landen.animate(wenig
+    ? [{ opacity: 0.4 }, { opacity: 1 }]
+    : [{ opacity: 0.4, transform: "scale(.96)" }, { opacity: 1, transform: "none" }],
+    { duration: 240, easing: "cubic-bezier(.16,1,.3,1)" });
+  for (const [el, dx, dy] of gleiten) {
     el.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }],
       { duration: 360, easing: "cubic-bezier(.16,1,.3,1)" });
-  });
+  }
 }
 
 function neuZeichnen(b) {
@@ -7198,6 +7209,7 @@ function zeichnePlanwand(b) {
     rolleEl.scrollLeft = 0;
   }
 
+  plan.gezeichneteLage = planLage();
   planBalkenGleiten(vorherLagen);
   planNormalisierenSpaeter();
   balkenVerhalten(b);
