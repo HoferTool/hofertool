@@ -9,6 +9,7 @@
 //   - spezielle Prüfberichte: „kommt noch, sie werden am FA oder Auftrag
 //     hängen“. Abgemacht: Dateien in daten.dokumente des FA- oder
 //     Auftrags-Belegs ([{ name, url }]); sobald es die gibt, erscheinen sie hier.
+//  Seit 1.980.0 kreuzt es nach dem Kunden vor (Artikel → Vorschriften, sonst Kunde → Beilagen).
 //  Alles Angekreuzte kommt als Seiten hinter den Lieferschein, in die
 //  Vorschau bzw. auf den Drucker des Lieferscheins (Druckeinstellungen).
 // =================================================================
@@ -71,7 +72,19 @@ async function beilagenSuchen(d, ls) {
     (((b.daten || {}).dokumente) || []).forEach((x, i) => x && x.url && liste.push({ id: "s" + b.id + "-" + i, art: "spezial",
       titel: x.name || "Prüfbericht", info: (b.typ === "fertigung" ? "FA " : "Auftrag ") + b.nr, url: x.url, an: true }));
   }
-  return { fas, liste };
+  // Was verlangt ist (seit 1.980.0): Artikel → Reiter „Vorschriften“, ohne Eintrag dort der
+  // Kunde → Reiter „Beilagen“. Ein Artikel des Lieferscheins, der es verlangt, genügt. Steht
+  // nirgends etwas, kreuzt es vor wie bisher.
+  const kunde = ((d.partnerMap.get(ls.partner_id) || {}).daten || {}).beilagen;
+  const je = pos.map((p) => { const a = d.artikelMap && d.artikelMap.get(p.artikel_id); return ((a && a.daten) || {}).vorschriften; });
+  const verlangt = (k) => { const w = je.map((v) => (v && v[k] != null ? !!v[k] : kunde ? !!kunde[k] : null)).filter((x) => x !== null); return w.length ? w.some(Boolean) : null; };
+  const kb = { materialattest: verlangt("materialattest"), pruefbericht: verlangt("pruefbericht"), text: (kunde && kunde.text) || "" };
+  liste.forEach((x) => {
+    if (x.art === "zert" && kb.materialattest === false) x.an = false;
+    if (x.art === "pruef" && kb.pruefbericht === false) x.an = false;
+  });
+  const gesetzt = kb.materialattest !== null || kb.pruefbericht !== null || kb.text;
+  return { fas, liste, kunde: gesetzt ? kb : null };
 }
 
 // Seiten einer Beilage als Bilder
@@ -126,6 +139,8 @@ function Beilagen({ d, ls, zu }) {
       </>}>
       <p>Welche Dokumente sollen mit dem Lieferschein gedruckt werden?</p>
       {!st ? <p data-erp-beilagen-laedt="">Sucht Zertifikate und Prüfberichte {"…"}</p> : <>
+        {st.kunde && <p className="erp-beilagen__kunde" data-erp-beilagen-kunde="">Verlangt (Artikel bzw. Kunde): {[
+          st.kunde.materialattest && "Materialattest", st.kunde.pruefbericht && "Prüfbericht", st.kunde.text].filter(Boolean).join(", ") || "keine Beilagen"}</p>}
         {st.fehler && <p className="erp-vorschau__warn">{st.fehler}</p>}
         {!st.fas.length && <p className="erp-beilagen__leer">Keine Charge mit FA-Nummer im Lieferschein, darum keine Beilagen.</p>}
         {ARTEN.map(([art, name]) => {

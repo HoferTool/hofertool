@@ -66,10 +66,25 @@ export function artikelFensterOeffnen(d, neu, a, was) {
   fensterOeffnen((zu) => <ArtikelFenster start={d} aussen={neu} a0={a} was={was || {}} zu={zu} />);
 }
 
+// Felder im Reiter „Vorschriften“, gespeichert in daten.vorschriften
+const VORSCHRIFTEN = [
+  ["verpackung", "Verpackung", "z.B. Geb. HoCo, Stulpschachtel, Minigrip, einreihen, einölen"],
+  ["liefer", "Liefervorschriften", "z.B. chargenrein, ein Artikel pro Lieferschein, Schmelze-Nr. auf Lieferschein"],
+  ["pruef", "Prüfvorgaben", "z.B. 100% Sichtkontrolle, AQL, SPC"],
+  ["fertigung", "Fertigungshinweise", "z.B. gratfrei, Drehbild, Rundlauf"],
+];
+
+const kundenBeilagen = (d, kid) => (((d && kid && d.partnerMap.get(kid)) || {}).daten || {}).beilagen || {};
+
 const ME = [["Stk", "Stk"], ["kg", "kg"], ["m", "m"], ["Stg", "Stangen"]];
 
-function formAus(a, art, was) {
+function formAus(a, art, was, d) {
   const ad = (a && a.daten) || {};
+  const vs = ad.vorschriften || {};
+  // Haken „Materialattest/Prüfbericht beilegen“: ohne eigenen Eintrag gilt, was beim Kunden steht
+  // (Patrick 30. November 2026: „wenn ein artikel erstellt wird, zieht er automatisch materialattest
+  // und Prüfbericht aus der Kundeneinstellung“)
+  const kb = kundenBeilagen(d, a && a.kunde_id);
   const pl = a ? preisliste(a) : { pe: 1, staffeln: [] };
   return {
     art: a ? a.art : art || "hofer", nr: a && !was.kopie ? a.nr : "", idx: a ? a.idx || "" : "",
@@ -80,6 +95,10 @@ function formAus(a, art, was) {
     materialbedarf: ad.materialbedarf != null ? String(ad.materialbedarf) : "", lieferant_id: ad.lieferant_id || "", lieferant_nr: ad.lieferant_nr || "", text: ad.text || "", notiz: ad.notiz || "", notiz_bilder: ad.notiz_bilder || [], modell: ad.modell || null,
     pe: String(pl.pe), staffeln: pl.staffeln.map((x) => ({ ab: String(x.ab), preis: String(x.preis) })),
     arbeitsplan: ((a && a.arbeitsplan) || []).map((x) => ({ ...x, _k: agKey() })),
+    // Vorschriften (seit 1.980.0): Patrick 30. November 2026 „Verpackung, Liefervorschriften,
+    // Prüfvorgaben, Fertigungshinweise im Artikel“, nicht im Arbeitsgang
+    ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => ["vs_" + k, vs[k] || ""])),
+    vs_b_attest: vs.materialattest ?? !!kb.materialattest, vs_b_pruef: vs.pruefbericht ?? !!kb.pruefbericht,
   };
 }
 
@@ -87,13 +106,19 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
   const [d, setD] = useState(start);
   const [id, setId] = useState(a0 && !was.kopie ? a0.id : null);
   const a = id ? d.artikelMap.get(id) || a0 : null;
-  const [w, setW] = useState(() => formAus(a0, was.art, was));
-  const [basis, setBasis] = useState(() => JSON.stringify(formAus(a0, was.art, was)));
+  const [w, setW] = useState(() => formAus(a0, was.art, was, start));
+  const [basis, setBasis] = useState(() => JSON.stringify(formAus(a0, was.art, was, start)));
   const [reiter, setReiter] = useState(was.reiter === "bewegungen" ? "lager" : (was.reiter || "artikel"));
   const [laeuft, setLaeuft] = useState(false);
   const hofer = w.art === "hofer";
   const geaendert = JSON.stringify(w) !== basis;
   const set = (name) => (x) => setW((v) => ({ ...v, [name]: x }));
+  // Neuer Artikel: mit dem Kunden kommen seine Beilagen-Haken in die Vorschriften
+  const kundeSetzen = (k) => setW((v) => {
+    if (id) return { ...v, kunde_id: k };
+    const kb = kundenBeilagen(d, k);
+    return { ...v, kunde_id: k, vs_b_attest: !!kb.materialattest, vs_b_pruef: !!kb.pruefbericht };
+  });
   const kunde = d.partnerMap.get(w.kunde_id);
   const roh = d.artikelMap.get(w.rohmaterial_id);
   const pl = a ? preisliste(a) : { staffeln: [] };
@@ -118,6 +143,8 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     const basisDaten = hofer && a ? indexVerlauf(a, w.idx.trim(), "") : { ...((a0 && a0.daten) || {}) };
     const daten = { ...basisDaten, kunden_nr: w.kunden_nr, text: w.text, notiz: w.notiz, notiz_bilder: w.notiz_bilder || [], modell: w.modell || null };
     if (hofer) {
+      daten.vorschriften = { ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => [k, w["vs_" + k] || ""])),
+        materialattest: !!w.vs_b_attest, pruefbericht: !!w.vs_b_pruef };
       daten.rohmaterial_id = w.rohmaterial_id || null;
       daten.material = w.material;
       daten.materialbedarf = w.materialbedarf.trim() === "" ? null : zahl(w.materialbedarf);
@@ -149,7 +176,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     else r = await einfuegen("erp_artikel", { ...zeile, kalkulation_id: null });
     const n = await frisch(r.id);
     setId(r.id);
-    const f = formAus(n || r, w.art, {});
+    const f = formAus(n || r, w.art, {}, d);
     setW(f); setBasis(JSON.stringify(f));
     alt.meldung("Artikel " + artikelText(r) + " gespeichert.", "gut");
   };
@@ -178,7 +205,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     {hofer ? <KF label="Index" name="idx" wert={w.idx} setzen={set("idx")} /> : <KF label="Artikelart" wert={ARTIKELART[w.art]} nurLesen />}
     <KF label="Matchcode" name="bezeichnung" wert={w.bezeichnung} setzen={set("bezeichnung")} breit />
     {hofer && <KF label="Zeichnungsnr." name="zeichnung" wert={w.zeichnung} setzen={set("zeichnung")} />}
-    {hofer && <KF label="Kunde" name="kunde_id" wert={w.kunde_id} setzen={set("kunde_id")} auswahl={kunden} menue={kundeMenue} />}
+    {hofer && <KF label="Kunde" name="kunde_id" wert={w.kunde_id} setzen={kundeSetzen} auswahl={kunden} menue={kundeMenue} />}
     {hofer && <KF label="Ident-Nr. Kunde" name="kunden_nr" wert={w.kunden_nr} setzen={set("kunden_nr")} />}
     <KF label="ME" name="einheit" wert={w.einheit} setzen={set("einheit")} auswahl={ME} />
     {hofer && <KF label="Rohmaterial" nurLesen menue={rohMenue}
@@ -190,7 +217,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     {id && <button className="knopf knopf--gefahr" onClick={artLoeschen}>Löschen</button>}
     {a && <button className="knopf" data-erp-art-kopie="" onClick={() => artikelFensterOeffnen(d, aussen, a, { kopie: true })}>Kopieren</button>}
     {a && hofer && <button className="knopf" data-erp-art-index="" onClick={() => neuerIndex(d, a, async () => {
-      const n = await frisch(a.id); const f = formAus(n, w.art, {}); setW(f); setBasis(JSON.stringify(f));
+      const n = await frisch(a.id); const f = formAus(n, w.art, {}, d); setW(f); setBasis(JSON.stringify(f));
     })}>Neuer Index</button>}
     {a && <button className="knopf" data-erp-art-cockpit="" onClick={() => cockpitOeffnen(d, aussen, a)}>Artikel-Cockpit</button>}
     <span className="gf-fuss__luecke" />
@@ -202,7 +229,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
   </>;
 
   const reiterListe = [["artikel", "Artikel"], hofer && ["verkauf", "Verkauf"], hofer && ["arbeitsplan", "Arbeitsplan"],
-    ["lager", "Lager"], ["belege", "Belege"], ["dokumente", "Dokumente"], hofer && ["reklamationen", "Reklamationen"]];
+    hofer && ["vorschriften", "Vorschriften"], ["lager", "Lager"], ["belege", "Belege"], ["dokumente", "Dokumente"], hofer && ["reklamationen", "Reklamationen"]];
 
   return (
     <GFenster titel={titel} kopf={kopf} bild={hofer && a && a.nr ? <ZeichnungVorschau nr={a.nr} titel={titel} /> : <BildFlaeche text={hofer ? "Zeichnung" : "Bild"} />} reiter={reiterListe}
@@ -235,6 +262,17 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
       </div>}
 
       {reiter === "verkauf" && <Verkauf d={d} a={a} w={w} setW={setW} />}
+
+      {reiter === "vorschriften" && hofer && <div className="gf-spalten" data-erp-art-vorschriften="">
+        {[VORSCHRIFTEN.slice(0, 2), VORSCHRIFTEN.slice(2)].map((teil, i) => <div key={i}>
+          {i === 0 && <Gruppe titel="Beilagen zum Lieferschein">
+            <KF label="Materialattest beilegen" typ="haken" name="vs_b_attest" wert={w.vs_b_attest} setzen={set("vs_b_attest")} />
+            <KF label="Prüfbericht beilegen" typ="haken" name="vs_b_pruef" wert={w.vs_b_pruef} setzen={set("vs_b_pruef")} />
+          </Gruppe>}
+          {teil.map(([k, name, bsp]) => <KF key={k} label={name} name={"vs_" + k} typ="textarea" zeilen={6} wert={w["vs_" + k]}
+            setzen={set("vs_" + k)} platzhalter={bsp} breit />)}
+        </div>)}
+      </div>}
 
       {reiter === "arbeitsplan" && <ArbeitsplanReiter w={w} setW={setW} set={set} roh={roh} />}
 

@@ -18217,3 +18217,7 @@ body.dunkel .erp-beilagen__info, body.dunkel .erp-beilagen__leer { color: #c5d0d
 .pb-arbeit { font-size: 14px; }
 .pb-probe select { display: block; width: 100%; margin: 2px 0; font-size: 12px; }
 @media print { #pb-aql-vorschlag { display: none; } }
+
+/* Beilagen nach Kunde (1.980.0) */
+.erp-beilagen__kunde { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid #2f6fb3; background: #eef4fb; font-size: 13px; white-space: pre-line; }
+body.dunkel .erp-beilagen__kunde { background: #1f2d3d; }

@@ -39,6 +39,10 @@ function formAus(p, d, art) {
     sprache: pd.sprache || "de", waehrung: pd.waehrung || "CHF", ust: pd.ust || "", unsere_nr: pd.unsere_nr || "",
     sammel: !!pd.sammel, termin_art: pd.termin_art || "datum", mwst: pd.mwst ?? "", rechnung_mail: pd.rechnung_mail || "",
     notiz: pd.notiz || "",
+    // Beilagen zum Lieferschein (seit 1.980.0, Patrick 30. November 2026: „Beilagen im Kunde …
+    // Alles Texteingabefelder ausser Materialattest und Prüfbericht beilegen“)
+    beil_attest: !!(pd.beilagen || {}).materialattest, beil_pruef: !!(pd.beilagen || {}).pruefbericht,
+    beil_text: (pd.beilagen || {}).text || "",
     // Frühere Anschriften ohne Werksbezeichnung bekommen beim Öffnen keine; die erste gilt als Standard
     anschriften: (pd.anschriften || []).map((x) => ({ ...x })), kontakte: (pd.kontakte || []).map((x) => ({ ...x })),
   };
@@ -68,7 +72,8 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
         telefon: w.telefon, mail: w.mail, webseite: w.webseite, liefer: w.liefer || null, zahlung: w.zahlung || null,
         sprache: w.sprache, waehrung: w.waehrung, ust: w.ust, unsere_nr: w.unsere_nr, sammel: !!w.sammel,
         termin_art: w.termin_art, mwst: w.mwst, rechnung_mail: w.rechnung_mail, notiz: w.notiz,
-        anschriften: w.anschriften, kontakte: w.kontakte } };
+        anschriften: w.anschriften, kontakte: w.kontakte,
+        ...(kunde ? { beilagen: { materialattest: !!w.beil_attest, pruefbericht: !!w.beil_pruef, text: w.beil_text } } : {}) } };
     const r = id ? (await aendern("erp_partner", id, zeile)) || { ...zeile, id, nr: (p || {}).nr } : await einfuegen("erp_partner", zeile);
     const n = await allesLaden();
     setD(n); aussen(); setId(r.id);
@@ -107,7 +112,7 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
   </>;
 
   const reiterListe = [["adresse", "Adresse"], ["liefer", "Lieferanschrift"], kunde && ["rechnung", "Rechnungsanschrift"],
-    ["parameter", "Parameter"], ["beschreibung", "Beschreibung"], ["kontakte", "Ansprechpartner"],
+    ["parameter", "Parameter"], kunde && ["beilagen", "Beilagen"], ["beschreibung", "Beschreibung"], ["kontakte", "Ansprechpartner"],
     p && ["belege", "Belege"], p && kunde && ["artikel", "Artikel"]];
 
   const fuss = <>
@@ -174,6 +179,13 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
         </div>
       </div>}
 
+      {reiter === "beilagen" && kunde && <div className="gf-spalten" data-erp-partner-beilagen=""><div>
+        <p className="klein">Was diesem Kunden mit jedem Lieferschein beigelegt wird. Beim Drucken des Lieferscheins ist es schon angekreuzt.</p>
+        <KF label="Materialattest beilegen" typ="haken" name="beil_attest" wert={w.beil_attest} setzen={set("beil_attest")} />
+        <KF label="Prüfbericht beilegen" typ="haken" name="beil_pruef" wert={w.beil_pruef} setzen={set("beil_pruef")} />
+        <KF label="Weitere Beilagen" name="beil_text" typ="textarea" zeilen={6} wert={w.beil_text} setzen={set("beil_text")} breit
+          platzhalter="z.B. Prüfprotokoll HoCo, Prüfanweisung Kunde, Lieferantenprüfprotokoll" />
+      </div></div>}
       {reiter === "beschreibung" && <KF label="Beschreibung" name="notiz" typ="textarea" zeilen={14} wert={w.notiz} setzen={set("notiz")} breit />}
 
       {reiter === "kontakte" && <Kontakte w={w} setW={setW} />}

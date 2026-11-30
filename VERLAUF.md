@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.980.0 – Vorschriften im Artikel, Beilagen im Kunden (30.11.2026)
+
+Kunde: Reiter „Beilagen“ (Materialattest, Prüfbericht, weitere als Text). Artikel: Reiter „Vorschriften“ (Verpackung, Liefervorschriften, Prüfvorgaben, Fertigungshinweise, Haken Materialattest/Prüfbericht vom Kunden übernommen). Lieferschein-Druck kreuzt danach vor und zeigt, was verlangt ist. Prüfstand `erp_vorschriften.py`.
+
 ## 1.978.1 (30. November 2026)
 
 - Balkenfarbe wieder gleich wie die Materialfarbe im Auftragsfenster (Patrick: Messing-Balken orange, Kästchen braun). Ursache: seit 1.885.0 ist Messing braun und Ecobrass orange, ältere Aufträge hatten aber noch die alte Farbe gespeichert, und der Balken nahm die gespeicherte. Jetzt nehmen Balken, Pad, QS Check, Schnellvorschau und Seite Material die Farbe des erkannten Werkstoffs (`auftragFarbWert` in `app.js`), nur ohne erkannten Werkstoff die gespeicherte; freie Hexfarben bleiben. Prüfstand `balken_werkstofffarbe.py`.
