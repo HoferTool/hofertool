@@ -18193,3 +18193,9 @@ body.dunkel .erp-druckeinst__tabelle th, body.dunkel .erp-druckeinst__tabelle td
 .erp-beilagen__leer { margin: 0; }
 body.dunkel .erp-beilagen__info, body.dunkel .erp-beilagen__leer { color: #c5d0dc !important; }
 .erp-zert-links { display: inline-flex; gap: 6px; white-space: nowrap; }
+
+/* Lieferschein anlegen: Fälligkeit und mehrere Chargen je Position (1.976.0) */
+.erp-lswahl { flex-wrap: wrap; }
+.erp-lsteile { display: flex; flex-direction: column; gap: 4px; flex: 3 1 320px; min-width: 0; }
+.erp-lsteil { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.erp-lsteil > * { min-width: 0; }

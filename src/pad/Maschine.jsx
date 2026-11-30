@@ -293,6 +293,8 @@ function Zeile({ name, wert }) {
 // Zahl auf dem letzten Arbeitstag, ist aber trotzdem heute gemeldet).
 function heuteKeineStueckzahl(j, jeTag) {
   if (!escobarDarf(j)) return false;
+  // Stände nicht geladen: nicht mahnen, das Pad lädt gleich nochmals
+  if (!jeTag || jeTag.unbekannt) return false;
   const jetzt = new Date();
   if (jetzt.getDay() === 0 || jetzt.getDay() === 6) return false;
   const heute = alt.isoDatum(jetzt);
@@ -610,6 +612,14 @@ export default function Maschine({ d }) {
   const zeitFehlt = mitTyp && escobarDarf(j)
     && (!(blattDaten && blattDaten.stueckzeit_s) || laengeFehlt);
   const stkFehlt = heuteKeineStueckzahl(j, jeTag);
+  // Stände nicht geladen (z. B. gleich nach der Anmeldung): nach einer
+  // Weile still nochmals holen, damit Balken und Mahnung stimmen
+  const standUnbekannt = !!(jeTag && jeTag.unbekannt);
+  useEffect(() => {
+    if (!standUnbekannt) return undefined;
+    const t = setTimeout(() => padZeichnen(), 20000);
+    return () => clearTimeout(t);
+  }, [standUnbekannt, m.id]);
   const stkBild = useMahnBild("stueckzahl", stkFehlt);
   const mahnFoto = useMahnBild("stueckzeit", zeitFehlt);
   // Aus der WBG gelesen (Wunsch Patrick, 12. Oktober 2026)

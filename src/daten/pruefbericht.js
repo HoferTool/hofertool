@@ -181,6 +181,8 @@ export function vorlageAus(berichte) {
   const zeilen = [];
   let frei = 0;
   for (const x of b) for (const zl of x.zeilen) zeilen.push({ ...zl, id: zl.nr ? "n" + zl.nr : "x" + (++frei) });
+  const eindeutig = eindeutigeIds(zeilen);
+  zeilen.splice(0, zeilen.length, ...eindeutig);
   // Teilweise nicht lesbar: Gründe aller Seiten zusammen, ohne doppelte
   const teilweise = [...new Set(b.flatMap((x) => x.teilweise || []))];
   return { kopf, zeilen, teilweise };
@@ -566,7 +568,7 @@ export async function stammMitMassen(hoco) {
   const st = st0 ? { ...st0, kopf: kopfMitTeil(st0.kopf, tp) } : st0;
   // gespeicherte Masse mit Fehlern des alten Tools (Tilden, ú…û) beim Laden bereinigen
   const sauber = (z) => (z && typeof z.soll === "string" && /~|⌀/.test(z.soll) ? { ...z, soll: symbolUmwandeln(z.soll) } : z);
-  if (st && (st.zeilen || []).length) return { ...st, zeilen: nachProdAbsaetze(st.zeilen.map(sauber)), aus: "stamm" };
+  if (st && (st.zeilen || []).length) return { ...st, zeilen: eindeutigeIds(nachProdAbsaetze(st.zeilen.map(sauber))), aus: "stamm" };
   const dateien = await dateienLaden(hoco).catch(() => []);
   if (!dateien.length) return st ? { ...st, aus: "stamm" } : tp ? { hoco_nr: hoco, arten: [], aql: null, niveau: null, zeilen: [], kopf: kopfMitTeil({}, tp), aus: "neu" } : null;
   try {
@@ -633,6 +635,24 @@ async function zeilenFuerAblage(hoco, zeilen) {
 }
 
 // Neue Kennung für eine von Hand dazugefügte Zeile
+// Jede Zeile braucht eine eigene Kennung, sonst teilen sich zwei Zeilen die
+// Messwerte (Patrick 30. November 2026: „wenn ich oben die ersten drei Zeilen
+// ausfülle, ist unten auch ausgefüllt“). Doppelte Kennungen entstanden, wenn
+// zwei Seiten eines alten Excel-Berichts dieselben Nr. hatten (01, 02, 03 …).
+// Die erste Zeile behält ihre Kennung, damit gespeicherte Werte dort bleiben.
+export function eindeutigeIds(zeilen) {
+  const alle = new Set((zeilen || []).map((z) => z && z.id).filter((x) => x != null));
+  const vergeben = new Set();
+  return (zeilen || []).map((z) => {
+    if (!z || z.id == null) return z;
+    if (!vergeben.has(z.id)) { vergeben.add(z.id); return z; }
+    let i = 2, id;
+    do id = z.id + "_" + i++; while (alle.has(id) || vergeben.has(id));
+    vergeben.add(id);
+    return { ...z, id };
+  });
+}
+
 export const zeilenId = (zeilen, z) => {
   const ids = new Set((zeilen || []).map((x) => x.id));
   let id = z && z.nr ? "n" + z.nr : "x1";

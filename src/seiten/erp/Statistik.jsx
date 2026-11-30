@@ -11,7 +11,7 @@ import { teilMerken } from "../../teile/wiederherstellen.js";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { useSortierung, sortiert } from "../../teile/sortieren.js";
 import { SortKopf } from "./teile.jsx";
-import { belegOeffnen, geliefert, bestellArt } from "./Belege.jsx";
+import { belegOeffnen, geliefert, bestellArt, abrufVerteilung } from "./Belege.jsx";
 import { useGewatecBelege, gwBelegOeffnen, gwBestellArt } from "./GewatecBelege.jsx";
 import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, belegSumme } from "../../daten/erp.js";
 import { erpDarfSchreiben } from "../../daten/erpRechte.js";
@@ -53,12 +53,14 @@ function journalZeilen(d, typ) {
       const da = typ === "auftrag" ? geliefert(d, p) : gebucht(d, p.id, "eingang") + zahl(pd.geliefert_gewatec);
       // Wert je Stück wie im Beleg (mit Rabatt und Teuerung)
       const preis = zahl(p.menge) > 0 ? posBetrag(p) / zahl(p.menge) : p.preis != null ? zahl(p.preis) / (posPe(p) || 1) : 0;
-      const abrufe = (pd.abrufe || []).filter((x) => zahl(x.menge) > 0);
+      // Gewählte Fälligkeiten der Lieferscheine zuerst (abrufVerteilung), nur bei Aufträgen
+      const ver = typ === "auftrag" ? abrufVerteilung(d, p) : null;
+      const abrufe = (pd.abrufe || []).map((x, k) => (ver ? { ...x, _da: ver[k] } : x)).filter((x) => zahl(x.menge) > 0);
       const termine = abrufe.length ? abrufe : [{ termin: p.termin || "", kw: p.termin_kw ? (p.termin ? kwText(p.termin) : p.termin_kw) : "", menge: zahl(p.menge) }];
       let rest = da;
       termine.forEach((x, ti) => {
         const m = zahl(x.menge);
-        const weg = Math.min(m, Math.max(0, rest)); rest -= weg;
+        const weg = x._da != null ? Math.min(m, x._da) : Math.min(m, Math.max(0, rest)); rest -= weg;
         const offen = b.status === "abgeschlossen" ? 0 : Math.max(0, m - weg);
         z.push({ key: p.id + ":" + ti, b, p, echt: true, partnerCode: partner.nr || "", partnerName: partner.name || "",
           artCode: a.nr ? a.nr + (pd.idx || a.idx ? " " + (pd.idx || a.idx) : "") : p.text || "", artName: a.bezeichnung || p.text || "",

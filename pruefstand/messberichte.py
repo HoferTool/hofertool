@@ -39,9 +39,9 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pl-spezial, #pl-mess").count() == 0, "Kein Knopf Spezialwerkzeuge/Messberichte im Auftragsfenster")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
 
-    # Reiter in der Produktion
-    pg.evaluate("location.hash='#produktion'"); pg.wait_for_selector("[data-unter='produktion/keyence']")
-    pg.click("[data-unter='produktion/keyence']"); pg.wait_for_selector("#keyence-berichte .mess__kopf")
+    # Reiter in der QS (seit 1.977.0, vorher Produktion)
+    pg.evaluate("location.hash='#qs'"); pg.wait_for_selector("[data-unter='qs/keyence']")
+    pg.click("[data-unter='qs/keyence']"); pg.wait_for_selector("#keyence-berichte .mess__kopf")
     t = pg.inner_text("#keyence-berichte")
     pruefe(hoco in t and "10841-0009" in t and "2 Berichte" in t, "Je HOCO Nr. eine Zeile mit Anzahl")
     pg.click(f"[data-keyence-hoco='{hoco}']"); pg.wait_for_selector("[data-messbericht='m1']")

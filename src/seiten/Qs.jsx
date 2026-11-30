@@ -18,6 +18,7 @@ import Pruefmittel from "./Pruefmittel.jsx";
 import Pruefberichte from "./qs/Pruefberichte.jsx";
 import { QS_NEU } from "../daten/pruefbericht.js";
 import { qsSprung } from "./qs/qsSprung.js";
+import { KeyenceBerichte } from "../teile/Messberichte.jsx";
 
 // Gewählter Reiter; bleibt beim Seitenwechsel
 export const qsZustand = { ansicht: "ausschuss" };
@@ -26,8 +27,12 @@ teilMerken("qs", () => ({ ...qsZustand }), (z) => { Object.assign(qsZustand, z);
 
 export function qsReiter() {
   const r = [["ausschuss", "Ausschussmeldungen"]];
+  // Keyence Berichte seit 1.977.0 hier statt in der Produktion (Wunsch Patrick
+  // 30. November 2026: „unterreiter zu QS schieben“); sehen alle, die QS sehen
+  // (wie vorher nicht Externe und Dienst), unabhängig von QS_NEU
+  const keyence = ["keyence", "Keyence Berichte"];
   // Neue QS seit 1.860.0 aus (QS_NEU in pruefbericht.js), nur Ausschussmeldungen
-  if (!QS_NEU) return r;
+  if (!QS_NEU) return [...r, keyence];
   // Prüfberichte seit 1.771.0 für alle, die QS sehen (Wunsch Patrick 24. November 2026)
   r.push(["pruefberichte", "Prüfberichte"]);
   // Reklamationsmanagement nur für Admins (seit 1.748.0, Wunsch Patrick 23. November 2026)
@@ -35,6 +40,7 @@ export function qsReiter() {
   // Prüfmittelverwaltung wieder da seit 1.755.0, nur Admins (Wunsch Patrick 24. November 2026:
   // „Bei QS soll noch als Unterreiter Prüfmittelverwaltung hinein“; 1.702.0 bis 1.754.x entfernt)
   if (alt.seiteSichtbar("pruefmittel")) r.push(["pruefmittel", "Prüfmittelverwaltung"]);
+  r.push(keyence);
   return r;
 }
 
@@ -53,6 +59,7 @@ export default function Qs({ auffrischen, behaelter }) {
         <div id="qs-inhalt">
           {qsZustand.ansicht === "reklamationen" ? <Reklamationen />
             : qsZustand.ansicht === "pruefberichte" ? <Pruefberichte />
+            : qsZustand.ansicht === "keyence" ? <KeyenceBerichte />
             : qsZustand.ansicht === "pruefmittel" ? <Pruefmittel auffrischen={auffrischen} behaelter={behaelter} eingebettet />
             : <Ausschuss auffrischen={auffrischen} behaelter={behaelter} />}
         </div>

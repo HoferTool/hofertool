@@ -6,6 +6,14 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 - `gewatec-takt.ps1` sucht einmalig (12 Minuten je Lauf, bis fertig) in allen Text-Spalten aller Tabellen von PPS und Kalkulation nach „attest“, „beilegen“, „verpack“, nur lesend. Ziel: herausfinden, wo die Zeilen nach der ersten Zeile der Arbeitsgang-Beschreibung stehen (Patrick: „noch nicht einfügen … analysieren und geeignete felder bauen“). Treffer als Quelle `suche_texte` in `gewatec_roh`.
 
+## 1.977.0 (30. November 2026)
+
+- Keyence Berichte sind ein Unterreiter der Qualitätssicherung statt der Produktion (Wunsch Patrick). Rechte wie vorher (nicht Externe, nicht Dienst).
+
+## 1.976.0 (30. November 2026)
+
+Test ERP → Lieferschein anlegen: je Position die Fälligkeit wählen, die beliefert wird (Vorschlag = ihr offener Teil), und die Menge vom Lager frei eingeben, auch auf mehrere Chargen verteilt („+ weitere Charge“). Die gewählte Fälligkeit wird zuerst gedeckt (`abrufVerteilung` in Belege.jsx, genutzt von Lieferplan, Logistik und Journal); Lieferungen ohne Wahl wie bisher der Reihe nach (Wunsch Patrick).
+
 ## 1.975.1 – Beilagen: mehrere Zertifikate einer Bestellung (30.11.2026)
 
 Hat eine Bestellung mehrere Zertifikate (Rahmen mit Abrufen, mehrere Chargen), zeigt das Lieferschein-Fenster alle mit Position und Charge, hakt aber keines vor.
@@ -1609,3 +1617,6 @@ Strg + Z (1.967.5): im Masse-Blatt der Prüfberichte nimmt Strg + Z jeden Schrit
 Stammdaten (1.967.6): Material der HOCO Nr. lässt sich antippen und ändern (rechnet Materialmengen gleich neu); Länge speichern prüft, ob die Datenbank sie übernommen hat, sonst klare Meldung (Patrick 29. November 2026).
 - Prüfstand (29.11.2026, nächtliche Kontrolle): kontrast bekommt 900 s statt 400 s, weil es auf GitHub knapp über 400 s braucht und den Lauf sonst rot machte.
 - 1.972.0 (30.11.2026): HOFERTIME Stempel-Pad: Kamera startet nicht mehr neu, wenn Safari sie kurz stumm schaltet (ging dauernd aus und ein), erst nach 30 s ohne Bild; ebenso beim Einlernen.
+
+Prüfberichte (1.967.7): Zeilen mit gleicher Nr. (z. B. zwei Seiten eines alten Excel-Berichts mit 01, 02, 03) bekommen eigene Kennungen; vorher füllte eine Eingabe oben die gleiche Zeile unten mit (Patrick 30. November 2026).
+Pad Mode (1.976.1): Kachel Stückzahl mahnt nach der Neuanmeldung nicht mehr fälschlich rot. Kam die Abfrage der Stände gleich nach der Anmeldung nicht durch (schonender Abruf „besetzt“), galt das als „keine Stände“; jetzt fasst `tagesmengen` zweimal nach, markiert sonst „unbekannt“ (keine Mahnung) und das Pad lädt nach 20 s still nochmals. Test `pad_stueckzahl_anmeldung.py`, im Fake `TEST.lesenStoerung` (Patrick 30. November 2026).

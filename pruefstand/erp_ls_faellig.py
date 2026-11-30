@@ -1,0 +1,70 @@
+# Lieferschein anlegen (1.976.0, Wunsch Patrick 30. November 2026): Fälligkeit wählen,
+# die beliefert wird, und die Menge vom Lager auf mehrere Chargen verteilen. Die gewählte
+# Fälligkeit wird zuerst gedeckt (abrufVerteilung). Erfundene Daten.
+import time, re, os, struct, zlib
+from pruefstand import server_starten, FAKE, CH, PORT
+from playwright.sync_api import sync_playwright
+server_starten(); time.sleep(0.4)
+fehler = []; PFL = []
+def pruefe(ok, text):
+    print(("ok   " if ok else "FEHLT") + " " + text)
+    if not ok: fehler.append(text)
+def png_bauen(b, h):
+    def block(art, daten): return struct.pack(">I", len(daten)) + art + daten + struct.pack(">I", zlib.crc32(art + daten) & 0xffffffff)
+    zeilen = b"".join(b"\x00" + b"\x30\x60\xa0" * b for _ in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + block(b"IHDR", struct.pack(">IIBBBBB", b, h, 8, 2, 0, 0, 0)) + block(b"IDAT", zlib.compress(zeilen)) + block(b"IEND", b""))
+
+SAAT = re.search(r'SAAT = """(.*?)"""', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "formulare_gewatec.py")).read(), re.S).group(1)
+SAAT += """
+TEST.daten.erp_lager = [{ id: 'L1', name: 'Lager 1', aktiv: true }];
+TEST.daten.erp_belege.push(
+  { id: 'ab2', typ: 'auftrag', nr: '2026000700', partner_id: 'k1', art: 'einzel', status: 'offen', datum: '2026-11-28', daten: { anschrift: { name: 'Muster Antriebe AG' } } },
+  { id: 'fa1', typ: 'fertigung', nr: '2026FA01', partner_id: 'k1', status: 'fertig', datum: '2026-11-20', daten: {} });
+TEST.daten.erp_positionen.push(
+  { id: 'ap9', beleg_id: 'ab2', pos: 10, artikel_id: 'a2', menge: 500, einheit: 'Stk', preis: 3.72, termin: '2026-12-01',
+    daten: { abrufe: [{ termin: '2026-12-01', menge: 300 }, { termin: '2026-12-15', menge: 200 }] } });
+TEST.daten.erp_bewegungen = [
+  { id: 'bw1', artikel_id: 'a2', idx: 'A', lager_id: 'L1', charge: '2026FA01', menge: 150, art: 'fertig', datum: '2026-11-20' },
+  { id: 'bw2', artikel_id: 'a2', idx: 'A', lager_id: 'L1', charge: '2026FA02', menge: 400, art: 'fertig', datum: '2026-11-21' }];
+TEST.daten.druckauftraege = [];
+"""
+
+with sync_playwright() as p:
+    br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
+    pg = br.new_context(viewport={"width": 1440, "height": 900}).new_page()
+    pg.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and PFL.append(m.text[:300])); pg.on("pageerror", lambda e: PFL.append(str(e)[:200]))
+    body = FAKE + ";\n(TEST.daten.profiles.find(x => x.id === 'u1') || {}).einstellungen = { erpSehen: true, kalkulationSehen: true };\n" + SAAT
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=body))
+    for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**", "https://probe.invalid/**"]:
+        pg.route(u, lambda r: r.abort())
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
+    pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+    def oeffnen():
+        pg.click("[data-erp-reiter='logistik']"); pg.wait_for_timeout(400)
+        pg.click("[data-logi-kachel='ls-neu']"); pg.wait_for_timeout(400)
+        pg.locator("[data-logi-funktion='ls-neu'] .erp-tabelle tbody tr", has_text="2026000700").first.click()
+        pg.wait_for_selector("[data-erp-lspos]")
+    oeffnen()
+    sel = pg.locator("[data-erp-lsfaellig] select")
+    pruefe(sel.count() == 1, "Auswahl Fälligkeit da")
+    pruefe(sel.locator("option").count() == 2, "zwei offene Fälligkeiten")
+    menge = lambda k: pg.locator(f"[data-erp-lsteil='{k}'] input").first.input_value()
+    pruefe(menge(0) == "150", "Vorschlag erste Fälligkeit: ganze erste Charge (%s)" % menge(0))
+    pruefe(pg.locator("[data-erp-lsteil]").count() == 2, "300 auf zwei Chargen verteilt")
+    sel.select_option("1"); pg.wait_for_timeout(200)
+    pruefe(menge(0) == "150" and menge(1) == "50", "zweite Fälligkeit: 150 + 50 (%s, %s)" % (menge(0), menge(1)))
+    pg.locator(".dialog:has([data-erp-lspos]) [data-erp-ja]").click(); pg.wait_for_timeout(1500)
+    ls = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.bezug_id === 'ap9').map(p => [p.menge, p.daten.charge, (p.daten.faelligkeit || {}).i])")
+    pruefe(sorted(ls) == [[50, "2026FA02", 1], [150, "2026FA01", 1]], "zwei LS-Positionen mit Fälligkeit 2: %s" % ls)
+    bw = pg.evaluate("TEST.daten.erp_bewegungen.filter(b => b.art === 'lieferung').map(b => b.menge).sort((a, b) => a - b)")
+    pruefe(bw == [-150, -50], "Lager je Charge abgebucht: %s" % bw)
+    while pg.locator(".gf [data-nein]").count(): pg.locator(".gf [data-nein]").last.click(); pg.wait_for_timeout(200)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    oeffnen()
+    opt = pg.locator("[data-erp-lsfaellig] select option").all_inner_texts()
+    pruefe(len(opt) == 1 and "300" in opt[0], "danach nur noch erste Fälligkeit offen: %s" % opt)
+    br.close()
+
+pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])
+print("Fehler:", ", ".join(fehler) if fehler else "keine")

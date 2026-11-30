@@ -80,12 +80,25 @@ export function wetterZeichen(code) {
 // Wochenende ein Stand eingetragen wurde), zählt sie beim Freitag
 // davor. So geht kein Stück verloren und der Schnitt rechnet nur mit
 // Arbeitstagen.
+// Leere Tagesmengen mit dem Vermerk „nicht geladen“ (nicht aufzählbar,
+// damit Object.keys & Co. wie bei leeren Mengen arbeiten)
+function unbekannt() {
+  const leer = {};
+  Object.defineProperty(leer, "unbekannt", { value: true });
+  return leer;
+}
+
 export async function tagesmengen(maschineId, auftragId) {
   const db = alt.db;
   const von = new Date(Date.now() - 200 * TAG);
   const zeilen = [];
-  try {
-    for (let ab = 0; ab < 5000; ab += 1000) {
+  // Kommt die Abfrage nicht durch (gleich nach der Anmeldung laufen
+  // viele Abfragen, der schonende Abruf meldet dann „besetzt“), galt das
+  // früher als „keine Stände“: Die Kachel Stückzahl wurde rot, obwohl
+  // heute schon eingetragen war (Patrick 30. November 2026). Darum
+  // zweimal nachfassen und sonst als „unbekannt“ markieren statt leer.
+  const seite = async (ab) => {
+    for (let versuch = 0; ; versuch++) {
       let q = db.from("production_records")
         .select("record_date, quantity, job_id, updated_at, created_at")
         .eq("machine_id", maschineId);
@@ -93,11 +106,18 @@ export async function tagesmengen(maschineId, auftragId) {
       const r = await q
         .gte("record_date", alt.isoDatum(von))
         .order("record_date").range(ab, ab + 999);
-      const teil = (r && r.data) || [];
+      if (r && !r.error) return r.data || [];
+      if (versuch >= 2) throw (r && r.error) || new Error("Stückzahlen nicht geladen");
+      await new Promise((ok) => setTimeout(ok, versuch ? 4000 : 1500));
+    }
+  };
+  try {
+    for (let ab = 0; ab < 5000; ab += 1000) {
+      const teil = await seite(ab);
       zeilen.push(...teil);
       if (teil.length < 1000) break;
     }
-  } catch (f) { return {}; }
+  } catch (f) { return unbekannt(); }
 
   // Beginn der beteiligten Aufträge
   const jobIds = [...new Set(zeilen.map((z) => z.job_id).filter(Boolean))];
