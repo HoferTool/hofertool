@@ -153,6 +153,7 @@ function useErkennung({ an, aktiv, leute, waehlen }) {
     let stream = null;
     let startet = false;
     let haenger = 0;
+    let letzteZeit = -1;
     const starten = () => {
       if (weg || startet) return;
       startet = true;
@@ -178,8 +179,17 @@ function useErkennung({ an, aktiv, leute, waehlen }) {
       const aus = !spur || spur.readyState === "ended" || v.srcObject !== stream;
       if (aus) { starten(); return; }
       if (v.paused) v.play().catch(() => {});
-      if (spur.muted || v.readyState < 2) haenger++; else haenger = 0;
-      if (haenger >= 3) starten();
+      // Seit 1.972.0 (Patrick 30. November 2026: „die Kamera schaltet ein
+      // und gleich wieder aus“): eine stumme Spur (muted) startet nicht mehr
+      // neu. Safari am iPad schaltet sie kurz stumm, wenn es die Kamera
+      // pausiert; jedes neue getUserMedia schaltete sie dann aus und wieder
+      // ein, immer weiter, und fragte als App auf dem Startbildschirm jedes
+      // Mal nach der Erlaubnis. Neu gestartet wird nur, wenn 30 Sekunden
+      // lang kein neues Bild kommt und die Spur nicht stumm ist.
+      const t = v.currentTime;
+      if (!spur.muted && (v.readyState < 2 || t === letzteZeit)) haenger++; else haenger = 0;
+      letzteZeit = t;
+      if (haenger >= 10) starten();
     }, 3000);
     const sichtbar = () => { if (!document.hidden && !weg) { const v = video.current; if (v && v.paused) v.play().catch(() => {}); } };
     document.addEventListener("visibilitychange", sichtbar);
