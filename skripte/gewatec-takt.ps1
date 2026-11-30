@@ -520,21 +520,34 @@ function ZertifikateHochladen([string]$liste, [string]$moduleDatei) {
     $art = if ($endung -eq ".pdf") { "application/pdf" } elseif ($endung -match "jpe?g") { "image/jpeg" } elseif ($endung -eq ".png") { "image/png" } else { "application/octet-stream" }
     $nr = ($f[1] -replace '[^\w-]', '')
     $pfad = "erp/zertifikate/$nr/gw-$doku$endung"
+    $schritt = "Datei"
     try {
       Anmelden
       $h = @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; "x-upsert" = "true" }
+      $schritt = "Ablage"
       Invoke-RestMethod -Method Post -Uri "$U/storage/v1/object/zeichnungen/$pfad" -Headers $h -ContentType $art -InFile $datei -TimeoutSec 300 | Out-Null
+      $schritt = "Tabelle"
       $titel = if ($f.Count -ge 8 -and $f[7]) { $f[7] } else { [IO.Path]::GetFileNameWithoutExtension($f[4]) }
       $zeilenJson = @{ be_nr = $f[1]; pos = $(if ($f[2] -match '^\d+$') { [int]$f[2] } else { $null }); name = ($titel + $endung)
         url = "$U/storage/v1/object/public/zeichnungen/$pfad"; pfad = $pfad; notiz = "Gewatec"; erstellt_von = "Gewatec"
         erstellt_am = $(if ($f[3]) { $f[3].Replace(" ", "T") } else { (Get-Date).ToString("s") }) } | ConvertTo-Json -Compress
-      Invoke-RestMethod -Method Post -Uri "$U/rest/v1/material_zertifikate" -TimeoutSec 60 -ContentType "application/json; charset=utf-8" `
-        -Headers @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; Prefer = "return=minimal" } `
-        -Body ([Text.Encoding]::UTF8.GetBytes($zeilenJson)) | Out-Null
+      $hz = @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; Prefer = "return=minimal" }
+      try {
+        Invoke-RestMethod -Method Post -Uri "$U/rest/v1/material_zertifikate" -TimeoutSec 60 -ContentType "application/json; charset=utf-8" `
+          -Headers $hz -Body ([Text.Encoding]::UTF8.GetBytes($zeilenJson)) | Out-Null
+      } catch {
+        # 400 (erster Lauf 30.11.2026, Grund unbekannt): Grund ins Protokoll, dann nur mit den nötigsten Feldern nochmals
+        if ($_.Exception.Message -notmatch "400") { throw }
+        Schreibe ("Zertifikat $doku, erster Versuch: " + $_.ErrorDetails.Message + " / " + $zeilenJson)
+        $knapp = @{ be_nr = [string]$f[1]; name = ($titel + $endung); url = "$U/storage/v1/object/public/zeichnungen/$pfad"; pfad = $pfad
+          notiz = "Gewatec"; erstellt_von = "Gewatec" } | ConvertTo-Json -Compress
+        Invoke-RestMethod -Method Post -Uri "$U/rest/v1/material_zertifikate" -TimeoutSec 60 -ContentType "application/json; charset=utf-8" `
+          -Headers $hz -Body ([Text.Encoding]::UTF8.GetBytes($knapp)) | Out-Null
+      }
       [void]$fertig.Add($doku); Add-Content -Path $zertStandDatei -Value $doku -Encoding ASCII
       $neu++
     } catch {
-      Schreibe ("Zertifikat $doku nicht hochgeladen: " + $_.Exception.Message)
+      Schreibe ("Zertifikat $doku nicht hochgeladen ($schritt): " + $_.Exception.Message + $(if ($_.ErrorDetails -and $_.ErrorDetails.Message) { " " + $_.ErrorDetails.Message } else { "" }))
       if ($_.Exception -is [UnauthorizedAccessException] -or $_.Exception -is [IO.IOException] -or $_.Exception.Message -match "Zugriff|verweigert|denied|being used") {
         [void]$fertig.Add($doku); $fehlt++; continue
       }
