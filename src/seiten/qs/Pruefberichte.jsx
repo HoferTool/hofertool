@@ -1516,3 +1516,71 @@ function protokollHtml(w, hoco, keyence = [], geschw = []) {
     // Jeder angefügte Keyence-Bericht auf einer eigenen Seite (seit 1.978.0)
     + keyence.map((m) => "<div class='pdf-neue-seite'></div>" + keyenceHtml(m)).join("");
 }
+
+// ---------- Knopf „Art. ohne Bericht“ (seit 1.983.0) ----------
+// Wunsch Patrick 30. November 2026: „neben dran einen Button für Art. ohne
+// Bericht, um neue Berichte zu erstellen, da diese schon existieren müssen,
+// bevor man rüsten tut (keine Regel, ist meistens so und der Optimalfall)“.
+// Zeigt die HOCO Nummern der geplanten, rüstenden und laufenden Aufträge, für
+// die in den Stammdaten noch keine Prüfmasse stehen; Tippen öffnet die Masse.
+export function ArtOhneBericht({ oeffnen }) {
+  const [offen, setOffen] = useState(false);
+  const [liste, setListe] = useState(null);
+  const [suche, setSuche] = useState("");
+  const laden = async () => {
+    setListe(null);
+    const [jr, stamm, dateien] = await Promise.all([
+      alt.db.from("jobs").select("id, job_number, fa_nr, plan_status, planned_from, machine_id").in("plan_status", ["geplant", "ruesten", "laeuft"]),
+      stammLaden().catch(() => []),
+      dateienLaden().catch(() => []),
+    ]);
+    const mitMassen = new Set((stamm || []).filter((s) => masse(s.zeilen).length).map((s) => s.hoco_nr));
+    const mitExcel = new Set((dateien || []).map((d) => d.hoco_nr));
+    const jobs = (jr.data || []).filter((j) => j.job_number && !mitMassen.has(j.job_number));
+    const ids = [...new Set(jobs.map((j) => j.machine_id).filter(Boolean))];
+    const m = ids.length ? (await alt.db.from("machines").select("id, name, park_id").in("id", ids)).data || [] : [];
+    try { await alt.ladeParks(false); } catch (_) { /* ohne Parks alle */ }
+    const extern = new Set(m.filter((x) => alt.parkIstExtern(x.park_id)).map((x) => x.id));
+    const name = new Map(m.map((x) => [x.id, x.name]));
+    // Je HOCO Nr. der früheste Auftrag zählt
+    const je = new Map();
+    for (const j of jobs) {
+      if (extern.has(j.machine_id)) continue;
+      const v = je.get(j.job_number);
+      if (!v || String(j.planned_from || "9") < String(v.planned_from || "9")) je.set(j.job_number, { ...j, maschine: name.get(j.machine_id) || "", excel: mitExcel.has(j.job_number) });
+    }
+    // Was zuerst gerüstet wird, steht oben
+    const rang = { laeuft: 0, ruesten: 1, geplant: 2 };
+    setListe([...je.values()].sort((a, b) => (rang[a.plan_status] - rang[b.plan_status]) || String(a.planned_from || "9").localeCompare(String(b.planned_from || "9"))));
+  };
+  const auf = () => { setOffen(true); setSuche(""); laden().catch((f) => { alt.meldung("Liste nicht ladbar: " + fehlerText(f), "fehler"); setListe([]); }); };
+  const zeigen = (liste || []).filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine]));
+  return (
+    <>
+      <button type="button" className="knopf knopf--klein" id="pb-ohne-bericht" onClick={auf}
+        title="Artikel ohne Prüfbericht: Prüfmasse anlegen, bevor gerüstet wird">📄 Art. ohne Bericht{liste ? " (" + liste.length + ")" : ""}</button>
+      {offen ? createPortal(
+        <div className="dialog-huelle" onClick={(e) => { if (e.target === e.currentTarget) setOffen(false); }}
+          onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOffen(false); } }}>
+          <div className="dialog pb-ohne" id="pb-ohne" role="dialog" aria-label="Artikel ohne Bericht">
+            <div className="pb-kopfzeile"><h3 className="pb-titel">Artikel ohne Bericht</h3><span className="pst-platz" />
+              <button type="button" className="knopf knopf--klein" onClick={() => setOffen(false)}>✕</button></div>
+            <p className="klein">Geplante, rüstende und laufende Aufträge, für deren HOCO Nr. noch keine Prüfmasse erfasst sind. Am besten vor dem Rüsten anlegen.</p>
+            <input type="search" className="pb-suche" autoFocus placeholder="HOCO Nr., FA Nr., Maschine" value={suche} onChange={(e) => setSuche(e.target.value)} />
+            {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{liste.length ? "Nichts gefunden." : "Alle Artikel haben einen Bericht."}</p> : (
+              <ul className="pb-todo__kompakt pb-ohne__liste">
+                {zeigen.slice(0, 300).map((x) => (
+                  <li key={x.job_number}>
+                    <button type="button" className="pb-todo__eintrag" data-pbohne={x.job_number} onClick={() => { setOffen(false); oeffnen(x.job_number); }}>
+                      <b>{x.job_number}</b>
+                      <small>{x.maschine || "?"} · {STAND[x.plan_status] || x.plan_status}{x.planned_from ? " ab " + datumText(x.planned_from) : ""}{x.excel ? " · altes Excel da" : ""}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>, document.body) : null}
+    </>
+  );
+}

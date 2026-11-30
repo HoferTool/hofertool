@@ -581,6 +581,9 @@ export async function stammMitMassen(hoco) {
 export async function stammSpeichern(hoco, felder) {
   const vorher = await alt.rueckSichern("pruef_stamm", { hoco_nr: hoco });
   const zeile = { hoco_nr: hoco, ...felder };
+  // Neue HOCO Nr. (z. B. aus „Art. ohne Bericht“, seit 1.983.0): wie bei allen
+  // anderen Erstteil und Endkontrolle, sonst stünde mit dem ersten Speichern nichts mehr an
+  if (!(vorher && vorher.length) && !zeile.arten) zeile.arten = ["erstteil", "endkontrolle"];
   if (zeile.zeilen) zeile.zeilen = await zeilenFuerAblage(hoco, zeile.zeilen);
   const { error } = await alt.db.from("pruef_stamm").upsert(zeile, { onConflict: "hoco_nr" });
   if (error) throw error;

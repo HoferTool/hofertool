@@ -18242,3 +18242,11 @@ label small[data-aqlstufe], label small.pb-rot { font-weight: 400; font-size: 11
 .pb-sig__hinweis { position: absolute; inset: 0; display: grid; place-items: center; color: #8a99ab; pointer-events: none; font-size: 14px; }
 body.dunkel .pb-sig__felder input { background: #13202c; border-color: #34465a; }
 body.dunkel .pb-blatt .pb-abschluss th { background: #e8eef6; }
+
+/* Titelzeile QS mit Knopf „Art. ohne Bericht“ (seit 1.983.0) */
+.qs-titelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.qs-titelzeile .seitentitel { margin-right: 0; }
+.pb-ohne { max-width: 560px; max-height: 85vh; display: flex; flex-direction: column; gap: 8px; }
+.pb-ohne__liste { overflow-y: auto; max-height: 60vh; }
+.pb-ohne .pb-suche { flex: none; width: 100%; min-height: 0; }
+.pb-ohne__liste { flex: 1 1 auto; min-height: 0; }
