@@ -31,6 +31,7 @@ import Pruefung, { MasseBlatt } from "../../hoco/Pruefung.jsx";
 import { createPortal } from "react-dom";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { dokZeigen } from "../../teile/DokAbruf.jsx";
+import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen, messZeit } from "../../daten/messberichte.js";
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, AQL_WERTE, aqlPlan, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
@@ -72,7 +73,7 @@ const entscheidText = (e) => (ENTSCHEIDE.find((x) => x[0] === e) || [])[1] || ""
 // Zeilen, die geprüft werden (ohne Abschnitte)
 const masse = (zeilen) => (zeilen || []).filter((z) => !z.abschnitt);
 
-// Gewählte Masse eines AQL- oder LL-Protokolls (seit 1.978.0, Wunsch Patrick
+// Gewählte Masse eines AQL- oder LL-Protokolls (seit 1.979.0, Wunsch Patrick
 // 30. November 2026: „wählen, welche Masse dort rein müssen, und dann
 // automatisch eine Liste zum Arbeiten“). Ältere AQL ohne Wahl: alle Masse.
 const gewaehlt = (k) => new Set(Array.isArray((k || {}).auswahl) ? k.auswahl : masse((k || {}).zeilen).map((z) => z.id));
@@ -89,7 +90,7 @@ function arbeitsliste(zeilen, aus) {
   return raus;
 }
 
-// LL: die QS misst je einmal am Morgen und am Nachmittag (seit 1.978.0,
+// LL: die QS misst je einmal am Morgen und am Nachmittag (seit 1.979.0,
 // Wunsch Patrick 30. November 2026), solange der Auftrag läuft
 const RUNDEN = [["vm", "Morgen"], ["nm", "Nachmittag"]];
 const rundeText = (r) => (RUNDEN.find((x) => x[0] === r) || [])[1] || "";
@@ -182,7 +183,7 @@ export function anstehend(jobs, stamm, protokolle) {
   return aus;
 }
 
-// LL ist erledigt, sobald der Auftrag fertig ist (seit 1.978.0, Wunsch Patrick
+// LL ist erledigt, sobald der Auftrag fertig ist (seit 1.979.0, Wunsch Patrick
 // 30. November 2026: „nach dem fertig gemacht wurde ist das LL auch erledigt
 // und gut ist, kann dann auch angefügt werden“): offene LL-Protokolle fertiger
 // Aufträge schliessen sich von selbst ab und gehen so mit den Beilagen zum
@@ -280,7 +281,7 @@ async function protokollAnlegen(hoco, art, j, protokolle, zwischen) {
     kopf.los = j.target_quantity || ""; kopf.aql = st.aql ?? 1.0; kopf.niveau = st.niveau || "II";
     // Vorgewählt sind die Masse mit Häkchen AQL in den Stammdaten (seit 1.943.0),
     // sonst die Wahl vom letzten AQL, sonst alle. Im Protokoll lässt sich die
-    // Wahl ändern (seit 1.978.0); alle Masse bleiben dafür im Kopf.
+    // Wahl ändern (seit 1.979.0); alle Masse bleiben dafür im Kopf.
     const ids = new Set(masse(st.zeilen).map((z) => z.id));
     const aq = masse(st.zeilen).filter((z) => z.aql).map((z) => z.id);
     const vor = (protokolle || []).find((p) => p.hoco_nr === hoco && (p.kopf || {}).art === "aql" && Array.isArray((p.kopf || {}).auswahl));
@@ -747,9 +748,10 @@ function Protokoll({ p, zurueck }) {
     setStand(error ? "Nicht gespeichert: " + fehlerText(error) : "Gespeichert");
     return !error;
   };
-  // Speichert von selbst 0.8 s nach der letzten Eingabe
+  // Speichert von selbst 0.8 s nach der letzten Eingabe, immer den neusten
+  // Stand (seit 1.978.0, sonst ginge ein eben angefügter Keyence-Bericht verloren)
   const aendern = (f) => {
-    setW((x) => { const n = f(x); clearTimeout(timer.current); timer.current = setTimeout(() => speichern(n), 800); return n; });
+    setW((x) => { const n = f(x); clearTimeout(timer.current); timer.current = setTimeout(() => speichern(letzt.current), 800); return n; });
   };
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); speichern(letzt.current); } }, []);
   const kopfSetzen = (n, v) => aendern((x) => ({ ...x, kopf: { ...x.kopf, [n]: v } }));
@@ -805,7 +807,7 @@ function Protokoll({ p, zurueck }) {
   const dateiName = () => ("Prüfprotokoll " + hoco + " " + artName(w.kopf).kurz + (w.fa_nr ? " FA " + w.fa_nr : "") + " " + (w.datum || "") + ".pdf").replace(/[\\/:*?"<>|]/g, "");
   const pdfMachen = async () => {
     const { blattPdf } = await import("./achtdPdf.js");
-    return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name);
+    return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w)), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name);
   };
   // Drucken: PDF im Betrachter der App, dort mit seinem Knopf Drucken
   const drucken = async () => {
@@ -881,7 +883,62 @@ function Protokoll({ p, zurueck }) {
             : <button type="button" className="knopf knopf--haupt" id="pb-abschliessen" onClick={abschliessen}>Abschliessen</button>) : null}
           {zu ? <span className="klein">Abgeschlossen {zeitText(w.abgeschlossen_am)}</span> : null}
         </div>
+        <KeyenceAnhang w={w} hoco={hoco} schreibt={darf()} setW={setW} />
       </div>
+    </div>
+  );
+}
+
+// ---------- Angefügte Keyence-Berichte (seit 1.978.0) ----------
+// Wunsch Patrick 30. November 2026: Keyence-Bericht einem Prüfbericht
+// zuweisen, beim Öffnen angefügt, beim Drucken dabei. Anfügen geht auch
+// beim abgeschlossenen Protokoll (gemessen wird oft erst danach).
+function KeyenceAnhang({ w, hoco, schreibt, setW }) {
+  const ids = (w.kopf || {}).keyence || [];
+  const [berichte, setBerichte] = useState([]);
+  const [wahl, setWahl] = useState(null);
+  const schluessel = ids.join(",");
+  useEffect(() => {
+    let weg = false;
+    messberichteNachIds(ids).then((l) => { if (!weg) setBerichte(l); }, () => { if (!weg) setBerichte([]); });
+    return () => { weg = true; };
+  }, [schluessel]);
+  const zuweisen = async (mid, an) => {
+    try {
+      const kopf = await keyenceZuweisen(w, mid, an);
+      setW((x) => ({ ...x, kopf: { ...x.kopf, keyence: kopf.keyence } }));
+      if (an) setWahl(null);
+    } catch (f) { alt.meldung("Ging nicht: " + fehlerText(f), "fehler"); }
+  };
+  const auf = async () => {
+    if (wahl) { setWahl(null); return; }
+    setWahl("laedt");
+    try { setWahl(await messberichteFuerHoco(hoco)); } catch (f) { setWahl([]); alt.meldung("Keyence Berichte nicht geladen: " + fehlerText(f), "fehler"); }
+  };
+  if (!ids.length && !schreibt) return null;
+  return (
+    <div className="pb-keyence" id="pb-keyence">
+      <div className="pb-keyence__kopf">
+        <b>Keyence Berichte</b>
+        <span className="klein">{ids.length ? ids.length + " angefügt, kommen beim Drucken mit" : "keine angefügt"}</span>
+        {schreibt ? <button type="button" className="knopf knopf--klein" id="pb-keyence-anfuegen" onClick={auf}>{wahl ? "Schliessen" : "+ Keyence-Bericht anfügen"}</button> : null}
+      </div>
+      {wahl === "laedt" ? <p className="klein">Lädt …</p>
+        : Array.isArray(wahl) ? (() => {
+          const frei = wahl.filter((m) => !ids.includes(m.id));
+          return frei.length
+            ? <ul className="pb-keyence__wahl">{frei.slice(0, 30).map((m) => (
+                <li key={m.id}><button type="button" className="knopf knopf--klein" data-pbkeyence-wahl={m.id} onClick={() => zuweisen(m.id, true)}>
+                  {messZeit(m.gemessen_am)} · {m.einstellung || ""} {m.ergebnis ? "· " + m.ergebnis : ""}</button></li>))}</ul>
+            : <p className="klein">Keine {ids.length ? "weiteren " : ""}Keyence Berichte zu {hoco}.</p>;
+        })() : null}
+      {berichte.map((m) => (
+        <div key={m.id} className="pb-keyence__bericht" data-pbkeyence={m.id}>
+          {schreibt ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise pb-keyence__weg" title="Nicht mehr anfügen" data-pbkeyence-weg={m.id}
+            onClick={() => zuweisen(m.id, false)}>✕</button> : null}
+          <div dangerouslySetInnerHTML={{ __html: keyenceHtml(m) }} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -1116,7 +1173,7 @@ function AqlKopf({ k, schreibt, setzen, werte, entscheid, entscheidSetzen }) {
   );
 }
 
-// Masse für die Arbeitsliste wählen (AQL und LL, seit 1.978.0)
+// Masse für die Arbeitsliste wählen (AQL und LL, seit 1.979.0)
 function MasseWahl({ art, zeilen, w, schreibt, aendern, fertig }) {
   const aus = gewaehlt(w.kopf);
   const setzen = (f) => aendern((x) => {
@@ -1275,9 +1332,13 @@ const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<":
 // PDF eines Protokolls ohne das Fenster, für die Beilagen zum Lieferschein (seit 1.974.0)
 export async function protokollPdf(w) {
   const { blattPdf } = await import("./achtdPdf.js");
-  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
+  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w)), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
 }
-function protokollHtml(w, hoco) {
+// Angefügte Keyence-Berichte (seit 1.978.0); fehlt etwas, druckt das Protokoll trotzdem
+async function keyenceFuer(w) {
+  try { return await messberichteNachIds((w.kopf || {}).keyence || []); } catch (f) { return []; }
+}
+function protokollHtml(w, hoco, keyence = []) {
   const k = w.kopf || {}, art = k.art || "erstteil", v = k.vorlage || {};
   const zeilen = k.zeilen || [];
   const farbe = (wert, t) => { const e = istPruefen(wert, t); return e === "schlecht" ? " style='color:#c00;font-weight:700'" : ""; };
@@ -1323,5 +1384,7 @@ function protokollHtml(w, hoco) {
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
     + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(w.visum) + "</div></div>"
     + (art === "aql" && plan ? (() => { const a = aqlStand(k, w.werte || {}); return "<p><b>AQL-Ergebnis:</b> " + (a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen") + "</p>"; })() : "")
-    + (w.bemerkung ? "<p><b>Bemerkung:</b> " + h(w.bemerkung) + "</p>" : "") + "</div>";
+    + (w.bemerkung ? "<p><b>Bemerkung:</b> " + h(w.bemerkung) + "</p>" : "") + "</div>"
+    // Jeder angefügte Keyence-Bericht auf einer eigenen Seite (seit 1.978.0)
+    + keyence.map((m) => "<div class='pdf-neue-seite'></div>" + keyenceHtml(m)).join("");
 }

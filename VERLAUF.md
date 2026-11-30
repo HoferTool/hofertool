@@ -2,6 +2,14 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.978.1 (30. November 2026)
+
+- Balkenfarbe wieder gleich wie die Materialfarbe im Auftragsfenster (Patrick: Messing-Balken orange, Kästchen braun). Ursache: seit 1.885.0 ist Messing braun und Ecobrass orange, ältere Aufträge hatten aber noch die alte Farbe gespeichert, und der Balken nahm die gespeicherte. Jetzt nehmen Balken, Pad, QS Check, Schnellvorschau und Seite Material die Farbe des erkannten Werkstoffs (`auftragFarbWert` in `app.js`), nur ohne erkannten Werkstoff die gespeicherte; freie Hexfarben bleiben. Prüfstand `balken_werkstofffarbe.py`.
+
+## 1.978.0 (30. November 2026)
+
+- Keyence-Bericht als sauberes PDF mit Briefkopf und einem Prüfprotokoll zuweisen (aus QS → Keyence Berichte oder im Protokoll); angefügte Berichte stehen im Protokoll und kommen beim Drucken je auf einer eigenen Seite mit.
+
 ## Gewatec: Textsuche (30. November 2026, ohne neue App-Version)
 
 - `gewatec-takt.ps1` sucht einmalig (12 Minuten je Lauf, bis fertig) in allen Text-Spalten aller Tabellen von PPS und Kalkulation nach „attest“, „beilegen“, „verpack“, nur lesend. Ziel: herausfinden, wo die Zeilen nach der ersten Zeile der Arbeitsgang-Beschreibung stehen (Patrick: „noch nicht einfügen … analysieren und geeignete felder bauen“). Treffer als Quelle `suche_texte` in `gewatec_roh`.
@@ -1620,4 +1628,4 @@ Stammdaten (1.967.6): Material der HOCO Nr. lässt sich antippen und ändern (re
 
 Prüfberichte (1.967.7): Zeilen mit gleicher Nr. (z. B. zwei Seiten eines alten Excel-Berichts mit 01, 02, 03) bekommen eigene Kennungen; vorher füllte eine Eingabe oben die gleiche Zeile unten mit (Patrick 30. November 2026).
 Pad Mode (1.976.1): Kachel Stückzahl mahnt nach der Neuanmeldung nicht mehr fälschlich rot. Kam die Abfrage der Stände gleich nach der Anmeldung nicht durch (schonender Abruf „besetzt“), galt das als „keine Stände“; jetzt fasst `tagesmengen` zweimal nach, markiert sonst „unbekannt“ (keine Mahnung) und das Pad lädt nach 20 s still nochmals. Test `pad_stueckzahl_anmeldung.py`, im Fake `TEST.lesenStoerung` (Patrick 30. November 2026).
-QS Prüfberichte (1.978.0): AQL und LL beginnen mit der Wahl der Masse (vorgewählt aus den Häkchen AQL/LL der Stammdaten, sonst die Wahl vom letzten Protokoll), daraus die Arbeitsliste (`kopf.auswahl`, `kopf.liste`, `MasseWahl`). AQL zeigt das Ergebnis fürs Los (annehmen / zurückweisen nach Ac/Re, `aqlStand`), füllt „Geprüft“ mit der Stichprobe, Knopf „Als Prüf-Entscheid übernehmen“, Freigabe trotz Zurückweisen fragt nach. LL misst je einmal am Morgen und am Nachmittag (`runde` vm/nm, steht an, solange die Messung des Halbtags fehlt); ist der Auftrag fertig, schliesst sich das LL von selbst ab (`llFertigeAbschliessen`, in Prüfberichte und Beilagen) und geht mit den Beilagen mit.
+QS Prüfberichte (1.979.0): AQL und LL beginnen mit der Wahl der Masse (vorgewählt aus den Häkchen AQL/LL der Stammdaten, sonst die Wahl vom letzten Protokoll), daraus die Arbeitsliste (`kopf.auswahl`, `kopf.liste`, `MasseWahl`). AQL zeigt das Ergebnis fürs Los (annehmen / zurückweisen nach Ac/Re, `aqlStand`), füllt „Geprüft“ mit der Stichprobe, Knopf „Als Prüf-Entscheid übernehmen“, Freigabe trotz Zurückweisen fragt nach. LL misst je einmal am Morgen und am Nachmittag (`runde` vm/nm, steht an, solange die Messung des Halbtags fehlt); ist der Auftrag fertig, schliesst sich das LL von selbst ab (`llFertigeAbschliessen`, in Prüfberichte und Beilagen) und geht mit den Beilagen mit.

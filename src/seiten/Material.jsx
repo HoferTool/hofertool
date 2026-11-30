@@ -104,10 +104,11 @@ export default function Material({ auffrischen }) {
 function farbeJeWerkstoff(auftraege) {
   const zaehler = new Map();
   (auftraege || []).forEach((j) => {
-    if (!j.color || !j.material_bez) return;
+    const farbe = alt.auftragFarbWert(j);
+    if (!farbe || !j.material_bez) return;
     const k = alt.werkstoffSchluessel(j.material_bez);
     const z = zaehler.get(k) || new Map();
-    z.set(j.color, (z.get(j.color) || 0) + 1);
+    z.set(farbe, (z.get(farbe) || 0) + 1);
     zaehler.set(k, z);
   });
   const ergebnis = new Map();

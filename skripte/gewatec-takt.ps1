@@ -249,18 +249,24 @@ function LesenKalk {
 # Die Treffer gehen als Quelle „suche_texte“ in gewatec_roh (nur zum Ansehen).
 $SUCHWOERTER = @("attest", "beilegen", "verpack")
 function SucheTexte {
-  $standS = Join-Path $ordnerHier "gewatec-suche-stand.txt"
-  $trefferS = Join-Path $ordnerHier "gewatec-suche-treffer.txt"
+  # Zweiter Durchgang (eigene Dateien): der Lesezugang darf nur die Ansichten (v…),
+  # nicht die Tabellen (tbl…), darum jetzt auch alle Ansichten; „keine Berechtigung“
+  # zählt nicht als Treffer und steht nur noch als Zahl im Stand
+  $standS = Join-Path $ordnerHier "gewatec-suche2-stand.txt"
+  $trefferS = Join-Path $ordnerHier "gewatec-suche2-treffer.txt"
+  $verbotenS = Join-Path $ordnerHier "gewatec-suche2-verboten.txt"
   $utf8 = New-Object System.Text.UTF8Encoding($false)
   $erledigt = New-Object 'System.Collections.Generic.HashSet[string]'
   if (Test-Path $standS) { foreach ($l in [IO.File]::ReadAllLines($standS, [Text.Encoding]::UTF8)) { [void]$erledigt.Add($l) } }
   $start = Get-Date; $offen = 0
+  $gesperrt = New-Object 'System.Collections.Generic.HashSet[string]'
+  if (Test-Path $verbotenS) { foreach ($l in [IO.File]::ReadAllLines($verbotenS, [Text.Encoding]::UTF8)) { [void]$gesperrt.Add($l) } }
   foreach ($dsn in @("PPS", "Kalkulation")) {
     $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=$dsn"); $verb.Open()
     $tr = $verb.BeginTransaction()
     try {
       $tabellen = @{}
-      foreach ($r in $verb.GetSchema("Tables").Rows) { if ([string]$r["TABLE_TYPE"] -eq "TABLE") { $tabellen[[string]$r["TABLE_SCHEM"] + "." + [string]$r["TABLE_NAME"]] = $true } }
+      foreach ($r in $verb.GetSchema("Tables").Rows) { if ([string]$r["TABLE_TYPE"] -match "^(TABLE|VIEW)$") { $tabellen[[string]$r["TABLE_SCHEM"] + "." + [string]$r["TABLE_NAME"]] = $true } }
       $spalten = @($verb.GetSchema("Columns").Rows | Where-Object {
         $groesse = 0; [void][int64]::TryParse([string]$_["COLUMN_SIZE"], [ref]$groesse)
         $tabellen.ContainsKey([string]$_["TABLE_SCHEM"] + "." + [string]$_["TABLE_NAME"]) -and ([string]$_["TYPE_NAME"]) -match "char|text|clob|string" -and
@@ -270,7 +276,7 @@ function SucheTexte {
       foreach ($c in $spalten) {
         $schema = [string]$c["TABLE_SCHEM"]; $tab = [string]$c["TABLE_NAME"]; $sp = [string]$c["COLUMN_NAME"]
         $kenn = "$dsn|$schema|$tab|$sp"
-        if ($erledigt.Contains($kenn)) { continue }
+        if ($erledigt.Contains($kenn) -or $gesperrt.Contains("$schema.$tab")) { continue }
         if (((Get-Date) - $start).TotalMinutes -ge 12) { $offen++; continue }
         $wo = (@($SUCHWOERTER | ForEach-Object { '"' + $sp + '" LIKE ' + "'%" + $_ + "%'" })) -join " OR "
         try {
@@ -278,14 +284,15 @@ function SucheTexte {
           $bef.CommandText = 'SELECT TOP 5 "' + $sp + '" FROM "' + $schema + '"."' + $tab + '" WHERE ' + $wo
           $rd = $bef.ExecuteReader()
           $bsp = New-Object System.Collections.Generic.List[string]
-          while ($rd.Read()) { $bsp.Add(((Wert $rd 0) -replace "`r", "") -replace "`n", " / ") }
+          while ($rd.Read()) { $t = [string](Wert $rd 0); $t = $t.Replace("`r", "").Replace("`n", " / "); $bsp.Add($t) }
           $rd.Close()
           if ($bsp.Count) {
             $zeile = @{ dsn = $dsn; tabelle = "$schema.$tab"; spalte = $sp; typ = [string]$c["TYPE_NAME"]; beispiele = @($bsp | ForEach-Object { if ($_.Length -gt 400) { $_.Substring(0, 400) } else { $_ } }) }
             [IO.File]::AppendAllText($trefferS, (ConvertTo-Json -InputObject $zeile -Compress -Depth 3) + "`n", $utf8)
           }
         } catch {
-          [IO.File]::AppendAllText($trefferS, (ConvertTo-Json -InputObject @{ dsn = $dsn; tabelle = "$schema.$tab"; spalte = $sp; fehler = $_.Exception.Message } -Compress) + "`n", $utf8)
+          if ($_.Exception.Message -match "ermission|Berechtigung") { [IO.File]::AppendAllText($verbotenS, "$schema.$tab`n", $utf8); [void]$gesperrt.Add("$schema.$tab") }
+          else { [IO.File]::AppendAllText($trefferS, (ConvertTo-Json -InputObject @{ dsn = $dsn; tabelle = "$schema.$tab"; spalte = $sp; fehler = $_.Exception.Message } -Compress) + "`n", $utf8) }
         }
         [IO.File]::AppendAllText($standS, $kenn + "`n", $utf8); [void]$erledigt.Add($kenn)
       }
@@ -293,10 +300,11 @@ function SucheTexte {
   }
   $treffer = @()
   if (Test-Path $trefferS) { $treffer = @([IO.File]::ReadAllLines($trefferS, [Text.Encoding]::UTF8) | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json }) }
-  $status = @{ stand = 1; fertig = ($offen -eq 0); durchsucht = $erledigt.Count; offen = $offen; woerter = ($SUCHWOERTER -join ", "); am = (Get-Date).ToString("yyyy-MM-dd HH:mm") }
+  $verboten = 0; if (Test-Path $verbotenS) { $verboten = @([IO.File]::ReadAllLines($verbotenS, [Text.Encoding]::UTF8) | Where-Object { $_ } | Sort-Object -Unique).Count }
+  $status = @{ stand = 2; ohne_recht = $verboten; fertig = ($offen -eq 0); durchsucht = $erledigt.Count; offen = $offen; woerter = ($SUCHWOERTER -join ", "); am = (Get-Date).ToString("yyyy-MM-dd HH:mm") }
   $alle = @($status) + $treffer
   [IO.File]::WriteAllText((Join-Path $Ziel "suche_texte.000.json"), (ConvertTo-Json -InputObject $alle -Compress -Depth 4), $utf8)
-  if ($offen -eq 0) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche.fertig") -Value (Get-Date -Format o) -Encoding UTF8 }
+  if ($offen -eq 0) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche2.fertig") -Value (Get-Date -Format o) -Encoding UTF8 }
 }
 
 if ($Teil) {
@@ -512,21 +520,34 @@ function ZertifikateHochladen([string]$liste, [string]$moduleDatei) {
     $art = if ($endung -eq ".pdf") { "application/pdf" } elseif ($endung -match "jpe?g") { "image/jpeg" } elseif ($endung -eq ".png") { "image/png" } else { "application/octet-stream" }
     $nr = ($f[1] -replace '[^\w-]', '')
     $pfad = "erp/zertifikate/$nr/gw-$doku$endung"
+    $schritt = "Datei"
     try {
       Anmelden
       $h = @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; "x-upsert" = "true" }
+      $schritt = "Ablage"
       Invoke-RestMethod -Method Post -Uri "$U/storage/v1/object/zeichnungen/$pfad" -Headers $h -ContentType $art -InFile $datei -TimeoutSec 300 | Out-Null
+      $schritt = "Tabelle"
       $titel = if ($f.Count -ge 8 -and $f[7]) { $f[7] } else { [IO.Path]::GetFileNameWithoutExtension($f[4]) }
       $zeilenJson = @{ be_nr = $f[1]; pos = $(if ($f[2] -match '^\d+$') { [int]$f[2] } else { $null }); name = ($titel + $endung)
         url = "$U/storage/v1/object/public/zeichnungen/$pfad"; pfad = $pfad; notiz = "Gewatec"; erstellt_von = "Gewatec"
         erstellt_am = $(if ($f[3]) { $f[3].Replace(" ", "T") } else { (Get-Date).ToString("s") }) } | ConvertTo-Json -Compress
-      Invoke-RestMethod -Method Post -Uri "$U/rest/v1/material_zertifikate" -TimeoutSec 60 -ContentType "application/json; charset=utf-8" `
-        -Headers @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; Prefer = "return=minimal" } `
-        -Body ([Text.Encoding]::UTF8.GetBytes($zeilenJson)) | Out-Null
+      $hz = @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; Prefer = "return=minimal" }
+      try {
+        Invoke-RestMethod -Method Post -Uri "$U/rest/v1/material_zertifikate" -TimeoutSec 60 -ContentType "application/json; charset=utf-8" `
+          -Headers $hz -Body ([Text.Encoding]::UTF8.GetBytes($zeilenJson)) | Out-Null
+      } catch {
+        # 400 (erster Lauf 30.11.2026, Grund unbekannt): Grund ins Protokoll, dann nur mit den nötigsten Feldern nochmals
+        if ($_.Exception.Message -notmatch "400") { throw }
+        Schreibe ("Zertifikat $doku, erster Versuch: " + $_.ErrorDetails.Message + " / " + $zeilenJson)
+        $knapp = @{ be_nr = [string]$f[1]; name = ($titel + $endung); url = "$U/storage/v1/object/public/zeichnungen/$pfad"; pfad = $pfad
+          notiz = "Gewatec"; erstellt_von = "Gewatec" } | ConvertTo-Json -Compress
+        Invoke-RestMethod -Method Post -Uri "$U/rest/v1/material_zertifikate" -TimeoutSec 60 -ContentType "application/json; charset=utf-8" `
+          -Headers $hz -Body ([Text.Encoding]::UTF8.GetBytes($knapp)) | Out-Null
+      }
       [void]$fertig.Add($doku); Add-Content -Path $zertStandDatei -Value $doku -Encoding ASCII
       $neu++
     } catch {
-      Schreibe ("Zertifikat $doku nicht hochgeladen: " + $_.Exception.Message)
+      Schreibe ("Zertifikat $doku nicht hochgeladen ($schritt): " + $_.Exception.Message + $(if ($_.ErrorDetails -and $_.ErrorDetails.Message) { " " + $_.ErrorDetails.Message } else { "" }))
       if ($_.Exception -is [UnauthorizedAccessException] -or $_.Exception -is [IO.IOException] -or $_.Exception.Message -match "Zugriff|verweigert|denied|being used") {
         [void]$fertig.Add($doku); $fehlt++; continue
       }
@@ -545,7 +566,7 @@ $ppsGut = $false
 try {
   # Einmalige Textsuche (siehe SucheTexte), bis sie fertig ist
   $teile = @("PPS", "Kalkulation")
-  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche.fertig"))) { $teile += "Suche" }
+  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.fertig"))) { $teile += "Suche" }
   foreach ($t in $teile) {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
