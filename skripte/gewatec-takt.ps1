@@ -307,12 +307,37 @@ function SucheTexte {
   if ($offen -eq 0) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche2.fertig") -Value (Get-Date -Format o) -Encoding UTF8 }
 }
 
+# Einmal alle Arbeitsgänge der Kalkulation mit mehrzeiliger Beschreibung (tblKLKAVG),
+# zum Auswerten der Zusatztexte (Attest, Prüfprotokoll, Verpackung …), Patrick
+# 30. November 2026: „noch nicht einfügen … analysieren und geeignete felder bauen“.
+# Quelle „suche_avg“ in gewatec_roh; danach gewatec-avg.hochgeladen, dann nie mehr.
+function AvgTexte {
+  if (Test-Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen")) { return }
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=Kalkulation"); $verb.Open()
+  $tr = $verb.BeginTransaction()
+  try {
+    $z = @(Holen $verb $tr "tblKLKAVG" 'LOCATE("Beschreibung", CHAR(10)) > 0 OR LOCATE("Beschreibung", CHAR(13)) > 0' |
+      Where-Object { (Feld $_ "Beschreibung") -match "[`r`n]" })
+  } finally { $tr.Rollback(); $verb.Close() }
+  $k = 0
+  if ($z.Count -eq 0) { [IO.File]::WriteAllText((Join-Path $Ziel "suche_avg.000.json"), "[]", $utf8) }
+  for ($i = 0; $i -lt $z.Count; $i += 400) {
+    $json = ConvertTo-Json -InputObject @($z[$i..([Math]::Min($i + 399, $z.Count - 1))]) -Compress -Depth 3
+    [IO.File]::WriteAllText((Join-Path $Ziel ("suche_avg." + $k.ToString("000") + ".json")), $json, $utf8)
+    $k++
+  }
+}
+
 if ($Teil) {
   # Kind-Lauf in 32 Bit: lesen und je Ansicht eine JSON-Datei in $Ziel schreiben
   try {
     $script:faZeilen = $null
     $script:zertZeilen = $null; $script:zertModule = ""
-    if ($Teil -eq "Suche") { SucheTexte; exit 0 }
+    if ($Teil -eq "Suche") {
+      if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen"))) { SucheTexte }
+      AvgTexte; exit 0
+    }
     $erg = if ($Teil -eq "PPS") { LesenPPS } else { LesenKalk }
     # Kontrolle als .txt (nicht .json, die werden alle hochgeladen); je Teil eine Datei
     [IO.File]::WriteAllLines((Join-Path $Ziel ("kontrolle-" + $Teil + ".txt")), [string[]]@($script:kontrolle), (New-Object System.Text.UTF8Encoding($false)))
@@ -570,7 +595,7 @@ try {
   $teile = @("PPS", "Kalkulation")
   # läuft, bis das fertige Ergebnis auf dem Server ist (.hochgeladen); ist schon alles
   # durchsucht, liest der Teil nur noch die Treffer-Datei, das geht schnell
-  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen"))) { $teile += "Suche" }
+  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen")) -or -not (Test-Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen"))) { $teile += "Suche" }
   foreach ($t in $teile) {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
@@ -591,15 +616,19 @@ try {
   # Ergebnis der Textsuche gleich hochladen, auch wenn die Kontrolle unten den
   # Abgleich stoppt (am 30.11. ging es so verloren: 638 statt 639, weil sich im
   # Gewatec gerade etwas änderte)
-  $sucheDatei = Join-Path $tmp "suche_texte.000.json"
-  if (Test-Path $sucheDatei) {
+  foreach ($sg in @(Get-ChildItem -Path $tmp -Filter "suche_*.json" | Sort-Object Name | Group-Object { $_.Name.Substring(0, $_.Name.Length - 9) })) {
     try {
-      $text = [IO.File]::ReadAllText($sucheDatei, [Text.Encoding]::UTF8)
-      Rpc "gewatec_hochladen" ('{"p_quelle":"suche_texte","p_neu":true,"p_zeilen":' + $text + '}') | Out-Null
-      Remove-Item -Force $sucheDatei
-      Schreibe "Textsuche hochgeladen"
-      if (Test-Path (Join-Path $ordnerHier "gewatec-suche2.fertig")) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
-    } catch { Schreibe ("Textsuche nicht hochgeladen: " + $_.Exception.Message) }
+      $neu = $true
+      foreach ($f in $sg.Group) {
+        $text = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
+        Rpc "gewatec_hochladen" ('{"p_quelle":"' + $sg.Name + '","p_neu":' + $(if ($neu) { "true" } else { "false" }) + ',"p_zeilen":' + $text + '}') | Out-Null
+        $neu = $false
+      }
+      $sg.Group | ForEach-Object { Remove-Item -Force $_.FullName }
+      Schreibe ("Textsuche hochgeladen: " + $sg.Name + " (" + $sg.Count + " Stücke)")
+      if ($sg.Name -eq "suche_texte" -and (Test-Path (Join-Path $ordnerHier "gewatec-suche2.fertig"))) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
+      if ($sg.Name -eq "suche_avg") { Set-Content -Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
+    } catch { Schreibe ("Textsuche nicht hochgeladen (" + $sg.Name + "): " + $_.Exception.Message) }
   }
   if ($abw.Count -gt 0) {
     $text = "Kontrolle: Daten aus Gewatec unvollständig, kein Abgleich. " + ($abw -join "; ")
