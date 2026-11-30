@@ -238,11 +238,73 @@ function LesenKalk {
   return $erg
 }
 
+# ---------- Einmalige Suche nach Texten (Patrick 30. November 2026) ----------
+# „in den arbeitsplänen von gewatec stehen unter der ersten zeile informationen“
+# (z. B. „Mat.-Attest beilegen“), „unbedingt suchen, aber noch nicht einfügen …
+# wir müssen das analysieren und geeignete felder bauen“. Sucht in allen Text-
+# Spalten aller Tabellen beider Verbindungen nach den Wörtern in $SUCHWOERTER,
+# NUR LESEND, je Lauf höchstens 12 Minuten, merkt sich, was schon durchsucht
+# ist (gewatec-suche-stand.txt), Treffer in gewatec-suche-treffer.txt. Ist alles
+# durchsucht, entsteht gewatec-suche.fertig und die Suche läuft nie mehr.
+# Die Treffer gehen als Quelle „suche_texte“ in gewatec_roh (nur zum Ansehen).
+$SUCHWOERTER = @("attest", "beilegen", "verpack")
+function SucheTexte {
+  $standS = Join-Path $ordnerHier "gewatec-suche-stand.txt"
+  $trefferS = Join-Path $ordnerHier "gewatec-suche-treffer.txt"
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $erledigt = New-Object 'System.Collections.Generic.HashSet[string]'
+  if (Test-Path $standS) { foreach ($l in [IO.File]::ReadAllLines($standS, [Text.Encoding]::UTF8)) { [void]$erledigt.Add($l) } }
+  $start = Get-Date; $offen = 0
+  foreach ($dsn in @("PPS", "Kalkulation")) {
+    $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=$dsn"); $verb.Open()
+    $tr = $verb.BeginTransaction()
+    try {
+      $tabellen = @{}
+      foreach ($r in $verb.GetSchema("Tables").Rows) { if ([string]$r["TABLE_TYPE"] -eq "TABLE") { $tabellen[[string]$r["TABLE_SCHEM"] + "." + [string]$r["TABLE_NAME"]] = $true } }
+      $spalten = @($verb.GetSchema("Columns").Rows | Where-Object {
+        $groesse = 0; [void][int64]::TryParse([string]$_["COLUMN_SIZE"], [ref]$groesse)
+        $tabellen.ContainsKey([string]$_["TABLE_SCHEM"] + "." + [string]$_["TABLE_NAME"]) -and ([string]$_["TYPE_NAME"]) -match "char|text|clob|string" -and
+        ($groesse -ge 20 -or $groesse -le 0) })
+      # Arbeitsplan, Arbeitsgang, Texte zuerst
+      $spalten = @($spalten | Sort-Object @{ Expression = { if ([string]$_["TABLE_NAME"] -match "arbeit|text|besch|plan|pos") { 0 } else { 1 } } }, @{ Expression = { [string]$_["TABLE_NAME"] } })
+      foreach ($c in $spalten) {
+        $schema = [string]$c["TABLE_SCHEM"]; $tab = [string]$c["TABLE_NAME"]; $sp = [string]$c["COLUMN_NAME"]
+        $kenn = "$dsn|$schema|$tab|$sp"
+        if ($erledigt.Contains($kenn)) { continue }
+        if (((Get-Date) - $start).TotalMinutes -ge 12) { $offen++; continue }
+        $wo = (@($SUCHWOERTER | ForEach-Object { '"' + $sp + '" LIKE ' + "'%" + $_ + "%'" })) -join " OR "
+        try {
+          $bef = $verb.CreateCommand(); $bef.Transaction = $tr; $bef.CommandTimeout = 120
+          $bef.CommandText = 'SELECT TOP 5 "' + $sp + '" FROM "' + $schema + '"."' + $tab + '" WHERE ' + $wo
+          $rd = $bef.ExecuteReader()
+          $bsp = New-Object System.Collections.Generic.List[string]
+          while ($rd.Read()) { $bsp.Add(((Wert $rd 0) -replace "`r", "") -replace "`n", " / ") }
+          $rd.Close()
+          if ($bsp.Count) {
+            $zeile = @{ dsn = $dsn; tabelle = "$schema.$tab"; spalte = $sp; typ = [string]$c["TYPE_NAME"]; beispiele = @($bsp | ForEach-Object { if ($_.Length -gt 400) { $_.Substring(0, 400) } else { $_ } }) }
+            [IO.File]::AppendAllText($trefferS, (ConvertTo-Json -InputObject $zeile -Compress -Depth 3) + "`n", $utf8)
+          }
+        } catch {
+          [IO.File]::AppendAllText($trefferS, (ConvertTo-Json -InputObject @{ dsn = $dsn; tabelle = "$schema.$tab"; spalte = $sp; fehler = $_.Exception.Message } -Compress) + "`n", $utf8)
+        }
+        [IO.File]::AppendAllText($standS, $kenn + "`n", $utf8); [void]$erledigt.Add($kenn)
+      }
+    } finally { $tr.Rollback(); $verb.Close() }
+  }
+  $treffer = @()
+  if (Test-Path $trefferS) { $treffer = @([IO.File]::ReadAllLines($trefferS, [Text.Encoding]::UTF8) | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json }) }
+  $status = @{ stand = 1; fertig = ($offen -eq 0); durchsucht = $erledigt.Count; offen = $offen; woerter = ($SUCHWOERTER -join ", "); am = (Get-Date).ToString("yyyy-MM-dd HH:mm") }
+  $alle = @($status) + $treffer
+  [IO.File]::WriteAllText((Join-Path $Ziel "suche_texte.000.json"), (ConvertTo-Json -InputObject $alle -Compress -Depth 4), $utf8)
+  if ($offen -eq 0) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche.fertig") -Value (Get-Date -Format o) -Encoding UTF8 }
+}
+
 if ($Teil) {
   # Kind-Lauf in 32 Bit: lesen und je Ansicht eine JSON-Datei in $Ziel schreiben
   try {
     $script:faZeilen = $null
     $script:zertZeilen = $null; $script:zertModule = ""
+    if ($Teil -eq "Suche") { SucheTexte; exit 0 }
     $erg = if ($Teil -eq "PPS") { LesenPPS } else { LesenKalk }
     # Kontrolle als .txt (nicht .json, die werden alle hochgeladen); je Teil eine Datei
     [IO.File]::WriteAllLines((Join-Path $Ziel ("kontrolle-" + $Teil + ".txt")), [string[]]@($script:kontrolle), (New-Object System.Text.UTF8Encoding($false)))
@@ -481,12 +543,16 @@ if (-not (Test-Path $ps32)) { $ps32 = "powershell.exe" }
 $geaendert = 0
 $ppsGut = $false
 try {
-  foreach ($t in @("PPS", "Kalkulation")) {
+  # Einmalige Textsuche (siehe SucheTexte), bis sie fertig ist
+  $teile = @("PPS", "Kalkulation")
+  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche.fertig"))) { $teile += "Suche" }
+  foreach ($t in $teile) {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
     $null = $p.Handle
-    if (-not $p.WaitForExit(10 * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"; continue }
+    if (-not $p.WaitForExit($(if ($t -eq "Suche") { 15 } else { 10 }) * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"; continue }
     if ($p.ExitCode -ne 0) { Schreibe "$t lesen fehlgeschlagen (siehe oben)" } elseif ($t -eq "PPS") { $ppsGut = $true }
+    elseif ($t -eq "Suche") { Schreibe "Textsuche im Gewatec: Stand wird als suche_texte hochgeladen" }
   }
   # Kontrolle auswerten: fehlt etwas, nichts hochladen und keinen Abgleich (sonst würde mit
   # unvollständigen Daten gerechnet); Meldung ins HOFER-ERP (Gewatec-Knopf rot, Liste zeigt es)
