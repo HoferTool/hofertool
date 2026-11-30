@@ -18156,5 +18156,5 @@ body.dunkel .erp-nurlesen { background: #4a3a10; }
 .erp-art-zert { margin-top: 10px; grid-column: 1 / -1; min-width: 0; }
 
 /* HOFER-ERP im eigenen Fenster (seit 1.971.0): keine Todos, kein Menü (Patrick 30. November 2026) */
-body.erp-fenster .kopf-todos, body.erp-fenster .kopf-todos__schleier, body.erp-fenster .nav-todos,
-body.erp-fenster [class*="todo-knopf"] { display: none !important; }
+body.erp-eigenfenster .kopf-todos, body.erp-eigenfenster .kopf-todos__schleier, body.erp-eigenfenster .nav-todos,
+body.erp-eigenfenster [class*="todo-knopf"] { display: none !important; }

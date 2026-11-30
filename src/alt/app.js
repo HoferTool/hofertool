@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.971.1";
+const APP_VERSION = "1.971.2";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -11918,7 +11918,8 @@ function zeichneSeite() {
   // HOFER-ERP im eigenen Fenster (seit 1.971.0) ebenso ohne Kopf und Menü
   const erpFenster = pfad === "erp" && !ARCHIV && istErpFenster();
   document.body.classList.toggle("pw-vollbild", vollbild || modulTab || erpFenster);
-  document.body.classList.toggle("erp-fenster", erpFenster);
+  // Klasse heisst nicht „erp-fenster“: so heissen schon die ERP-Dialoge (width 760px), das machte die ganze Seite schmal
+  document.body.classList.toggle("erp-eigenfenster", erpFenster);
   if (erpFenster) { document.title = "HOFER-ERP · Hofer Tool"; erpVollbildNachholen(); }
   if (vollbild) { document.title = "Planwand · Hofer Tool"; vollbildNachholen(); }
   // Eine React-Seite im Bereich zuerst sauber abbauen, bevor die
