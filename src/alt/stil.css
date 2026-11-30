@@ -18225,3 +18225,20 @@ body.dunkel .erp-beilagen__kunde { background: #1f2d3d; }
 /* AQL und Prüfniveau zum Eintippen (seit 1.981.0) */
 .aql-eingabe { max-width: 9em; }
 label small[data-aqlstufe], label small.pb-rot { font-weight: 400; font-size: 11px; }
+
+/* Abschluss mit Datum, Name und Unterschrift (seit 1.982.0) */
+.pb-abschluss { width: 100%; border-collapse: collapse; margin-top: 14px; }
+.pb-abschluss th, .pb-abschluss td { border: 1px solid #c8d3df; padding: 4px 8px; text-align: left; font-size: 13px; }
+.pb-abschluss th { background: #e8eef6; }
+.pb-abschluss td { height: 46px; }
+.pb-abschluss__sig { width: 38%; }
+.pb-abschluss__sig img { max-height: 42px; max-width: 100%; display: block; }
+.pb-sig { max-width: 560px; }
+.pb-sig__felder { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.pb-sig__felder label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; flex: 1 1 160px; min-width: 0; }
+.pb-sig__felder input { padding: 7px 9px; border: 1px solid #c8d3df; border-radius: 8px; font-size: 15px; }
+.pb-sig__feld { position: relative; margin-bottom: 10px; }
+.pb-sig__feld canvas { width: 100%; height: 170px; display: block; background: #fff; border: 2px dashed #9fb3c8; border-radius: 10px; touch-action: none; cursor: crosshair; }
+.pb-sig__hinweis { position: absolute; inset: 0; display: grid; place-items: center; color: #8a99ab; pointer-events: none; font-size: 14px; }
+body.dunkel .pb-sig__felder input { background: #13202c; border-color: #34465a; }
+body.dunkel .pb-blatt .pb-abschluss th { background: #e8eef6; }

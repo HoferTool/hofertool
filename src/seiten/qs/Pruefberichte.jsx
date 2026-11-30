@@ -727,6 +727,9 @@ function Protokoll({ p, zurueck }) {
   const art = w.kopf.art || "erstteil";
   const zeilen = w.kopf.zeilen || [];
   const timer = useRef(null);
+  const [geschw, setGeschw] = useState([]);
+  const [sig, setSig] = useState(null);   // offenes Unterschrift-Fenster: resolve
+  useEffect(() => { let weg = false; geschwisterLaden(p).then((l) => { if (!weg) setGeschw(l); }); return () => { weg = true; }; }, [p.id]);
   const letzt = useRef(w);
   letzt.current = w;
   // Ältere Protokolle ohne Material holen es einmal aus dem Auftrag
@@ -775,8 +778,13 @@ function Protokoll({ p, zurueck }) {
       const ok = await alt.nachfragen({ titel: "Noch leere Felder", text: e.offen + " Felder sind noch leer. Trotzdem abschliessen?", bestaetigen: "Abschliessen" });
       if (!ok) return;
     }
+    // Datum, Name und Unterschrift (seit 1.982.0)
+    const a = await new Promise((ok) => setSig(() => ok));
+    setSig(null);
+    if (!a) return;
     clearTimeout(timer.current); timer.current = null;
-    const n = { ...w, abgeschlossen_am: new Date().toISOString() };
+    const x0 = letzt.current;
+    const n = { ...x0, datum: a.datum || x0.datum, kopf: { ...x0.kopf, abschluss: a }, abgeschlossen_am: new Date().toISOString() };
     if (!(await speichern(n))) return;
     setW(n);
     // Erstteil mit Freigabe stellt den Auftrag auf „läuft“ (seit 1.785.0,
@@ -808,7 +816,7 @@ function Protokoll({ p, zurueck }) {
   const dateiName = () => ("Prüfprotokoll " + hoco + " " + artName(w.kopf).kurz + (w.fa_nr ? " FA " + w.fa_nr : "") + " " + (w.datum || "") + ".pdf").replace(/[\\/:*?"<>|]/g, "");
   const pdfMachen = async () => {
     const { blattPdf } = await import("./achtdPdf.js");
-    return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w)), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name);
+    return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w), await geschwisterLaden(w)), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name);
   };
   // Drucken: PDF im Betrachter der App, dort mit seinem Knopf Drucken
   const drucken = async () => {
@@ -884,10 +892,118 @@ function Protokoll({ p, zurueck }) {
             : <button type="button" className="knopf knopf--haupt" id="pb-abschliessen" onClick={abschliessen}>Abschliessen</button>) : null}
           {zu ? <span className="klein">Abgeschlossen {zeitText(w.abgeschlossen_am)}</span> : null}
         </div>
+        <AbschlussBlock w={w} geschw={geschw} />
         <KeyenceAnhang w={w} hoco={hoco} schreibt={darf()} setW={setW} />
+        {sig ? <UnterschriftFenster name0={(alt.profil && (alt.profil.full_name || "")) || ""} fertig={sig} /> : null}
       </div>
     </div>
   );
+}
+
+// ---------- Abschluss mit Datum, Name und Unterschrift (seit 1.982.0) ----------
+// Wunsch Patrick 30. November 2026: „bei allen Berichten, die man abschliesst …
+// mit Datum, Name und Unterschrift dokumentiert … einmal Erstteilprüfung und
+// darunter Endkontrolle, ganz unten beim Bericht, Endkontrolle ist logischerweise
+// leer bei Erstteilprüfung“. Gespeichert in kopf.abschluss = { name, datum, bild, am }.
+const gleicherAuftrag = (a, b) => (a.job_id && a.job_id === b.job_id)
+  || (!a.job_id || !b.job_id) && a.hoco_nr === b.hoco_nr && String(a.fa_nr || "").trim() && String(a.fa_nr || "").trim() === String(b.fa_nr || "").trim();
+// Alle Protokolle desselben Auftrags (ohne gelöschte), für den Block unten
+async function geschwisterLaden(w) {
+  try {
+    const r = await alt.db.from("pruefprotokolle").select("id, hoco_nr, fa_nr, job_id, kopf, abgeschlossen_am, datum, visum, erstellt_am").eq("hoco_nr", w.hoco_nr);
+    return (r.data || []).filter((p) => p.id !== w.id && gleicherAuftrag(p, w));
+  } catch (f) { return []; }
+}
+// Zeilen des Blocks: Erstteil, jede Zwischenkontrolle, Endkontrolle; AQL/LL nur das eigene
+function abschlussZeilen(w, geschw) {
+  const alle = [w, ...(geschw || [])];
+  const zu = (p) => p.abgeschlossen_am ? p : null;
+  const von = (f) => alle.filter((p) => f(p.kopf || {})).sort((a, b) => String(a.abgeschlossen_am || a.erstellt_am || "").localeCompare(String(b.abgeschlossen_am || b.erstellt_am || "")));
+  const zeilen = [];
+  const eigen = (w.kopf || {}).art;
+  if (eigen === "aql" || eigen === "ll") zeilen.push({ titel: artName(w.kopf).name, p: zu(w) });
+  const erst = von((k) => k.art === "erstteil");
+  zeilen.push({ titel: "Erstteilprüfung", p: erst.map(zu).filter(Boolean).pop() || null });
+  for (const p of von((k) => istZwischen(k)).filter((p) => p.abgeschlossen_am)) zeilen.push({ titel: "Zwischenkontrolle", p });
+  const end = von((k) => k.art === "endkontrolle" && !istZwischen(k));
+  zeilen.push({ titel: "Endkontrolle", p: end.map(zu).filter(Boolean).pop() || null });
+  return zeilen;
+}
+const abschlussVon = (p) => {
+  const a = (p && (p.kopf || {}).abschluss) || {};
+  return { name: a.name || (p && (p.kopf || {}).autoZu ? "automatisch (Auftrag fertig)" : (p && p.visum) || ""), datum: a.datum || (p && p.datum) || "", bild: a.bild || "" };
+};
+function AbschlussBlock({ w, geschw }) {
+  return (
+    <table className="pb-abschluss" id="pb-abschluss">
+      <thead><tr><th>Prüfung</th><th>Datum</th><th>Name</th><th>Unterschrift</th></tr></thead>
+      <tbody>
+        {abschlussZeilen(w, geschw).map((z, i) => {
+          const a = abschlussVon(z.p);
+          return <tr key={i} data-pbabschluss={z.titel}>
+            <td><b>{z.titel}</b></td><td>{z.p ? datumText(a.datum) : ""}</td><td>{z.p ? a.name : ""}</td>
+            <td className="pb-abschluss__sig">{z.p && a.bild ? <img src={a.bild} alt="Unterschrift" /> : null}</td>
+          </tr>;
+        })}
+      </tbody>
+    </table>
+  );
+}
+function abschlussHtml(w, geschw) {
+  return "<table class='pbp-abschluss' style='margin-top:10px'><thead><tr><th>Prüfung</th><th>Datum</th><th>Name</th><th>Unterschrift</th></tr></thead><tbody>"
+    + abschlussZeilen(w, geschw).map((z) => {
+      const a = abschlussVon(z.p);
+      return "<tr><td style='height:13mm'><b>" + h(z.titel) + "</b></td><td>" + (z.p ? h(datumText(a.datum)) : "") + "</td><td>" + (z.p ? h(a.name) : "")
+        + "</td><td style='width:45mm'>" + (z.p && a.bild ? "<img src='" + h(a.bild) + "' style='max-height:12mm;max-width:44mm'>" : "") + "</td></tr>";
+    }).join("") + "</tbody></table>";
+}
+
+// Fenster zum Unterschreiben mit Finger oder Maus
+function UnterschriftFenster({ name0, fertig }) {
+  const [name, setName] = useState(name0 || "");
+  const [datum, setDatum] = useState(heute());
+  const [leer, setLeer] = useState(true);
+  const lw = useRef(null), zieht = useRef(false);
+  useEffect(() => {
+    const c = lw.current; if (!c) return;
+    const r = c.getBoundingClientRect(), f = window.devicePixelRatio || 1;
+    c.width = r.width * f; c.height = r.height * f;
+    const g = c.getContext("2d"); g.scale(f, f); g.lineWidth = 2.2; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#10306e";
+  }, []);
+  const punkt = (e) => { const r = lw.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const runter = (e) => { e.preventDefault(); lw.current.setPointerCapture(e.pointerId); zieht.current = true; const g = lw.current.getContext("2d"); const [x, y] = punkt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.1, y + 0.1); g.stroke(); setLeer(false); };
+  const ziehen = (e) => { if (!zieht.current) return; const g = lw.current.getContext("2d"); const [x, y] = punkt(e); g.lineTo(x, y); g.stroke(); };
+  const hoch = () => { zieht.current = false; };
+  const loeschen = () => { const c = lw.current; c.getContext("2d").clearRect(0, 0, c.width, c.height); setLeer(true); };
+  const ok = () => {
+    if (!name.trim()) { alt.meldung("Bitte den Namen eintragen.", "warn"); return; }
+    if (leer) { alt.meldung("Bitte unterschreiben.", "warn"); return; }
+    // Klein ablegen: auf 400 px Breite verkleinert als PNG
+    const c = lw.current, k = document.createElement("canvas");
+    k.width = 400; k.height = Math.round(400 * c.height / c.width);
+    k.getContext("2d").drawImage(c, 0, 0, k.width, k.height);
+    fertig({ name: name.trim(), datum, bild: k.toDataURL("image/png"), am: new Date().toISOString() });
+  };
+  return createPortal(
+    <div className="dialog-huelle pb-sig-huelle" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fertig(null); } }}>
+      <div className="dialog pb-sig" id="pb-sig" role="dialog" aria-label="Abschliessen und unterschreiben">
+        <h3>Abschliessen und unterschreiben</h3>
+        <div className="pb-sig__felder">
+          <label>Datum<input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} /></label>
+          <label>Name<input id="pb-sig-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+        </div>
+        <div className="pb-sig__feld">
+          <canvas ref={lw} id="pb-sig-feld" className="hell-bleibt" onPointerDown={runter} onPointerMove={ziehen} onPointerUp={hoch} onPointerCancel={hoch} />
+          {leer ? <span className="pb-sig__hinweis">Hier mit Finger oder Maus unterschreiben</span> : null}
+        </div>
+        <div className="pst-knoepfe">
+          <button type="button" className="knopf knopf--klein" onClick={loeschen}>Neu unterschreiben</button>
+          <span className="pst-platz" />
+          <button type="button" className="knopf" onClick={() => fertig(null)}>Abbrechen</button>
+          <button type="button" className="knopf knopf--haupt" id="pb-sig-ok" onClick={ok}>Abschliessen</button>
+        </div>
+      </div>
+    </div>, document.body);
 }
 
 // ---------- Angefügte Keyence-Berichte (seit 1.978.0) ----------
@@ -1344,13 +1460,13 @@ const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<":
 // PDF eines Protokolls ohne das Fenster, für die Beilagen zum Lieferschein (seit 1.974.0)
 export async function protokollPdf(w) {
   const { blattPdf } = await import("./achtdPdf.js");
-  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w)), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
+  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w), await geschwisterLaden(w)), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
 }
 // Angefügte Keyence-Berichte (seit 1.978.0); fehlt etwas, druckt das Protokoll trotzdem
 async function keyenceFuer(w) {
   try { return await messberichteNachIds((w.kopf || {}).keyence || []); } catch (f) { return []; }
 }
-function protokollHtml(w, hoco, keyence = []) {
+function protokollHtml(w, hoco, keyence = [], geschw = []) {
   const k = w.kopf || {}, art = k.art || "erstteil", v = k.vorlage || {};
   const zeilen = k.zeilen || [];
   const farbe = (wert, t) => { const e = istPruefen(wert, t); return e === "schlecht" ? " style='color:#c00;font-weight:700'" : ""; };
@@ -1396,7 +1512,7 @@ function protokollHtml(w, hoco, keyence = []) {
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
     + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(w.visum) + "</div></div>"
     + (art === "aql" && plan ? (() => { const a = aqlStand(k, w.werte || {}); return "<p><b>AQL-Ergebnis:</b> " + (a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen") + "</p>"; })() : "")
-    + (w.bemerkung ? "<p><b>Bemerkung:</b> " + h(w.bemerkung) + "</p>" : "") + "</div>"
+    + (w.bemerkung ? "<p><b>Bemerkung:</b> " + h(w.bemerkung) + "</p>" : "") + abschlussHtml(w, geschw) + "</div>"
     // Jeder angefügte Keyence-Bericht auf einer eigenen Seite (seit 1.978.0)
     + keyence.map((m) => "<div class='pdf-neue-seite'></div>" + keyenceHtml(m)).join("");
 }
