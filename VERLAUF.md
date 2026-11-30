@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.978.1 (30. November 2026)
+
+- Balkenfarbe wieder gleich wie die Materialfarbe im Auftragsfenster (Patrick: Messing-Balken orange, Kästchen braun). Ursache: seit 1.885.0 ist Messing braun und Ecobrass orange, ältere Aufträge hatten aber noch die alte Farbe gespeichert, und der Balken nahm die gespeicherte. Jetzt nehmen Balken, Pad, QS Check, Schnellvorschau und Seite Material die Farbe des erkannten Werkstoffs (`auftragFarbWert` in `app.js`), nur ohne erkannten Werkstoff die gespeicherte; freie Hexfarben bleiben. Prüfstand `balken_werkstofffarbe.py`.
+
 ## 1.978.0 (30. November 2026)
 
 - Keyence-Bericht als sauberes PDF mit Briefkopf und einem Prüfprotokoll zuweisen (aus QS → Keyence Berichte oder im Protokoll); angefügte Berichte stehen im Protokoll und kommen beim Drucken je auf einer eigenen Seite mit.

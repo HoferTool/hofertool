@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.978.0";
+const APP_VERSION = "1.978.1";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -7257,13 +7257,21 @@ function zeichnePlanwand(b) {
 // von hier, damit dasselbe Material nicht an einer Stelle anders aussieht
 // als auf der Planwand (Wunsch Patrick 16. Oktober 2026). Ohne Farbe am
 // Auftrag die Farbe der erkannten Werkstoffgruppe.
+// Welche Farbe ein Auftrag zeigt: die des erkannten Werkstoffs, sonst die
+// gespeicherte. Gespeichert wird zwar immer die Werkstofffarbe, aber nur beim
+// Speichern; seit Messing und Ecobrass die Farben getauscht haben (1.885.0),
+// zeigten ältere Messing-Balken noch Orange, das Auftragsfenster schon Braun
+// (Patrick 30. November 2026). Eine freie Farbe (Hexwert) bleibt, wie sie ist.
+function auftragFarbWert(j, bez) {
+  const gespeichert = j && j.color;
+  if (/^#[0-9a-f]{6}$/i.test(String(gespeichert || ""))) return gespeichert;
+  const g = werkstoffErkennen(bez || (j && j.material_bez) || "");
+  return (g && g.farbe) || gespeichert || null;
+}
+
 function auftragFarbe(j, bez) {
-  let wert = j && j.color;
-  if (!wert) {
-    const g = werkstoffErkennen(bez || (j && j.material_bez) || "");
-    if (!g) return null;
-    wert = g.farbe;
-  }
+  const wert = auftragFarbWert(j, bez);
+  if (!wert) return null;
   if (/^#[0-9a-f]{6}$/i.test(String(wert))) {
     const hex = String(wert).toLowerCase();
     return { hex: hex, schrift: schriftZu(hex) };
@@ -7277,7 +7285,8 @@ function auftragFarbe(j, bez) {
 function planBalken(j, spalte, dauer, angeschnitten, vorlaufTage, dauerWahr) {
   const st = j.plan_status || "geplant";
   const fertig = st === "fertig";
-  const f = farbeVon(j.color);
+  const farbWert = auftragFarbWert(j);
+  const f = farbeVon(farbWert);
 
   // Die Balkenfläche ist die kräftige Farbe, die Schrift schwarz oder
   // weiss, je nachdem, was darauf besser lesbar ist. Die Palettenfarbe
@@ -7286,7 +7295,7 @@ function planBalken(j, spalte, dauer, angeschnitten, vorlaufTage, dauerWahr) {
   // Farben der Palette werden satter gemacht (leuchtend).
   // Eine frei gewählte Farbe — etwa aus infoBoard — bleibt genau so,
   // wie sie ist; die Schrift richtet sich nach der Helligkeit.
-  const freieFarbe = /^#[0-9a-f]{6}$/i.test(String(j.color || ""));
+  const freieFarbe = /^#[0-9a-f]{6}$/i.test(String(farbWert || ""));
   const ton = fertig ? { hg: "#d9dce0", vg: "#10151c" }
     : (freieFarbe ? { hg: f.hex, vg: schriftZu(f.hex) } : leuchtend(f.hex));
   const hg = ton.hg;
@@ -11415,7 +11424,7 @@ Object.assign(alt, {
   pad, padOeffnen, padSchliessen, padNeuLaden, bewegungPad, padZahlZaehlen, padTextEinpassen, seitePlanwand,
   SEITEN, seiteSichtbar, ladeHocoEins, WETTER_TEXT, kalenderwoche, WOCHENTAGE,
   notizTrennen, auftragNotiz, materialPlatz, materialPlatzSpalte, abrufSpalte, spalteDa, abrufPflicht,
-  siegelListe, siegelName, siegelHtml, standsNachtragen, werkstoffErkennen, farbeVon, schriftZu, auftragFarbe, pdfGanz, betrachter, dateiAnsehen, dokZeigen,
+  siegelListe, siegelName, siegelHtml, standsNachtragen, werkstoffErkennen, farbeVon, schriftZu, auftragFarbe, auftragFarbWert, pdfGanz, betrachter, dateiAnsehen, dokZeigen,
   werkzeugWechselDialog, zifferblock,
   PLANFARBEN, farbenZurWahl, naechstePlanfarbe, meineInitialen, personVoll, naechsterFreierTag,
   letzterArbeitstag, arbeitstageZwischen, betriebsferienSetzen, BETRIEBSFERIEN_VORGABE,
