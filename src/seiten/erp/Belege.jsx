@@ -649,8 +649,10 @@ function Lieferplan({ d, p }) {
     <ul className="erp-abrufe">{(p.daten.abrufe || []).map((x, i) => {
       const m = zahl(x.menge);
       const da = ver[i];
+      // Bemerkung mit anzeigen: dort stehen z. B. die Bestellnummern der Abrufe (Patrick 30. November 2026)
       return <li key={i} className={da >= m ? "erp-gut" : ""}>{lpText(x)}: {mengeText(m)}
-        {da > 0 && da < m ? " (" + mengeText(da) + " geliefert)" : da >= m ? " ✓" : ""}</li>;
+        {da > 0 && da < m ? " (" + mengeText(da) + " geliefert)" : da >= m ? " ✓" : ""}
+        {x.bemerkung ? <span className="erp-abrufe__bem" data-erp-abruf-bem=""> · {x.bemerkung}</span> : null}</li>;
     })}</ul>
   );
 }
@@ -852,7 +854,7 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen }) {
                   <td><input className="lp-kw" value={z.kw ?? (z.termin ? kwText(z.termin) : "")} placeholder="KW" data-erp-feld="kw" onChange={(e) => setZ(i, "kw", e.target.value)} /></td></>}
                   <td><input className="gf-rechts lp-menge" inputMode="decimal" value={z.menge ?? ""} data-erp-feld="menge" onChange={(e) => setZ(i, "menge", e.target.value)} /></td>
                   <td className="rechts">{v.offen > 0 ? mengeText(v.offen) : ""}</td>
-                  <td><input value={z.bemerkung || ""} data-erp-feld="bemerkung" onChange={(e) => setZ(i, "bemerkung", e.target.value)} /></td>
+                  <td className="lp-bem-zelle"><input className="lp-bem" value={z.bemerkung || ""} data-erp-feld="bemerkung" onChange={(e) => setZ(i, "bemerkung", e.target.value)} /></td>
                   <td><button type="button" className="knopf knopf--klein knopf--gefahr" title="Entfernen" onClick={() => setZeilen(zeilen.filter((_, j) => j !== i))}>✕</button></td>
                 </tr>;
               })}

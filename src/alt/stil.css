@@ -18250,3 +18250,8 @@ body.dunkel .pb-blatt .pb-abschluss th { background: #e8eef6; }
 .pb-ohne__liste { overflow-y: auto; max-height: 60vh; }
 .pb-ohne .pb-suche { flex: none; width: 100%; min-height: 0; }
 .pb-ohne__liste { flex: 1 1 auto; min-height: 0; }
+
+/* Lieferplan: Bemerkung (Bestellnummer des Abrufs) nie zusammengedrückt, auch am Handy lesbar (1.985.1) */
+.lp-tab .lp-bem { min-width: 180px; }
+.erp-abrufe__bem { color: #555; }
+body.dunkel .erp-abrufe__bem { color: #ccc; }

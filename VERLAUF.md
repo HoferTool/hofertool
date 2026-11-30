@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.985.1 (30. November 2026)
+
+- Lieferplan im Auftrag zeigt die Bemerkung jeder Fälligkeit (z. B. Bestellnummer des Abrufs); im Lieferplan-Fenster ist das Feld Bemerkung nicht mehr zusammengedrückt (Handy).
+
 ## 1.985.0 (30. November 2026)
 
 - Belegsuche (Aufträge usw.) findet auch die Bemerkungen im Lieferplan einer Position, z. B. die Bestellnummern der Abrufe bei Kunde 10007.
