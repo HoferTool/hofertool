@@ -52,6 +52,10 @@ export function faStandRechnen(fa, info) {
   const voll = menge > 0 && eingelagert >= menge - 1e-9;
   const zaJe = (ag) => (info.za || []).filter((z) => z.ag_pos == null || Number(z.ag_pos) === Number(ag.pos));
   // Wurde eine spätere Kontrolle schon gestartet? Dann ist Waschen vorbei.
+  // Langläufer mit Teileinlagerung (Patrick 30. November 2026: „dann ist der Status immer im Drehen
+  // komplett, bis Endkontrolle oder der FA über die volle Menge eingelagert ist“)
+  const langlaeufer = eingelagert > 0 && !voll;
+  const endGestartet = ap.some((x) => agArt(x) === "end" && (x.begonnen_am || x.erledigt_am));
   const kontrolleSpaeter = (i) => ap.slice(i + 1).some((x) => istKontrolle(agArt(x)) && (x.begonnen_am || x.erledigt_am));
   const liste = ap.map((ag, i) => {
     const art = agArt(ag);
@@ -60,7 +64,7 @@ export function faStandRechnen(fa, info) {
       if (art === "material") { fertig = true; auto = true; }
       else if (art === "einrichten") { fertig = nachRuesten || !!erst.begonnen || !!erst.freigabe; auto = fertig; }
       else if (art === "erstteil") { fertig = !!erst.freigabe || nachRuesten; auto = fertig; laeuft = !fertig && !!erst.begonnen; }
-      else if (art === "drehen") { fertig = ps === "fertig"; auto = fertig; }
+      else if (art === "drehen") { fertig = langlaeufer ? endGestartet : ps === "fertig"; auto = fertig; }
       else if (art === "waschen") { fertig = kontrolleSpaeter(i); auto = fertig; }
       else if (istKontrolle(art)) { laeuft = !!ag.begonnen_am; }
       else if (art === "za") {
@@ -75,6 +79,11 @@ export function faStandRechnen(fa, info) {
   });
   // Volle Menge eingelagert: alles davor gilt als erledigt
   if (voll) liste.forEach((x) => { if (!x.fertig) { x.fertig = true; x.auto = true; } });
+  // Langläufer: ist die Endkontrolle gestartet, gilt alles davor als erledigt
+  if (langlaeufer && endGestartet) {
+    const e = liste.findIndex((x) => x.art === "end" && (x.begonnen_am || x.erledigt_am));
+    liste.forEach((x, n) => { if (n < e && !x.fertig) { x.fertig = true; x.auto = true; } });
+  }
   const started = !!(ps === "ruesten" || nachRuesten || erst.begonnen || liste.some((x) => x.erledigt_am || x.begonnen_am) || eingelagert > 0);
   const i = started ? liste.findIndex((x) => !x.fertig) : -1;
   const fertig = liste.length > 0 ? liste.every((x) => x.fertig) : voll;

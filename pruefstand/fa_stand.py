@@ -65,6 +65,20 @@ with sync_playwright() as p:
     pg.click("[data-erp-reiter='fertigung']"); pg.wait_for_timeout(800)
     t = pg.locator("[data-erp-fa-teil]")
     pruefe("Teilmenge im Stand", t.count() == 1 and "30 von 100" in t.first.inner_text())
+    # Langläufer: ohne gestartete Endkontrolle bleibt der Stand in Drehen komplett (neuer FA f2)
+    pg.evaluate("""const f = TEST.daten.erp_belege.find(b => b.id === 'f1'); const f2 = JSON.parse(JSON.stringify(f));
+      f2.id = 'f2'; f2.nr = '2026008601'; f2.daten.ap.forEach(x => { delete x.begonnen_am; delete x.erledigt_am; delete x.visum; });
+      TEST.daten.erp_belege.push(f2);
+      TEST.daten.erp_positionen.push({ id: 'p2', beleg_id: 'f2', pos: 10, artikel_id: 'a1', menge: 1000, daten: { idx: 'B' } });
+      TEST.daten.erp_bewegungen.push({ id: 'bw3', artikel_id: 'a1', idx: 'B', charge: '2026008601', menge: 200, art: 'fertig', beleg_id: 'f2', position_id: 'p2', am: '2026-11-30T12:00:00Z' });
+      const j = JSON.parse(JSON.stringify(TEST.daten.jobs[0])); j.id = 'job-ll'; j.fa_nr = '2026008601'; j.plan_status = 'laeuft'; TEST.daten.jobs.push(j);""")
+    pg.evaluate("location.hash='#/start'"); pg.wait_for_timeout(300)
+    pg.evaluate("location.hash='#/erp'"); pg.wait_for_selector("[data-erp-reiter='fertigung']")
+    pg.click("[data-erp-reiter='fertigung']"); pg.wait_for_timeout(800)
+    pruefe("Langläufer bleibt in Drehen komplett", pg.locator("[data-erp-fa-ag='drehen']").count() == 2)
+    pg.evaluate("TEST.daten.jobs.find(j => j.id === 'job-ll').plan_status = 'fertig'")
+    qs(pg)
+    pruefe("Langläufer fertig: Endkontrolle steht an", pg.locator("[data-pbfa='2026008601'][data-pbfa-art='end']").count() == 1)
     pg.context.close()
     br.close()
 print("Fehler:", ", ".join(fehler) if fehler else "keine")

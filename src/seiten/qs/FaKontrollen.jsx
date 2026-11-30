@@ -64,6 +64,9 @@ async function laden() {
     // Waschen läuft, bis die Kontrolle danach gestartet wird: sie steht also schon an
     let i = st.i;
     if (st.ap[i].art === "waschen" && st.ap[i + 1] && istKontrolle(st.ap[i + 1].art)) i += 1;
+    // Langläufer mit Teileinlagerung: bleibt in Drehen komplett, die Endkontrolle steht an, sobald
+    // der Auftrag an der Maschine fertig ist
+    if (st.ap[i].art === "drehen" && st.teil) { const e = st.ap.findIndex((x) => x.art === "end"); if (e > i) i = e; }
     if (!istKontrolle(st.ap[i].art)) continue;
     aus.push({ fa, job, i, ag: st.ap[i], menge });
   }

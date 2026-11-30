@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.987.2 (30. November 2026)
+
+- FA-Stand Langläufer: mit Teileinlagerung bleibt der FA in „Drehen komplett“, bis die Endkontrolle gestartet oder die volle Menge eingelagert ist; ist der Auftrag an der Maschine fertig, steht in der QS die Endkontrolle an.
+
 ## 1.987.1 (30. November 2026)
 
 - FA-Liste: bei Teileinlagerungen (Langläufer) steht beim Stand „x von y eingelagert“; Einlagern und Liefern bleiben jederzeit möglich.
