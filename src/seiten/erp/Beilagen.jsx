@@ -39,8 +39,15 @@ async function beilagenSuchen(d, ls) {
     if (fa) (await faBestellungen(d, fa)).forEach((n) => beNrn.add(n));
   }
   try {
-    (await zertifikateLesen([...beNrn])).forEach((z) => liste.push({ id: "z" + z.id, art: "zert", titel: z.name || "Zertifikat",
-      info: "Bestellung " + z.be_nr + (z.charge ? " · Charge " + z.charge : ""), url: z.url, an: true }));
+    const zs = await zertifikateLesen([...beNrn]);
+    // Mehrere an derselben Bestellung (Rahmen mit Abrufen, mehrere Chargen des
+    // Lieferanten): alle zeigen, keines vorwählen, man hakt das richtige an
+    // (Patrick 30. November 2026: „bei bestellungen mit rahmen … mehrere auf versch. abrufpositionen“)
+    const jeBe = new Map(); zs.forEach((z) => jeBe.set(z.be_nr, (jeBe.get(z.be_nr) || 0) + 1));
+    zs.forEach((z) => liste.push({ id: "z" + z.id, art: "zert", titel: z.name || "Zertifikat",
+      info: "Bestellung " + z.be_nr + (z.pos != null ? " Pos. " + z.pos : "") + (z.charge ? " · Charge " + z.charge : "")
+        + (jeBe.get(z.be_nr) > 1 ? " · eines von " + jeBe.get(z.be_nr) + ", bitte wählen" : ""),
+      url: z.url, an: jeBe.get(z.be_nr) === 1 }));
   } catch (e) { /* ohne Tabelle keine Zertifikate */ }
   // Prüfprotokolle
   if (fas.length) {

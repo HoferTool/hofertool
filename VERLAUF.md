@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.975.1 – Beilagen: mehrere Zertifikate einer Bestellung (30.11.2026)
+
+Hat eine Bestellung mehrere Zertifikate (Rahmen mit Abrufen, mehrere Chargen), zeigt das Lieferschein-Fenster alle mit Position und Charge, hakt aber keines vor.
+
 ## 1.975.0 – Bestellliste mit Zertifikat-Spalte (30.11.2026)
 
 In der Liste der Bestellungen zeigt die Spalte „Zertifikat“ einen Link je angefügtem Rohmaterialzertifikat (bei mehreren Chargen mehrere, beschriftet mit der Charge).

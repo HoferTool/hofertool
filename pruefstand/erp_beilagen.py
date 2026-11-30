@@ -27,9 +27,12 @@ TEST.daten.erp_positionen.push(
   { id: 'fp1', beleg_id: 'fa1', pos: 10, artikel_id: 'a2', menge: 600, einheit: 'Stk', daten: {} });
 TEST.daten.erp_bewegungen = [
   { id: 'bw1', artikel_id: 'a2', idx: 'A', lager_id: 'L1', charge: '2026FA01', menge: 600, art: 'fertig', beleg_id: 'fa1', datum: '2026-11-20' },
+  { id: 'bw3', artikel_id: 'r1', lager_id: 'L1', charge: 'WE-2026008791-2', menge: -5, art: 'entnahme', beleg_id: 'fa1', datum: '2026-11-11' },
   { id: 'bw2', artikel_id: 'r1', lager_id: 'L1', charge: 'WE-2026008792-1', menge: -10, art: 'entnahme', beleg_id: 'fa1', datum: '2026-11-10' }];
 TEST.daten.material_zertifikate = [
   { id: 'z1', be_nr: '2026008792', pos: 10, name: 'Zeugnis 3.1.png', url: 'https://probe.invalid/zeugnis.png', charge: 'S123', erstellt_am: '2026-11-10T08:00:00Z' },
+  { id: 'z5', be_nr: '2026008791', name: 'R1.png', url: 'https://probe.invalid/r1.png', pos: 10, charge: 'H1', erstellt_am: '2026-11-10T08:00:00Z' },
+  { id: 'z6', be_nr: '2026008791', name: 'R2.png', url: 'https://probe.invalid/r2.png', pos: 20, charge: 'H2', erstellt_am: '2026-11-11T08:00:00Z' },
   { id: 'z3', be_nr: '2026008790', name: 'A.png', url: 'https://probe.invalid/a.png', charge: 'C1', erstellt_am: '2026-11-10T08:00:00Z' },
   { id: 'z4', be_nr: '2026008790', name: 'B.png', url: 'https://probe.invalid/b.png', charge: 'C2', erstellt_am: '2026-11-11T08:00:00Z' },
   { id: 'z2', be_nr: '2099999999', name: 'Fremd.png', url: 'https://probe.invalid/fremd.png', erstellt_am: '2026-11-10T08:00:00Z' }];
@@ -66,6 +69,7 @@ with sync_playwright() as p:
     pruefe("zz1:true" in ids and not any(x.startswith("zz2") for x in ids), "Zertifikat der Bestellung des FA, angehakt: %s" % ids)
     pruefe("ppp1:true" in ids and "ppp2:false" in ids and not any(x.startswith("ppp3") for x in ids), "Prüfprotokolle des FA, abgeschlossene angehakt: %s" % ids)
     pruefe("Keine am FA oder Auftrag" in f.locator("[data-erp-beilagen-art='spezial']").inner_text(), "Spezielle Prüfberichte: Platz da, noch leer")
+    pruefe("zz5:false" in ids and "zz6:false" in ids, "Rahmen mit zwei Zertifikaten: beide da, keines vorgewählt: %s" % ids)
     pruefe("2 Beilagen" in f.locator("[data-erp-beilagen-drucken]").inner_text(), "Knopf nennt die Anzahl")
     pg.screenshot(path="/tmp/beilagen.png")
     f.locator("[data-erp-beilagen-drucken]").click()
