@@ -33,7 +33,7 @@ import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { dokZeigen } from "../../teile/DokAbruf.jsx";
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, AQL_WERTE, aqlPlan, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
-  stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId,
+  stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -558,7 +558,7 @@ function VorlageLeer({ v, zurueck }) {
     Promise.all([vorlageLaden(v.dateien), stammLaden(v.hoco).catch(() => null)]).then(([x, s]) => {
       if (weg) return;
       const zeilen = [];
-      for (const z of (x.zeilen || [])) zeilen.push({ ...z, id: z.id || zeilenId(zeilen, z) });
+      for (const z of eindeutigeIds(x.zeilen || [])) zeilen.push({ ...z, id: z.id || zeilenId(zeilen, z) });
       const kopf = { ...((s && s.kopf) || {}), ...(x.kopf || {}) };
       kopf.index = (x.kopf || {}).index || v.idx || kopf.index || "";
       setStamm(s); setSt({ v: x }); setW0({ zeilen, kopf }); setGeaendert(true);
@@ -656,7 +656,8 @@ function VorlageLeer({ v, zurueck }) {
 // ---------- Ein Protokoll, als A4-Blatt ----------
 function Protokoll({ p, zurueck }) {
   const hoco = p.hoco_nr;
-  const [w, setW] = useState(() => ({ ...p, kopf: { ...(p.kopf || {}) }, werte: { ...(p.werte || {}) } }));
+  // Doppelte Zeilen-Kennungen trennen (seit 1.967.7), sonst füllt eine Eingabe zwei Zeilen
+  const [w, setW] = useState(() => ({ ...p, kopf: { ...(p.kopf || {}), ...((p.kopf || {}).zeilen ? { zeilen: eindeutigeIds(p.kopf.zeilen) } : {}) }, werte: { ...(p.werte || {}) } }));
   const [stand, setStand] = useState("");
   const zu = !!w.abgeschlossen_am;
   const schreibt = darf() && !zu;

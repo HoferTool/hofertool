@@ -1609,3 +1609,5 @@ Strg + Z (1.967.5): im Masse-Blatt der Prüfberichte nimmt Strg + Z jeden Schrit
 Stammdaten (1.967.6): Material der HOCO Nr. lässt sich antippen und ändern (rechnet Materialmengen gleich neu); Länge speichern prüft, ob die Datenbank sie übernommen hat, sonst klare Meldung (Patrick 29. November 2026).
 - Prüfstand (29.11.2026, nächtliche Kontrolle): kontrast bekommt 900 s statt 400 s, weil es auf GitHub knapp über 400 s braucht und den Lauf sonst rot machte.
 - 1.972.0 (30.11.2026): HOFERTIME Stempel-Pad: Kamera startet nicht mehr neu, wenn Safari sie kurz stumm schaltet (ging dauernd aus und ein), erst nach 30 s ohne Bild; ebenso beim Einlernen.
+
+Prüfberichte (1.967.7): Zeilen mit gleicher Nr. (z. B. zwei Seiten eines alten Excel-Berichts mit 01, 02, 03) bekommen eigene Kennungen; vorher füllte eine Eingabe oben die gleiche Zeile unten mit (Patrick 30. November 2026).
