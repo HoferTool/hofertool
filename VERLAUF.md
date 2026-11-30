@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.984.0 – Logistik: Kachel Verpackungs- und Liefervorschriften (30.11.2026)
+
+Neue Kachel in Test ERP → Logistik mit allen Artikeln mit Vorschriften; antippen öffnet den Artikel im Reiter Vorschriften. Prüfstand `erp_vorschriften.py`.
+
 ## 1.980.0 – Vorschriften im Artikel, Beilagen im Kunden (30.11.2026)
 
 Kunde: Reiter „Beilagen“ (Materialattest, Prüfbericht, weitere als Text). Artikel: Reiter „Vorschriften“ (Verpackung, Liefervorschriften, Prüfvorgaben, Fertigungshinweise, Haken Materialattest/Prüfbericht vom Kunden übernommen). Lieferschein-Druck kreuzt danach vor und zeigt, was verlangt ist. Prüfstand `erp_vorschriften.py`.
