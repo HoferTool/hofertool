@@ -569,11 +569,21 @@ function LieferscheinAnlegen({ d, neu }) {
   );
 }
 
+// Beilagen-Haken wie im Artikelfenster: ohne eigenen Eintrag gilt der Kunde (seit 1.984.1,
+// Patrick 30. November 2026: „bei 10007-0435 steht in der liste bei beilagen nichts, im artikel
+// ist aber materialattest und prüfbericht angehakt“)
+function beilagenVon(d, a) {
+  const v = (a.daten || {}).vorschriften || {};
+  const kb = ((d.partnerMap.get(a.kunde_id) || {}).daten || {}).beilagen || {};
+  return { materialattest: v.materialattest ?? !!kb.materialattest, pruefbericht: v.pruefbericht ?? !!kb.pruefbericht };
+}
+
 // Hofer-Artikel mit eingetragenen Vorschriften (daten.vorschriften, Reiter „Vorschriften“ im Artikel)
 function mitVorschriften(d) {
   return d.artikel.filter((a) => {
-    const v = a.art === "hofer" && a.aktiv !== false && (a.daten || {}).vorschriften;
-    return v && (v.verpackung || v.liefer || v.materialattest || v.pruefbericht);
+    if (a.art !== "hofer" || a.aktiv === false) return false;
+    const v = (a.daten || {}).vorschriften || {}, b = beilagenVon(d, a);
+    return v.verpackung || v.liefer || b.materialattest || b.pruefbericht;
   });
 }
 
@@ -583,7 +593,7 @@ function Vorschriften({ d, neu }) {
   const leer = ohneSuche(suche) && !listeAn;
   const kunde = (a) => partnerText(d.partnerMap.get(a.kunde_id));
   const liste = leer ? [] : mitVorschriften(d).filter((a) => {
-    const v = a.daten.vorschriften;
+    const v = (a.daten || {}).vorschriften || {};
     return passt(suche, [a.nr, a.idx, a.bezeichnung, kunde(a), v.verpackung, v.liefer].join(" "));
   });
   const kurz = (t) => String(t || "").split("\n").filter(Boolean).join(" · ");
@@ -598,11 +608,11 @@ function Vorschriften({ d, neu }) {
       <Tabelle kopf={["Artikel", "Kunde", "Verpackung", "Liefervorschriften", "Beilagen"]}
         leer={leer ? sucheLeer("Artikel mit Vorschriften") : "Kein Artikel mit Vorschriften gefunden."}
         zeilen={liste.map((a) => {
-          const v = a.daten.vorschriften;
+          const v = (a.daten || {}).vorschriften || {}, b = beilagenVon(d, a);
           return {
             key: a.id, klick: () => artikelFensterOeffnen(d, neu, a, { reiter: "vorschriften" }), sort: [a.nr],
             zellen: [<b>{a.nr}</b>, kunde(a), kurz(v.verpackung), kurz(v.liefer),
-              [v.materialattest && "Materialattest", v.pruefbericht && "Prüfbericht"].filter(Boolean).join(", ")],
+              [b.materialattest && "Materialattest", b.pruefbericht && "Prüfbericht"].filter(Boolean).join(", ")],
           };
         })} />
     </section>

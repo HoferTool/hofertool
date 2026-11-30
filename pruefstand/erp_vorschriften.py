@@ -41,6 +41,8 @@ TEST.daten.pruefprotokolle = [
   { id: 'pp3', hoco_nr: '10099-0594', fa_nr: '2026FA99', kopf: { art: 'endkontrolle', zeilen: [] }, werte: {}, erstellt_am: '2026-11-19T09:00:00Z' }];
 TEST.daten.druckauftraege = [];
 TEST.daten.erp_artikel.find(x => x.id === 'a2').kunde_id = 'k1';
+// 1.984.1: Artikel ohne eigene Haken erbt die Beilagen vom Kunden, auch in der Logistik-Liste
+TEST.daten.erp_artikel.push({ id: 'a9', art: 'hofer', nr: '10099-0999', bezeichnung: 'Erbtest', kunde_id: 'k1', aktiv: true, daten: { vorschriften: { verpackung: 'Karton erben' } } });
 """
 PNG = png_bauen(40, 60)
 
@@ -102,6 +104,10 @@ with sync_playwright() as p:
     f.locator("input[type=search]").fill("10099-0594"); pg.wait_for_timeout(300)
     z = f.locator("[data-erp-zeile='a2']")
     pruefe(z.count() == 1 and "Stulpschachtel" in z.inner_text() and "Prüfbericht" in z.inner_text(), "Kachel listet Artikel mit Verpackung und Beilagen")
+    f.locator("input[type=search]").fill("10099-0999"); pg.wait_for_timeout(300)
+    z9 = f.locator("[data-erp-zeile='a9']")
+    pruefe(z9.count() == 1 and "Prüfbericht" in z9.inner_text(), "Liste zeigt vom Kunden geerbte Beilagen: %s" % (z9.inner_text() if z9.count() else "-"))
+    f.locator("input[type=search]").fill("10099-0594"); pg.wait_for_timeout(300)
     z.click(); pg.wait_for_selector("[data-erp-art-vorschriften]", timeout=5000)
     pruefe(pg.locator("[data-erp-artfenster] [data-erp-feld='vs_verpackung']").input_value() == "Stulpschachtel, einreihen", "Antippen öffnet den Artikel im Reiter Vorschriften")
     pg.locator("[data-erp-artfenster] [data-nein]").last.click(); pg.wait_for_timeout(300)
