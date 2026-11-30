@@ -966,7 +966,8 @@ function faStandZelle(d, b, text) {
   if (b.status !== "offen" || !((b.daten || {}).ap || []).length) return text;
   const s = faStandAus(d, b);
   if (!s.started || s.fertig || s.i < 0) return text;
-  return <span data-erp-fa-ag={s.ap[s.i].art}>{text} · <b>{s.text}</b></span>;
+  return <span data-erp-fa-ag={s.ap[s.i].art}>{text} · <b>{s.text}</b>
+    {s.teil ? <small data-erp-fa-teil=""> · {mengeText(s.teil)} von {mengeText(s.menge)} eingelagert</small> : null}</span>;
 }
 
 // Arbeitsgänge des Fertigungsauftrags zum Abhaken

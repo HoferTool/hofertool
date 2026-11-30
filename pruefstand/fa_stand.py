@@ -58,6 +58,13 @@ with sync_playwright() as p:
       TEST.daten.erp_bewegungen.push({ id: 'bw1', artikel_id: 'a1', idx: 'B', charge: 'WE-1', menge: 100, art: 'eingang', beleg_id: 'be1', position_id: 'bp1', am: '2026-11-30T10:00:00Z' });""")
     qs(pg)
     pruefe("Endkontrolle steht an", pg.locator("[data-pbfa='2026008600'][data-pbfa-art='end']").count() == 1)
+    # Langläufer: Teilmenge eingelagert, Stand zeigt sie dazu
+    pg.evaluate("TEST.daten.erp_bewegungen.push({ id: 'bw2', artikel_id: 'a1', idx: 'B', charge: '2026008600', menge: 30, art: 'fertig', beleg_id: 'f1', position_id: 'p1', am: '2026-11-30T11:00:00Z' })")
+    pg.evaluate("location.hash='#/start'"); pg.wait_for_timeout(300)
+    pg.evaluate("location.hash='#/erp'"); pg.wait_for_selector("[data-erp-reiter='fertigung']")
+    pg.click("[data-erp-reiter='fertigung']"); pg.wait_for_timeout(800)
+    t = pg.locator("[data-erp-fa-teil]")
+    pruefe("Teilmenge im Stand", t.count() == 1 and "30 von 100" in t.first.inner_text())
     pg.context.close()
     br.close()
 print("Fehler:", ", ".join(fehler) if fehler else "keine")

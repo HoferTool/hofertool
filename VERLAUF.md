@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.987.1 (30. November 2026)
+
+- FA-Liste: bei Teileinlagerungen (Langläufer) steht beim Stand „x von y eingelagert“; Einlagern und Liefern bleiben jederzeit möglich.
+
 ## 1.987.0 (30. November 2026)
 
 - FA-Stand je Arbeitsgang (`src/daten/faStand.js`): Material bereitstellen gilt als Platzhalter erledigt; Maschine einrichten ab Rüsten auf der Planwand; Erstteilprüfung ab gestartetem Prüfbericht, erledigt mit Freigabe; Drehen komplett bis fertig an der Maschine; Waschen fettfrei automatisch bis eine Kontrolle gestartet wird; Zwischen-/Endkontrolle mit Start und Quittung; ZA extern ab Bestellung zum FA (Vorab-Bestellung erst mit `daten.lieferschein_am`) bis zum vollen Wareneingang; Versand/Einlagern mit voller Menge eingelagert. FA-Liste zeigt den aktuellen Arbeitsgang beim Stand, im FA sind automatisch erledigte Arbeitsgänge abgehakt („automatisch“, „◀ aktuell“). Nicht auf der Planwand.

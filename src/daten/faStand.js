@@ -79,7 +79,10 @@ export function faStandRechnen(fa, info) {
   const i = started ? liste.findIndex((x) => !x.fertig) : -1;
   const fertig = liste.length > 0 ? liste.every((x) => x.fertig) : voll;
   const text = fertig ? "fertig" : !started ? "offen" : i >= 0 ? (liste[i].bez || "Arbeitsgang " + (liste[i].pos || i + 1)) : "in Arbeit";
-  return { started, i, ap: liste, text, fertig };
+  // Langläufer (Patrick 30. November 2026: „laufend über FA eingelagert und geliefert“): Teilmengen
+  // sind jederzeit erlaubt, der Stand zeigt sie nur dazu; Endkontrolle einmal am Schluss
+  const teil = !voll && eingelagert > 0 ? eingelagert : 0;
+  return { started, i, ap: liste, text, fertig, eingelagert, menge, teil };
 }
 
 // Bestellungen ZA extern eines FA (Bestellungen mit daten.fremdleistung und fa_id)
