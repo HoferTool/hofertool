@@ -18199,3 +18199,13 @@ body.dunkel .erp-beilagen__info, body.dunkel .erp-beilagen__leer { color: #c5d0d
 .erp-lsteile { display: flex; flex-direction: column; gap: 4px; flex: 3 1 320px; min-width: 0; }
 .erp-lsteil { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .erp-lsteil > * { min-width: 0; }
+
+/* Keyence-Berichte im Prüfprotokoll und Knöpfe unter dem Bericht (seit 1.978.0) */
+.mess__knoepfe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.mess__protokolle { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.pb-keyence { margin-top: 18px; border-top: 2px solid #003884; padding-top: 10px; }
+.pb-keyence__kopf { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.pb-keyence__wahl { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pb-keyence__wahl .knopf { text-align: left; white-space: normal; }
+.pb-keyence__bericht { position: relative; border: 1px solid #ccd5e2; border-radius: 6px; padding: 10px 48px 10px 10px; margin-bottom: 10px; overflow-x: auto; }
+.pb-keyence__weg { position: absolute; top: 6px; right: 6px; }

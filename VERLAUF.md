@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.978.0 (30. November 2026)
+
+- Keyence-Bericht als sauberes PDF mit Briefkopf und einem Prüfprotokoll zuweisen (aus QS → Keyence Berichte oder im Protokoll); angefügte Berichte stehen im Protokoll und kommen beim Drucken je auf einer eigenen Seite mit.
+
 ## 1.977.0 (30. November 2026)
 
 - Keyence Berichte sind ein Unterreiter der Qualitätssicherung statt der Produktion (Wunsch Patrick). Rechte wie vorher (nicht Externe, nicht Dienst).
