@@ -568,6 +568,49 @@ export function einrichtenAbgleichen(k, maschinen) {
   return ags ? { ...k, ags } : k;
 }
 
+// Doppeltes „Maschine einrichten“ zusammenlegen (seit 1.986.1, Patrick
+// 30. November 2026: „beim Umbau hast du Maschine einrichten vor Drehen
+// komplett eingefügt und das bestehende, welches nur als Platzhalter gedient
+// hat, nach Material bereitstellen stehen gelassen. Das neue muss das alte
+// ersetzen“). Folgt auf ein Einrichten ein weiteres, ohne dass dazwischen
+// eine echte Maschine kommt, ist das erste der alte Platzhalter: das zweite
+// rückt an seinen Platz, der Platzhalter fällt weg (samt Staffelwerten).
+// istMaschineAg(a) sagt, ob ein Arbeitsgang auf einer Maschine läuft.
+export function einrichtenDoppeltWeg(ags, istMaschineAg) {
+  if (!Array.isArray(ags)) return { ags, weg: [] };
+  let liste = ags;
+  const weg = [];
+  for (let runde = 0; runde < 20; runde++) {
+    let paar = null;
+    for (let i = 0; i < liste.length && !paar; i++) {
+      if (!istEinrichten(liste[i])) continue;
+      for (let j = i + 1; j < liste.length; j++) {
+        if (istEinrichten(liste[j])) { paar = [i, j]; break; }
+        if (istMaschineAg(liste[j])) break;
+      }
+    }
+    if (!paar) break;
+    const [i, j] = paar;
+    weg.push(liste[i]);
+    liste = liste.map((x, n) => (n === i ? liste[j] : x)).filter((_, n) => n !== j);
+  }
+  return { ags: liste, weg };
+}
+
+function kalkEinrichtenDoppeltWeg(k, maschinen) {
+  const istM = (a) => a.art !== "extern" && istMaschine((maschinen || []).find((x) => x.id === a.masch));
+  const { ags, weg } = einrichtenDoppeltWeg(k.ags, istM);
+  if (!weg.length) return k;
+  const keys = new Set(weg.map((x) => x.key).filter(Boolean));
+  const staffeln = (Array.isArray(k.staffeln) ? k.staffeln : []).map((s) => {
+    if (!s.ag || ![...keys].some((x) => x in s.ag)) return s;
+    const ag = { ...s.ag };
+    keys.forEach((x) => { delete ag[x]; });
+    return { ...s, ag };
+  });
+  return { ...k, ags, staffeln };
+}
+
 // Baut eine Kalkulation um: Erst- und Folgerüsten (auch je Staffel) einer
 // Maschine wandern in „Maschine einrichten“ davor, mit derselben FGK.
 // satzAnders: der Rüstsatz der Maschine war nicht der der Kostenstelle.
@@ -615,7 +658,9 @@ export function ruestenUmbauen(k0, maschinen) {
     neu.push(a); geaendert = true;
   }
   k.ags = neu;
-  const fertig = einrichtenAbgleichen(geaendert ? k : k0, maschinen);
+  const zusammen = kalkEinrichtenDoppeltWeg(k, maschinen);
+  if (zusammen !== k) geaendert = true;
+  const fertig = einrichtenAbgleichen(geaendert ? zusammen : k0, maschinen);
   return { k: fertig, geaendert: geaendert || fertig !== k0, satzAnders };
 }
 

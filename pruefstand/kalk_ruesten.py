@@ -28,7 +28,16 @@ TEST.daten.kalkulationen = [
     ags: [ag({ key: 'a1', bez: 'Drehen komplett', masch: 'm2', te: '30', erst: '3', folge: '1', fgk: '56', multi: true })] } },
   { id: 'r3', nr: '20220003', kunde: 'C', artikel: '3', geaendert_am: '2026-01-03T00:00:00Z', daten: { kopf: { kunde: 'C' }, material: {}, preis: { pe: '1', rundung: '0.01', gewinn: '30' },
     staffeln: [{ menge: '100', lose: '1' }],
-    ags: [ag({ bez: 'Maschine einrichten' }), ag({ bez: 'Drehen komplett', masch: 'm4', te: '60', erst: '2', folge: '2', fgk: '56' })] } }];
+    ags: [ag({ bez: 'Maschine einrichten' }), ag({ bez: 'Drehen komplett', masch: 'm4', te: '60', erst: '2', folge: '2', fgk: '56' })] } },
+  // Gewatec: Platzhalter mit Rüsten, aber ohne Maschine (1.986.1)
+  { id: 'r4', nr: '20220004', kunde: 'D', artikel: '4', geaendert_am: '2026-01-04T00:00:00Z', daten: { kopf: { kunde: 'D' }, material: {}, preis: { pe: '1', rundung: '0.01', gewinn: '30' },
+    staffeln: [{ menge: '100', lose: '1' }],
+    ags: [ag({ key: 'w1', bez: 'Material bereitstellen', erst: '' }), ag({ key: 'w2', bez: 'Maschine einrichten', erst: '5', folge: '' }),
+      ag({ key: 'w3', bez: 'Erstteilprüfung', masch: 'm3', erst: '0.5' }), ag({ key: 'w4', bez: 'Drehen komplett', masch: 'm2', te: '50', erst: '5', folge: '', fgk: '56' })] } }];
+TEST.daten.erp_artikel = [{ id: 'ea1', art: 'hofer', nr: '10001-0001', idx: '', aktiv: true, daten: {},
+  arbeitsplan: [{ pos: 10, bez: 'Material bereitstellen', maschine: '' }, { pos: 20, bez: 'Maschine einrichten', maschine: 'Maschine rüsten', ruest: '5' },
+    { pos: 30, bez: 'Erstteilprüfung', maschine: 'Kontrolle' }, { pos: 40, bez: 'Maschine einrichten', maschine: 'Maschine rüsten', ruest: '4' },
+    { pos: 50, bez: 'Drehen komplett', maschine: 'Index', te: '50' }] }];
 """
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
@@ -69,6 +78,12 @@ with sync_playwright() as p:
     s2 = k["r2"]["staffeln"][1]["ag"]
     a3 = k["r3"]["ags"]
     pruefe(wm and a3[0]["masch"] == wm[0]["id"] and a3[0]["erst"] == "2", "r3 Einrichten mit Kostenstelle WM 508: %s" % a3[0])
+    a4 = k["r4"]["ags"]
+    pruefe([x["bez"] for x in a4] == ["Material bereitstellen", "Maschine einrichten", "Erstteilprüfung", "Drehen komplett"], "r4 kein doppeltes Einrichten: %s" % [x["bez"] for x in a4])
+    pruefe(a4[1]["masch"] == sid and a4[1]["erst"] == "5" and a4[3]["erst"] == "0", "r4 Einrichten mit Rüsten der Maschine: %s" % a4[1])
+    ap = pg.evaluate("TEST.daten.erp_artikel[0].arbeitsplan")
+    pruefe([x["bez"] for x in ap] == ["Material bereitstellen", "Maschine einrichten", "Erstteilprüfung", "Drehen komplett"] and ap[1]["ruest"] == "4" and ap[3]["pos"] == 40,
+      "ERP-Arbeitsplan bereinigt: %s" % [(x["pos"], x["bez"], x.get("ruest")) for x in ap])
     pruefe(s2.get(a2[0]["key"], {}).get("erst") == "6" and "erst" not in s2.get("a1", {}), "Erstrüsten je Staffel wandert mit: %s" % s2)
     # Preis nach dem Umbau gleich
     pg.fill("#kalk-suche", "20220001"); pg.wait_for_selector("[data-kalk='r1']"); pg.click("[data-kalk='r1']"); pg.wait_for_selector("#kalk-band")
@@ -86,7 +101,7 @@ with sync_playwright() as p:
     if pg.locator("button:has-text('Nicht speichern')").count(): pg.click("button:has-text('Nicht speichern')")
     pg.wait_for_selector(".kalk-huelle", state="detached")
     pg.click("#kalk-neu"); pg.wait_for_selector("#kalk-kunde"); pg.wait_for_timeout(500)
-    neu = [x for x in pg.evaluate("TEST.daten.kalkulationen") if x["id"] not in ("r1", "r2", "r3")]
+    neu = [x for x in pg.evaluate("TEST.daten.kalkulationen") if x["id"] not in ("r1", "r2", "r3", "r4")]
     e = [a for a in (neu[0]["daten"]["ags"] if neu else []) if a["bez"] == "Maschine einrichten"]
     pruefe(len(e) == 1 and e[0]["erst"] == "5" and e[0]["folge"] == "5" and e[0]["masch"] == sid and e[0]["fgk"] == "56", "neue Kalkulation: Einrichten 5 h: %s" % e)
     pruefe(not pf, "keine Seitenfehler: %s" % pf)

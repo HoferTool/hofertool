@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.986.1 (30. November 2026)
+
+- Kalkulation: doppeltes „Maschine einrichten“ aus dem Rüsten-Umbau korrigiert. Der Gewatec-Platzhalter nach „Material bereitstellen“ hatte oft Rüsten ohne Maschine und wurde darum nicht genommen; jetzt ersetzt das neue Einrichten den Platzhalter (`einrichtenDoppeltWeg` in `src/daten/kalkulation.js`). Knopf „Rüsten in allen Kalkulationen umbauen“ erscheint nochmals und bereinigt alle Kalkulationen und die Arbeitspläne der Artikel im HOFER-ERP; eine geöffnete Kalkulation wird auch so bereinigt.
+
 ## 1.986.0 (30. November 2026)
 
 - Planwand, Auftragsfenster: Knopf „FA erstellen“ (nur ohne FA Nr., Planrecht und ERP-Schreibrecht Fertigung). Legt den Fertigungsauftrag im HOFER-ERP an: nächste Nummer aus dem FA-Nummernkreis, Menge des Auftrags vorgeschlagen und änderbar, Arbeitsplan und Kunde des Artikels, Index aus der WBG, Maschine/Start/Abruf/Material aus dem Auftrag; die Nummer steht danach als FA Nr. am Auftrag (`src/planwand/faErstellen.js`, Prüfstand `fa_planwand.py`). Der Weg über Gewatec und „Fertigungsauftrag erstellen“ im Kundenauftrag bleibt, solange der Gewatec-Abgleich läuft.

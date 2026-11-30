@@ -25,7 +25,7 @@ import { useListeAnzeigen } from "./erp/teile.jsx";
 import { useSortierung, sortiert, sortPfeil } from "../teile/sortieren.js";
 import {
   z, chf, stundensatz, staffelRechnen, leereKalkulation, kalkulationenLaden, kalkulationLaden, kalkVorschau, maschinenLaden,
-  kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, istRuestStelle, istMaschine, istEinrichten, ruestStelleSichern, ruestStelleOffen, ruestenUmbauen, standardStelle, einrichtenAbgleichen, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
+  kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, istRuestStelle, istMaschine, istEinrichten, einrichtenDoppeltWeg, ruestStelleSichern, ruestStelleOffen, ruestenUmbauen, standardStelle, einrichtenAbgleichen, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
 } from "../daten/kalkulation.js";
 
 // Nummer der Kalkulation: Jahr + laufende Nr., mit Startwert aus den
@@ -207,11 +207,29 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
 
   // Einmal alle Kalkulationen umbauen: Rüsten von der Maschine ins „Maschine
   // einrichten“ (Wunsch Patrick 28. November 2026, auch die aus dem Gewatec)
-  const [umgebaut, setUmgebaut] = useState(() => String(alt.einstellungWert ? alt.einstellungWert("kalkRuestUmgebaut2", "") : "") === "1");
+  const [umgebaut, setUmgebaut] = useState(() => String(alt.einstellungWert ? alt.einstellungWert("kalkRuestUmgebaut3", "") : "") === "1");
+  // Arbeitspläne der Artikel im HOFER-ERP: doppeltes „Maschine einrichten“
+  // wie in der Kalkulation zusammenlegen (seit 1.986.1). Die Maschine steht
+  // dort als Name; danach die Pos neu 10, 20 …
+  async function artikelEinrichtenBereinigen() {
+    const istM = (a) => !a.extern && istMaschine(maschinen.find((m) => m.name === a.maschine));
+    const alle = await seitenweise("erp_artikel", "id, arbeitsplan", (q) => q.eq("art", "hofer"));
+    let n = 0;
+    for (const a of alle) {
+      const ap = Array.isArray(a.arbeitsplan) ? a.arbeitsplan : [];
+      if (ap.filter(istEinrichten).length < 2) continue;
+      const r = einrichtenDoppeltWeg(ap, istM);
+      if (!r.weg.length) continue;
+      const w = await alt.zeitlimit(alt.db.from("erp_artikel").update({ arbeitsplan: r.ags.map((x, i) => ({ ...x, pos: (i + 1) * 10 })) }).eq("id", a.id), 15000, "Artikel");
+      if (w.error) throw w.error;
+      n++;
+    }
+    return n;
+  }
   async function alleUmbauen() {
     const stelle = standardStelle(maschinen);
     if (!(await alt.nachfragen({ titel: "Rüsten umbauen",
-      text: "In allen " + alt.zahlText(liste.length) + " Kalkulationen wandern Erst- und Folgerüsten von der Maschine in den Arbeitsgang „Maschine einrichten“ mit der Kostenstelle „" + stelle.name + "“ (Rüstsatz " + chf(stundensatz(stelle).ruest) + " CHF/h) und derselben FGK. Maschinen mit eigenem Rüstsatz nehmen ihre eigene Kostenstelle. Das dauert einige Minuten.",
+      text: "In allen " + alt.zahlText(liste.length) + " Kalkulationen wandern Erst- und Folgerüsten von der Maschine in den Arbeitsgang „Maschine einrichten“ mit der Kostenstelle „" + stelle.name + "“ (Rüstsatz " + chf(stundensatz(stelle).ruest) + " CHF/h) und derselben FGK. Maschinen mit eigenem Rüstsatz nehmen ihre eigene Kostenstelle. Steht danach „Maschine einrichten“ doppelt (alter Platzhalter nach „Material bereitstellen“), ersetzt das neue den Platzhalter, auch in den Arbeitsplänen der Artikel im HOFER-ERP. Das dauert einige Minuten.",
       bestaetigen: "Umbauen" }))) return;
     setLaeuft(true);
     let gesehen = 0, n = 0, anders = 0;
@@ -233,10 +251,12 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
         if (gesehen % 1000 === 0) alt.meldung(alt.zahlText(gesehen) + " Kalkulationen geprüft …");
         if (teil.length < 200) break;
       }
-      if (alt.einstellungSetzenWert) alt.einstellungSetzenWert("kalkRuestUmgebaut2", "1");
+      const nAp = await artikelEinrichtenBereinigen();
+      if (alt.einstellungSetzenWert) alt.einstellungSetzenWert("kalkRuestUmgebaut3", "1");
       setUmgebaut(true);
       alt.meldung(alt.zahlText(n) + " von " + alt.zahlText(gesehen) + " Kalkulationen umgebaut"
-        + (anders ? ", davon " + alt.zahlText(anders) + " mit anderem Rüstsatz als vorher (Preis kann sich dort ändern)" : "") + ".", "gut");
+        + (anders ? ", davon " + alt.zahlText(anders) + " mit anderem Rüstsatz als vorher (Preis kann sich dort ändern)" : "")
+        + (nAp ? ", " + alt.zahlText(nAp) + " Arbeitspläne im HOFER-ERP bereinigt" : "") + ".", "gut");
       neu();
     } catch (e) {
       alt.meldung("Umbauen nach " + alt.zahlText(n) + " Kalkulationen abgebrochen: " + alt.fehlertext(e) + ". Nochmals drücken macht weiter.", "fehler");
