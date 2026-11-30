@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.985.2 (30. November 2026)
+
+- HOFER-ERP Aktionen (Fertigungsauftrag, Lieferschein, Wareneingang, Material, Fertig melden): Knopf zeigt „Lädt …“, solange die Daten frisch geladen werden; ein Fehler kommt als Meldung statt still zu verschwinden. Fehlender Artikel einer Position wird gemeldet.
+
 ## 1.985.1 (30. November 2026)
 
 - Lieferplan im Auftrag zeigt die Bemerkung jeder Fälligkeit (z. B. Bestellnummer des Abrufs); im Lieferplan-Fenster ist das Feld Bemerkung nicht mehr zusammengedrückt (Handy).

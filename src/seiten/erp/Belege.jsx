@@ -1013,24 +1013,39 @@ function Buchungen({ d, b }) {
 function Aktionen({ d, b, aussen, frisch }) {
   // Jede Aktion holt zuerst den frischen Stand: in einem anderen Fenster
   // kann inzwischen gebucht worden sein (Fertigmeldung, Wareneingang)
+  // Das frische Laden aller ERP-Daten dauert mit dem ganzen Gewatec-Bestand ein paar Sekunden. Ohne
+  // Rückmeldung sah das wie „passiert nichts“ aus, und ein Fehler verschwand still
+  // (Patrick 30. November 2026: „wenn ich … einen fertigungsauftrag erstellen will, passiert nichts“).
+  const [laeuft, setLaeuft] = useState("");
+  const los = (name, fn) => async () => {
+    if (laeuft) return;
+    setLaeuft(name);
+    try { await fn(); }
+    catch (err) {
+      const t = String((err && err.message) || err);
+      alt.meldung("Hat nicht geklappt: " + t, "fehler");
+      try { alt.fehlerMerken && alt.fehlerMerken("ERP-Aktion " + name, t); } catch (_) { /* nur Protokoll */ }
+    } finally { setLaeuft(""); }
+  };
+  const text = (name, t) => (laeuft === name ? "Lädt …" : t);
   const k = [];
   const offen = b.status !== "storniert" && b.status !== "abgeschlossen";
   if (b.typ === "auftrag" && offen) {
-    k.push(<button key="fa" className="knopf" data-erp-aktion="fa" onClick={async () => faErstellen(await frisch(), b, aussen)}>Fertigungsauftrag erstellen</button>);
-    k.push(<button key="ls" className="knopf" data-erp-aktion="ls" onClick={async () => { const n = await frisch(); fensterOeffnen((zu) =>
-      <LieferscheinFenster d={n} b={b} zu={zu} fertig={frisch} />); }}>Lieferschein erstellen</button>);
+    k.push(<button key="fa" className="knopf" data-erp-aktion="fa" disabled={!!laeuft} onClick={los("fa", async () => faErstellen(await frisch(), b, aussen))}>{text("fa", "Fertigungsauftrag erstellen")}</button>);
+    k.push(<button key="ls" className="knopf" data-erp-aktion="ls" disabled={!!laeuft} onClick={los("ls", async () => { const n = await frisch(); fensterOeffnen((zu) =>
+      <LieferscheinFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("ls", "Lieferschein erstellen")}</button>);
     k.push(<button key="pr" className="knopf" data-erp-aktion="pr" onClick={() => belegOeffnen(d, aussen, null, kopieVorlage(d, b, "proforma"))}>
       Proformarechnung</button>);
   }
   if (b.typ === "bestellung" && offen) {
-    k.push(<button key="we" className="knopf" data-erp-aktion="we" onClick={async () => { const n = await frisch(); fensterOeffnen((zu) =>
-      <EingangFenster d={n} b={b} zu={zu} fertig={frisch} />); }}>Wareneingang buchen</button>);
+    k.push(<button key="we" className="knopf" data-erp-aktion="we" disabled={!!laeuft} onClick={los("we", async () => { const n = await frisch(); fensterOeffnen((zu) =>
+      <EingangFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("we", "Wareneingang buchen")}</button>);
   }
   if (b.typ === "fertigung" && offen) {
-    k.push(<button key="mat" className="knopf" data-erp-aktion="material" onClick={async () => { const n = await frisch(); fensterOeffnen((zu) =>
-      <MaterialFenster d={n} b={b} zu={zu} fertig={frisch} />); }}>Material entnehmen</button>);
-    k.push(<button key="fm" className="knopf" data-erp-aktion="fertig" onClick={async () => { const n = await frisch(); fensterOeffnen((zu) =>
-      <FertigFenster d={n} b={b} zu={zu} fertig={frisch} />); }}>Fertig melden</button>);
+    k.push(<button key="mat" className="knopf" data-erp-aktion="material" disabled={!!laeuft} onClick={los("material", async () => { const n = await frisch(); fensterOeffnen((zu) =>
+      <MaterialFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("material", "Material entnehmen")}</button>);
+    k.push(<button key="fm" className="knopf" data-erp-aktion="fertig" disabled={!!laeuft} onClick={los("fertig", async () => { const n = await frisch(); fensterOeffnen((zu) =>
+      <FertigFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("fertig", "Fertig melden")}</button>);
   }
   if (b.typ === "rechnung") {
     k.push(<button key="gs" className="knopf" data-erp-aktion="gs" onClick={() => belegOeffnen(d, aussen, null, kopieVorlage(d, b, "gutschrift"))}>
@@ -1077,6 +1092,7 @@ async function faErstellen(d, b, aussen) {
   if (!w) return;
   const p = pos.find((x) => x.id === w.pos);
   const a = d.artikelMap.get(p.artikel_id);
+  if (!a) { alt.meldung("Den Artikel dieser Position gibt es nicht mehr im HOFER-ERP.", "warn"); return; }
   const fa = await tun(async () => {
     const kopf = await einfuegen("erp_belege", { typ: "fertigung", nr: naechsteBelegNr(d, "fertigung"), partner_id: b.partner_id,
       datum: heute(), bezug_id: b.id, daten: { ap: (a.arbeitsplan || []).map((x) => ({ ...x, erledigt_am: null })) } });
