@@ -30,7 +30,16 @@ function NavTodoPlatz() {
     import("../pad/Planer.jsx").then((m) => { if (!weg) setTeil(() => m.NavTodos); }).catch(() => {});
     return () => { weg = true; };
   }, [darf]);
-  return darf && Teil ? <Teil /> : null;
+  // Die Leiste bekommt eine Klasse statt der Regel .nav:has(.nav-todo), die
+  // bei jeder Änderung auf der Seite alle Stile neu rechnen liess (1.971.4)
+  const an = !!(darf && Teil);
+  useEffect(() => {
+    const nav = document.querySelector(".rahmen > .nav");
+    if (!nav || !an) return;
+    nav.classList.add("nav--mit-todo");
+    return () => nav.classList.remove("nav--mit-todo");
+  }, [an]);
+  return an ? <Teil /> : null;
 }
 
 // Am Handy im neuen Look (seit 1.713.0, Wunsch Patrick 23. November 2026:

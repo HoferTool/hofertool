@@ -168,9 +168,9 @@ function zeitreglerEinrichten(zeitregler, marke, von, bis, b) {
       bildAngefordert = false;
       // Mit der Maus gezogen: im Vorrat nur seitlich rollen (planVorratStarten)
       const wert = Number(zeitregler.value);
-      const richtung = Math.sign(wert - wertGezeichnet);
+      const schritt = wert - wertGezeichnet;
       wertGezeichnet = wert;
-      if (alt.planVorratSchieben(richtung)) { alt.aeltereNachladen(b); return; }
+      if (alt.planVorratSchieben(schritt)) { alt.aeltereNachladen(b); return; }
       // Schon so gezeichnet, etwa gleich nach dem Loslassen
       if (!plan.vorrat && plan.gezeichnetAb === plan.start) return;
       plan.nurZeitGeschoben = true;

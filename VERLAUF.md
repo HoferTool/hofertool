@@ -2,6 +2,9 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.971.4 – Planwand: Zeitregler beim Hin- und Herziehen flüssig (30.11.2026)
+
+- Patrick: „es stottert beim hin und herziehen … es muss flüssig gehen“. Zwei Bremsen: (1) Die Regeln `.nav:has(.nav-todo) > :not(.nav-todo)` und `.bs-pos__menge:has(.bs-mengewahl) > span:not(…)` liessen bei jeder Textänderung irgendwo (z. B. Datum unter dem Zeitregler) die Stile der ganzen Seite neu rechnen, im Prüfstand 48 ms je Bild, jetzt 1 ms. Ersetzt durch die Klassen `nav--mit-todo` (setzt `NavTodoPlatz`) und `bs-pos__menge--wahl`. Regel: kein `:has(…)` mit nachfolgendem `>`/Leerzeichen und allgemeinem Teil wie `:not(…)` oder `span`. (2) Vorrat beim Ziehen 30 bis 60 Tage (drei Viertel in Zugrichtung), und wer schnell zieht (4 und mehr Tage je Bild), bekommt nur den sichtbaren Teil gezeichnet (`plan.vorratSchnell`). Hin- und Herziehen im Prüfstand: lange Hänger von 121 (11,6 s) auf 18 (1,4 s), bei kleinen Ausschlägen von 44 auf 16.
 ## 1.971.3 – ERP-Fenster ohne Vollbildmodus (30.11.2026)
 
 - Das eigene ERP-Fenster geht nur noch bildschirmgross auf; der erste Klick schaltet nicht mehr in den Vollbildmodus (Patrick: nur maximieren).

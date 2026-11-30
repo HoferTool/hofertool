@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.971.3";
+const APP_VERSION = "1.971.4";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -6845,6 +6845,9 @@ function aeltereNachladen(b) {
 // Regler darin bleibt, rollt die Tafel nur seitlich, wie auf dem
 // Tablet. Erst ausserhalb des Vorrats oder beim Loslassen wird neu
 // gezeichnet. Nur am Computer; mit dem Finger gibt es den Puffer schon.
+// Vorrat beim Ziehen am Zeitregler: grösser als früher (10 bis 40 Tage), weil
+// ein Bildpunkt am Regler fast zwei Tage ist; seit 1.971.2
+const VORRAT_MIN = 30, VORRAT_MAX = 60;
 function planVorratStarten() {
   if (plan.vorrat || isMobil() || fingerTafel()) return;
   const zelle = document.querySelector(".pw-tafel .pw-zeile[data-mzeile] .pw-zelle");
@@ -6856,16 +6859,20 @@ function planVorratStarten() {
   if (!(spalte > 0) || !(links > 0)) return;
   plan.vorratSpalte = spalte;
   plan.vorratName = links;
-  plan.vorrat = Math.max(10, Math.min(plan.tage, 40));
+  plan.vorrat = Math.max(VORRAT_MIN, Math.min(plan.tage * 3, VORRAT_MAX));
   plan.vorratRichtung = 0;
 }
 
 // Liegt der neue Beginn im schon gezeichneten Bereich, nur seitlich
 // rollen. Gibt false zurück, wenn neu gezeichnet werden muss.
-function planVorratSchieben(richtung) {
+function planVorratSchieben(schritt) {
   if (!plan.vorrat || !plan.vorratSpalte) return false;
   // Muss neu gezeichnet werden, dann mit dem Vorrat in Zugrichtung
-  plan.vorratRichtung = richtung || 0;
+  plan.vorratRichtung = Math.sign(schritt || 0);
+  // Schnell gezogen (mehrere Tage je Bild): Der Vorrat wäre gleich wieder
+  // aufgebraucht, darum nur den sichtbaren Teil zeichnen, das geht viel
+  // schneller als die ganze Tafel mit Vorrat (seit 1.971.4)
+  plan.vorratSchnell = Math.abs(schritt || 0) >= 4;
   const tafel = document.querySelector(".pw-tafel--vorrat");
   const rolle = tafel && tafel.parentElement;
   const tage = plan.sichtbareTage || [];
@@ -6881,6 +6888,7 @@ function planVorratSchieben(richtung) {
 function planVorratEnde(b) {
   if (!plan.vorrat) return;
   plan.vorrat = 0;
+  plan.vorratSchnell = false;
   // Nur angefasst, nicht gezogen: Die Tafel ist noch die normale
   if (!document.querySelector(".pw-tafel--vorrat")) return;
   plan.nurZeitGeschoben = true;
@@ -6911,9 +6919,13 @@ function zeichnePlanwand(b) {
   // Der Vorrat liegt auf der Seite, in die der Regler gerade läuft
   let rechts = plan.puffer;
   if (vorratAktiv) {
-    const r = plan.vorratRichtung || 0;
-    plan.puffer = r > 0 ? 0 : (r < 0 ? plan.vorrat * 2 : plan.vorrat);
-    rechts = plan.vorrat * 2 - plan.puffer;
+    if (plan.vorratSchnell) { plan.puffer = 0; rechts = 0; } else {
+      const r = plan.vorratRichtung || 0;
+      // Drei Viertel in Zugrichtung, ein Viertel zurück: Beim Hin- und
+      // Herziehen muss so nicht gleich bei jeder Umkehr neu gezeichnet werden
+      plan.puffer = r > 0 ? Math.round(plan.vorrat / 2) : (r < 0 ? Math.round(plan.vorrat * 1.5) : plan.vorrat);
+      rechts = plan.vorrat * 2 - plan.puffer;
+    }
   }
   const zeichenStart = plan.puffer
     ? arbeitstagePlus(plan.start, -plan.puffer) : plan.start;

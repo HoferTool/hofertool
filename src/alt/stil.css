@@ -5315,9 +5315,10 @@ body.dunkel .bs-logo { background: #f2f4f7; border-color: #3a444f; }
   font-variant-numeric: tabular-nums; color: var(--tinte); }
 .bs-mengewahl__feld:focus { outline: none; background: var(--marke-hell); }
 .bs-mengewahl:focus-within { border-color: var(--marke); }
-.bs-pos__menge:has(.bs-mengewahl) { display: flex; align-items: center; justify-content: flex-end;
+/* Klasse statt :has() (seit 1.971.4), siehe .nav--mit-todo */
+.bs-pos__menge--wahl { display: flex; align-items: center; justify-content: flex-end;
   gap: 4px; white-space: nowrap; }
-.bs-pos__menge:has(.bs-mengewahl) > span:not(.bs-mengewahl) { margin-left: 0; }
+.bs-pos__menge--wahl > span:not(.bs-mengewahl) { margin-left: 0; }
 .bs-mengewahl__knopf { width: 22px; }
 .bs-mengewahl__feld { width: 2.8em; }
 /* Breit: Mengenspalte etwas breiter, damit Feld und Einheit in eine Zeile passen */
@@ -13884,8 +13885,11 @@ body.dunkel .nav-todo .pl-schild--eigen { background: #2a4a7a; color: #cfe0ff !i
    es nur die Meldungen scrollen, nicht die Reiter“, „mehr Abstand“, „Todos als Titel und darunter die
    Sachen“): die Leiste ist eine Spalte, die Reiter bleiben stehen, nur die Liste rollt in sich. */
 @media (min-width: 780px) {
-  .nav:has(.nav-todo) { display: flex; flex-direction: column; }
-  .nav:has(.nav-todo) > :not(.nav-todo) { flex: none; }
+  /* Klasse statt :has() (seit 1.971.4): .nav:has(.nav-todo) liess bei jeder
+     kleinen Textänderung irgendwo die Stile der ganzen Seite neu rechnen, der
+     Zeitregler der Planwand stotterte darum beim Hin- und Herziehen */
+  .nav.nav--mit-todo { display: flex; flex-direction: column; }
+  .nav.nav--mit-todo > :not(.nav-todo) { flex: none; }
   .nav-todo { flex: 1 1 0; min-height: 140px; display: flex; flex-direction: column;
     margin: 28px 8px 0; padding-top: 16px; padding-bottom: 0; }
   .nav-todo .pl-links { flex: 1; min-height: 0; }

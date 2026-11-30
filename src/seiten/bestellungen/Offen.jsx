@@ -252,7 +252,7 @@ function Zeile({ z, schreiben, behaelter, heute }) {
         </div>
       </div>
 
-      <div className="bs-pos__menge">
+      <div className={"bs-pos__menge" + (schreiben && z.status === "offen" ? " bs-pos__menge--wahl" : "")}>
         {schreiben && z.status === "offen"
           ? <MengeFeld z={z} />
           : <b>{alt.zahlText(z.quantity)}</b>}<span>{einheit}</span>
