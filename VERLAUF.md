@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.971.0 (30. November 2026)
+
+- HOFER-ERP geht über den Menüpunkt am Computer im eigenen Browserfenster auf (`#/erp/fenster`, Name „hofer-erp“, ganzer Bildschirm, echtes Vollbild beim ersten Klick), ohne Kopf, Menü und Todos; Escape führt dort nicht zur Startseite. iPad und Handy wie bisher. `src/seiten/erp/erpFenster.js`, Test `pruefstand/erp_fenster.py`.
+
 ## 1.970.1 – Statistik geliefert: übernommene Lieferscheine (29.11.2026)
 
 - Aus dem Gewatec übernommene Lieferscheine (`daten.gewatec`) zählen bei „geliefert“ nur noch über den Gewatec-Verlauf (erledigt = false). Vorher fiel LS 2026015417 (1'296) weg, weil er als abgeschlossener ERP-Beleg mit gleicher Nummer die Gewatec-Zeile verdeckte; Nov. zeigte 764 statt 2'060.

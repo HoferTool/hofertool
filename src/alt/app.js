@@ -103,6 +103,7 @@ import { reihenAllein, istReihenAdresse } from "../seiten/reihen/allein.js";
 import { istVollbildTab, vollbildNachholen, vollbildVerlassenFragen } from "../planwand/vollbildTab.js";
 import { kombiLeisteAnwenden } from "../planwand/kombiTab.js";
 import { istModulTab, modulTabVerlassenFragen } from "../seiten/rechner/modulTab.jsx";
+import { istErpFenster, erpVollbildNachholen } from "../seiten/erp/erpFenster.js";
 
 const BOOT = document.getElementById("boot");
 const WURZEL = document.getElementById("root");
@@ -179,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.970.1";
+const APP_VERSION = "1.971.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -229,6 +230,8 @@ function escapeZurueck() {
       vollbildVerlassenFragen();
       return;
     }
+    // Im eigenen ERP-Fenster (seit 1.971.0) führt Escape nicht zur Startseite
+    if (!ARCHIV && profil && istErpFenster()) { e.preventDefault(); return; }
     // Modul im eigenen Tab für HOFERCAM (seit 1.588.0): Tab schliessen
     if (!ARCHIV && profil && istModulTab()) {
       e.preventDefault();
@@ -11900,7 +11903,11 @@ function zeichneSeite() {
   const vollbild = pfad === "planwand" && !ARCHIV && istVollbildTab();
   // Ein Modul im eigenen Tab für HOFERCAM (seit 1.588.0) ebenso ohne Kopf und Menü
   const modulTab = pfad === "nc" && !ARCHIV && istModulTab();
-  document.body.classList.toggle("pw-vollbild", vollbild || modulTab);
+  // HOFER-ERP im eigenen Fenster (seit 1.971.0) ebenso ohne Kopf und Menü
+  const erpFenster = pfad === "erp" && !ARCHIV && istErpFenster();
+  document.body.classList.toggle("pw-vollbild", vollbild || modulTab || erpFenster);
+  document.body.classList.toggle("erp-fenster", erpFenster);
+  if (erpFenster) { document.title = "HOFER-ERP · Hofer Tool"; erpVollbildNachholen(); }
   if (vollbild) { document.title = "Planwand · Hofer Tool"; vollbildNachholen(); }
   // Eine React-Seite im Bereich zuerst sauber abbauen, bevor die
   // nächste Seite ihn überschreibt

@@ -16,13 +16,14 @@ import { anmeldungAbbauen } from "./Anmeldung.jsx";
 import { GeraetMarke } from "../pad/geraet.jsx";
 import { UNTERREITER, reiterAktiv, reiterBeobachten, reiterWaehlen, menuePunkt, hatUnter } from "./unterreiter.js";
 import { todosSichtbar, istPlanerTab } from "../pad/planerTab.js";
+import { erpImEigenenFenster, erpFensterOeffnen, istErpFenster } from "../seiten/erp/erpFenster.js";
 
 // Todo des Planers unten in der Seitenleiste, nur für Admins (seit 1.536.0).
 // Erst nachgeladen, damit der Planer nicht im Startpaket steckt.
 function NavTodoPlatz() {
   const [Teil, setTeil] = useState(null);
   // Im Planer-Tab steht dieselbe Liste schon gross
-  const darf = todosSichtbar() && !(alt.istArchiv && alt.istArchiv()) && !istPlanerTab();
+  const darf = todosSichtbar() && !(alt.istArchiv && alt.istArchiv()) && !istPlanerTab() && !istErpFenster();
   useEffect(() => {
     if (!darf) return;
     let weg = false;
@@ -39,7 +40,7 @@ function NavTodoPlatz() {
 function KopfTodos() {
   const [auf, setAuf] = useState(false);
   const [Teil, setTeil] = useState(null);
-  const darf = todosSichtbar() && !(alt.istArchiv && alt.istArchiv()) && !istPlanerTab();
+  const darf = todosSichtbar() && !(alt.istArchiv && alt.istArchiv()) && !istPlanerTab() && !istErpFenster();
   useEffect(() => {
     if (!auf || Teil) return;
     import("../pad/Planer.jsx").then((m) => setTeil(() => m.NavTodos)).catch(() => {});
@@ -86,7 +87,7 @@ function todoModusDarf() {
   // Im Prüfstand nur, wenn ein Test es will (nav_todo.py): sonst wären
   // die Menüpunkte für alle Tests mit Admin verborgen.
   if (window.TEST && !window.TEST.navTodos) return false;
-  return todosSichtbar() && !(alt.istArchiv && alt.istArchiv()) && !istPlanerTab();
+  return todosSichtbar() && !(alt.istArchiv && alt.istArchiv()) && !istPlanerTab() && !istErpFenster();
 }
 // Wahl je Person (seit 1.644.0, Wunsch Patrick 19. November 2026: „dass
 // bei mir der Leistenbereich nicht verschwindet und die Todos hoch rücken
@@ -455,7 +456,9 @@ function Geruest() {
           {navSeiten.map((s, i) => (
             <Fragment key={s.pfad}>
               <a className={"nav__punkt" + (aktiv === s.pfad ? " aktiv" : "")}
-                data-nav={s.pfad} href={"#/" + s.pfad} style={{ "--n": i }}>
+                data-nav={s.pfad} href={"#/" + s.pfad} style={{ "--n": i }}
+                // HOFER-ERP geht am Computer im eigenen Fenster auf (seit 1.971.0)
+                onClick={s.pfad === "erp" ? (e) => { if (erpImEigenenFenster()) { e.preventDefault(); erpFensterOeffnen(); } } : undefined}>
                 {/* Die Zeichen sind fest eingebaute SVG aus dem Programm */}
                 <span className="nav__zeichen" aria-hidden="true" dangerouslySetInnerHTML={{ __html: s.zeichen }} />
                 <span className="nav__text">{s.titel}{s.unter && <small className="nav__zusatz">{s.unter}</small>}</span>
