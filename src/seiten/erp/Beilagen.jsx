@@ -54,6 +54,8 @@ async function beilagenSuchen(d, ls) {
     try {
       const r = await alt.zeitlimit(alt.db.from("pruefprotokolle").select("*").in("fa_nr", fas), 15000, "Prüfprotokolle");
       const { artName } = await import("../../daten/pruefbericht.js");
+      // Offene LL fertiger Aufträge sind erledigt und gehen gleich mit (seit 1.978.0)
+      try { const { llFertigeAbschliessen } = await import("../qs/Pruefberichte.jsx"); await llFertigeAbschliessen((r && r.data) || []); } catch (e) { /* bleibt offen */ }
       ((r && r.data) || []).sort((a, b) => String(a.erstellt_am).localeCompare(String(b.erstellt_am))).forEach((w) => liste.push({
         id: "p" + w.id, art: "pruef", titel: artName(w.kopf || {}).name + " FA " + w.fa_nr,
         info: (w.abgeschlossen_am ? "abgeschlossen " + datum(w.abgeschlossen_am) : "noch offen") + (w.entscheid ? " · " + w.entscheid : ""),

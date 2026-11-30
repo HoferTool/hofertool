@@ -72,6 +72,30 @@ const entscheidText = (e) => (ENTSCHEIDE.find((x) => x[0] === e) || [])[1] || ""
 // Zeilen, die geprüft werden (ohne Abschnitte)
 const masse = (zeilen) => (zeilen || []).filter((z) => !z.abschnitt);
 
+// Gewählte Masse eines AQL- oder LL-Protokolls (seit 1.978.0, Wunsch Patrick
+// 30. November 2026: „wählen, welche Masse dort rein müssen, und dann
+// automatisch eine Liste zum Arbeiten“). Ältere AQL ohne Wahl: alle Masse.
+const gewaehlt = (k) => new Set(Array.isArray((k || {}).auswahl) ? k.auswahl : masse((k || {}).zeilen).map((z) => z.id));
+// Arbeitsliste: nur die gewählten Masse, Abschnitte nur mit einem gewählten Mass darunter
+function arbeitsliste(zeilen, aus) {
+  const raus = [];
+  let ab = null;
+  for (const z of zeilen || []) {
+    if (z.abschnitt) { ab = z; continue; }
+    if (!aus.has(z.id)) continue;
+    if (ab) { raus.push(ab); ab = null; }
+    raus.push(z);
+  }
+  return raus;
+}
+
+// LL: die QS misst je einmal am Morgen und am Nachmittag (seit 1.978.0,
+// Wunsch Patrick 30. November 2026), solange der Auftrag läuft
+const RUNDEN = [["vm", "Morgen"], ["nm", "Nachmittag"]];
+const rundeText = (r) => (RUNDEN.find((x) => x[0] === r) || [])[1] || "";
+const rundeJetzt = () => (new Date().getHours() < 12 ? "vm" : "nm");
+const rundeVon = (pr) => pr.runde || (parseInt(pr.zeit, 10) >= 12 ? "nm" : "vm");
+
 // Ergebnis eines Protokolls: { gut, schlecht, offen }
 export function auswerten(p) {
   const k = p.kopf || {}, w = p.werte || {};
@@ -79,7 +103,8 @@ export function auswerten(p) {
   let gut = 0, schlecht = 0, offen = 0;
   const zaehle = (v, t) => { const e = istPruefen(v, t); if (e === "gut") gut++; else if (e === "schlecht") schlecht++; else if (!String(v ?? "").trim()) offen++; };
   if (k.art === "aql") {
-    for (const z of zeilen) { const v = (w[z.id] || {}).nio; if (v === undefined || v === "") offen++; else if (Number(v) > 0) schlecht += Number(v); else gut++; }
+    const aus = gewaehlt(k);
+    for (const z of zeilen.filter((x) => aus.has(x.id))) { const v = (w[z.id] || {}).nio; if (v === undefined || v === "") offen++; else if (Number(v) > 0) schlecht += Number(v); else gut++; }
   } else if (k.art === "ll") {
     const aus = new Set(k.auswahl || []);
     for (const pr of w.proben || []) for (const z of zeilen) if (aus.has(z.id)) zaehle((pr.w || {})[z.id], tolVon(z));
@@ -89,12 +114,19 @@ export function auswerten(p) {
   return { gut, schlecht, offen };
 }
 
-// AQL: Merkmale über der Annahmezahl
+// AQL nach ISO 2859-1: je gewähltes Merkmal annehmen bis Ac, zurückweisen ab Re.
+// Ergebnis für das ganze Los: „an“ (annehmen), „zurueck“ (zurückweisen) oder „offen“.
 function aqlStand(k, w) {
   const plan = aqlPlan(k.los, k.aql, k.niveau);
-  if (!plan) return { plan: null, ueber: [] };
-  const ueber = masse(k.zeilen).filter((z) => Number((w[z.id] || {}).nio) > plan.ac);
-  return { plan, ueber };
+  if (!plan) return { plan: null, ueber: [], wenig: [], offen: 0, stand: "offen" };
+  const aus = gewaehlt(k);
+  const liste = masse(k.zeilen).filter((z) => aus.has(z.id));
+  const ueber = liste.filter((z) => Number((w[z.id] || {}).nio) >= plan.re);
+  const offen = liste.filter((z) => { const v = (w[z.id] || {}).nio; return v === undefined || v === ""; }).length;
+  // Weniger Teile geprüft als die Stichprobe verlangt
+  const wenig = liste.filter((z) => { const g = (w[z.id] || {}).geprueft; return g !== undefined && g !== "" && Number(g) < plan.n; });
+  const stand = ueber.length ? "zurueck" : (offen || !liste.length) ? "offen" : "an";
+  return { plan, ueber, wenig, offen, stand };
 }
 
 const STAND = { laeuft: "läuft", ruesten: "Rüsten", geplant: "geplant", fertig: "fertig" };
@@ -140,12 +172,46 @@ export function anstehend(jobs, stamm, protokolle) {
     if (j.plan_status !== "laeuft") continue;
     if (arten.includes("aql") && !fertig("aql")) aus.aql.push({ j, art: "aql", p: offenes("aql") });
     if (arten.includes("ll") && !altDa("ll")) {
+      // Steht an, solange die Messung dieses Halbtags fehlt (Morgen bis 12 Uhr, dann Nachmittag)
       const ll = von("ll").find((p) => !p.abgeschlossen_am) || null;
-      const heuteDa = ll && ((ll.werte || {}).proben || []).some((pr) => pr.datum === t);
-      if (!heuteDa) aus.ll.push({ j, art: "ll", p: ll });
+      const r = rundeJetzt();
+      const da = ll && ((ll.werte || {}).proben || []).some((pr) => pr.datum === t && rundeVon(pr) === r);
+      if (!da) aus.ll.push({ j, art: "ll", p: ll, runde: r });
     }
   }
   return aus;
+}
+
+// LL ist erledigt, sobald der Auftrag fertig ist (seit 1.978.0, Wunsch Patrick
+// 30. November 2026: „nach dem fertig gemacht wurde ist das LL auch erledigt
+// und gut ist, kann dann auch angefügt werden“): offene LL-Protokolle fertiger
+// Aufträge schliessen sich von selbst ab und gehen so mit den Beilagen zum
+// Lieferschein mit. Gibt die Zahl der abgeschlossenen zurück, ändert die Liste mit.
+export async function llFertigeAbschliessen(protokolle) {
+  const offen = (protokolle || []).filter((p) => (p.kopf || {}).art === "ll" && !p.abgeschlossen_am && (p.job_id || p.fa_nr));
+  if (!offen.length || !darf()) return 0;
+  const jobs = [];
+  const ids = [...new Set(offen.map((p) => p.job_id).filter(Boolean))];
+  const fas = [...new Set(offen.filter((p) => !p.job_id).map((p) => String(p.fa_nr).trim()))];
+  const spalten = "id, job_number, fa_nr, plan_status";
+  for (let i = 0; i < ids.length; i += 200) { const r = await alt.db.from("jobs").select(spalten).in("id", ids.slice(i, i + 200)); jobs.push(...(r.data || [])); }
+  if (fas.length) { const r = await alt.db.from("jobs").select(spalten).in("fa_nr", fas); jobs.push(...(r.data || [])); }
+  let n = 0;
+  for (const p of offen) {
+    const js = jobs.filter((j) => gehoertZu(p, j));
+    if (!js.length || !js.every((j) => j.plan_status === "fertig")) continue;
+    const e = auswerten(p), jetzt = new Date().toISOString();
+    const upd = {
+      abgeschlossen_am: jetzt, datum: p.datum || heute(),
+      // Mit n.i.O.-Werten entscheidet die QS selbst, sonst gilt es als gut
+      entscheid: p.entscheid || (e.schlecht ? null : "freigabe"),
+      kopf: { ...(p.kopf || {}), autoZu: jetzt },
+      bemerkung: [p.bemerkung, "Automatisch abgeschlossen, Auftrag fertig."].filter(Boolean).join(" "),
+    };
+    const { error } = await alt.db.from("pruefprotokolle").update(upd).eq("id", p.id);
+    if (!error) { Object.assign(p, upd); n++; }
+  }
+  return n;
 }
 
 // „Im alten System geprüft“ (seit 1.836.0, Wunsch Patrick 25. November 2026:
@@ -212,20 +278,14 @@ async function protokollAnlegen(hoco, art, j, protokolle, zwischen) {
   if (mat) kopf.material = mat;
   if (art === "aql") {
     kopf.los = j.target_quantity || ""; kopf.aql = st.aql ?? 1.0; kopf.niveau = st.niveau || "II";
-    // Häkchen AQL in den Stammdaten (seit 1.943.0, Wunsch Patrick 27. November 2026):
-    // dann kommen nur diese Masse ins AQL-Protokoll, ohne Häkchen wie bisher alle.
-    // Abschnitte bleiben, wenn darunter ein gewähltes Mass steht.
-    if (st.zeilen.some((z) => !z.abschnitt && z.aql)) {
-      const raus = [];
-      let ab = null;
-      for (const z of st.zeilen) {
-        if ("abschnitt" in z) { ab = z; continue; }
-        if (!z.aql) continue;
-        if (ab) { raus.push(ab); ab = null; }
-        raus.push(z);
-      }
-      kopf.zeilen = raus;
-    }
+    // Vorgewählt sind die Masse mit Häkchen AQL in den Stammdaten (seit 1.943.0),
+    // sonst die Wahl vom letzten AQL, sonst alle. Im Protokoll lässt sich die
+    // Wahl ändern (seit 1.978.0); alle Masse bleiben dafür im Kopf.
+    const ids = new Set(masse(st.zeilen).map((z) => z.id));
+    const aq = masse(st.zeilen).filter((z) => z.aql).map((z) => z.id);
+    const vor = (protokolle || []).find((p) => p.hoco_nr === hoco && (p.kopf || {}).art === "aql" && Array.isArray((p.kopf || {}).auswahl));
+    const vorWahl = vor ? vor.kopf.auswahl.filter((x) => ids.has(x)) : [];
+    kopf.auswahl = aq.length ? aq : vorWahl.length ? vorWahl : [...ids];
   }
   if (art === "ll") {
     // Masse mit Häkchen LL in den Stammdaten, sonst die Wahl vom letzten LL
@@ -295,6 +355,7 @@ export default function Pruefberichte() {
       alt.db.from("jobs").select(JOB_SPALTEN).eq("plan_status", "fertig").gte("ended_at", new Date(Date.now() - 60 * 864e5).toISOString()),
       dateienLaden().catch(() => []),
     ]);
+    try { await llFertigeAbschliessen(protokolle); } catch (f) { if (alt.fehlerMerken) alt.fehlerMerken("LL abschliessen", String((f && f.message) || f)); }
     let jobs = (jobsR.data || []).concat(fertigR.data || []);
     const ids = [...new Set(jobs.map((j) => j.machine_id).filter(Boolean))];
     const m = ids.length ? (await alt.db.from("machines").select("id, name, park_id").in("id", ids)).data || [] : [];
@@ -430,7 +491,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     ["erstteil", "Erstteilprüfung", "Aufträge auf Rüsten ohne freigegebene Erstteilprüfung"],
     ["endkontrolle", "End- / Zwischenkontrolle", "Laufende Aufträge als Zwischenkontrolle, fertige (60 Tage) als Endkontrolle"],
     ["aql", "AQL", "Laufende Aufträge ohne abgeschlossene AQL-Stichprobe"],
-    ["ll", "LL Langläufer", "Laufende Aufträge ohne Stichprobe von heute"],
+    ["ll", "LL Langläufer", "Laufende Aufträge: je eine Messung am Morgen und am Nachmittag, bis der Auftrag fertig ist"],
   ];
   return (
     <div className="pb">
@@ -450,7 +511,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                   <li key={t.j.id}>
                     <button type="button" className="pb-todo__eintrag" data-pbtodoauftrag={t.j.id} disabled={!darf() && !t.p} onClick={() => todoTippen(t)}>
                       <b>{t.j.job_number}</b>
-                      <small>{t.j.maschine || "?"} · {t.zwischen ? "Zwischenkontrolle" : (STAND[t.j.plan_status] || "")}{t.p ? " · in Arbeit" : ""}</small>
+                      <small>{t.j.maschine || "?"} · {t.zwischen ? "Zwischenkontrolle" : (STAND[t.j.plan_status] || "")}{t.runde ? " · " + rundeText(t.runde) + " fehlt" : t.p ? " · in Arbeit" : ""}</small>
                     </button>
                     {darf() ? <button type="button" className="pb-todo__alt" data-pbalt={t.j.id} title="Von Hand ohne System geprüft: überspringen, der Ablauf geht weiter"
                       onClick={async () => { if (await altGeprueft(t)) neu(); }}>Skip</button> : null}
@@ -702,6 +763,11 @@ function Protokoll({ p, zurueck }) {
     // Schleifen erst bei Zwischen- oder Endkontrolle): leere Felder sind
     // nur bei AQL und der echten Endkontrolle eine Frage wert, nie bei der
     // Zwischenkontrolle (seit 1.887.2, Wunsch Patrick: „erst bei end“)
+    // AQL: Freigabe trotz zurückgewiesenem Los nur nach Rückfrage
+    if (art === "aql" && aqlStand(w.kopf, w.werte).stand === "zurueck" && w.entscheid === "freigabe") {
+      const ok = await alt.nachfragen({ titel: "Los zurückweisen?", text: "Nach AQL ist das Los zurückzuweisen. Trotzdem mit Freigabe abschliessen?", bestaetigen: "Mit Freigabe abschliessen" });
+      if (!ok) return;
+    }
     if (e.offen && (art === "aql" || (art === "endkontrolle" && !istZwischen(w.kopf)))) {
       const ok = await alt.nachfragen({ titel: "Noch leere Felder", text: e.offen + " Felder sind noch leer. Trotzdem abschliessen?", bestaetigen: "Abschliessen" });
       if (!ok) return;
@@ -786,7 +852,7 @@ function Protokoll({ p, zurueck }) {
         <KopfRaster kopf={w.kopf.vorlage || {}} w={w} hoco={hoco} />
         <div className="pb-felder">
           <label className={!String(w.fa_nr || "").trim() ? "pb-pflicht" : ""}>FA Nr.<input value={w.fa_nr || ""} disabled={!schreibt} onChange={(x) => setzen("fa_nr", x.target.value)} /></label>
-          {art === "aql" ? <AqlKopf k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} werte={w.werte} /> : null}
+          {art === "aql" ? <AqlKopf k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} werte={w.werte} entscheid={w.entscheid} entscheidSetzen={(v) => setzen("entscheid", v)} /> : null}
           <label className="pb-felder__rechts">Maschine<MaschineWahl wert={w.kopf.maschine || ""} schreibt={schreibt} setzen={(v) => kopfSetzen("maschine", v)} /></label>
         </div>
 
@@ -1022,8 +1088,9 @@ function TeileTabelle({ zeilen, w, schreibt, aendern }) {
 }
 
 // AQL: Losgrösse, AQL und Prüfniveau ergeben Stichprobe und Annahmezahl
-function AqlKopf({ k, schreibt, setzen, werte }) {
-  const { plan, ueber } = aqlStand(k, werte);
+function AqlKopf({ k, schreibt, setzen, werte, entscheid, entscheidSetzen }) {
+  const { plan, ueber, wenig, offen, stand } = aqlStand(k, werte);
+  const vorschlag = stand === "an" ? "freigabe" : stand === "zurueck" ? "nacharbeit" : null;
   return (
     <>
       <label>Losgrösse<input inputMode="numeric" value={k.los || ""} disabled={!schreibt} onChange={(x) => setzen("los", x.target.value.replace(/\D/g, ""))} /></label>
@@ -1031,35 +1098,100 @@ function AqlKopf({ k, schreibt, setzen, werte }) {
         {AQL_WERTE.map((a) => <option key={a} value={String(a)}>{a}</option>)}</select></label>
       <label>Prüfniveau<select value={k.niveau || "II"} disabled={!schreibt} onChange={(x) => setzen("niveau", x.target.value)}>
         {["I", "II", "III"].map((a) => <option key={a}>{a}</option>)}</select></label>
-      <div className="pb-aql" id="pb-aql">
+      <div className="pb-aql" id="pb-aql" data-pbaqlstand={stand}>
         {plan ? <>
           <b>Stichprobe {alt.zahlText(plan.n)} Stück</b>{plan.hundert ? " (ganzes Los)" : ""} · Kennbuchstabe {plan.buchstabe} ·
           annehmen bis {plan.ac}, zurückweisen ab {plan.re} n.i.O. je Merkmal
-          {ueber.length ? <div className="pb-rot">Zurückweisen: Nr. {ueber.map((z) => z.nr).join(", ")}</div> : null}
+          <div className={"pb-aql__ergebnis pb-aql__ergebnis--" + stand} id="pb-aql-ergebnis">
+            {stand === "an" ? "✓ Los annehmen" : stand === "zurueck" ? "✗ Los zurückweisen: Nr. " + ueber.map((z) => z.nr).join(", ")
+              : "Noch " + offen + (offen === 1 ? " Mass" : " Masse") + " offen"}
+            {vorschlag && schreibt && entscheid !== vorschlag
+              ? <button type="button" className="knopf knopf--klein" id="pb-aql-vorschlag" onClick={() => entscheidSetzen(vorschlag)}>
+                  Als Prüf-Entscheid übernehmen</button> : null}
+          </div>
+          {wenig.length ? <div className="pb-rot">Weniger als {plan.n} Teile geprüft: Nr. {wenig.map((z) => z.nr).join(", ")}</div> : null}
         </> : <span className="klein">Losgrösse eintragen</span>}
       </div>
     </>
   );
 }
 
+// Masse für die Arbeitsliste wählen (AQL und LL, seit 1.978.0)
+function MasseWahl({ art, zeilen, w, schreibt, aendern, fertig }) {
+  const aus = gewaehlt(w.kopf);
+  const setzen = (f) => aendern((x) => {
+    const s = gewaehlt(x.kopf); f(s);
+    return { ...x, kopf: { ...x.kopf, auswahl: masse(zeilen).filter((z) => s.has(z.id)).map((z) => z.id) } };
+  });
+  const ll = art === "ll";
+  return (
+    <section className="pb-karte" id={"pb-" + art + "-wahl"}>
+      <h3>{ll ? "Masse für die Langläufer-Liste wählen" : "Masse für die AQL-Stichprobe wählen"}</h3>
+      <p className="klein">{ll
+        ? "Nur die angehakten Masse kommen auf die Liste. Die QS misst sie jeden Morgen und Nachmittag, bis der Auftrag fertig ist."
+        : "Nur die angehakten Masse kommen auf die Liste. An jedem Teil der Stichprobe werden diese Masse geprüft."}</p>
+      {schreibt ? <div className="pb-kopfzeile">
+        <button type="button" className="knopf knopf--klein" data-pbwahlalle onClick={() => setzen((s) => masse(zeilen).forEach((z) => s.add(z.id)))}>Alle</button>
+        <button type="button" className="knopf knopf--klein" data-pbwahlkeine onClick={() => setzen((s) => s.clear())}>Keine</button>
+      </div> : null}
+      <div className="pb-ll-masse">
+        {masse(zeilen).map((z) => (
+          <label key={z.id} className={"pb-wahl" + (aus.has(z.id) ? " pb-wahl--an" : "")} data-pbll={ll ? z.id : undefined} data-pbwahl={z.id}>
+            <input type="checkbox" checked={aus.has(z.id)} disabled={!schreibt}
+              onChange={() => setzen((s) => { if (s.has(z.id)) s.delete(z.id); else s.add(z.id); })} />
+            <b>{z.nr}</b> <Gdt t={z.soll} /> <small>{pmAnzeige(z)}</small>
+          </label>
+        ))}
+      </div>
+      <button type="button" className="knopf knopf--haupt" id={"pb-" + art + "-fertig"} disabled={!aus.size} onClick={fertig}>
+        Arbeitsliste machen ({aus.size} {aus.size === 1 ? "Mass" : "Masse"})</button>
+    </section>
+  );
+}
+
+// Zuerst wählen, solange noch keine Liste steht und nichts eingetragen ist
+function useWahl(w, hatWerte, aendern) {
+  const [waehlt, setWaehlt] = useState(() => !w.kopf.liste && !hatWerte);
+  const fertig = () => { aendern((x) => ({ ...x, kopf: { ...x.kopf, liste: true } })); setWaehlt(false); };
+  return [waehlt, setWaehlt, fertig];
+}
+
 function AqlTabelle({ zeilen, w, schreibt, aendern }) {
   const plan = aqlPlan(w.kopf.los, w.kopf.aql, w.kopf.niveau);
-  const setze = (id, n, v) => aendern((x) => ({ ...x, werte: { ...x.werte, [id]: { ...(x.werte[id] || {}), [n]: v } } }));
+  const hatWerte = masse(zeilen).some((z) => Object.values(w.werte[z.id] || {}).some((v) => String(v ?? "") !== ""));
+  const [waehlt, setWaehlt, fertig] = useWahl(w, hatWerte, aendern);
+  if (waehlt) return <MasseWahl art="aql" zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} fertig={fertig} />;
+  // Mit n.i.O. ist auch „Geprüft“ gleich die Stichprobe, wenn noch leer
+  const setze = (id, n, v) => aendern((x) => {
+    const alt0 = x.werte[id] || {};
+    const neu0 = { ...alt0, [n]: v };
+    if (n === "nio" && v !== "" && (alt0.geprueft === undefined || alt0.geprueft === "") && plan) neu0.geprueft = String(plan.n);
+    return { ...x, werte: { ...x.werte, [id]: neu0 } };
+  });
+  const aus = gewaehlt(w.kopf);
+  const liste = arbeitsliste(zeilen, aus);
   return (
     <div className="pb-tabelle-huelle">
+      <div className="pb-kopfzeile">
+        <span className="pb-arbeit" id="pb-aql-arbeit">{plan
+          ? <>Arbeitsliste: <b>{alt.zahlText(plan.n)} Teile</b> zufällig aus dem Los nehmen, an jedem Teil die <b>{aus.size} Masse</b> prüfen, n.i.O. zählen.</>
+          : "Losgrösse eintragen, dann steht die Stichprobe da."}</span>
+        <span className="pst-platz" />
+        {schreibt ? <button type="button" className="knopf knopf--klein" id="pb-aql-masse" onClick={() => setWaehlt(true)}>Masse wählen ({aus.size})</button> : null}
+      </div>
       <table className="pb-tabelle pb-tabelle--fest" id="pb-tabelle">
         <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col className="pb-c-pm" /></colgroup>
         <thead><tr><th>Nr.</th><th>Soll</th><th>Geprüft</th><th>davon n.i.O.</th><th>Min. gemessen</th><th>Max. gemessen</th><th>Prüfmittel</th></tr></thead>
         <tbody>
-          {zeilen.map((z) => {
+          {liste.map((z) => {
             if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={7}>{z.abschnitt}</td></tr>;
             const v = w.werte[z.id] || {}, t = tolVon(z);
             const nio = Number(v.nio) || 0;
             return (
-              <tr key={z.id} className={plan && nio > plan.ac ? "pb-zeile--rot" : ""}>
+              <tr key={z.id} className={plan && nio >= plan.re ? "pb-zeile--rot" : ""}>
                 <SollZelle z={z} />
                 <td><input className="pb-ist" inputMode="numeric" disabled={!schreibt} value={v.geprueft ?? ""} placeholder={plan ? String(plan.n) : ""} onChange={(x) => setze(z.id, "geprueft", x.target.value.replace(/\D/g, ""))} /></td>
-                <td><input className={"pb-ist" + (v.nio === undefined || v.nio === "" ? "" : nio > 0 ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id} inputMode="numeric" disabled={!schreibt} value={v.nio ?? ""} onChange={(x) => setze(z.id, "nio", x.target.value.replace(/\D/g, ""))} /></td>
+                <td><input className={"pb-ist" + (v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id} inputMode="numeric" disabled={!schreibt} value={v.nio ?? ""} onChange={(x) => setze(z.id, "nio", x.target.value.replace(/\D/g, ""))} /></td>
                 <td><IstFeld wert={v.min} t={t} an={schreibt} name={z.id + "-min"} setzen={(x) => setze(z.id, "min", x)} /></td>
                 <td><IstFeld wert={v.max} t={t} an={schreibt} name={z.id + "-max"} setzen={(x) => setze(z.id, "max", x)} /></td>
                 <td className="pb-pm">{pmAnzeige(z)}</td>
@@ -1072,60 +1204,48 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
   );
 }
 
-// LL Langläufer: ausgewählte Masse, eine Spalte je Stichprobe
+// LL Langläufer: gewählte Masse, eine Spalte je Messung (Morgen und Nachmittag)
 function LlTabelle({ zeilen, w, schreibt, aendern }) {
-  const auswahl = new Set(w.kopf.auswahl || []);
-  const [waehlt, setWaehlt] = useState(!auswahl.size);
   const proben = w.werte.proben || [];
-  const umschalten = (id) => aendern((x) => {
-    const s = new Set(x.kopf.auswahl || []);
-    if (s.has(id)) s.delete(id); else s.add(id);
-    return { ...x, kopf: { ...x.kopf, auswahl: zeilen.filter((z) => s.has(z.id)).map((z) => z.id) } };
-  });
-  const probeNeu = () => aendern((x) => {
-    const jetzt = new Date();
-    const pr = { id: Math.random().toString(36).slice(2, 9), datum: alt.isoDatum(jetzt), zeit: String(jetzt.getHours()).padStart(2, "0") + ":" + String(jetzt.getMinutes()).padStart(2, "0"), visum: x.visum || "", w: {} };
-    return { ...x, werte: { ...x.werte, proben: [...(x.werte.proben || []), pr] } };
-  });
+  const [waehlt, setWaehlt, fertig] = useWahl(w, proben.length > 0, aendern);
+  const auswahl = gewaehlt(w.kopf);
+  const t = heute();
+  const probeNeu = () => {
+    const r = rundeJetzt();
+    if (proben.some((p) => p.datum === t && rundeVon(p) === r)) { alt.meldung("Die Messung von heute " + rundeText(r) + " ist schon da.", "warn"); return; }
+    aendern((x) => {
+      const jetzt = new Date();
+      const pr = { id: Math.random().toString(36).slice(2, 9), datum: alt.isoDatum(jetzt), runde: r, zeit: String(jetzt.getHours()).padStart(2, "0") + ":" + String(jetzt.getMinutes()).padStart(2, "0"), visum: x.visum || "", w: {} };
+      return { ...x, werte: { ...x.werte, proben: [...(x.werte.proben || []), pr] } };
+    });
+  };
   const probeSetzen = (pid, f) => aendern((x) => ({ ...x, werte: { ...x.werte, proben: (x.werte.proben || []).map((p) => (p.id === pid ? f(p) : p)) } }));
   const probeWeg = async (pid) => {
-    const ok = await alt.nachfragen({ titel: "Stichprobe löschen", text: "Diese Stichprobe wird gelöscht.", bestaetigen: "Löschen", gefahr: true });
+    const ok = await alt.nachfragen({ titel: "Messung löschen", text: "Diese Messung wird gelöscht.", bestaetigen: "Löschen", gefahr: true });
     if (ok) aendern((x) => ({ ...x, werte: { ...x.werte, proben: (x.werte.proben || []).filter((p) => p.id !== pid) } }));
   };
 
-  if (waehlt) {
-    return (
-      <section className="pb-karte" id="pb-ll-wahl">
-        <h3>Wichtige Masse für die Langläufer-Liste wählen</h3>
-        <p className="klein">Nur die angehakten Masse kommen auf die Liste. Das nächste LL-Protokoll dieser HOCO Nr. übernimmt die Wahl.</p>
-        <div className="pb-ll-masse">
-          {masse(zeilen).map((z) => (
-            <label key={z.id} className={"pb-wahl" + (auswahl.has(z.id) ? " pb-wahl--an" : "")} data-pbll={z.id}>
-              <input type="checkbox" checked={auswahl.has(z.id)} disabled={!schreibt} onChange={() => umschalten(z.id)} />
-              <b>{z.nr}</b> <Gdt t={z.soll} /> <small>{pmAnzeige(z)}</small>
-            </label>
-          ))}
-        </div>
-        <button type="button" className="knopf knopf--haupt" id="pb-ll-fertig" disabled={!auswahl.size} onClick={() => setWaehlt(false)}>Fertig ({auswahl.size} Masse)</button>
-      </section>
-    );
-  }
+  if (waehlt) return <MasseWahl art="ll" zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} fertig={fertig} />;
   const liste = zeilen.filter((z) => !z.abschnitt && auswahl.has(z.id));
+  const heuteDa = (r) => proben.some((p) => p.datum === t && rundeVon(p) === r);
   return (
     <div className="pb-tabelle-huelle">
       <div className="pb-kopfzeile">
-        {schreibt ? <button type="button" className="knopf knopf--haupt" id="pb-ll-probe" onClick={probeNeu}>+ Stichprobe jetzt</button> : null}
-        {schreibt ? <button type="button" className="knopf knopf--klein" onClick={() => setWaehlt(true)}>Masse wählen ({liste.length})</button> : null}
-        <span className="klein">{proben.length} Stichproben</span>
+        {schreibt ? <button type="button" className="knopf knopf--haupt" id="pb-ll-probe" onClick={probeNeu}>+ Messung heute {rundeText(rundeJetzt())}</button> : null}
+        {schreibt ? <button type="button" className="knopf knopf--klein" id="pb-ll-masse" onClick={() => setWaehlt(true)}>Masse wählen ({liste.length})</button> : null}
+        <span className="pb-arbeit" id="pb-ll-heute">Heute: {RUNDEN.map(([r, n]) => <span key={r} className={heuteDa(r) ? "pb-gruen" : "pb-rot"}>{n} {heuteDa(r) ? "✓" : "offen"} </span>)}</span>
+        <span className="klein">{proben.length} Messungen · läuft, bis der Auftrag fertig ist</span>
       </div>
       <table className="pb-tabelle" id="pb-tabelle">
         <thead>
           <tr><th>Nr.</th><th>Soll</th>
             {proben.map((pr) => (
-              <th key={pr.id} className="pb-probe">
+              <th key={pr.id} className="pb-probe" data-pbprobe={pr.id}>
                 <input type="date" value={pr.datum} disabled={!schreibt} onChange={(x) => probeSetzen(pr.id, (p) => ({ ...p, datum: x.target.value }))} />
+                <select value={rundeVon(pr)} disabled={!schreibt} onChange={(x) => probeSetzen(pr.id, (p) => ({ ...p, runde: x.target.value }))}>
+                  {RUNDEN.map(([r, n]) => <option key={r} value={r}>{n}</option>)}</select>
                 <input value={pr.zeit || ""} disabled={!schreibt} placeholder="Zeit" onChange={(x) => probeSetzen(pr.id, (p) => ({ ...p, zeit: x.target.value }))} />
-                {schreibt ? <button type="button" className="pb-weg" title="Stichprobe löschen" onClick={() => probeWeg(pr.id)}>✕</button> : null}
+                {schreibt ? <button type="button" className="pb-weg" title="Messung löschen" onClick={() => probeWeg(pr.id)}>✕</button> : null}
               </th>
             ))}
             <th>Prüfmittel</th></tr>
@@ -1165,15 +1285,15 @@ function protokollHtml(w, hoco) {
   if (art === "aql") {
     const plan = aqlPlan(k.los, k.aql, k.niveau);
     kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th>";
-    koerper = zeilen.map((z) => {
+    koerper = arbeitsliste(zeilen, gewaehlt(k)).map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='7'>" + h(z.abschnitt) + "</td></tr>";
       const x = w.werte[z.id] || {}, t = tolVon(z);
       return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"
         + (Number(x.nio) > 0 ? " style='color:#c00;font-weight:700'" : "") + ">" + h(x.nio) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(pmAnzeige(z)) + "</td></tr>";
     }).join("");
   } else if (art === "ll") {
-    const aus = new Set(k.auswahl || []), proben = (w.werte || {}).proben || [];
-    kopfZ = proben.map((p) => "<th>" + h(datumText(p.datum)) + "<br>" + h(p.zeit) + "</th>").join("");
+    const aus = gewaehlt(k), proben = (w.werte || {}).proben || [];
+    kopfZ = proben.map((p) => "<th>" + h(datumText(p.datum)) + "<br>" + h(rundeText(rundeVon(p))) + " " + h(p.zeit) + "</th>").join("");
     koerper = zeilen.filter((z) => !z.abschnitt && aus.has(z.id)).map((z) => {
       const t = tolVon(z);
       return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td>"
@@ -1202,5 +1322,6 @@ function protokollHtml(w, hoco) {
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
     + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(w.visum) + "</div></div>"
+    + (art === "aql" && plan ? (() => { const a = aqlStand(k, w.werte || {}); return "<p><b>AQL-Ergebnis:</b> " + (a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen") + "</p>"; })() : "")
     + (w.bemerkung ? "<p><b>Bemerkung:</b> " + h(w.bemerkung) + "</p>" : "") + "</div>";
 }

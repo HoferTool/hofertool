@@ -18199,3 +18199,11 @@ body.dunkel .erp-beilagen__info, body.dunkel .erp-beilagen__leer { color: #c5d0d
 .erp-lsteile { display: flex; flex-direction: column; gap: 4px; flex: 3 1 320px; min-width: 0; }
 .erp-lsteil { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .erp-lsteil > * { min-width: 0; }
+
+/* AQL-Ergebnis und Arbeitsliste AQL/LL (seit 1.978.0) */
+.pb-aql__ergebnis { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; font-weight: 700; background: #eef1f5; color: #333; }
+.pb-aql__ergebnis--an { background: #e6f4e8; color: #1b5e20; }
+.pb-aql__ergebnis--zurueck { background: #fdecea; color: #b71c1c; }
+.pb-arbeit { font-size: 14px; }
+.pb-probe select { display: block; width: 100%; margin: 2px 0; font-size: 12px; }
+@media print { #pb-aql-vorschlag { display: none; } }

@@ -128,12 +128,20 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]").count() == 1, "nach Zwischenkontrolle weiter bei Endkontrolle")
     # LL aus dem Todo
     pg.click("[data-pbtodo=ll] [data-pbtodoauftrag=jpb1]")
-    pg.wait_for_selector("#pb-ll-probe"); pg.wait_for_timeout(300)
-    pruefe(pg.locator("#pb-tabelle tbody tr").count() == 3, "LL mit den zwei LL-Massen aus den Stammdaten")
+    # Seit 1.978.0 zuerst die Masse wählen, vorgewählt die mit Häkchen LL
+    pg.wait_for_selector("#pb-ll-wahl"); pg.wait_for_timeout(300)
+    pruefe(pg.locator("#pb-ll-wahl input:checked").count() == 2, "LL-Wahl: zwei Masse vorgewählt")
+    pg.click("#pb-ll-fertig"); pg.wait_for_selector("#pb-ll-probe"); pg.wait_for_timeout(300)
+    pruefe(pg.locator("#pb-tabelle tbody tr").count() == 3, "LL-Arbeitsliste mit den zwei gewählten Massen")
+    pruefe("offen" in pg.inner_text("#pb-ll-heute"), "LL zeigt offene Messung von heute")
+    pg.click("#pb-ll-probe"); pg.wait_for_timeout(1300)
     pg.click("#pb-ll-probe"); pg.wait_for_timeout(1300)
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle")
     ll = [x for x in pp if (x.get("kopf") or {}).get("art") == "ll"]
-    pruefe(ll and len((ll[0].get("werte") or {}).get("proben") or []) == 1, "LL Stichprobe gespeichert")
+    pr = (ll[0].get("werte") or {}).get("proben") or [] if ll else []
+    pruefe(len(pr) == 1, "LL: je Halbtag nur eine Messung: %d" % len(pr))
+    pruefe(pr and pr[0].get("runde") in ("vm", "nm"), "LL-Messung mit Morgen/Nachmittag")
+    pruefe((ll[0].get("kopf") or {}).get("liste") is True if ll else False, "LL-Liste gemerkt")
     # Drucken öffnet den Betrachter
     pg.click("#pb-drucken"); pg.wait_for_timeout(4000)
     pruefe(pg.locator(".betrachter, .bt, [class*=betrachter]").count() > 0 or pg.locator("canvas").count() > 0, "Drucken zeigt das PDF")
@@ -268,7 +276,28 @@ with sync_playwright() as p:
     pg.click("[data-pbtodo=aql] [data-pbtodoauftrag=jpb1]"); pg.wait_for_timeout(1000)
     aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
     zz = [z for z in ((aq[-1].get("kopf") or {}).get("zeilen") or []) if "abschnitt" not in z] if aq else []
-    pruefe(len(zz) == 2 and all(z.get("aql") for z in zz), "AQL-Protokoll nur mit den 2 gewählten Massen: %d" % len(zz))
+    aw = (aq[-1].get("kopf") or {}).get("auswahl") or [] if aq else []
+    pruefe(len(aw) == 2 and len(zz) >= 5, "AQL: 2 Masse mit Häkchen AQL vorgewählt, alle 5 zum Wählen: %d/%d" % (len(aw), len(zz)))
+    pg.wait_for_selector("#pb-aql-wahl"); pg.click("#pb-aql-fertig"); pg.wait_for_selector("#pb-aql-arbeit"); pg.wait_for_timeout(300)
+    pruefe("80 Teile" in pg.inner_text("#pb-aql-arbeit"), "AQL-Arbeitsliste nennt die Stichprobe: " + pg.inner_text("#pb-aql-arbeit"))
+    pruefe(pg.locator("[data-pbnio]").count() == 2, "AQL-Tabelle nur mit den gewählten Massen")
+    for el in pg.locator("[data-pbnio]").all(): el.fill("0")
+    pg.wait_for_timeout(1200)
+    pruefe("annehmen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: Los annehmen")
+    aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
+    wv = aq[-1].get("werte") or {}
+    pruefe(all((wv.get(i) or {}).get("geprueft") == "80" for i in aw), "Geprüft von selbst 80: %s" % json.dumps(wv)[:200])
+    pg.locator("[data-pbnio]").first.fill("3"); pg.wait_for_timeout(300)
+    pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: 3 n.i.O. bei Re 3 weist zurück")
+    pg.click("#pb-aql-vorschlag"); pg.wait_for_timeout(1200)
+    aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
+    pruefe(aq[-1].get("entscheid") == "nacharbeit", "Vorschlag übernommen: %s" % aq[-1].get("entscheid"))
+    # Auftrag fertig: LL schliesst sich von selbst ab
+    pg.evaluate("() => { TEST.daten.pruefprotokolle.push({ id: 'llauto', hoco_nr: '99999-0001', fa_nr: '2026000111', job_id: 'jpb1', kopf: { art: 'll', zeilen: [], auswahl: [] }, werte: { proben: [] }, erstellt_am: new Date().toISOString() });"
+                " TEST.daten.jobs.find(j => j.id === 'jpb1').plan_status = 'fertig'; }")
+    pg.locator("button:has-text('← Prüfberichte')").first.click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(1500)
+    ll = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "ll"]
+    pruefe(ll and ll[0].get("abgeschlossen_am") and (ll[0].get("kopf") or {}).get("autoZu"), "LL nach fertig von selbst abgeschlossen: %s" % json.dumps([{k: x.get(k) for k in ("job_id", "fa_nr", "abgeschlossen_am")} for x in ll]))
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
     br.close()
 print("Fehler:", "keine" if not fehler else fehler)
