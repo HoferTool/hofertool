@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.971.3 – ERP-Fenster ohne Vollbildmodus (30.11.2026)
+
+- Das eigene ERP-Fenster geht nur noch bildschirmgross auf; der erste Klick schaltet nicht mehr in den Vollbildmodus (Patrick: nur maximieren).
+
 ## 1.971.2 – ERP-Fenster wieder ganze Breite (30.11.2026)
 
 - Das eigene ERP-Fenster setzte am body die Klasse `erp-fenster`, die schon die ERP-Dialoge tragen (`width: min(760px, 96vw)`); die ganze Seite war darum 760px schmal. Klasse heisst jetzt `erp-eigenfenster`, Test prüft die Breite.

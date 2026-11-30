@@ -4,7 +4,7 @@
 //  aufgehen, wenn es über den Reiter geöffnet wird“).
 //  Am Computer öffnet der Menüpunkt #/erp/fenster in einem eigenen
 //  Browserfenster mit festem Namen (ein zweiter Klick holt dasselbe
-//  Fenster nach vorne), im Vollbild ohne Kopf, Menü und Todos (Patrick:
+//  Fenster nach vorne), bildschirmgross ohne Kopf, Menü und Todos (Patrick:
 //  „soll aber Vollbild sein, die Reiter vom HoferTool brauche ich dort
 //  nicht, auch nicht die Todos“). Am iPad und Handy bleibt das ERP auf
 //  derselben Seite.
@@ -19,7 +19,7 @@ export const erpImEigenenFenster = () => mitMaus() && !istErpFenster() && !(alt.
 
 export function erpFensterOeffnen() {
   const basis = location.href.split("#")[0].replace(/([?&])fassung=[^&]*&?/, "$1").replace(/[?&]$/, "");
-  // Ganzer Bildschirm; das echte Vollbild holt der erste Klick im Fenster nach
+  // Fenster so gross wie der Bildschirm (maximiert), kein Vollbildmodus
   const b = screen.availWidth || 1400, h = screen.availHeight || 900;
   const x = screen.availLeft || 0, y = screen.availTop || 0;
   let w = null;
@@ -30,15 +30,7 @@ export function erpFensterOeffnen() {
   return false;
 }
 
-// Echtes Vollbild lässt der Browser nur nach einem Klick oder Tipp zu; darum
-// holt es der erste Klick im ERP-Fenster nach (wie beim Planwand-Vollbild).
-let angemeldet = false;
-export function erpVollbildNachholen() {
-  if (angemeldet) return;
-  angemeldet = true;
-  const holen = () => {
-    if (!istErpFenster() || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
-    document.documentElement.requestFullscreen().catch(() => {});
-  };
-  document.addEventListener("pointerdown", holen, { once: true, capture: true });
-}
+// Kein echter Vollbildmodus (Patrick 30. November 2026: „ich meinte nur das Fenster maximieren, nicht
+// in den Vollbildmodus“): das Fenster geht oben bildschirmgross auf, mehr nicht. Bleibt als leere
+// Funktion, damit ältere Aufrufe nichts tun.
+export function erpVollbildNachholen() {}

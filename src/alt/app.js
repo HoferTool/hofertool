@@ -103,7 +103,7 @@ import { reihenAllein, istReihenAdresse } from "../seiten/reihen/allein.js";
 import { istVollbildTab, vollbildNachholen, vollbildVerlassenFragen } from "../planwand/vollbildTab.js";
 import { kombiLeisteAnwenden } from "../planwand/kombiTab.js";
 import { istModulTab, modulTabVerlassenFragen } from "../seiten/rechner/modulTab.jsx";
-import { istErpFenster, erpVollbildNachholen } from "../seiten/erp/erpFenster.js";
+import { istErpFenster } from "../seiten/erp/erpFenster.js";
 
 const BOOT = document.getElementById("boot");
 const WURZEL = document.getElementById("root");
@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.971.2";
+const APP_VERSION = "1.971.3";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -11920,7 +11920,7 @@ function zeichneSeite() {
   document.body.classList.toggle("pw-vollbild", vollbild || modulTab || erpFenster);
   // Klasse heisst nicht „erp-fenster“: so heissen schon die ERP-Dialoge (width 760px), das machte die ganze Seite schmal
   document.body.classList.toggle("erp-eigenfenster", erpFenster);
-  if (erpFenster) { document.title = "HOFER-ERP · Hofer Tool"; erpVollbildNachholen(); }
+  if (erpFenster) document.title = "HOFER-ERP · Hofer Tool";
   if (vollbild) { document.title = "Planwand · Hofer Tool"; vollbildNachholen(); }
   // Eine React-Seite im Bereich zuerst sauber abbauen, bevor die
   // nächste Seite ihn überschreibt
