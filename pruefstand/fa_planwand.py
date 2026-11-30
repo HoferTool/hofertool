@@ -42,7 +42,7 @@ with sync_playwright() as p:
         pruefe("Nummer aus Nummernkreis", f["nr"] == "2026008599")
         pruefe("Kunde des Artikels", f.get("partner_id") == "k1")
         pruefe("Arbeitsplan übernommen", len(f["daten"].get("ap", [])) == 2)
-        pruefe("aus Planwand vermerkt", f["daten"].get("aus_planwand") is True and f["daten"]["planwand"]["job_id"] == jid)
+        pruefe("aus Planwand vermerkt", f["daten"].get("aus_knopf") is True and f["daten"]["planwand"]["job_id"] == jid)
         pos = pg.evaluate(f"TEST.daten.erp_positionen.filter(p => p.beleg_id === {json.dumps(f['id'])})")
         pruefe("Position mit Menge 1000", len(pos) == 1 and pos[0]["menge"] == 1000 and pos[0]["artikel_id"] == "a1")
         pruefe("FA Nr. am Auftrag", pg.evaluate("TEST.daten.jobs[0].fa_nr") == "2026008599")

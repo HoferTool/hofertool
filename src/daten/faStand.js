@@ -1,0 +1,136 @@
+// =================================================================
+//  STAND EINES FERTIGUNGSAUFTRAGS JE ARBEITSGANG
+//  Seit 1.987.0 (Patrick 30. November 2026): Der FA steht immer im
+//  aktuellen Arbeitsgang seines Arbeitsplans und rückt von selbst weiter:
+//    Material bereitstellen   vorerst nur Platzhalter, gilt als erledigt
+//    Maschine einrichten      sobald der Auftrag auf der Planwand startet (Rüsten)
+//    Erstteilprüfung          sobald die QS den Prüfbericht startet
+//    Drehen komplett          ab der Produktionsfreigabe bis an der Maschine abgemeldet
+//    Waschen fettfrei         automatisch nach der Fertigmeldung an der Maschine,
+//                             bis Zwischen- oder Endkontrolle gestartet wird
+//    Zwischen-/Endkontrolle   Start und Quittieren mit Visum in der QS
+//                             (Reiter Prüfberichte, Liste „Kontrollen“)
+//    ZA extern                sobald die Bestellung ZA extern zum FA angelegt ist
+//                             (Vorab-Bestellung erst mit ihrem Lieferschein),
+//                             erledigt mit dem Wareneingang über die volle Menge
+//    Versand/Einlagern        erledigt, wenn die volle Menge eingelagert ist;
+//                             dann ist der FA fertig
+//  „In der Planwand nicht anzeigen“: bis Drehen komplett zeigt die Planwand
+//  den Stand schon selbst. Gerechnet wird nur, gespeichert werden Start und
+//  Quittung der Kontrollen (daten.ap[i].begonnen_am / erledigt_am / visum)
+//  und von Hand abgehakte Arbeitsgänge.
+// =================================================================
+
+// Art eines Arbeitsgangs aus seiner Beschreibung
+export function agArt(ag) {
+  const t = String((ag && ag.bez) || "").toLowerCase();
+  if (ag && ag.extern) return "za";
+  if (/material/.test(t)) return "material";
+  if (/einricht|rüsten|ruesten/.test(t)) return "einrichten";
+  if (/erstteil/.test(t)) return "erstteil";
+  if (/zwischenkontroll/.test(t)) return "zwischen";
+  if (/endkontroll|schlusskontroll/.test(t)) return "end";
+  if (/wasch|reinig/.test(t)) return "waschen";
+  if (/versand|einlager|spedition|abpack|verpack/.test(t)) return "versand";
+  if (/za extern|zusatz.*extern|extern/.test(t)) return "za";
+  if (/dreh|fräs|fraes|schleif|bearbeit/.test(t)) return "drehen";
+  return "andere";
+}
+export const istKontrolle = (art) => art === "zwischen" || art === "end";
+
+// info: { job, erstteil: { begonnen, freigabe }, za: [{ ag_pos, vorab, ls, menge, eingang }],
+//         eingelagert, menge }
+// Gibt { started, i, ap: [{ ...ag, art, fertig, auto, laeuft }], text, fertig } zurück.
+export function faStandRechnen(fa, info) {
+  const ap = ((fa && fa.daten) || {}).ap || [];
+  const job = info.job || null;
+  const ps = job ? job.plan_status : (((fa && fa.daten) || {}).planwand || {}).stand;
+  const nachRuesten = ps === "laeuft" || ps === "fertig";
+  const erst = info.erstteil || {};
+  const menge = Number(info.menge) || 0;
+  const eingelagert = Number(info.eingelagert) || 0;
+  const voll = menge > 0 && eingelagert >= menge - 1e-9;
+  const zaJe = (ag) => (info.za || []).filter((z) => z.ag_pos == null || Number(z.ag_pos) === Number(ag.pos));
+  // Wurde eine spätere Kontrolle schon gestartet? Dann ist Waschen vorbei.
+  const kontrolleSpaeter = (i) => ap.slice(i + 1).some((x) => istKontrolle(agArt(x)) && (x.begonnen_am || x.erledigt_am));
+  const liste = ap.map((ag, i) => {
+    const art = agArt(ag);
+    let fertig = !!ag.erledigt_am, auto = false, laeuft = false;
+    if (!fertig) {
+      if (art === "material") { fertig = true; auto = true; }
+      else if (art === "einrichten") { fertig = nachRuesten || !!erst.begonnen || !!erst.freigabe; auto = fertig; }
+      else if (art === "erstteil") { fertig = !!erst.freigabe || nachRuesten; auto = fertig; laeuft = !fertig && !!erst.begonnen; }
+      else if (art === "drehen") { fertig = ps === "fertig"; auto = fertig; }
+      else if (art === "waschen") { fertig = kontrolleSpaeter(i); auto = fertig; }
+      else if (istKontrolle(art)) { laeuft = !!ag.begonnen_am; }
+      else if (art === "za") {
+        const z = zaJe(ag).filter((x) => !x.vorab || x.ls);
+        const soll = z.reduce((s, x) => s + (Number(x.menge) || 0), 0);
+        const ein = z.reduce((s, x) => s + (Number(x.eingang) || 0), 0);
+        laeuft = z.length > 0;
+        fertig = laeuft && soll > 0 && ein >= soll - 1e-9; auto = fertig;
+      } else if (art === "versand") { fertig = voll; auto = fertig; }
+    }
+    return { ...ag, art, fertig, auto, laeuft };
+  });
+  // Volle Menge eingelagert: alles davor gilt als erledigt
+  if (voll) liste.forEach((x) => { if (!x.fertig) { x.fertig = true; x.auto = true; } });
+  const started = !!(ps === "ruesten" || nachRuesten || erst.begonnen || liste.some((x) => x.erledigt_am || x.begonnen_am) || eingelagert > 0);
+  const i = started ? liste.findIndex((x) => !x.fertig) : -1;
+  const fertig = liste.length > 0 ? liste.every((x) => x.fertig) : voll;
+  const text = fertig ? "fertig" : !started ? "offen" : i >= 0 ? (liste[i].bez || "Arbeitsgang " + (liste[i].pos || i + 1)) : "in Arbeit";
+  return { started, i, ap: liste, text, fertig };
+}
+
+// Bestellungen ZA extern eines FA (Bestellungen mit daten.fremdleistung und fa_id)
+export function zaInfo(d, fa) {
+  const aus = [];
+  for (const b of d.belege) {
+    const k = b.daten || {};
+    if (b.typ !== "bestellung" || !k.fremdleistung || b.status === "storniert") continue;
+    if (k.fa_id !== fa.id && !(k.fa_nr && String(k.fa_nr) === String(fa.nr))) continue;
+    for (const p of d.posJe.get(b.id) || []) {
+      const eingang = d.bewegungen.filter((x) => x.position_id === p.id && x.art === "eingang").reduce((s, x) => s + (Number(x.menge) || 0), 0);
+      aus.push({ ag_pos: k.ag_pos ?? (p.daten || {}).ag_pos ?? null, vorab: !!k.vorab, ls: !!k.lieferschein_am, menge: Number(p.menge) || 0, eingang });
+    }
+  }
+  return aus;
+}
+
+// Stand eines FA aus den geladenen ERP-Daten (allesLaden holt dazu die
+// Aufträge der Planwand und die Erstteil-Protokolle der offenen FAs)
+export function faStandAus(d, fa) {
+  const pos = d.posJe.get(fa.id) || [];
+  const ids = new Set(pos.map((p) => p.id));
+  const eingelagert = d.bewegungen.filter((x) => x.art === "fertig" && (ids.has(x.position_id) || (!x.position_id && x.beleg_id === fa.id)))
+    .reduce((s, x) => s + (Number(x.menge) || 0), 0);
+  const menge = pos.reduce((s, p) => s + (Number(p.menge) || 0), 0);
+  const nr = String(fa.nr);
+  return faStandRechnen(fa, { job: (d.jobJeFa && d.jobJeFa.get(nr)) || null, erstteil: (d.erstteilJeFa && d.erstteilJeFa.get(nr)) || {},
+    za: zaInfo(d, fa), eingelagert, menge });
+}
+
+// Aufträge der Planwand und Erstteil-Protokolle zu FA-Nummern holen.
+// db: alt.db; gibt { jobJeFa, erstteilJeFa } zurück, bei Fehlern leer.
+export async function faPlanwandLaden(db, nrn) {
+  const jobJeFa = new Map(), erstteilJeFa = new Map();
+  const liste = [...new Set((nrn || []).map(String).filter(Boolean))];
+  for (let i = 0; i < liste.length; i += 150) {
+    const teil = liste.slice(i, i + 150);
+    try {
+      const r = await db.from("jobs").select("id, fa_nr, job_number, plan_status, machine_id, target_quantity").in("fa_nr", teil);
+      (r.data || []).forEach((j) => { if (!jobJeFa.has(String(j.fa_nr)) || j.plan_status !== "fertig") jobJeFa.set(String(j.fa_nr), j); });
+    } catch (_) { /* ohne Planwand-Stand */ }
+    try {
+      const r = await db.from("pruefprotokolle").select("fa_nr, kopf, abgeschlossen_am, entscheid").in("fa_nr", teil);
+      (r.data || []).filter((p) => (p.kopf || {}).art === "erstteil").forEach((p) => {
+        const k = String(p.fa_nr).trim();
+        const e = erstteilJeFa.get(k) || { begonnen: false, freigabe: false };
+        e.begonnen = true;
+        if (p.abgeschlossen_am && p.entscheid === "freigabe") e.freigabe = true;
+        erstteilJeFa.set(k, e);
+      });
+    } catch (_) { /* ohne QS-Stand */ }
+  }
+  return { jobJeFa, erstteilJeFa };
+}

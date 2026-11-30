@@ -18255,3 +18255,12 @@ body.dunkel .pb-blatt .pb-abschluss th { background: #e8eef6; }
 .lp-tab .lp-bem { min-width: 180px; }
 .erp-abrufe__bem { color: #555; }
 body.dunkel .erp-abrufe__bem { color: #ccc; }
+
+/* 1.987.0: QS → Prüfberichte, Kontrollen aus dem FA (FaKontrollen.jsx) */
+.pb-fakontrollen { background: #fff; border: 1px solid #d6dee8; border-left: 4px solid #003884; border-radius: 12px; padding: 10px 12px; margin: 10px 0 4px; }
+.pb-fakontrollen h3 { margin: 0 0 8px; font-size: 15px; display: flex; gap: 8px; align-items: center; color: var(--marke, #003884); }
+.pb-fakontrollen ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.pb-fakontrollen li { display: flex; gap: 8px; align-items: center; }
+.pb-fakontrollen li .pb-todo__eintrag { cursor: default; flex: 1; min-width: 0; }
+body.dunkel .pb-fakontrollen { background: #1e2a36; border-color: #3a4a5a; }
+.erp-ag-jetzt { color: #c25e00; }

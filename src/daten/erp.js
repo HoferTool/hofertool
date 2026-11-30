@@ -7,6 +7,7 @@
 //  Bestand und Rückverfolgung rechnet die App aus erp_bewegungen.
 // =================================================================
 import { alt } from "../bruecke.jsx";
+import { faPlanwandLaden } from "./faStand.js";
 import { schreibenPruefen, bereicheFuer, belegeMerken } from "./erpRechte.js";
 
 export const TABELLEN = ["erp_partner", "erp_bedingungen", "erp_lager", "erp_artikel",
@@ -121,6 +122,16 @@ export async function allesLaden() {
   d.belege.sort((a, b) => String(b.nr).localeCompare(String(a.nr)));
   belegeMerken(d.belege);
   d.nummern = await nummernLaden().catch(() => ({}));
+  // Stand je Arbeitsgang der offenen FAs (seit 1.987.0): Zustand auf der
+  // Planwand und Erstteilprüfung der QS dazu holen
+  const offeneFa = d.belege.filter((b) => b.typ === "fertigung" && b.status === "offen").map((b) => b.nr);
+  Object.assign(d, await faPlanwandLaden(alt.db, offeneFa));
+  // FAs aus dem Knopf „FA erstellen“ führt der Auslöser nicht nach (er würde sie bei „fertig“ auf der
+  // Planwand abschliessen, fertig sind sie aber erst eingelagert); ihr Planwand-Stand kommt von hier
+  d.belege.forEach((b) => {
+    const j = b.typ === "fertigung" && d.jobJeFa.get(String(b.nr));
+    if (j && b.daten && b.daten.planwand) b.daten.planwand = { ...b.daten.planwand, stand: j.plan_status };
+  });
   return d;
 }
 

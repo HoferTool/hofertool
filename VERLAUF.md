@@ -2,6 +2,12 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.987.0 (30. November 2026)
+
+- FA-Stand je Arbeitsgang (`src/daten/faStand.js`): Material bereitstellen gilt als Platzhalter erledigt; Maschine einrichten ab Rüsten auf der Planwand; Erstteilprüfung ab gestartetem Prüfbericht, erledigt mit Freigabe; Drehen komplett bis fertig an der Maschine; Waschen fettfrei automatisch bis eine Kontrolle gestartet wird; Zwischen-/Endkontrolle mit Start und Quittung; ZA extern ab Bestellung zum FA (Vorab-Bestellung erst mit `daten.lieferschein_am`) bis zum vollen Wareneingang; Versand/Einlagern mit voller Menge eingelagert. FA-Liste zeigt den aktuellen Arbeitsgang beim Stand, im FA sind automatisch erledigte Arbeitsgänge abgehakt („automatisch“, „◀ aktuell“). Nicht auf der Planwand.
+- QS → Prüfberichte: Liste „Kontrollen aus dem FA“ mit Starten und Quittieren (Visum als Auswahl der Personen); Visum im Prüfbericht ebenfalls als Auswahl (`FaKontrollen.jsx`, Prüfstand `fa_stand.py`).
+- FAs aus „FA erstellen“ tragen `aus_knopf` statt `aus_planwand`, damit der Auslöser sie nicht beim Planwand-Fertig abschliesst; ihr Planwand-Stand kommt beim Laden des ERP.
+
 ## 1.986.1 (30. November 2026)
 
 - Kalkulation: doppeltes „Maschine einrichten“ aus dem Rüsten-Umbau korrigiert. Der Gewatec-Platzhalter nach „Material bereitstellen“ hatte oft Rüsten ohne Maschine und wurde darum nicht genommen; jetzt ersetzt das neue Einrichten den Platzhalter (`einrichtenDoppeltWeg` in `src/daten/kalkulation.js`). Knopf „Rüsten in allen Kalkulationen umbauen“ erscheint nochmals und bereinigt alle Kalkulationen und die Arbeitspläne der Artikel im HOFER-ERP; eine geöffnete Kalkulation wird auch so bereinigt.

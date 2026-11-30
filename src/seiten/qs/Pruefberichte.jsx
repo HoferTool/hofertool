@@ -26,6 +26,7 @@ import { passtWoerter } from "../../teile/Suchfeld.jsx";
 import { useSeitenSuche } from "../../teile/seitenSuche.js";
 import { STIL, briefkopf } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
+import FaKontrollen, { visaLaden } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
 import Pruefung, { MasseBlatt } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
@@ -138,6 +139,19 @@ const STAND = { laeuft: "läuft", ruesten: "Rüsten", geplant: "geplant", fertig
 // und dort stammdaten knopf das man es gleich dort ändert“).
 function stammdatenOeffnen(nr) {
   alt.prod.hocoOffen = nr; alt.prod.hocoSuche = nr; alt.hocoFenster();
+}
+
+// Visum-Auswahl: Kürzel aller aktiven Personen; ein altes, getipptes Visum bleibt wählbar
+function VisumWahl({ wert, aus, setzen }) {
+  const [visa, setVisa] = useState([]);
+  useEffect(() => { let weg = false; visaLaden().then((l) => { if (!weg) setVisa(l); }); return () => { weg = true; }; }, []);
+  const da = !wert || visa.some((v) => v.k === wert);
+  return (
+    <select value={wert} disabled={aus} data-pbvisum="" onChange={(x) => setzen(x.target.value)}>
+      <option value="">– wählen –</option>
+      {!da && <option value={wert}>{wert}</option>}
+      {visa.map((v) => <option key={v.k} value={v.k}>{v.k}{v.name ? " · " + v.name : ""}</option>)}
+    </select>);
 }
 
 // Gehört ein Protokoll zu diesem Auftrag? Über die Kennung, sonst die FA Nr.
@@ -497,6 +511,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   ];
   return (
     <div className="pb">
+      {/* Zwischen- und Endkontrolle der FAs aus dem HOFER-ERP starten und quittieren (seit 1.987.0) */}
+      <FaKontrollen />
       <div className="pb-todo" id="pb-todo">
         {SPALTEN.map(([id, titel, erkl]) => (
           <section key={id} className="pb-todo__spalte" data-pbtodo={id}>
@@ -885,7 +901,9 @@ function Protokoll({ p, zurueck }) {
           </label>
           <div className="pb-unterschrift">
             <label>Datum<input type="date" value={w.datum || ""} disabled={!schreibt} onChange={(x) => setzen("datum", x.target.value)} /></label>
-            <label>Visum<input value={w.visum || ""} maxLength={6} disabled={!schreibt} onChange={(x) => setzen("visum", x.target.value.toUpperCase())} /></label>
+            {/* Visum als Auswahl der Personen (seit 1.987.0, Patrick 30. November 2026: „mit Visum über
+                den Benutzer als Auswahl, da in der QS ja als QS angemeldet ist“) */}
+            <label>Visum<VisumWahl wert={w.visum || ""} aus={!schreibt} setzen={(v) => setzen("visum", v)} /></label>
           </div>
           {darf() ? (zu
             ? <button type="button" className="knopf" onClick={wiederOeffnen}>Wieder bearbeiten</button>

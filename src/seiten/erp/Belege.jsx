@@ -6,6 +6,7 @@
 // die App aus erp_bewegungen. So gibt es keinen zweiten Stand, der
 // auseinanderlaufen kann, und jede Charge lässt sich zurückverfolgen.
 import { useState, useRef, useEffect } from "react";
+import { faStandAus } from "../../daten/faStand.js";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { BESTELLARTEN } from "./formulare.js";
@@ -180,7 +181,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
             zellen: [<b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
               art.slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""),
               mitPreis(typ) ? chf(belegSumme(d, b).netto) : mengeText(pos.reduce((s, x) => s + zahl(x.menge), 0))]
-              .concat(mitStand ? [planwandZelle(b)] : []).concat([stand[0]]),
+              .concat(mitStand ? [planwandZelle(b)] : []).concat([typ === "fertigung" ? faStandZelle(d, b, stand[0]) : stand[0]]),
           }, b.nr);
         }).concat(gwListenZeilen(d, gwListe, typ).map((z, i) => mitZert(z, gwListe[i].nr)))} />
       {mitGw && gwAn && !warten && !nurOffen && <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 1000)} />}
@@ -959,9 +960,20 @@ function posStand(d, b, p) {
   return "";
 }
 
+// Stand eines offenen FA mit dem aktuellen Arbeitsgang (seit 1.987.0, Patrick
+// 30. November 2026: „der FA steht im Status Maschine einrichten … Erstteilprüfung …“)
+function faStandZelle(d, b, text) {
+  if (b.status !== "offen" || !((b.daten || {}).ap || []).length) return text;
+  const s = faStandAus(d, b);
+  if (!s.started || s.fertig || s.i < 0) return text;
+  return <span data-erp-fa-ag={s.ap[s.i].art}>{text} · <b>{s.text}</b></span>;
+}
+
 // Arbeitsgänge des Fertigungsauftrags zum Abhaken
 function Arbeitsgaenge({ d, b, frisch }) {
   const ap = (b.daten || {}).ap || [];
+  // Was von selbst erledigt ist (Planwand, QS, Lager), zeigt der Haken mit „automatisch“
+  const st = b.status === "offen" ? faStandAus(d, b) : null;
   if (!ap.length) return <p className="klein">Kein Arbeitsplan beim Artikel hinterlegt.</p>;
   const haken = async (i, an) => {
     const neu = ap.map((x, j) => (j === i ? { ...x, erledigt_am: an ? new Date().toISOString() : null, erledigt_von: an ? alt.meineProfilId() : null } : x));
@@ -985,10 +997,13 @@ function Arbeitsgaenge({ d, b, frisch }) {
       {ap.map((x, i) => (
         <div key={i} className="erp-ag-zeile">
           <label className="feld-haken erp-ag" data-erp-ag={i}>
-            <input type="checkbox" checked={!!x.erledigt_am} onChange={(e) => haken(i, e.target.checked)} />
+            <input type="checkbox" checked={!!x.erledigt_am || !!(st && st.ap[i] && st.ap[i].fertig)} onChange={(e) => haken(i, e.target.checked)} />
             <span><b>{x.pos || (i + 1) * 10}</b> {x.bez}{x.maschine ? " · " + x.maschine : ""}{x.te ? " · Stückzeit " + x.te + " s" : ""}
               {x.ruest ? " · Rüsten " + x.ruest + " h" : ""}{x.extern ? " · extern" : ""}{x.pauschal ? " · Pauschal " + x.pauschal + " " + (x.pauschal_einheit || "") : ""}{x.pruef ? " · " + x.pruef : ""}
-              {x.erledigt_am && <small> · erledigt {datumText(x.erledigt_am)}</small>}</span>
+              {x.erledigt_am && <small> · erledigt {datumText(x.erledigt_am)}{x.visum ? " · Visum " + x.visum : ""}</small>}
+              {!x.erledigt_am && st && st.ap[i] && st.ap[i].fertig && <small> · automatisch</small>}
+              {!x.erledigt_am && x.begonnen_am && <small> · gestartet {datumText(x.begonnen_am)}</small>}
+              {st && st.i === i && <b className="erp-ag-jetzt" data-erp-ag-jetzt=""> ◀ aktuell</b>}</span>
           </label>
           <button type="button" className="knopf knopf--klein" data-erp-ag-oeffnen={i} onClick={() => oeffnen(i)}>Öffnen</button>
         </div>))}

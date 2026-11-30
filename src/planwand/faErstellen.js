@@ -12,8 +12,9 @@
 //  Arbeitsplan und Kunde des Artikels mit derselben HOCO Nr., Index aus der
 //  WBG, Maschine, Start und Abruf aus dem Auftrag) und schreibt die Nummer
 //  als FA Nr. an den Auftrag. Der Auslöser jobs_erp_fa
-//  (sql/erp-fa-laufend.sql) findet den FA dann schon und führt nur noch
-//  Maschine und Stand nach. Lädt nur, was es braucht, nicht das ganze ERP.
+//  (sql/erp-fa-laufend.sql) findet den FA dann schon und lässt ihn in Ruhe
+//  (kein aus_planwand); den Planwand-Stand holt das ERP beim Laden selbst.
+//  Lädt nur, was es braucht, nicht das ganze ERP.
 // =================================================================
 import { alt } from "../bruecke.jsx";
 import { einfuegen, loeschen, seitenweise, nummernLaden, naechsteNummer, zahl } from "../daten/erp.js";
@@ -67,7 +68,9 @@ export async function faAusPlanwand(auftrag, idx) {
     kopf = await einfuegen("erp_belege", { typ: "fertigung", nr, partner_id: artikel.kunde_id || null, art: "einzel", status: "offen",
       datum: alt.isoDatum(new Date()), daten: {
         ap: ap.map((x) => ({ ...x, erledigt_am: null })),
-        aus_planwand: true,
+        // Nicht „aus_planwand“: sonst schlösse der Auslöser jobs_erp_fa den FA, sobald der Auftrag auf
+        // der Planwand fertig ist. Fertig ist er erst mit der vollen Menge eingelagert (1.987.0).
+        aus_knopf: true,
         planwand: { job_id: auftrag.id, artikel_id: artikel.id, maschine: m.name || null, maschine_nr: m.machine_number || null,
           stand: auftrag.plan_status || null, start: auftrag.planned_from || null, tage: auftrag.planned_days || null,
           abruf: auftrag.abruf_info || null, material: auftrag.material_bez || null },
