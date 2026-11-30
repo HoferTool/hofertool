@@ -70,8 +70,12 @@ function Fenster({ zu, personId, name }) {
       const spur = st && st.getVideoTracks ? st.getVideoTracks()[0] : null;
       if (!spur || spur.readyState === "ended") { starten(); return; }
       if (v.paused) v.play().catch(() => {});
-      if (spur.muted || v.readyState < 2) haenger++; else haenger = 0;
-      if (haenger >= 3) starten();
+      // Seit 1.972.0 wie am Panel: stumm heisst nicht neu starten, erst nach
+      // 30 Sekunden ohne neues Bild (sonst ging die Kamera aus und ein).
+      const t = v.currentTime;
+      if (!spur.muted && (v.readyState < 2 || t === v.__hoferZeit)) haenger++; else haenger = 0;
+      v.__hoferZeit = t;
+      if (haenger >= 10) starten();
     }, 3000);
     // Dauernd prüfen, ob das Gesicht gut zu sehen ist
     const runde = async () => {
