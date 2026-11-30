@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## Gewatec: Textsuche (30. November 2026, ohne neue App-Version)
+
+- `gewatec-takt.ps1` sucht einmalig (12 Minuten je Lauf, bis fertig) in allen Text-Spalten aller Tabellen von PPS und Kalkulation nach „attest“, „beilegen“, „verpack“, nur lesend. Ziel: herausfinden, wo die Zeilen nach der ersten Zeile der Arbeitsgang-Beschreibung stehen (Patrick: „noch nicht einfügen … analysieren und geeignete felder bauen“). Treffer als Quelle `suche_texte` in `gewatec_roh`.
+
 ## 1.975.1 – Beilagen: mehrere Zertifikate einer Bestellung (30.11.2026)
 
 Hat eine Bestellung mehrere Zertifikate (Rahmen mit Abrufen, mehrere Chargen), zeigt das Lieferschein-Fenster alle mit Position und Charge, hakt aber keines vor.
