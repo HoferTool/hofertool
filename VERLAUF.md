@@ -1612,3 +1612,4 @@ Stammdaten (1.967.6): Material der HOCO Nr. lässt sich antippen und ändern (re
 
 Prüfberichte (1.967.7): Zeilen mit gleicher Nr. (z. B. zwei Seiten eines alten Excel-Berichts mit 01, 02, 03) bekommen eigene Kennungen; vorher füllte eine Eingabe oben die gleiche Zeile unten mit (Patrick 30. November 2026).
 Pad Mode (1.976.1): Kachel Stückzahl mahnt nach der Neuanmeldung nicht mehr fälschlich rot. Kam die Abfrage der Stände gleich nach der Anmeldung nicht durch (schonender Abruf „besetzt“), galt das als „keine Stände“; jetzt fasst `tagesmengen` zweimal nach, markiert sonst „unbekannt“ (keine Mahnung) und das Pad lädt nach 20 s still nochmals. Test `pad_stueckzahl_anmeldung.py`, im Fake `TEST.lesenStoerung` (Patrick 30. November 2026).
+- 1.976.2 (30.11.2026): HOFERTIME Stempel-Pad zeigt unten eine kleine Zustandszeile der Kamera (Fehlersuche: Kamera geht sofort aus).

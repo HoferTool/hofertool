@@ -18199,3 +18199,6 @@ body.dunkel .erp-beilagen__info, body.dunkel .erp-beilagen__leer { color: #c5d0d
 .erp-lsteile { display: flex; flex-direction: column; gap: 4px; flex: 3 1 320px; min-width: 0; }
 .erp-lsteil { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .erp-lsteil > * { min-width: 0; }
+
+/* 1.976.2: Zustandszeile der Kamera am Stempel-Pad (zur Fehlersuche) */
+.ze-panel__diag { position: fixed; left: 8px; right: 110px; bottom: 6px; margin: 0; font-size: 11px; line-height: 1.3; color: rgba(255,255,255,.75); background: rgba(0,0,0,.35); padding: 3px 6px; border-radius: 4px; z-index: 50; pointer-events: none; }

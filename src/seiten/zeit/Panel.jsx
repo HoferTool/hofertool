@@ -67,7 +67,21 @@ function kameraMerken(an) { try { localStorage.setItem(KAMERA_KEY, an ? "an" : "
 // Dieselbe Person zweimal nacheinander erkannt → wählen. Das Gesicht muss
 // gross genug sein (steht vor dem Panel), wer gerade gestempelt hat, wird
 // 20 Sekunden nicht nochmals gewählt.
+// Seit 1.976.2 (Patrick 30. November 2026: „die Kamera geht nicht, sie
+// schaltet immer sofort wieder aus“): eine kleine graue Zeile unten am
+// Panel zeigt, was die Kamera tut (welche Kamera, an/stumm/aus, wie oft
+// gestartet und aufgeräumt, letzte Ereignisse). Am iPad kann man sonst
+// nicht hineinschauen; ein Bildschirmfoto davon zeigt die Ursache.
+const APP_STAND = "1.976.2";
+const KDIAG = { starts: 0, aufgeraeumt: 0, log: [] };
+function kdiag(t) {
+  const z = new Date();
+  KDIAG.log.push(String(z.getHours()).padStart(2, "0") + ":" + String(z.getMinutes()).padStart(2, "0") + ":" + String(z.getSeconds()).padStart(2, "0") + " " + t);
+  while (KDIAG.log.length > 6) KDIAG.log.shift();
+}
+
 function useErkennung({ an, aktiv, leute, waehlen }) {
+  const [diag, setDiag] = useState("");
   const video = useRef(null);
   const [gesichter, setGesichter] = useState(null);
   const [stand, setStand] = useState("");
@@ -164,10 +178,20 @@ function useErkennung({ an, aktiv, leute, waehlen }) {
         stopp = s;
         stream = video.current && video.current.srcObject;
         haenger = 0;
+        KDIAG.starts++;
+        const sp = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+        if (sp) {
+          const st = sp.getSettings ? sp.getSettings() : {};
+          kdiag("an: " + (sp.label || "?") + " / " + (st.facingMode || "-") + " " + (st.width || "") + "x" + (st.height || ""));
+          sp.addEventListener("ended", () => kdiag("Spur beendet"));
+          sp.addEventListener("mute", () => kdiag("stumm"));
+          sp.addEventListener("unmute", () => kdiag("wieder da"));
+        }
         setStand(""); setFehler(false);
         if (!timer) runde();
       }, (f) => {
         startet = false;
+        kdiag("Fehler: " + (f && (f.name || f.message) ? (f.name || "") + " " + (f.message || "") : f));
         setStand("Kamera nicht erlaubt: " + (f && f.message ? f.message : f)); setFehler(true);
       });
     };
@@ -176,6 +200,9 @@ function useErkennung({ an, aktiv, leute, waehlen }) {
       const v = video.current;
       if (!v) return;
       const spur = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+      setDiag("Kamera: " + (spur ? (spur.readyState + (spur.muted ? ", stumm" : "") + (spur.enabled ? "" : ", aus")) : "keine")
+        + " · Video " + (v.paused ? "pausiert" : "läuft") + " " + v.readyState + " t=" + Math.round(v.currentTime)
+        + " · Starts " + KDIAG.starts + " · Aufgeräumt " + KDIAG.aufgeraeumt + " · " + APP_STAND + " · " + KDIAG.log.join(" | "));
       const aus = !spur || spur.readyState === "ended" || v.srcObject !== stream;
       if (aus) { starten(); return; }
       if (v.paused) v.play().catch(() => {});
@@ -195,6 +222,7 @@ function useErkennung({ an, aktiv, leute, waehlen }) {
     document.addEventListener("visibilitychange", sichtbar);
     starten();
     return () => {
+      KDIAG.aufgeraeumt++; kdiag("aufgeräumt");
       weg = true; clearTimeout(timer); clearInterval(waechter);
       document.removeEventListener("visibilitychange", sichtbar);
       if (stopp) stopp();
@@ -220,7 +248,7 @@ function useErkennung({ an, aktiv, leute, waehlen }) {
     setGesichter((alt0) => (alt0 || []).map((g) => g.person_id === personId ? { ...g, muster: (g.muster || []).slice(0, -1) } : g));
   }
 
-  return { video, bereit, stand, fehler, hinweis, lernen, verlernen, vergessen: () => { erkannt.current = null; }, anzahl: gesichter ? gesichter.length : 0 };
+  return { diag, video, bereit, stand, fehler, hinweis, lernen, verlernen, vergessen: () => { erkannt.current = null; }, anzahl: gesichter ? gesichter.length : 0 };
 }
 
 // Saldo am Panel ohne Stempeln (Wunsch Patrick 18. November 2026: „es
@@ -449,6 +477,7 @@ export default function Panel() {
           {kamera ? "📷 Kamera aus" : "📷 Kamera an"}</button>}
       </div>
       {erk.stand && <p className="klein" id="ze-panel-kamera-stand">{erk.stand}</p>}
+      {erk.diag && <p className="ze-panel__diag" id="ze-panel-diag">{erk.diag}</p>}
       {fehler && <div className="karte karte--fehler"><p>{fehler}</p></div>}
       {!leute && !fehler && <div className="laedt">Wird geladen …</div>}
       <div className={"ze-panel__kacheln" + (kachelPasst ? " ze-panel__kacheln--passt" : "")} ref={kachelRef} style={kachelStil}>
