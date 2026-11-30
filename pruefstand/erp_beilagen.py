@@ -30,6 +30,8 @@ TEST.daten.erp_bewegungen = [
   { id: 'bw2', artikel_id: 'r1', lager_id: 'L1', charge: 'WE-2026008792-1', menge: -10, art: 'entnahme', beleg_id: 'fa1', datum: '2026-11-10' }];
 TEST.daten.material_zertifikate = [
   { id: 'z1', be_nr: '2026008792', pos: 10, name: 'Zeugnis 3.1.png', url: 'https://probe.invalid/zeugnis.png', charge: 'S123', erstellt_am: '2026-11-10T08:00:00Z' },
+  { id: 'z3', be_nr: '2026008790', name: 'A.png', url: 'https://probe.invalid/a.png', charge: 'C1', erstellt_am: '2026-11-10T08:00:00Z' },
+  { id: 'z4', be_nr: '2026008790', name: 'B.png', url: 'https://probe.invalid/b.png', charge: 'C2', erstellt_am: '2026-11-11T08:00:00Z' },
   { id: 'z2', be_nr: '2099999999', name: 'Fremd.png', url: 'https://probe.invalid/fremd.png', erstellt_am: '2026-11-10T08:00:00Z' }];
 TEST.daten.pruefprotokolle = [
   { id: 'pp1', hoco_nr: '10099-0594', fa_nr: '2026FA01', kopf: { art: 'endkontrolle', zeilen: [] }, werte: {}, entscheid: 'i.O.', abgeschlossen_am: '2026-11-20T10:00:00Z', erstellt_am: '2026-11-20T09:00:00Z' },
@@ -71,6 +73,17 @@ with sync_playwright() as p:
     n = int(pg.locator("[data-erp-vorschau-seiten]").get_attribute("data-erp-vorschau-seiten"))
     pruefe(n >= 3, "Vorschau: Lieferschein + Zertifikat + Prüfbericht = %d Seiten" % n)
     pg.locator("[data-erp-vorschau] [data-nein]").click(); pg.wait_for_timeout(300)
+    while pg.locator(".gf [data-nein]").count(): pg.locator(".gf [data-nein]").last.click(); pg.wait_for_timeout(200)
+    # Spalte „Zertifikat“ in der Liste der Bestellungen (1.975.0)
+    pg.click("[data-erp-reiter='bestellung']"); pg.wait_for_timeout(1200)
+    pruefe("Zertifikat" in pg.locator(".erp-tabelle thead").first.inner_text(), "Bestellliste: Spalte Zertifikat")
+    z = pg.locator("[data-erp-zeile='be1']")
+    pruefe(z.locator("[data-erp-zert-link]").count() == 1, "Bestellung mit Zertifikat hat den Link")
+    pruefe(pg.locator("[data-erp-zeile='be3'] [data-erp-zert-link]").count() == 0, "Bestellung ohne Zertifikat: leer")
+    pruefe(pg.locator("[data-erp-zeile='be2'] [data-erp-zert-link]").all_inner_texts() == ["📄 C1", "📄 C2"], "zwei Chargen: zwei Links mit Charge: %s" % pg.locator("[data-erp-zeile='be2'] [data-erp-zert-link]").all_inner_texts())
+    n0 = pg.locator("[data-erp-beleg]").count()
+    z.locator("[data-erp-zert-link]").click(); pg.wait_for_timeout(800)
+    pruefe(pg.locator("[data-erp-beleg]").count() == n0, "Link öffnet das Zertifikat, nicht die Bestellung")
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

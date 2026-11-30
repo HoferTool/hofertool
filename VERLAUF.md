@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.975.0 – Bestellliste mit Zertifikat-Spalte (30.11.2026)
+
+In der Liste der Bestellungen zeigt die Spalte „Zertifikat“ einen Link je angefügtem Rohmaterialzertifikat (bei mehreren Chargen mehrere, beschriftet mit der Charge).
+
 ## 1.974.0 – Lieferschein mit Beilagen drucken (30.11.2026)
 
 Nach „Lieferschein anlegen“ in der Logistik fragt das ERP, was mitgedruckt wird: Rohmaterialzertifikate (über FA → Bestellung), Prüfprotokolle des FA, spezielle Prüfberichte (am FA oder Auftrag, sobald es sie gibt). Die Seiten kommen hinter den Lieferschein in die Vorschau bzw. auf den Drucker. Prüfung `erp_beilagen.py`.

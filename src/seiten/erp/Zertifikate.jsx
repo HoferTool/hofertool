@@ -255,3 +255,36 @@ export function ArtikelZertifikate({ d, a }) {
         leer={quellen.length ? "Zu den Bestellungen dieses Artikels ist noch kein Zertifikat angefügt." : "Keine Rohmaterial-Bestellungen zu diesem Artikel gefunden."} />}
   </div>;
 }
+
+// Spalte „Zertifikat“ in der Liste der Bestellungen (1.975.0, Patrick 30. November 2026:
+// „in der liste der bestellungen eine spalte mit dem link zum rohmaterialzertifikat,
+// wenn vorhanden“). Einmal alle Zertifikate (nur Nr., Name, Adresse), je Bestellnummer.
+export function useZertifikateJeBestellung(an) {
+  const [je, setJe] = useState(() => new Map());
+  useEffect(() => {
+    if (!an) return undefined;
+    let weg = false;
+    const laden = async () => {
+      try {
+        const r = await alt.zeitlimit(alt.db.from(TABELLE).select("id, be_nr, name, url, charge").order("erstellt_am", { ascending: true }).limit(10000), 15000, "Zertifikate");
+        if (r.error) throw r.error;
+        const m = new Map();
+        (r.data || []).forEach((z) => { const k = String(z.be_nr || ""); if (k) m.set(k, (m.get(k) || []).concat([z])); });
+        if (!weg) setJe(m);
+      } catch { /* ohne Tabelle bleibt die Spalte leer */ }
+    };
+    laden();
+    window.addEventListener("hofer-erp-neu", laden);
+    return () => { weg = true; window.removeEventListener("hofer-erp-neu", laden); };
+  }, [an]);
+  return je;
+}
+
+export function ZertLinks({ liste }) {
+  if (!liste || !liste.length) return "";
+  return <span className="erp-zert-links" data-erp-zert-links={liste.length}>
+    {/* Mehrere, wenn der Lieferant mehrere Chargen liefert (Patrick): je eines mit Nummer */}
+    {liste.map((z, i) => <a key={z.id} href={z.url} title={(z.name || "Zertifikat") + (z.charge ? " · Charge " + z.charge : "")} data-erp-zert-link=""
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); ansehen(z); }}>{liste.length > 1 ? "📄 " + (z.charge || i + 1) : "📄 Zertifikat"}</a>)}
+  </span>;
+}

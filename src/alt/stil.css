@@ -18192,3 +18192,4 @@ body.dunkel .erp-druckeinst__tabelle th, body.dunkel .erp-druckeinst__tabelle td
 .erp-beilagen__info, .erp-beilagen__leer { color: #5b6573; font-size: 13px; }
 .erp-beilagen__leer { margin: 0; }
 body.dunkel .erp-beilagen__info, body.dunkel .erp-beilagen__leer { color: #c5d0dc !important; }
+.erp-zert-links { display: inline-flex; gap: 6px; white-space: nowrap; }

@@ -19,7 +19,7 @@ import { GFenster, KF, GTabelle, schliessenFragen } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, AG_FORM } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
-import { BestellZertifikate, FaZertifikate } from "./Zertifikate.jsx";
+import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, ZertLinks } from "./Zertifikate.jsx";
 import { useGewatecBelege, useGwAn, gwBelege, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
 
 const heute = () => new Date().toISOString().slice(0, 10);
@@ -122,6 +122,9 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
   const [staende, setStaende] = useState(() => new Set(faStaende));
   const standUm = (w, an) => setStaende((v) => { const n = new Set(v); if (an) n.add(w); else n.delete(w); faStaende = [...n]; return n; });
   const mitArt = typ === "bestellung";
+  const zertJe = useZertifikateJeBestellung(mitArt);
+  // Zertifikat-Spalte vor „Stand“ (letzte Spalte), auch bei den Gewatec-Zeilen
+  const mitZert = (zeile, nr) => (mitArt ? { ...zeile, zellen: zeile.zellen.slice(0, -1).concat([<ZertLinks liste={zertJe.get(String(nr))} />], zeile.zellen.slice(-1)) } : zeile);
   const [arten, setArten] = useState(() => new Set(beArten));
   const artUm = (w, an) => setArten((v) => { const n = new Set(v); if (an) n.add(w); else n.delete(w); beArten = [...n]; return n; });
   const t = BELEGTYP[typ];
@@ -164,20 +167,20 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
       <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel", mitPreis(typ) ? "Netto CHF" : "Menge"]
-          .concat(mitStand ? ["Planwand"] : []).concat(["Stand"])}
+          .concat(mitStand ? ["Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
           const pos = d.posJe.get(b.id) || [];
           const art = pos.map((x) => { const a = d.artikelMap.get(x.artikel_id); const ix = posIdx(d, x); return a ? a.nr + (ix ? " " + ix : "") : x.text; })
             .filter(Boolean);
-          return {
+          return mitZert({
             key: b.id, klasse: stand[1], klick: () => belegOeffnen(d, neu, b),
             zellen: [<b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
               art.slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""),
               mitPreis(typ) ? chf(belegSumme(d, b).netto) : mengeText(pos.reduce((s, x) => s + zahl(x.menge), 0))]
               .concat(mitStand ? [planwandZelle(b)] : []).concat([stand[0]]),
-          };
-        }).concat(gwListenZeilen(d, gwListe, typ))} />
+          }, b.nr);
+        }).concat(gwListenZeilen(d, gwListe, typ).map((z, i) => mitZert(z, gwListe[i].nr)))} />
       {mitGw && gwAn && !warten && !nurOffen && <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 1000)} />}
     </>
   );
