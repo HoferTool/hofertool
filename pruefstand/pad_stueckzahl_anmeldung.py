@@ -1,4 +1,4 @@
-# Stückzahl nach Neuanmeldung (1.975.2, Patrick 30. November 2026: „ich
+# Stückzahl nach Neuanmeldung (1.976.1, Patrick 30. November 2026: „ich
 # gebe ein, und wenn ich mich auf Pad neu anmelde, ist es wieder rot“).
 # Gleich nach der Anmeldung kam die Abfrage der Stände nicht durch und
 # galt als „keine Stände“: Die Kachel mahnte trotz Eintrag. Jetzt fasst

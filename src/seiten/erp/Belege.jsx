@@ -642,11 +642,11 @@ export function geliefert(d, p) {
 
 // Abrufe eines Rahmenauftrags, abgehakt nach der gelieferten Menge
 function Lieferplan({ d, p }) {
-  let rest = geliefert(d, p);
+  const ver = abrufVerteilung(d, p);
   return (
     <ul className="erp-abrufe">{(p.daten.abrufe || []).map((x, i) => {
       const m = zahl(x.menge);
-      const da = Math.min(m, rest); rest -= da;
+      const da = ver[i];
       return <li key={i} className={da >= m ? "erp-gut" : ""}>{lpText(x)}: {mengeText(m)}
         {da > 0 && da < m ? " (" + mengeText(da) + " geliefert)" : da >= m ? " ✓" : ""}</li>;
     })}</ul>
@@ -816,9 +816,10 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen }) {
     .sort((u, v) => (u.ls.datum || "").localeCompare(v.ls.datum || "")) : [];
   const gesamt = lieferungen.reduce((s, z) => s + zahl(z.x.menge), 0);
   const heute0 = heute();
-  let rest = gesamt, rueck = 0, kum = 0, faelligBis = 0;
-  const verteilt = zeilen.map((z) => {
-    const m = zahl(z.menge), da = Math.min(m, Math.max(0, rest)); rest -= da;
+  let rueck = 0, kum = 0, faelligBis = 0;
+  const ver = abrufVerteilung(d, p, zeilen);
+  const verteilt = zeilen.map((z, i) => {
+    const m = zahl(z.menge), da = ver[i];
     const faellig = z.termin ? z.termin <= heute0 : false;
     if (faellig) faelligBis += m;
     if (faellig && da < m) rueck += m - da;
@@ -938,9 +939,8 @@ function LieferplanFenster({ d, aussen, b, p, frisch, zu }) {
 }
 
 export function naechsterAbruf(d, p) {
-  let kum = 0;
-  const g = geliefert(d, p);
-  for (const x of p.daten.abrufe || []) { kum += zahl(x.menge); if (kum > g + 1e-9) return kum - g; }
+  const abr = p.daten.abrufe || [], da = abrufVerteilung(d, p);
+  for (let i = 0; i < abr.length; i++) if (zahl(abr[i].menge) - da[i] > 1e-9) return zahl(abr[i].menge) - da[i];
   return 0;
 }
 
@@ -1090,24 +1090,84 @@ export function chargenWahl(d, artikelId, idx) {
     .map((e) => [e.charge + "|" + (e.lager_id || ""), "Charge " + e.charge + " · " + lagerText(d, e.lager_id) + " · " + mengeText(e.menge), e]);
 }
 
+// Lieferungen auf die Fälligkeiten verteilen (seit 1.976.0, Patrick 30. November 2026:
+// „will auswählen welche fälligkeit ich beliefern will“). Eine Lieferschein-Position mit
+// gewählter Fälligkeit (daten.faelligkeit = { i, termin }) deckt zuerst diese; alles andere
+// wird wie bisher der Reihe nach angerechnet. Gibt je Fälligkeit die gelieferte Menge.
+export function abrufVerteilung(d, p, liste) {
+  const abr = liste || ((p.daten || {}).abrufe || []);
+  const da = abr.map(() => 0);
+  let frei = 0;
+  for (const x of p.id ? folgePositionen(d, p.id, "lieferschein") : []) {
+    let m = zahl(x.menge);
+    const f = (x.daten || {}).faelligkeit;
+    if (f) {
+      // Index zuerst, falls der Lieferplan seither umgestellt wurde über den Termin
+      let i = abr[f.i] && String(abr[f.i].termin || "") === String(f.termin || "") ? f.i
+        : f.termin ? abr.findIndex((z) => String(z.termin || "") === String(f.termin)) : -1;
+      if (i >= 0) { const n = Math.min(m, Math.max(0, zahl(abr[i].menge) - da[i])); da[i] += n; m -= n; }
+    }
+    frei += m;
+  }
+  abr.forEach((z, i) => { const n = Math.min(frei, Math.max(0, zahl(z.menge) - da[i])); da[i] += n; frei -= n; });
+  return da;
+}
+
+// Vorschlag aus dem Lager: der Reihe nach aus den Chargen bis zur gewünschten Menge
+function chargenVorschlag(ch, menge) {
+  let rest = menge;
+  const t = [];
+  for (const c of ch) {
+    if (!(rest > 1e-9)) break;
+    const n = Math.min(rest, c[2].menge);
+    t.push({ charge: c[0], menge: String(n) }); rest -= n;
+  }
+  return t.length ? t : [{ charge: ch.length ? ch[0][0] : "", menge: "0" }];
+}
+
 export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
   // Aus einer Position: nur diese; aus dem Kopf: alle zur Auswahl
   const pos = (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && (!nurPos || p.id === nurPos));
+  // Offene Fälligkeiten je Position als Auswahl [index, Text, offen]
+  const faelligWahl = (p) => {
+    const abr = (p.daten || {}).abrufe || [];
+    const da = abrufVerteilung(d, p);
+    return abr.map((x, i) => [String(i), lpText(x) + " · offen " + mengeText(Math.max(0, zahl(x.menge) - da[i])), Math.max(0, zahl(x.menge) - da[i])])
+      .filter((x) => x[2] > 1e-9);
+  };
   const [w, setW] = useState(() => pos.map((p) => {
     const offen = Math.max(0, zahl(p.menge) - geliefert(d, p));
     const ch = chargenWahl(d, p.artikel_id, posIdx(d, p));
-    const vor = b.art === "rahmen" ? Math.min(offen, naechsterAbruf(d, p)) : offen;
-    return { id: p.id, an: offen > 0 && ch.length > 0, menge: String(ch.length ? Math.min(vor, ch[0][2].menge) : vor), charge: ch.length ? ch[0][0] : "" };
+    const fw = faelligWahl(p);
+    const vor = fw.length ? Math.min(offen, fw[0][2]) : offen;
+    const lager = ch.reduce((s2, c) => s2 + c[2].menge, 0);
+    return { id: p.id, an: offen > 0 && ch.length > 0, faellig: fw.length ? fw[0][0] : "", teile: chargenVorschlag(ch, Math.min(vor, lager)) };
   }));
   const [laeuft, setLaeuft] = useState(false);
   const setzen = (i, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, [name]: v } : x)));
+  const teilSetzen = (i, k, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, teile: x.teile.map((t, m) => (m === k ? { ...t, [name]: v } : t)) } : x)));
+  // Andere Fälligkeit gewählt: Menge auf deren offenen Teil vorschlagen (so weit Lager reicht)
+  const faelligSetzen = (i, v) => {
+    const p = pos[i];
+    const f = faelligWahl(p).find((x) => x[0] === v);
+    const ch = chargenWahl(d, p.artikel_id, posIdx(d, p));
+    const lager = ch.reduce((s2, c) => s2 + c[2].menge, 0);
+    const offen = Math.max(0, zahl(p.menge) - geliefert(d, p));
+    setW((l) => l.map((x, j) => (j === i ? { ...x, faellig: v, teile: chargenVorschlag(ch, Math.min(f ? f[2] : offen, offen, lager)) } : x)));
+  };
+  const summe = (x) => x.teile.reduce((s2, t) => s2 + zahl(t.menge), 0);
   const los = async () => {
-    const wahl = w.map((x, i) => ({ ...x, p: pos[i] })).filter((x) => x.an && zahl(x.menge) > 0);
+    const wahl = w.map((x, i) => ({ ...x, p: pos[i] })).filter((x) => x.an && summe(x) > 0);
     if (!wahl.length) { alt.meldung("Keine Menge gewählt.", "warn"); return; }
     for (const x of wahl) {
-      const e = chargenWahl(d, x.p.artikel_id, posIdx(d, x.p)).find((c) => c[0] === x.charge);
-      if (!e) throw new Error("Position " + x.p.pos + ": Charge wählen (nur Bestand mit gleichem Index).");
-      if (zahl(x.menge) > e[2].menge + 1e-9) throw new Error("Position " + x.p.pos + ": nur " + mengeText(e[2].menge) + " an Lager in dieser Charge.");
+      const ch = chargenWahl(d, x.p.artikel_id, posIdx(d, x.p));
+      const je = new Map();
+      for (const t of x.teile.filter((t) => zahl(t.menge) > 0)) {
+        const e = ch.find((c) => c[0] === t.charge);
+        if (!e) throw new Error("Position " + x.p.pos + ": Charge wählen (nur Bestand mit gleichem Index).");
+        je.set(t.charge, (je.get(t.charge) || 0) + zahl(t.menge));
+        if (je.get(t.charge) > e[2].menge + 1e-9) throw new Error("Position " + x.p.pos + ": nur " + mengeText(e[2].menge) + " an Lager in Charge " + e[2].charge + ".");
+      }
     }
     setLaeuft(true);
     const ls = await einfuegen("erp_belege", { typ: "lieferschein", nr: naechsteBelegNr(d, "lieferschein"), partner_id: b.partner_id,
@@ -1115,12 +1175,18 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
         ihre_datum: b.daten.ihre_datum, zeichen: b.daten.zeichen, liefer: b.daten.liefer, versand: b.daten.versand } });
     let n = 10;
     for (const x of wahl) {
-      const [charge, lager] = x.charge.split("|");
-      const lp = await einfuegen("erp_positionen", { beleg_id: ls.id, pos: n, artikel_id: x.p.artikel_id, text: x.p.text, menge: zahl(x.menge),
-        einheit: x.p.einheit, bezug_id: x.p.id, daten: { charge, idx: posIdx(d, x.p) } });
-      await buchen({ artikel_id: x.p.artikel_id, idx: posIdx(d, x.p), lager_id: lager || null, charge, menge: -zahl(x.menge), art: "lieferung",
-        beleg_id: ls.id, position_id: lp.id, herkunft: "LS " + ls.nr });
-      n += 10;
+      const abr = (x.p.daten || {}).abrufe || [];
+      const fi = x.faellig !== "" ? Number(x.faellig) : -1;
+      const faelligkeit = abr[fi] ? { i: fi, termin: abr[fi].termin || "" } : undefined;
+      // Je Charge eine Lieferschein-Position, damit Rückverfolgung und Lagerbuchung stimmen
+      for (const t of x.teile.filter((t) => zahl(t.menge) > 0)) {
+        const [charge, lager] = t.charge.split("|");
+        const lp = await einfuegen("erp_positionen", { beleg_id: ls.id, pos: n, artikel_id: x.p.artikel_id, text: x.p.text, menge: zahl(t.menge),
+          einheit: x.p.einheit, bezug_id: x.p.id, daten: { charge, idx: posIdx(d, x.p), ...(faelligkeit ? { faelligkeit } : {}) } });
+        await buchen({ artikel_id: x.p.artikel_id, idx: posIdx(d, x.p), lager_id: lager || null, charge, menge: -zahl(t.menge), art: "lieferung",
+          beleg_id: ls.id, position_id: lp.id, herkunft: "LS " + ls.nr });
+        n += 10;
+      }
     }
     alt.meldung("Lieferschein " + ls.nr + " erstellt.", "gut");
     zu(); await fertig(ls);
@@ -1132,14 +1198,27 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
       {pos.map((p, i) => {
         const a = d.artikelMap.get(p.artikel_id);
         const ch = chargenWahl(d, p.artikel_id, posIdx(d, p));
+        const lager = ch.reduce((s2, c) => s2 + c[2].menge, 0);
+        const fw = faelligWahl(p);
         return (
-          <div key={p.id} className="erp-liste__zeile erp-wahlzeile" data-erp-lspos={p.pos}>
+          <div key={p.id} className="erp-liste__zeile erp-wahlzeile erp-lswahl" data-erp-lspos={p.pos}>
             <label className="feld-haken"><input type="checkbox" checked={w[i].an} onChange={(e) => setzen(i, "an", e.target.checked)} />
-              <span><b>{p.pos}</b> {artikelIdxText(a, posIdx(d, p))}<br /><small>bestellt {mengeText(p.menge)}, geliefert {mengeText(geliefert(d, p))}
-                {b.art === "rahmen" && naechsterAbruf(d, p) ? ", nächster Abruf " + mengeText(naechsterAbruf(d, p)) : ""}</small></span></label>
-            <Feld f={{ name: "menge", label: "Menge", typ: "zahl" }} wert={w[i].menge} setzen={(v) => setzen(i, "menge", v)} />
-            <Feld f={{ name: "charge", label: "Charge", auswahl: ch.length ? ch.map(([k, t]) => [k, t]) : [["", "kein Bestand mit Index " + (posIdx(d, p) || "–")]] }}
-              wert={w[i].charge} setzen={(v) => setzen(i, "charge", v)} />
+              <span><b>{p.pos}</b> {artikelIdxText(a, posIdx(d, p))}<br /><small>bestellt {mengeText(p.menge)}, geliefert {mengeText(geliefert(d, p))}, an Lager {mengeText(lager)}</small></span></label>
+            {fw.length > 0 && <div data-erp-lsfaellig="">
+              <Feld f={{ name: "faellig", label: "Fälligkeit beliefern", auswahl: fw.map(([k, t]) => [k, t]) }} wert={w[i].faellig} setzen={(v) => faelligSetzen(i, v)} /></div>}
+            <div className="erp-lsteile">
+              {w[i].teile.map((t, k) => (
+                <div key={k} className="erp-lsteil" data-erp-lsteil={k}>
+                  <Feld f={{ name: "menge", label: k ? "Menge" : "Menge vom Lager", typ: "zahl" }} wert={t.menge} setzen={(v) => teilSetzen(i, k, "menge", v)} />
+                  <Feld f={{ name: "charge", label: "Charge / Lagerplatz", auswahl: ch.length ? ch.map(([kk, tt]) => [kk, tt]) : [["", "kein Bestand mit Index " + (posIdx(d, p) || "–")]] }}
+                    wert={t.charge} setzen={(v) => teilSetzen(i, k, "charge", v)} />
+                  {w[i].teile.length > 1 && <button type="button" className="knopf knopf--klein knopf--still" title="Diese Charge weglassen"
+                    onClick={() => setzen(i, "teile", w[i].teile.filter((_, m) => m !== k))}>✕</button>}
+                </div>))}
+              {ch.length > 1 && <button type="button" className="knopf knopf--klein" data-erp-lsteil-neu=""
+                onClick={() => setzen(i, "teile", w[i].teile.concat([{ charge: (ch.find((c) => !w[i].teile.some((t) => t.charge === c[0])) || ch[0])[0], menge: "0" }]))}>+ weitere Charge</button>}
+              {w[i].teile.length > 1 && <small> Total {mengeText(summe(w[i]))}</small>}
+            </div>
           </div>);
       })}
       <div className="dialog__knoepfe">

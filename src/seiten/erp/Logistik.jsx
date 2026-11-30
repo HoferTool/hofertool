@@ -13,7 +13,7 @@ import { Tabelle, Suche, passt, useListeAnzeigen } from "./teile.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
 import { beilagenFragen } from "./Beilagen.jsx";
-import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl } from "./Belege.jsx";
+import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung } from "./Belege.jsx";
 import { allesLaden, gebucht, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
 
 // Beim Wechsel in den Reiter ist unten nichts offen (Wunsch Patrick 27. November 2026); nur nach
@@ -90,8 +90,10 @@ export function offeneLieferungen(d) {
       const g = geliefert(d, p);
       const offen = Math.max(0, zahl(p.menge) - g);
       if (!(offen > 0)) return;
-      let kum = 0, faellig = p.termin || "";
-      for (const x of ((p.daten || {}).abrufe || [])) { kum += zahl(x.menge); if (kum > g + 1e-9) { faellig = x.abruf ? "" : x.termin || faellig; break; } }
+      let faellig = p.termin || "";
+      const abr = (p.daten || {}).abrufe || [], ver = abrufVerteilung(d, p);
+      const i = abr.findIndex((x, k) => zahl(x.menge) - ver[k] > 1e-9);
+      if (i >= 0) faellig = abr[i].abruf ? "" : abr[i].termin || faellig;
       const lager = chargenWahl(d, p.artikel_id, posIdx(d, p)).reduce((s2, c) => s2 + c[2].menge, 0);
       z.push({ b, p, offen, faellig, lager });
     });
@@ -106,12 +108,13 @@ export function lieferplanListe(d, von, bis) {
   const z = [];
   d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((b) => {
     (d.posJe.get(b.id) || []).filter((p) => p.artikel_id || p.text).forEach((p) => {
-      let rest = geliefert(d, p);
-      const abrufe = ((p.daten || {}).abrufe || []).filter((x) => zahl(x.menge) > 0);
-      const faell = abrufe.length ? abrufe.map((x) => ({ termin: String(x.termin || "").slice(0, 10), menge: zahl(x.menge) }))
-        : [{ termin: p.termin || "", menge: zahl(p.menge) }];
+      // Gelieferte Menge je Fälligkeit, gewählte Fälligkeiten zuerst (abrufVerteilung)
+      const alle = (p.daten || {}).abrufe || [], ver = abrufVerteilung(d, p);
+      const abrufe = alle.map((x, k) => ({ x, da: ver[k] })).filter((z) => zahl(z.x.menge) > 0);
+      const faell = abrufe.length ? abrufe.map((z) => ({ termin: String(z.x.termin || "").slice(0, 10), menge: zahl(z.x.menge), da: z.da }))
+        : [{ termin: p.termin || "", menge: zahl(p.menge), da: geliefert(d, p) }];
       faell.forEach((f) => {
-        const ab = Math.min(rest, f.menge); rest -= ab;
+        const ab = Math.min(f.menge, f.da);
         const offen = f.menge - ab;
         if (offen > 1e-9 && f.termin && f.termin >= von && f.termin <= bis) z.push({ b, p, termin: f.termin, offen });
       });
