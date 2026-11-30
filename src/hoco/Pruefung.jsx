@@ -13,13 +13,14 @@ import { createPortal } from "react-dom";
 import { STIL, briefkopf } from "../seiten/qs/achtdBlatt.js";
 import { alt } from "../bruecke.jsx";
 import {
-  ARTEN, AQL_WERTE, stammMitMassen, stammSpeichern, excelMasse, zeilenId, toleranz, toleranzText, fehltTabelle, lehrenAus,
+  ARTEN, aqlZahl, niveauNorm, stammMitMassen, stammSpeichern, excelMasse, zeilenId, toleranz, toleranzText, fehltTabelle, lehrenAus,
   bildVon, massBildHochladen, kopfInStammdaten, pmAnzeige,
 } from "../daten/pruefbericht.js";
 import { FormLage } from "../einrichtblatt/markiert.jsx";
 import { masseInQsOeffnen } from "../seiten/qs/qsSprung.js";
 import { pmWaehlen, pmAutomatisch } from "./PmWahl.jsx";
 import { useEntwurfZurueck } from "../teile/lokalZurueck.js";
+import AqlFelder from "./AqlFelder.jsx";
 
 const KOPF = [["bezeichnung", "Artikel"], ["zeichnung", "Zeichnung"], ["index", "Index"], ["alltol", "Allg. Toleranz"]];
 
@@ -50,7 +51,9 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
   if (fehler) return <section className="karte hocoteil__karte"><div className="karte__kopf"><h2>Prüfung</h2></div><p className="hinweis">{fehler}</p></section>;
   if (!w) return <section className="karte hocoteil__karte"><div className="karte__kopf"><h2>Prüfung</h2></div><p className="klein">Wird geladen …</p></section>;
 
-  const vergl = (x) => (qs ? { zeilen: x.zeilen || [], kopf: x.kopf || {} } : { arten: x.arten || [], aql: x.aql ?? "", niveau: x.niveau || "" });
+  // AQL und Niveau lassen sich in beiden Ansichten ändern (seit 1.981.0)
+  const vergl = (x) => (qs ? { zeilen: x.zeilen || [], kopf: x.kopf || {}, aql: String(x.aql ?? ""), niveau: x.niveau || "" }
+    : { arten: x.arten || [], aql: String(x.aql ?? ""), niveau: x.niveau || "" });
   const geaendert = JSON.stringify(vergl(w)) !== JSON.stringify(vergl(st)) || (qs && st.aus === "excel");
   const artUm = (id) => setW((x) => ({ ...x, arten: x.arten.includes(id) ? x.arten.filter((a) => a !== id) : ARTEN.map((a) => a.id).filter((a) => a === id || x.arten.includes(a)) }));
   const zeileSetzen = (id, n, v) => setW((x) => ({ ...x, zeilen: x.zeilen.map((z) => (z.id === id ? { ...z, [n]: v } : z)) }));
@@ -97,13 +100,12 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
       // jede Ansicht schreibt nur ihren Teil, damit sie sich nicht überschreiben
       // Artikel, Zeichnung, Index mit den Stammdaten abgleichen (Index nur nach Rückfrage)
       const kopf = qs ? await kopfInStammdaten(hoco, w.kopf) : w.kopf;
-      const felder = qs ? { zeilen: w.zeilen, kopf }
-        : { arten: w.arten, aql: w.aql === "" ? null : Number(w.aql), niveau: w.niveau || null };
+      const aqlNiveau = { aql: aqlZahl(w.aql), niveau: niveauNorm(w.niveau) };
+      const felder = qs ? { zeilen: w.zeilen, kopf, ...aqlNiveau } : { arten: w.arten, ...aqlNiveau };
       await stammSpeichern(hoco, felder);
       alt.meldung("Prüfung gespeichert", "gut");
       setSt({ ...st, ...felder, aus: "stamm" });
-      if (!qs) setW({ ...w, aql: felder.aql ?? "", niveau: felder.niveau || "" });
-      else setW({ ...w, kopf });
+      setW({ ...w, ...(qs ? { kopf } : {}), aql: felder.aql ?? "", niveau: felder.niveau || "" });
     } catch (f) { alt.meldung(fehltTabelle(f) ? "sql/pruef-stamm.sql fehlt noch." : alt.fehlertext(f), "fehler"); }
     finally { setLaeuft(false); }
   };
@@ -146,10 +148,7 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
       </div>
       {w.arten.includes("aql") ? (
         <div className="pst-zeile">
-          <label>AQL<select value={String(w.aql === "" ? "" : w.aql)} disabled={!schreibt} onChange={(e) => setW({ ...w, aql: e.target.value === "" ? "" : Number(e.target.value) })}>
-            <option value="">1.0 (Vorgabe)</option>{AQL_WERTE.map((a) => <option key={a} value={String(a)}>{a}</option>)}</select></label>
-          <label>Prüfniveau<select value={w.niveau} disabled={!schreibt} onChange={(e) => setW({ ...w, niveau: e.target.value })}>
-            <option value="">II (Vorgabe)</option><option>I</option><option>II</option><option>III</option></select></label>
+          <AqlFelder aql={w.aql} niveau={w.niveau} schreibt={schreibt} vorgabe setzen={(n, v) => setW({ ...w, [n]: v })} />
         </div>
       ) : null}
       {knoepfeUnten(false)}
@@ -164,6 +163,7 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
         <span className="klein">{anzahl} Masse · gilt für alle Prüfprotokolle dieser HOCO Nr.</span></div>
 
       <div className="pst-zeile">
+        <AqlFelder aql={w.aql} niveau={w.niveau} schreibt={schreibt} vorgabe setzen={(n, v) => setW({ ...w, [n]: v })} />
         {KOPF.map(([n, t]) => (
           <label key={n}>{t}<input value={w.kopf[n] || ""} disabled={!schreibt} onChange={(e) => setW({ ...w, kopf: { ...w.kopf, [n]: e.target.value } })} /></label>
         ))}

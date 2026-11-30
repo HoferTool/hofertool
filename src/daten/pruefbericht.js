@@ -705,10 +705,32 @@ function feld(reihe, spalte) {
   return d - 3 < FOLGE.length ? FOLGE[d - 3] : "u";
 }
 
+// AQL und Niveau eintippen statt wählen (seit 1.981.0, Wunsch Patrick
+// 30. November 2026: „man soll es eingeben können statt auswählen“).
+// Die Norm kennt nur die Stufen in AQL_WERTE: ein Wert dazwischen gilt als
+// die nächst strengere Stufe (z. B. 2 → 1.5), damit nie zu locker geprüft wird.
+export function aqlZahl(v) {
+  const n = Number(String(v ?? "").trim().replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+export function aqlStufe(v) {
+  const n = aqlZahl(v);
+  if (n == null) return null;
+  let st = AQL_WERTE[0];
+  for (const a of AQL_WERTE) if (a <= n + 1e-9) st = a;
+  return st;
+}
+// „1“, „i“, „2“ … → I, II, III; sonst null
+export function niveauNorm(v) {
+  const t = String(v ?? "").trim().toUpperCase();
+  return { "1": "I", I: "I", "2": "II", II: "II", "3": "III", III: "III" }[t] || null;
+}
+
 // { buchstabe, n, ac, re, hundert } für Losgrösse, AQL und Niveau
 export function aqlPlan(los, aql, niveau = "II") {
   los = Math.floor(Number(los) || 0);
-  const spalte = AQL_WERTE.findIndex((a) => Math.abs(a - Number(aql)) < 1e-9);
+  niveau = niveauNorm(niveau) || "II";
+  const spalte = AQL_WERTE.indexOf(aqlStufe(aql));
   if (los < 2 || spalte < 0) return null;
   const nv = NIVEAU[niveau] || NIVEAU.II;
   const start = BUCHST.indexOf(nv[LOSE.findIndex((g) => los <= g)]);

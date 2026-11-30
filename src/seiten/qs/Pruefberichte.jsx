@@ -28,12 +28,13 @@ import { STIL, briefkopf } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
 import { istFaellig } from "../../daten/pruefmittel.js";
 import Pruefung, { MasseBlatt } from "../../hoco/Pruefung.jsx";
+import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { dokZeigen } from "../../teile/DokAbruf.jsx";
 import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen, messZeit } from "../../daten/messberichte.js";
 import {
-  ARTEN, artVon, artName, istZwischen, TEILE, AQL_WERTE, aqlPlan, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
+  ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
 } from "../../daten/pruefbericht.js";
 
@@ -854,7 +855,7 @@ function Protokoll({ p, zurueck }) {
         <KopfRaster kopf={w.kopf.vorlage || {}} w={w} hoco={hoco} />
         <div className="pb-felder">
           <label className={!String(w.fa_nr || "").trim() ? "pb-pflicht" : ""}>FA Nr.<input value={w.fa_nr || ""} disabled={!schreibt} onChange={(x) => setzen("fa_nr", x.target.value)} /></label>
-          {art === "aql" ? <AqlKopf k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} werte={w.werte} entscheid={w.entscheid} entscheidSetzen={(v) => setzen("entscheid", v)} /> : null}
+          {art === "aql" ? <AqlKopf hoco={hoco} k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} werte={w.werte} entscheid={w.entscheid} entscheidSetzen={(v) => setzen("entscheid", v)} /> : null}
           <label className="pb-felder__rechts">Maschine<MaschineWahl wert={w.kopf.maschine || ""} schreibt={schreibt} setzen={(v) => kopfSetzen("maschine", v)} /></label>
         </div>
 
@@ -1145,16 +1146,27 @@ function TeileTabelle({ zeilen, w, schreibt, aendern }) {
 }
 
 // AQL: Losgrösse, AQL und Prüfniveau ergeben Stichprobe und Annahmezahl
-function AqlKopf({ k, schreibt, setzen, werte, entscheid, entscheidSetzen }) {
+function AqlKopf({ hoco, k, schreibt, setzen, werte, entscheid, entscheidSetzen }) {
   const { plan, ueber, wenig, offen, stand } = aqlStand(k, werte);
+  // Geänderte Werte gelten auch für die nächsten AQL dieser HOCO Nr.
+  // (Patrick 30. November 2026: „gleich dort anpassen, dass es übernimmt“)
+  const gespeichert = useRef({ aql: aqlZahl(k.aql), niveau: niveauNorm(k.niveau) });
+  const inStamm = async () => {
+    const neu0 = { aql: aqlZahl(k.aql), niveau: niveauNorm(k.niveau) };
+    if (!schreibt || !hoco || neu0.aql == null || !neu0.niveau) return;
+    if (neu0.aql === gespeichert.current.aql && neu0.niveau === gespeichert.current.niveau) return;
+    try {
+      await stammSpeichern(hoco, neu0);
+      gespeichert.current = neu0;
+      alt.meldung("AQL " + neu0.aql + " / Niveau " + neu0.niveau + " in die Stammdaten von " + hoco + " übernommen", "gut");
+    } catch (f) { alt.meldung("Stammdaten nicht geändert: " + fehlerText(f), "warn"); }
+  };
   const vorschlag = stand === "an" ? "freigabe" : stand === "zurueck" ? "nacharbeit" : null;
   return (
     <>
       <label>Losgrösse<input inputMode="numeric" value={k.los || ""} disabled={!schreibt} onChange={(x) => setzen("los", x.target.value.replace(/\D/g, ""))} /></label>
-      <label>AQL<select value={String(k.aql ?? 1)} disabled={!schreibt} onChange={(x) => setzen("aql", Number(x.target.value))}>
-        {AQL_WERTE.map((a) => <option key={a} value={String(a)}>{a}</option>)}</select></label>
-      <label>Prüfniveau<select value={k.niveau || "II"} disabled={!schreibt} onChange={(x) => setzen("niveau", x.target.value)}>
-        {["I", "II", "III"].map((a) => <option key={a}>{a}</option>)}</select></label>
+      {/* Eintippen; beim Verlassen des Feldes auch in die Stammdaten (seit 1.981.0) */}
+      <AqlFelder aql={k.aql} niveau={k.niveau} schreibt={schreibt} setzen={setzen} onBlur={inStamm} />
       <div className="pb-aql" id="pb-aql" data-pbaqlstand={stand}>
         {plan ? <>
           <b>Stichprobe {alt.zahlText(plan.n)} Stück</b>{plan.hundert ? " (ganzes Los)" : ""} · Kennbuchstabe {plan.buchstabe} ·

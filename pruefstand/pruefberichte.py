@@ -292,6 +292,13 @@ with sync_playwright() as p:
     pg.click("#pb-aql-vorschlag"); pg.wait_for_timeout(1200)
     aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
     pruefe(aq[-1].get("entscheid") == "nacharbeit", "Vorschlag übernommen: %s" % aq[-1].get("entscheid"))
+    # AQL und Niveau eintippen, gilt auch für die Stammdaten (seit 1.981.0)
+    pg.fill("#pb-aql [data-aqleingabe], [data-aqleingabe]", "2"); pg.wait_for_timeout(200)
+    pruefe("1.5" in pg.inner_text("[data-aqlstufe]") if pg.locator("[data-aqlstufe]").count() else False, "AQL 2 rechnet mit Stufe 1.5")
+    pg.fill("[data-niveaueingabe]", "3"); pg.locator("[data-niveaueingabe]").blur(); pg.wait_for_timeout(1500)
+    pruefe("125 Stück" in pg.inner_text("#pb-aql"), "Niveau III, Stichprobe 125: " + pg.inner_text("#pb-aql")[:80])
+    stx = pg.evaluate("() => TEST.daten.pruef_stamm[0]")
+    pruefe(stx.get("aql") == 2 and stx.get("niveau") == "III", "AQL/Niveau in die Stammdaten übernommen: %s %s" % (stx.get("aql"), stx.get("niveau")))
     # Auftrag fertig: LL schliesst sich von selbst ab
     pg.evaluate("() => { TEST.daten.pruefprotokolle.push({ id: 'llauto', hoco_nr: '99999-0001', fa_nr: '2026000111', job_id: 'jpb1', kopf: { art: 'll', zeilen: [], auswahl: [] }, werte: { proben: [] }, erstellt_am: new Date().toISOString() });"
                 " TEST.daten.jobs.find(j => j.id === 'jpb1').plan_status = 'fertig'; }")
