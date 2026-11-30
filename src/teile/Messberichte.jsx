@@ -15,7 +15,8 @@ import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "./Fenster.jsx";
 import { wiederOeffner } from "./wiederherstellen.js";
 import { Suchfeld, passtWoerter } from "./Suchfeld.jsx";
-import { messberichteLaden, fehltMessTabelle, urteil, nachHoco } from "../daten/messberichte.js";
+import { messberichteLaden, fehltMessTabelle, urteil, nachHoco, messTabelle, keyencePdf, protokolleFuerHoco, keyenceZuweisen } from "../daten/messberichte.js";
+import { artName } from "../daten/pruefbericht.js";
 
 // Mit hoco (Kachel an der Maschine im Pad, seit 1.444.0) zeigt das
 // Fenster nur die Berichte dieser HOCO Nr., „Alle Berichte“ holt die
@@ -115,19 +116,54 @@ export function KeyenceBerichte({ nur = "" }) {
   );
 }
 
+// Unter dem offenen Bericht (seit 1.978.0): sauberer Bericht als PDF und
+// Zuweisen zu einem Prüfprotokoll derselben HOCO Nr.
+function BerichtKnoepfe({ m }) {
+  const [liste, setListe] = useState(null);
+  const darf = !alt.istExtern() && alt.meineRolle() !== "dienst";
+  const pdf = async () => {
+    try {
+      const blob = await keyencePdf(m);
+      alt.betrachter(URL.createObjectURL(blob), ("Messbericht Keyence " + (m.hoco_nr || "") + ".pdf").replace(/[\\/:*?"<>|]/g, ""), true);
+    } catch (f) { alt.meldung("Bericht ging nicht: " + alt.fehlertext(f), "fehler"); }
+  };
+  const auf = async () => {
+    if (liste) { setListe(null); return; }
+    setListe("laedt");
+    try { setListe(await protokolleFuerHoco(m.hoco_nr)); } catch (f) { setListe([]); alt.meldung("Prüfprotokolle nicht geladen: " + alt.fehlertext(f), "fehler"); }
+  };
+  const umschalten = async (p) => {
+    const an = !((p.kopf || {}).keyence || []).includes(m.id);
+    try {
+      const kopf = await keyenceZuweisen(p, m.id, an);
+      setListe((l) => l.map((x) => x.id === p.id ? { ...x, kopf } : x));
+      alt.meldung(an ? "Dem Prüfprotokoll angefügt" : "Vom Prüfprotokoll entfernt", "gut");
+    } catch (f) { alt.meldung("Ging nicht: " + alt.fehlertext(f), "fehler"); }
+  };
+  return (
+    <div className="mess__knoepfe">
+      <button type="button" className="knopf knopf--klein" data-keyence-pdf={m.id} onClick={pdf}>📄 Bericht</button>
+      {darf && m.hoco_nr ? <button type="button" className="knopf knopf--klein" data-keyence-zuweisen={m.id} onClick={auf}>
+        {liste ? "Schliessen" : "Zu Prüfprotokoll …"}</button> : null}
+      {liste === "laedt" ? <span className="klein">Lädt …</span>
+        : Array.isArray(liste) ? (liste.length
+          ? <ul className="mess__protokolle">{liste.map((p) => {
+              const drin = ((p.kopf || {}).keyence || []).includes(m.id);
+              return <li key={p.id}><button type="button" className={"knopf knopf--klein" + (drin ? " knopf--haupt" : "")} data-keyence-protokoll={p.id} onClick={() => umschalten(p)}>
+                {drin ? "✓ " : "+ "}{artName(p.kopf || {}).name}{p.fa_nr ? " · FA " + p.fa_nr : ""}{p.datum ? " · " + String(p.datum).split("-").reverse().join(".") : ""}{p.abgeschlossen_am ? " · abgeschlossen" : ""}
+              </button></li>;
+            })}</ul>
+          : <span className="klein">Noch kein Prüfprotokoll zu {m.hoco_nr}.</span>) : null}
+    </div>
+  );
+}
+
 function MessWerte({ m }) {
-  const spalten = Array.isArray(m.spalten) ? m.spalten : [];
-  const roh = Array.isArray(m.zeilen) ? m.zeilen.map((z) => Array.isArray(z) ? z : []) : [];
-  const breite = Math.max(spalten.length, ...roh.map((z) => z.length), 0);
-  // Ohne Messwert fehlt dem Gerät eine Spalte: das Urteil (Fehler, NG …)
-  // kommt dann trotzdem in die letzte Spalte, nicht unter „Auflsg.“
-  const zeilen = roh.map((z) => z.length < breite && urteil(z[z.length - 1])
-    ? [...z.slice(0, -1), ...Array(breite - z.length).fill(""), z[z.length - 1]] : z);
-  // Das Gerät schreibt das Urteil je Element in eine Spalte ohne Namen
-  const namen = Array.from({ length: breite }, (_, i) => spalten[i] || (i === breite - 1 ? "Ergebnis" : ""));
+  const { namen, zeilen, breite } = messTabelle(m);
   const kopf = m.kopf && typeof m.kopf === "object" ? Object.entries(m.kopf).filter(([, w]) => w) : [];
   return (
     <div className="mess__werte">
+      <BerichtKnoepfe m={m} />
       {kopf.length > 0 && <dl className="mess__angaben">
         {kopf.map(([k, w]) => <div key={k}><dt>{k}</dt><dd>{w}</dd></div>)}</dl>}
       {zeilen.length

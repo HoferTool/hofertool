@@ -59,12 +59,18 @@ export async function blattPdf(html, fuss) {
       : new Promise((ok) => { b.onload = ok; b.onerror = ok; setTimeout(ok, 5000); })));
     const gesamt = Math.max(1, blatt.offsetHeight);
     const stellen = trennstellen(blatt);
+    // Erzwungene neue Seite (.pdf-neue-seite, seit 1.978.0 vor jedem
+    // angefügten Keyence-Bericht im Prüfprotokoll)
+    const obenB = blatt.getBoundingClientRect().top;
+    const zwang = [...blatt.querySelectorAll(".pdf-neue-seite")].map((x) => Math.floor(x.getBoundingClientRect().top - obenB)).filter((x) => x > 0);
     // Seite 1 beginnt ganz oben mit dem Balken, die weiteren mit Rand oben
     const enden = [];
     let ab = 0;
     while (ab < gesamt - 1) {
       const seite = (HOEHE - UNTEN - (enden.length ? OBEN : 0)) * MM;
       const grenze = ab + seite;
+      const z = zwang.find((x) => x > ab + 5 && x <= Math.min(grenze, gesamt));
+      if (z) { enden.push([ab, z]); ab = z; continue; }
       if (grenze >= gesamt) { enden.push([ab, gesamt]); break; }
       const passend = stellen.filter((s) => s > ab + seite * 0.4 && s <= grenze);
       const ende = passend.length ? passend[passend.length - 1] : Math.floor(grenze);
