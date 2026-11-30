@@ -22,7 +22,7 @@ TEST.daten.erp_belege.push(
   { id: 'fa1', typ: 'fertigung', nr: '2026FA01', partner_id: 'k1', status: 'fertig', datum: '2026-11-20', daten: {} });
 TEST.daten.erp_positionen.push(
   { id: 'ap9', beleg_id: 'ab2', pos: 10, artikel_id: 'a2', menge: 500, einheit: 'Stk', preis: 3.72, termin: '2026-12-01',
-    daten: { abrufe: [{ termin: '2026-12-01', menge: 300 }, { termin: '2026-12-15', menge: 200 }] } });
+    daten: { abrufe: [{ termin: '2026-12-01', menge: 300, bemerkung: 'Abruf BE-4711' }, { termin: '2026-12-15', menge: 200 }] } });
 TEST.daten.erp_bewegungen = [
   { id: 'bw1', artikel_id: 'a2', idx: 'A', lager_id: 'L1', charge: '2026FA01', menge: 150, art: 'fertig', datum: '2026-11-20' },
   { id: 'bw2', artikel_id: 'a2', idx: 'A', lager_id: 'L1', charge: '2026FA02', menge: 400, art: 'fertig', datum: '2026-11-21' }];
@@ -40,6 +40,12 @@ with sync_playwright() as p:
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
     pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+    # 1.985.0: Auftragssuche findet auch Bemerkungen im Lieferplan (Bestellnummern der Abrufe)
+    pg.click("[data-erp-reiter='auftrag']"); pg.wait_for_timeout(400)
+    pg.locator("#inhalt input[type=search]").first.fill("BE-4711"); pg.wait_for_timeout(500)
+    zt = pg.locator("#inhalt .erp-tabelle tbody").first.inner_text() if pg.locator("#inhalt .erp-tabelle tbody").count() else ""
+    pruefe("2026000700" in zt, "Suche nach Lieferplan-Bemerkung findet den Auftrag: %s" % zt[:120])
+    pg.locator("#inhalt input[type=search]").first.fill(""); pg.wait_for_timeout(200)
     def oeffnen():
         pg.click("[data-erp-reiter='logistik']"); pg.wait_for_timeout(400)
         pg.click("[data-logi-kachel='ls-neu']"); pg.wait_for_timeout(400)

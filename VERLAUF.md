@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.985.0 (30. November 2026)
+
+- Belegsuche (Aufträge usw.) findet auch die Bemerkungen im Lieferplan einer Position, z. B. die Bestellnummern der Abrufe bei Kunde 10007.
+
 ## 1.984.1 (30. November 2026)
 
 - Logistik-Kachel „Verpackungs- und Liefervorschriften“: Spalte Beilagen nimmt wie das Artikelfenster die Haken vom Kunden, wenn der Artikel keine eigenen hat (Fall 10007-0435).
