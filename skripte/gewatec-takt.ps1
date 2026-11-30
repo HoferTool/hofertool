@@ -329,11 +329,66 @@ function AvgTexte {
   }
 }
 
+# Einmal: die Arbeitsgang-Texte so lesen, wie der Crystal-Report „F_Fertigungsauftrag“
+# sie holt (Ansicht viewREPGPPSWOOPText, Feld Text je Zeile; dazu viewRepGPPSFA).
+# Patrick 30. November 2026 schickte das Bild des Berichts: „dort würde alles richtig
+# erkannt“. Nur lesen, nichts einfügen. Quelle „suche_woop“ in gewatec_roh; zuerst
+# steht je Datenquelle, ob die Ansicht da und lesbar ist. Danach gewatec-woop.hochgeladen.
+function WoopTexte {
+  if (Test-Path (Join-Path $ordnerHier "gewatec-woop.hochgeladen")) { return }
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $befund = New-Object System.Collections.Generic.List[object]
+  $dsns = @("PPS", "Kalkulation")
+  try { $dsns += @(Get-OdbcDsn -Platform "32-bit" -ErrorAction Stop | ForEach-Object { $_.Name }) } catch { }
+  $dsns = @($dsns | Select-Object -Unique)
+  $befund.Add([ordered]@{ art = "dsns"; namen = ($dsns -join ", ") })
+  $k = 0
+  foreach ($dsn in $dsns) {
+    $verb = $null
+    try { $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=$dsn"); $verb.Open() }
+    catch { $befund.Add([ordered]@{ art = "verbindung"; dsn = $dsn; fehler = $_.Exception.Message }); continue }
+    try {
+      foreach ($r in @($verb.GetSchema("Tables").Rows | Where-Object { [string]$_["TABLE_NAME"] -match "WOOPText|viewRepGPPSFA|WorkorderOperation" })) {
+        $voll = '"' + [string]$r["TABLE_SCHEM"] + '"."' + [string]$r["TABLE_NAME"] + '"'
+        $b = [ordered]@{ art = "ansicht"; dsn = $dsn; name = $voll; typ = [string]$r["TABLE_TYPE"] }
+        try {
+          $bef = $verb.CreateCommand(); $bef.CommandTimeout = 600
+          $bef.CommandText = "SELECT * FROM $voll"
+          $rd = $bef.ExecuteReader()
+          $namen = 0..($rd.FieldCount - 1) | ForEach-Object { $rd.GetName($_) }
+          $b.spalten = ($namen -join ", ")
+          # Nur die Text-Ansicht ganz, die anderen 30 Zeilen zum Verstehen der Verknüpfung
+          $ganz = [string]$r["TABLE_NAME"] -match "WOOPText"
+          $teil = New-Object System.Collections.Generic.List[object]; $n = 0
+          while ($rd.Read()) {
+            $n++
+            if (-not $ganz -and $n -gt 30) { continue }
+            $z = [ordered]@{ q = $voll }
+            for ($i = 0; $i -lt $rd.FieldCount; $i++) { $s = Wert $rd $i; if ($s -ne "") { $z[$namen[$i]] = $s } }
+            $teil.Add($z)
+            if ($teil.Count -ge 3000) {
+              [IO.File]::WriteAllText((Join-Path $Ziel ("suche_woop." + (++$k).ToString("000") + ".json")), (ConvertTo-Json -InputObject $teil.ToArray() -Compress -Depth 3), $utf8)
+              $teil.Clear()
+            }
+          }
+          $rd.Close(); $b.zeilen = $n
+          if ($teil.Count) { [IO.File]::WriteAllText((Join-Path $Ziel ("suche_woop." + (++$k).ToString("000") + ".json")), (ConvertTo-Json -InputObject $teil.ToArray() -Compress -Depth 3), $utf8) }
+        } catch { $b.fehler = $_.Exception.Message }
+        $befund.Add($b)
+      }
+    } catch { $befund.Add([ordered]@{ art = "liste"; dsn = $dsn; fehler = $_.Exception.Message }) }
+    finally { try { $verb.Close() } catch { } }
+  }
+  # Befund als erstes Stück (000), damit es mit p_neu zuerst ankommt
+  [IO.File]::WriteAllText((Join-Path $Ziel "suche_woop.000.json"), (ConvertTo-Json -InputObject @($befund.ToArray()) -Compress -Depth 3), $utf8)
+}
+
 if ($Teil) {
   # Kind-Lauf in 32 Bit: lesen und je Ansicht eine JSON-Datei in $Ziel schreiben
   try {
     $script:faZeilen = $null
     $script:zertZeilen = $null; $script:zertModule = ""
+    if ($Teil -eq "Woop") { WoopTexte; exit 0 }
     if ($Teil -eq "Suche") {
       if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen"))) { SucheTexte }
       AvgTexte; exit 0
@@ -596,11 +651,12 @@ try {
   # läuft, bis das fertige Ergebnis auf dem Server ist (.hochgeladen); ist schon alles
   # durchsucht, liest der Teil nur noch die Treffer-Datei, das geht schnell
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen")) -or -not (Test-Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen"))) { $teile += "Suche" }
+  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-woop.hochgeladen"))) { $teile += "Woop" }
   foreach ($t in $teile) {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
     $null = $p.Handle
-    if (-not $p.WaitForExit($(if ($t -eq "Suche") { 15 } else { 10 }) * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"; continue }
+    if (-not $p.WaitForExit($(if ($t -eq "Suche" -or $t -eq "Woop") { 15 } else { 10 }) * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"; continue }
     if ($p.ExitCode -ne 0) { Schreibe "$t lesen fehlgeschlagen (siehe oben)" } elseif ($t -eq "PPS") { $ppsGut = $true }
     elseif ($t -eq "Suche") { Schreibe "Textsuche im Gewatec: Stand wird als suche_texte hochgeladen" }
   }
@@ -627,6 +683,7 @@ try {
       $sg.Group | ForEach-Object { Remove-Item -Force $_.FullName }
       Schreibe ("Textsuche hochgeladen: " + $sg.Name + " (" + $sg.Count + " Stücke)")
       if ($sg.Name -eq "suche_texte" -and (Test-Path (Join-Path $ordnerHier "gewatec-suche2.fertig"))) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
+      if ($sg.Name -eq "suche_woop") { Set-Content -Path (Join-Path $ordnerHier "gewatec-woop.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_avg") { Set-Content -Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
     } catch { Schreibe ("Textsuche nicht hochgeladen (" + $sg.Name + "): " + $_.Exception.Message) }
   }
