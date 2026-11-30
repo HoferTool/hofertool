@@ -139,7 +139,7 @@ function kopfHtml(k) {
 // mehr auf: das fertige Blatt kommt in die Vorschau bzw. direkt auf den
 // Drucker, der für dieses Formular und diese Person eingestellt ist.
 let fangen = null;
-function sicher(fn) {
+function sicher(fn, extra) {
   return async (...args) => {
     const fehler = (e) => {
       const text = (e && e.message) || String(e);
@@ -158,7 +158,7 @@ function sicher(fn) {
     if (!blatt) return null;
     try {
       const [{ formularDrucken }, { druckEinstLaden, druckFuer }] = await Promise.all([import("./DruckVorschau.jsx"), import("./druckEinst.js")]);
-      await formularDrucken({ html: blatt.html, titel: blatt.titel, druck: druckFuer(await druckEinstLaden(), blatt.form) });
+      await formularDrucken({ html: blatt.html, titel: blatt.titel, druck: druckFuer(await druckEinstLaden(), blatt.form), extra });
     } catch (e) { return fehler(e); }
     return true;
   };
@@ -396,6 +396,9 @@ function reDruckenBlatt(d, b) {
 // =================================================================
 const SP_LS = [18, 58, 5, 288, 112];
 export const lsDrucken = sicher(lsDruckenBlatt);
+// Lieferschein mit Beilagen (Zertifikate, Prüfberichte), seit 1.974.0:
+// extra() liefert die Seiten der Beilagen als Bilder, sie kommen hinter den Lieferschein
+export const lsDruckenMit = (d, b, extra) => sicher(lsDruckenBlatt, extra)(d, b);
 function lsDruckenBlatt(d, b) {
   const bd = b.daten || {};
   const { p, an, tel, fax } = partnerInfo(d, b, bd.anschrift || bd.rechnung_an);

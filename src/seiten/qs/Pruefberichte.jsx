@@ -1151,6 +1151,11 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
 // Soll im PDF, mit dem Bild des Masses aus dem alten Bericht oder von Hand
 const sollHtml = (z) => (bildVon(z) ? '<img class="pb-massbild" style="max-height:12mm;max-width:45mm;display:block" src="' + h(bildVon(z)) + '" alt="">' : "") + gdtHtml(h(z.soll));
 const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// PDF eines Protokolls ohne das Fenster, für die Beilagen zum Lieferschein (seit 1.974.0)
+export async function protokollPdf(w) {
+  const { blattPdf } = await import("./achtdPdf.js");
+  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
+}
 function protokollHtml(w, hoco) {
   const k = w.kopf || {}, art = k.art || "erstteil", v = k.vorlage || {};
   const zeilen = k.zeilen || [];

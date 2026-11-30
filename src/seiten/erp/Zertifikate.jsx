@@ -30,7 +30,7 @@ export function beNrAusCharge(charge) {
   return m ? m[1] : "";
 }
 
-async function zertifikateLesen(beNrn) {
+export async function zertifikateLesen(beNrn) {
   const nrn = [...new Set((beNrn || []).filter(Boolean).map(String))];
   if (!nrn.length) return [];
   const r = await alt.zeitlimit(alt.db.from(TABELLE).select("*").in("be_nr", nrn).order("erstellt_am", { ascending: false }), 15000, "Zertifikate laden");
@@ -186,7 +186,7 @@ function ZertifikatTabelle({ st, quellen, mitFa, leer, titel }) {
 }
 
 // Bestellnummern eines FA: Material auf der Planwand und Material-Entnahmen im ERP
-async function faBestellungen(d, b) {
+export async function faBestellungen(d, b) {
   const nrn = new Set();
   (d.bewegungen || []).filter((x) => x.beleg_id === b.id).forEach((x) => { const n = beNrAusCharge(x.charge); if (n) nrn.add(n); });
   const pw = (b.daten && b.daten.planwand) || {};

@@ -18183,3 +18183,12 @@ body.dunkel .erp-vorschau__hinweis { color: #c5d0dc !important; }
 .erp-druckeinst__tabelle input[type=number] { width: 64px; }
 body.dunkel .erp-druckeinst__hinweis { color: #c5d0dc !important; }
 body.dunkel .erp-druckeinst__tabelle th, body.dunkel .erp-druckeinst__tabelle td { border-color: #3a4656; }
+
+/* Beilagen zum Lieferschein (1.974.0) */
+.erp-beilagen__gruppe { margin: 10px 0 14px; }
+.erp-beilagen__gruppe h3 { font-size: 14px; margin: 0 0 6px; }
+.erp-beilagen__zeile { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; cursor: pointer; }
+.erp-beilagen__zeile input { margin-top: 3px; }
+.erp-beilagen__info, .erp-beilagen__leer { color: #5b6573; font-size: 13px; }
+.erp-beilagen__leer { margin: 0; }
+body.dunkel .erp-beilagen__info, body.dunkel .erp-beilagen__leer { color: #c5d0dc !important; }

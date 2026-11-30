@@ -12,6 +12,7 @@ import { useGemerkt } from "../../bruecke.jsx";
 import { Tabelle, Suche, passt, useListeAnzeigen } from "./teile.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
+import { beilagenFragen } from "./Beilagen.jsx";
 import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl } from "./Belege.jsx";
 import { allesLaden, gebucht, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
 
@@ -530,7 +531,11 @@ function LieferscheinAnlegen({ d, neu }) {
   });
   const liefern = async (b, p) => {
     const n = await allesLaden();
-    fensterOeffnen((zu) => <LieferscheinFenster d={n} b={n.belegMap.get(b.id) || b} nurPos={p.id} zu={zu} fertig={async () => { neu(); }} />);
+    fensterOeffnen((zu) => <LieferscheinFenster d={n} b={n.belegMap.get(b.id) || b} nurPos={p.id} zu={zu} fertig={async (ls) => {
+      neu();
+      // Gleich fragen, was mitgedruckt wird (Patrick 30. November 2026)
+      if (ls) { const m = await allesLaden(); beilagenFragen(m, m.belegMap.get(ls.id) || ls); }
+    }} />);
   };
   return (
     <section className="logi-funktion" data-logi-funktion="ls-neu">

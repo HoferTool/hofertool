@@ -1120,7 +1120,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
       n += 10;
     }
     alt.meldung("Lieferschein " + ls.nr + " erstellt.", "gut");
-    zu(); await fertig();
+    zu(); await fertig(ls);
   };
   return (
     <div className="dialog erp-fenster erp-fenster--breit" role="dialog">

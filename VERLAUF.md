@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.974.0 – Lieferschein mit Beilagen drucken (30.11.2026)
+
+Nach „Lieferschein anlegen“ in der Logistik fragt das ERP, was mitgedruckt wird: Rohmaterialzertifikate (über FA → Bestellung), Prüfprotokolle des FA, spezielle Prüfberichte (am FA oder Auftrag, sobald es sie gibt). Die Seiten kommen hinter den Lieferschein in die Vorschau bzw. auf den Drucker. Prüfung `erp_beilagen.py`.
+
 ## 1.973.0 – ERP-Formulare mit Vorschau und Druckeinstellungen (30.11.2026)
 
 Drucken im HOFER-ERP zeigt zuerst eine Vorschau der Seiten (A4-Bilder wie gedruckt, Briefkopf, Spaltenköpfe, Bankverbindung und „Seite x / y“ auf jeder Seite). „Drucken auf …“ schickt sie ohne Druckfenster über den Pool-Rechner auf den eingestellten Drucker und das Fach; „Auf diesem Gerät drucken“ wie bisher. Neues Fenster „Einstellungen“ im ERP-Kopf (Admins): je Formular Drucker, Fach, Kopien, Vorschau für alle, je Gruppe oder je Person. `drucken.ps1` nimmt das Fach aus dem Auftrag. Prüfung `erp_druck.py`.

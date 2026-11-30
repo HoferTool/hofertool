@@ -27,7 +27,14 @@ async function direktDrucken({ seiten, titel, druck, kopien }) {
 }
 
 // Einstieg aus formulare.js: html = fertiges Formular, druck = was für diese Person gilt
-export async function formularDrucken({ html, titel, druck }) {
+// extra (seit 1.974.0): async () => [{ blob }] weitere Seiten als Bilder (Beilagen zum Lieferschein)
+async function alleSeiten(html, extra) {
+  const seiten = await formularSeiten(html);
+  if (extra) for (const s of await extra()) seiten.push({ ...s, url: URL.createObjectURL(s.blob), beilage: true });
+  return seiten;
+}
+
+export async function formularDrucken({ html, titel, druck, extra }) {
   // Externe drucken nie über den Pool-Rechner (poolDruckerName)
   if (alt.istExtern && alt.istExtern()) druck = { ...druck, drucker: "" };
   // Ohne Vorschau, aber mit Drucker: gleich hinschicken. Ohne Drucker kommt
@@ -37,16 +44,16 @@ export async function formularDrucken({ html, titel, druck }) {
   if (druck.drucker && !druck.vorschau) {
     alt.meldung("Formular wird vorbereitet …");
     try {
-      const seiten = await formularSeiten(html);
+      const seiten = await alleSeiten(html, extra);
       await direktDrucken({ seiten, titel, druck, kopien: druck.kopien });
       seiten.forEach((s) => URL.revokeObjectURL(s.url));
     } catch (e) { alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler"); }
     return;
   }
-  fensterOeffnen((zu) => <Vorschau zu={zu} html={html} titel={titel} druck={druck} />);
+  fensterOeffnen((zu) => <Vorschau zu={zu} html={html} titel={titel} druck={druck} extra={extra} />);
 }
 
-function Vorschau({ zu, html, titel, druck }) {
+function Vorschau({ zu, html, titel, druck, extra }) {
   const [seiten, setSeiten] = useState(null);
   const [fehler, setFehler] = useState("");
   const [kopien, setKopien] = useState(druck.kopien || 1);
@@ -54,7 +61,7 @@ function Vorschau({ zu, html, titel, druck }) {
   const [laeuft, setLaeuft] = useState(false);
   useEffect(() => {
     let weg = false, gemacht = null;
-    formularSeiten(html).then((s) => { gemacht = s; if (!weg) setSeiten(s); else s.forEach((x) => URL.revokeObjectURL(x.url)); },
+    alleSeiten(html, extra).then((s) => { gemacht = s; if (!weg) setSeiten(s); else s.forEach((x) => URL.revokeObjectURL(x.url)); },
       (e) => { if (!weg) setFehler((e && e.message) || String(e)); });
     poolDruckLaden().then((k) => { if (!weg) setPool(k); }, () => {});
     return () => { weg = true; if (gemacht) gemacht.forEach((x) => URL.revokeObjectURL(x.url)); };
@@ -71,7 +78,8 @@ function Vorschau({ zu, html, titel, druck }) {
         {alt.istAdmin && alt.istAdmin() && <button type="button" className="knopf knopf--still" data-erp-vorschau-einst=""
           onClick={() => { zu(); druckEinstellungenOeffnen(); }}>Druckeinstellungen</button>}
         <span className="gf-fuss__luecke" />
-        <button type="button" className="knopf" data-erp-vorschau-geraet="" onClick={() => { aufGeraetDrucken(html); zu(); }}>Auf diesem Gerät drucken</button>
+        <button type="button" className="knopf" data-erp-vorschau-geraet="" disabled={!!extra && !seiten}
+          onClick={() => { aufGeraetDrucken(html, extra ? seiten : null); if (!extra) zu(); }}>Auf diesem Gerät drucken</button>
         {druck.drucker && <label className="erp-vorschau__kopien">Kopien
           <input type="number" min="1" max="20" value={kopien} data-erp-vorschau-kopien=""
             onChange={(e) => setKopien(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} /></label>}
