@@ -2,6 +2,11 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.991.0 (1. Dezember 2026)
+
+- Neuer Lieferschein geht nach dem Erstellen gleich im Vordergrund auf; „Drucken“ im Lieferschein fragt die Beilagen (vorher kam die Frage gleich nach dem Erstellen aus der Logistik).
+- Lieferschein: Aktion „Positionen hinzufügen“ hängt offene Positionen aus allen offenen Aufträgen desselben Kunden an (mit Fälligkeit, Charge und Lagerbuchung wie beim Erstellen).
+
 ## 1.990.0 (1. Dezember 2026)
 
 - Artikel: Feld „Teilegewicht g/Stk“ (gespeichert als daten.gewicht in kg/Stk). Lieferschein erstellen zeigt das Nettogewicht (Teilegewicht × Menge), der Druck rechnet es wie bisher daraus. Einmaliges Füllen aus Gewatec vArtikelDimension (TeileGewicht) mit /mnt/project-files/gewatec/gewicht/teilegewicht-einspielen.sql (nicht im Repository).

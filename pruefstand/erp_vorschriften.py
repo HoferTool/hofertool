@@ -122,6 +122,9 @@ with sync_playwright() as p:
     pg.click("[data-logi-kachel='ls-neu']"); pg.wait_for_timeout(400)
     pg.locator("[data-logi-funktion='ls-neu'] .erp-tabelle tbody tr", has_text="2026000700").first.click(); pg.wait_for_selector("[data-erp-lspos]")
     pg.locator(".dialog:has([data-erp-lspos]) [data-erp-ja]").click()
+    # Seit 1.991.0 geht der Lieferschein auf, „Drucken“ fragt die Beilagen
+    pg.wait_for_selector("[data-erp-typ='lieferschein'] [data-erp-drucken]", timeout=15000)
+    pg.locator("[data-erp-typ='lieferschein'] [data-erp-drucken]").click()
     pg.wait_for_selector("[data-erp-beilage]", timeout=15000); pg.wait_for_timeout(500)
     ids = pg.evaluate("[...document.querySelectorAll('[data-erp-beilage]')].map(e => e.dataset.erpBeilage + ':' + e.querySelector('input').checked)")
     pruefe("zz1:false" in ids and "ppp1:true" in ids, "Lieferschein kreuzt nach dem Artikel vor: %s" % ids)

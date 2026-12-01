@@ -10,6 +10,7 @@ import { faStandAus } from "../../daten/faStand.js";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { BESTELLARTEN } from "./formulare.js";
+import { beilagenFragen } from "./Beilagen.jsx";
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
@@ -368,7 +369,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu }) {
     </>;
   const fuss = <>
     {b && !bearbeiten && <button className="knopf knopf--gefahr" onClick={belegLoeschen}>Löschen</button>}
-    {b && !bearbeiten && <button className="knopf" data-erp-drucken="" data-erp-ab-drucken={b.typ === "auftrag" ? "" : undefined} onClick={() => (b.typ === "lieferschein" ? lsDrucken(d, b)
+    {b && !bearbeiten && <button className="knopf" data-erp-drucken="" data-erp-ab-drucken={b.typ === "auftrag" ? "" : undefined} onClick={() => (b.typ === "lieferschein" ? beilagenFragen(d, b)
       : b.typ === "rechnung" || b.typ === "gutschrift" || b.typ === "proforma" ? reDrucken(d, b)
         : b.typ === "bestellung" ? beDrucken(d, b)
           // Beim Auftrag druckt „Drucken“ die Auftragsbestätigung wie im Gewatec (1.935.3)
@@ -657,7 +658,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
                 onClick={() => setzen(i, "daten", { ...p.daten, abrufe: [{ termin: "", kw: "", menge: "", bemerkung: "" }] })}>+ Lieferplan</button>}
               {typ === "auftrag" && b && p.id && p.artikel_id && b.status !== "storniert" && <button type="button" className="knopf knopf--klein" data-erp-pos-ls=""
                 title="Lieferschein nur für diese Position"
-                onClick={async () => { const n = await frisch(); fensterOeffnen((zu2) => <LieferscheinFenster d={n} b={b} nurPos={p.id} zu={zu2} fertig={frisch} />); }}>Liefern</button>}
+                onClick={async () => { const n = await frisch(); fensterOeffnen((zu2) => <LieferscheinFenster d={n} b={b} nurPos={p.id} zu={zu2} fertig={frisch} aussen={aussen} />); }}>Liefern</button>}
               <button type="button" className="knopf knopf--klein knopf--gefahr" title="Entfernen" data-erp-pos-weg=""
                 onClick={() => setPos((l) => l.filter((_, j) => j !== i))}>✕</button>
             </div>
@@ -1088,9 +1089,14 @@ function Aktionen({ d, b, aussen, frisch }) {
   if (b.typ === "auftrag" && offen) {
     k.push(<button key="fa" className="knopf" data-erp-aktion="fa" disabled={!!laeuft} onClick={los("fa", async () => faErstellen(await frisch(), b, aussen))}>{text("fa", "Fertigungsauftrag erstellen")}</button>);
     k.push(<button key="ls" className="knopf" data-erp-aktion="ls" disabled={!!laeuft} onClick={los("ls", async () => { const n = await frisch(); fensterOeffnen((zu) =>
-      <LieferscheinFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("ls", "Lieferschein erstellen")}</button>);
+      <LieferscheinFenster d={n} b={b} zu={zu} fertig={frisch} aussen={aussen} />); })}>{text("ls", "Lieferschein erstellen")}</button>);
     k.push(<button key="pr" className="knopf" data-erp-aktion="pr" onClick={() => belegOeffnen(d, aussen, null, kopieVorlage(d, b, "proforma"))}>
       Proformarechnung</button>);
+  }
+  // Positionen zum Lieferschein hinzufügen, aus offenen Aufträgen desselben Kunden (seit 1.991.0)
+  if (b.typ === "lieferschein" && offen && !(b.daten || {}).gewatec) {
+    k.push(<button key="lspos" className="knopf" data-erp-aktion="lspos" disabled={!!laeuft} onClick={los("lspos", async () => { const n = await frisch(); fensterOeffnen((zu) =>
+      <LieferscheinFenster d={n} zuLs={n.belegMap.get(b.id) || b} zu={zu} fertig={frisch} />); })}>{text("lspos", "Positionen hinzufügen")}</button>);
   }
   if (b.typ === "bestellung" && offen) {
     k.push(<button key="we" className="knopf" data-erp-aktion="we" disabled={!!laeuft} onClick={los("we", async () => { const n = await frisch(); fensterOeffnen((zu) =>
@@ -1200,9 +1206,16 @@ function chargenVorschlag(ch, menge) {
   return t.length ? t : [{ charge: ch.length ? ch[0][0] : "", menge: "0" }];
 }
 
-export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
-  // Aus einer Position: nur diese; aus dem Kopf: alle zur Auswahl
-  const pos = (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && (!nurPos || p.id === nurPos));
+export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) {
+  // Aus einer Position: nur diese; aus dem Kopf: alle zur Auswahl. Mit zuLs (seit 1.991.0, Patrick 1. Dezember
+  // 2026: „ich will in einem lieferschein auch lieferscheinpositionen hinzufügen können“): alle offenen
+  // Positionen der offenen Aufträge desselben Kunden, angehängt an den bestehenden Lieferschein.
+  const auftragJe = new Map();
+  const pos = zuLs
+    ? d.belege.filter((x) => x.typ === "auftrag" && x.partner_id === zuLs.partner_id && x.status !== "storniert" && x.status !== "abgeschlossen")
+      .flatMap((x) => (d.posJe.get(x.id) || []).filter((p) => p.artikel_id && !(p.daten || {}).erledigt_gewatec
+        && zahl(p.menge) - geliefert(d, p) > 1e-9).map((p) => { auftragJe.set(p.id, x); return p; }))
+    : (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && (!nurPos || p.id === nurPos));
   // Offene Fälligkeiten je Position als Auswahl [index, Text, offen]
   const faelligWahl = (p) => {
     const abr = (p.daten || {}).abrufe || [];
@@ -1216,7 +1229,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
     const fw = faelligWahl(p);
     const vor = fw.length ? Math.min(offen, fw[0][2]) : offen;
     const lager = ch.reduce((s2, c) => s2 + c[2].menge, 0);
-    return { id: p.id, an: offen > 0 && ch.length > 0, faellig: fw.length ? fw[0][0] : "", teile: chargenVorschlag(ch, Math.min(vor, lager)) };
+    return { id: p.id, an: !zuLs && offen > 0 && ch.length > 0, faellig: fw.length ? fw[0][0] : "", teile: chargenVorschlag(ch, Math.min(vor, lager)) };
   }));
   const [laeuft, setLaeuft] = useState(false);
   // Versanddaten gleich beim Erstellen, vor dem Drucken (Patrick 1. Dezember 2026: „ich muss diese informationen
@@ -1251,11 +1264,11 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
       }
     }
     setLaeuft(true);
-    const ls = await einfuegen("erp_belege", { typ: "lieferschein", nr: naechsteBelegNr(d, "lieferschein"), partner_id: b.partner_id,
+    const ls = zuLs || await einfuegen("erp_belege", { typ: "lieferschein", nr: naechsteBelegNr(d, "lieferschein"), partner_id: b.partner_id,
       datum: heute(), bezug_id: b.id, daten: { anschrift: b.daten.anschrift, rechnung_an: b.daten.rechnung_an, ihre_nr: b.daten.ihre_nr,
         ihre_datum: b.daten.ihre_datum, zeichen: b.daten.zeichen, liefer: b.daten.liefer, versand: b.daten.versand,
         ...Object.fromEntries(Object.entries(vs).map(([k, v]) => [k, String(v || "").trim()]).filter(([, v]) => v)) } });
-    let n = 10;
+    let n = zuLs ? (d.posJe.get(zuLs.id) || []).reduce((m, x) => Math.max(m, zahl(x.pos)), 0) + 10 : 10;
     for (const x of wahl) {
       const abr = (x.p.daten || {}).abrufe || [];
       const fi = x.faellig !== "" ? Number(x.faellig) : -1;
@@ -1270,12 +1283,16 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
         n += 10;
       }
     }
-    alt.meldung("Lieferschein " + ls.nr + " erstellt.", "gut");
+    alt.meldung(zuLs ? "Positionen zu Lieferschein " + ls.nr + " hinzugefügt." : "Lieferschein " + ls.nr + " erstellt.", "gut");
     zu(); await fertig(ls);
+    // Neuer Lieferschein gleich im Vordergrund (Patrick 1. Dezember 2026: „wenn ich den lieferschein erstellt
+    // habe, muss er sofort im vordergrund aufgehen“)
+    if (!zuLs) { const m = await allesLaden(); const neuLs = m.belegMap.get(ls.id); if (neuLs) belegOeffnen(m, aussen || (() => {}), neuLs); }
   };
   return (
     <div className="dialog erp-fenster erp-fenster--breit" role="dialog">
-      <h2>Lieferschein aus {b.nr}{nurPos && pos[0] ? ", Position " + pos[0].pos : ""}</h2>
+      <h2>{zuLs ? "Positionen zu Lieferschein " + zuLs.nr : <>Lieferschein aus {b.nr}{nurPos && pos[0] ? ", Position " + pos[0].pos : ""}</>}</h2>
+      {zuLs && !pos.length && <p data-erp-ls-keine="">Keine offenen Auftragspositionen bei diesem Kunden.</p>}
       <p className="klein">Geliefert wird nur aus Bestand desselben Artikels mit demselben Index. Ohne Bestand zuerst einen Fertigungsauftrag fertig melden.</p>
       {pos.map((p, i) => {
         const a = d.artikelMap.get(p.artikel_id);
@@ -1285,7 +1302,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
         return (
           <div key={p.id} className="erp-liste__zeile erp-wahlzeile erp-lswahl" data-erp-lspos={p.pos}>
             <label className="feld-haken"><input type="checkbox" checked={w[i].an} onChange={(e) => setzen(i, "an", e.target.checked)} />
-              <span><b>{p.pos}</b> {artikelIdxText(a, posIdx(d, p))}<br /><small>bestellt {mengeText(p.menge)}, geliefert {mengeText(geliefert(d, p))}, an Lager {mengeText(lager)}</small></span></label>
+              <span>{zuLs && <>{(auftragJe.get(p.id) || {}).nr} · </>}<b>{p.pos}</b> {artikelIdxText(a, posIdx(d, p))}<br /><small>bestellt {mengeText(p.menge)}, geliefert {mengeText(geliefert(d, p))}, an Lager {mengeText(lager)}</small></span></label>
             {fw.length > 0 && <div data-erp-lsfaellig="">
               <Feld f={{ name: "faellig", label: "Fälligkeit beliefern", auswahl: fw.map(([k, t]) => [k, t]) }} wert={w[i].faellig} setzen={(v) => faelligSetzen(i, v)} /></div>}
             <div className="erp-lsteile">
@@ -1303,7 +1320,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
             </div>
           </div>);
       })}
-      <div className="erp-formular erp-ls-versand" data-erp-ls-versand="">
+      {!zuLs && <div className="erp-formular erp-ls-versand" data-erp-ls-versand="">
         <Feld f={{ name: "verpackung", label: "Verpackung" }} wert={vs.verpackung} setzen={(v) => vsSetzen("verpackung", v)} />
         <Feld f={{ name: "verp_kosten", label: "Verpackungskosten CHF" }} wert={vs.verp_kosten} setzen={(v) => vsSetzen("verp_kosten", v)} />
         <Feld f={{ name: "porto", label: "Porto CHF" }} wert={vs.porto} setzen={(v) => vsSetzen("porto", v)} />
@@ -1316,11 +1333,11 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
           return <p className="klein erp-feld--breit" data-erp-ls-netto="">Nettogewicht: <b>{kg ? (Math.round(kg * 10) / 10).toFixed(1) + " kg" : "–"}</b>
             {fehlt ? " (bei " + fehlt + " Position" + (fehlt > 1 ? "en" : "") + " fehlt das Teilegewicht im Artikel)" : ""}</p>;
         })()}
-      </div>
+      </div>}
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
         <button className="knopf knopf--haupt" disabled={laeuft} data-erp-ja="" onClick={async () => { await tun(los); setLaeuft(false); }}>
-          Lieferschein erstellen</button>
+          {zuLs ? "Positionen hinzufügen" : "Lieferschein erstellen"}</button>
       </div>
     </div>
   );

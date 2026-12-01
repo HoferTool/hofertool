@@ -62,6 +62,10 @@ with sync_playwright() as p:
     pruefe(z.count() == 1, "Auftrag mit Bestand in der Liste")
     z.first.click(); pg.wait_for_selector("[data-erp-lspos]")
     pg.locator(".dialog:has([data-erp-lspos]) [data-erp-ja]").click()
+    # 1.991.0: der neue Lieferschein geht gleich auf, „Drucken“ fragt die Beilagen
+    pg.wait_for_selector("[data-erp-typ='lieferschein'] [data-erp-drucken]", timeout=15000)
+    pruefe(pg.locator("[data-erp-typ='lieferschein']").count() == 1, "Neuer Lieferschein geht gleich auf")
+    pg.locator("[data-erp-typ='lieferschein'] [data-erp-drucken]").click()
     pg.wait_for_selector("[data-erp-beilagen]", timeout=15000)
     pg.wait_for_selector("[data-erp-beilage]", timeout=15000); pg.wait_for_timeout(500)
     f = pg.locator("[data-erp-beilagen]")
