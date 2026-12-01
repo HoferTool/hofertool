@@ -1109,11 +1109,17 @@ function GewatecMaterial({ winkalk }) {
   const zeile = (titel, werte, extra) => <Zeile titel={titel} werte={werte} {...extra} />;
   const s0 = st[0];
   const einsatz = Number(kopf.MaterialEinsatz), fertig = Number(kopf.Fertiggewicht);
+  // WinKalk gibt Einsatz, Fertiggewicht und Kosten je Stückzahleinheit (1, 100 oder 1000 Stk) an,
+  // nicht je Stück (Patrick 1. Dezember 2026: „da ist ein Fehler“, 0.45 kg waren je 100 Stk)
+  const se = peWert(kopf.Stueckzahleinheit);
+  const jeSe = se > 1 ? "je " + peText(se) : "je Stück";
+  const kgSe = se > 1 ? "kg je " + peText(se) : "kg/Stk";
   return (
     <section className="karte kalk-rolle" id="kalk-gewatec-mat">
       <h3>So hat Gewatec gerechnet</h3>
       <p className="hinweis">Werte aus dem Gewatec, nur zum Ansehen. {kopf.MatTextZeile1 ? <>Material: <b>{kopf.MatTextZeile1}</b>. </> : null}
-        {einsatz > 0 && <>Einsatz {chf(einsatz, 4)} kg/Stk. </>}{fertig > 0 && <>Fertiggewicht {chf(fertig, 4)} kg/Stk.</>}</p>
+        {einsatz > 0 && <>Einsatz {chf(einsatz, 4)} {kgSe}{se > 1 ? " = " + chf(einsatz / se, 4) + " kg/Stk" : ""}. </>}
+        {fertig > 0 && <>Fertiggewicht {chf(fertig, 4)} {kgSe}{se > 1 ? " = " + chf(fertig / se, 4) + " kg/Stk" : ""}.</>}</p>
       <table className="tabelle kalk-tab kalk-eng">
         <thead><tr><th>Menge</th>{st.map((s, i) => <th key={i} className="rechts">{chf(n(s, "Stueckzahl"), 0)}</th>)}</tr></thead>
         <tbody>
@@ -1124,10 +1130,10 @@ function GewatecMaterial({ winkalk }) {
           {zeile("Einsatz kg", st.map((s) => chf(n(s, "EinsatzKilogramm"), 2)))}
           {zeile("kg je Stück = kg ÷ Menge", st.map((s) => chf(kgStk(s), 4)))}
           {zeile("Materialpreis CHF/kg", st.map((s) => chf(n(s, "Materialpreis"), 4)))}
-          {zeile("Einzelkosten je Stück", st.map((s) => chf(n(s, "MaterialEinzelkosten"), 4)))}
+          {zeile("Einzelkosten " + jeSe, st.map((s) => chf(n(s, "MaterialEinzelkosten"), 4)))}
           {zeile("Mat.-GK %", st.map((s) => chf(n(s, "MaterialGemeinkosten"), 2)))}
           {zeile("Mat.-GK pauschal CHF", st.map((s) => chf(n(s, "MaterialkostenGemPauschal"), 2)))}
-          {zeile("Material gesamt je Stück", st.map((s) => chf(n(s, "MaterialGesamtkosten1") ?? n(s, "MaterialGesamtkosten2"), 4)), { fett: true })}
+          {zeile("Material gesamt " + jeSe, st.map((s) => chf(n(s, "MaterialGesamtkosten1") ?? n(s, "MaterialGesamtkosten2"), 4)), { fett: true })}
         </tbody>
       </table>
       <p className="hinweis" id="kalk-gewatec-formel">Staffel 1: {chf(n(s0, "EinsatzKilogramm"), 2)} kg ÷ {chf(n(s0, "Stueckzahl"), 0)} Stk = {chf(kgStk(s0), 4)} kg/Stk × {chf(n(s0, "Materialpreis"), 2)} CHF/kg = {chf(kgStk(s0) * n(s0, "Materialpreis"), 4)} CHF/Stk</p>

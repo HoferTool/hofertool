@@ -278,3 +278,6 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 - **Rechnung aus Gewatec-Lieferscheinen** (1.998.0, Patrick 1. Dezember 2026): offene Gewatec-LS (erp_belege_gewatec, erledigt = false) sind in „Rechnung anlegen“ wählbar, nicht vorgewählt; verrechnete merkt `daten.gw_ls` der Rechnung.
 
 - **Offener Punkt: Pool-Rechner auf VM** (Patrick 1. Dezember 2026): Aufgabe „HoferTool“ (Drucken, Dokumente-Pool, Zeichnungen …) später von PCWIN-10PLANBÜR auf hof-chso-app01 umziehen (dort liegen die PDFMAILER-Drucker); erst wenn keine Leute ohne VM-Zugriff mehr am Aufbau arbeiten. Excel-Einrichtblätter brauchen Excel auf app01.
+
+- **WinKalk-Stückzahleinheit** (1.999.1, Patrick 1. Dezember 2026): `winkalk.kopf.Stueckzahleinheit` (1/100/1000) gilt für MaterialEinsatz, Fertiggewicht und Preise; Übernahme setzt `preis.pe` und teilt den Einsatz.
+- **ERP-Fenster füllend** (1.999.1): in der ERP-App (`body.erp-eigenfenster`) füllen `.dialog.erp-fenster` und `.kalk-fenster` das Fenster, kein Vollbild.

@@ -96,10 +96,14 @@ create or replace function public.gw_kalk_bauen(p_nr text) returns jsonb languag
 declare
   k jsonb; z jsonb; st jsonb; avgs jsonb; n int; s jsonb; staffeln jsonb := '[]'; ags jsonb := '[]';
   a jsonb; i int; key text; mid uuid; typ text; m1 text; multi boolean; ext boolean;
-  ag jsonb; sv jsonb; je text; f numeric; g numeric; te text; er text; fo text; rf numeric;
+  ag jsonb; sv jsonb; je text; f numeric; g numeric; te text; er text; fo text; rf numeric; se numeric;
 begin
   select daten into k from gewatec_roh where quelle='tblKLKKopf' and daten->>'Kalkulationsnummer'=p_nr limit 1;
   if k is null then return null; end if;
+  -- Stückzahleinheit (1, 100 oder 1000): WinKalk gibt Preise und Materialeinsatz je diese Menge an
+  -- (Kalkulation 20267585: 0.45 kg je 100 Stk, Angebotspreis 238 je 100 Stk). Seit 1.999.1 wird der
+  -- Einsatz auf ein Stück umgerechnet und die Preiseinheit übernommen (Patrick 1. Dezember 2026).
+  se := case coalesce(k->>'Stueckzahleinheit','1') when '100' then 100 when '1000' then 1000 else 1 end;
   select daten into z from gewatec_roh where quelle='tblKLKStaffelZusatz' and daten->>'Kalkulationsnummer'=p_nr limit 1;
   n := greatest(coalesce(nullif(k->>'Staffeln','')::int,1),1);
   select coalesce(jsonb_agg(daten order by (daten->>'StaffelNummer')::int),'[]') into st from gewatec_roh
@@ -184,10 +188,10 @@ begin
                   where quelle='tblKLKTexte' and daten->>'Kalkulationsnummer'=p_nr), '')),
     'staffeln', staffeln,
     'material', jsonb_build_object('bez',coalesce(nullif(k->>'MaterialCode',''),k->>'MatTextZeile1',''),'nr','',
-      'preis', gw_z(st->0->>'Materialpreis'),'gk','','gkPausch','','modus','hand','einsatz',gw_z(k->>'MaterialEinsatz'),
+      'preis', gw_z(st->0->>'Materialpreis'),'gk','','gkPausch','','modus','hand','einsatz',gw_z(round(coalesce(nullif(k->>'MaterialEinsatz','')::numeric,0) / se, 6)::text),
       'd','','dichte','','stange','','rest','','laenge','','ausschuss',''),
     'ags', ags,
-    'preis', jsonb_build_object('rundung','0.01','waehrung','CHF','eilArt','pauschal'),
+    'preis', jsonb_build_object('rundung','0.01','waehrung','CHF','eilArt','pauschal','pe',se::int::text),
     'angebot', jsonb_build_object('lieferzeit',coalesce(k->>'Lieferzeit',''),'lieferbed','','versand','','zahlung','','gueltig',''),
     'winkalk', jsonb_build_object('kopf',k,'staffeln',st,'avg',avgs,'zusatz',z));
 end $function$;
@@ -542,7 +546,7 @@ begin
     values (v_nr, d->'kopf'->>'kunde', d->'kopf'->>'artikel', d - 'winkalk', d->'winkalk',
       jsonb_build_object('mengen', coalesce((select jsonb_agg((s->>'menge')::numeric order by o) from jsonb_array_elements(d->'staffeln') with ordinality t(s, o)
                 where coalesce(nullif(s->>'menge', ''), '0')::numeric > 0), '[]'::jsonb),
-        'preis', nullif(d->'staffeln'->0->>'angebot', '')::numeric, 'waehrung', 'CHF', 'pe', 1), dt, dt);
+        'preis', nullif(d->'staffeln'->0->>'angebot', '')::numeric, 'waehrung', 'CHF', 'pe', coalesce(nullif(d->'preis'->>'pe', '')::int, 1)), dt, dt);
     z := z || jsonb_build_object('kalkulationen_neu', coalesce((z->>'kalkulationen_neu')::int, 0) + 1);
     kalk_neu := kalk_neu || to_jsonb(v_nr);
   end loop;

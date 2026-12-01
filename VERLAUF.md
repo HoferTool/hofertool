@@ -2,6 +2,11 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.999.1 (1. Dezember 2026)
+
+- HOFER-ERP: Fenster (Belege, Artikel, Kalkulation …) füllen das Browserfenster mit 8 px Rand (ab 700 px Breite).
+- Gewatec-Kalkulationen: WinKalk gibt Materialeinsatz, Fertiggewicht und Preise je Stückzahleinheit an (oft 100 Stk). „So hat Gewatec gerechnet“ beschriftet das richtig; die Übernahme (`gw_kalk_bauen`) rechnet den Einsatz auf ein Stück um und übernimmt die Preiseinheit. `sql/gewatec-kalk-einheit.sql` korrigiert die schon übernommenen. Test `kalk_gewatec_einheit.py`.
+
 ## 1.998.0 (1. Dezember 2026)
 
 - „Rechnungen aus Lieferscheinen“ zeigt auch die Gewatec-Lieferscheine, die dort noch nicht verrechnet sind (nicht vorgewählt, mit Suche und „Alle gezeigten wählen“). Preis aus dem Gewatec; die Rechnung merkt sich die Nummern in `daten.gw_ls`, danach werden sie nicht mehr angeboten. Test `erp_re_gewatec.py`.

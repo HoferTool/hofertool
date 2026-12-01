@@ -18312,3 +18312,15 @@ body.dunkel .erp-za--naechst { background: #5a4a10; }
 /* Rechnung anlegen: Suche und Auswahl der Gewatec-Lieferscheine (1.998.0) */
 .erp-ls-gw-kopf { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
 .erp-ls-gw-kopf .erp-suche { flex: 1 1 200px; min-width: 0; }
+
+/* 1.999.1: Im HOFER-ERP füllen die Fenster das Browserfenster (Wunsch Patrick 1. Dezember 2026:
+   „mach fenster im erp ganz auf, nicht vollbild, aber füllend“), mit 8 px Rand rundum.
+   Kleine Rückfragen (.dialog ohne erp-fenster) bleiben klein; am Handy gelten die Regeln oben. */
+@media (min-width: 700px) {
+  body.erp-eigenfenster .dialog-huelle:has(> .erp-fenster, > .kalk-fenster) { padding: 8px; }
+  body.erp-eigenfenster .dialog.erp-fenster,
+  body.erp-eigenfenster .kalk-fenster { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  body.erp-eigenfenster .dialog.erp-fenster.gf,
+  body.erp-eigenfenster .dialog.erp-fenster--gross,
+  body.erp-eigenfenster .kalk-fenster { height: calc(100dvh - 16px); min-height: 0; }
+}
