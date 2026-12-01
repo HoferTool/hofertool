@@ -11,10 +11,15 @@
 // =================================================================
 import { alt } from "../bruecke.jsx";
 
-export const BRIEF_HOEHE = 30; // mm
+// Der Balken ist 30 mm hoch und steht seit 1.997.0 5 mm unter der Blattkante (Patrick
+// 1. Dezember 2026: „nimm alle briefköpfe 5mm nach unten, beim drucken schneiden sie ab,
+// wegen den seitenrändern“). BRIEF_HOEHE ist die Unterkante, dort beginnt der Inhalt.
+export const BRIEF_OBEN = 5; // mm
+const BALKEN = 30; // mm
+export const BRIEF_HOEHE = BRIEF_OBEN + BALKEN; // mm
 
 export const BRIEF_CSS = `
-.hbrief { background: #003884; color: #fff; height: 30mm; padding: 0 9mm; box-sizing: border-box;
+.hbrief { background: #003884; color: #fff; height: 30mm; padding: 0 9mm; box-sizing: border-box; margin-top: 5mm;
   display: flex; align-items: center; justify-content: space-between;
   font-family: Calibri, 'Segoe UI', system-ui, Arial, sans-serif;
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -59,7 +64,7 @@ export function briefkopfBild(breiteMm = 210) {
         : new Promise((ok) => { b.onload = ok; b.onerror = ok; setTimeout(ok, 5000); })));
       const el = huelle.querySelector(".hbrief");
       const bild = await html2canvas(el, { scale: 3, backgroundColor: "#003884", logging: false,
-        width: breiteMm * MM, height: BRIEF_HOEHE * MM, windowWidth: Math.ceil(breiteMm * MM) + 40 });
+        width: breiteMm * MM, height: BALKEN * MM, windowWidth: Math.ceil(breiteMm * MM) + 40 });
       return bild.toDataURL("image/png");
     } finally {
       huelle.remove();
@@ -72,11 +77,11 @@ export function briefkopfBild(breiteMm = 210) {
 export async function briefkopfAufSeite(pdf, breiteMm = 210) {
   try {
     const bild = await briefkopfBild(breiteMm);
-    pdf.addImage(bild, "PNG", 0, 0, breiteMm, BRIEF_HOEHE, "hbrief" + breiteMm, "FAST");
+    pdf.addImage(bild, "PNG", 0, BRIEF_OBEN, breiteMm, BALKEN, "hbrief" + breiteMm, "FAST");
   } catch (e) {
     // Ohne Bild wenigstens ein blauer Balken
     pdf.setFillColor(0, 56, 132);
-    pdf.rect(0, 0, breiteMm, BRIEF_HOEHE, "F");
+    pdf.rect(0, BRIEF_OBEN, breiteMm, BALKEN, "F");
   }
 }
 

@@ -2,6 +2,11 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.997.0 (1. Dezember 2026)
+
+- Vor- und Nachtext für Lieferschein, Auftragsbestätigung, Rechnung, Gutschrift, Proforma und Bestellung (Kopfdaten): Vortext steht zwischen Kopf und Positionen, Nachtext (bisher „Text auf dem Beleg“) danach. FA und Angebot ohne.
+- Briefköpfe 5 mm tiefer (HTML-Blätter, jsPDF-Blätter, Bestellung, 8D), damit der Drucker nichts abschneidet; `BRIEF_HOEHE` ist jetzt die Unterkante (35 mm).
+
 ## 1.996.1 (1. Dezember 2026)
 
 - Formularnummern im Test ERP immer Jahr + 6 Stellen (10 Stellen) wie im Gewatec, auch Lieferschein, Auftrag, Rechnung, Bestellung (vorher Jahr + 4).

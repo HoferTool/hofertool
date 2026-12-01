@@ -271,3 +271,6 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 - **FA-Übersicht ZA extern** (1.993.0): Spalte zeigt alle ZA-Arbeitsgänge in Arbeitsplan-Reihenfolge, der nächste offene markiert (erledigt laut faStandAus).
 
 - **Formularnummern** (1.996.1, Patrick 1. Dezember 2026): immer Jahr + 6 Stellen = 10 Stellen wie im Gewatec, für alle Belegtypen (`NUMMERNKREISE` in src/daten/erp.js). Kalkulationen bleiben Jahr + 4.
+
+- **Vor- und Nachtext** (1.997.0, Patrick 1. Dezember 2026): alle Formulare ausser FA und Angebot; `daten.vortext` vor den Positionen, `daten.text` (Nachtext) danach.
+- **Briefkopf 5 mm unter der Blattkante** (1.997.0): Drucker schneiden sonst ab; `BRIEF_OBEN` in src/teile/briefkopf.js.

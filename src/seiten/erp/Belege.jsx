@@ -516,7 +516,10 @@ function KopfFelder({ d, kopf, setKopf, setDaten, teil }) {
       </>}
       {mitPreis(typ) && <Feld f={{ name: "mwst", label: "MWST %", typ: "zahl", platzhalter: String(MWST) }}
         wert={kopf.daten.mwst} setzen={(w) => setDaten("mwst", w)} />}
-      <Feld f={{ name: "text", label: "Text auf dem Beleg", typ: "textarea", breit: true }} wert={kopf.daten.text} setzen={(w) => setDaten("text", w)} />
+      {typ !== "fertigung" && <Feld f={{ name: "vortext", label: "Vortext (vor den Positionen gedruckt)", typ: "textarea", breit: true }}
+        wert={kopf.daten.vortext} setzen={(w) => setDaten("vortext", w)} />}
+      <Feld f={{ name: "text", label: typ === "fertigung" ? "Text auf dem Beleg" : "Nachtext (nach den Positionen gedruckt)", typ: "textarea", breit: true }}
+        wert={kopf.daten.text} setzen={(w) => setDaten("text", w)} />
     </div>
   );
 }
@@ -570,7 +573,8 @@ function KopfAnsicht({ d, b }) {
     p && p.art === "kunde" && b.typ === "rechnung" && [ "Rechnung", (p.daten || {}).sammel ? "Sammelrechnung" : "Einzelrechnung"],
     p && (p.daten || {}).rechnung_mail && (b.typ === "rechnung" || b.typ === "gutschrift") && ["Rechnung an", p.daten.rechnung_mail],
     bd.fibu_am && ["Fibu", "exportiert am " + datumText(bd.fibu_am)],
-    bd.text && ["Text", bd.text],
+    bd.vortext && ["Vortext", bd.vortext],
+    bd.text && [b.typ === "fertigung" ? "Text" : "Nachtext", bd.text],
   ].filter(Boolean);
   return <>
     <dl className="erp-kopf">{zeilen.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>

@@ -165,12 +165,15 @@ function sicher(fn, extra) {
 }
 
 // Ganzes Blatt zusammensetzen und im eigenen Fenster öffnen
-function blattOeffnen({ titel, kopf, spalten, inhalt, fuss, fussHoehe = 0, form }) {
+// Vortext steht zwischen Formularkopf und Positionen, Nachtext (daten.text) nach den Positionen
+// (Patrick 1. Dezember 2026: „für alle formulare ausser FA und angebote vor und nachtexte“)
+const vorText = (bd) => (String((bd || {}).vortext || "").trim() ? "<p class='vortext' style='white-space:pre-line;margin:0 0 10pt'>" + esc(String(bd.vortext).trim()) + "</p>" : "");
+function blattOeffnen({ titel, kopf, spalten, inhalt, fuss, fussHoehe = 0, form, vor = "" }) {
   const sg = Number(einst(form).schrift) || 10;
   const html = "<!doctype html><html><head><meta charset='utf-8'><title>" + esc(titel) + "</title><style>" + CSS
     + (sg !== 10 ? "body{font-size:" + sg + "pt;line-height:" + (sg * 1.2).toFixed(1) + "pt}" : "") + "</style></head><body>"
     + "<table class='seite'><thead><tr><td>" + briefkopfHtml() + "</td></tr></thead>"
-    + "<tbody><tr><td><div class='innen' style='position:relative'><p class='test'>TESTVERSION ERP</p>" + (typeof kopf === "string" ? kopf : kopfHtml(kopf))
+    + "<tbody><tr><td><div class='innen' style='position:relative'><p class='test'>TESTVERSION ERP</p>" + (typeof kopf === "string" ? kopf : kopfHtml(kopf)) + vor
     // Spaltenköpfe im eigenen Tabellenkopf: der Browser wiederholt sie auf
     // jeder Folgeseite (der ganze Formularkopf ist dafür zu hoch, Chrome
     // wiederholt nur niedrige Tabellenköpfe)
@@ -473,7 +476,7 @@ function reDruckenBlatt(d, b) {
         ["E-Mail", sb.mail], ["Unsere UID Nr.", UID, true], ["", "Knd. Nr:  " + (p.nr || "")]],
       adresse: adresseText(an), adrOben: 41,
     },
-    spalten, inhalt: bloecke + summen, fuss: schalter("re", "bank") ? BANK : "", fussHoehe: schalter("re", "bank") ? 26 : 0, form: "re",
+    spalten, inhalt: bloecke + summen, fuss: schalter("re", "bank") ? BANK : "", fussHoehe: schalter("re", "bank") ? 26 : 0, form: "re", vor: vorText(bd),
   });
 }
 
@@ -557,7 +560,7 @@ function lsDruckenBlatt(d, b) {
       rechts: [["Kundennummer", p.nr], ["Telefon", tel], ["Telefax", fax]],
       nach: { y: 204, html: text("ls", "intro") || "" },
     },
-    spalten, inhalt: bloecke + schluss, fuss: unten, fussHoehe: quittung == null ? 0 : 30, form: "ls",
+    spalten, inhalt: bloecke + schluss, fuss: unten, fussHoehe: quittung == null ? 0 : 30, form: "ls", vor: vorText(bd),
   });
 }
 
@@ -607,7 +610,7 @@ function abDruckenBlatt(d, b) {
       rechts: [["Ihr Zeichen", bd.zeichen || kontakt.name || ""], ["Kundennummer", p.nr], ["Telefon", tel], ["Telefax", fax]],
       rechtsCodes: schalter("ab", "codes") ? [b.nr, p.nr] : null,
     },
-    spalten, inhalt: bloecke + schluss, form: "ab",
+    spalten, inhalt: bloecke + schluss, form: "ab", vor: vorText(bd),
   });
 }
 
@@ -692,7 +695,7 @@ function beDruckenBlatt(d, b) {
       rechts: [["Telefon", tel], ["Telefax", fax]],
       nach: zert ? { y: 144, html: "<b style='font-size:11pt'>" + zert + "</b>" } : null,
     },
-    spalten, inhalt: bloecke + schluss, form: "be",
+    spalten, inhalt: bloecke + schluss, form: "be", vor: vorText(bd),
   });
 }
 

@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.996.1";
+const APP_VERSION = "1.997.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -10653,7 +10653,7 @@ function bestellungDrucken(lieferant, posten, optionen) {
     // Wunsch Patrick 23. November 2026)
     // Seit 1.740.1 vier gleich verteilte Teile ohne grosse Lücken: Logo,
     // Adresse mit Firmenname, Kontakt, Siegel (Wunsch Patrick 23. November 2026)
-    ".balken { background: #003884; color: #fff; height: 30mm; padding: 0 9mm;",
+    ".balken { background: #003884; color: #fff; height: 30mm; padding: 0 9mm; margin-top: 5mm;", // 5 mm unter der Kante, sonst schneidet der Drucker ab (1.997.0)
     "          display: flex; align-items: center; justify-content: space-between; }",
     ".balken img { height: 21mm; width: auto; display: block; }",
     ".balken img.briefsiegel { height: 22mm; width: 22mm; }",
