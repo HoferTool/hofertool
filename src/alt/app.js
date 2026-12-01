@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.989.0";
+const APP_VERSION = "1.989.1";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -11431,7 +11431,7 @@ Object.assign(alt, {
   betriebsferienKw: () => BETRIEBSFERIEN_KW.slice(), notizZusammen, dialogSchliessen, leerlaufAktiv,
   problemMelden, zwischenablageSetzen, werkstoffText, planAktualisieren,
   planKonflikteLoesen, planAufruecken, zeichnungErsetzen, zeichnungEntfernen, wbgEntfernen, einrichtblattEntfernen, ablageLoeschen,
-  sucheVorladen, schrittZurueck, sucheOeffnen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert,
+  sucheVorladen, schrittZurueck, sucheOeffnen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
   PLAN_INFO_FELDER, planInfoWahl, AUFTRAG_FENSTER_FELDER, auftragFensterAus,
   meineRolle, zeichneSeite,
   masseBerechnen, isMobil, istTippgeraet, zuHeute, hocoFenster, sucheDialog, serverStempel,

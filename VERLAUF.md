@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.989.1 (1. Dezember 2026)
+
+- Logistik-Kachelreihenfolge wird wieder gemerkt: `einstellungAblegen` fehlte im Werkzeugkasten `alt`, darum wurde nie gespeichert (betraf auch das Zuklappen der Umfragen).
+
 ## 1.989.0 (1. Dezember 2026)
 
 - FA-Übersicht: Spalten Verpackung und Lieferanweisung (aus den Vorschriften des Artikels), auch durchsuchbar.
