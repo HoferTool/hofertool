@@ -4,6 +4,8 @@
 // src/alt/ und läuft dort unverändert weiter. Bereiche, die schon
 // in React neu gebaut sind, liegen in src/seiten/ und werden über
 // src/bruecke.jsx in die alte Hülle eingehängt.
+// Kurze Adresse …/ auf …/index.html, damit die Seite im Bereich ihrer App liegt
+import "./adresse.js";
 import "./alt/stil.css";
 import "./alt/app.js";
 // Fenster verschieben, mehrere offen, Fensterleiste oben

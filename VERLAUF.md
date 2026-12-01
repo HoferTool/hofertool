@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.995.2 (1. Dezember 2026)
+
+HOFER-ERP liess sich am PC nicht installieren, Chrome bot nur „In App öffnen“ an, weil die HoferTool-App alles unter …/hofertool/ abdeckte. Das Manifest des HoferTools gilt jetzt nur noch für …/index.html (`scope` und `id`); die kurze Adresse …/hofertool/ wechselt beim Laden auf …/index.html (`src/adresse.js`).
+
 ## 1.995.1 (1. Dezember 2026)
 
 - WBG aus dem FA: „Material:“ unten zeigt die Werkstoff-Nr. aus der Ident-Nr. des Rohmaterials (Gewatec), ausser im Artikel steht eine eigene.
