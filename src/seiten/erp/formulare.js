@@ -255,7 +255,7 @@ function begleitblattBlatt(d, b, f) {
     + "<tr>" + z("Material", esc(f.material), true) + z("Werkstoff-Nr.", esc(f.wkstNr), true) + "</tr></table>"
     + "<div class='fb-mengen'><div>Soll-Menge<b>" + esc(mengeText(f.menge) + " " + f.einheit) + "</b></div>"
     + "<div class='" + (f.fertig ? "" : "leer") + "'>Gedreht / fertig gemeldet<b>" + (f.fertig ? esc(mengeText(f.fertig) + " " + f.einheit) : "") + "</b></div>"
-    + "<div>Liefertermin<b>" + esc(datumText(f.termin) || "–") + "</b></div>"
+    // Kein Liefertermin mehr: es war nur das geplante Ende auf der Planwand (Patrick 1. Dezember 2026: „weg damit“)
     + "<div class='" + (f.waschprog ? "" : "leer") + "'>Waschprog-Nr.<b>" + esc(f.waschprog) + "</b></div></div>";
   const inhalt = "<h2 class='fb-h'>Arbeitsgänge nach dem Drehen</h2>"
     + "<table class='fb-ag'>" + colgroup([28, 0, 115, 52, 52, 40]).replace("width:0pt", "width:auto")

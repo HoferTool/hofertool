@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.999.3 (1. Dezember 2026)
+
+- Begleitblatt FA (Weiterbearbeitung): Feld „Liefertermin“ entfernt; es war nur das geplante Ende auf der Planwand.
+
 ## 1.999.2 (1. Dezember 2026)
 
 - Reiter Fertigung: Spalte „Stückzahl“ (aktueller Zählerstand aus Produktion und Pad) wie in der FA Übersicht der Logistik.
