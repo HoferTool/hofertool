@@ -43,7 +43,7 @@ export default function ErpInhalt({ auffrischen }) {
   useEffect(() => { gruppenLaden().then(() => setGruppenDa(true)); }, [auffrischen]);
   const reiterFrei = REITER.filter(([w]) => erpBereichDarf(w));
   const [reiterWahl, setReiter] = useState(() => reiterAusAdresse() || gemerkt.reiter);
-  // „Zur Kalkulation“ in den Stammdaten wechselt den Reiter (seit 1.994.0 ist das ERP eine eigene App)
+  // „Zur Kalkulation“ in den Stammdaten wechselt den Reiter (seit 1.995.0 ist das ERP eine eigene App)
   useEffect(() => { const f = (e) => setReiter(e.detail); window.addEventListener("hofer-erp-reiter", f); return () => window.removeEventListener("hofer-erp-reiter", f); }, []);
   const reiter = reiterFrei.some(([w]) => w === reiterWahl) ? reiterWahl : (reiterFrei[0] || [""])[0];
   const kalk = "modul";

@@ -79,7 +79,7 @@ with sync_playwright() as p:
     br.close()
 
     br, pg, pf = start(p, True)
-    # Seit 1.994.0 ist das HOFER-ERP eine eigene App (…/erp/), kein Reiter mehr im HoferTool
+    # Seit 1.995.0 ist das HOFER-ERP eine eigene App (…/erp/), kein Reiter mehr im HoferTool
     pruefe(pg.locator("a[href='#/erp']").count() == 0, "kein Menüpunkt HOFER-ERP mehr im HoferTool")
     pruefe(pg.locator("a[href='#/kalkulation']").count() == 0, "Kalkulation nicht mehr im Menü")
     pg.evaluate("location.hash='#/erp'"); pg.wait_for_selector("[data-erp-reiter='auftrag']")

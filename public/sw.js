@@ -125,7 +125,7 @@ self.addEventListener("fetch", (e) => {
   if (anfrage.mode === "navigate" || url.pathname.endsWith("/index.html")
       || url.pathname.endsWith("/")) {
     const zeit = /\/hofertime\/(index\.html)?$/.test(url.pathname);
-    // HOFER-ERP (…/erp/, seit 1.994.0) ebenso eine eigene Seite
+    // HOFER-ERP (…/erp/, seit 1.995.0) ebenso eine eigene Seite
     const erp = /\/erp\/(index\.html)?$/.test(url.pathname);
     e.respondWith((async () => {
       try {

@@ -12,7 +12,7 @@
 import { alt } from "../../bruecke.jsx";
 
 // =================================================================
-//  HOFER-ERP ALS EIGENE APP (seit 1.994.0, Wunsch Patrick 1. Dezember
+//  HOFER-ERP ALS EIGENE APP (seit 1.995.0, Wunsch Patrick 1. Dezember
 //  2026: „können wir das hofer erp als eigene app machen? ich möchte es
 //  nicht im hofertool im reiter haben“). Eigene Adresse …/erp/ mit eigenem
 //  Manifest und Symbol (gebaut in vite.config.js wie HOFERTIME), gleiche

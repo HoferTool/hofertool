@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.994.0";
+const APP_VERSION = "1.995.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -231,7 +231,7 @@ function escapeZurueck() {
       return;
     }
     // Im eigenen ERP-Fenster (seit 1.971.0) führt Escape nicht zur Startseite
-    // In der eigenen ERP-App (seit 1.994.0) geht Escape Reiter für Reiter zurück
+    // In der eigenen ERP-App (seit 1.995.0) geht Escape Reiter für Reiter zurück
     // und fragt zuletzt nach dem Abmelden (dort gibt es keinen Kopf mit Abmelden)
     if (!ARCHIV && profil && istErpFenster() && !erpApp) { e.preventDefault(); return; }
     // Modul im eigenen Tab für HOFERCAM (seit 1.588.0): Tab schliessen
@@ -1708,7 +1708,7 @@ function hexRgb(h) {
 function homeIconMalen() {
   const b = document.body;
   if (!b) return;
-  // Die ERP-App (seit 1.994.0) behält ihr eigenes Symbol HOFER-ERP
+  // Die ERP-App (seit 1.995.0) behält ihr eigenes Symbol HOFER-ERP
   if (erpApp) return;
   const thema = b.getAttribute("data-thema") || "blau";
   const dunkel = b.classList.contains("dunkel");
@@ -3319,7 +3319,7 @@ function kalkulationSehen(u) {
 // Test ERP (seit 1.672.0, Wunsch Patrick 20. November 2026: „vorläufig nur
 // für mich“): nur mit Vermerk erpSehen am Konto, die Datenbank prüft dasselbe
 // (erp_darf() in sql/erp-test.sql)
-// Darf das ERP in diesem Programm laufen? In der eigenen App …/erp/ (seit 1.994.0)
+// Darf das ERP in diesem Programm laufen? In der eigenen App …/erp/ (seit 1.995.0)
 // und in der Archiv-Fassung; der Prüfstand kann es für Tests, die mit denselben
 // nachgebildeten Daten zwischen ERP und QS wechseln, im HoferTool lassen
 function erpHier() {
@@ -3406,7 +3406,7 @@ function seiteSichtbar(pfad) {
   if (pfad === "planer") return neuerLook() && istAdmin() && !istExtern();
   if (pfad === "wz508") return neuerLook() && !istExtern() && meineRolle() !== "dienst";
   if (pfad === "kalkulation") return kalkulationSehen(profil) && !istExtern();
-  // HOFER-ERP seit 1.994.0 nur noch in der eigenen App …/erp/, nicht mehr als Reiter
+  // HOFER-ERP seit 1.995.0 nur noch in der eigenen App …/erp/, nicht mehr als Reiter
   // im HoferTool (Wunsch Patrick 1. Dezember 2026); in der Archiv-Fassung bleibt es
   if ((pfad === "erp" || pfad === "kalkulation") && !erpHier()) return false;
   if (pfad === "erp") return erpSehen(profil) && !istExtern();
@@ -11843,7 +11843,7 @@ function zeichneSeite() {
   const zeitModus = zeitApp || !!(profil && profil.nur_zeit);
   if (zeitModus && !istZeitAdresse()) history.replaceState(null, "", location.pathname + location.search + "#/zeit");
   document.body.classList.toggle("ze-app", zeitModus);
-  // In der eigenen App des HOFER-ERP (seit 1.994.0) nur das ERP; ein alter
+  // In der eigenen App des HOFER-ERP (seit 1.995.0) nur das ERP; ein alter
   // Verweis auf die Kalkulation öffnet dort den Reiter Kalkulation
   if (erpApp && !zeitModus && !ARCHIV && !istErpAdresse()) {
     const kalk = /^#\/?kalkulation(\/|$)/.test(location.hash);
@@ -12086,7 +12086,7 @@ function zeichneGeruest() {
   // Nach einer automatischen Abmeldung: zurück, wo man war
   if (!ARCHIV && profil) {
     const vorher = zustandNachAnmeldung(profil.id);
-    // Seit 1.994.0 gehört das ERP in die eigene App und umgekehrt
+    // Seit 1.995.0 gehört das ERP in die eigene App und umgekehrt
     const vorherErp = /^#\/?(erp|kalkulation)(\/|$)/.test(vorher || "");
     if (vorher && !location.hash && vorherErp === erpApp) location.hash = vorher;
   }

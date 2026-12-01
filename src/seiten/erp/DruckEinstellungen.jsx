@@ -12,7 +12,7 @@ import { useState, useEffect } from "react";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { GFenster } from "./Stamm.jsx";
-import { FORMULARE } from "./formulare.js";
+import { DRUCK_FORMULARE as FORMULARE } from "./formulare.js";
 import { druckEinstLaden, druckEinstSpeichern, GERAET } from "./druckEinst.js";
 import { gruppenLaden } from "../../daten/erpRechte.js";
 import { poolDruckLaden, druckerKurz } from "../../teile/poolDruck.js";

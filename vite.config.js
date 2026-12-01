@@ -73,7 +73,7 @@ function hofertimeSeite(ziel) {
   writeFileSync(join(ziel, "hofertime", "index.html"), html);
 }
 
-// HOFER-ERP als eigene App (seit 1.994.0, Wunsch Patrick 1. Dezember 2026:
+// HOFER-ERP als eigene App (seit 1.995.0, Wunsch Patrick 1. Dezember 2026:
 // „können wir das hofer erp als eigene app machen? ich möchte es nicht im
 // hofertool im reiter haben“): gleich gebaut wie HOFERTIME, eigene Adresse
 // …/erp/ mit eigenem Manifest und Symbol, gleiche Anmeldung und Daten.

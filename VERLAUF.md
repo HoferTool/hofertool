@@ -2,9 +2,14 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.995.0 (1. Dezember 2026)
+
+HOFER-ERP ist eine eigene App unter …/erp/ (Wunsch Patrick: „ich möchte es nicht im hofertool im reiter haben“): eigenes Manifest und Symbol (`public/erp/`, gebaut in `vite.config.js` mit `erpSeite` wie HOFERTIME), gleiche Anmeldung und Daten, nur das ERP ohne Kopf, Menü und Todos. Im HoferTool kein Menüpunkt mehr; `#/erp` und `#/kalkulation` führen in die ERP-App (`#/erp/kalk` öffnet den Reiter Kalkulation). Ohne Freigabe zeigt die ERP-App einen Hinweis. Test `pruefstand/erp_app.py` (ersetzt `erp_fenster.py`). Escape geht in der ERP-App Reiter für Reiter zurück und fragt zuletzt nach dem Abmelden.
+
 ## 1.994.0 (1. Dezember 2026)
 
-HOFER-ERP ist eine eigene App unter …/erp/ (Wunsch Patrick: „ich möchte es nicht im hofertool im reiter haben“): eigenes Manifest und Symbol (`public/erp/`, gebaut in `vite.config.js` mit `erpSeite` wie HOFERTIME), gleiche Anmeldung und Daten, nur das ERP ohne Kopf, Menü und Todos. Im HoferTool kein Menüpunkt mehr; `#/erp` und `#/kalkulation` führen in die ERP-App (`#/erp/kalk` öffnet den Reiter Kalkulation). Ohne Freigabe zeigt die ERP-App einen Hinweis. Test `pruefstand/erp_app.py` (ersetzt `erp_fenster.py`).
+- FA im HOFER-ERP: Knopf „WBG“ erzeugt die WBG aus dem FA im Format der Gewatec-WBG (PDF 148 × 105 mm quer), drucken auf dem WBG-Drucker, „Beim Auftrag ablegen“. Knopf „Begleitblatt“ druckt „Fertigungsauftrag – Weiterbearbeitung“ (Arbeitsgänge nach dem Drehen, ZA extern hervorgehoben, Vorschriften).
+- Arbeitsgang: Feld „CNC-Programm Nr.“ (beim Waschen das Waschprogramm), Artikel: Feld „Werkstoff-Nr. (WBG)“. Prüfstand `erp_fa_begleitblatt.py`.
 
 ## 1.993.0 (1. Dezember 2026)
 

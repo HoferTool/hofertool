@@ -1,4 +1,4 @@
-# HOFER-ERP als eigene App (1.994.0, Wunsch Patrick 1. Dezember 2026: „können wir
+# HOFER-ERP als eigene App (1.995.0, Wunsch Patrick 1. Dezember 2026: „können wir
 # das hofer erp als eigene app machen? ich möchte es nicht im hofertool im reiter
 # haben“). Vorher (1.971.0) eigenes Fenster #/erp/fenster. Eigene Adresse …/erp/
 # mit eigenem Manifest und Symbol, ohne Kopf, Menü und Todos; im HoferTool kein
