@@ -13,9 +13,10 @@ def pruefe(ok, text):
 
 SAAT = re.search(r'SAAT = """(.*?)"""', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "formulare_gewatec.py")).read(), re.S).group(1)
 SAAT += """
+TEST.daten.erp_artikel.find(x => x.id === 'r1').daten.werkstoff = '1.0737';
 TEST.daten.erp_artikel.push({ id: 'a9', art: 'hofer', nr: '10099-0999', idx: '002', bezeichnung: 'Mutter Ø 14 x 18 verzinkt', zeichnung: '6230000', kunde_id: 'k1', einheit: 'Stk', aktiv: true,
   arbeitsplan: [{ pos: 50, ag_code: '5 WASCHEN', bez: 'Waschen fettfrei', cnc: '9/9' }],
-  daten: { zeichnung_nr: '3120000 Vers.002', wkst_nr: 'MA beilegen', rohmaterial_id: 'r1',
+  daten: { zeichnung_nr: '3120000 Vers.002', rohmaterial_id: 'r1',
     vorschriften: { verpackung: 'Geb. HoCo klein', liefer: 'chargenrein', pruef: '100% Sichtkontrolle', materialattest: true } } });
 TEST.daten.erp_belege.push(
   { id: 'f1', typ: 'fertigung', nr: '2026008601', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: {
@@ -77,7 +78,7 @@ with sync_playwright() as p:
         if os.environ.get("DRUCK_BILDER"): open(os.environ["DRUCK_BILDER"] + "/wbg.pdf", "wb").write(base64.b64decode(b64))
     zeilen = re.sub(r"[ \t]+", " ", text)
     for teil in ["WBG 2026008601", "Ho+Co Nr. 10099-0999", "11SMnPb37 rd 014 mm h9", "Mutter Ø 14 x 18 verzinkt", "Z-Nr.: 6230000 Ind. 002",
-                 "K-Art. -Nr.: 3120000 Vers.002", "Material: MA beilegen", "Waschprog-Nr.: 11/3", "Verpackungsart: Geb. HoCo klein"]:
+                 "K-Art. -Nr.: 3120000 Vers.002", "Material: 1.0737", "Waschprog-Nr.: 11/3", "Verpackungsart: Geb. HoCo klein"]:
         pruefe(teil in zeilen, "WBG enthält „%s“" % teil)
     pruefe("Kunden-Auftrag" not in zeilen, "Kunden-Auftrag Nr. vorerst weggelassen")
     br.close()

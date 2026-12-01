@@ -6,7 +6,7 @@
 //  Daten, die man nach dem Drehen für die Weiterbearbeitung braucht“.
 //  Woher die Felder kommen (Patrick 1. Dezember 2026):
 //   - Material oben: das Material des Artikels, wie es dort steht
-//   - Material unten (neben K-Art.-Nr.): die Werkstoff-Nr. des Artikels
+//   - Material unten (neben K-Art.-Nr.): Werkstoff-Nr. = Ident-Nr. des Rohmaterials
 //   - Waschprog-Nr.: Feld „CNC-Programm Nr.“ im Arbeitsgang Waschen
 //   - Verpackungsart: Verpackungsvorschrift des Artikels
 //   - Kunden-Auftrag Nr.: vorerst weggelassen (FAs aus der Planwand haben keinen)
@@ -48,7 +48,9 @@ export function faDaten(d, b) {
     hoco: a ? a.nr : "",
     bezeichnung: (a && a.bezeichnung) || pos.text || "",
     material: (roh && (roh.bezeichnung || roh.nr)) || ad.material || pw.material || "",
-    wkstNr: ad.wkst_nr || "",
+    // Werkstoff-Nr.: von Hand im Artikel, sonst die Ident-Nr. des Rohmaterials aus dem Gewatec
+    // (Patrick 1. Dezember 2026: „liegt in den Artikeltabellen vom Rohmaterial bei Ident-Nr.“)
+    wkstNr: ad.wkst_nr || (roh && roh.daten && (roh.daten.werkstoff || (roh.daten.gewatec || {}).IdentNr)) || "",
     zNr: (a && a.zeichnung) || "",
     kArt: ad.kunden_nr || ad.zeichnung_nr || "",
     waschprog: waschprogAus(b.daten && b.daten.ap, a && a.arbeitsplan),
