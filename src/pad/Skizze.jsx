@@ -106,6 +106,20 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
   const bilderGehen = !speicher;
   const [bildLaedt, setBildLaedt] = useState(0);
   const [bildZieh, setBildZieh] = useState(null); // Bild, das gerade verschoben oder gross gezogen wird
+  // Griffe nur am angetippten Bild; jede andere Berührung blendet sie
+  // wieder aus (Wunsch Patrick 1. Dezember 2026)
+  const [bildWahl, setBildWahl] = useState(null);
+  useEffect(() => {
+    if (bildWahl === null) return;
+    const weg = (e) => {
+      if (e.target && e.target.closest && e.target.closest(".pad-skizze__bildgriff")) return;
+      setBildWahl(null);
+    };
+    const taste = () => setBildWahl(null);
+    window.addEventListener("pointerdown", weg, true);
+    window.addEventListener("keydown", taste, true);
+    return () => { window.removeEventListener("pointerdown", weg, true); window.removeEventListener("keydown", taste, true); };
+  }, [bildWahl]);
   const dateiFeld = useRef(null);
   const [striche, setStriche] = useState([]);
   const [farbe, setFarbe] = useState(() => farbHex(alt.pad.skizzeFarbe || "#ffffff"));
@@ -402,6 +416,16 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
     }
     const s = aktuell.current;
     aktuell.current = null;
+    // Nur angetippt (kein Strich) und auf einem Bild: Bild wählen statt Punkt
+    if (s && s.p.length === 2 && bilderGehen) {
+      const [x, y] = s.p, l = strichRef.current;
+      for (let i = l.length - 1; i >= 0; i--) {
+        const b = l[i];
+        if (istBild(b) && x >= b.x && x <= b.x + b.b && y >= b.y && y <= b.y + b.b * b.a) {
+          allesZeichnen(); setBildWahl(i); return;
+        }
+      }
+    }
     if (s) aendern([...strichRef.current, s]);
   };
 
@@ -695,7 +719,7 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
       <div className="pad-skizze__textblatt" style={{ width: TEXTBLATT, height: TEXTBLATT * BLATT,
         transform: "scale(" + masse.w / TEXTBLATT + ")" }}>
       {darf && striche.map((s0, i) => {
-        if (!istBild(s0)) return null;
+        if (!istBild(s0) || bildWahl !== i) return null;
         const s = bildZieh && bildZieh.i === i ? bildZieh.s : s0;
         const e = TEXTBLATT * masse.k;
         return (

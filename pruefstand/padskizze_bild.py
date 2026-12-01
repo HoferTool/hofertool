@@ -68,6 +68,17 @@ with sync_playwright() as p:
     b = bilder(pg)
     pruefe(len(b) == 3, "Bild mit Strg + V eingefügt")
 
+    # Griffe erst nach dem Antippen, bei allem anderen wieder weg
+    pruefe(pg.locator(".pad-skizze__bildgriff").count() == 0, "ohne Antippen keine Griffe")
+    def antippen():
+        bx = pg.locator("#pad .pad-skizze__bild").nth(2).bounding_box()
+        pg.mouse.click(bx["x"] + bx["width"] * 0.6, bx["y"] + bx["height"] * 0.6); pg.wait_for_timeout(200)
+    antippen()
+    pruefe(pg.locator(".pad-skizze__bildgriff").count() == 2, "Antippen zeigt die zwei Griffe")
+    pruefe(len(pg.evaluate("() => TEST.daten.pad_skizzen[0].striche")) == 3, "Antippen malt keinen Punkt")
+    pg.mouse.click(5, 400); pg.wait_for_timeout(200)
+    pruefe(pg.locator(".pad-skizze__bildgriff").count() == 0, "anderswo tippen blendet sie aus")
+    antippen()
     # 4. Verschieben mit dem Griff
     vorher = b[2]
     g = pg.locator("[data-skizzebildzieh='%d']" % (len(pg.evaluate("() => TEST.daten.pad_skizzen[0].striche")) - 1)).bounding_box()
@@ -75,6 +86,7 @@ with sync_playwright() as p:
     pg.mouse.move(g["x"] + 60, g["y"] + 40, steps=6); pg.mouse.up()
     b = bilder(pg)
     pruefe(b[2]["x"] > vorher["x"] + 0.02 and b[2]["y"] > vorher["y"] + 0.01, "Bild verschoben")
+    pruefe(pg.locator(".pad-skizze__bildgriff").count() == 2, "nach dem Verschieben bleiben die Griffe")
     # 5. Grösse
     vorher = b[2]
     g = pg.locator("[data-skizzebildgross='%d']" % (len(pg.evaluate("() => TEST.daten.pad_skizzen[0].striche")) - 1)).bounding_box()
