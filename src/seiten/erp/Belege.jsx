@@ -1360,7 +1360,18 @@ export function FertigFenster({ d, b, zu, fertig }) {
     await buchen({ artikel_id: a.id, idx: posIdx(d, p), lager_id: lagerId, charge: w.charge.trim() || b.nr, menge: zahl(w.menge), art: "fertig",
       beleg_id: b.id, position_id: p.id, herkunft: "FA " + b.nr });
     alt.meldung("Fertig gemeldet, " + mengeText(w.menge) + " " + (p.einheit || "") + " an Lager.", "gut");
-    zu(); await fertig();
+    // Volle Menge erreicht: fragen, ob der FA abgeschlossen wird (seit 1.987.3, Patrick 1. Dezember
+    // 2026); Nein lässt ihn offen, es darf auch mehr als geplant eingelagert werden
+    const total = gebucht(d, p.id, "fertig") + zahl(w.menge);
+    zu();
+    if (zahl(p.menge) > 0 && total >= zahl(p.menge) - 1e-9 && b.status === "offen"
+      && await alt.nachfragen({ titel: "FA " + b.nr + " abschliessen?",
+        text: "Eingelagert sind jetzt " + mengeText(total) + " von " + mengeText(p.menge) + " " + (p.einheit || "") + ". Soll der Fertigungsauftrag abgeschlossen werden? Mit „Offen lassen“ kann weiter eingelagert werden.",
+        bestaetigen: "Abschliessen", abbrechen: "Offen lassen" })) {
+      await aendern("erp_belege", b.id, { status: "abgeschlossen" });
+      alt.meldung("FA " + b.nr + " abgeschlossen.", "gut");
+    }
+    await fertig();
   };
   return (
     <div className="dialog erp-fenster" role="dialog">

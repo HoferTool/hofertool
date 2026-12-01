@@ -13,7 +13,9 @@
 //    ZA extern                sobald die Bestellung ZA extern zum FA angelegt ist
 //                             (Vorab-Bestellung erst mit ihrem Lieferschein),
 //                             erledigt mit dem Wareneingang über die volle Menge
-//    Versand/Einlagern        erledigt, wenn die volle Menge eingelagert ist;
+//    Versand/Einlagern        erledigt, wenn die volle Menge eingelagert und der FA
+//                             abgeschlossen ist (seit 1.987.3 fragt das Einlagern
+//                             bei voller Menge nach, es darf auch mehr werden);
 //                             dann ist der FA fertig
 //  „In der Planwand nicht anzeigen“: bis Drehen komplett zeigt die Planwand
 //  den Stand schon selbst. Gerechnet wird nur, gespeichert werden Start und
@@ -50,6 +52,7 @@ export function faStandRechnen(fa, info) {
   const menge = Number(info.menge) || 0;
   const eingelagert = Number(info.eingelagert) || 0;
   const voll = menge > 0 && eingelagert >= menge - 1e-9;
+  const zu = !!fa && fa.status === "abgeschlossen";
   const zaJe = (ag) => (info.za || []).filter((z) => z.ag_pos == null || Number(z.ag_pos) === Number(ag.pos));
   // Wurde eine spätere Kontrolle schon gestartet? Dann ist Waschen vorbei.
   // Langläufer mit Teileinlagerung (Patrick 30. November 2026: „dann ist der Status immer im Drehen
@@ -73,12 +76,15 @@ export function faStandRechnen(fa, info) {
         const ein = z.reduce((s, x) => s + (Number(x.eingang) || 0), 0);
         laeuft = z.length > 0;
         fertig = laeuft && soll > 0 && ein >= soll - 1e-9; auto = fertig;
-      } else if (art === "versand") { fertig = voll; auto = fertig; }
+      } else if (art === "versand") { fertig = zu; auto = fertig; }
     }
     return { ...ag, art, fertig, auto, laeuft };
   });
   // Volle Menge eingelagert: alles davor gilt als erledigt
-  if (voll) liste.forEach((x) => { if (!x.fertig) { x.fertig = true; x.auto = true; } });
+  // Volle Menge eingelagert: alles vor Versand/Einlagern gilt als erledigt; der FA bleibt dort, bis
+  // er abgeschlossen ist (Patrick 1. Dezember 2026: „es soll gefragt werden, ob der Auftrag
+  // abgeschlossen werden soll, es kann auch sein, dass wir mehr herstellen als geplant“)
+  if (voll || zu) liste.forEach((x) => { if (!x.fertig && (zu || x.art !== "versand")) { x.fertig = true; x.auto = true; } });
   // Langläufer: ist die Endkontrolle gestartet, gilt alles davor als erledigt
   if (langlaeufer && endGestartet) {
     const e = liste.findIndex((x) => x.art === "end" && (x.begonnen_am || x.erledigt_am));
@@ -86,7 +92,7 @@ export function faStandRechnen(fa, info) {
   }
   const started = !!(ps === "ruesten" || nachRuesten || erst.begonnen || liste.some((x) => x.erledigt_am || x.begonnen_am) || eingelagert > 0);
   const i = started ? liste.findIndex((x) => !x.fertig) : -1;
-  const fertig = liste.length > 0 ? liste.every((x) => x.fertig) : voll;
+  const fertig = liste.length > 0 ? liste.every((x) => x.fertig) : zu;
   const text = fertig ? "fertig" : !started ? "offen" : i >= 0 ? (liste[i].bez || "Arbeitsgang " + (liste[i].pos || i + 1)) : "in Arbeit";
   // Langläufer (Patrick 30. November 2026: „laufend über FA eingelagert und geliefert“): Teilmengen
   // sind jederzeit erlaubt, der Stand zeigt sie nur dazu; Endkontrolle einmal am Schluss

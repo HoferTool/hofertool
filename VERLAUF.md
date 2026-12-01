@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.987.3 (1. Dezember 2026)
+
+- Fertig melden / Fertigung einlagern: Ist die volle Menge erreicht (oder mehr), fragt die App „FA abschliessen?“ (Abschliessen / Offen lassen). Erst abgeschlossen gilt Versand/Einlagern und damit der FA als fertig; mehr als geplant einlagern bleibt möglich.
+
 ## 1.987.2 (30. November 2026)
 
 - FA-Stand Langläufer: mit Teileinlagerung bleibt der FA in „Drehen komplett“, bis die Endkontrolle gestartet oder die volle Menge eingelagert ist; ist der Auftrag an der Maschine fertig, steht in der QS die Endkontrolle an.
