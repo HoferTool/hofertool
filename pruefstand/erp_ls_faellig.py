@@ -64,7 +64,13 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-erp-lsteil]").count() == 2, "300 auf zwei Chargen verteilt")
     sel.select_option("1"); pg.wait_for_timeout(200)
     pruefe(menge(0) == "150" and menge(1) == "50", "zweite Fälligkeit: 150 + 50 (%s, %s)" % (menge(0), menge(1)))
+    # 1.989.3: Versanddaten gleich beim Erstellen
+    vsf = lambda n: pg.locator("[data-erp-ls-versand] [data-erp-feld='%s'], [data-erp-ls-versand] [name='%s']" % (n, n)).first
+    pruefe(pg.locator("[data-erp-ls-versand]").count() == 1, "Versanddaten im Lieferschein-Fenster")
+    vsf("verpackung").fill("Renfer TA00522"); vsf("verp_kosten").fill("12.50"); vsf("porto").fill("8.00"); vsf("gewicht_brutto").fill("14.2")
     pg.locator(".dialog:has([data-erp-lspos]) [data-erp-ja]").click(); pg.wait_for_timeout(1500)
+    lsd = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")
+    pruefe(lsd.get("verpackung") == "Renfer TA00522" and lsd.get("verp_kosten") == "12.50" and lsd.get("porto") == "8.00" and str(lsd.get("gewicht_brutto")) in ("14.2", "14.20"), "Versanddaten gespeichert: %s" % {k: lsd.get(k) for k in ("verpackung", "verp_kosten", "porto", "gewicht_brutto")})
     ls = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.bezug_id === 'ap9').map(p => [p.menge, p.daten.charge, (p.daten.faelligkeit || {}).i])")
     pruefe(sorted(ls) == [[50, "2026FA02", 1], [150, "2026FA01", 1]], "zwei LS-Positionen mit Fälligkeit 2: %s" % ls)
     bw = pg.evaluate("TEST.daten.erp_bewegungen.filter(b => b.art === 'lieferung').map(b => b.menge).sort((a, b) => a - b)")

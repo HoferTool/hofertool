@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.989.3 (1. Dezember 2026)
+
+- Lieferschein erstellen: Verpackung (Vorschlag aus den Vorschriften der Artikel), Verpackungskosten, Porto und Gesamtgewicht brutto gleich im Fenster, vor dem Drucken.
+
 ## 1.989.2 (1. Dezember 2026)
 
 - Gewatec-Abgleich markiert im Gewatec erledigte Auftragspositionen eines noch offenen Auftrags mit `erledigt_gewatec`; Auftragsbestand (Umsatzentwicklung, Journal), Lieferschein-Liste und Lieferplan-Liste zählen sie nicht mehr (1'000 CHF Differenz Dezember, 2026007102 Pos. 5). SQL: sql/gewatec-abgleich.sql neu einspielen.

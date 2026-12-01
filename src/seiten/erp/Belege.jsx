@@ -1219,6 +1219,12 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
     return { id: p.id, an: offen > 0 && ch.length > 0, faellig: fw.length ? fw[0][0] : "", teile: chargenVorschlag(ch, Math.min(vor, lager)) };
   }));
   const [laeuft, setLaeuft] = useState(false);
+  // Versanddaten gleich beim Erstellen, vor dem Drucken (Patrick 1. Dezember 2026: „ich muss diese informationen
+  // im lieferschein anlegen können, vor dem drucken“). Verpackung vorgeschlagen aus den Vorschriften der Artikel.
+  const [vs, setVs] = useState(() => ({
+    verpackung: [...new Set(pos.map((p) => String(((((d.artikelMap.get(p.artikel_id) || {}).daten || {}).vorschriften || {}).verpackung) || "").trim()).filter(Boolean))].join(" / "),
+    verp_kosten: "", porto: "", gewicht_brutto: "" }));
+  const vsSetzen = (k, v) => setVs((x) => ({ ...x, [k]: v }));
   const setzen = (i, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, [name]: v } : x)));
   const teilSetzen = (i, k, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, teile: x.teile.map((t, m) => (m === k ? { ...t, [name]: v } : t)) } : x)));
   // Andere Fälligkeit gewählt: Menge auf deren offenen Teil vorschlagen (so weit Lager reicht)
@@ -1247,7 +1253,8 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
     setLaeuft(true);
     const ls = await einfuegen("erp_belege", { typ: "lieferschein", nr: naechsteBelegNr(d, "lieferschein"), partner_id: b.partner_id,
       datum: heute(), bezug_id: b.id, daten: { anschrift: b.daten.anschrift, rechnung_an: b.daten.rechnung_an, ihre_nr: b.daten.ihre_nr,
-        ihre_datum: b.daten.ihre_datum, zeichen: b.daten.zeichen, liefer: b.daten.liefer, versand: b.daten.versand } });
+        ihre_datum: b.daten.ihre_datum, zeichen: b.daten.zeichen, liefer: b.daten.liefer, versand: b.daten.versand,
+        ...Object.fromEntries(Object.entries(vs).map(([k, v]) => [k, String(v || "").trim()]).filter(([, v]) => v)) } });
     let n = 10;
     for (const x of wahl) {
       const abr = (x.p.daten || {}).abrufe || [];
@@ -1296,6 +1303,12 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
             </div>
           </div>);
       })}
+      <div className="erp-formular erp-ls-versand" data-erp-ls-versand="">
+        <Feld f={{ name: "verpackung", label: "Verpackung" }} wert={vs.verpackung} setzen={(v) => vsSetzen("verpackung", v)} />
+        <Feld f={{ name: "verp_kosten", label: "Verpackungskosten CHF" }} wert={vs.verp_kosten} setzen={(v) => vsSetzen("verp_kosten", v)} />
+        <Feld f={{ name: "porto", label: "Porto CHF" }} wert={vs.porto} setzen={(v) => vsSetzen("porto", v)} />
+        <Feld f={{ name: "gewicht_brutto", label: "Gesamtgewicht brutto kg", typ: "zahl" }} wert={vs.gewicht_brutto} setzen={(v) => vsSetzen("gewicht_brutto", v)} />
+      </div>
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
         <button className="knopf knopf--haupt" disabled={laeuft} data-erp-ja="" onClick={async () => { await tun(los); setLaeuft(false); }}>
