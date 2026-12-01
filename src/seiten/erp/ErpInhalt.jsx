@@ -67,7 +67,7 @@ export default function ErpInhalt({ auffrischen }) {
       {d && gruppenDa && <>
         {reiter === "auftrag" && <BelegListe d={d} neu={neu} typ="auftrag" ohneNeu={!erpDarfSchreiben("auftrag")}
           hinweis="Einzelauftrag mit Termin je Position, Rahmenauftrag mit Lieferplan (Abrufe). Daraus Fertigungsauftrag, Lieferschein und Proforma." />}
-        {reiter === "fertigung" && <BelegListe d={d} neu={neu} typ="fertigung" ohneNeu
+        {reiter === "fertigung" && <BelegListe d={d} neu={neu} typ="fertigung" mitStk ohneNeu
           hinweis="Fertigungsaufträge entstehen im Auftrag und übernehmen den Arbeitsplan des Artikels." />}
         {reiter === "bestellung" && <BelegListe d={d} neu={neu} typ="bestellung" ohneNeu={!erpDarfSchreiben("bestellung")}
           hinweis="Wie Aufträge, Einzel- oder Rahmenbestellung. Der Wareneingang bucht die Charge ins Lager." />}

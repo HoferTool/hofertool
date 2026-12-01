@@ -82,6 +82,12 @@ with sync_playwright() as p:
     pruefe(nrn() == ["2026FA72"], "Spez. Verpackung ohne Geb.HoCo, Stulpschachtel, Minigrip, Schüttgut: %s" % nrn())
     f.locator("[data-erp-fa-filter='za'] input").check(); pg.wait_for_timeout(300)
     pruefe(nrn() == [], "beide Filter zusammen: %s" % nrn())
+    # 1.999.2: Stückzahl auch im Reiter Fertigung
+    pg.evaluate("document.querySelector(\"[data-erp-reiter='fertigung']\").click()"); pg.wait_for_timeout(1200)
+    for k in ("za", "verp"): pg.locator("#inhalt [data-erp-fa-filter='%s'] input" % k).first.uncheck()
+    pg.wait_for_timeout(500)
+    zf = pg.locator("#inhalt .erp-tabelle tr", has_text="2026FA71").first
+    pruefe(zf.locator("[data-erp-fa-stk]").count() == 1 and zf.locator("[data-erp-fa-stk]").inner_text() == "73", "Reiter Fertigung zeigt Stückzahl 73")
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

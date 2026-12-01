@@ -188,6 +188,7 @@ export function useStueckzahlen(jobIds, an = true) {
 // ---------- Liste je Belegart ----------
 // mitStk (FA Übersicht in der Logistik, seit 1.995.3, Patrick 1. Dezember 2026: „zeige mir die aktuelle
 // Stückzahl direkt vor der FA-Menge an“): Spalte „Stückzahl“ vor „Menge“
+// Seit 1.999.2 auch im Reiter Fertigung („zeig die aktuelle Stückzahl in der Liste der FAs im Reiter Fertigung auch an“)
 export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const [suche, setSuche] = useState("");
   const [nurOffen, setNurOffen] = useState(false);
