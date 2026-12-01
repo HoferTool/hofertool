@@ -18267,3 +18267,13 @@ body.dunkel .pb-fakontrollen { background: #1e2a36; border-color: #3a4a5a; }
 
 /* FA-Übersicht: Zusatzfilter mit etwas Abstand zu den Stand-Häkchen (1.988.0) */
 .erp-fa-zusatz { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; margin-left: 12px; padding-left: 12px; border-left: 1px solid #ccc; }
+
+/* Logistik-Kacheln kompakter, damit mehr Platz für Suche und Liste bleibt (Patrick 1. Dezember 2026:
+   „mach die kacheln … etwas kleiner“). Die Beschreibung steht neu im Hinweis beim Darüberfahren. */
+.logi-kacheln { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 2px 0 10px; }
+.logi-kachel { grid-template-areas: "zeichen titel" "zeichen zahl"; gap: 0 10px; padding: 8px 12px; border-radius: 10px; }
+.logi-kachel__zeichen { font-size: 24px; }
+.logi-kachel__titel { font-size: 13.5px; line-height: 1.2; }
+.logi-kachel__zahl { font-size: 12px; }
+.logi-kachel__zahl b { font-size: 18px; }
+.logi-kachel__text { display: none; }

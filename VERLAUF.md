@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.988.2 (1. Dezember 2026)
+
+- Logistik-Kacheln kompakter (kleiner, ohne Beschreibungszeile; Beschreibung im Hinweis beim Darüberfahren), damit mehr Platz für Suche und Liste bleibt.
+
 ## 1.988.1 (1. Dezember 2026)
 
 - FA-Stand „fertig“ entfällt: mit Einlagerung „teilweise fertig“ bis abgeschlossen. Spez. Verpackung: Minigrip und Schüttgut zählen nicht; Renfer, Gebinde Kunde, Glutz, Gysin, Brieger zählen immer, auch neben HoCo/Stulpschachtel.

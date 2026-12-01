@@ -281,7 +281,7 @@ export default function Logistik({ d, neu }) {
           return (
             <button key={k.id} className={"logi-kachel" + (kachel === k.id ? " aktiv" : "")} data-logi-kachel={k.id}
               onPointerDown={(e) => runter(e, k.id)} onClick={() => tippen(k.id)}
-              onDragStart={(e) => e.preventDefault()} title="Antippen öffnet, ziehen verschiebt">
+              onDragStart={(e) => e.preventDefault()} title={k.text + " (antippen öffnet, ziehen verschiebt)"}>
               <span className="logi-kachel__zeichen" aria-hidden="true">{k.zeichen}</span>
               <span className="logi-kachel__titel">{k.titel}</span>
               <span className="logi-kachel__zahl"><b>{n}</b> {k.einheit}
