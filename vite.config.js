@@ -16,6 +16,7 @@ function offlineListe() {
     configResolved(c) { ziel = c.build.outDir; },
     closeBundle() {
       hofertimeSeite(ziel);
+      erpSeite(ziel);
       const alle = [];
       const sammeln = (ordner) => {
         for (const n of readdirSync(ordner)) {
@@ -70,6 +71,23 @@ function hofertimeSeite(ziel) {
   if (!html.includes('<base href="../">') || !html.includes("hofertime/app.webmanifest")) throw new Error("HOFERTIME-Seite liess sich nicht bauen");
   mkdirSync(join(ziel, "hofertime"), { recursive: true });
   writeFileSync(join(ziel, "hofertime", "index.html"), html);
+}
+
+// HOFER-ERP als eigene App (seit 1.994.0, Wunsch Patrick 1. Dezember 2026:
+// „können wir das hofer erp als eigene app machen? ich möchte es nicht im
+// hofertool im reiter haben“): gleich gebaut wie HOFERTIME, eigene Adresse
+// …/erp/ mit eigenem Manifest und Symbol, gleiche Anmeldung und Daten.
+function erpSeite(ziel) {
+  let html = readFileSync(join(ziel, "index.html"), "utf8");
+  html = html
+    .replace("<head>", '<head>\n<base href="../">')
+    .replace('href="./app.webmanifest"', 'href="./erp/app.webmanifest"')
+    .replace('href="./favicon.ico"', 'href="./erp/hofer-erp.ico"')
+    .replace(/href="\.\/icon-192\.png"/g, 'href="./erp/icon-192.png"')
+    .replace("<title>Hofer Tool</title>", '<title>HOFER-ERP</title>\n<meta name="apple-mobile-web-app-title" content="HOFER-ERP">');
+  if (!html.includes('<base href="../">') || !html.includes("erp/app.webmanifest")) throw new Error("HOFER-ERP-Seite liess sich nicht bauen");
+  mkdirSync(join(ziel, "erp"), { recursive: true });
+  writeFileSync(join(ziel, "erp", "index.html"), html);
 }
 
 // Das iPad an der Maschine hat Safari 16.1. Der kennt in Suchmustern

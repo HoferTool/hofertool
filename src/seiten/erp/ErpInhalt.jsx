@@ -28,12 +28,23 @@ const gemerkt = { reiter: "kalk", kalk: "modul" };
 // Nach dem Neuladen wieder im selben Reiter und Unterreiter (Wunsch Patrick 25. November 2026)
 teilMerken("erp", () => ({ ...gemerkt }), (z) => { Object.assign(gemerkt, z); });
 
+// Reiter aus der Adresse (#/erp/kalk), z. B. vom alten Verweis auf die Kalkulation
+// oder aus den Stammdaten; danach steht wieder nur #/erp in der Adresse
+function reiterAusAdresse() {
+  const m = location.hash.match(/^#\/?erp\/([a-z]+)/);
+  if (!m || !REITER.some(([w]) => w === m[1])) return null;
+  try { history.replaceState(history.state, "", location.pathname + location.search + "#/erp"); } catch (f) { /* egal */ }
+  return m[1];
+}
+
 export default function ErpInhalt({ auffrischen }) {
   // Nur die Reiter, die die Gruppe der Person sehen darf (seit 1.969.0, Einstellungen → Benutzer)
   const [gruppenDa, setGruppenDa] = useState(false);
   useEffect(() => { gruppenLaden().then(() => setGruppenDa(true)); }, [auffrischen]);
   const reiterFrei = REITER.filter(([w]) => erpBereichDarf(w));
-  const [reiterWahl, setReiter] = useState(gemerkt.reiter);
+  const [reiterWahl, setReiter] = useState(() => reiterAusAdresse() || gemerkt.reiter);
+  // „Zur Kalkulation“ in den Stammdaten wechselt den Reiter (seit 1.994.0 ist das ERP eine eigene App)
+  useEffect(() => { const f = (e) => setReiter(e.detail); window.addEventListener("hofer-erp-reiter", f); return () => window.removeEventListener("hofer-erp-reiter", f); }, []);
   const reiter = reiterFrei.some(([w]) => w === reiterWahl) ? reiterWahl : (reiterFrei[0] || [""])[0];
   const kalk = "modul";
   useGemerkt(gemerkt, { reiter, kalk });

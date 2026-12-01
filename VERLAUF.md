@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.994.0 (1. Dezember 2026)
+
+HOFER-ERP ist eine eigene App unter …/erp/ (Wunsch Patrick: „ich möchte es nicht im hofertool im reiter haben“): eigenes Manifest und Symbol (`public/erp/`, gebaut in `vite.config.js` mit `erpSeite` wie HOFERTIME), gleiche Anmeldung und Daten, nur das ERP ohne Kopf, Menü und Todos. Im HoferTool kein Menüpunkt mehr; `#/erp` und `#/kalkulation` führen in die ERP-App (`#/erp/kalk` öffnet den Reiter Kalkulation). Ohne Freigabe zeigt die ERP-App einen Hinweis. Test `pruefstand/erp_app.py` (ersetzt `erp_fenster.py`).
+
 ## 1.993.0 (1. Dezember 2026)
 
 - Lieferschein-Position: Feld „Schmelze-Nr.“ (Rohmaterialzertifikat) beim Erstellen je Charge und im Positionsfenster; gedruckt nur, wenn ausgefüllt (`daten.schmelze`).

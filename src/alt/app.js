@@ -103,7 +103,7 @@ import { reihenAllein, istReihenAdresse } from "../seiten/reihen/allein.js";
 import { istVollbildTab, vollbildNachholen, vollbildVerlassenFragen } from "../planwand/vollbildTab.js";
 import { kombiLeisteAnwenden } from "../planwand/kombiTab.js";
 import { istModulTab, modulTabVerlassenFragen } from "../seiten/rechner/modulTab.jsx";
-import { istErpFenster } from "../seiten/erp/erpFenster.js";
+import { istErpFenster, erpApp, erpAdresse, istErpAdresse } from "../seiten/erp/erpFenster.js";
 
 const BOOT = document.getElementById("boot");
 const WURZEL = document.getElementById("root");
@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.993.0";
+const APP_VERSION = "1.994.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -231,7 +231,9 @@ function escapeZurueck() {
       return;
     }
     // Im eigenen ERP-Fenster (seit 1.971.0) führt Escape nicht zur Startseite
-    if (!ARCHIV && profil && istErpFenster()) { e.preventDefault(); return; }
+    // In der eigenen ERP-App (seit 1.994.0) geht Escape Reiter für Reiter zurück
+    // und fragt zuletzt nach dem Abmelden (dort gibt es keinen Kopf mit Abmelden)
+    if (!ARCHIV && profil && istErpFenster() && !erpApp) { e.preventDefault(); return; }
     // Modul im eigenen Tab für HOFERCAM (seit 1.588.0): Tab schliessen
     if (!ARCHIV && profil && istModulTab()) {
       e.preventDefault();
@@ -268,7 +270,7 @@ function escapeZurueck() {
           return;
         }
       }
-      if (wo !== "dashboard" && seiteSichtbar("dashboard")) {
+      if (wo !== "dashboard" && seiteSichtbar("dashboard") && !erpApp) {
         e.preventDefault();
         location.hash = "#/dashboard";
         return;
@@ -1706,6 +1708,8 @@ function hexRgb(h) {
 function homeIconMalen() {
   const b = document.body;
   if (!b) return;
+  // Die ERP-App (seit 1.994.0) behält ihr eigenes Symbol HOFER-ERP
+  if (erpApp) return;
   const thema = b.getAttribute("data-thema") || "blau";
   const dunkel = b.classList.contains("dunkel");
   const stand = thema + (dunkel ? ".dunkel" : "");
@@ -3315,6 +3319,12 @@ function kalkulationSehen(u) {
 // Test ERP (seit 1.672.0, Wunsch Patrick 20. November 2026: „vorläufig nur
 // für mich“): nur mit Vermerk erpSehen am Konto, die Datenbank prüft dasselbe
 // (erp_darf() in sql/erp-test.sql)
+// Darf das ERP in diesem Programm laufen? In der eigenen App …/erp/ (seit 1.994.0)
+// und in der Archiv-Fassung; der Prüfstand kann es für Tests, die mit denselben
+// nachgebildeten Daten zwischen ERP und QS wechseln, im HoferTool lassen
+function erpHier() {
+  return erpApp || !!ARCHIV || !!(window.TEST && window.TEST.erpImTool);
+}
 function erpSehen(u) {
   return !!(u && (u.role === "admin" || (u.einstellungen && u.einstellungen.erpSehen)));
 }
@@ -3396,6 +3406,9 @@ function seiteSichtbar(pfad) {
   if (pfad === "planer") return neuerLook() && istAdmin() && !istExtern();
   if (pfad === "wz508") return neuerLook() && !istExtern() && meineRolle() !== "dienst";
   if (pfad === "kalkulation") return kalkulationSehen(profil) && !istExtern();
+  // HOFER-ERP seit 1.994.0 nur noch in der eigenen App …/erp/, nicht mehr als Reiter
+  // im HoferTool (Wunsch Patrick 1. Dezember 2026); in der Archiv-Fassung bleibt es
+  if ((pfad === "erp" || pfad === "kalkulation") && !erpHier()) return false;
   if (pfad === "erp") return erpSehen(profil) && !istExtern();
   // Lager (seit 1.702.0): nur Admins, nie Externe, wie bin_admin() in der Datenbank
   // Lager seit 1.861.0 ohne Menüpunkt (Wunsch Patrick 26. November 2026: „brauchts nicht“), Code im Git-Verlauf
@@ -11830,7 +11843,18 @@ function zeichneSeite() {
   const zeitModus = zeitApp || !!(profil && profil.nur_zeit);
   if (zeitModus && !istZeitAdresse()) history.replaceState(null, "", location.pathname + location.search + "#/zeit");
   document.body.classList.toggle("ze-app", zeitModus);
+  // In der eigenen App des HOFER-ERP (seit 1.994.0) nur das ERP; ein alter
+  // Verweis auf die Kalkulation öffnet dort den Reiter Kalkulation
+  if (erpApp && !zeitModus && !ARCHIV && !istErpAdresse()) {
+    const kalk = /^#\/?kalkulation(\/|$)/.test(location.hash);
+    history.replaceState(null, "", location.pathname + location.search + (kalk ? "#/erp/kalk" : "#/erp"));
+  }
   const roh = location.hash.replace(/^#\/?/, "").split("/")[0];
+  // Im HoferTool führen alte Verweise (Lesezeichen) auf das ERP in die eigene App
+  if ((roh === "erp" || roh === "kalkulation") && !erpHier()) {
+    location.replace(erpAdresse(roh === "kalkulation" ? "kalk" : ""));
+    return;
+  }
   // Das kleine Infofenster eines Planwand-Balkens hängt am Seitenende —
   // beim Wechsel auf eine andere Seite darf es nicht stehen bleiben
   document.querySelectorAll(".pw-info, .pw-symbolinfo").forEach((x) => x.remove());
@@ -11886,7 +11910,7 @@ function zeichneSeite() {
     return;
   }
   kombiLeisteAnwenden();
-  const titelSoll = zeitApp ? "HOFERTIME" : "Hofer Tool";
+  const titelSoll = zeitApp ? "HOFERTIME" : erpApp ? "HOFER-ERP" : "Hofer Tool";
   if (document.title !== titelSoll) document.title = titelSoll;
 
   // Den Reiter QM gibt es seit 1.474.0 nicht mehr, nur noch QMS
@@ -11919,6 +11943,16 @@ function zeichneSeite() {
   }
 
   let pfad = SEITEN.some((s) => s.pfad === roh) ? roh : "dashboard";
+  // ERP-App ohne Freigabe: Hinweis statt einer anderen Seite
+  if (erpApp && !ARCHIV && pfad === "erp" && !seiteSichtbar("erp")) {
+    const bereich = document.getElementById("inhalt");
+    reactAufraeumen(bereich);
+    document.body.classList.add("pw-vollbild", "erp-eigenfenster");
+    bereich.innerHTML = '<div class="karte" data-erp-keinzugang="" style="margin:40px auto;max-width:520px"><h2>HOFER-ERP</h2>'
+      + "<p>Für dich ist das HOFER-ERP nicht freigegeben. Bitte beim Admin melden.</p>"
+      + '<p><a href="' + esc(erpAdresse().replace(/erp\/#\/erp$/, "")) + '">Zum HoferTool</a></p></div>';
+    return;
+  }
   if (!seiteSichtbar(pfad)) {
     // Auch die Adresse richtigstellen, ohne einen Verlaufsschritt
     pfad = "planwand";
@@ -11941,7 +11975,7 @@ function zeichneSeite() {
   document.body.classList.toggle("pw-vollbild", vollbild || modulTab || erpFenster);
   // Klasse heisst nicht „erp-fenster“: so heissen schon die ERP-Dialoge (width 760px), das machte die ganze Seite schmal
   document.body.classList.toggle("erp-eigenfenster", erpFenster);
-  if (erpFenster) document.title = "HOFER-ERP · Hofer Tool";
+  if (erpFenster) document.title = erpApp ? "HOFER-ERP" : "HOFER-ERP · Hofer Tool";
   if (vollbild) { document.title = "Planwand · Hofer Tool"; vollbildNachholen(); }
   // Eine React-Seite im Bereich zuerst sauber abbauen, bevor die
   // nächste Seite ihn überschreibt
@@ -12052,7 +12086,9 @@ function zeichneGeruest() {
   // Nach einer automatischen Abmeldung: zurück, wo man war
   if (!ARCHIV && profil) {
     const vorher = zustandNachAnmeldung(profil.id);
-    if (vorher && !location.hash) location.hash = vorher;
+    // Seit 1.994.0 gehört das ERP in die eigene App und umgekehrt
+    const vorherErp = /^#\/?(erp|kalkulation)(\/|$)/.test(vorher || "");
+    if (vorher && !location.hash && vorherErp === erpApp) location.hash = vorher;
   }
   // Sonst die Seite, die ein Admin unter Einstellungen → Nutzer als
   // Startseite gewählt hat (Wunsch Patrick 24. Oktober 2026: „P. Ruch will
@@ -12118,6 +12154,8 @@ function seiteWecken() {
 window.addEventListener("hashchange", () => {
   if (reihenAllein && !istReihenAdresse()) { location.replace(location.pathname + location.search + "#/reihen"); return; }
   if ((zeitApp || (profil && profil.nur_zeit)) && !istZeitAdresse()) { location.replace(location.pathname + location.search + "#/zeit"); return; }
+  // ERP-App: jede andere Adresse führt zurück ins ERP (zeichneSeite richtet sie)
+  if (erpApp && !ARCHIV && !istErpAdresse() && document.getElementById("inhalt")) { zeichneSeite(); return; }
   // Im Pad: ein Verweis auf einen Bereich öffnet ihn im Pad
   if (document.getElementById("pad")) {
     const roh = location.hash.replace(/^#\/?/, "").split("/")[0];

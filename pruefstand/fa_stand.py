@@ -17,6 +17,8 @@ TEST.daten.erp_belege = [{ id: 'f1', typ: 'fertigung', nr: '2026008600', status:
        ag(50, 'Waschen fettfrei'), ag(60, 'Zwischenkontrolle'), ag(70, 'ZA extern Galvanik', { extern: true }), ag(80, 'Endkontrolle'), ag(90, 'Versand/Einlagern')] } }];
 TEST.daten.erp_positionen = [{ id: 'p1', beleg_id: 'f1', pos: 10, artikel_id: 'a1', menge: 100, einheit: 'Stk', daten: { idx: 'B' } }];
 TEST.daten.erp_bewegungen = []; TEST.daten.erp_lager = []; TEST.daten.erp_bedingungen = []; })();
+// Seit 1.994.0 ist das ERP eine eigene App; der Test wechselt mit denselben Daten zwischen ERP und QS
+TEST.erpImTool = true;
 """
 fehler = []
 def pruefe(name, ok):

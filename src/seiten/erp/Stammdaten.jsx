@@ -277,7 +277,7 @@ function Betriebsmittel() {
   return (
     <>
       <p className="klein">Die Maschinen mit Stundensätzen stehen in der Kalkulation und werden dort geändert.
-        {" "}<a href="#/kalkulation">Zur Kalkulation</a></p>
+        {" "}<a href="#/erp/kalk" onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent("hofer-erp-reiter", { detail: "kalk" })); }}>Zur Kalkulation</a></p>
       <Tabelle kopf={["Betriebsmittel", "Stundensatz CHF/h", "Rüstsatz CHF/h"]}
         zeilen={daten.map((m) => { const s = stundensatz(m); return { key: m.id, zellen: [<b>{m.name}</b>, chf(s.eff), chf(s.ruest)] }; })} />
     </>

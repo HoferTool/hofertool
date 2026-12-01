@@ -11,22 +11,46 @@
 // =================================================================
 import { alt } from "../../bruecke.jsx";
 
+// =================================================================
+//  HOFER-ERP ALS EIGENE APP (seit 1.994.0, Wunsch Patrick 1. Dezember
+//  2026: „können wir das hofer erp als eigene app machen? ich möchte es
+//  nicht im hofertool im reiter haben“). Eigene Adresse …/erp/ mit eigenem
+//  Manifest und Symbol (gebaut in vite.config.js wie HOFERTIME), gleiche
+//  Anmeldung und Daten. Dort zeigt die App nur das ERP, ohne Kopf, Menü
+//  und Todos. Im HoferTool gibt es keinen Reiter mehr; alte Verweise auf
+//  #/erp und #/kalkulation führen in die ERP-App.
+// =================================================================
 const NAME = "hofer-erp";
-export const istErpFenster = () => /^#\/?erp\/fenster(\/|$)/.test(location.hash);
+export const erpApp = /\/erp\/(index\.html)?$/.test(location.pathname);
+// Adresse der ERP-App, auf Wunsch gleich mit einem Reiter (z. B. "kalk")
+export function erpAdresse(reiter) {
+  const basis = location.href.split(/[?#]/)[0].replace(/[^/]*$/, "").replace(/erp\/$/, "");
+  return basis + "erp/#/erp" + (reiter ? "/" + reiter : "");
+}
+if (erpApp) {
+  try {
+    document.title = "HOFER-ERP";
+    let t = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (!t) { t = document.createElement("meta"); t.setAttribute("name", "apple-mobile-web-app-title"); document.head.appendChild(t); }
+    t.setAttribute("content", "HOFER-ERP");
+  } catch (f) { /* egal */ }
+}
+export const istErpAdresse = () => /^#\/?erp(\/|$)/.test(location.hash);
+export const istErpFenster = () => erpApp || /^#\/?erp\/fenster(\/|$)/.test(location.hash);
 const mitMaus = () => !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
 // Eigenes Fenster nur am Computer und nicht aus dem ERP-Fenster selbst
 export const erpImEigenenFenster = () => mitMaus() && !istErpFenster() && !(alt.istArchiv && alt.istArchiv());
 
 export function erpFensterOeffnen() {
-  const basis = location.href.split("#")[0].replace(/([?&])fassung=[^&]*&?/, "$1").replace(/[?&]$/, "");
+
   // Fenster so gross wie der Bildschirm (maximiert), kein Vollbildmodus
   const b = screen.availWidth || 1400, h = screen.availHeight || 900;
   const x = screen.availLeft || 0, y = screen.availTop || 0;
   let w = null;
-  try { w = window.open(basis + "#/erp/fenster", NAME, `popup=yes,width=${b},height=${h},left=${x},top=${y}`); } catch (f) { w = null; }
+  try { w = window.open(erpAdresse(), NAME, `popup=yes,width=${b},height=${h},left=${x},top=${y}`); } catch (f) { w = null; }
   if (w) { try { w.focus(); } catch (f) { /* egal */ } return true; }
   alt.meldung("Der Browser hat das eigene Fenster blockiert. Oben rechts in der Adresszeile Pop-ups für das HoferTool erlauben.", "warn");
-  location.hash = "#/erp";
+  location.href = erpAdresse();
   return false;
 }
 

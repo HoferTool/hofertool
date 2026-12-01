@@ -40,7 +40,7 @@ with sync_playwright() as p:
         pg.route(u, lambda r: r.abort())
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
-    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+    pg.goto(f"http://127.0.0.1:{PORT}/erp/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
     # 1.985.0: Auftragssuche findet auch Bemerkungen im Lieferplan (Bestellnummern der Abrufe)
     pg.click("[data-erp-reiter='auftrag']"); pg.wait_for_timeout(400)
     pg.locator("#inhalt input[type=search]").first.fill("BE-4711"); pg.wait_for_timeout(500)
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     pg.locator("#inhalt .erp-tabelle tbody tr", has_text="2026000700").first.click(); pg.wait_for_timeout(800)
     bem = pg.locator("[data-erp-abruf-bem]")
     pruefe(bem.count() >= 1 and "BE-4711" in bem.first.inner_text(), "Auftrag zeigt Bemerkung im Lieferplan (%d)" % bem.count())
-    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+    pg.goto(f"http://127.0.0.1:{PORT}/erp/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
     while pg.locator(".gf [data-nein]").count(): pg.locator(".gf [data-nein]").last.click(); pg.wait_for_timeout(200)
     def oeffnen():
         pg.click("[data-erp-reiter='logistik']"); pg.wait_for_timeout(400)
