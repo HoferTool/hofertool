@@ -2,7 +2,7 @@
   "name": "HOFER-ERP",
   "short_name": "HOFER-ERP",
   "description": "ERP Hofer + Co",
-  "id": "./",
+  "id": "/hofertool/erp/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
