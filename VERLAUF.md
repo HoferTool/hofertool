@@ -2,6 +2,11 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.993.0 (1. Dezember 2026)
+
+- Lieferschein-Position: Feld „Schmelze-Nr.“ (Rohmaterialzertifikat) beim Erstellen je Charge und im Positionsfenster; gedruckt nur, wenn ausgefüllt (`daten.schmelze`).
+- FA-Übersicht (Logistik): Spalte „ZA extern“ mit den ZA-Arbeitsgängen in Arbeitsplan-Reihenfolge, erledigte grau mit ✓, der nächste offene gelb mit ▶; auch durchsuchbar.
+
 ## 1.992.0 (1. Dezember 2026)
 
 - Neuer Lieferschein geht nach dem Erstellen gleich im Vordergrund auf; „Drucken“ im Lieferschein fragt die Beilagen (vorher kam die Frage gleich nach dem Erstellen aus der Logistik).

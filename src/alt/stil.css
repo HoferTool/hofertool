@@ -18301,3 +18301,10 @@ body.dunkel .pb-fakontrollen { background: #1e2a36; border-color: #3a4a5a; }
   justify-content: center; color: #0b2340; font-size: 20px; line-height: 1; }
 .pad-skizze__bildlaedt { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3;
   background: rgba(9, 22, 38, .85); color: #fff; padding: 6px 14px; border-radius: 14px; font-size: .9rem; pointer-events: none; }
+
+/* FA-Übersicht: Arbeitsgänge ZA extern, der nächste offene markiert (1.993.0) */
+.erp-za-zelle { display: flex; flex-direction: column; gap: 2px; max-width: 260px; }
+.erp-za { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .92em; }
+.erp-za--fertig { opacity: .55; }
+.erp-za--naechst { font-weight: 700; background: #fff3c4; color: #5a4300; border-radius: 4px; padding: 0 4px; }
+body.dunkel .erp-za--naechst { background: #5a4a10; }

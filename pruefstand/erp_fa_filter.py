@@ -21,7 +21,7 @@ TEST.daten.erp_artikel.push({ id: 'a8', art: 'hofer', nr: '10099-0888', bezeichn
   { id: 'a6', art: 'hofer', nr: '10099-0666', bezeichnung: 'Minigrip', aktiv: true, daten: { vorschriften: { verpackung: 'Minigripp Typ1 à 3500 Stk.' } } },
   { id: 'a5', art: 'hofer', nr: '10099-0555', bezeichnung: 'Schuett', aktiv: true, daten: { vorschriften: { verpackung: 'Vorsichtig als Schüttgut !' } } });
 TEST.daten.erp_belege.push(
-  { id: 'f1', typ: 'fertigung', nr: '2026FA71', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }, { pos: 20, text: 'Härten', extern: true }] } },
+  { id: 'f1', typ: 'fertigung', nr: '2026FA71', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }, { pos: 20, bez: 'ZA extern Härten', maschine: 'Härterei Muster', extern: true, erledigt_am: '2026-11-29' }, { pos: 30, bez: 'ZA extern Vernickeln', extern: true }, { pos: 40, bez: 'Endkontrolle' }] } },
   { id: 'f2', typ: 'fertigung', nr: '2026FA72', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }] } },
   { id: 'f3', typ: 'fertigung', nr: '2026FA73', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }] } },
   { id: 'f4', typ: 'fertigung', nr: '2026FA74', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [] } },
@@ -64,6 +64,12 @@ with sync_playwright() as p:
         return sorted(n for n in ["2026FA71", "2026FA72", "2026FA73", "2026FA74", "2026FA75"] if n in t)
     z2 = f.locator("tr", has_text="2026FA72").first
     pruefe("RenferTA00872" in z2.inner_text() and "Lieferung an Liechti" in z2.inner_text(), "Zeile zeigt Verpackung und Lieferanweisung")
+    # 1.993.0: Spalte ZA extern in Arbeitsplan-Reihenfolge, der nächste offene markiert
+    z1 = f.locator("tr", has_text="2026FA71").first
+    za = z1.locator("[data-erp-za-ag]").all_inner_texts()
+    pruefe(len(za) == 2 and "Härten" in za[0] and "Vernickeln" in za[1], "ZA-Arbeitsgänge der Reihe nach: %s" % za)
+    nx = z1.locator("[data-erp-za-naechst]")
+    pruefe(nx.count() == 1 and "Vernickeln" in nx.inner_text(), "nächster ZA markiert (Härten erledigt)")
     pruefe(len(nrn()) == 5, "ohne Filter alle fünf: %s" % nrn())
     f.locator("[data-erp-fa-filter='za'] input").check(); pg.wait_for_timeout(300)
     pruefe(nrn() == ["2026FA71"], "ZA extern vorhanden: %s" % nrn())

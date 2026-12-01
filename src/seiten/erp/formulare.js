@@ -436,7 +436,9 @@ function lsDruckenBlatt(d, b) {
       + "<td class='b' style='padding-top:15pt'>" + esc(ai.titel) + "</td><td style='padding-top:15pt'>" + (kg ? kg.toFixed(2).replace(".", ",") + " kg" : "") + "</td></tr>"
       + "<tr><td colspan='2'></td><td></td><td colspan='2' style='padding-top:3pt'>"
       + det([["Werkstoff", ai.werkstoff], ["Werkst. ID", ai.wnr], ["Zeichnung", ai.zeichnung], ["Ident - Nr.", ai.ident], ["Artikel-Code", ai.code],
-        ["Zolltarif-Nr.", ai.zoll], x.daten && x.daten.charge ? ["Charge", x.daten.charge] : null], 61, 17)
+        ["Zolltarif-Nr.", ai.zoll], x.daten && x.daten.charge ? ["Charge", x.daten.charge] : null,
+        // Schmelze-Nr. nur, wenn eingetragen (Wunsch Patrick 1. Dezember 2026)
+        x.daten && x.daten.schmelze ? ["Schmelze-Nr.", x.daten.schmelze] : null], 61, 17)
       + "<table style='margin:6pt 0 4pt -1pt'>" + (ap ? mz("Gesamtmenge", gesamt) : "") + mz("Gelieferte Menge", gel) + "</table>"
       + "</td></tr></table>";
   }).join("");

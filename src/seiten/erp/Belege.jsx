@@ -6,7 +6,7 @@
 // die App aus erp_bewegungen. So gibt es keinen zweiten Stand, der
 // auseinanderlaufen kann, und jede Charge lässt sich zurückverfolgen.
 import { useState, useRef, useEffect } from "react";
-import { faStandAus } from "../../daten/faStand.js";
+import { faStandAus, agArt } from "../../daten/faStand.js";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { BESTELLARTEN } from "./formulare.js";
@@ -115,6 +115,23 @@ function vsZelle(d, pos, k) {
   const t = vsTexte(d, pos, k);
   return t ? <span className="erp-vs-zelle" data-erp-vs={k} title={t}>{t}</span> : "";
 }
+// Arbeitsgänge ZA extern in der Reihenfolge des Arbeitsplans, der nächste offene ist markiert
+// (Patrick 1. Dezember 2026: „zeig mir hier in der liste auch die za extern arbeitsgänge an …
+// markiere den der als nächstes kommt“). Erledigt rechnet faStandAus (Wareneingang über die volle Menge).
+function zaTexte(b) {
+  return ((b.daten || {}).ap || []).filter((ag) => agArt(ag) === "za").map((ag) => zaName(ag)).join(" · ");
+}
+const zaName = (ag) => String(ag.bez || ag.text || ag.code || "Arbeitsgang " + (ag.pos || "")).split("\n")[0].trim() + (ag.maschine ? " (" + ag.maschine + ")" : "");
+function zaZelle(d, b) {
+  if (!((b.daten || {}).ap || []).some((ag) => agArt(ag) === "za")) return "";
+  const za = faStandAus(d, b).ap.filter((x) => x.art === "za");
+  if (!za.length) return "";
+  const n = b.status === "abgeschlossen" || b.status === "storniert" ? -1 : za.findIndex((x) => !x.fertig);
+  return <span className="erp-za-zelle" data-erp-za="">{za.map((x, k) => (
+    <span key={k} className={"erp-za" + (x.fertig ? " erp-za--fertig" : "") + (k === n ? " erp-za--naechst" : "")}
+      data-erp-za-ag={x.pos || k} data-erp-za-naechst={k === n ? "" : undefined} title={(x.bez || "") + (x.fertig ? " (erledigt)" : k === n ? " (kommt als Nächstes)" : "")}>
+      {x.fertig ? "✓ " : k === n ? "▶ " : ""}{zaName(x)}</span>))}</span>;
+}
 function faMitSpezVerp(d, b) {
   return (d.posJe.get(b.id) || []).some((p) => {
     const a = d.artikelMap.get(p.artikel_id);
@@ -181,7 +198,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
     // Auch die Bemerkungen im Lieferplan, dort stehen z. B. bei 10007 die Bestellnummern der Abrufe (Patrick 30. November 2026)
     const pos = (d.posJe.get(b.id) || []).map((x) => artikelText(d.artikelMap.get(x.artikel_id)) + " " + (x.text || "") + " "
       + ((x.daten || {}).abrufe || []).map((a) => a.bemerkung || "").join(" ")).join(" ");
-    const vs = mitStand ? vsTexte(d, d.posJe.get(b.id) || [], "verpackung") + " " + vsTexte(d, d.posJe.get(b.id) || [], "liefer") : "";
+    const vs = mitStand ? vsTexte(d, d.posJe.get(b.id) || [], "verpackung") + " " + vsTexte(d, d.posJe.get(b.id) || [], "liefer") + " " + zaTexte(b) : "";
     return passt(suche, [b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, pos, vs, datumText(b.datum)].join(" "));
   }).map((b) => ({ b, stand: belegStand(d, b) }))
     .filter((x) => !nurOffen || !/^(geliefert|eingegangen|fertig|verrechnet|in Fibu|storniert|abgeschlossen)$/.test(x.stand[0]))
@@ -210,7 +227,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
       <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel", mitPreis(typ) ? "Netto CHF" : "Menge"]
-          .concat(mitStand ? ["Verpackung", "Lieferanweisung", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
+          .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
           const pos = d.posJe.get(b.id) || [];
@@ -221,7 +238,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
             zellen: [<b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
               art.slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""),
               mitPreis(typ) ? chf(belegSumme(d, b).netto) : mengeText(pos.reduce((s, x) => s + zahl(x.menge), 0))]
-              .concat(mitStand ? [vsZelle(d, pos, "verpackung"), vsZelle(d, pos, "liefer"), planwandZelle(b)] : []).concat([typ === "fertigung" ? faStandZelle(d, b, stand[0]) : stand[0]]),
+              .concat(mitStand ? [vsZelle(d, pos, "verpackung"), vsZelle(d, pos, "liefer"), zaZelle(d, b), planwandZelle(b)] : []).concat([typ === "fertigung" ? faStandZelle(d, b, stand[0]) : stand[0]]),
           }, b.nr);
         }).concat(gwListenZeilen(d, gwListe, typ).map((z, i) => mitZert(z, gwListe[i].nr)))} />
       {mitGw && gwAn && !warten && !nurOffen && <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 1000)} />}
@@ -617,7 +634,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
             return {
               key: p.id, klick: () => { if (starten) { fokusId.current = p.id; starten(); } else positionOeffnen(d, aussen, b, p, frisch); },
               zellen: [p.pos, <>{a ? <b>{artikelIdxText(a, posIdx(d, p))}</b> : p.text}{a && a.zeichnung && <small> · Zeichnung {a.zeichnung}{posIdx(d, p) ? " Ind. " + posIdx(d, p) : ""}</small>}
-                {a && p.text && <><br /><small>{p.text}</small></>}{p.daten && p.daten.charge && <><br /><small>Charge {p.daten.charge}</small></>}
+                {a && p.text && <><br /><small>{p.text}</small></>}{p.daten && p.daten.charge && <><br /><small>Charge {p.daten.charge}</small></>}{p.daten && p.daten.schmelze && <><br /><small>Schmelze {p.daten.schmelze}</small></>}
                 {(p.daten.abrufe || []).length > 0 && <Lieferplan d={d} p={p} />}</>,
               mengeText(p.menge) + " " + (p.einheit || ""), terminText(p)]
                 .concat(preis ? [p.preis != null ? chf(p.preis) + (posPe(p) > 1 ? " " + peKurz(posPe(p)) : "") : "", chf(posBetrag(p))] : [])
@@ -711,7 +728,9 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
   const preis = mitPreis(b.typ);
   const a = d.artikelMap.get(p.artikel_id);
   const start = { artikel_id: p.artikel_id || "", menge: String(p.menge ?? ""), einheit: p.einheit || "Stk", preis: p.preis == null ? "" : String(p.preis),
-    pe: String(posPe(p)), termin: p.termin || "", termin_kw: p.termin_kw || "", text: p.text || "" };
+    pe: String(posPe(p)), termin: p.termin || "", termin_kw: p.termin_kw || "", text: p.text || "",
+    // Schmelze-Nr. vom Rohmaterialzertifikat (Wunsch Patrick 1. Dezember 2026), nur im Lieferschein
+    ...(b.typ === "lieferschein" ? { schmelze: (p.daten || {}).schmelze || "" } : {}) };
   const [w, setW] = useState(start);
   const [laeuft, setLaeuft] = useState(false);
   const geaendert = standText(w) !== standText(start);
@@ -739,6 +758,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
   const speichern = async () => {
     if (!(zahl(w.menge) > 0) && b.typ !== "proforma") throw new Error("Menge fehlt.");
     const daten = { ...(p.daten || {}), pe: peZahl(w.pe) };
+    if (b.typ === "lieferschein") { if (w.schmelze.trim()) daten.schmelze = w.schmelze.trim(); else delete daten.schmelze; }
     if (w.preis !== start.preis || w.pe !== start.pe) daten.preisAuto = false;
     const neuArt = w.artikel_id !== start.artikel_id;
     if (neuArt) {
@@ -813,6 +833,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
           {preis && <KF label="pro" name="pe" wert={w.pe} setzen={set("pe")} auswahl={PE_AUSWAHL} />}
           {preis && <KF label="Wert CHF" nurLesen rechts wert={chf(wert)} />}
           {terminFelder(w, kw, (name, x) => set(name)(x), ({ key, ...r }) => <KF key={key} {...r} />)}
+          {b.typ === "lieferschein" && <KF label="Schmelze-Nr." name="schmelze" wert={w.schmelze} setzen={set("schmelze")} />}
         </div>
         <div>
           {istText && <KF label={istText} nurLesen rechts wert={mengeText(ist) + " " + (p.einheit || "")} />}
@@ -1277,7 +1298,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       for (const t of x.teile.filter((t) => zahl(t.menge) > 0)) {
         const [charge, lager] = t.charge.split("|");
         const lp = await einfuegen("erp_positionen", { beleg_id: ls.id, pos: n, artikel_id: x.p.artikel_id, text: x.p.text, menge: zahl(t.menge),
-          einheit: x.p.einheit, bezug_id: x.p.id, daten: { charge, idx: posIdx(d, x.p), ...(faelligkeit ? { faelligkeit } : {}) } });
+          einheit: x.p.einheit, bezug_id: x.p.id, daten: { charge, idx: posIdx(d, x.p), ...(faelligkeit ? { faelligkeit } : {}), ...((t.schmelze || "").trim() ? { schmelze: t.schmelze.trim() } : {}) } });
         await buchen({ artikel_id: x.p.artikel_id, idx: posIdx(d, x.p), lager_id: lager || null, charge, menge: -zahl(t.menge), art: "lieferung",
           beleg_id: ls.id, position_id: lp.id, herkunft: "LS " + ls.nr });
         n += 10;
@@ -1311,6 +1332,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
                   <Feld f={{ name: "menge", label: k ? "Menge" : "Menge vom Lager", typ: "zahl" }} wert={t.menge} setzen={(v) => teilSetzen(i, k, "menge", v)} />
                   <Feld f={{ name: "charge", label: "Charge / Lagerplatz", auswahl: ch.length ? ch.map(([kk, tt]) => [kk, tt]) : [["", "kein Bestand mit Index " + (posIdx(d, p) || "–")]] }}
                     wert={t.charge} setzen={(v) => teilSetzen(i, k, "charge", v)} />
+                  <Feld f={{ name: "schmelze", label: "Schmelze-Nr." }} wert={t.schmelze || ""} setzen={(v) => teilSetzen(i, k, "schmelze", v)} />
                   {w[i].teile.length > 1 && <button type="button" className="knopf knopf--klein knopf--still" title="Diese Charge weglassen"
                     onClick={() => setzen(i, "teile", w[i].teile.filter((_, m) => m !== k))}>✕</button>}
                 </div>))}

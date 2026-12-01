@@ -70,12 +70,16 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-erp-ls-versand]").count() == 1, "Versanddaten im Lieferschein-Fenster")
     nt = pg.locator("[data-erp-ls-netto]").inner_text()
     pruefe("2.4 kg" in nt, "Nettogewicht aus Teilegewicht × Menge (200 × 12 g): %s" % nt)
+    # 1.993.0: Schmelze-Nr. je Charge, nur gedruckt wenn ausgefüllt
+    pg.locator("[data-erp-lsteil='0'] [name='schmelze'], [data-erp-lsteil='0'] [data-erp-feld='schmelze']").first.fill("S-98765")
     vsf("verpackung").fill("Renfer TA00522"); vsf("verp_kosten").fill("12.50"); vsf("porto").fill("8.00"); vsf("gewicht_brutto").fill("14.2")
     pg.locator(".dialog:has([data-erp-lspos]) [data-erp-ja]").click(); pg.wait_for_timeout(1500)
     lsd = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")
     pruefe(lsd.get("verpackung") == "Renfer TA00522" and lsd.get("verp_kosten") == "12.50" and lsd.get("porto") == "8.00" and str(lsd.get("gewicht_brutto")) in ("14.2", "14.20"), "Versanddaten gespeichert: %s" % {k: lsd.get(k) for k in ("verpackung", "verp_kosten", "porto", "gewicht_brutto")})
     ls = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.bezug_id === 'ap9').map(p => [p.menge, p.daten.charge, (p.daten.faelligkeit || {}).i])")
     pruefe(sorted(ls) == [[50, "2026FA02", 1], [150, "2026FA01", 1]], "zwei LS-Positionen mit Fälligkeit 2: %s" % ls)
+    sm = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.bezug_id === 'ap9').map(p => [p.daten.charge, p.daten.schmelze || ''])")
+    pruefe(sorted(sm) == [["2026FA01", "S-98765"], ["2026FA02", ""]], "Schmelze-Nr. nur bei der ersten Charge: %s" % sm)
     bw = pg.evaluate("TEST.daten.erp_bewegungen.filter(b => b.art === 'lieferung').map(b => b.menge).sort((a, b) => a - b)")
     pruefe(bw == [-150, -50], "Lager je Charge abgebucht: %s" % bw)
     # 1.991.0: neuer LS geht gleich auf; dort weitere Positionen hinzufügen
