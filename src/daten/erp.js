@@ -182,7 +182,9 @@ export const NUMMERN_KONFIG = "erp_nummern";
 export const NUMMERNKREISE = [
   // Fertigungsaufträge mit 6 Stellen wie die FA Nr. der WBGs (2026008598): seit 1.907.0
   // stehen die FAs der Planwand im Test ERP, neue zählen dort weiter (Wunsch Patrick 27. November 2026)
-  ...Object.entries(BELEGTYP).map(([typ, t]) => ({ typ, name: t.mehr, muster: (j) => String(j), stellen: typ === "fertigung" ? 6 : 4 })),
+  // Seit 1.993.1 alle Formulare mit 6 Stellen (Jahr + 6 = 2026015426) wie im Gewatec (Patrick 1. Dezember 2026:
+  // „formularnummern müssen immer neunstellig sein. beim lieferschein … generierst du nicht“); vorher 4 Stellen
+  ...Object.entries(BELEGTYP).map(([typ, t]) => ({ typ, name: t.mehr, muster: (j) => String(j), stellen: 6 })),
   { typ: "kalkulation", name: "Kalkulationen", muster: (j) => String(j), stellen: 4 },
 ];
 export const nummerText = (kreis, jahr, n) => kreis.muster(jahr) + String(n).padStart(kreis.stellen, "0");

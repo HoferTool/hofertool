@@ -269,3 +269,5 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 
 - **LS Schmelze-Nr.** (1.993.0, Patrick 1. Dezember 2026): Feld je LS-Position (`daten.schmelze`), auf dem Lieferschein nur gedruckt, wenn etwas drin steht.
 - **FA-Übersicht ZA extern** (1.993.0): Spalte zeigt alle ZA-Arbeitsgänge in Arbeitsplan-Reihenfolge, der nächste offene markiert (erledigt laut faStandAus).
+
+- **Formularnummern** (1.996.1, Patrick 1. Dezember 2026): immer Jahr + 6 Stellen = 10 Stellen wie im Gewatec, für alle Belegtypen (`NUMMERNKREISE` in src/daten/erp.js). Kalkulationen bleiben Jahr + 4.

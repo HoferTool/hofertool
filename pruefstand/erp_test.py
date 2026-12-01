@@ -93,11 +93,11 @@ with sync_playwright() as p:
     # Bestellung und Wareneingang
     neuer_beleg(pg, "bestellung", "l1", "X8CrNiS18-9 rd 12", "100")
     be = [b for b in tabelle(pg, "erp_belege") if b["typ"] == "bestellung"]
-    pruefe(len(be) == 1 and be[0]["nr"] == "20260001", "Bestellung gespeichert: %s" % [b["nr"] for b in be])
+    pruefe(len(be) == 1 and be[0]["nr"] == "2026000001", "Bestellung gespeichert: %s" % [b["nr"] for b in be])
     oben(pg).locator("[data-erp-aktion='we']").click(); pg.wait_for_selector("[data-erp-wepos]")
     pg.locator(".dialog [data-erp-ja]").last.click(); pg.wait_for_timeout(800)
     we = [x for x in tabelle(pg, "erp_bewegungen") if x["art"] == "eingang"]
-    pruefe(len(we) == 1 and we[0]["menge"] == 100 and we[0]["charge"].startswith("WE-20260001-"), "Wareneingang gebucht: %s" % we)
+    pruefe(len(we) == 1 and we[0]["menge"] == 100 and we[0]["charge"].startswith("WE-2026000001-"), "Wareneingang gebucht: %s" % we)
     pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(300)
 
     # Auftrag Index B
@@ -485,9 +485,9 @@ with sync_playwright() as p:
     pg.fill("[data-erp-nrstart='auftrag-%d']" % j, "458")
     pg.fill("[data-erp-nrstart='kalkulation-%d']" % j, "6001")
     naechst = pg.inner_text("[data-erp-nrnaechst='auftrag']")
-    pruefe(naechst == "%d0458" % j, "Vorschau nächste Nummer: %s" % naechst)
+    pruefe(naechst == "%d000458" % j, "Vorschau nächste Nummer: %s" % naechst)
     folge = pg.inner_text("[data-erp-nrfolge='auftrag']")
-    pruefe(folge == "%d0458" % (j + 1), "Nächstes Jahr zählt weiter: %s" % folge)
+    pruefe(folge == "%d000458" % (j + 1), "Nächstes Jahr zählt weiter: %s" % folge)
     pg.screenshot(path=BILD + "/erp-nummern.png")
     pg.click("#erp-nr-speichern"); pg.wait_for_timeout(700)
     cfg = [x for x in tabelle(pg, "app_config") if x["schluessel"] == "erp_nummern"]
@@ -495,7 +495,7 @@ with sync_playwright() as p:
     pruefe(w.get("auftrag", {}).get(str(j)) == 458 and w.get("kalkulation", {}).get(str(j)) == 6001, "Startwerte gespeichert: %s" % w)
     neuer_beleg(pg, "auftrag", "k1", "10007-0589 Ind. B · Bolzen", "10", "2.40")
     nrn = [b["nr"] for b in tabelle(pg, "erp_belege") if b["typ"] == "auftrag"]
-    pruefe("%d0458" % j in nrn, "Neuer Auftrag mit Startwert: %s" % nrn)
+    pruefe("%d000458" % j in nrn, "Neuer Auftrag mit Startwert: %s" % nrn)
 
     # Bestellung: KW gibt den Montag; einzelne Position löschen, der Beleg bleibt
     for _ in range(4):
