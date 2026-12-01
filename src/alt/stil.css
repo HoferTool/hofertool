@@ -18308,3 +18308,7 @@ body.dunkel .pb-fakontrollen { background: #1e2a36; border-color: #3a4a5a; }
 .erp-za--fertig { opacity: .55; }
 .erp-za--naechst { font-weight: 700; background: #fff3c4; color: #5a4300; border-radius: 4px; padding: 0 4px; }
 body.dunkel .erp-za--naechst { background: #5a4a10; }
+
+/* Rechnung anlegen: Suche und Auswahl der Gewatec-Lieferscheine (1.998.0) */
+.erp-ls-gw-kopf { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.erp-ls-gw-kopf .erp-suche { flex: 1 1 200px; min-width: 0; }

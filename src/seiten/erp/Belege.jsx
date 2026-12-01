@@ -22,7 +22,7 @@ import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, AG_FORM } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, ZertLinks } from "./Zertifikate.jsx";
-import { useGewatecBelege, useGwAn, gwBelege, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
+import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
 
 const heute = () => new Date().toISOString().slice(0, 10);
 const mitPreis = (typ) => typ !== "lieferschein" && typ !== "fertigung";
@@ -1564,35 +1564,60 @@ function lsOffen(d) {
     && (d.posJe.get(b.id) || []).some((p) => !folgePositionen(d, p.id, "rechnung").length));
 }
 
+// Seit 1.998.0 auch die Lieferscheine aus dem Gewatec, die dort noch nicht verrechnet sind (Patrick
+// 1. Dezember 2026: „heisst es alle lieferscheine verrechnet. das stimmt nicht, aus dem gewatec haben wir
+// aktuell viele zum verrechnen“). Sie sind nicht vorgewählt; einmal verrechnet merkt sich die Rechnung
+// ihre Nummer (daten.gw_ls), damit sie nicht wieder angeboten werden.
+function gwVerrechnet(d) {
+  const s = new Set();
+  d.belege.forEach((b) => { if (b.typ === "rechnung" && b.status !== "storniert") ((b.daten || {}).gw_ls || []).forEach((n) => s.add(String(n))); });
+  return s;
+}
 function AusLsFenster({ d, zu, neu }) {
   const liste = lsOffen(d).sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
   const [an, setAn] = useState(() => new Set(liste.map((b) => b.id)));
+  const gwSt = useGewatecBelege({ an: true, typen: ["lieferschein"], offen: true, anzahl: 5000 });
+  const schon = gwVerrechnet(d);
+  const gwListe = gwBelege(d, gwSt.zeilen).filter((g) => !schon.has(String(g.nr))).sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
+  const [anGw, setAnGw] = useState(() => new Set());
+  const [gwSuche, setGwSuche] = useState("");
+  const gwSicht = gwListe.filter((g) => passt(gwSuche, [g.nr, gwPartnerText(d, g), g.pos.map((z) => gwArtikel(d, z) + " " + (z.ihre_nr || "")).join(" ")].join(" ")));
+  const umschalten = (setter, id, ja) => setter((s) => { const n = new Set(s); if (ja) n.add(id); else n.delete(id); return n; });
   const los = async () => {
-    const wahl = liste.filter((b) => an.has(b.id));
+    const wahl = liste.filter((b) => an.has(b.id)).map((ls) => ({ ls, partner_id: ls.partner_id }))
+      .concat(gwListe.filter((g) => anGw.has(g.key)).map((g) => ({ g, partner_id: g.partner_id })));
     if (!wahl.length) throw new Error("Keinen Lieferschein gewählt.");
+    const ohne = wahl.filter((x) => x.g && !d.partnerMap.get(x.partner_id));
+    if (ohne.length) throw new Error("Kunde nicht im ERP: Lieferschein " + ohne.map((x) => x.g.nr + " (" + (x.g.partner || "?") + ")").join(", ") + ".");
     // Sammelrechnung: ein Beleg je Kunde, sonst einer je Lieferschein
     const gruppen = new Map();
-    wahl.forEach((ls) => {
-      const p = d.partnerMap.get(ls.partner_id) || {};
-      const k = (p.daten || {}).sammel ? "k" + ls.partner_id : "l" + ls.id;
+    wahl.forEach((x) => {
+      const p = d.partnerMap.get(x.partner_id) || {};
+      const k = (p.daten || {}).sammel ? "k" + x.partner_id : "l" + (x.ls ? x.ls.id : x.g.key);
       if (!gruppen.has(k)) gruppen.set(k, []);
-      gruppen.get(k).push(ls);
+      gruppen.get(k).push(x);
     });
     let d2 = d, n = 0;
-    for (const lsListe of gruppen.values()) {
-      const ls0 = lsListe[0];
-      const p = d.partnerMap.get(ls0.partner_id);
+    for (const teil of gruppen.values()) {
+      const x0 = teil[0];
+      const p = d.partnerMap.get(x0.partner_id);
       const pd = (p && p.daten) || {};
       const an2 = anschriften(p, "rechnung");
-      const re = await einfuegen("erp_belege", { typ: "rechnung", nr: naechsteBelegNr(d2, "rechnung"), partner_id: ls0.partner_id, datum: heute(),
-        bezug_id: lsListe.length === 1 ? ls0.id : null,
-        daten: { liefer: pd.liefer || ls0.daten.liefer, zahlung: pd.zahlung, mwst: pd.mwst, anschrift: ls0.daten.rechnung_an || (an2[1] || an2[0])[1],
-          ihre_nr: [...new Set(lsListe.map((x) => x.daten.ihre_nr).filter(Boolean))].join(", "),
-          text: "Lieferschein " + lsListe.map((x) => x.nr + " vom " + datumText(x.datum)).join(", ") } });
+      const hof = teil.filter((x) => x.ls).map((x) => x.ls);
+      const gws = teil.filter((x) => x.g).map((x) => x.g);
+      const ls0 = hof[0];
+      const ihre = [...new Set(hof.map((x) => x.daten.ihre_nr).concat(gws.flatMap((g) => g.pos.map((z) => z.ihre_nr))).filter(Boolean))].join(", ");
+      const re = await einfuegen("erp_belege", { typ: "rechnung", nr: naechsteBelegNr(d2, "rechnung"), partner_id: x0.partner_id, datum: heute(),
+        bezug_id: teil.length === 1 && ls0 ? ls0.id : null,
+        daten: { liefer: pd.liefer || (ls0 && ls0.daten.liefer), zahlung: pd.zahlung, mwst: pd.mwst,
+          anschrift: (ls0 && ls0.daten.rechnung_an) || (an2[1] || an2[0] || [])[1],
+          ihre_nr: ihre,
+          ...(gws.length ? { gw_ls: gws.map((g) => g.nr) } : {}),
+          text: "Lieferschein " + teil.map((x) => (x.ls || x.g).nr + " vom " + datumText((x.ls || x.g).datum)).join(", ") } });
       // Damit die nächste Nummer weiterzählt, ohne neu zu laden
       d2 = { ...d2, belege: d2.belege.concat([re]) };
       let i = 10;
-      for (const ls of lsListe) {
+      for (const ls of hof) {
         for (const lp of (d.posJe.get(ls.id) || []).filter((x) => !folgePositionen(d, x.id, "rechnung").length)) {
           const auf = d.posMap.get(lp.bezug_id);
           const a = d.artikelMap.get(lp.artikel_id);
@@ -1601,6 +1626,18 @@ function AusLsFenster({ d, zu, neu }) {
             ...(auf && auf.preis != null ? { preis: auf.preis, daten: { charge: lp.daten.charge, ls: ls.nr, pe: posPe(auf) } }
               : (() => { const vp = preisFuerMenge(a, lp.menge); return { preis: vp ? vp.preis : null, daten: { charge: lp.daten.charge, ls: ls.nr, pe: vp ? vp.pe : 1 } }; })()),
             bezug_id: lp.id });
+          i += 10;
+        }
+      }
+      // Gewatec-Lieferscheine: Preis aus der Gewatec-Auftragsposition, sonst aus der Preisliste
+      for (const g of gws) {
+        for (const z of g.pos) {
+          const a = z.artikel_id && d.artikelMap.get(z.artikel_id);
+          const vp = z.preis == null && a ? preisFuerMenge(a, Number(z.menge) || 0) : null;
+          await einfuegen("erp_positionen", { beleg_id: re.id, pos: i, artikel_id: a ? a.id : null, text: a ? null : (z.text || z.artikelcode || null),
+            menge: Number(z.menge) || 0, einheit: z.einheit || "Stk",
+            preis: z.preis != null ? Number(z.preis) : vp ? vp.preis : null,
+            daten: { charge: z.charge || "", ls: g.nr, gw_ls: g.nr, pe: z.preis != null ? Number(z.preis_pro) || 1 : vp ? vp.pe : 1, ...(a ? { idx: a.idx || "" } : {}) } });
           i += 10;
         }
       }
@@ -1617,18 +1654,35 @@ function AusLsFenster({ d, zu, neu }) {
         const p = d.partnerMap.get(ls.partner_id) || {};
         return (
           <label key={ls.id} className="feld-haken erp-wahlzeile" data-erp-lswahl={ls.nr}>
-            <input type="checkbox" checked={an.has(ls.id)} onChange={(e) => setAn((s) => { const n = new Set(s); if (e.target.checked) n.add(ls.id); else n.delete(ls.id); return n; })} />
+            <input type="checkbox" checked={an.has(ls.id)} onChange={(e) => umschalten(setAn, ls.id, e.target.checked)} />
             <span><b>{ls.nr}</b> {datumText(ls.datum)} · {partnerText(p)} {(p.daten || {}).sammel ? "(Sammelrechnung)" : ""}<br />
               <small>{(d.posJe.get(ls.id) || []).map((x) => mengeText(x.menge) + " × " + artikelText(d.artikelMap.get(x.artikel_id))).join(", ")}</small></span>
           </label>);
-      }) : <p>Alle Lieferscheine sind verrechnet.</p>}
+      }) : <p data-erp-ls-alle="">Alle Lieferscheine aus dem Hofer ERP sind verrechnet.</p>}
+      <h3 className="gf-zwischentitel">Aus dem Gewatec, dort noch nicht verrechnet{gwSt.laedt ? " …" : " (" + gwListe.length + ")"}</h3>
+      {gwSt.fehlt ? <p className="klein">Der Gewatec-Verlauf ist auf dem Server nicht erreichbar.</p>
+        : !gwSt.laedt && !gwListe.length ? <p className="klein">Keine offenen Gewatec-Lieferscheine.</p>
+          : <>
+            {gwListe.length > 8 && <div className="erp-ls-gw-kopf">
+              <Suche wert={gwSuche} setzen={setGwSuche} platzhalter="Nr., Kunde, Artikel …" />
+              <button type="button" className="knopf knopf--klein" data-erp-gw-alle="" onClick={() => setAnGw((s) => { const n = new Set(s); gwSicht.forEach((g) => n.add(g.key)); return n; })}>Alle gezeigten wählen</button>
+              <button type="button" className="knopf knopf--klein knopf--still" onClick={() => setAnGw(new Set())}>Keine</button>
+            </div>}
+            {gwSicht.map((g) => (
+              <label key={g.key} className="feld-haken erp-wahlzeile erp-gewatec" data-erp-gwlswahl={g.nr}>
+                <input type="checkbox" checked={anGw.has(g.key)} onChange={(e) => umschalten(setAnGw, g.key, e.target.checked)} />
+                <span><b>{g.nr}</b> {datumText(g.datum)} · {gwPartnerText(d, g)} {((d.partnerMap.get(g.partner_id) || {}).daten || {}).sammel ? "(Sammelrechnung)" : ""}<br />
+                  <small>{g.pos.map((z) => mengeText(z.menge) + " × " + gwArtikel(d, z)).join(", ")}</small></span>
+              </label>))}
+          </>}
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
-        <button className="knopf knopf--haupt" data-erp-ja="" onClick={() => tun(los)}>Rechnungen erstellen</button>
+        <button className="knopf knopf--haupt" data-erp-ja="" onClick={() => tun(los)}>Rechnungen erstellen{an.size + anGw.size ? " (" + (an.size + anGw.size) + ")" : ""}</button>
       </div>
     </div>
   );
 }
+const gwPartnerText = (d, g) => { const p = g.partner_id && d.partnerMap.get(g.partner_id); return p ? partnerText(p) : g.partner || "–"; };
 
 // ---------- Fibu ----------
 export function Fibu({ d, neu }) {

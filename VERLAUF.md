@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.998.0 (1. Dezember 2026)
+
+- „Rechnungen aus Lieferscheinen“ zeigt auch die Gewatec-Lieferscheine, die dort noch nicht verrechnet sind (nicht vorgewählt, mit Suche und „Alle gezeigten wählen“). Preis aus dem Gewatec; die Rechnung merkt sich die Nummern in `daten.gw_ls`, danach werden sie nicht mehr angeboten. Test `erp_re_gewatec.py`.
+
 ## 1.997.0 (1. Dezember 2026)
 
 - Vor- und Nachtext für Lieferschein, Auftragsbestätigung, Rechnung, Gutschrift, Proforma und Bestellung (Kopfdaten): Vortext steht zwischen Kopf und Positionen, Nachtext (bisher „Text auf dem Beleg“) danach. FA und Angebot ohne.

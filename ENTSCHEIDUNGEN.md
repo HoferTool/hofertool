@@ -274,3 +274,5 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 
 - **Vor- und Nachtext** (1.997.0, Patrick 1. Dezember 2026): alle Formulare ausser FA und Angebot; `daten.vortext` vor den Positionen, `daten.text` (Nachtext) danach.
 - **Briefkopf 5 mm unter der Blattkante** (1.997.0): Drucker schneiden sonst ab; `BRIEF_OBEN` in src/teile/briefkopf.js.
+
+- **Rechnung aus Gewatec-Lieferscheinen** (1.998.0, Patrick 1. Dezember 2026): offene Gewatec-LS (erp_belege_gewatec, erledigt = false) sind in „Rechnung anlegen“ wählbar, nicht vorgewählt; verrechnete merkt `daten.gw_ls` der Rechnung.
