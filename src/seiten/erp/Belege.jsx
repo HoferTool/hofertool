@@ -105,6 +105,15 @@ export const spezVerpackung = (text) => {
   const t = String(text || "").trim();
   return !!t && (SPEZ_VERP.test(t) || !STANDARD_VERP.test(t));
 };
+// Verpackungs- und Liefervorschrift des Artikels in der FA-Übersicht (Patrick 1. Dezember 2026:
+// „zeige mir … die Texte von Verpackungsanweisung und Lieferanweisung an“)
+function vsTexte(d, pos, k) {
+  return [...new Set(pos.map((p) => String(((((d.artikelMap.get(p.artikel_id) || {}).daten || {}).vorschriften || {})[k]) || "").trim()).filter(Boolean))].join(" · ");
+}
+function vsZelle(d, pos, k) {
+  const t = vsTexte(d, pos, k);
+  return t ? <span className="erp-vs-zelle" data-erp-vs={k} title={t}>{t}</span> : "";
+}
 function faMitSpezVerp(d, b) {
   return (d.posJe.get(b.id) || []).some((p) => {
     const a = d.artikelMap.get(p.artikel_id);
@@ -171,7 +180,8 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
     // Auch die Bemerkungen im Lieferplan, dort stehen z. B. bei 10007 die Bestellnummern der Abrufe (Patrick 30. November 2026)
     const pos = (d.posJe.get(b.id) || []).map((x) => artikelText(d.artikelMap.get(x.artikel_id)) + " " + (x.text || "") + " "
       + ((x.daten || {}).abrufe || []).map((a) => a.bemerkung || "").join(" ")).join(" ");
-    return passt(suche, [b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, pos, datumText(b.datum)].join(" "));
+    const vs = mitStand ? vsTexte(d, d.posJe.get(b.id) || [], "verpackung") + " " + vsTexte(d, d.posJe.get(b.id) || [], "liefer") : "";
+    return passt(suche, [b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, pos, vs, datumText(b.datum)].join(" "));
   }).map((b) => ({ b, stand: belegStand(d, b) }))
     .filter((x) => !nurOffen || !/^(geliefert|eingegangen|fertig|verrechnet|in Fibu|storniert|abgeschlossen)$/.test(x.stand[0]))
     .filter((x) => !mitStand || staende.has(x.stand[0]))
@@ -199,7 +209,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
       <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel", mitPreis(typ) ? "Netto CHF" : "Menge"]
-          .concat(mitStand ? ["Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
+          .concat(mitStand ? ["Verpackung", "Lieferanweisung", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
           const pos = d.posJe.get(b.id) || [];
@@ -210,7 +220,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
             zellen: [<b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
               art.slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""),
               mitPreis(typ) ? chf(belegSumme(d, b).netto) : mengeText(pos.reduce((s, x) => s + zahl(x.menge), 0))]
-              .concat(mitStand ? [planwandZelle(b)] : []).concat([typ === "fertigung" ? faStandZelle(d, b, stand[0]) : stand[0]]),
+              .concat(mitStand ? [vsZelle(d, pos, "verpackung"), vsZelle(d, pos, "liefer"), planwandZelle(b)] : []).concat([typ === "fertigung" ? faStandZelle(d, b, stand[0]) : stand[0]]),
           }, b.nr);
         }).concat(gwListenZeilen(d, gwListe, typ).map((z, i) => mitZert(z, gwListe[i].nr)))} />
       {mitGw && gwAn && !warten && !nurOffen && <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 1000)} />}

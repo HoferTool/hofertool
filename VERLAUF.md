@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.989.0 (1. Dezember 2026)
+
+- FA-Übersicht: Spalten Verpackung und Lieferanweisung (aus den Vorschriften des Artikels), auch durchsuchbar.
+
 ## 1.988.3 (1. Dezember 2026)
 
 - ERP-Fenster (Artikel, Kunde, Lieferant, Beleg, Position, Abrufe) fragen beim Schliessen nur noch nach Speichern, wenn wirklich etwas geändert wurde. Ursache: Artikel mit Arbeitsplan bekamen beim Öffnen zweimal neue Arbeitsgang-Schlüssel (_k), der Vergleich sah das als Änderung. Neu vergleicht `standText` in `Stamm.jsx` ohne _-Schlüssel und mit leer = null, Zahl = Text. Test `erp_ohne_aenderung.py`.

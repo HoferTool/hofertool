@@ -16,7 +16,7 @@ def png_bauen(b, h):
 SAAT = re.search(r'SAAT = """(.*?)"""', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "formulare_gewatec.py")).read(), re.S).group(1)
 SAAT += """
 TEST.daten.erp_artikel.push({ id: 'a8', art: 'hofer', nr: '10099-0888', bezeichnung: 'Standard', aktiv: true, daten: { vorschriften: { verpackung: 'Einreihen in Geb.HoCo Typ1' } } },
-  { id: 'a9', art: 'hofer', nr: '10099-0999', bezeichnung: 'Spezial', aktiv: true, daten: { vorschriften: { verpackung: 'RenferTA00872 /Geb.HoCo Typ2' } } },
+  { id: 'a9', art: 'hofer', nr: '10099-0999', bezeichnung: 'Spezial', aktiv: true, daten: { vorschriften: { verpackung: 'RenferTA00872 /Geb.HoCo Typ2', liefer: 'Lieferung an Liechti' } } },
   { id: 'a7', art: 'hofer', nr: '10099-0777', bezeichnung: 'Stulp', aktiv: true, daten: { vorschriften: { verpackung: 'Stupl. Schachteln' } } },
   { id: 'a6', art: 'hofer', nr: '10099-0666', bezeichnung: 'Minigrip', aktiv: true, daten: { vorschriften: { verpackung: 'Minigripp Typ1 à 3500 Stk.' } } },
   { id: 'a5', art: 'hofer', nr: '10099-0555', bezeichnung: 'Schuett', aktiv: true, daten: { vorschriften: { verpackung: 'Vorsichtig als Schüttgut !' } } });
@@ -51,6 +51,8 @@ with sync_playwright() as p:
     def nrn():
         t = f.inner_text()
         return sorted(n for n in ["2026FA71", "2026FA72", "2026FA73", "2026FA74", "2026FA75"] if n in t)
+    z2 = f.locator("tr", has_text="2026FA72").first
+    pruefe("RenferTA00872" in z2.inner_text() and "Lieferung an Liechti" in z2.inner_text(), "Zeile zeigt Verpackung und Lieferanweisung")
     pruefe(len(nrn()) == 5, "ohne Filter alle fünf: %s" % nrn())
     f.locator("[data-erp-fa-filter='za'] input").check(); pg.wait_for_timeout(300)
     pruefe(nrn() == ["2026FA71"], "ZA extern vorhanden: %s" % nrn())
