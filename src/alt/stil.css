@@ -18280,3 +18280,24 @@ body.dunkel .pb-fakontrollen { background: #1e2a36; border-color: #3a4a5a; }
 
 /* FA-Übersicht: Verpackung und Lieferanweisung höchstens drei Zeilen, ganzer Text im Hinweis (1.989.0) */
 .erp-vs-zelle { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-width: 140px; max-width: 260px; white-space: normal; font-size: 12.5px; }
+
+/* 1.991.0: Bilder auf der Pad-Skizze (Wunsch Patrick 1. Dezember 2026).
+   Die Bilder liegen unter der Leinwand, darüber nur zwei Griffe je Bild,
+   damit man auf dem Bild weiter zeichnen kann. */
+.pad-skizze__bildblatt { z-index: 0; }
+.pad-skizze__bild { position: absolute; display: block; object-fit: fill; border-radius: 4px;
+  pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.pad-skizze__bildrahmen { position: absolute; pointer-events: none; outline: 1px dashed rgba(127, 192, 255, .45); }
+.pad-skizze__bildrahmen--zieht { outline: 3px dashed rgba(127, 192, 255, .9); }
+.pad-skizze__bildgriff { position: absolute; width: 34px; height: 34px; border-radius: 17px; pointer-events: auto;
+  /* Griffe immer gleich gross, auch wenn die Skizze klein verkleinert ist */
+  transform: scale(var(--gz, 1)); 
+  background: rgba(127, 192, 255, .85); border: 2px solid #fff; touch-action: none; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.pad-skizze__bildgriff--zieh { top: -12px; left: -12px; cursor: move; transform-origin: 12px 12px; }
+.pad-skizze__bildgriff--zieh::after { content: "✥"; position: absolute; inset: 0; display: flex; align-items: center;
+  justify-content: center; color: #0b2340; font-size: 20px; line-height: 1; }
+.pad-skizze__bildgriff--gross { bottom: -12px; right: -12px; cursor: nwse-resize; transform-origin: 22px 22px; }
+.pad-skizze__bildgriff--gross::after { content: "⤡"; position: absolute; inset: 0; display: flex; align-items: center;
+  justify-content: center; color: #0b2340; font-size: 20px; line-height: 1; }
+.pad-skizze__bildlaedt { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3;
+  background: rgba(9, 22, 38, .85); color: #fff; padding: 6px 14px; border-radius: 14px; font-size: .9rem; pointer-events: none; }
