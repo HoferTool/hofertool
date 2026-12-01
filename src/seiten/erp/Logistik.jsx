@@ -87,7 +87,8 @@ export function wbgFas(d) {
 export function offeneLieferungen(d) {
   const z = [];
   d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((b) => {
-    (d.posJe.get(b.id) || []).filter((p) => p.artikel_id).forEach((p) => {
+    // Im Gewatec erledigte Positionen (erledigt_gewatec, seit 1.989.2) sind nicht mehr offen
+    (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && !(p.daten || {}).erledigt_gewatec).forEach((p) => {
       const g = geliefert(d, p);
       const offen = Math.max(0, zahl(p.menge) - g);
       if (!(offen > 0)) return;
@@ -108,7 +109,7 @@ export function offeneLieferungen(d) {
 export function lieferplanListe(d, von, bis) {
   const z = [];
   d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((b) => {
-    (d.posJe.get(b.id) || []).filter((p) => p.artikel_id || p.text).forEach((p) => {
+    (d.posJe.get(b.id) || []).filter((p) => (p.artikel_id || p.text) && !(p.daten || {}).erledigt_gewatec).forEach((p) => {
       // Gelieferte Menge je Fälligkeit, gewählte Fälligkeiten zuerst (abrufVerteilung)
       const alle = (p.daten || {}).abrufe || [], ver = abrufVerteilung(d, p);
       const abrufe = alle.map((x, k) => ({ x, da: ver[k] })).filter((z) => zahl(z.x.menge) > 0);

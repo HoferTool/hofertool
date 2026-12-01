@@ -61,7 +61,9 @@ function journalZeilen(d, typ) {
       termine.forEach((x, ti) => {
         const m = zahl(x.menge);
         const weg = x._da != null ? Math.min(m, x._da) : Math.min(m, Math.max(0, rest)); rest -= weg;
-        const offen = b.status === "abgeschlossen" ? 0 : Math.max(0, m - weg);
+        // Im Gewatec erledigte Position eines noch offenen Auftrags zählt nicht mehr (sql/gewatec-abgleich.sql
+        // markiert sie seit 1.989.2 mit erledigt_gewatec; Patrick 1. Dezember 2026: 1'000 CHF Differenz)
+        const offen = b.status === "abgeschlossen" || pd.erledigt_gewatec ? 0 : Math.max(0, m - weg);
         z.push({ key: p.id + ":" + ti, b, p, echt: true, partnerCode: partner.nr || "", partnerName: partner.name || "",
           artCode: a.nr ? a.nr + (pd.idx || a.idx ? " " + (pd.idx || a.idx) : "") : p.text || "", artName: a.bezeichnung || p.text || "",
           zeichnung: a.zeichnung || "", ident: (a.daten || {}).kunden_nr || "", nr: b.nr, pos: p.pos || (pi + 1) * 10,

@@ -254,18 +254,22 @@ begin
   else
     -- offene Positionen nachführen (nicht, wenn im HOFER-ERP schon selbst geliefert wurde)
     with x as (update erp_positionen p set menge = a.menge, termin = a.termin, termin_kw = to_char(a.termin, 'IW/IY'),
-      daten = p.daten || jsonb_build_object('abrufe', a.abrufe)
+      daten = (p.daten - 'erledigt_gewatec') || jsonb_build_object('abrufe', a.abrufe)
     from t_ap a, erp_belege b
     where b.id = p.beleg_id and b.typ = 'auftrag' and b.daten ? 'gewatec' and p.daten->'gewatec'->>'AuftragsPosition' = a.ap
       and not exists (select 1 from erp_positionen q join erp_belege qb on qb.id = q.beleg_id where q.bezug_id = p.id and not qb.daten ? 'gewatec')
-      and (p.menge is distinct from a.menge or p.termin is distinct from a.termin or p.daten->'abrufe' is distinct from a.abrufe)
+      and (p.menge is distinct from a.menge or p.termin is distinct from a.termin or p.daten->'abrufe' is distinct from a.abrufe
+           or p.daten ? 'erledigt_gewatec')
       returning b.nr || ' Pos. ' || p.pos as e)
     select count(*), coalesce(jsonb_agg(x.e), '[]') into n, liste from x;
     z := z || jsonb_build_object('auftragspositionen_nachgefuehrt', n); if n > 0 then det := det || jsonb_build_object('auftragspositionen_nachgefuehrt', liste); end if;
-    -- im Gewatec erledigte Positionen: keine offenen Termine mehr
-    update erp_positionen p set daten = p.daten - 'abrufe'
+    -- im Gewatec erledigte Positionen: keine offenen Termine mehr und als erledigt markiert. Vorher blieben
+    -- Menge und Termin stehen und zählten im Auftragsbestand weiter, solange der Auftrag noch andere offene
+    -- Positionen hatte (Patrick 1. Dezember 2026: 1'000 CHF Differenz im Dezember, 2026007102 Pos. 5)
+    update erp_positionen p set daten = (p.daten - 'abrufe') || '{"erledigt_gewatec": true}'::jsonb
     from erp_belege b
-    where b.id = p.beleg_id and b.typ = 'auftrag' and b.status = 'offen' and b.daten ? 'gewatec' and p.daten ? 'abrufe'
+    where b.id = p.beleg_id and b.typ = 'auftrag' and b.status = 'offen' and b.daten ? 'gewatec'
+      and (p.daten ? 'abrufe' or not p.daten ? 'erledigt_gewatec')
       and p.daten->'gewatec' ? 'AuftragsPosition' and not exists (select 1 from t_ap a where a.ap = p.daten->'gewatec'->>'AuftragsPosition')
       and not exists (select 1 from erp_positionen q join erp_belege qb on qb.id = q.beleg_id where q.bezug_id = p.id and not qb.daten ? 'gewatec');
     with x as (update erp_belege b set status = 'abgeschlossen', daten = b.daten || '{"verlauf": true}'::jsonb, geaendert_am = now()
