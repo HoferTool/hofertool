@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.996.2 (1. Dezember 2026)
+
+HOFER-ERP öffnete als installierte App HOFERTIME: Die Kennung `id` im Manifest wird gegen den Ursprung der Adresse aufgelöst, `"./"` ergab bei ERP und HOFERTIME dieselbe Kennung `https://hofertool.github.io/`. Jetzt hat das ERP `"/hofertool/erp/"` und das HoferTool wieder seine alte Kennung `"/hofertool/index.html"` (1.995.2 hatte sie versehentlich geändert); HOFERTIME behält `"./"`, damit installierte HOFERTIME-Apps bleiben.
+
 ## 1.996.1 (1. Dezember 2026)
 
 - Formularnummern im Test ERP immer Jahr + 6 Stellen (10 Stellen) wie im Gewatec, auch Lieferschein, Auftrag, Rechnung, Bestellung (vorher Jahr + 4).

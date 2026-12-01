@@ -2,7 +2,7 @@
   "name": "Hofer Tool",
   "short_name": "Hofer Tool",
   "description": "Planung, Produktion und Bestellungen",
-  "id": "./index.html",
+  "id": "/hofertool/index.html",
   "start_url": "./index.html",
   "scope": "./index.html",
   "display": "standalone",
