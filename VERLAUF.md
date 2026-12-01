@@ -2,6 +2,9 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.999.4 (1. Dezember 2026)
+- FA-Begleitblatt zeigt nur noch die externen Arbeitsgänge (ZA extern) in der Reihenfolge des Arbeitsplans.
+
 ## 1.999.3 (1. Dezember 2026)
 
 - Begleitblatt FA (Weiterbearbeitung): Feld „Liefertermin“ entfernt; es war nur das geplante Ende auf der Planwand.

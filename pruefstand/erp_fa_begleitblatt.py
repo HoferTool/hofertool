@@ -1,5 +1,5 @@
 # FA: Begleitblatt Weiterbearbeitung und WBG aus dem FA (1.994.0, Patrick 1. Dezember 2026).
-# Begleitblatt: nur Arbeitsgänge nach dem Drehen, ZA extern mit Lieferant und Bestellung, Vorschriften.
+# Begleitblatt: nur die externen Arbeitsgänge (Reihenfolge des Arbeitsplans), ZA extern mit Lieferant und Bestellung, Vorschriften.
 # WBG: PDF im Format der Gewatec-WBG mit Waschprogramm aus dem Arbeitsgang Waschen (CNC-Programm Nr.),
 # Werkstoff-Nr. und Verpackung aus dem Artikel; „Beim Auftrag ablegen“ legt sie beim Auftrag ab. Erfundene Daten.
 import time, re, os, base64, subprocess, tempfile

@@ -257,10 +257,10 @@ function begleitblattBlatt(d, b, f) {
     + "<div class='" + (f.fertig ? "" : "leer") + "'>Gedreht / fertig gemeldet<b>" + (f.fertig ? esc(mengeText(f.fertig) + " " + f.einheit) : "") + "</b></div>"
     // Kein Liefertermin mehr: es war nur das geplante Ende auf der Planwand (Patrick 1. Dezember 2026: „weg damit“)
     + "<div class='" + (f.waschprog ? "" : "leer") + "'>Waschprog-Nr.<b>" + esc(f.waschprog) + "</b></div></div>";
-  const inhalt = "<h2 class='fb-h'>Arbeitsgänge nach dem Drehen</h2>"
+  const inhalt = "<h2 class='fb-h'>Externe Arbeitsgänge (ZA extern)</h2>"
     + "<table class='fb-ag'>" + colgroup([28, 0, 115, 52, 52, 40]).replace("width:0pt", "width:auto")
     + "<thead><tr><th>AG</th><th>Arbeitsgang</th><th>Arbeitsplatz / Lieferant</th><th>Menge gut</th><th>Datum</th><th>Visum</th></tr></thead><tbody>"
-    + (zeilen || "<tr><td colspan='6'>Keine Arbeitsgänge nach dem Drehen im Arbeitsplan.</td></tr>") + "</tbody></table>"
+    + (zeilen || "<tr><td colspan='6'>Keine externen Arbeitsgänge im Arbeitsplan.</td></tr>") + "</tbody></table>"
     + "<div class='pos'><h2 class='fb-h'>Vorschriften aus dem Artikel</h2><div class='fb-vs'>"
     + "<div><span class='fb-l'>Verpackung</span>" + esc(vs.verpackung || "–") + "</div>"
     + "<div><span class='fb-l'>Liefervorschriften</span>" + esc(vs.liefer || "–") + "</div>"

@@ -281,3 +281,4 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 
 - **WinKalk-Stückzahleinheit** (1.999.1, Patrick 1. Dezember 2026): `winkalk.kopf.Stueckzahleinheit` (1/100/1000) gilt für MaterialEinsatz, Fertiggewicht und Preise; Übernahme setzt `preis.pe` und teilt den Einsatz.
 - **ERP-Fenster füllend** (1.999.1): in der ERP-App (`body.erp-eigenfenster`) füllen `.dialog.erp-fenster` und `.kalk-fenster` das Fenster, kein Vollbild.
+- FA-Begleitblatt: nur die externen Arbeitsgänge (ZA extern) in Arbeitsplan-Reihenfolge, keine internen nach dem Drehen (Patrick 1. Dezember 2026), seit 1.999.4.

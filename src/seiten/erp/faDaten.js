@@ -14,7 +14,6 @@
 import { zahl, posIdx, gebucht } from "../../daten/erp.js";
 
 const istWaschen = (ag) => /WASCH/i.test(String(ag.ag_code || ag.code || "") + " " + String(ag.bez || ""));
-const istDrehen = (ag) => /DREH/i.test(String(ag.ag_code || ag.code || ""));
 export const agPos = (ag, i) => ag.pos || (i + 1) * 10;
 
 // Waschprogramm: zuerst im FA, sonst im Arbeitsplan des Artikels
@@ -38,11 +37,9 @@ export function faDaten(d, b) {
   const kunde = d.partnerMap.get(b.partner_id) || (a && d.partnerMap.get(a.kunde_id)) || null;
   // Bestellungen ZA extern dieses FA (daten.fa_id, daten.ag_pos wie in der Logistik)
   const zaBest = d.belege.filter((x) => x.typ === "bestellung" && x.status !== "storniert" && (x.daten || {}).fa_id === b.id);
-  // Arbeitsgänge nach dem (letzten) Drehen; ohne Drehen alle ausser Material und Einrichten
-  let ab = -1;
-  ap.forEach((x, i) => { if (istDrehen(x)) ab = i; });
-  const nachher = ap.map((x, i) => ({ ...x, pos: agPos(x, i), _i: i }))
-    .filter((x) => (ab >= 0 ? x._i > ab : !/MATERIAL|EINR|ETP/i.test(String(x.ag_code || x.code || ""))));
+  // Nur die externen Arbeitsgänge, in der Reihenfolge des Arbeitsplans
+  // (Patrick 1. Dezember 2026: „nimm ins Begleitblatt nur die externen Arbeitsgänge der Reihenfolge nach“)
+  const nachher = ap.map((x, i) => ({ ...x, pos: agPos(x, i), _i: i })).filter((x) => x.extern);
   return {
     nr: b.nr, a, ad, idx, pos,
     hoco: a ? a.nr : "",
