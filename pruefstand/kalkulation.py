@@ -90,8 +90,10 @@ with sync_playwright() as p:
     pruefe(band[0] == "4.06 EUR", "Angebot in EUR mit Kurs 1.07: %s" % band)
     pruefe(pg.input_value("#kalk-kurs") == "1.07", "Kurs eingetragen")
     pg.screenshot(path=BILD + "/kalk-preis.png", full_page=True)
+    # Seit 1.973.0 kommt zuerst die Druckvorschau, „Auf diesem Gerät drucken“ öffnet das Blatt
+    pg.locator("[data-kalk-reiter='angebot']").click(); pg.click("#kalk-pdf")
     with pg.expect_popup() as dl:
-        pg.locator("[data-kalk-reiter='angebot']").click(); pg.click("#kalk-pdf")
+        pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     dl.value.close()
     pruefe("4.06 EUR" in pg.locator("#kalk-vorschau").inner_text(), "Vorschau in EUR")
     pg.locator("[data-kalk-reiter='preis']").click(); pg.select_option("#kalk-waehrung", "CHF"); pg.wait_for_timeout(300)
@@ -174,8 +176,10 @@ with sync_playwright() as p:
     pruefe("Gespeichert" in pg.inner_text("#kalk-stand"), "Stand nach Speichern")
 
     # Seit 1.935.0 ein Druckblatt wie im Gewatec im eigenen Fenster
+    # Seit 1.973.0 kommt zuerst die Druckvorschau, „Auf diesem Gerät drucken“ öffnet das Blatt
+    pg.locator("[data-kalk-reiter='angebot']").click(); pg.click("#kalk-pdf")
     with pg.expect_popup() as dl:
-        pg.locator("[data-kalk-reiter='angebot']").click(); pg.click("#kalk-pdf")
+        pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     w = dl.value; w.wait_for_load_state()
     pruefe(w.title() == "Angebot 20225174" and "Preis (exkl. MwSt.)" in w.inner_text("body"), "Angebot als Druckblatt: %s" % w.title())
     w.close()

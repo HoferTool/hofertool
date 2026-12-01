@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.999.5 (2. Dezember 2026)
+
+- Prüfstand an gewollte Änderungen angepasst, damit die nächtliche Prüfung wieder grün wird: `kalkulation` und `kalk_sammel` klicken nach „Angebot“ zuerst in der Druckvorschau auf „Auf diesem Gerät drucken“ (Vorschau seit 1.973.0); `padwetter` zählt das unsichtbare Dateifeld für Bilder in der Skizzenleiste (seit 1.991.0) nicht mehr mit. In der App ändert sich nichts.
+
 ## 1.999.4 (1. Dezember 2026)
 - FA-Begleitblatt zeigt nur noch die externen Arbeitsgänge (ZA extern) in der Reihenfolge des Arbeitsplans.
 

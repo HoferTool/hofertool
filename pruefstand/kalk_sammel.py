@@ -47,7 +47,9 @@ with sync_playwright() as p:
     pg.fill("#kalk-sammel", "gysin nov"); pg.wait_for_timeout(300)
     t = pg.locator("#kalk-sammel-info").inner_text()
     pruefe("20260022" in t and "20260023" not in t, "findet die Kalkulation mit gleicher Sammelnummer: %s" % t.replace("\n", " | "))
-    with pg.expect_popup() as po: pg.click("#kalk-sammel-pdf")
+    # Seit 1.973.0 kommt zuerst die Druckvorschau, „Auf diesem Gerät drucken“ öffnet das Blatt
+    pg.click("#kalk-sammel-pdf")
+    with pg.expect_popup() as po: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     w = po.value; w.wait_for_load_state(); pg.wait_for_timeout(500)
     h = w.locator("body").inner_text()
     pruefe("10332-0706" in h and "10332-0707" in h and "10332-0708" not in h, "Sammelangebot mit beiden Artikeln")
