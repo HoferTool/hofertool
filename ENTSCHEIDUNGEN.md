@@ -264,3 +264,4 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 
 - **FA-Übersicht Spez. Verpackung** (1.988.0, Patrick 1. Dezember 2026): Gebinde HoCo (Geb.HoCo, Gebinde HoCo, HoCo blau …) und Stulpschachtel (Stulpsch., vertippt Stupl.) gelten als Standard und zählen nicht. Steht einer davon irgendwo im Text, zählt die Verpackung nicht als speziell.
 - **FA-Übersicht Spez. Verpackung, Ergänzung 1.988.1:** Auch Minigrip und Schüttgut sind Standard. Renfer, Gebinde Kunde, Glutz, Gysin, Brieger zählen immer als speziell, auch wenn HoCo oder Stulpschachtel daneben steht. FA-Stand „fertig“ gibt es nicht mehr („interessiert niemanden“).
+- **Nettogewicht Lieferschein** (1.990.0, Patrick 1. Dezember 2026): Nettogewicht = Teilegewicht des Artikels × Menge. Teilegewicht steht im Artikel (Eingabe g/Stk, gespeichert kg/Stk in daten.gewicht); fehlt es, kommt es einmalig aus Gewatec vArtikelDimension.TeileGewicht (Einheit g/kg, pro 1/100/1000 Stk).

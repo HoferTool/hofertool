@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.990.0 (1. Dezember 2026)
+
+- Artikel: Feld „Teilegewicht g/Stk“ (gespeichert als daten.gewicht in kg/Stk). Lieferschein erstellen zeigt das Nettogewicht (Teilegewicht × Menge), der Druck rechnet es wie bisher daraus. Einmaliges Füllen aus Gewatec vArtikelDimension (TeileGewicht) mit /mnt/project-files/gewatec/gewicht/teilegewicht-einspielen.sql (nicht im Repository).
+
 ## 1.989.3 (1. Dezember 2026)
 
 - Lieferschein erstellen: Verpackung (Vorschlag aus den Vorschriften der Artikel), Verpackungskosten, Porto und Gesamtgewicht brutto gleich im Fenster, vor dem Drucken.

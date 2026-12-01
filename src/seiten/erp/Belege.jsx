@@ -1308,6 +1308,14 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos }) {
         <Feld f={{ name: "verp_kosten", label: "Verpackungskosten CHF" }} wert={vs.verp_kosten} setzen={(v) => vsSetzen("verp_kosten", v)} />
         <Feld f={{ name: "porto", label: "Porto CHF" }} wert={vs.porto} setzen={(v) => vsSetzen("porto", v)} />
         <Feld f={{ name: "gewicht_brutto", label: "Gesamtgewicht brutto kg", typ: "zahl" }} wert={vs.gewicht_brutto} setzen={(v) => vsSetzen("gewicht_brutto", v)} />
+        {(() => {
+          // Nettogewicht = Teilegewicht des Artikels × Menge (Patrick 1. Dezember 2026), als Hilfe fürs Brutto
+          let kg = 0, fehlt = 0;
+          pos.forEach((p, i) => { if (!w[i].an) return; const g = Number((((d.artikelMap.get(p.artikel_id) || {}).daten) || {}).gewicht) || 0;
+            if (!g) fehlt++; kg += g * summe(w[i]); });
+          return <p className="klein erp-feld--breit" data-erp-ls-netto="">Nettogewicht: <b>{kg ? (Math.round(kg * 10) / 10).toFixed(1) + " kg" : "–"}</b>
+            {fehlt ? " (bei " + fehlt + " Position" + (fehlt > 1 ? "en" : "") + " fehlt das Teilegewicht im Artikel)" : ""}</p>;
+        })()}
       </div>
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>

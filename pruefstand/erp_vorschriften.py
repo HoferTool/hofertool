@@ -91,7 +91,13 @@ with sync_playwright() as p:
     pruefe(g.locator("[data-erp-feld='vs_b_pruef']").is_checked(), "Artikel ohne Eintrag zeigt die Kundeneinstellung")
     g.locator("[data-erp-feld='vs_verpackung']").fill("Stulpschachtel, einreihen")
     g.locator("[data-erp-feld='vs_fertigung']").fill("gratfrei")
+    # 1.990.0: Teilegewicht in g/Stk, gespeichert als kg/Stk
+    gf = g.locator("[data-erp-feld='gewicht_g']")
+    if gf.count() == 0: gf = g.locator("[name='gewicht_g']")
+    gf.first.fill("12,5")
     g.locator("[data-erp-speichern]").click(); pg.wait_for_timeout(900)
+    gw = pg.evaluate("(TEST.daten.erp_artikel.find(x => x.id === 'a2').daten || {}).gewicht")
+    pruefe(gw == 0.0125, "Teilegewicht 12,5 g gespeichert als 0.0125 kg: %s" % gw)
     vs = pg.evaluate("(TEST.daten.erp_artikel.find(x => x.id === 'a2').daten || {}).vorschriften")
     pruefe(vs and vs.get("verpackung") == "Stulpschachtel, einreihen" and vs.get("fertigung") == "gratfrei" and vs.get("pruefbericht") is True and vs.get("materialattest") is False, "Artikel speichert Vorschriften: %s" % vs)
     breite = pg.evaluate("() => document.querySelector('[data-erp-artfenster]').getBoundingClientRect().width")

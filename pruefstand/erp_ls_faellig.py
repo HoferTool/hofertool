@@ -27,6 +27,7 @@ TEST.daten.erp_bewegungen = [
   { id: 'bw1', artikel_id: 'a2', idx: 'A', lager_id: 'L1', charge: '2026FA01', menge: 150, art: 'fertig', datum: '2026-11-20' },
   { id: 'bw2', artikel_id: 'a2', idx: 'A', lager_id: 'L1', charge: '2026FA02', menge: 400, art: 'fertig', datum: '2026-11-21' }];
 TEST.daten.druckauftraege = [];
+(TEST.daten.erp_artikel.find(x => x.id === 'a2') || {}).daten = { ...((TEST.daten.erp_artikel.find(x => x.id === 'a2') || {}).daten || {}), gewicht: 0.012 };
 """
 
 with sync_playwright() as p:
@@ -67,6 +68,8 @@ with sync_playwright() as p:
     # 1.989.3: Versanddaten gleich beim Erstellen
     vsf = lambda n: pg.locator("[data-erp-ls-versand] [data-erp-feld='%s'], [data-erp-ls-versand] [name='%s']" % (n, n)).first
     pruefe(pg.locator("[data-erp-ls-versand]").count() == 1, "Versanddaten im Lieferschein-Fenster")
+    nt = pg.locator("[data-erp-ls-netto]").inner_text()
+    pruefe("2.4 kg" in nt, "Nettogewicht aus Teilegewicht × Menge (200 × 12 g): %s" % nt)
     vsf("verpackung").fill("Renfer TA00522"); vsf("verp_kosten").fill("12.50"); vsf("porto").fill("8.00"); vsf("gewicht_brutto").fill("14.2")
     pg.locator(".dialog:has([data-erp-lspos]) [data-erp-ja]").click(); pg.wait_for_timeout(1500)
     lsd = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")

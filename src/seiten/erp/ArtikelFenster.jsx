@@ -91,7 +91,10 @@ function formAus(a, art, was, d) {
     bezeichnung: (a && a.bezeichnung) || "", zeichnung: (a && a.zeichnung) || "", kunde_id: (a && a.kunde_id) || "",
     einheit: (a && a.einheit) || (art === "rohmaterial" ? "kg" : "Stk"), preis: a && a.preis != null ? String(a.preis) : "",
     aktiv: a ? a.aktiv !== false : true,
-    kunden_nr: ad.kunden_nr || "", rohmaterial_id: ad.rohmaterial_id || "", material: ad.material || "",
+    kunden_nr: ad.kunden_nr || "",
+    // Teilegewicht in g/Stk eingeben, gespeichert in kg/Stk (daten.gewicht, wie der Lieferschein-Druck rechnet)
+    gewicht_g: ad.gewicht != null && ad.gewicht !== "" ? String(Math.round(Number(ad.gewicht) * 1e6) / 1e3) : "",
+    rohmaterial_id: ad.rohmaterial_id || "", material: ad.material || "",
     materialbedarf: ad.materialbedarf != null ? String(ad.materialbedarf) : "", lieferant_id: ad.lieferant_id || "", lieferant_nr: ad.lieferant_nr || "", text: ad.text || "", notiz: ad.notiz || "", notiz_bilder: ad.notiz_bilder || [], modell: ad.modell || null,
     pe: String(pl.pe), staffeln: pl.staffeln.map((x) => ({ ab: String(x.ab), preis: String(x.preis) })),
     arbeitsplan: ((a && a.arbeitsplan) || []).map((x) => ({ ...x, _k: agKey() })),
@@ -144,6 +147,9 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     const basisDaten = hofer && a ? indexVerlauf(a, w.idx.trim(), "") : { ...((a0 && a0.daten) || {}) };
     const daten = { ...basisDaten, kunden_nr: w.kunden_nr, text: w.text, notiz: w.notiz, notiz_bilder: w.notiz_bilder || [], modell: w.modell || null };
     if (hofer) {
+      // Teilegewicht für das Nettogewicht im Lieferschein (Patrick 1. Dezember 2026)
+      const g = Number(String(w.gewicht_g || "").replace(",", ".").replace(/['\s]/g, ""));
+      if (g > 0) daten.gewicht = Math.round(g * 1e3) / 1e6; else delete daten.gewicht;
       daten.vorschriften = { ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => [k, w["vs_" + k] || ""])),
         materialattest: !!w.vs_b_attest, pruefbericht: !!w.vs_b_pruef };
       daten.rohmaterial_id = w.rohmaterial_id || null;
@@ -208,6 +214,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     {hofer && <KF label="Zeichnungsnr." name="zeichnung" wert={w.zeichnung} setzen={set("zeichnung")} />}
     {hofer && <KF label="Kunde" name="kunde_id" wert={w.kunde_id} setzen={kundeSetzen} auswahl={kunden} menue={kundeMenue} />}
     {hofer && <KF label="Ident-Nr. Kunde" name="kunden_nr" wert={w.kunden_nr} setzen={set("kunden_nr")} />}
+    {hofer && <KF label="Teilegewicht g/Stk" name="gewicht_g" wert={w.gewicht_g} setzen={set("gewicht_g")} />}
     <KF label="ME" name="einheit" wert={w.einheit} setzen={set("einheit")} auswahl={ME} />
     {hofer && <KF label="Rohmaterial" nurLesen menue={rohMenue}
       wert={<span data-erp-art-roh="">{roh ? roh.nr : w.material ? <>{w.material} <small>(nur Text)</small></> : "–"}</span>} />}
