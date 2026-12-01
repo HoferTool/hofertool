@@ -1,0 +1,66 @@
+// =================================================================
+//  DATEN EINES FA FÜR WBG UND BEGLEITBLATT (seit 1.994.0)
+//  Patrick 1. Dezember 2026: „Warenbegleitscheine werden wir nicht mehr
+//  aus dem WBG-Pool haben, sondern aus dem FA im HOFER-ERP“ und „sobald
+//  ZA extern Arbeiten im FA sind, brauchen wir einen Ausdruck mit den
+//  Daten, die man nach dem Drehen für die Weiterbearbeitung braucht“.
+//  Woher die Felder kommen (Patrick 1. Dezember 2026):
+//   - Material oben: das Material des Artikels, wie es dort steht
+//   - Material unten (neben K-Art.-Nr.): die Werkstoff-Nr. des Artikels
+//   - Waschprog-Nr.: Feld „CNC-Programm Nr.“ im Arbeitsgang Waschen
+//   - Verpackungsart: Verpackungsvorschrift des Artikels
+//   - Kunden-Auftrag Nr.: vorerst weggelassen (FAs aus der Planwand haben keinen)
+// =================================================================
+import { zahl, posIdx, gebucht } from "../../daten/erp.js";
+
+const istWaschen = (ag) => /WASCH/i.test(String(ag.ag_code || ag.code || "") + " " + String(ag.bez || ""));
+const istDrehen = (ag) => /DREH/i.test(String(ag.ag_code || ag.code || ""));
+export const agPos = (ag, i) => ag.pos || (i + 1) * 10;
+
+// Waschprogramm: zuerst im FA, sonst im Arbeitsplan des Artikels
+export function waschprogAus(ap, artikelAp) {
+  for (const liste of [ap || [], artikelAp || []]) {
+    const ag = liste.find((x) => istWaschen(x) && String(x.cnc || "").trim());
+    if (ag) return String(ag.cnc).trim();
+  }
+  return "";
+}
+
+export function faDaten(d, b) {
+  const pos = (d.posJe.get(b.id) || []).find((x) => x.artikel_id) || (d.posJe.get(b.id) || [])[0] || {};
+  const a = d.artikelMap.get(pos.artikel_id) || null;
+  const ad = (a && a.daten) || {};
+  const idx = posIdx(d, pos);
+  const roh = ad.rohmaterial_id ? d.artikelMap.get(ad.rohmaterial_id) : null;
+  const pw = (b.daten && b.daten.planwand) || {};
+  const ap = ((b.daten && b.daten.ap) || []).length ? b.daten.ap : (a && a.arbeitsplan) || [];
+  const vs = ad.vorschriften || {};
+  const kunde = d.partnerMap.get(b.partner_id) || (a && d.partnerMap.get(a.kunde_id)) || null;
+  // Bestellungen ZA extern dieses FA (daten.fa_id, daten.ag_pos wie in der Logistik)
+  const zaBest = d.belege.filter((x) => x.typ === "bestellung" && x.status !== "storniert" && (x.daten || {}).fa_id === b.id);
+  // Arbeitsgänge nach dem (letzten) Drehen; ohne Drehen alle ausser Material und Einrichten
+  let ab = -1;
+  ap.forEach((x, i) => { if (istDrehen(x)) ab = i; });
+  const nachher = ap.map((x, i) => ({ ...x, pos: agPos(x, i), _i: i }))
+    .filter((x) => (ab >= 0 ? x._i > ab : !/MATERIAL|EINR|ETP/i.test(String(x.ag_code || x.code || ""))));
+  return {
+    nr: b.nr, a, ad, idx, pos,
+    hoco: a ? a.nr : "",
+    bezeichnung: (a && a.bezeichnung) || pos.text || "",
+    material: (roh && (roh.bezeichnung || roh.nr)) || ad.material || pw.material || "",
+    wkstNr: ad.wkst_nr || "",
+    zNr: (a && a.zeichnung) || "",
+    kArt: ad.kunden_nr || ad.zeichnung_nr || "",
+    waschprog: waschprogAus(b.daten && b.daten.ap, a && a.arbeitsplan),
+    verpackung: vs.verpackung || "",
+    vs,
+    kunde: kunde ? kunde.name : "",
+    maschine: [pw.maschine_nr, pw.maschine].filter(Boolean).join(" "),
+    menge: zahl(pos.menge), einheit: pos.einheit || "Stk",
+    fertig: pos.id ? gebucht(d, pos.id, "fertig") : 0,
+    termin: pos.termin || "",
+    nachher,
+    zaBest: (agPosNr) => zaBest.find((x) => String(x.daten.ag_pos) === String(agPosNr)) || null,
+    hatExtern: ap.some((x) => x.extern),
+  };
+}

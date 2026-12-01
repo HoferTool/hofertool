@@ -170,7 +170,7 @@ function blattOeffnen({ titel, kopf, spalten, inhalt, fuss, fussHoehe = 0, form 
   const html = "<!doctype html><html><head><meta charset='utf-8'><title>" + esc(titel) + "</title><style>" + CSS
     + (sg !== 10 ? "body{font-size:" + sg + "pt;line-height:" + (sg * 1.2).toFixed(1) + "pt}" : "") + "</style></head><body>"
     + "<table class='seite'><thead><tr><td>" + briefkopfHtml() + "</td></tr></thead>"
-    + "<tbody><tr><td><div class='innen' style='position:relative'><p class='test'>TESTVERSION ERP</p>" + kopfHtml(kopf)
+    + "<tbody><tr><td><div class='innen' style='position:relative'><p class='test'>TESTVERSION ERP</p>" + (typeof kopf === "string" ? kopf : kopfHtml(kopf))
     // Spaltenköpfe im eigenen Tabellenkopf: der Browser wiederholt sie auf
     // jeder Folgeseite (der ganze Formularkopf ist dafür zu hoch, Chrome
     // wiederholt nur niedrige Tabellenköpfe)
@@ -185,6 +185,92 @@ function blattOeffnen({ titel, kopf, spalten, inhalt, fuss, fussHoehe = 0, form 
   import("./DruckVorschau.jsx").then((m) => m.aufGeraetDrucken(html));
   return html;
 }
+
+// =================================================================
+//  FA BEGLEITBLATT WEITERBEARBEITUNG (seit 1.994.0)
+//  Patrick 1. Dezember 2026: „sobald ZA extern Arbeiten im FA sind,
+//  brauchen wir einen Ausdruck, auf dem die relevanten Daten stehen,
+//  ähnlich dem früheren FA … nach dem Drehen komplett weiter“; der
+//  Vorschlag (Bild im Thread) „passt so“. Kopf mit FA Nr. als Strichcode,
+//  Artikel, Mengen, dann nur die Arbeitsgänge nach dem Drehen mit Feldern
+//  für Menge, Datum und Visum (ZA extern hervorgehoben, mit Bestellung,
+//  raus/zurück), unten die Vorschriften aus dem Artikel.
+// =================================================================
+const FB_CSS = `
+.fb-titel{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.2pt solid #003884;padding:14pt 0 5pt}
+.fb-titel h1{margin:0;font-size:16pt;line-height:19pt;color:#003884}
+.fb-titel .sub{font-size:9pt;color:#555}
+.fb-nr{text-align:right}.fb-nr b{display:block;font-size:18pt;line-height:21pt}.fb-nr .code39{margin-left:auto}
+.fb-l{font-size:8pt;color:#555}
+table.fb-kopf{width:100%;margin:9pt 0;table-layout:fixed}
+table.fb-kopf td{padding:2pt 4pt 2pt 0}
+table.fb-kopf td.fb-l{width:70pt;padding-top:3pt}
+.fb-mengen{display:flex;border:1pt solid #003884;border-radius:5pt;margin-bottom:10pt}
+.fb-mengen div{flex:1;padding:4pt 7pt;border-left:.6pt solid #99aabb;font-size:8pt;color:#555}
+.fb-mengen div:first-child{border-left:0}
+.fb-mengen b{display:block;font-size:13pt;line-height:17pt;color:#000}
+.fb-mengen .leer b{border-bottom:.8pt solid #333;height:17pt}
+h2.fb-h{font-size:10.5pt;color:#003884;margin:10pt 0 4pt;text-transform:uppercase;letter-spacing:.4pt}
+table.fb-ag{width:100%;table-layout:fixed;font-size:9.5pt}
+table.fb-ag th{font-size:8pt;color:#555;border-bottom:.8pt solid #333;padding:2pt 3pt}
+table.fb-ag td{border-bottom:.5pt solid #aaa;padding:5pt 3pt;height:24pt}
+table.fb-ag td.f{border-left:.5pt solid #ccc}
+table.fb-ag tr.ext td{background:#fff4d6}
+table.fb-ag tr.ext td:first-child{border-left:2.5pt solid #e08a00}
+.fb-tag{display:inline-block;font-size:7pt;line-height:9pt;font-weight:700;background:#e08a00;color:#fff;border-radius:2pt;padding:0 3pt;margin-left:3pt}
+.fb-klein{font-size:8pt;color:#444}
+.fb-ext{display:flex;gap:7pt;margin-top:4pt;font-size:8pt;color:#444}
+.fb-ext span{flex:1;border-bottom:.5pt solid #888;padding-bottom:9pt;white-space:nowrap;font-size:7.5pt}
+.fb-vs{display:flex;flex-wrap:wrap;gap:5pt 0;font-size:9.5pt}
+.fb-vs>div{width:50%;box-sizing:border-box;padding-right:12pt}
+.fb-vs .fb-l{display:block}
+.fb-box{display:inline-block;width:8pt;height:8pt;border:.8pt solid #333;vertical-align:-1pt;margin-right:3pt;text-align:center;font-size:7pt;line-height:8pt}
+.fb-linien div{border-bottom:.5pt solid #aaa;height:20pt}
+`;
+export const begleitblattDrucken = sicher(begleitblattBlatt);
+function begleitblattBlatt(d, b, f) {
+  const z = (l, w, fett) => "<td class='fb-l'>" + esc(l) + "</td><td" + (fett ? " class='b'" : "") + ">" + (w || "–") + "</td>";
+  const tage = (ag) => (ag.pauschal ? "Pauschal " + ag.pauschal + " " + (ag.pauschal_einheit || "Tage") : "");
+  const zeilen = f.nachher.map((ag) => {
+    const best = ag.extern ? f.zaBest(ag.pos) : null;
+    const hinweis = [/WASCH/i.test(ag.ag_code || ag.code || "") && f.waschprog ? "Waschprogramm " + f.waschprog : "", ag.pruef || ""].filter(Boolean);
+    return "<tr class='pos" + (ag.extern ? " ext" : "") + "'><td>" + esc(ag.pos) + "</td><td><b>" + esc(ag.bez || ag.ag_code || "") + "</b>"
+      + (ag.extern ? "<span class='fb-tag'>ZA EXTERN</span>" : "")
+      + (hinweis.length ? "<div class='fb-klein'>" + esc(hinweis.join(" · ")) + "</div>" : "")
+      + (ag.extern ? "<div class='fb-ext'><span>Bestellung<br><b style='color:#000'>" + esc(best ? best.nr : "") + "</b></span><span>Raus am</span><span>Zurück am</span><span>Menge zurück</span></div>" : "")
+      + "</td><td>" + (ag.extern ? "<b>" + esc(ag.maschine || "") + "</b>" + (tage(ag) ? "<div class='fb-klein'>" + esc(tage(ag)) + "</div>" : "") : esc(ag.maschine || ""))
+      + "</td><td class='f'></td><td class='f'></td><td class='f'></td></tr>";
+  }).join("");
+  const vs = f.vs || {};
+  const kopf = "<style>" + FB_CSS + "</style>"
+    + "<div class='fb-titel'><div><h1>Fertigungsauftrag – Weiterbearbeitung</h1><div class='sub'>Begleitblatt nach dem Drehen"
+    + (f.hatExtern ? ", mit Zusatzarbeit extern" : "") + "</div></div>"
+    + "<div class='fb-nr'><span class='fb-l'>FA Nr. / Charge</span><b>" + esc(f.nr) + "</b>" + code39Svg(f.nr, 24) + "</div></div>"
+    + "<table class='fb-kopf'><tr>" + z("HOCO Nr.", "<span style='font-size:12pt'>" + esc(f.hoco) + "</span>" + (f.idx ? " <span class='fb-klein'>Ind. " + esc(f.idx) + "</span>" : ""), true) + z("Kunde", esc(f.kunde), true) + "</tr>"
+    + "<tr>" + z("Bezeichnung", esc(f.bezeichnung), true) + z("K-Art.-Nr.", esc(f.kArt), true) + "</tr>"
+    + "<tr>" + z("Z-Nr.", esc([f.zNr, f.idx ? "Ind. " + f.idx : ""].filter(Boolean).join(" ")), true) + z("Gedreht auf", esc(f.maschine), true) + "</tr>"
+    + "<tr>" + z("Material", esc(f.material), true) + z("Werkstoff-Nr.", esc(f.wkstNr), true) + "</tr></table>"
+    + "<div class='fb-mengen'><div>Soll-Menge<b>" + esc(mengeText(f.menge) + " " + f.einheit) + "</b></div>"
+    + "<div class='" + (f.fertig ? "" : "leer") + "'>Gedreht / fertig gemeldet<b>" + (f.fertig ? esc(mengeText(f.fertig) + " " + f.einheit) : "") + "</b></div>"
+    + "<div>Liefertermin<b>" + esc(datumText(f.termin) || "–") + "</b></div>"
+    + "<div class='" + (f.waschprog ? "" : "leer") + "'>Waschprog-Nr.<b>" + esc(f.waschprog) + "</b></div></div>";
+  const inhalt = "<h2 class='fb-h'>Arbeitsgänge nach dem Drehen</h2>"
+    + "<table class='fb-ag'>" + colgroup([28, 0, 115, 52, 52, 40]).replace("width:0pt", "width:auto")
+    + "<thead><tr><th>AG</th><th>Arbeitsgang</th><th>Arbeitsplatz / Lieferant</th><th>Menge gut</th><th>Datum</th><th>Visum</th></tr></thead><tbody>"
+    + (zeilen || "<tr><td colspan='6'>Keine Arbeitsgänge nach dem Drehen im Arbeitsplan.</td></tr>") + "</tbody></table>"
+    + "<div class='pos'><h2 class='fb-h'>Vorschriften aus dem Artikel</h2><div class='fb-vs'>"
+    + "<div><span class='fb-l'>Verpackung</span>" + esc(vs.verpackung || "–") + "</div>"
+    + "<div><span class='fb-l'>Liefervorschriften</span>" + esc(vs.liefer || "–") + "</div>"
+    + "<div><span class='fb-l'>Prüfvorgaben</span>" + esc(vs.pruef || "–") + "</div>"
+    + "<div><span class='fb-l'>Beilagen</span><span class='fb-box'>" + (vs.materialattest ? "✓" : "") + "</span>Materialattest &nbsp; <span class='fb-box'>" + (vs.pruefbericht ? "✓" : "") + "</span>Prüfbericht</div>"
+    + (vs.fertigung ? "<div style='width:100%'><span class='fb-l'>Fertigungshinweise</span>" + esc(vs.fertigung) + "</div>" : "")
+    + "</div></div>"
+    + "<div class='pos'><h2 class='fb-h'>Bemerkungen</h2><div class='fb-linien'><div></div><div></div><div></div></div></div>";
+  return blattOeffnen({ titel: "FA " + f.nr + " Weiterbearbeitung", kopf, inhalt, form: "fa" });
+}
+
+// Druckeinstellungen auch für das Begleitblatt (nicht im Designer: es hat keine festen Texte)
+export const DRUCK_FORMULARE = [["re", "Rechnung"], ["ls", "Lieferschein"], ["ab", "Auftragsbestätigung"], ["be", "Bestellung"], ["an", "Angebot"], ["fa", "FA Begleitblatt"]];
 
 // =================================================================
 //  DESIGNER (seit 1.936.0, Wunsch Patrick 27. November 2026: „Designer

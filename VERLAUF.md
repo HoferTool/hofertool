@@ -2,6 +2,11 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.994.0 (1. Dezember 2026)
+
+- FA im HOFER-ERP: Knopf „WBG“ erzeugt die WBG aus dem FA im Format der Gewatec-WBG (PDF 148 × 105 mm quer), drucken auf dem WBG-Drucker, „Beim Auftrag ablegen“. Knopf „Begleitblatt“ druckt „Fertigungsauftrag – Weiterbearbeitung“ (Arbeitsgänge nach dem Drehen, ZA extern hervorgehoben, Vorschriften).
+- Arbeitsgang: Feld „CNC-Programm Nr.“ (beim Waschen das Waschprogramm), Artikel: Feld „Werkstoff-Nr. (WBG)“. Prüfstand `erp_fa_begleitblatt.py`.
+
 ## 1.993.0 (1. Dezember 2026)
 
 - Lieferschein-Position: Feld „Schmelze-Nr.“ (Rohmaterialzertifikat) beim Erstellen je Charge und im Positionsfenster; gedruckt nur, wenn ausgefüllt (`daten.schmelze`).

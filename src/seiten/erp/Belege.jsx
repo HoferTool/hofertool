@@ -391,6 +391,14 @@ function BelegFenster({ start, id, vorlage, aussen, zu }) {
         : b.typ === "bestellung" ? beDrucken(d, b)
           // Beim Auftrag druckt „Drucken“ die Auftragsbestätigung wie im Gewatec (1.935.3)
           : b.typ === "auftrag" ? abDrucken(d, b) : belegDrucken(d, b))}>Drucken</button>}
+    {/* FA: Begleitblatt für die Weiterbearbeitung und WBG direkt aus dem FA (seit 1.994.0, Patrick 1. Dezember 2026) */}
+    {b && !bearbeiten && b.typ === "fertigung" && <button className="knopf" data-erp-fa-begleitblatt="" onClick={async () => {
+      const [{ begleitblattDrucken }, { faDaten }] = await Promise.all([import("./formulare.js"), import("./faDaten.js")]);
+      begleitblattDrucken(d, b, faDaten(d, b));
+    }}>Begleitblatt</button>}
+    {b && !bearbeiten && b.typ === "fertigung" && <button className="knopf" data-erp-fa-wbg="" onClick={async () => {
+      (await import("./wbg.jsx")).wbgZeigen(d, b);
+    }}>WBG</button>}
     <span className="gf-fuss__luecke" />
     {geaendert && <span className="klein gf-geaendert">nicht gespeichert</span>}
     <button className="knopf knopf--still" data-nein="" onClick={bearbeiten ? abbrechen : zu}>{bearbeiten && b ? "Abbrechen" : "Beenden"}</button>
@@ -1061,7 +1069,7 @@ function Arbeitsgaenge({ d, b, frisch }) {
           <label className="feld-haken erp-ag" data-erp-ag={i}>
             <input type="checkbox" checked={!!x.erledigt_am || !!(st && st.ap[i] && st.ap[i].fertig)} onChange={(e) => haken(i, e.target.checked)} />
             <span><b>{x.pos || (i + 1) * 10}</b> {x.bez}{x.maschine ? " · " + x.maschine : ""}{x.te ? " · Stückzeit " + x.te + " s" : ""}
-              {x.ruest ? " · Rüsten " + x.ruest + " h" : ""}{x.extern ? " · extern" : ""}{x.pauschal ? " · Pauschal " + x.pauschal + " " + (x.pauschal_einheit || "") : ""}{x.pruef ? " · " + x.pruef : ""}
+              {x.ruest ? " · Rüsten " + x.ruest + " h" : ""}{x.extern ? " · extern" : ""}{x.pauschal ? " · Pauschal " + x.pauschal + " " + (x.pauschal_einheit || "") : ""}{x.pruef ? " · " + x.pruef : ""}{x.cnc ? " · Programm " + x.cnc : ""}
               {x.erledigt_am && <small> · erledigt {datumText(x.erledigt_am)}{x.visum ? " · Visum " + x.visum : ""}</small>}
               {!x.erledigt_am && st && st.ap[i] && st.ap[i].fertig && <small> · automatisch</small>}
               {!x.erledigt_am && x.begonnen_am && <small> · gestartet {datumText(x.begonnen_am)}</small>}

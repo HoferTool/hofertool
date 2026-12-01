@@ -91,7 +91,7 @@ function formAus(a, art, was, d) {
     bezeichnung: (a && a.bezeichnung) || "", zeichnung: (a && a.zeichnung) || "", kunde_id: (a && a.kunde_id) || "",
     einheit: (a && a.einheit) || (art === "rohmaterial" ? "kg" : "Stk"), preis: a && a.preis != null ? String(a.preis) : "",
     aktiv: a ? a.aktiv !== false : true,
-    kunden_nr: ad.kunden_nr || "",
+    kunden_nr: ad.kunden_nr || "", wkst_nr: ad.wkst_nr || "",
     // Teilegewicht in g/Stk eingeben, gespeichert in kg/Stk (daten.gewicht, wie der Lieferschein-Druck rechnet)
     gewicht_g: ad.gewicht != null && ad.gewicht !== "" ? String(Math.round(Number(ad.gewicht) * 1e6) / 1e3) : "",
     rohmaterial_id: ad.rohmaterial_id || "", material: ad.material || "",
@@ -154,6 +154,8 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
         materialattest: !!w.vs_b_attest, pruefbericht: !!w.vs_b_pruef };
       daten.rohmaterial_id = w.rohmaterial_id || null;
       daten.material = w.material;
+      // Werkstoff-Nr. für die WBG (Feld „Material:“ unten, seit 1.994.0, Patrick 1. Dezember 2026)
+      daten.wkst_nr = String(w.wkst_nr || "").trim();
       daten.materialbedarf = w.materialbedarf.trim() === "" ? null : zahl(w.materialbedarf);
       const st = w.staffeln.filter((x) => String(x.preis ?? "").trim() !== "")
         .map((x) => ({ ab: Math.max(0, Math.round(zahl(x.ab))), preis: zahl(x.preis) })).sort((x, y) => x.ab - y.ab);
@@ -215,6 +217,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     {hofer && <KF label="Kunde" name="kunde_id" wert={w.kunde_id} setzen={kundeSetzen} auswahl={kunden} menue={kundeMenue} />}
     {hofer && <KF label="Ident-Nr. Kunde" name="kunden_nr" wert={w.kunden_nr} setzen={set("kunden_nr")} />}
     {hofer && <KF label="Teilegewicht g/Stk" name="gewicht_g" wert={w.gewicht_g} setzen={set("gewicht_g")} />}
+    {hofer && <KF label="Werkstoff-Nr. (WBG)" name="wkst_nr" wert={w.wkst_nr} setzen={set("wkst_nr")} />}
     <KF label="ME" name="einheit" wert={w.einheit} setzen={set("einheit")} auswahl={ME} />
     {hofer && <KF label="Rohmaterial" nurLesen menue={rohMenue}
       wert={<span data-erp-art-roh="">{roh ? roh.nr : w.material ? <>{w.material} <small>(nur Text)</small></> : "–"}</span>} />}
@@ -554,6 +557,10 @@ export const AG_FORM = [
   // Pauschalzeit der Fremdarbeit wie im Gewatec (seit 1.925.0), meist in Tagen
   { name: "pauschal", label: "Pauschalzeit (extern)", typ: "zahl" }, { name: "pauschal_einheit", label: "Einheit Pauschalzeit", platzhalter: "Tag" },
   { name: "pruef", label: "Prüfung / Hinweis", typ: "textarea", zeilen: 2, breit: true },
+  // CNC-Programm Nr. wie im Gewatec (seit 1.994.0); beim Arbeitsgang Waschen steht dort das
+  // Waschprogramm, das auf die WBG kommt (Patrick 1. Dezember 2026: „11/3 kommt vom Feld
+  // CNC-Programm Nr. im Arbeitsgang Waschen fettfrei aus dem Gewatec“)
+  { name: "cnc", label: "CNC-Programm Nr. (beim Waschen: Waschprogramm)" },
 ];
 
 function ArbeitsplanReiter({ w, setW, set, roh }) {
