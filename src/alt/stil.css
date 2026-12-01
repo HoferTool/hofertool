@@ -18264,3 +18264,6 @@ body.dunkel .erp-abrufe__bem { color: #ccc; }
 .pb-fakontrollen li .pb-todo__eintrag { cursor: default; flex: 1; min-width: 0; }
 body.dunkel .pb-fakontrollen { background: #1e2a36; border-color: #3a4a5a; }
 .erp-ag-jetzt { color: #c25e00; }
+
+/* FA-Übersicht: Zusatzfilter mit etwas Abstand zu den Stand-Häkchen (1.988.0) */
+.erp-fa-zusatz { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; margin-left: 12px; padding-left: 12px; border-left: 1px solid #ccc; }

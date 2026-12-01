@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.988.0 (1. Dezember 2026)
+
+- FA-Übersicht (Logistik und Reiter Fertigung): Häkchen „ZA extern vorhanden“ (externer Arbeitsgang im FA) und „Mit Spez. Verpackung“ (Verpackung des Artikels, ohne Gebinde HoCo und Stulpschachtel in allen Schreibweisen). Test erp_fa_filter.py.
+
 ## 1.987.3 (1. Dezember 2026)
 
 - Fertig melden / Fertigung einlagern: Ist die volle Menge erreicht (oder mehr), fragt die App „FA abschliessen?“ (Abschliessen / Offen lassen). Erst abgeschlossen gilt Versand/Einlagern und damit der FA als fertig; mehr als geplant einlagern bleibt möglich.

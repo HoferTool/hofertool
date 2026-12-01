@@ -88,6 +88,20 @@ export function belegStand(d, b) {
 // Stände eines Fertigungsauftrags (belegStand); die Wahl der Häkchen bleibt, solange die Seite offen ist
 const FA_STAENDE = ["offen", "in Arbeit", "teilweise fertig", "fertig", "abgeschlossen", "storniert"];
 let faStaende = FA_STAENDE.filter((w) => w !== "storniert");
+// Zusatzfilter der FA-Übersicht (Patrick 1. Dezember 2026: „über checkbox za extern vorhanden und mit Spez.
+// Verpackung filtern … alles mit Geb. Hoco und stulpsch. zählt nicht“)
+let faFilter = { za: false, verp: false };
+export const faMitZa = (b) => ((b.daten || {}).ap || []).some((ag) => ag.extern);
+// Standard-Verpackung erkennen, auch geschrieben als „Gebinde HoCo“, „Geb.HoCo Nr.3“, „Einreihen HoCo blau“,
+// „Stulpsch.“, „Stulpschachteln gross“ oder vertippt „Stupl. Schachteln“
+const STANDARD_VERP = /h\s*o\s*-?\s*c\s*o|stu(lp|pl)/i;
+export const spezVerpackung = (text) => !!String(text || "").trim() && !STANDARD_VERP.test(String(text));
+function faMitSpezVerp(d, b) {
+  return (d.posJe.get(b.id) || []).some((p) => {
+    const a = d.artikelMap.get(p.artikel_id);
+    return a && spezVerpackung((((a.daten || {}).vorschriften) || {}).verpackung);
+  });
+}
 
 // Zustand des Auftrags auf der Planwand mit demselben Zeichen wie auf dem Balken
 // (○ Geplant, 🔧 Rüsten, ▶ Läuft, ✔ Fertig) und Maschine (seit 1.914.0, Wunsch Patrick
@@ -121,6 +135,8 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
   // (seit 1.909.0, Wunsch Patrick 27. November 2026: „nicht nur die Suchtreffer, sondern alle, mit Checkboxen“)
   const mitStand = typ === "fertigung";
   const [staende, setStaende] = useState(() => new Set(faStaende));
+  const [zf, setZf] = useState(() => ({ ...faFilter }));
+  const zfUm = (k, an) => setZf((v) => { const n = { ...v, [k]: an }; faFilter = n; return n; });
   const standUm = (w, an) => setStaende((v) => { const n = new Set(v); if (an) n.add(w); else n.delete(w); faStaende = [...n]; return n; });
   const mitArt = typ === "bestellung";
   const zertJe = useZertifikateJeBestellung(mitArt);
@@ -150,6 +166,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
   }).map((b) => ({ b, stand: belegStand(d, b) }))
     .filter((x) => !nurOffen || !/^(geliefert|eingegangen|fertig|verrechnet|in Fibu|storniert|abgeschlossen)$/.test(x.stand[0]))
     .filter((x) => !mitStand || staende.has(x.stand[0]))
+    .filter((x) => !mitStand || ((!zf.za || faMitZa(x.b)) && (!zf.verp || faMitSpezVerp(d, x.b))))
     .filter((x) => !mitArt || arten.has(bestellArt(d, x.b)))
     // Neuste Nr. oben (Fertigung, Bestellungen)
     .sort((x, y) => (mitStand || mitArt || listeAn ? String(y.b.nr).localeCompare(String(x.b.nr)) : 0));
@@ -167,6 +184,9 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
           <input type="checkbox" checked={arten.has(w)} onChange={(e) => artUm(w, e.target.checked)} /><span>{text}</span></label>)}
         {mitStand && FA_STAENDE.map((w) => <label key={w} className="feld-haken" data-erp-fa-stand={w}>
           <input type="checkbox" checked={staende.has(w)} onChange={(e) => standUm(w, e.target.checked)} /><span>{w}</span></label>)}
+        {mitStand && <span className="erp-fa-zusatz">
+          <label className="feld-haken" data-erp-fa-filter="za"><input type="checkbox" checked={zf.za} onChange={(e) => zfUm("za", e.target.checked)} /><span>ZA extern vorhanden</span></label>
+          <label className="feld-haken" data-erp-fa-filter="verp" title="Ohne Gebinde HoCo und Stulpschachtel"><input type="checkbox" checked={zf.verp} onChange={(e) => zfUm("verp", e.target.checked)} /><span>Mit Spez. Verpackung</span></label></span>}
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
       <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel", mitPreis(typ) ? "Netto CHF" : "Menge"]
