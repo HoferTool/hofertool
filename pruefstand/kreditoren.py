@@ -75,13 +75,19 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     f = []; pg.on("pageerror", lambda e: f.append(str(e)[:200]))
     pg.add_init_script(ORDNER)
-    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=FAKE))
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=FAKE + ";\n(TEST.daten.profiles.find(x => x.id === 'u1') || {}).einstellungen = { erpSehen: true };\n"))
     for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
         pg.route(u, lambda r: r.abort())
     pg.goto(f"http://127.0.0.1:{PORT}/index.html#dashboard", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(800)
     pg.locator("#kopf-einstellungen").click(); pg.wait_for_timeout(500)
-    pg.locator("[data-einst='dokumente']").click(); pg.wait_for_selector("#kred-ordner"); pg.wait_for_timeout(300)
+    pg.locator("[data-einst='dokumente']").click(); pg.wait_for_selector("[data-kred-zum-erp]"); pg.wait_for_timeout(300)
+    # Seit 1.999.0 im HOFER-ERP unter Rechnungen → Fibu; in den Einstellungen nur noch ein Verweis
+    pruefe("Einstellungen: Verweis statt Ablage", pg.locator("#kred-ordner").count() == 0
+           and "kreditoren" in pg.get_attribute("[data-kred-zum-erp]", "href"))
+    pg.evaluate("location.hash='#/erp/kreditoren'"); pg.wait_for_selector("#kred-ordner", timeout=15000); pg.wait_for_timeout(300)
+    pruefe("ERP: Rechnungen → Fibu → Kreditoren gewählt", pg.locator("[data-erp-reiter='rechnung'].aktiv").count() == 1
+           and pg.locator("[data-erp-reart='fibu'].knopf--haupt").count() == 1 and pg.locator("[data-erp-fibu='kreditoren'].knopf--haupt").count() == 1)
     pruefe("Noch kein Ordner", "Noch kein Ordner gewählt" in pg.inner_text("#kred"))
     pg.click("#kred-ordner"); pg.wait_for_timeout(600)
     pruefe("Ordner gewählt", "Rechnungen Kreditoren" in pg.inner_text("#kred"))

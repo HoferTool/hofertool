@@ -5,7 +5,7 @@
 // Warum alles über Bewegungen: Bestand, Liefermengen und Herkunft rechnet
 // die App aus erp_bewegungen. So gibt es keinen zweiten Stand, der
 // auseinanderlaufen kann, und jede Charge lässt sich zurückverfolgen.
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, lazy, Suspense } from "react";
 import { faStandAus, agArt } from "../../daten/faStand.js";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
@@ -1546,7 +1546,7 @@ export function Rechnungen({ d, neu }) {
         {RE_ARTEN.map(([w, t]) => <button key={w} className={"knopf" + (typ === w ? " knopf--haupt" : "")} data-erp-reart={w}
           onClick={() => setTyp(w)}>{t}</button>)}
       </div>
-      {typ === "fibu" ? <Fibu d={d} neu={neu} /> : <><div className="mat-kopf">
+      {typ === "fibu" ? <FibuBereich d={d} neu={neu} /> : <><div className="mat-kopf">
         <button className="knopf knopf--haupt" data-erp-aktion="re-ls" onClick={() => fensterOeffnen((zu) => <AusLsFenster d={d} zu={zu} neu={neu} />)}>
           Rechnungen aus Lieferscheinen{offeneLs.length ? " (" + offeneLs.length + ")" : ""}</button>
         <button className="knopf" onClick={() => belegOeffnen(d, neu, null, { typ: "rechnung" })}>+ Freie Rechnung</button>
@@ -1685,6 +1685,32 @@ function AusLsFenster({ d, zu, neu }) {
 const gwPartnerText = (d, g) => { const p = g.partner_id && d.partnerMap.get(g.partner_id); return p ? partnerText(p) : g.partner || "–"; };
 
 // ---------- Fibu ----------
+// Unter Fibu stehen seit 1.999.0 auch die Kreditorenrechnungen (Ablage der
+// eingescannten Lieferantenrechnungen), vorher in Einstellungen → Dokumente
+// (Wunsch Patrick 1. Dezember 2026: „nimm die balge der kreditorenrechnungen
+// ins ERP unter Fibu“). Weiterhin nur für Admins, wie bisher.
+const KreditorenAblage = lazy(() => import("../../einstellungen/Kreditoren.jsx"));
+const gemerktFibu = { teil: "export" };
+// Für den Verweis aus den Einstellungen (#/erp/kreditoren): gleich dort öffnen
+export function kreditorenVorwaehlen() { gemerkt.re = "fibu"; gemerktFibu.teil = "kreditoren"; }
+function FibuBereich({ d, neu }) {
+  const admin = !!(alt.istAdmin && alt.istAdmin());
+  const [teil, setTeil] = useState(gemerktFibu.teil);
+  gemerktFibu.teil = teil;
+  const zeige = admin ? teil : "export";
+  return (
+    <>
+      {admin && <div className="mat-kopf">
+        {[["export", "Debitoren-Export"], ["kreditoren", "Kreditorenrechnungen"]].map(([w, t]) =>
+          <button key={w} className={"knopf" + (zeige === w ? " knopf--haupt" : "")} data-erp-fibu={w} onClick={() => setTeil(w)}>{t}</button>)}
+      </div>}
+      {zeige === "kreditoren"
+        ? <Suspense fallback={<div className="laedt">Kreditorenrechnungen laden …</div>}><KreditorenAblage /></Suspense>
+        : <Fibu d={d} neu={neu} />}
+    </>
+  );
+}
+
 export function Fibu({ d, neu }) {
   const [alle, setAlle] = useState(false);
   const liste = d.belege.filter((b) => (b.typ === "rechnung" || b.typ === "gutschrift") && b.status !== "storniert")

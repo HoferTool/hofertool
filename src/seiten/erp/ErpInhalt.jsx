@@ -6,7 +6,7 @@ import { useDaten, useGemerkt } from "../../bruecke.jsx";
 import { allesLaden } from "../../daten/erp.js";
 import Stammdaten, { Artikel } from "./Stammdaten.jsx";
 import Kalkulation from "../Kalkulation.jsx";
-import { BelegListe, Rechnungen } from "./Belege.jsx";
+import { BelegListe, Rechnungen, kreditorenVorwaehlen } from "./Belege.jsx";
 import Statistik from "./Statistik.jsx";
 import Logistik from "./Logistik.jsx";
 import { alt } from "../../bruecke.jsx";
@@ -32,6 +32,8 @@ teilMerken("erp", () => ({ ...gemerkt }), (z) => { Object.assign(gemerkt, z); })
 // oder aus den Stammdaten; danach steht wieder nur #/erp in der Adresse
 function reiterAusAdresse() {
   const m = location.hash.match(/^#\/?erp\/([a-z]+)/);
+  // Kreditorenrechnungen liegen unter Rechnungen → Fibu (seit 1.999.0)
+  if (m && m[1] === "kreditoren") { kreditorenVorwaehlen(); m[1] = "rechnung"; }
   if (!m || !REITER.some(([w]) => w === m[1])) return null;
   try { history.replaceState(history.state, "", location.pathname + location.search + "#/erp"); } catch (f) { /* egal */ }
   return m[1];

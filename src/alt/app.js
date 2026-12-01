@@ -180,7 +180,7 @@ const LOGO_WEISS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoMAAADwCAQAAA
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.998.0";
+const APP_VERSION = "1.999.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -11852,7 +11852,9 @@ function zeichneSeite() {
   const roh = location.hash.replace(/^#\/?/, "").split("/")[0];
   // Im HoferTool führen alte Verweise (Lesezeichen) auf das ERP in die eigene App
   if ((roh === "erp" || roh === "kalkulation") && !erpHier()) {
-    location.replace(erpAdresse(roh === "kalkulation" ? "kalk" : ""));
+    // Unterpfad (z. B. #/erp/kreditoren aus den Einstellungen) bleibt erhalten
+    const unter = (location.hash.match(/^#\/?erp\/([a-z]+)/) || [])[1] || "";
+    location.replace(erpAdresse(roh === "kalkulation" ? "kalk" : unter));
     return;
   }
   // Das kleine Infofenster eines Planwand-Balkens hängt am Seitenende —

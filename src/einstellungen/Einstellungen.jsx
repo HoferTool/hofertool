@@ -22,13 +22,13 @@ import { darfErpRechteSetzen } from "../daten/erpRechte.js";
 import Sicherung from "./Sicherung.jsx";
 import PlanwandArchiv from "./PlanwandArchiv.jsx";
 import EinrichtblattPdf from "./EinrichtblattPdf.jsx";
-import Kreditoren from "./Kreditoren.jsx";
 import RadioSender from "./Radio.jsx";
 import Temp from "./Temp.jsx";
 import Wartung from "./Wartung.jsx";
 import { bestellmailOeffnen } from "./Bestellmail.jsx";
 import { meldungenVerwalten } from "../teile/anmeldeMeldungen.jsx";
 import { adressenAus, verteilerLaden, verteilerSpeichern } from "../teile/ferienTermin.js";
+import { erpAdresse } from "../seiten/erp/erpFenster.js";
 import { Gruppe, Zeile, SchalterZeile, ReiterZeichen } from "./teile.jsx";
 import { Mailkonto } from "./Mailkonto.jsx";
 import { menueFestAnwenden, menueFest } from "../huelle/Geruest.jsx";
@@ -94,8 +94,9 @@ function Einstellungen({ zu }) {
   if (offen === "allgemein") inhalt = <Allgemein bin={bin} />;
   else if (offen === "backup") inhalt = <Backup />;
   else if (offen === "fehler") inhalt = <Fehlerprotokoll />;
-  // Kreditorenrechnungen nur für Admins (1.268.0, Wunsch Patrick 29. Oktober 2026)
-  else if (offen === "dokumente") inhalt = <><Dokumente />{alt.istAdmin() && <Kreditoren />}</>;
+  // Kreditorenrechnungen (nur Admins, seit 1.268.0) sind seit 1.999.0 im
+  // HOFER-ERP unter Rechnungen → Fibu (Wunsch Patrick 1. Dezember 2026)
+  else if (offen === "dokumente") inhalt = <><Dokumente />{alt.istAdmin() && <KreditorenUmgezogen />}</>;
   else if (offen === "farben") inhalt = <Farben />;
   else if (offen === "temp") inhalt = <Temp />;
   else if (offen === "wartung") inhalt = <Wartung />;
@@ -636,5 +637,16 @@ function Fehlerprotokoll() {
         : <div className="es-leer"><span className="es-leer__zeichen" aria-hidden="true">✓</span>
             Keine Fehler aufgezeichnet.</div>}
     </Gruppe>
+  );
+}
+
+// Hinweis am alten Ort: die Kreditorenrechnungen sind seit 1.999.0 im HOFER-ERP
+// unter Rechnungen → Fibu (Wunsch Patrick 1. Dezember 2026). Der Knopf öffnet
+// das ERP gleich dort; die Ablage im Hintergrund läuft unverändert weiter.
+function KreditorenUmgezogen() {
+  return (
+    <Gruppe titel="Kreditorenrechnungen" id="kred-umgezogen"
+      text="Die Ablage der Kreditorenrechnungen ist jetzt im HOFER-ERP unter Rechnungen → Fibu → Kreditorenrechnungen."
+      aktionen={<a className="knopf knopf--haupt" data-kred-zum-erp="" href={erpAdresse("kreditoren")} target="hofer-erp">Im HOFER-ERP öffnen</a>} />
   );
 }
