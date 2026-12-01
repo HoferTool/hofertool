@@ -163,8 +163,32 @@ export function bestellArt(d, b) {
   return "andere";
 }
 
+// Aktuelle Stückzahl je Planwand-Auftrag: letzter Zählerstand (production_records.quantity ist der
+// Gesamtzähler seit Auftragsbeginn), wie in „Fertigung einlagern“. null = lädt noch.
+export function useStueckzahlen(jobIds, an = true) {
+  const [stk, setStk] = useState(null);
+  const schluessel = an ? jobIds.join(",") : "";
+  useEffect(() => {
+    if (!an) return undefined;
+    let weg = false;
+    (async () => {
+      const m = new Map();
+      for (let i = 0; i < jobIds.length; i += 100) {
+        const r = await alt.db.from("production_records").select("job_id, quantity, record_date")
+          .in("job_id", jobIds.slice(i, i + 100)).order("record_date", { ascending: false });
+        ((r && r.data) || []).forEach((x) => { if (!m.has(x.job_id)) m.set(x.job_id, Number(x.quantity) || 0); });
+      }
+      if (!weg) setStk(m);
+    })().catch(() => { if (!weg) setStk(new Map()); });
+    return () => { weg = true; };
+  }, [schluessel]);
+  return stk;
+}
+
 // ---------- Liste je Belegart ----------
-export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
+// mitStk (FA Übersicht in der Logistik, seit 1.995.3, Patrick 1. Dezember 2026: „zeige mir die aktuelle
+// Stückzahl direkt vor der FA-Menge an“): Spalte „Stückzahl“ vor „Menge“
+export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const [suche, setSuche] = useState("");
   const [nurOffen, setNurOffen] = useState(false);
   // Fertigung zeigt gleich alle FAs, Häkchen je Stand wählen, was man sieht
@@ -207,6 +231,12 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
     .filter((x) => !mitArt || arten.has(bestellArt(d, x.b)))
     // Neuste Nr. oben (Fertigung, Bestellungen)
     .sort((x, y) => (mitStand || mitArt || listeAn ? String(y.b.nr).localeCompare(String(x.b.nr)) : 0));
+  const stkAn = !!mitStk && typ === "fertigung";
+  const stk = useStueckzahlen([...new Set(liste.map((x) => ((x.b.daten || {}).planwand || {}).job_id).filter(Boolean))].sort(), stkAn);
+  const stkZelle = (b) => {
+    const j = ((b.daten || {}).planwand || {}).job_id;
+    return stk == null ? "…" : j && stk.has(j) ? <span data-erp-fa-stk="">{mengeText(stk.get(j))}</span> : "–";
+  };
   return (
     <>
       <div className="mat-kopf">
@@ -226,7 +256,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
           <label className="feld-haken" data-erp-fa-filter="verp" title="Ohne Gebinde HoCo und Stulpschachtel"><input type="checkbox" checked={zf.verp} onChange={(e) => zfUm("verp", e.target.checked)} /><span>Mit Spez. Verpackung</span></label></span>}
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
-      <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel", mitPreis(typ) ? "Netto CHF" : "Menge"]
+      <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
           .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
@@ -237,6 +267,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis }) {
             key: b.id, klasse: stand[1], klick: () => belegOeffnen(d, neu, b),
             zellen: [<b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
               art.slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""),
+              ...(stkAn ? [stkZelle(b)] : []),
               mitPreis(typ) ? chf(belegSumme(d, b).netto) : mengeText(pos.reduce((s, x) => s + zahl(x.menge), 0))]
               .concat(mitStand ? [vsZelle(d, pos, "verpackung"), vsZelle(d, pos, "liefer"), zaZelle(d, b), planwandZelle(b)] : []).concat([typ === "fertigung" ? faStandZelle(d, b, stand[0]) : stand[0]]),
           }, b.nr);

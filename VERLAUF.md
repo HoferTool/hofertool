@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.995.3 (1. Dezember 2026)
+
+- Logistik → FA Übersicht: Spalte „Stückzahl“ (aktueller Zählerstand des Planwand-Auftrags) direkt vor der FA-Menge (`useStueckzahlen`, `mitStk` in `BelegListe`).
+
 ## 1.995.2 (1. Dezember 2026)
 
 HOFER-ERP liess sich am PC nicht installieren, Chrome bot nur „In App öffnen“ an, weil die HoferTool-App alles unter …/hofertool/ abdeckte. Das Manifest des HoferTools gilt jetzt nur noch für …/index.html (`scope` und `id`); die kurze Adresse …/hofertool/ wechselt beim Laden auf …/index.html (`src/adresse.js`).

@@ -21,7 +21,7 @@ TEST.daten.erp_artikel.push({ id: 'a8', art: 'hofer', nr: '10099-0888', bezeichn
   { id: 'a6', art: 'hofer', nr: '10099-0666', bezeichnung: 'Minigrip', aktiv: true, daten: { vorschriften: { verpackung: 'Minigripp Typ1 à 3500 Stk.' } } },
   { id: 'a5', art: 'hofer', nr: '10099-0555', bezeichnung: 'Schuett', aktiv: true, daten: { vorschriften: { verpackung: 'Vorsichtig als Schüttgut !' } } });
 TEST.daten.erp_belege.push(
-  { id: 'f1', typ: 'fertigung', nr: '2026FA71', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }, { pos: 20, bez: 'ZA extern Härten', maschine: 'Härterei Muster', extern: true, erledigt_am: '2026-11-29' }, { pos: 30, bez: 'ZA extern Vernickeln', extern: true }, { pos: 40, bez: 'Endkontrolle' }] } },
+  { id: 'f1', typ: 'fertigung', nr: '2026FA71', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { planwand: { job_id: 'j71', stand: 'laeuft' }, ap: [{ pos: 10, text: 'Drehen' }, { pos: 20, bez: 'ZA extern Härten', maschine: 'Härterei Muster', extern: true, erledigt_am: '2026-11-29' }, { pos: 30, bez: 'ZA extern Vernickeln', extern: true }, { pos: 40, bez: 'Endkontrolle' }] } },
   { id: 'f2', typ: 'fertigung', nr: '2026FA72', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }] } },
   { id: 'f3', typ: 'fertigung', nr: '2026FA73', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }] } },
   { id: 'f4', typ: 'fertigung', nr: '2026FA74', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [] } },
@@ -32,6 +32,7 @@ TEST.daten.erp_positionen.push(
   { id: 'fp3', beleg_id: 'f3', pos: 10, artikel_id: 'a7', menge: 100, daten: {} },
   { id: 'fp4', beleg_id: 'f4', pos: 10, artikel_id: 'a6', menge: 100, daten: {} },
   { id: 'fp5', beleg_id: 'f5', pos: 10, artikel_id: 'a5', menge: 100, daten: {} });
+TEST.daten.production_records.push({ id: 'pr1', job_id: 'j71', machine_id: 'm1', record_date: '2026-11-29', quantity: 40 }, { id: 'pr2', job_id: 'j71', machine_id: 'm1', record_date: '2026-11-30', quantity: 73 });
 """
 
 with sync_playwright() as p:
@@ -70,6 +71,10 @@ with sync_playwright() as p:
     pruefe(len(za) == 2 and "Härten" in za[0] and "Vernickeln" in za[1], "ZA-Arbeitsgänge der Reihe nach: %s" % za)
     nx = z1.locator("[data-erp-za-naechst]")
     pruefe(nx.count() == 1 and "Vernickeln" in nx.inner_text(), "nächster ZA markiert (Härten erledigt)")
+    # 1.995.3: aktuelle Stückzahl (letzter Zählerstand) direkt vor der FA-Menge
+    kopf = f.locator("thead th").all_inner_texts()
+    pruefe("Stückzahl" in kopf and kopf.index("Stückzahl") + 1 == kopf.index("Menge"), "Spalte Stückzahl vor Menge: %s" % kopf[:7])
+    pruefe(z1.locator("[data-erp-fa-stk]").inner_text() == "73", "Stückzahl = letzter Zählerstand 73")
     pruefe(len(nrn()) == 5, "ohne Filter alle fünf: %s" % nrn())
     f.locator("[data-erp-fa-filter='za'] input").check(); pg.wait_for_timeout(300)
     pruefe(nrn() == ["2026FA71"], "ZA extern vorhanden: %s" % nrn())

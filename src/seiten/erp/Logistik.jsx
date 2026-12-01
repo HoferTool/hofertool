@@ -299,7 +299,7 @@ export default function Logistik({ d, neu }) {
       {kachel === "extern" && <AktuellExtern d={d} neu={neu} />}
       {kachel === "vorschriften" && <Vorschriften d={d} neu={neu} />}
       {kachel === "fa" && <section className="logi-funktion" data-logi-funktion="fa">
-        <h2 className="logi-funktion__titel">FA Übersicht</h2><BelegListe d={d} neu={neu} typ="fertigung" ohneNeu /></section>}
+        <h2 className="logi-funktion__titel">FA Übersicht</h2><BelegListe d={d} neu={neu} typ="fertigung" ohneNeu mitStk /></section>}
     </div>
   );
 }
