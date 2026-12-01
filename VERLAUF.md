@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.988.1 (1. Dezember 2026)
+
+- FA-Stand „fertig“ entfällt: mit Einlagerung „teilweise fertig“ bis abgeschlossen. Spez. Verpackung: Minigrip und Schüttgut zählen nicht; Renfer, Gebinde Kunde, Glutz, Gysin, Brieger zählen immer, auch neben HoCo/Stulpschachtel.
+
 ## 1.988.0 (1. Dezember 2026)
 
 - FA-Übersicht (Logistik und Reiter Fertigung): Häkchen „ZA extern vorhanden“ (externer Arbeitsgang im FA) und „Mit Spez. Verpackung“ (Verpackung des Artikels, ohne Gebinde HoCo und Stulpschachtel in allen Schreibweisen). Test erp_fa_filter.py.

@@ -196,7 +196,7 @@ with sync_playwright() as p:
     pg.click("[data-erp-reiter='auftrag']"); pg.wait_for_timeout(100); pg.click("[data-erp-reiter='fertigung']"); pg.wait_for_timeout(300)
     zahl_fa = lambda: pg.locator(".erp-tabelle tbody tr").count()
     vorher = zahl_fa()
-    pruefe(vorher >= 1 and pg.locator("[data-erp-fa-stand]").count() == 6, "Fertigung ohne Suche: %s Zeilen, Häkchen je Stand" % vorher)
+    pruefe(vorher >= 1 and pg.locator("[data-erp-fa-stand]").count() == 5, "Fertigung ohne Suche: %s Zeilen, Häkchen je Stand" % vorher)
     pruefe("Planwand" in pg.inner_text(".erp-tabelle thead"), "Liste der FAs mit Spalte Planwand")
     stand = pg.locator(".erp-tabelle tbody tr").first.locator("td").last.inner_text().strip()
     pg.locator("[data-erp-fa-stand='%s'] input" % stand).uncheck(); pg.wait_for_timeout(150)

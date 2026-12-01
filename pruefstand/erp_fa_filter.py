@@ -16,16 +16,22 @@ def png_bauen(b, h):
 SAAT = re.search(r'SAAT = """(.*?)"""', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "formulare_gewatec.py")).read(), re.S).group(1)
 SAAT += """
 TEST.daten.erp_artikel.push({ id: 'a8', art: 'hofer', nr: '10099-0888', bezeichnung: 'Standard', aktiv: true, daten: { vorschriften: { verpackung: 'Einreihen in Geb.HoCo Typ1' } } },
-  { id: 'a9', art: 'hofer', nr: '10099-0999', bezeichnung: 'Spezial', aktiv: true, daten: { vorschriften: { verpackung: 'Renfer TA00522' } } },
-  { id: 'a7', art: 'hofer', nr: '10099-0777', bezeichnung: 'Stulp', aktiv: true, daten: { vorschriften: { verpackung: 'Stupl. Schachteln' } } });
+  { id: 'a9', art: 'hofer', nr: '10099-0999', bezeichnung: 'Spezial', aktiv: true, daten: { vorschriften: { verpackung: 'RenferTA00872 /Geb.HoCo Typ2' } } },
+  { id: 'a7', art: 'hofer', nr: '10099-0777', bezeichnung: 'Stulp', aktiv: true, daten: { vorschriften: { verpackung: 'Stupl. Schachteln' } } },
+  { id: 'a6', art: 'hofer', nr: '10099-0666', bezeichnung: 'Minigrip', aktiv: true, daten: { vorschriften: { verpackung: 'Minigripp Typ1 à 3500 Stk.' } } },
+  { id: 'a5', art: 'hofer', nr: '10099-0555', bezeichnung: 'Schuett', aktiv: true, daten: { vorschriften: { verpackung: 'Vorsichtig als Schüttgut !' } } });
 TEST.daten.erp_belege.push(
   { id: 'f1', typ: 'fertigung', nr: '2026FA71', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }, { pos: 20, text: 'Härten', extern: true }] } },
   { id: 'f2', typ: 'fertigung', nr: '2026FA72', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }] } },
-  { id: 'f3', typ: 'fertigung', nr: '2026FA73', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }] } });
+  { id: 'f3', typ: 'fertigung', nr: '2026FA73', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [{ pos: 10, text: 'Drehen' }] } },
+  { id: 'f4', typ: 'fertigung', nr: '2026FA74', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [] } },
+  { id: 'f5', typ: 'fertigung', nr: '2026FA75', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: { ap: [] } });
 TEST.daten.erp_positionen.push(
   { id: 'fp1', beleg_id: 'f1', pos: 10, artikel_id: 'a8', menge: 100, daten: {} },
   { id: 'fp2', beleg_id: 'f2', pos: 10, artikel_id: 'a9', menge: 100, daten: {} },
-  { id: 'fp3', beleg_id: 'f3', pos: 10, artikel_id: 'a7', menge: 100, daten: {} });
+  { id: 'fp3', beleg_id: 'f3', pos: 10, artikel_id: 'a7', menge: 100, daten: {} },
+  { id: 'fp4', beleg_id: 'f4', pos: 10, artikel_id: 'a6', menge: 100, daten: {} },
+  { id: 'fp5', beleg_id: 'f5', pos: 10, artikel_id: 'a5', menge: 100, daten: {} });
 """
 
 with sync_playwright() as p:
@@ -44,12 +50,12 @@ with sync_playwright() as p:
     f = pg.locator("[data-logi-funktion='fa']")
     def nrn():
         t = f.inner_text()
-        return sorted(n for n in ["2026FA71", "2026FA72", "2026FA73"] if n in t)
-    pruefe(nrn() == ["2026FA71", "2026FA72", "2026FA73"], "ohne Filter alle drei: %s" % nrn())
+        return sorted(n for n in ["2026FA71", "2026FA72", "2026FA73", "2026FA74", "2026FA75"] if n in t)
+    pruefe(len(nrn()) == 5, "ohne Filter alle fünf: %s" % nrn())
     f.locator("[data-erp-fa-filter='za'] input").check(); pg.wait_for_timeout(300)
     pruefe(nrn() == ["2026FA71"], "ZA extern vorhanden: %s" % nrn())
     f.locator("[data-erp-fa-filter='za'] input").uncheck(); f.locator("[data-erp-fa-filter='verp'] input").check(); pg.wait_for_timeout(300)
-    pruefe(nrn() == ["2026FA72"], "Spez. Verpackung ohne Geb.HoCo und Stulpschachtel: %s" % nrn())
+    pruefe(nrn() == ["2026FA72"], "Spez. Verpackung ohne Geb.HoCo, Stulpschachtel, Minigrip, Schüttgut: %s" % nrn())
     f.locator("[data-erp-fa-filter='za'] input").check(); pg.wait_for_timeout(300)
     pruefe(nrn() == [], "beide Filter zusammen: %s" % nrn())
     br.close()

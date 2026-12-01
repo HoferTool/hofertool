@@ -73,7 +73,9 @@ export function belegStand(d, b) {
     // „warum gibt es keine in Arbeit?“; vorher nur mit abgehaktem Arbeitsgang oder Buchung)
     const pw = ((b.daten || {}).planwand || {}).stand;
     const begonnen = pw === "laeuft" || pw === "ruesten" || d.bewegungen.some((x) => x.beleg_id === b.id) || ((b.daten || {}).ap || []).some((x) => x.erledigt_am);
-    return [a === 2 ? "fertig" : a === 1 ? "teilweise fertig" : begonnen ? "in Arbeit" : "offen", a === 2 ? "erp-gut" : ""];
+    // Kein eigener Stand „fertig“ mehr (Patrick 1. Dezember 2026: „fertig kannst du vergessen, das interessiert
+    // niemanden“): auch mit voller Menge eingelagert bleibt ein FA „teilweise fertig“, bis er abgeschlossen ist
+    return [a >= 1 ? "teilweise fertig" : begonnen ? "in Arbeit" : "offen", ""];
   }
   if (b.typ === "lieferschein") {
     const a = anteil((p) => folgePositionen(d, p.id, "rechnung").reduce((s, x) => s + zahl(x.menge), 0));
@@ -86,16 +88,23 @@ export function belegStand(d, b) {
 }
 
 // Stände eines Fertigungsauftrags (belegStand); die Wahl der Häkchen bleibt, solange die Seite offen ist
-const FA_STAENDE = ["offen", "in Arbeit", "teilweise fertig", "fertig", "abgeschlossen", "storniert"];
+const FA_STAENDE = ["offen", "in Arbeit", "teilweise fertig", "abgeschlossen", "storniert"];
 let faStaende = FA_STAENDE.filter((w) => w !== "storniert");
 // Zusatzfilter der FA-Übersicht (Patrick 1. Dezember 2026: „über checkbox za extern vorhanden und mit Spez.
 // Verpackung filtern … alles mit Geb. Hoco und stulpsch. zählt nicht“)
 let faFilter = { za: false, verp: false };
 export const faMitZa = (b) => ((b.daten || {}).ap || []).some((ag) => ag.extern);
 // Standard-Verpackung erkennen, auch geschrieben als „Gebinde HoCo“, „Geb.HoCo Nr.3“, „Einreihen HoCo blau“,
-// „Stulpsch.“, „Stulpschachteln gross“ oder vertippt „Stupl. Schachteln“
-const STANDARD_VERP = /h\s*o\s*-?\s*c\s*o|stu(lp|pl)/i;
-export const spezVerpackung = (text) => !!String(text || "").trim() && !STANDARD_VERP.test(String(text));
+// „Stulpsch.“, „Stulpschachteln gross“ oder vertippt „Stupl. Schachteln“. Seit 1.988.1 auch Minigrip
+// (auch „Minigripp“) und Schüttgut (Patrick: „minigripp und schüttgut zählen auch nicht für das filtern“)
+const STANDARD_VERP = /h\s*o\s*-?\s*c\s*o|stu(lp|pl)|mini\s*-?\s*grip|sch[uü]e?ttgut/i;
+// Steht eine fremde Verpackung drin (Renfer, Gebinde Kunde, Glutz, Gysin, Brieger), zählt sie immer, auch wenn
+// daneben HoCo oder Stulpschachtel steht (Patrick 1. Dezember 2026: „sobald etwas mit renfer oder so steht, muss es kommen“)
+const SPEZ_VERP = /renfer|kunde|glutz|gysin|brieger/i;
+export const spezVerpackung = (text) => {
+  const t = String(text || "").trim();
+  return !!t && (SPEZ_VERP.test(t) || !STANDARD_VERP.test(t));
+};
 function faMitSpezVerp(d, b) {
   return (d.posJe.get(b.id) || []).some((p) => {
     const a = d.artikelMap.get(p.artikel_id);
