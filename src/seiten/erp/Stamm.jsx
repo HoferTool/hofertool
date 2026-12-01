@@ -143,6 +143,14 @@ export function BildFlaeche({ text, attr }) {
   return <div className="gf-bildflaeche" {...(attr || {})}><span>{text || "Bild"}</span><small>kommt mit dem Dokumentenmanagement</small></div>;
 }
 
+// Vergleichstext für „nicht gespeichert“: Schlüssel mit _ vorne (z. B. _k,
+// nur für die Anzeige) zählen nicht, leer/null/undefined gelten gleich und
+// Zahlen wie Text. Sonst fragte das Schliessen nach Speichern, obwohl
+// nichts geändert wurde (Patrick 1. Dezember 2026).
+export function standText(x) {
+  return JSON.stringify(x, (k, v) => (k && k[0] === "_" ? undefined : v == null ? "" : typeof v === "number" ? String(v) : v));
+}
+
 // Vor dem Schliessen mit Änderungen einmal nachfragen: Speichern,
 // Verwerfen oder Abbrechen. → true (zu, nicht gespeichert),
 // "gespeichert" (gespeichert, speichern hat evtl. selbst geschlossen)

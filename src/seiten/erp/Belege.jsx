@@ -16,7 +16,7 @@ import {
   partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, belegSumme, chargeVerfolgen, fibuText,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
 } from "../../daten/erp.js";
-import { GFenster, KF, GTabelle, schliessenFragen } from "./Stamm.jsx";
+import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, AG_FORM } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
@@ -326,9 +326,9 @@ function BelegFenster({ start, id, vorlage, aussen, zu }) {
   // Knöpfe. Bearbeiten bleibt ein eigener Schritt, damit niemand aus
   // Versehen einen gebuchten Beleg ändert.
   const [reiter, setReiter] = useState("positionen");
-  const basis = useRef(bearbeiten ? JSON.stringify([kopf, pos]) : "");
-  const bearbeitenStarten = () => { basis.current = JSON.stringify([kopf, pos]); setBearbeiten(true); };
-  const geaendert = bearbeiten && JSON.stringify([kopf, pos]) !== basis.current;
+  const basis = useRef(bearbeiten ? standText([kopf, pos]) : "");
+  const bearbeitenStarten = () => { basis.current = standText([kopf, pos]); setBearbeiten(true); };
+  const geaendert = bearbeiten && standText([kopf, pos]) !== basis.current;
   const abbrechen = async () => {
     const r = await schliessenFragen(geaendert, alt, speichern); if (!r || r === "gespeichert") return;
     if (b) { setBearbeiten(false); setKopf(kopfAus(b)); setPos(posAus(d.posJe.get(b.id) || [])); } else zu();
@@ -703,7 +703,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
     pe: String(posPe(p)), termin: p.termin || "", termin_kw: p.termin_kw || "", text: p.text || "" };
   const [w, setW] = useState(start);
   const [laeuft, setLaeuft] = useState(false);
-  const geaendert = JSON.stringify(w) !== JSON.stringify(start);
+  const geaendert = standText(w) !== standText(start);
   const set = (name) => (x) => setW((v) => {
     const n = terminNachziehen({ ...v, [name]: x }, name, x, kw, b.typ);
     // Neuer Artikel: Einheit und Preis aus seiner Preisliste mitnehmen
@@ -936,7 +936,7 @@ function LieferplanFenster({ d, aussen, b, p, frisch, zu }) {
     ...(x.abruf ? { abruf: true, bis: x.bis || "" } : {}) }));
   const [zeilen, setZeilen] = useState(start);
   const [laeuft, setLaeuft] = useState(false);
-  const geaendert = JSON.stringify(zeilen) !== JSON.stringify(start);
+  const geaendert = standText(zeilen) !== standText(start);
   const a = d.artikelMap.get(p.artikel_id);
   const kunde = d.partnerMap.get(b.partner_id);
   const bd = b.daten || {};

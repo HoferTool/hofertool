@@ -12,7 +12,7 @@ import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { tun, formular } from "./teile.jsx";
-import { GFenster, KF, Gruppe, GTabelle, BildFlaeche, schliessenFragen } from "./Stamm.jsx";
+import { GFenster, KF, Gruppe, GTabelle, BildFlaeche, schliessenFragen, standText } from "./Stamm.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, artikelText, chf, mengeText, datumText, preisliste, peKurz, peZahl, zahl,
   PE_AUSWAHL, ARTIKELART, HOFER_NR, BELEGTYP, bestand, partnerText,
@@ -106,12 +106,13 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
   const [d, setD] = useState(start);
   const [id, setId] = useState(a0 && !was.kopie ? a0.id : null);
   const a = id ? d.artikelMap.get(id) || a0 : null;
+  // Einmal erzeugen: formAus gibt jedem Arbeitsgang einen neuen Schlüssel _k
   const [w, setW] = useState(() => formAus(a0, was.art, was, start));
-  const [basis, setBasis] = useState(() => JSON.stringify(formAus(a0, was.art, was, start)));
+  const [basis, setBasis] = useState(() => standText(w));
   const [reiter, setReiter] = useState(was.reiter === "bewegungen" ? "lager" : (was.reiter || "artikel"));
   const [laeuft, setLaeuft] = useState(false);
   const hofer = w.art === "hofer";
-  const geaendert = JSON.stringify(w) !== basis;
+  const geaendert = standText(w) !== basis;
   const set = (name) => (x) => setW((v) => ({ ...v, [name]: x }));
   // Neuer Artikel: mit dem Kunden kommen seine Beilagen-Haken in die Vorschriften
   const kundeSetzen = (k) => setW((v) => {
@@ -177,7 +178,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     const n = await frisch(r.id);
     setId(r.id);
     const f = formAus(n || r, w.art, {}, d);
-    setW(f); setBasis(JSON.stringify(f));
+    setW(f); setBasis(standText(f));
     alt.meldung("Artikel " + artikelText(r) + " gespeichert.", "gut");
   };
 
@@ -217,7 +218,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     {id && <button className="knopf knopf--gefahr" onClick={artLoeschen}>Löschen</button>}
     {a && <button className="knopf" data-erp-art-kopie="" onClick={() => artikelFensterOeffnen(d, aussen, a, { kopie: true })}>Kopieren</button>}
     {a && hofer && <button className="knopf" data-erp-art-index="" onClick={() => neuerIndex(d, a, async () => {
-      const n = await frisch(a.id); const f = formAus(n, w.art, {}, d); setW(f); setBasis(JSON.stringify(f));
+      const n = await frisch(a.id); const f = formAus(n, w.art, {}, d); setW(f); setBasis(standText(f));
     })}>Neuer Index</button>}
     {a && <button className="knopf" data-erp-art-cockpit="" onClick={() => cockpitOeffnen(d, aussen, a)}>Artikel-Cockpit</button>}
     <span className="gf-fuss__luecke" />

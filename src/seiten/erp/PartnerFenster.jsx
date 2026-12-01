@@ -9,7 +9,7 @@ import { useState } from "react";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { formular, tun } from "./teile.jsx";
-import { GFenster, KF, Gruppe, GTabelle, schliessenFragen } from "./Stamm.jsx";
+import { GFenster, KF, Gruppe, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { allesLaden, einfuegen, aendern, loeschen, naechstePartnerNr, mapsLink, BELEGTYP, datumText, chf, belegSumme } from "../../daten/erp.js";
 import { belegOeffnen, belegStand } from "./Belege.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
@@ -53,11 +53,11 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
   const [id, setId] = useState(p0 ? p0.id : null);
   const p = id ? d.partnerMap.get(id) || p0 : null;
   const [w, setW] = useState(() => formAus(p0, start, art));
-  const [basis, setBasis] = useState(() => JSON.stringify(formAus(p0, start, art)));
+  const [basis, setBasis] = useState(() => standText(w));
   const [reiter, setReiter] = useState(reiter0 || "adresse");
   const [laeuft, setLaeuft] = useState(false);
   const kunde = art === "kunde";
-  const geaendert = JSON.stringify(w) !== basis;
+  const geaendert = standText(w) !== basis;
   const set = (name) => (x) => setW((v) => ({ ...v, [name]: x }));
   const bed = (a) => [["", "—"]].concat(d.bedingungen.filter((b) => b.art === a).map((b) => [b.id, b.code + " · " + b.text]));
 
@@ -78,7 +78,7 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
     const n = await allesLaden();
     setD(n); aussen(); setId(r.id);
     const f = formAus(n.partnerMap.get(r.id) || r, n, art);
-    setW(f); setBasis(JSON.stringify(f));
+    setW(f); setBasis(standText(f));
     alt.meldung((kunde ? "Kunde " : "Lieferant ") + r.nr + " gespeichert.", "gut");
   };
 
