@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.991.0 (1. Dezember 2026)
+
+Pad Mode, Skizze: Bilder einfügen mit dem neuen Bild-Knopf, durch Hineinziehen oder mit Strg + V / Einsetzen (Wunsch Patrick). Bilder kommen verkleinert in die Ablage `zeichnungen` unter `pad-skizze/`, in der Strichliste steht `{ i: 1, src, x, y, b, a }` (kein neues SQL). Sie liegen unter den Strichen; Griff oben links verschiebt, unten rechts ändert die Grösse, Radierer-Tipp nimmt ein Bild weg, Rückgängig geht. Nur im Pad, nicht im Infoboard. Prüfstand `padskizze_bild.py`.
+
 ## 1.990.0 (1. Dezember 2026)
 
 - Artikel: Feld „Teilegewicht g/Stk“ (gespeichert als daten.gewicht in kg/Stk). Lieferschein erstellen zeigt das Nettogewicht (Teilegewicht × Menge), der Druck rechnet es wie bisher daraus. Einmaliges Füllen aus Gewatec vArtikelDimension (TeileGewicht) mit /mnt/project-files/gewatec/gewicht/teilegewicht-einspielen.sql (nicht im Repository).

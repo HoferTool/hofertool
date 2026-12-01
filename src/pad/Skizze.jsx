@@ -32,6 +32,15 @@
 //  Liste ausgemalt. So passt es auf jedem Pad, Rückgängig und Löschen
 //  gehen wie bei den Strichen. Der Radierer nimmt eine Füllung weg,
 //  wenn man auf sie tippt.
+//
+//  Bilder (seit 1.991.0, Wunsch Patrick 1. Dezember 2026: „bei Skizze
+//  auch Bilder einfügen, auch per Drag and Drop oder Einfügen“): Knopf
+//  mit dem Bild, Datei auf die Skizze ziehen oder Strg + V / Einsetzen.
+//  Das Bild kommt verkleinert in die Ablage „zeichnungen“, in der Liste
+//  steht nur die Adresse, wieder ohne neues SQL. Bilder liegen unter
+//  den Strichen, man kann also darauf zeichnen; der Griff oben links
+//  verschiebt, der unten rechts ändert die Grösse, der Radierer nimmt
+//  ein Bild weg, wenn man darauf tippt. Nur im Pad, nicht im Infoboard.
 // =================================================================
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -67,6 +76,9 @@ const istText = (s) => !!(s && s.t);
 // Eine Füllung: { u: 1, x, y, f: "#hex", p: [] }, x und y wie bei den
 // Strichen. Das leere p lässt ältere Fassungen sie übergehen.
 const istFuellung = (s) => !!(s && s.u);
+// Ein Bild: { i: 1, src: Adresse, x, y, b: Breite, a: Höhe durch Breite, p: [] }
+const istBild = (s) => !!(s && s.i && s.src);
+const BILD = "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5a1.5 1.5 0 1 0 0-.01";
 
 // Früher gemerkte Farben waren Namen aus der Palette, jetzt #hex
 function farbHex(wert) {
@@ -90,6 +102,11 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
   const SPALTE = speicher ? speicher.spalte : "job_id";
   const BLATT = blatt || BLATT_PAD;
   const darf = !!(jobId && alt.darfSchreiben && alt.darfSchreiben());
+  // Bilder nur im Pad (Wunsch Patrick); das Infoboard hat eigene Bilder
+  const bilderGehen = !speicher;
+  const [bildLaedt, setBildLaedt] = useState(0);
+  const [bildZieh, setBildZieh] = useState(null); // Bild, das gerade verschoben oder gross gezogen wird
+  const dateiFeld = useRef(null);
   const [striche, setStriche] = useState([]);
   const [farbe, setFarbe] = useState(() => farbHex(alt.pad.skizzeFarbe || "#ffffff"));
   const [dicke, setDicke] = useState(() => alt.pad.skizzeDicke || "mittel");
@@ -135,6 +152,7 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
       // Bei Textfeldern zählt der Anfang; verschieben lassen sie sich nur in der Fläche
       if (istText(s)) { mx = Math.max(mx, s.x); my = Math.max(my, s.y + 0.03); return; }
       if (istFuellung(s)) return;
+      if (istBild(s)) { mx = Math.max(mx, s.x + s.b); my = Math.max(my, s.y + s.b * s.a); return; }
       const p = s.p || [], r = (s.d || 0) / 2;
       for (let i = 0; i + 1 < p.length; i += 2) { mx = Math.max(mx, p[i] + r); my = Math.max(my, p[i + 1] + r); }
     });
@@ -166,7 +184,7 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
           bc.setTransform(1, 0, 0, 1, 0, 0);
           flaecheFuellen(bc, s.x * w * k * dpr, s.y * w * k * dpr, s.f, besitzer, i + 1);
           bc.setTransform(dpr, 0, 0, dpr, 0, 0);
-        } else strichZeichnen(bc, s, w * k);
+        } else if (!istBild(s)) strichZeichnen(bc, s, w * k);
       });
       b = bildRef.current = { cv: bcv, liste, k, besitzer, dpr };
     }
@@ -306,7 +324,7 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
 
   const radieren = (x, y) => {
     const r = 12 / ((breite.current || 400) * massstab.current);
-    let rest = strichRef.current.filter((s) => istText(s) || istFuellung(s) || !getroffen(s, x, y, r));
+    let rest = strichRef.current.filter((s) => istText(s) || istFuellung(s) || istBild(s) || !getroffen(s, x, y, r));
     // Kein Strich getroffen: vielleicht eine Füllung
     const b = bildRef.current;
     if (rest.length === strichRef.current.length && b && b.besitzer && b.liste === strichRef.current) {
@@ -326,7 +344,23 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
     zeiger.current = e.pointerId;
     try { leinwand.current.setPointerCapture(e.pointerId); } catch (f) { /* egal */ }
     const [x, y] = punkt(e);
-    if (radierer) { merken(); radieren(x, y); return; }
+    if (radierer) {
+      merken();
+      const vorher = strichRef.current;
+      radieren(x, y);
+      // Nichts anderes getroffen: das oberste Bild unter dem Finger weg
+      if (strichRef.current === vorher) {
+        for (let i = vorher.length - 1; i >= 0; i--) {
+          const b = vorher[i];
+          if (istBild(b) && x >= b.x && x <= b.x + b.b && y >= b.y && y <= b.y + b.b * b.a) {
+            const rest = vorher.filter((_, n) => n !== i);
+            strichRef.current = rest; setStriche(rest);
+            break;
+          }
+        }
+      }
+      return;
+    }
     if (eimer) {
       // Ausmalen braucht nur den Tipp, kein Ziehen
       zeiger.current = null;
@@ -504,6 +538,117 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
     ziel.addEventListener("pointercancel", fertig);
   };
 
+  // ---------- Bilder ----------
+  const bilderDazu = async (dateien, wo) => {
+    const bilder = [...(dateien || [])].filter((d) => /^image\//.test(d.type || "") || /\.(jpe?g|png|gif|webp|heic|bmp)$/i.test(d.name || ""));
+    if (!bilder.length) { if (dateien && dateien.length) alt.meldung("Nur Bilder gehen auf die Skizze.", "warn"); return; }
+    setRadierer(false); setEimer(false);
+    for (const [n, d] of bilder.entries()) {
+      setBildLaedt((z) => z + 1);
+      try {
+        const blob = await alt.bildVerkleinern(d, 1600);
+        const groesse = await new Promise((ok, nein) => {
+          const im = new Image();
+          const u = URL.createObjectURL(blob);
+          im.onload = () => { URL.revokeObjectURL(u); ok([im.naturalWidth || 1, im.naturalHeight || 1]); };
+          im.onerror = () => { URL.revokeObjectURL(u); nein(new Error("Bild nicht lesbar")); };
+          im.src = u;
+        });
+        const pfad = "pad-skizze/" + jobId + "/" + Date.now() + "-" + n + ".jpg";
+        const up = await alt.zeitlimit(alt.db.storage.from("zeichnungen").upload(pfad, blob,
+          { contentType: "image/jpeg", upsert: false }), 30000, "Skizze Bild");
+        if (up && up.error) throw up.error;
+        const src = alt.db.storage.from("zeichnungen").getPublicUrl(pfad).data.publicUrl;
+        const k = massstab.current || 1;
+        const a = rund(groesse[1] / groesse[0]);
+        // Höchstens halb so breit wie das Blatt und nicht höher als 80 %
+        const b = rund(Math.min(0.5, (0.8 * BLATT) / a) / k);
+        let x = 0.05 / k + n * 0.03, y = 0.05 / k + n * 0.03;
+        if (wo) { x = wo[0] - b / 2; y = wo[1] - (b * a) / 2; }
+        x = Math.max(0, Math.min(1 / k - b, x)); y = Math.max(0, Math.min(BLATT / k - b * a, y));
+        aendern([...strichRef.current, { i: 1, src, x: rund(x), y: rund(y), b, a, p: [] }]);
+      } catch (f) {
+        const t = alt.fehlertext(f);
+        alt.meldung(/exceeded|too large|413|maximum/i.test(t) ? "Bild ist zu gross für die Ablage." : "Bild nicht eingefügt: " + t, "fehler");
+      } finally { setBildLaedt((z) => z - 1); }
+    }
+  };
+  const bilderRef = useRef(bilderDazu);
+  bilderRef.current = bilderDazu;
+
+  // Einfügen (Strg + V, am iPad „Einsetzen“): Bilder kommen auf die
+  // Skizze, solange kein Fenster offen ist und nicht in ein Feld getippt wird
+  const kannBild = bilderGehen && darf && zustand === "bereit";
+  useEffect(() => {
+    if (!kannBild) return;
+    const einfuegen = (e) => {
+      if (!flaeche.current || !flaeche.current.isConnected) return;
+      if (document.querySelector(".dialog-huelle")) return;
+      const z = e.target;
+      if (z && z.closest && z.closest("input, textarea, [contenteditable=''], [contenteditable='true']")) return;
+      const dateien = [...((e.clipboardData && e.clipboardData.files) || [])].filter((d) => /^image\//.test(d.type || ""));
+      if (!dateien.length) return;
+      e.preventDefault(); e.stopPropagation();
+      bilderRef.current(dateien);
+    };
+    window.addEventListener("paste", einfuegen, true);
+    return () => window.removeEventListener("paste", einfuegen, true);
+  }, [kannBild]);
+
+  // Datei auf die Skizze ziehen: das Bild kommt dorthin, wo man loslässt
+  const ziehUeber = (e) => {
+    if (!kannBild || !e.dataTransfer || ![...(e.dataTransfer.types || [])].includes("Files")) return;
+    e.preventDefault(); e.stopPropagation();
+    e.dataTransfer.dropEffect = "copy";
+  };
+  const ablegen = (e) => {
+    if (!kannBild || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    e.preventDefault(); e.stopPropagation();
+    let wo = null;
+    const cv = leinwand.current && leinwand.current.getBoundingClientRect();
+    if (cv && e.clientX >= cv.left && e.clientX <= cv.right && e.clientY >= cv.top && e.clientY <= cv.bottom) wo = punkt(e);
+    bilderDazu(e.dataTransfer.files, wo);
+  };
+
+  // Griffe: oben links verschieben, unten rechts grösser oder kleiner
+  // (Seitenverhältnis bleibt)
+  const bildGriff = (e, i, art) => {
+    if (!darf || zeiger.current !== null) return;
+    e.preventDefault(); e.stopPropagation();
+    const ziel = e.currentTarget, s0 = strichRef.current[i];
+    try { ziel.setPointerCapture(e.pointerId); } catch (f) { /* egal */ }
+    const cv = leinwand.current.getBoundingClientRect();
+    const einheit = (cv.width || 1) * massstab.current;
+    const sx = e.clientX, sy = e.clientY;
+    let neu = s0;
+    const bewegt = (ev) => {
+      const dx = (ev.clientX - sx) / einheit, dy = (ev.clientY - sy) / einheit;
+      if (art === "zieh") {
+        const x = Math.max(-s0.b * 0.8, Math.min((cv.width - 30) / einheit, s0.x + dx));
+        const y = Math.max(-s0.b * s0.a * 0.8, Math.min((cv.height - 20) / einheit, s0.y + dy));
+        neu = { ...s0, x: rund(x), y: rund(y) };
+      } else {
+        // Die grössere Bewegung zählt, damit es sich in beide Richtungen natürlich anfühlt
+        const d = Math.abs(dx) > Math.abs(dy * 1 / s0.a) ? dx : dy / s0.a;
+        neu = { ...s0, b: rund(Math.max(0.05, Math.min(1 / massstab.current, s0.b + d))) };
+      }
+      setBildZieh({ i, s: neu });
+    };
+    const fertig = () => {
+      ziel.removeEventListener("pointermove", bewegt);
+      ziel.removeEventListener("pointerup", fertig);
+      ziel.removeEventListener("pointercancel", fertig);
+      setBildZieh(null);
+      if (strichRef.current[i] !== s0 || neu === s0) return;
+      const liste = strichRef.current.slice();
+      liste[i] = neu;
+      aendern(liste);
+    };
+    ziel.addEventListener("pointermove", bewegt);
+    ziel.addEventListener("pointerup", fertig);
+    ziel.addEventListener("pointercancel", fertig);
+  };
+
   const loeschen = async () => {
     if (!striche.length) return;
     const ok = await alt.nachfragen({ titel: "Skizze löschen?",
@@ -529,7 +674,19 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
 
   const flaecheTeil = (
     <div className="pad-skizze__raum" ref={raum}>
-    <div className="pad-skizze__flaeche" ref={flaeche}>
+    <div className={"pad-skizze__flaeche" + (bildLaedt ? " pad-skizze__flaeche--laedt" : "")} ref={flaeche}
+      onDragOver={ziehUeber} onDrop={ablegen}>
+      {masse.w > 0 && striche.some(istBild) &&
+      <div className="pad-skizze__textblatt pad-skizze__bildblatt" style={{ width: TEXTBLATT, height: TEXTBLATT * BLATT,
+        transform: "scale(" + masse.w / TEXTBLATT + ")" }}>
+        {striche.map((s0, i) => {
+          if (!istBild(s0)) return null;
+          const s = bildZieh && bildZieh.i === i ? bildZieh.s : s0;
+          const e = TEXTBLATT * masse.k;
+          return <img key={"b" + i} className="pad-skizze__bild" data-skizzebild={i} src={s.src} alt="" draggable={false}
+            style={{ left: s.x * e, top: s.y * e, width: s.b * e, height: s.b * s.a * e }} />;
+        })}
+      </div>}
       <canvas ref={leinwand} className={"pad-skizze__leinwand" + (radierer ? " pad-skizze__leinwand--radierer" : "")
         + (eimer ? " pad-skizze__leinwand--eimer" : "")}
         onPointerDown={runter} onPointerMove={bewegen} onPointerUp={hoch} onPointerCancel={hoch}
@@ -537,6 +694,20 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
       {masse.w > 0 &&
       <div className="pad-skizze__textblatt" style={{ width: TEXTBLATT, height: TEXTBLATT * BLATT,
         transform: "scale(" + masse.w / TEXTBLATT + ")" }}>
+      {darf && striche.map((s0, i) => {
+        if (!istBild(s0)) return null;
+        const s = bildZieh && bildZieh.i === i ? bildZieh.s : s0;
+        const e = TEXTBLATT * masse.k;
+        return (
+          <div key={"g" + i} className={"pad-skizze__bildrahmen" + (bildZieh && bildZieh.i === i ? " pad-skizze__bildrahmen--zieht" : "")}
+            style={{ left: s.x * e, top: s.y * e, width: s.b * e, height: s.b * s.a * e,
+              "--gz": Math.min(3, TEXTBLATT / masse.w) }}>
+            <span className="pad-skizze__bildgriff pad-skizze__bildgriff--zieh" data-skizzebildzieh={i}
+              title="Bild verschieben" aria-label="Bild verschieben" onPointerDown={(ev) => bildGriff(ev, i, "zieh")} />
+            <span className="pad-skizze__bildgriff pad-skizze__bildgriff--gross" data-skizzebildgross={i}
+              title="Bildgrösse ändern" aria-label="Bildgrösse ändern" onPointerDown={(ev) => bildGriff(ev, i, "gross")} />
+          </div>);
+      })}
       {striche.map((s, i) => {
         if (!istText(s)) return null;
         const pos = zieh && zieh.i === i ? zieh : s;
@@ -561,6 +732,7 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
       })}
       </div>}
       {leer && <span className="pad-skizze__hinweis">{hinweis}</span>}
+      {bildLaedt > 0 && <span className="pad-skizze__bildlaedt">Bild wird eingefügt …</span>}
       {!gross && grossKnopf}
     </div>
     </div>
@@ -583,6 +755,11 @@ export default function Skizze({ j, speicher, blatt, grossZiel }) {
             </label>
             <button type="button" data-skizze="text" aria-label="Text einfügen" title="Text einfügen"
               className="pad-skizze__knopf" onClick={textNeu}><Symbol d={TEXT} /></button>
+            {bilderGehen && <button type="button" data-skizze="bild" aria-label="Bild einfügen"
+              title="Bild einfügen (auch hineinziehen oder Strg + V)" className="pad-skizze__knopf" data-ablegen=""
+              onClick={() => dateiFeld.current && dateiFeld.current.click()}><Symbol d={BILD} /></button>}
+            {bilderGehen && <input ref={dateiFeld} type="file" accept="image/*" multiple hidden data-skizzebilddatei=""
+              onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; bilderDazu(f); }} />}
             <button type="button" aria-label={"Stiftdicke " + dicke} title="Stiftdicke wechseln"
               data-skizzedicke={dicke} className="pad-skizze__knopf" onClick={dickeWechseln}>
               <i style={{ width: Math.max(4, dickePx * 1.1), height: Math.max(4, dickePx * 1.1),
