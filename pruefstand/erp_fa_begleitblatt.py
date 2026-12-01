@@ -17,13 +17,13 @@ TEST.daten.erp_artikel.find(x => x.id === 'r1').daten.werkstoff = '1.0737';
 TEST.daten.erp_artikel.push({ id: 'a9', art: 'hofer', nr: '10099-0999', idx: '002', bezeichnung: 'Mutter Ø 14 x 18 verzinkt', zeichnung: '6230000', kunde_id: 'k1', einheit: 'Stk', aktiv: true,
   arbeitsplan: [{ pos: 50, ag_code: '5 WASCHEN', bez: 'Waschen fettfrei', cnc: '9/9' }],
   daten: { zeichnung_nr: '3120000 Vers.002', rohmaterial_id: 'r1',
-    vorschriften: { verpackung: 'Geb. HoCo klein', liefer: 'chargenrein', pruef: '100% Sichtkontrolle', materialattest: true } } });
+    vorschriften: { waschprog: '11/3', verpackung: 'Geb. HoCo klein', liefer: 'chargenrein', pruef: '100% Sichtkontrolle', materialattest: true } } });
 TEST.daten.erp_belege.push(
   { id: 'f1', typ: 'fertigung', nr: '2026008601', partner_id: 'k1', status: 'offen', datum: '2026-11-28', daten: {
     planwand: { maschine: 'SR-20', maschine_nr: '110' },
     ap: [{ pos: 10, ag_code: '1 MATERIAL', bez: 'Material bereitstellen' }, { pos: 20, ag_code: '2 EINR', bez: 'Maschine einrichten' },
       { pos: 40, ag_code: '4 DREH CNC', bez: 'Drehen komplett', maschine: '110 SR-20' },
-      { pos: 50, ag_code: '5 WASCHEN', bez: 'Waschen fettfrei', maschine: '1002 Reinigungsanlage', cnc: '11/3' },
+      { pos: 50, ag_code: '5 WASCHEN', bez: 'Waschen fettfrei', maschine: '1002 Reinigungsanlage', cnc: '7/7' },
       { pos: 70, ag_code: 'GALV015', bez: 'Verzinken', maschine: 'Finish Oberflächen AG', extern: true, pauschal: 5, pauschal_einheit: 'Tag' },
       { pos: 80, ag_code: '7 ENDKONTR', bez: 'Endkontrolle', maschine: '1000 Kontrolle' }] } },
   { id: 'bz1', typ: 'bestellung', nr: '2026008799', partner_id: 'l2', art: 'einzel', status: 'offen', datum: '2026-11-29', daten: { bestellart: 'za', fa_id: 'f1', ag_pos: 70 } });
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     pg.click("[data-erp-reiter='fertigung']"); pg.wait_for_timeout(400)
     pg.locator("[data-erp-zeile='f1']").click()
     fa = pg.locator("[data-erp-beleg='2026008601']"); fa.wait_for()
-    pruefe("Programm 11/3" in fa.inner_text(), "Arbeitsplan im FA zeigt das Waschprogramm")
+    pruefe("Programm 7/7" in fa.inner_text(), "Arbeitsplan im FA zeigt das CNC-Programm")
 
     # Begleitblatt
     fa.locator("[data-erp-fa-begleitblatt]").click()

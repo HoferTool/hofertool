@@ -8,6 +8,7 @@
 // Zeichnung kommt aus der HOCO Nr. (hoco_parts.zeichnung_url), das 3D-Modell mit dem Dokumentenmanagement (Patrick:
 // „noch nicht holen, wir brauchen dann ein Dokumentenmanagement“).
 import { useState, useEffect, lazy, Suspense } from "react";
+import { waschprogAus } from "./faDaten.js";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
@@ -101,6 +102,9 @@ function formAus(a, art, was, d) {
     // Vorschriften (seit 1.980.0): Patrick 30. November 2026 „Verpackung, Liefervorschriften,
     // Prüfvorgaben, Fertigungshinweise im Artikel“, nicht im Arbeitsgang
     ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => ["vs_" + k, vs[k] || ""])),
+    // Waschprogramm bei den Vorschriften (seit 1.996.0, Patrick 1. Dezember 2026: „nimm sie in den Artikel
+    // zu den Vorschriften“); ohne eigenen Eintrag das aus dem Gewatec übernommene im Arbeitsgang Waschen
+    vs_waschprog: vs.waschprog || waschprogAus(null, a && a.arbeitsplan),
     vs_b_attest: vs.materialattest ?? !!kb.materialattest, vs_b_pruef: vs.pruefbericht ?? !!kb.pruefbericht,
   };
 }
@@ -151,7 +155,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
       const g = Number(String(w.gewicht_g || "").replace(",", ".").replace(/['\s]/g, ""));
       if (g > 0) daten.gewicht = Math.round(g * 1e3) / 1e6; else delete daten.gewicht;
       daten.vorschriften = { ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => [k, w["vs_" + k] || ""])),
-        materialattest: !!w.vs_b_attest, pruefbericht: !!w.vs_b_pruef };
+        materialattest: !!w.vs_b_attest, pruefbericht: !!w.vs_b_pruef, waschprog: String(w.vs_waschprog || "").trim() };
       daten.rohmaterial_id = w.rohmaterial_id || null;
       daten.material = w.material;
       // Werkstoff-Nr. für die WBG (Feld „Material:“ unten, seit 1.994.0, Patrick 1. Dezember 2026)
@@ -276,6 +280,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
 
       {reiter === "vorschriften" && hofer && <div className="gf-spalten" data-erp-art-vorschriften="">
         {[VORSCHRIFTEN.slice(0, 2), VORSCHRIFTEN.slice(2)].map((teil, i) => <div key={i}>
+          {i === 0 && <KF label="Waschprogramm" name="vs_waschprog" wert={w.vs_waschprog} setzen={set("vs_waschprog")} platzhalter="z.B. 11/3" />}
           {i === 0 && <Gruppe titel="Beilagen zum Lieferschein">
             <KF label="Materialattest beilegen" typ="haken" name="vs_b_attest" wert={w.vs_b_attest} setzen={set("vs_b_attest")} />
             <KF label="Prüfbericht beilegen" typ="haken" name="vs_b_pruef" wert={w.vs_b_pruef} setzen={set("vs_b_pruef")} />
@@ -557,10 +562,6 @@ export const AG_FORM = [
   // Pauschalzeit der Fremdarbeit wie im Gewatec (seit 1.925.0), meist in Tagen
   { name: "pauschal", label: "Pauschalzeit (extern)", typ: "zahl" }, { name: "pauschal_einheit", label: "Einheit Pauschalzeit", platzhalter: "Tag" },
   { name: "pruef", label: "Prüfung / Hinweis", typ: "textarea", zeilen: 2, breit: true },
-  // CNC-Programm Nr. wie im Gewatec (seit 1.994.0); beim Arbeitsgang Waschen steht dort das
-  // Waschprogramm, das auf die WBG kommt (Patrick 1. Dezember 2026: „11/3 kommt vom Feld
-  // CNC-Programm Nr. im Arbeitsgang Waschen fettfrei aus dem Gewatec“)
-  { name: "cnc", label: "CNC-Programm Nr. (beim Waschen: Waschprogramm)" },
 ];
 
 function ArbeitsplanReiter({ w, setW, set, roh }) {

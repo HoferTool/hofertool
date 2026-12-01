@@ -7,7 +7,7 @@
 //  Woher die Felder kommen (Patrick 1. Dezember 2026):
 //   - Material oben: das Material des Artikels, wie es dort steht
 //   - Material unten (neben K-Art.-Nr.): Werkstoff-Nr. = Ident-Nr. des Rohmaterials
-//   - Waschprog-Nr.: Feld „CNC-Programm Nr.“ im Arbeitsgang Waschen
+//   - Waschprog-Nr.: Vorschriften des Artikels, sonst „CNC-Programm Nr.“ im Arbeitsgang Waschen (Gewatec)
 //   - Verpackungsart: Verpackungsvorschrift des Artikels
 //   - Kunden-Auftrag Nr.: vorerst weggelassen (FAs aus der Planwand haben keinen)
 // =================================================================
@@ -53,7 +53,8 @@ export function faDaten(d, b) {
     wkstNr: ad.wkst_nr || (roh && roh.daten && (roh.daten.werkstoff || (roh.daten.gewatec || {}).IdentNr)) || "",
     zNr: (a && a.zeichnung) || "",
     kArt: ad.kunden_nr || ad.zeichnung_nr || "",
-    waschprog: waschprogAus(b.daten && b.daten.ap, a && a.arbeitsplan),
+    // Waschprogramm: zuerst bei den Vorschriften des Artikels (seit 1.996.0), sonst im Arbeitsgang Waschen
+    waschprog: String(vs.waschprog || "").trim() || waschprogAus(b.daten && b.daten.ap, a && a.arbeitsplan),
     verpackung: vs.verpackung || "",
     vs,
     kunde: kunde ? kunde.name : "",

@@ -2,6 +2,10 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+## 1.996.0 (1. Dezember 2026)
+
+- Artikel → Vorschriften: Feld „Waschprogramm“ (`daten.vorschriften.waschprog`), vorbelegt mit dem aus dem Gewatec übernommenen Wert im Arbeitsgang Waschen; die WBG nimmt es von dort. Das Feld „CNC-Programm Nr.“ im Arbeitsgang ist wieder weg.
+
 ## 1.995.3 (1. Dezember 2026)
 
 - Logistik → FA Übersicht: Spalte „Stückzahl“ (aktueller Zählerstand des Planwand-Auftrags) direkt vor der FA-Menge (`useStueckzahlen`, `mitStk` in `BelegListe`).
