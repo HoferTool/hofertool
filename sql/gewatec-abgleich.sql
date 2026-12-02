@@ -366,7 +366,10 @@ begin
     left join t_bfa f on f.bp = p.d->>'BestellPosition'
     left join lateral (select sum(v.menge) da from erp_belege_gewatec v
        where v.typ = 'wareneingang' and v.nr = p.d->>'BestellIDIntern'
-         and (v.daten->>'pos')::numeric = gw_n(p.d->>'BestellPosNr')) w on true;
+         and (v.daten->>'pos')::numeric = gw_n(p.d->>'BestellPosNr')
+         -- nur echte Eingänge mit Lagerbuchung: Zeilen „WE-<hash>“ ohne Datum kamen aus der Verlaufs-Übernahme
+         -- (vReEingangBe ohne Lagerbewegung, Menge = Bestellmenge) und hätten offene Bestellungen als geliefert gezählt
+         and v.gw_key not like 'WE-%' and v.datum is not null) w on true;
   delete from t_bp where offen <= 0;
   if (select count(*) from t_bp) < 5 then
     hinweise := hinweise || 'Bestellungen übersprungen: zu wenige offene Bestellpositionen geliefert'::text;
