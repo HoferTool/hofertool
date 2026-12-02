@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1001.3 (2. Dezember 2026)
+
+- Korrektur Briefkopf: Mit dem neuen Logo zeigten die PDF-Formulare (z. B. FA-Begleitblatt) nur zwei weisse Balken, weil das Briefkopf-Bild das SVG mit verschachtelter Umrechnung falsch zeichnete. `LOGO_BRIEF` ist wieder ein PNG (1'800 px), alle Logo-SVG haben jetzt flache Koordinaten und feste Grösse.
+
 ## 1.1001.2 (2. Dezember 2026)
 
 - Logo überall schärfer (Wunsch Patrick): das Vektor-Logo neu geglättet (vorher wellige Kanten); `logo-weiss.svg`, `logo-empfang.png` (2'844 px), `logo.png`, `LOGO_WEISS` und `LOGO_BRIEF` (jetzt SVG statt PNG) sowie App-Symbole und favicon neu daraus erzeugt. Vorlagen in der Projektablage bilder/logo (SVG und 6'000-px-PNG).
