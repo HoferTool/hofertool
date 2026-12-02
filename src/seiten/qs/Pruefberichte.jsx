@@ -392,7 +392,7 @@ const JOB_SPALTEN = "id, fa_nr, job_number, plan_status, target_quantity, machin
 // „maschine soll dropdown menu sein“). Die Liste wird einmal je Sitzung geladen;
 // ein alter Freitext-Wert bleibt als eigener Eintrag sichtbar, damit nichts verloren geht.
 let maschinenVorrat = null;
-// Maschine immer mit Nummer, z. B. „Star SB-16 113“ (seit 1.1017.0, Wunsch Patrick
+// Maschine immer mit Nummer, z. B. „Star SB-16 113“ (seit 1.1018.0, Wunsch Patrick
 // 2. Dezember 2026: „nicht nur Typ, sondern auch Nr. von Maschine“), gleiches Format
 // wie sonst im Tool (`maschineZielText`).
 function maschineVoll(m) {
@@ -844,7 +844,7 @@ function Protokoll({ p, zurueck }) {
     }, () => {});
     return () => { weg = true; };
   }, [w.job_id]);
-  // Ältere Protokolle ohne Maschinennummer holen sie einmal aus dem Auftrag (seit 1.1017.0)
+  // Ältere Protokolle ohne Maschinennummer holen sie einmal aus dem Auftrag (seit 1.1018.0)
   useEffect(() => {
     if (!w.job_id) return;
     let weg = false;
