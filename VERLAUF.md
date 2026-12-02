@@ -3,7 +3,7 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1023.0 (2. Dezember 2026): QS → Prüfberichte ohne „Zuletzt bearbeitet“
+## 1.1024.0 (2. Dezember 2026): QS → Prüfberichte ohne „Zuletzt bearbeitet“
 
 Die Liste „Zuletzt bearbeitet“ ist weg (Patrick: „finde ich unnötig“); Protokolle findet weiter Strg + F, Löschen geht im Protokoll. „Prüfmasse bearbeiten“ (fragt nach der HOCO Nr.) und für Admins „Alte Protokolle löschen“ stehen in einer Leiste über den Listen (`#pb-leiste`). „Artikel ohne Bericht“ und „Vorlagen aus der letzten Produktion“ nebeneinander; HOCO Nummern mit Vorlage rechts stehen nicht mehr in „Artikel ohne Bericht“ (Patrick: „fast alle haben ein Excel mit Massen“). `pb_mehr.py` prüft „Weitere anzeigen“ jetzt an den Vorlagen.
 
@@ -1888,3 +1888,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1020.0 (2. Dezember 2026): QS → Prüfberichte: End-/Zwischenkontrolle erst nach abgeschlossener Erstteilprüfung (ohne Skip); „Zuletzt bearbeitet“ nur ein Suchfeld, Prüfmasse-Knopf nimmt die Suche; Vorlagen mit eigener Suche.
 - **1.1021.0** (2. Dezember 2026): HOCO-Stammdaten → Prüfung: Knopf heisst „Zum Prüfbericht“ und öffnet in QS → Prüfberichte gleich das bearbeitbare Masse-Blatt (`qsSprung.blatt`, `blattAuf` in `Pruefung.jsx`).
 - **1.1022.0** (2. Dezember 2026): QS → Prüfberichte: Zwischenseite „Prüfmasse <HOCO>“ entfernt. Alle Wege (Zum Prüfbericht, Artikel ohne Masse, Nummer eintippen, Anpassen aus der Checkliste) öffnen gleich das bearbeitbare Masse-Blatt; AQL, Prüfniveau, Excel-Hinweis und benötigte Lehren stehen oben im Blatt, Schliessen führt zurück.
+
+- **1.1023.0** (2. Dezember 2026): Prüfprotokoll-Vorlage: Jede Zeile hat links einen Griff. Packen und ziehen verschiebt die Zeile (markierte kommen alle mit); sie wandert beim Ziehen schon in die neue Lücke und hebt sich gelb mit Schatten ab. Die Pfeile ↑ ↓ oben und die blaue Ziellinie sind weg.

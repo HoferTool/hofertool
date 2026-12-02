@@ -496,7 +496,7 @@ export default function Pruefberichte() {
   return <Uebersicht daten={daten} neu={neu} oeffnen={oeffnen} zeichnen={neuZeichnen} />;
 }
 
-// Prüfmasse einer HOCO Nr. bearbeiten. Seit 1.1023.0 ohne „Zuletzt bearbeitet“
+// Prüfmasse einer HOCO Nr. bearbeiten. Seit 1.1024.0 ohne „Zuletzt bearbeitet“
 // (Patrick 2. Dezember 2026: „zuletzt bearbeitet raus, finde ich unnötig“): der Knopf
 // steht in der Leiste über den Listen und fragt nach der HOCO Nr.
 function MasseAuf({ zeichnen }) {
@@ -619,7 +619,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
         ))}
       </div>
 
-      {/* Leiste über den Listen (seit 1.1023.0): Prüfmasse bearbeiten und für Admins
+      {/* Leiste über den Listen (seit 1.1024.0): Prüfmasse bearbeiten und für Admins
           „Alte löschen“, beide standen vorher bei „Zuletzt bearbeitet“ */}
       <div className="pb-leiste" id="pb-leiste">
         <MasseAuf zeichnen={zeichnen} />
@@ -629,7 +629,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
       </div>
 
       {/* Zwei Listen nebeneinander, auf schmalen Geräten untereinander (seit 1.1012.0,
-          ohne „Zuletzt bearbeitet“ seit 1.1023.0) */}
+          ohne „Zuletzt bearbeitet“ seit 1.1024.0) */}
       <div className="pb-listen" id="pb-listen">
       {!alt.istExtern() && alt.meineRolle() !== "dienst"
         ? <ArtOhneBericht mitVorlage={mitVorlage} oeffnen={(hoco) => { pbZustand.masse = hoco; zeichnen(); }} /> : null}
@@ -1650,7 +1650,7 @@ const PB_FRISCH_AB = "2026-12-02T22:00:00";
 // vorgeschlagen auch aufgelistet werden“, die drei Listen nebeneinander.
 // Zeigt die HOCO Nummern der geplanten, rüstenden und laufenden Aufträge, für
 // die in den Stammdaten noch keine Prüfmasse stehen; Tippen öffnet die Masse.
-// Seit 1.1023.0 ohne die HOCO Nummern, die rechts schon als Vorlage aus dem Excel stehen
+// Seit 1.1024.0 ohne die HOCO Nummern, die rechts schon als Vorlage aus dem Excel stehen
 // (mitVorlage): dort sind die Masse schon da und werden gleich übernommen.
 export function ArtOhneBericht({ oeffnen, mitVorlage }) {
   const [liste, setListe] = useState(null);

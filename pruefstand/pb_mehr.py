@@ -1,5 +1,5 @@
 # Prüfberichte: „Weitere anzeigen“ unter der Liste (seit 1.941.0, Wunsch Patrick
-# 27. November 2026), je 30 mehr. Seit 1.1023.0 ohne „Zuletzt bearbeitet“: geprüft an
+# 27. November 2026), je 30 mehr. Seit 1.1024.0 ohne „Zuletzt bearbeitet“: geprüft an
 # den „Vorlagen aus der letzten Produktion“. Nur erfundene Daten.
 import time, json
 from pruefstand import server_starten, FAKE, CH, PORT

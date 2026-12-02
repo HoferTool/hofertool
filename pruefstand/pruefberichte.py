@@ -82,7 +82,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]").count() == 1, "fertiger Auftrag mit Erstteilprüfung bei Endkontrolle")
     # Nur ein Suchfeld je Karte, auch bei den Vorlagen (1.1020.0)
     pruefe(pg.locator("#pb-masse-hoco").count() == 0 and pg.locator("#pb-leiste #pb-masse-auf").count() == 1, "Prüfmasse-Knopf in der Leiste über den Listen")
-    # „Zuletzt bearbeitet“ ist weg (1.1023.0, Patrick: „finde ich unnötig“)
+    # „Zuletzt bearbeitet“ ist weg (1.1024.0, Patrick: „finde ich unnötig“)
     pruefe(pg.locator("#pb-liste").count() == 0 and pg.locator("#pb-suche").count() == 0 and "Zuletzt bearbeitet" not in pg.inner_text("#pb-listen"), "keine Liste „Zuletzt bearbeitet“ mehr")
     pruefe(pg.locator("#pb-hochladen").count() == 0, "kein Excel-Hochladen im Reiter")
     pruefe(pg.locator("#pb-neu").count() == 0, "kein Knopf + Protokoll")
@@ -206,7 +206,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb3]").count() == 0, "Erstteil jpb3 nicht mehr in der Liste")
     pg.screenshot(path="/tmp/pb_uebersicht.png")
     # Stammdaten: Karte Prüfung mit Masse-Blatt
-    # Ohne „Zuletzt bearbeitet“ (1.1023.0): das Protokoll über die Suche der Seite öffnen
+    # Ohne „Zuletzt bearbeitet“ (1.1024.0): das Protokoll über die Suche der Seite öffnen
     pg.evaluate("() => { const p = TEST.daten.pruefprotokolle.find(x => x.job_id === 'jpb3'); window.__pbHoco = p && p.hoco_nr; }")
     pg.keyboard.press("Control+f"); pg.wait_for_timeout(400)
     pg.keyboard.type(pg.evaluate("() => window.__pbHoco") or "99999-0001"); pg.wait_for_timeout(500)
@@ -289,28 +289,32 @@ with sync_playwright() as p:
     pruefe(pg.locator(".pst-abschnitt").count() == n_ab - 1, "Strg + Z nimmt den Abschnitt zurück: %d" % pg.locator(".pst-abschnitt").count())
     pg.locator("[data-pstkopf]").nth(2).click(); pg.wait_for_timeout(900)
     pg.locator("[data-pstabschnittdavor]").first.click(); pg.wait_for_timeout(200)
-    # Markierte Zeilen in der Leiste oben verschieben (seit 1.967.4)
-    nr = lambda: pg.evaluate("() => [...document.querySelectorAll('[data-pstblatt] td.pst-c-nr input')].slice(0, 6).map(i => i.value).join(',')")
-    vorher = nr(); k0 = pg.locator("[data-pstkopf]")
-    k0.nth(4).click(); k0.nth(5).click(modifiers=["Shift"]); pg.wait_for_timeout(100)
-    pg.click("#pst-mark-hoch"); pg.wait_for_timeout(150)
-    pruefe(pg.locator("tr.pst-markiert").count() == 2 and nr() != vorher, "zwei markierte Zeilen nach oben: %s -> %s" % (vorher, nr()))
-    pg.click("#pst-mark-runter"); pg.wait_for_timeout(150)
-    pruefe(nr() == vorher, "und wieder nach unten: %s" % nr())
-    # Ganze Zeilen ziehen (seit 1.1013.0): markierte am Nummernfeld packen und nach oben ziehen
+    # Ganze Zeilen am Griff links ziehen (seit 1.1023.0, Pfeile oben sind weg):
+    # die Zeilen wandern beim Ziehen schon mit, Strg + Z nimmt zurück
+    k0 = pg.locator("[data-pstkopf]"); g = pg.locator("[data-pstgriff]")
+    pruefe(pg.locator("#pst-mark-hoch").count() == 0 and g.count() > 5, "Griff an jeder Zeile, keine Pfeile oben")
     ids = lambda: pg.evaluate("() => [...document.querySelectorAll('[data-pstblatt] tbody tr[data-pstzeile]')].slice(0, 6).map(t => t.dataset.pstzeile)")
-    pg.wait_for_timeout(800)  # sonst zählt Strg + Z die Schritte davor mit
-    v = ids(); a = k0.nth(4).bounding_box(); z = k0.nth(0).bounding_box()
+    k0.nth(4).click(); k0.nth(5).click(modifiers=["Shift"]); pg.wait_for_timeout(900)  # sonst zählt Strg + Z die Schritte davor mit
+    v = ids(); a = g.nth(4).bounding_box(); z = k0.nth(0).bounding_box()
     pg.mouse.move(a["x"] + 5, a["y"] + 5); pg.mouse.down()
-    pg.mouse.move(z["x"] + 5, z["y"] + 12, steps=6); pg.wait_for_timeout(100)
-    pruefe(pg.locator("tr.pst-ziel-oben").count() == 1, "blaue Linie zeigt das Ziel")
-    pg.mouse.move(z["x"] + 5, z["y"] + 3, steps=3); pg.mouse.up(); pg.wait_for_timeout(200)
+    pg.mouse.move(a["x"] + 5, z["y"] + 4, steps=12); pg.wait_for_timeout(150)
     n = ids()
-    pruefe(n[:2] == v[4:6] and n[2:6] == v[0:4], "zwei Zeilen nach oben gezogen: %s -> %s" % (v, n))
+    pruefe(pg.locator("tr.pst-gepackt").count() == 2 and n[:2] == v[4:6], "Zeilen wandern beim Ziehen mit: %s" % n)
+    pg.screenshot(path="/tmp/pst_ziehen.png")
+    pg.mouse.up(); pg.wait_for_timeout(200)
+    n = ids()
+    pruefe(n[:2] == v[4:6] and n[2:6] == v[0:4] and pg.locator("tr.pst-gepackt").count() == 0, "zwei Zeilen nach oben gezogen: %s -> %s" % (v, n))
     pruefe(pg.locator("tr.pst-markiert").count() == 2, "bleiben markiert")
-    pg.screenshot(path="/tmp/pst_gezogen.png"); pg.wait_for_timeout(800)
-    pg.keyboard.press("Control+z"); pg.wait_for_timeout(200)
-    pg.wait_for_timeout(800); pruefe(ids() == v, "Strg + Z nimmt das Ziehen zurück: %s" % ids())
+    pg.wait_for_timeout(800); pg.keyboard.press("Control+z"); pg.wait_for_timeout(300)
+    pruefe(ids() == v, "Strg + Z nimmt das Ziehen zurück: %s" % ids())
+    # Eine einzelne, nicht markierte Zeile am Griff nach unten ziehen
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+    v = ids(); a = g.nth(0).bounding_box(); z = k0.nth(2).bounding_box()
+    pg.mouse.move(a["x"] + 5, a["y"] + 5); pg.mouse.down()
+    pg.mouse.move(a["x"] + 5, z["y"] + z["height"] - 4, steps=12); pg.mouse.up(); pg.wait_for_timeout(200)
+    n = ids()
+    pruefe(n[0] == v[1] and n.index(v[0]) >= 1, "einzelne Zeile nach unten gezogen: %s -> %s" % (v, n))
+    pg.wait_for_timeout(800); pg.keyboard.press("Control+z"); pg.wait_for_timeout(300)
     # Antippen einer markierten Zeile ohne Ziehen: nur noch diese markiert
     k0.nth(4).click(); k0.nth(5).click(modifiers=["Shift"]); k0.nth(5).click(); pg.wait_for_timeout(100)
     pruefe(pg.locator("tr.pst-markiert").count() == 1, "Antippen markiert nur noch eine")

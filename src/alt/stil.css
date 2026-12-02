@@ -18374,7 +18374,7 @@ html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
 }
 
 /* Prüfberichte: „Artikel ohne Bericht“ und „Vorlagen“ nebeneinander (seit 1.1012.0, „Zuletzt
-   bearbeitet“ weg seit 1.1023.0), auf schmalen Geräten untereinander. Breite Tabellen rollen in
+   bearbeitet“ weg seit 1.1024.0), auf schmalen Geräten untereinander. Breite Tabellen rollen in
    ihrer Karte, nie die Seite. Über die Ids statt nth-child, weil Externe die erste Liste nicht sehen. */
 .pb-listen { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
 .pb-listen > .pb-karte { min-width: 0; flex: 1 1 300px; max-width: 100%; }
@@ -18514,5 +18514,20 @@ body.dunkel .marke--server { background: #451712; }
 .pst-blattzusatz .pst-zeile input { width: 100%; }
 .pst-blattzusatz p { margin: 4px 0; }
 
-/* Prüfberichte: Leiste über den Listen mit „Prüfmasse bearbeiten“ und (Admin) „Alte löschen“ (seit 1.1023.0) */
+/* Prüfberichte: Leiste über den Listen mit „Prüfmasse bearbeiten“ und (Admin) „Alte löschen“ (seit 1.1024.0) */
 .pb-leiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }
+
+/* Prüfprotokoll-Vorlage: Griff links zum Ziehen ganzer Zeilen (1.1023.0, Patrick
+   2. Dezember 2026: „so einen Klotz links, man greift es und zieht es“). Die gezogene
+   Zeile steht beim Ziehen schon an der neuen Stelle und hebt sich ab. */
+.pst-a4-tabelle.pst-wie-protokoll .pst-c-kopf { width: 34px; }
+.pst-a4-tabelle td.pst-c-kopf { position: relative; padding: 0 2px 0 15px !important; }
+.pst-griff { position: absolute; left: 2px; top: 3px; bottom: 3px; width: 11px; border-radius: 3px; cursor: grab; touch-action: none;
+  background: #c9d4e0 radial-gradient(circle, #5f7286 1.1px, transparent 1.3px) 0 0 / 5px 5px; }
+.pst-griff:hover { background-color: #9fb3c8; }
+.pst-a4-tabelle tr.pst-markiert .pst-griff { background-color: #8fb3e8; }
+.pst-a4-tabelle .pst-kopfnr { display: block; text-align: center; }
+body.pst-zieht, body.pst-zieht * { cursor: grabbing !important; user-select: none; }
+.pst-a4-tabelle tr.pst-gepackt td, body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-gepackt td { background: #fff7d6 !important; }
+.pst-a4-tabelle tr.pst-gepackt { outline: 2px solid #0a5bd8; outline-offset: -2px; box-shadow: 0 6px 16px rgba(10, 40, 90, .28); position: relative; z-index: 2; }
+.pst-a4-tabelle tr.pst-gepackt .pst-griff { background-color: #0a5bd8; }
