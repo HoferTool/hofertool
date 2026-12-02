@@ -18505,3 +18505,10 @@ body.dunkel .ss-gesamt.ss--gelb { background: #3d2f0c; }
 body.dunkel .ss-gesamt.ss--rot { background: #451712; }
 body.dunkel .marke--server { background: #451712; }
 @media (max-width: 500px) { .ss-zeile { grid-template-columns: 12px 6.5em 1fr auto; gap: 6px; } }
+
+/* AQL und Prüfniveau oben im Masse-Blatt (seit 1.1022.0, ohne Zwischenseite Prüfmasse) */
+.pst-blattzusatz { margin: 6px 0 4px; }
+.pst-blattzusatz .pst-zeile { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
+.pst-blattzusatz .pst-zeile label { flex: 0 0 auto; width: 150px; }
+.pst-blattzusatz .pst-zeile input { width: 100%; }
+.pst-blattzusatz p { margin: 4px 0; }

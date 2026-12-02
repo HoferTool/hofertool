@@ -29,14 +29,12 @@ const KOPF = [["bezeichnung", "Artikel"], ["zeichnung", "Zeichnung"], ["index", 
 // Kopf, Blatt und Excel. Seit 1.837.0, Wunsch Patrick 25. November 2026:
 // „prüfbericht soll im qs selber bearbeitet werden nicht stammdaten, dort
 // soll dan nur hacken gestzet werden was notwenig ist“.
-export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueckText = "← Prüfberichte", blattAuf = false }) {
+export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueckText = "← Prüfberichte" }) {
   const qs = modus === "qs";
   const [st, setSt] = useState(null);      // gespeicherter bzw. geladener Stand
   const [w, setW] = useState(null);        // Arbeitsstand
   const [fehler, setFehler] = useState("");
   const [laeuft, setLaeuft] = useState(false);
-  // blattAuf: Sprung über „Zum Prüfbericht“ öffnet das Blatt gleich (Wunsch Patrick 2. Dezember 2026)
-  const [blatt, setBlatt] = useState(blattAuf);   // Masse-Blatt (A4) offen
   const datei = useRef(null);
   const neuFokus = useRef(null);
   const schreibt = darf && alt.darfSchreiben() && !alt.istExtern();
@@ -157,33 +155,22 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
     </section>
   );
 
-  return (
-    <section className="karte pst" id="pst">
-      <div className="karte__kopf">
-        {zurueck ? <button type="button" className="knopf knopf--klein" id="pst-zurueck" onClick={zurueck}>{zurueckText}</button> : null}
-        <h2>Prüfmasse {hoco}</h2>
-        <span className="klein">{anzahl} Masse · gilt für alle Prüfprotokolle dieser HOCO Nr.</span></div>
-
-      <div className="pst-zeile">
-        <AqlFelder aql={w.aql} niveau={w.niveau} schreibt={schreibt} vorgabe setzen={(n, v) => setW({ ...w, [n]: v })} />
-        {KOPF.map(([n, t]) => (
-          <label key={n}>{t}<input value={w.kopf[n] || ""} disabled={!schreibt} onChange={(e) => setW({ ...w, kopf: { ...w.kopf, [n]: e.target.value } })} /></label>
-        ))}
-      </div>
-
+  // Keine Zwischenseite „Prüfmasse“ mehr (seit 1.1022.0, Patrick 2. Dezember 2026:
+  // „meiner meinung nach sollte es diese ansicht gar nicht geben“): QS zeigt gleich
+  // das bearbeitbare Masse-Blatt. AQL, Prüfniveau, der Excel-Hinweis und die
+  // benötigten Lehren stehen oben im Blatt; Schliessen führt zurück (zurueck).
+  const zusatz = (
+    <div className="pst-blattzusatz" data-pstzusatz="">
+      <div className="pst-zeile"><AqlFelder aql={w.aql} niveau={w.niveau} schreibt={schreibt} vorgabe setzen={(n, v) => setW((y) => ({ ...y, [n]: v }))} /></div>
       {st.aus === "excel" ? <p className="hinweis">Diese Masse kommen aus einem früher abgelegten Excel. Bitte prüfen und speichern, danach gilt nur noch, was hier steht.</p> : null}
-      <div className="pst-blattknopf">
-        <button type="button" className="knopf knopf--haupt" id="pst-blatt-auf" onClick={() => setBlatt(true)}>📄 Masse-Blatt öffnen</button>
-        <span className="klein">{anzahl
-          ? anzahl + " Masse" + (w.zeilen.some((z) => z.abschnitt) ? " in " + w.zeilen.filter((z) => z.abschnitt).length + " Abschnitten" : "")
-          : "Noch keine Masse. Öffne das Blatt und trage sie ein."}</span>
-      </div>
-      {blatt ? createPortal(<MasseBlatt w={w} hoco={hoco} schreibt={schreibt} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren} zeilenWeg={zeilenWeg} zeileDazu={zeileDazu}
-        schieben={schieben} ordnen={ordnen} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft} speichern={speichern} zu={() => setBlatt(false)} standSetzen={setW} />, document.body) : null}
-      {lehren.lehren.length ? <p className="klein">Benötigte Lehren: {lehren.lehren.map((l) => l.name + " " + l.mass).join(" · ")}</p> : null}
-      {/* Kein Knopf „Excel einlesen“ mehr (Patrick 27. November 2026: „reicht per Ordner,
-          eines Tages braucht es ihn gar nicht mehr“); Excel kommt über den Ordner-Abgleich. */}
-      {knoepfeUnten(false)}
+      {lehren.lehren.length ? <p className="klein" data-pstlehren="">Benötigte Lehren: {lehren.lehren.map((l) => l.name + " " + l.mass).join(" · ")}</p> : null}
+    </div>
+  );
+  return (
+    <section className="pst" id="pst">
+      {createPortal(<MasseBlatt w={w} hoco={hoco} schreibt={schreibt} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren} zeilenWeg={zeilenWeg} zeileDazu={zeileDazu}
+        schieben={schieben} ordnen={ordnen} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft} speichern={speichern} standSetzen={setW}
+        zusatz={zusatz} zuText="Die Änderungen gehen verloren, wenn du jetzt schliesst." zu={() => (zurueck ? zurueck() : null)} />, document.body)}
     </section>
   );
 }
@@ -219,7 +206,7 @@ export function zeilenOrdnen(zeilen, ids, vor) {
 
 // Auch für die Vorlage in QS → Prüfberichte gebraucht (seit 1.872.0), dort
 // mit eigenem Titel und Knopf Drucken (titel, weiterText, label, extra, zuText).
-export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, zeileWeg, zeilenLeeren, zeilenWeg, zeileDazu, schieben, ordnen, neuFokus, geaendert, laeuft, speichern, zu, titel, weiterText, label, extra, zuText, standSetzen }) {
+export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, zeileWeg, zeilenLeeren, zeilenWeg, zeileDazu, schieben, ordnen, neuFokus, geaendert, laeuft, speichern, zu, titel, weiterText, label, extra, zuText, standSetzen, zusatz }) {
   const huelle = useRef(null);
   // Strg + Z nimmt im Masse-Blatt jeden Schritt zurück (Abschnitt dazu,
   // Zeile gelöscht, verschoben …), solange nicht gespeichert (seit 1.967.5,
@@ -472,6 +459,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                 <div className="pst-grau"><small>Material</small><b>vom Auftrag</b></div>
                 <div className="pst-grau"><small>Bestellte Menge</small><b>vom Auftrag</b></div>
               </div>
+              {zusatz && !vorschau ? zusatz : null}
               <div className="pb-felder pst-grau"><label>FA Nr.<input disabled /></label><label className="pb-felder__rechts">Maschine<select disabled><option>vom Auftrag</option></select></label></div>
             </> : <p className="klein pst-a4-weiter">{weiterText || "Prüfprotokoll " + hoco + " · Fortsetzung"}</p>}
             <table className="pb-tabelle pst-a4-tabelle pst-wie-protokoll">
