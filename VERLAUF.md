@@ -1847,3 +1847,5 @@ Der Knopf „HOCO Nr.“ ist von der Planwand oben in die Kopfzeile gewandert, n
 Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8px, leicht abgedunkelt), auch wenn Windows die Animationen abgeschaltet hat. Das „freie“ Fensterverhalten (Fensterleiste, Klick daneben schliesst nicht) bleibt. Prüfung in `pruefstand/einstellungen.py`.
 
 - **1.1010.0** (2. Dezember 2026): Geschlossene Umfragen erscheinen nicht mehr, weder auf der Startseite (Bereich „Abgeschlossene Umfragen“ weg, geladen werden nur offene) noch auf Infoboard, Empfang und Pausenraum (Fläche bleibt leer). Daten bleiben in der Datenbank; Strg + Z nach „Schliessen“ holt sie zurück. Wunsch Patrick: „wenn Umfragen durch sind, sollen sie weg“.
+
+- **1.1010.1** (2. Dezember 2026): Prüfprotokoll im dunklen Modus lesbar: Auf dem weissen A4-Blatt bleiben Zeile unter der Maus, Feld mit Fokus und Abschnittszeilen hell (vorher fast schwarz mit dunkler Schrift). Test in pruefberichte.py.

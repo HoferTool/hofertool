@@ -210,6 +210,13 @@ with sync_playwright() as p:
     pruefe(len(mins) >= 1 and any(m for m in mins), "Toleranz Min/Max vorausgefüllt: %s" % mins[:3])
     # Prüfmittel/Hinweis über das kleine Fenster wählen
     pruefe(pg.locator("[data-pstblatt] th:has-text('Prüfmittel/Hinweis')").count() == 1, "Spalte heisst Prüfmittel/Hinweis")
+    # Dunkler Modus: Zeile unter der Maus bleibt hell auf dem weissen Blatt (1.1010.1)
+    pg.evaluate("() => document.body.classList.add('dunkel')")
+    pg.locator("[data-pstblatt] tbody tr").nth(1).locator("td.pst-c-soll").hover()
+    hg = pg.evaluate("() => getComputedStyle(document.querySelectorAll('[data-pstblatt] tbody tr')[1].querySelector('td.pst-c-soll')).backgroundColor")
+    pruefe(hg in ("rgb(245, 248, 252)",), "dunkler Modus: Zeile unter der Maus hell (%s)" % hg)
+    pg.evaluate("() => document.body.classList.remove('dunkel')")
+    pg.mouse.move(0, 0)
     pg.locator("[data-pstpm]").nth(0).click(); pg.wait_for_selector("[data-pmwahl]")
     pg.click("[data-pmwart=pruefmittel]"); pg.wait_for_selector("[data-pmwid='PM-9']"); pg.click("[data-pmwid='PM-9']"); pg.click("[data-pmwok]"); pg.wait_for_timeout(200)
     v0 = pg.locator("[data-pstpm]").nth(0).input_value()
