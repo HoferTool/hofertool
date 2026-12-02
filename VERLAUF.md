@@ -1919,3 +1919,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1027.1 (3. Dezember 2026): Produktion → „EB bearbeiten“
 - Der Unterreiter „Infos zum Richten“ heisst jetzt „EB bearbeiten“ (Wunsch Patrick). Adresse `#/produktion` mit Reiter `richten` bleibt gleich, alte Lesezeichen und gemerkte Reiter gehen weiter.
+- SÜMI: ruhige Animationen immer an (kurzes Einblenden, leichtes Nachgeben beim Antippen, Anheben am PC, sanft leuchtender Express-Blitz, Zahlen zählen kurz hoch); Öffnen und Anmelden ohne Bewegung; Schalter heisst jetzt „Mehr Animationen“.

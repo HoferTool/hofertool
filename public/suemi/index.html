@@ -289,7 +289,31 @@ body.mit-leiste #app{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 }
 @media (min-width:900px){body:not(.mit-leiste) #app{max-width:none}}
 
-body.ohne-anim *,body.ohne-anim *::before{animation:none!important;transition:none!important}
+/* Ruhige Animationen (Standard, Wunsch Sümi): kurz, kleine Wege, nichts springt oder wartet.
+   Beim Öffnen und Anmelden bewegt sich gar nichts; die grossen Übergänge gibt es nur mit dem Schalter „Mehr Animationen“. */
+body.ohne-anim .start *,body.ohne-anim .anmelden,body.ohne-anim .anmelden *{animation:none!important}
+body.ohne-anim .r-vor,body.ohne-anim .r-zurueck,body.ohne-anim .r-reiter,body.ohne-anim .r-rein{animation:ruhig-ein .18s ease-out both}
+body.ohne-anim .karte,body.ohne-anim .kachel,body.ohne-anim .pers,body.ohne-anim .pl-karte,body.ohne-anim .einst section,body.ohne-anim .rein-zeile,body.ohne-anim .radio{animation:ruhig-oben .28s calc(min(var(--i,0),12)*.025s) ease-out both}
+body.ohne-anim .still .karte{animation:none}
+body.ohne-anim .karte.neu-da{animation:ruhig-neu 1.6s ease-out both}
+body.ohne-anim .profil-karte,body.ohne-anim .pers-kopf .ava,body.ohne-anim .chip,body.ohne-anim .pl-schritt{animation:ruhig-ein .25s ease-out both}
+body.ohne-anim .schild.pop{animation:ruhig-pop .3s ease-out both}
+body.ohne-anim .balken i{animation:wachsen .5s calc(.05s + var(--i,0)*.03s) both cubic-bezier(.2,.8,.2,1)}
+body.ohne-anim .unten button.an svg{animation:ruhig-pop .25s ease-out}
+body.ohne-anim .meldung{animation:ruhig-toast .2s ease-out both}body.ohne-anim .meldung.weg{animation:toast-weg .25s both}
+/* Antippen gibt ein kleines Nachgeben, am PC heben sich Karten beim Darüberfahren leicht an */
+.knopf,.karte,.seg button,.filter button,.kachel,.pers,.zeile-verw,.radio{transition:transform .12s ease-out,background-color .15s,border-color .15s,box-shadow .15s}
+.knopf:active,.karte:active,.seg button:active,.filter button:active,.kachel:active,.pers:active,.zeile-verw:active,.radio:active{transform:scale(.97)}
+@media (hover:hover){.karte:hover,.kachel:hover,.pers:hover{transform:translateY(-1px);border-color:#454a52;box-shadow:0 4px 14px #0005}}
+/* Express: das Blitz-Zeichen leuchtet sanft, damit offene Expressbestellungen auffallen */
+.express-hinweis svg{animation:ruhig-leuchten 2.4s ease-in-out infinite}
+.express-hinweis{animation:ruhig-oben .3s ease-out both}
+@keyframes ruhig-ein{from{opacity:0}to{opacity:1}}
+@keyframes ruhig-oben{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes ruhig-pop{from{opacity:.4;transform:scale(.9)}to{opacity:1;transform:none}}
+@keyframes ruhig-toast{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes ruhig-neu{0%{opacity:0;transform:translateY(6px);box-shadow:0 0 0 0 var(--pink)}20%{opacity:1;transform:none;box-shadow:0 0 0 2px var(--pink)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes ruhig-leuchten{0%,100%{opacity:1;filter:none}50%{opacity:.55;filter:drop-shadow(0 0 4px #ff5a68)}}
 /* Wünsche Sümi Dezember 2026 */
 .ava.mit-foto{overflow:hidden;background:#2a2d33}.ava.mit-foto img{width:100%;height:100%;object-fit:cover;display:block}
 .foto-knoepfe{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;width:100%}
@@ -1031,7 +1055,7 @@ function vEinstellungen() {
     <section><h2>${sym("palette", 20)}Darstellung</h2>
       <div class="eb-titel">Akzentfarbe</div>
       <div class="farben gross">${Object.entries(AKZENTE).map(([k, [f]]) => `<button class="farbe ${mein("akzent") === k ? "an" : ""}" data-a="akzent" data-w="${k}" style="--f:${f}" aria-label="${k}"></button>`).join("")}</div>
-      ${schalter("animationen", "Animationen", "Weiche Übergänge beim Wechseln")}</section>
+      ${schalter("animationen", "Mehr Animationen", "Grössere Übergänge. Ruhige kleine Bewegungen gibt es immer.")}</section>
 
     <section${nl}><h2>${sym("schloss", 20)}Anmeldung</h2>
       <div class="schalter-zeile fest"><span><b>Ohne Passwort</b><small>Für den Anfang: Person antippen genügt. Passwörter kommen mit der Datenbank.</small></span><span class="schalter an"><i></i></span></div></section>
@@ -1095,10 +1119,11 @@ const animAn = () => mein("animationen") && !matchMedia("(prefers-reduced-motion
 
 // Zahlen in der Auswertung zählen hoch
 function zahlenZaehlen() {
-  if (!animAn()) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const dauer = animAn() ? 700 : 400;
   app.querySelectorAll("[data-zahl]").forEach((el) => {
     const ziel = +el.dataset.zahl, t0 = performance.now();
-    const schritt = (t) => { const p = Math.min(1, (t - t0) / 700); el.textContent = Math.round(ziel * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(schritt); };
+    const schritt = (t) => { const p = Math.min(1, (t - t0) / dauer); el.textContent = Math.round(ziel * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(schritt); };
     el.textContent = "0"; requestAnimationFrame(schritt);
   });
 }
