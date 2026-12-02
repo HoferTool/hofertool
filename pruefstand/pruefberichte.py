@@ -19,7 +19,7 @@ def unterschreiben(pg, nur_sig=False):
     for _ in range(4):
         pg.wait_for_timeout(500)
         if pg.locator("#pb-sig").count():
-            # Seit 1.1006.0 Visum wählen, Unterschrift wie bei der Bestellung
+            # Seit 1.1007.0 Visum wählen, Unterschrift wie bei der Bestellung
             if not pg.locator("#pb-sig-visum").input_value(): pg.select_option("#pb-sig-visum", "Ramona")
             pg.wait_for_timeout(600)
             pg.click("#pb-sig-ok"); pg.wait_for_timeout(1000)

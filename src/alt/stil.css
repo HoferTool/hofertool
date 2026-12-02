@@ -18345,7 +18345,7 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick { cursor: pointer; }
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick:hover { background: color-mix(in srgb, var(--marke) 7%, transparent); }
 
-/* Unterschrift wie bei der Bestellung: Name in Schreibschrift (seit 1.1006.0) */
+/* Unterschrift wie bei der Bestellung: Name in Schreibschrift (seit 1.1007.0) */
 .pb-sigschrift { font-family: "Alex Brush", "Segoe Script", "Brush Script MT", cursive; font-size: 26px; line-height: 1.1; color: #10306e !important; white-space: nowrap; }
 .pb-sig__vorschau { position: relative; min-height: 80px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 8px 14px; margin-bottom: 10px; background: #fff; border: 1px solid #c8d3df; border-radius: 10px; }
 .pb-sig__vorschau .pb-sigschrift { font-size: 34px; }

@@ -141,7 +141,7 @@ function stammdatenOeffnen(nr) {
   alt.prod.hocoOffen = nr; alt.prod.hocoSuche = nr; alt.hocoFenster();
 }
 
-// Visum-Auswahl nur mit den Leuten der QS (seit 1.1006.0, Wunsch Patrick
+// Visum-Auswahl nur mit den Leuten der QS (seit 1.1007.0, Wunsch Patrick
 // 2. Dezember 2026: „Visum soll man auswählen können, es sind folgende Leute“).
 // Die Liste steht in app_config „qs_visum“ (Admins ändern sie im Fenster
 // beim Abschliessen), sonst diese Vornamen. Gibt es eine Person mit dem
@@ -1008,7 +1008,7 @@ function abschlussHtml(w, geschw) {
 
 // Fenster beim Abschliessen: Datum und Visum wählen, die Unterschrift
 // entsteht wie bei der Bestellung aus dem Namen in Schreibschrift
-// (seit 1.1006.0, Wunsch Patrick 2. Dezember 2026: „Unterschrift wie bei Bestellung“)
+// (seit 1.1007.0, Wunsch Patrick 2. Dezember 2026: „Unterschrift wie bei Bestellung“)
 function UnterschriftFenster({ visum0, fertig }) {
   const [visum, setVisum] = useState(visum0 || "");
   const [person, setPerson] = useState(null);
