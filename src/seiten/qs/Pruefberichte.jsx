@@ -544,7 +544,10 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
 
   // Letzte Produktion: je HOCO Nr. und Index nur der neuste Bericht aus dem Ordner,
   // eine Zeile je Index (Wunsch Patrick 25. November 2026: „nicht so gebündelt“)
-  const mitProtokoll = new Set(daten.protokolle.map((p) => p.hoco_nr));
+  // Eine Vorlage fällt mit dem ersten Protokoll weg, aber nur, wenn die HOCO Nr. auch Masse in
+  // den Stammdaten hat; sonst stünde ein Artikel mit Excel nirgends mehr (seit 1.1024.1)
+  const mitMasse = new Set((daten.stamm || []).filter((x) => masse(x.zeilen).length).map((x) => x.hoco_nr));
+  const mitProtokoll = new Set(daten.protokolle.map((p) => p.hoco_nr).filter((h) => mitMasse.has(h)));
   const jeIndex = new Map();
   // Ohne gelesenen Index: der einzige Index der anderen Berichte dieser HOCO Nr., sonst der
   // Index aus den Stammdaten, sonst rot „fehlt“ (nie mehr „–“)
@@ -1682,7 +1685,8 @@ export function ArtOhneBericht({ oeffnen, mitVorlage }) {
     setListe([...je.values()].sort((a, b) => (rang[a.plan_status] - rang[b.plan_status]) || String(a.planned_from || "9").localeCompare(String(b.planned_from || "9"))));
   };
   useEffect(() => { laden().catch((f) => { alt.meldung("Liste „Artikel ohne Bericht“ nicht ladbar: " + fehlerText(f), "fehler"); setListe([]); }); }, []);
-  const ohneVorlage = (liste || []).filter((x) => !(mitVorlage && mitVorlage.has(x.job_number)));
+  // Alles mit Excel gehört zu den Vorlagen rechts (Patrick 2. Dezember 2026: „fast alle haben ein Excel“)
+  const ohneVorlage = (liste || []).filter((x) => !x.excel && !(mitVorlage && mitVorlage.has(x.job_number)));
   const zeigen = ohneVorlage.filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine]));
   return (
     <section className="pb-karte pb-ohne" id="pb-ohne">
@@ -1699,7 +1703,7 @@ export function ArtOhneBericht({ oeffnen, mitVorlage }) {
             <li key={x.job_number}>
               <button type="button" className="pb-todo__eintrag" data-pbohne={x.job_number} onClick={() => oeffnen(x.job_number)}>
                 <b>{x.job_number}</b>
-                <small>{x.maschine || "?"} · {STAND[x.plan_status] || x.plan_status}{x.planned_from ? " ab " + datumText(x.planned_from) : ""}{x.excel ? " · altes Excel da" : ""}</small>
+                <small>{x.maschine || "?"} · {STAND[x.plan_status] || x.plan_status}{x.planned_from ? " ab " + datumText(x.planned_from) : ""}</small>
               </button>
             </li>
           ))}
