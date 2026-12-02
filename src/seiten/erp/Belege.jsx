@@ -280,8 +280,9 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
 
 // ---------- Fenster eines Belegs ----------
 // vorlage: { typ, art, partner_id, bezug_id, daten, positionen } für neue Belege
-export function belegOeffnen(d, neu, b, vorlage) {
-  fensterOeffnen((zu) => <BelegFenster start={d} id={b ? b.id : null} vorlage={vorlage || {}} aussen={neu} zu={zu} />);
+// fokusPos: gleich bei dieser Position aufgehen wie nach einem Tipp darauf (seit 1.1002.0, aus der Planwand)
+export function belegOeffnen(d, neu, b, vorlage, fokusPos) {
+  fensterOeffnen((zu) => <BelegFenster start={d} id={b ? b.id : null} vorlage={vorlage || {}} aussen={neu} zu={zu} fokusPos={fokusPos || null} />);
 }
 
 function kopfAus(b) {
@@ -293,7 +294,7 @@ function posAus(liste) {
     preis: p.preis ?? "", termin: p.termin || "", termin_kw: p.termin_kw || "", bezug_id: p.bezug_id || null, daten: { ...(p.daten || {}) } }));
 }
 
-function BelegFenster({ start, id, vorlage, aussen, zu }) {
+function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   const [d, setD] = useState(start);
   const [belegId, setBelegId] = useState(id);
   const b = belegId ? d.belegMap.get(belegId) : null;
@@ -444,7 +445,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu }) {
     <GFenster titel={titel} kopf={kopfTeil} reiter={[["positionen", "Positionen"], ["kopf", "Kopfdaten"]]} aktiv={reiter} setAktiv={setReiter}
       fuss={fuss} zu={schliessen} attr={{ "data-erp-beleg": b ? b.nr : "neu", "data-erp-typ": b ? b.typ : "" }}>
       {reiter === "positionen" && <>
-        <Positionen d={d} kopf={kopf} pos={pos} setPos={setPos} bearbeiten={bearbeiten} b={b} aussen={aussen} frisch={frisch} starten={bearbeitenStarten} />
+        <Positionen d={d} kopf={kopf} pos={pos} setPos={setPos} bearbeiten={bearbeiten} b={b} aussen={aussen} frisch={frisch} starten={bearbeitenStarten} startFokus={fokusPos} />
         {b && !bearbeiten && typ === "fertigung" && <Arbeitsgaenge d={d} b={b} frisch={frisch} />}
         {b && !bearbeiten && <Aktionen d={d} b={b} aussen={aussen} frisch={frisch} />}
         {b && !bearbeiten && <Buchungen d={d} b={b} />}
@@ -627,7 +628,7 @@ function ArtikelAngaben({ a, idx }) {
 }
 
 
-function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, starten }) {
+function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, starten, startFokus }) {
   // Tipp auf eine Position in der Ansicht startet gleich das Bearbeiten und
   // rollt zu dieser Position (Wunsch Patrick 25. November 2026: „die Übersicht,
   // welche jetzt kommt, bringt mir nichts“).
@@ -642,6 +643,13 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
     el.classList.add("erp-pos--fokus");
     setTimeout(() => el.classList.remove("erp-pos--fokus"), 1600);
   }, [bearbeiten]);
+  // Aus der Planwand („Lieferpositionen“ antippen, seit 1.1002.0): gleich wie ein Tipp auf die Position
+  useEffect(() => {
+    if (!startFokus || !starten || bearbeiten) return;
+    if (!(d.posJe.get(b && b.id) || []).some((p) => p.id === startFokus)) return;
+    fokusId.current = startFokus;
+    starten();
+  }, []);
   const typ = kopf.typ;
   const preis = mitPreis(typ);
   const rahmen = kopf.art === "rahmen";

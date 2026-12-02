@@ -41,6 +41,17 @@ const mitMaus = () => !!(window.matchMedia && window.matchMedia("(pointer: fine)
 // Eigenes Fenster nur am Computer und nicht aus dem ERP-Fenster selbst
 export const erpImEigenenFenster = () => mitMaus() && !istErpFenster() && !(alt.istArchiv && alt.istArchiv());
 
+// Einen Beleg in der ERP-App öffnen, auf Wunsch bei einer Position (seit 1.1002.0, Lieferpositionen der
+// Planwand). Am Computer im Fenster der ERP-App (ist es schon offen, wechselt es nur dorthin), sonst in
+// einem neuen Tab.
+export function erpBelegOeffnen(belegId, posId) {
+  const url = erpAdresse("beleg/" + encodeURIComponent(belegId) + (posId ? "/" + encodeURIComponent(posId) : ""));
+  let w = null;
+  try { w = mitMaus() ? window.open(url, NAME) : window.open(url, "_blank"); } catch (f) { w = null; }
+  if (w) { try { w.focus(); } catch (f) { /* egal */ } return; }
+  location.href = url;
+}
+
 export function erpFensterOeffnen() {
 
   // Fenster so gross wie der Bildschirm (maximiert), kein Vollbildmodus

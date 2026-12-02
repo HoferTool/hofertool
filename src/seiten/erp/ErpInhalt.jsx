@@ -6,7 +6,7 @@ import { useDaten, useGemerkt } from "../../bruecke.jsx";
 import { allesLaden } from "../../daten/erp.js";
 import Stammdaten, { Artikel } from "./Stammdaten.jsx";
 import Kalkulation from "../Kalkulation.jsx";
-import { BelegListe, Rechnungen, kreditorenVorwaehlen } from "./Belege.jsx";
+import { BelegListe, Rechnungen, kreditorenVorwaehlen, belegOeffnen } from "./Belege.jsx";
 import Statistik from "./Statistik.jsx";
 import Logistik from "./Logistik.jsx";
 import { alt } from "../../bruecke.jsx";
@@ -25,12 +25,23 @@ const REITER = [
   ["rechnung", "Rechnungen"], ["stamm", "Stammdaten"], ["statistik", "Statistik"],
 ];
 const gemerkt = { reiter: "kalk", kalk: "modul" };
+// Reiter je Belegart, damit hinter einem geöffneten Beleg die passende Liste steht
+const BELEG_REITER = { auftrag: "auftrag", proforma: "auftrag", fertigung: "fertigung", bestellung: "bestellung", lieferschein: "lieferschein", rechnung: "rechnung", gutschrift: "rechnung" };
 // Nach dem Neuladen wieder im selben Reiter und Unterreiter (Wunsch Patrick 25. November 2026)
 teilMerken("erp", () => ({ ...gemerkt }), (z) => { Object.assign(gemerkt, z); });
 
 // Reiter aus der Adresse (#/erp/kalk), z. B. vom alten Verweis auf die Kalkulation
 // oder aus den Stammdaten; danach steht wieder nur #/erp in der Adresse
+// Beleg aus der Adresse (#/erp/beleg/<id>/<pos>, aus der Planwand seit 1.1002.0); danach wieder #/erp
+function belegAusAdresse() {
+  const m = location.hash.match(/^#\/?erp\/beleg\/([^/]+)(?:\/([^/]+))?/);
+  if (!m) return null;
+  try { history.replaceState(history.state, "", location.pathname + location.search + "#/erp"); } catch (f) { /* egal */ }
+  return { id: decodeURIComponent(m[1]), pos: m[2] ? decodeURIComponent(m[2]) : null };
+}
+
 function reiterAusAdresse() {
+  if (/^#\/?erp\/beleg\//.test(location.hash)) return null;
   const m = location.hash.match(/^#\/?erp\/([a-z]+)/);
   // Kreditorenrechnungen liegen unter Rechnungen → Fibu (seit 1.999.0)
   if (m && m[1] === "kreditoren") { kreditorenVorwaehlen(); m[1] = "rechnung"; }
@@ -51,6 +62,21 @@ export default function ErpInhalt({ auffrischen }) {
   const kalk = "modul";
   useGemerkt(gemerkt, { reiter, kalk });
   const { daten: d, fehler, neu } = useDaten(allesLaden, [auffrischen]);
+  // Beleg aus der Adresse öffnen, sobald die Daten da sind; auch wenn das ERP-Fenster schon offen war
+  const [belegWahl, setBelegWahl] = useState(() => belegAusAdresse());
+  useEffect(() => {
+    const f = () => { const w = belegAusAdresse(); if (w) setBelegWahl(w); };
+    window.addEventListener("hashchange", f);
+    return () => window.removeEventListener("hashchange", f);
+  }, []);
+  useEffect(() => {
+    if (!belegWahl || !d || !gruppenDa) return;
+    const b = d.belegMap.get(belegWahl.id);
+    setBelegWahl(null);
+    if (!b) { alt.meldung("Der Beleg ist im HOFER-ERP nicht zu finden.", "warn"); return; }
+    if (BELEG_REITER[b.typ] && erpBereichDarf(BELEG_REITER[b.typ])) setReiter(BELEG_REITER[b.typ]);
+    belegOeffnen(d, neu, b, null, belegWahl.pos);
+  }, [belegWahl, d, gruppenDa]);
   // Übernimmt die offene Kalkulation Artikel und Arbeitsplan, laden die Stammdaten frisch
   useEffect(() => { const f = () => neu(); window.addEventListener("hofer-erp-neu", f); return () => window.removeEventListener("hofer-erp-neu", f); }, [neu]);
   return (
