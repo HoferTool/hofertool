@@ -18373,12 +18373,13 @@ html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
   .kopf__rueck.kopf__hoco, .kopf__suche { width: 34px; height: 34px; padding: 0; justify-content: center; }
 }
 
-/* Prüfberichte: „Artikel ohne Bericht“, „Zuletzt bearbeitet“ und „Vorlagen“ nebeneinander (seit 1.1012.0),
-   auf schmalen Geräten untereinander. Breite Tabellen rollen in ihrer Karte, nie die Seite. */
+/* Prüfberichte: „Artikel ohne Bericht“ und „Vorlagen“ nebeneinander (seit 1.1012.0, „Zuletzt
+   bearbeitet“ weg seit 1.1023.0), auf schmalen Geräten untereinander. Breite Tabellen rollen in
+   ihrer Karte, nie die Seite. Über die Ids statt nth-child, weil Externe die erste Liste nicht sehen. */
 .pb-listen { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
 .pb-listen > .pb-karte { min-width: 0; flex: 1 1 300px; max-width: 100%; }
-.pb-listen > .pb-karte:nth-child(2) { flex: 2.2 1 620px; }
-.pb-listen > .pb-karte:nth-child(3) { flex: 1.3 1 380px; }
+.pb-listen > #pb-ohne { flex: 1 1 320px; }
+.pb-listen > #pb-letzte { flex: 1.8 1 520px; }
 .pb-listen__rollen { overflow-x: auto; max-height: 70vh; overflow-y: auto; }
 .pb-ohne__liste { max-height: 70vh; }
 .pb-ohne .pb-todo__eintrag b { white-space: nowrap; }
@@ -18512,3 +18513,6 @@ body.dunkel .marke--server { background: #451712; }
 .pst-blattzusatz .pst-zeile label { flex: 0 0 auto; width: 150px; }
 .pst-blattzusatz .pst-zeile input { width: 100%; }
 .pst-blattzusatz p { margin: 4px 0; }
+
+/* Prüfberichte: Leiste über den Listen mit „Prüfmasse bearbeiten“ und (Admin) „Alte löschen“ (seit 1.1023.0) */
+.pb-leiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }

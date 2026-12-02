@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1023.0 (2. Dezember 2026): QS → Prüfberichte ohne „Zuletzt bearbeitet“
+
+Die Liste „Zuletzt bearbeitet“ ist weg (Patrick: „finde ich unnötig“); Protokolle findet weiter Strg + F, Löschen geht im Protokoll. „Prüfmasse bearbeiten“ (fragt nach der HOCO Nr.) und für Admins „Alte Protokolle löschen“ stehen in einer Leiste über den Listen (`#pb-leiste`). „Artikel ohne Bericht“ und „Vorlagen aus der letzten Produktion“ nebeneinander; HOCO Nummern mit Vorlage rechts stehen nicht mehr in „Artikel ohne Bericht“ (Patrick: „fast alle haben ein Excel mit Massen“). `pb_mehr.py` prüft „Weitere anzeigen“ jetzt an den Vorlagen.
+
 ## 1.1017.0 (2. Dezember 2026): Knöpfe „ERP“ und „TIME“ in der Kopfzeile
 „ERP“ nur noch als Text, daneben „TIME“ öffnet HOFERTIME (installierte App am Computer, sonst Tab; nicht für Externe, Dienst, Gerätekonten). Gemeinsame Logik `src/teile/appStarten.js`, HOFERTIME-Manifest mit `web+hofertime`. Prüfstand `erp_knopf.py`.
 
