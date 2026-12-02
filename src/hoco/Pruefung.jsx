@@ -29,13 +29,14 @@ const KOPF = [["bezeichnung", "Artikel"], ["zeichnung", "Zeichnung"], ["index", 
 // Kopf, Blatt und Excel. Seit 1.837.0, Wunsch Patrick 25. November 2026:
 // „prüfbericht soll im qs selber bearbeitet werden nicht stammdaten, dort
 // soll dan nur hacken gestzet werden was notwenig ist“.
-export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueckText = "← Prüfberichte" }) {
+export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueckText = "← Prüfberichte", blattAuf = false }) {
   const qs = modus === "qs";
   const [st, setSt] = useState(null);      // gespeicherter bzw. geladener Stand
   const [w, setW] = useState(null);        // Arbeitsstand
   const [fehler, setFehler] = useState("");
   const [laeuft, setLaeuft] = useState(false);
-  const [blatt, setBlatt] = useState(false);   // Masse-Blatt (A4) offen
+  // blattAuf: Sprung über „Zum Prüfbericht“ öffnet das Blatt gleich (Wunsch Patrick 2. Dezember 2026)
+  const [blatt, setBlatt] = useState(blattAuf);   // Masse-Blatt (A4) offen
   const datei = useRef(null);
   const neuFokus = useRef(null);
   const schreibt = darf && alt.darfSchreiben() && !alt.istExtern();
@@ -137,8 +138,8 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
             Prüfung noch einen Button Prüfbericht, und dann springt es zu QS und macht den Bericht
             auf als Vorlage zum Bearbeiten“) */}
         <button type="button" className="knopf knopf--klein" id="pst-zu-qs" style={{ marginLeft: "auto" }}
-          title="In QS → Prüfberichte die Masse dieser HOCO Nr. bearbeiten" onClick={() => masseInQsOeffnen(hoco)}>
-          📄 Prüfbericht{anzahl ? " (" + anzahl + " Masse)" : ""}</button></div>
+          title={"In QS → Prüfberichte den Prüfbericht dieser HOCO Nr. bearbeiten" + (anzahl ? " (" + anzahl + " Masse)" : "")} onClick={() => masseInQsOeffnen(hoco)}>
+          📄 Zum Prüfbericht</button></div>
       <div className="pst-arten">
         <b>Nötig bei jedem Auftrag:</b>
         {ARTEN.map((a) => (

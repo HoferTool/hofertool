@@ -1876,3 +1876,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1015.0** (2. Dezember 2026): Startseite: Ohne offene Umfrage rutscht die Umfrage-Karte ans Ende (`data-ans-ende`, `SpaltenFluss` sortiert solche Karten nach hinten und streckt beim Auffüllen die Karte darüber statt der leeren Umfrage); mit offener Umfrage wieder oben. Bestellungen und Geburtstage getauscht. Test `pruefstand/umfrage_ans_ende.py`.
 
 - **1.1018.0** (2. Dezember 2026): QS → Prüfberichte: Maschine steht überall mit Nummer, z. B. „Star SB-16 113“ (Spalten anstehend, Liste, Auswahlliste im Protokoll, Druck/PDF; `maschineVoll`), Wunsch Patrick: „nicht nur Typ, sondern auch Nr. von Maschine“. Ältere Protokolle mit nur dem Typ holen die Nummer aus dem Auftrag (`maschineMitNr`, `maschineDesAuftrags`). Test in `pruefberichte.py`.
+
+- **1.1019.0** (2. Dezember 2026): HOCO-Stammdaten → Prüfung: Knopf heisst „Zum Prüfbericht“ und öffnet in QS → Prüfberichte gleich das bearbeitbare Masse-Blatt (`qsSprung.blatt`, `blattAuf` in `Pruefung.jsx`).

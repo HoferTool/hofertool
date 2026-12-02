@@ -3,11 +3,13 @@
 // Pruefberichte.jsx und hoco/Pruefung.jsx sich nicht gegenseitig laden.
 import { alt } from "../../bruecke.jsx";
 
-export const qsSprung = { ansicht: null, masse: null };
+// blatt: beim Sprung gleich das bearbeitbare Masse-Blatt öffnen (seit 1.1019.0)
+export const qsSprung = { ansicht: null, masse: null, blatt: false };
 
 export function masseInQsOeffnen(hoco) {
   qsSprung.ansicht = "pruefberichte";
   qsSprung.masse = hoco;
+  qsSprung.blatt = true;
   // offene Fenster (Stammdaten) schliessen
   document.querySelectorAll(".dialog-huelle").forEach((d) => { try { d.__hoferZu ? d.__hoferZu() : d.remove(); } catch (_) { /* egal */ } });
   if (location.hash === "#/qs") alt.zeichneSeite();
