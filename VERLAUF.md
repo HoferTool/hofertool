@@ -1886,3 +1886,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1022.0** (2. Dezember 2026): QS → Prüfberichte: Zwischenseite „Prüfmasse <HOCO>“ entfernt. Alle Wege (Zum Prüfbericht, Artikel ohne Masse, Nummer eintippen, Anpassen aus der Checkliste) öffnen gleich das bearbeitbare Masse-Blatt; AQL, Prüfniveau, Excel-Hinweis und benötigte Lehren stehen oben im Blatt, Schliessen führt zurück.
 
 - **1.1023.0** (2. Dezember 2026): Prüfprotokoll-Vorlage: Jede Zeile hat links einen Griff. Packen und ziehen verschiebt die Zeile (markierte kommen alle mit); sie wandert beim Ziehen schon in die neue Lücke und hebt sich gelb mit Schatten ab. Die Pfeile ↑ ↓ oben und die blaue Ziellinie sind weg.
+
+## 1.1023.1 (3. Dezember 2026): Server-Status Datenbank fälschlich rot
+- Die Datenbank-Probe schickte eine unbekannte Spalte und einen Zeitstempel mit, den PostgREST als Filter las: Antwort 400, Ampel rot, obwohl der Server lief. Jetzt `select=schluessel` ohne Zusatz; Antworten 4xx sind gelb („antwortet, Probe abgelehnt“), rot nur ohne Antwort oder bei 5xx.

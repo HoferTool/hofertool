@@ -14,7 +14,8 @@ def api(r):
     u = r.request.url
     if "/storage/v1/status" in u: r.fulfill(status=lage["ablage"], body="")
     elif "/auth/v1/health" in u: r.fulfill(status=200, content_type="application/json", body='{"name":"GoTrue"}')
-    elif "/rest/v1/" in u: r.fulfill(status=200, content_type="application/json", body="[]")
+    # Wie PostgREST: unbekannte Spalte oder Zusatz in der Adresse = 400
+    elif "/rest/v1/" in u: r.fulfill(status=200 if ("select=schluessel" in u and "stand=" not in u) else 400, content_type="application/json", body="[]")
     else: r.abort()
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
