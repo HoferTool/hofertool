@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1001.2 (2. Dezember 2026)
+
+- Logo überall schärfer (Wunsch Patrick): das Vektor-Logo neu geglättet (vorher wellige Kanten); `logo-weiss.svg`, `logo-empfang.png` (2'844 px), `logo.png`, `LOGO_WEISS` und `LOGO_BRIEF` (jetzt SVG statt PNG) sowie App-Symbole und favicon neu daraus erzeugt. Vorlagen in der Projektablage bilder/logo (SVG und 6'000-px-PNG).
+
 ## 1.1001.1 (2. Dezember 2026)
 
 - Auftragsfenster: Feld „Lieferpositionen“ mit Rahmen in der Themenfarbe und fettem Titel, damit man es gleich erkennt (Wunsch Patrick).
