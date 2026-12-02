@@ -183,7 +183,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1007.0";
+const APP_VERSION = "1.1011.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -3331,7 +3331,7 @@ function erpHier() {
 function erpSehen(u) {
   return !!(u && (u.role === "admin" || (u.einstellungen && u.einstellungen.erpSehen)));
 }
-// Knopf „ERP“ oben in der Kopfzeile (seit 1.1007.0): wer das ERP sehen darf, nie Externe
+// Knopf „ERP“ oben in der Kopfzeile (seit 1.1011.0): wer das ERP sehen darf, nie Externe
 // und nicht in der Archiv-Fassung
 function erpKnopfSehen() {
   return !ARCHIV && !erpApp && erpSehen(profil) && !istExtern();

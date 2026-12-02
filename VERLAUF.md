@@ -3,9 +3,9 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1007.0 (2. Dezember 2026): Knopf „ERP“ in der Kopfzeile
+## 1.1011.0 (2. Dezember 2026): Knopf „ERP“ in der Kopfzeile
 
-- Links neben „Suchen“ ein Knopf „ERP“ mit dem Symbol der ERP-App (Wunsch Patrick: „links neben suchleiste oben im balken soll erp aufgehen … am besten gleich die installierte Version, aber wenn sie nicht installiert ist einfach in einem Tab“). Nur wer das ERP sehen darf (`erpKnopfSehen` in `app.js`), nie Externe. Bis 1100 Punkte Breite nur das Symbol, bis 900 Punkte ausgeblendet (kein Platz neben dem mittigen „Pad Mode“).
+- Links neben „Suchen“ ein Knopf „ERP“ mit dem Symbol der ERP-App (Wunsch Patrick: „links neben suchleiste oben im balken soll erp aufgehen … am besten gleich die installierte Version, aber wenn sie nicht installiert ist einfach in einem Tab“). Nur wer das ERP sehen darf (`erpKnopfSehen` in `app.js`), nie Externe. Bis 1240 Punkte Breite nur das Symbol, bis 1100 Punkte ausgeblendet (kein Platz neben dem mittigen „Pad Mode“).
 - Installierte App: läuft die ERP-App als App, merkt sie sich das im Browser (`hofer_erp_app` im localStorage); ihr Manifest meldet die Adressart `web+hofererp:` (`protocol_handlers`) und `launch_handler` focus-existing. Mit Vermerk startet der Knopf am Computer `web+hofererp:start` (Chrome/Edge fragt beim ersten Mal „Öffnen?“); verliert das Fenster innert 1,5 s den Fokus nicht, geht doch ein Tab auf und der Vermerk fällt weg. Ohne Vermerk, am iPad und Handy: Tab (`erpAppOeffnen` in `erpFenster.js`). Prüfstand `erp_knopf.py`.
 
 ## 1.1003.0 (2. Dezember 2026)
@@ -1843,3 +1843,12 @@ HOFERTIME (1.1005.0): Abwesenheit in den Betriebsferien (KW 52/53). Kompensieren
 
 ## 1.1006.0 (2. Dezember 2026): EB von anderem Blatt auch bei vorhandenem Blatt
 „Von anderem Blatt übernehmen“ steht im Bearbeiten jetzt immer da. Bei einem schon vorhandenen Blatt ersetzt es Werkzeuge, Kopf und Bemerkung; eigene Programm-Nr., Geometrie, Zusatzseiten und freie Bilder bleiben, das Blatt ist danach wieder „noch nicht bestätigt“. Gilt erst mit Speichern, Abbrechen lässt alles wie vorher. Test in `pruefstand/eb_von_anderem.py`.
+QS Prüfberichte (1.1007.0): Visum nur noch aus den QS-Leuten (Vorgabe Ramona, Flavia, Nadia, Patricia, Rita; änderbar von Admins, app_config `qs_visum`, `qsVisa`); Abschliessen wählt Datum und Visum, die Unterschrift ist wie bei der Bestellung der Name in Schreibschrift (`sigText`, `kopf.abschluss.sig`), statt von Hand gezeichnet.
+
+## 1.1008.0 (2. Dezember 2026): HOCO-Ordner in der Kopfzeile
+Der Knopf „HOCO Nr.“ ist von der Planwand oben in die Kopfzeile gewandert, nur noch als Ordnerzeichen, und öffnet das HOCO-Fenster von jeder Seite aus (Externe und Archiv ohne). Am Handy rücken Suche und Ordner zusammen, damit nichts unter „Pad Mode“ liegt. Prüfstand `hoco_kopf.py`.
+
+## 1.1009.0 (2. Dezember 2026): Einstellungen mit verschwommenem Hintergrund
+Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8px, leicht abgedunkelt), auch wenn Windows die Animationen abgeschaltet hat. Das „freie“ Fensterverhalten (Fensterleiste, Klick daneben schliesst nicht) bleibt. Prüfung in `pruefstand/einstellungen.py`.
+
+- **1.1010.0** (2. Dezember 2026): Geschlossene Umfragen erscheinen nicht mehr, weder auf der Startseite (Bereich „Abgeschlossene Umfragen“ weg, geladen werden nur offene) noch auf Infoboard, Empfang und Pausenraum (Fläche bleibt leer). Daten bleiben in der Datenbank; Strg + Z nach „Schliessen“ holt sie zurück. Wunsch Patrick: „wenn Umfragen durch sind, sollen sie weg“.

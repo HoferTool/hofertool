@@ -18345,10 +18345,10 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick { cursor: pointer; }
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick:hover { background: color-mix(in srgb, var(--marke) 7%, transparent); }
 
-/* 1.1007.0: Knopf „ERP“ links neben der Suche in der Kopfzeile (Wunsch Patrick
-   2. Dezember 2026), im Stil der Suche. Bis 1100 Punkte nur das Symbol, bis 900
-   Punkte (iPad hochkant, Handy) ausgeblendet: dort ist neben dem mittigen
-   „Pad Mode“ kein Platz mehr */
+/* 1.1011.0: Knopf „ERP“ links neben der Suche in der Kopfzeile (Wunsch Patrick
+   2. Dezember 2026), im Stil der Suche. Bis 1240 Punkte nur das Symbol, bis 1100
+   Punkte (kleine iPads quer, iPad hochkant, Handy) ausgeblendet: dort ist neben
+   dem mittigen „Pad Mode“ kein Platz mehr */
 .kopf__erp { display: inline-flex; align-items: center; gap: 7px; height: 38px; flex: none;
   padding: 0 12px 0 8px; margin-right: 8px; border-radius: 10px; cursor: pointer;
   border: 1px solid var(--linie); background: var(--flaeche); color: var(--tinte);
@@ -18356,9 +18356,42 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
 .kopf__erp img { width: 24px; height: 24px; border-radius: 6px; flex: none; display: block; }
 .kopf__erp:hover { border-color: var(--marke); }
 .kopf__erp:active { scale: .97; }
-@media (max-width: 1100px) {
+@media (max-width: 1240px) {
   .kopf__erp { padding: 0 6px; margin-right: 6px; }
   .kopf__erp span { display: none; }
 }
-@media (max-width: 900px) { .kopf__erp { display: none; } }
+@media (max-width: 1100px) { .kopf__erp { display: none; } }
 html.ohne-kopf body:not(.rolle-extern) .kopf__erp { order: 3; margin: 0; }
+/* Unterschrift wie bei der Bestellung: Name in Schreibschrift (seit 1.1007.0) */
+.pb-sigschrift { font-family: "Alex Brush", "Segoe Script", "Brush Script MT", cursive; font-size: 26px; line-height: 1.1; color: #10306e !important; white-space: nowrap; }
+.pb-sig__vorschau { position: relative; min-height: 80px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 8px 14px; margin-bottom: 10px; background: #fff; border: 1px solid #c8d3df; border-radius: 10px; }
+.pb-sig__vorschau .pb-sigschrift { font-size: 34px; }
+.pb-sig__vorschau small { color: #5b6b80 !important; }
+.pb-sig__felder select { padding: 7px 9px; border: 1px solid #c8d3df; border-radius: 8px; font-size: 15px; }
+body.dunkel .pb-sig__felder select { background: #13202c; border-color: #34465a; }
+/* 1.1008.0: Ordner der HOCO Nummern in der Kopfzeile, nur das Zeichen,
+   gleich gross wie Rückgängig am Handy */
+.kopf__rueck.kopf__hoco { padding: 0; width: 38px; justify-content: center; }
+html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
+/* Am Handy steht „Pad Mode“ in der Mitte: Ordner und Suche rücken
+   zusammen, damit nichts unter den Knopf rutscht */
+@media (max-width: 760px) {
+  .kopf__rueck.kopf__hoco { margin: 0; }
+  .kopf__suche { margin-right: 0; }
+}
+@media (max-width: 480px) {
+  .kopf__rueck.kopf__hoco, .kopf__suche { width: 34px; height: 34px; padding: 0; justify-content: center; }
+}
+/* Einstellungen: Hintergrund deutlich verschwommen (Wunsch Patrick,
+   2. Dezember 2026). Gilt immer, auch wenn Windows die Animationen
+   abgeschaltet hat. Grosse Fenster sind seit 1.819.0 „frei“ (durchsichtig,
+   ohne Blur); hier bekommt die Hülle den Schleier trotzdem, das Verhalten
+   (Fensterleiste, Klick daneben schliesst nicht) bleibt gleich. */
+.dialog-huelle:has(> .dialog--einstellungen),
+.dialog-huelle.dialog-huelle--frei:has(> .dialog--einstellungen) {
+  background: rgba(15, 18, 21, .35) !important;
+  -webkit-backdrop-filter: blur(8px) !important; backdrop-filter: blur(8px) !important; }
+
+
+/* 1.1010.0: geschlossene Umfrage auf der Anzeige ist weg (leere, durchsichtige Fläche) */
+.ib-umf.ib-umf--weg { background: transparent; border: 0; box-shadow: none; }

@@ -53,6 +53,9 @@ export function UmfrageFlaeche({ feld, breite, hoehe }) {
   const qrGross = Math.round(quer ? Math.min(hoehe * 0.62, breite * 0.36) : Math.min(breite * 0.55, hoehe * 0.26));
 
   if (u === undefined) return <div className="ib-umf hell-bleibt" />;
+  // Geschlossene Umfrage verschwindet von der Anzeige (seit 1.1010.0, Patrick
+  // 2. Dezember 2026: „wenn Umfragen durch sind, sollen sie weg“)
+  if (u && !u.offen) return <div className="ib-umf ib-umf--weg" data-ib-umf-weg="" />;
   if (!u) return <div className="ib-umf hell-bleibt" style={{ fontSize: s }}><p className="ib-umf__leer">Umfrage nicht gefunden.</p></div>;
   // Prozent = Anteil an allen Stimmen (seit 1.765.0, Patrick: „prz soll richtig rechnen,
   // nicht einfach hundert“); bei mehreren wählbaren zählen alle abgegebenen Stimmen

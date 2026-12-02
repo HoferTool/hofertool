@@ -76,6 +76,9 @@ export function umfrageSehen() {
 async function umfragenLaden() {
   const { data, error } = await alt.zeitlimit(alt.db.from("umfragen")
     .select("*, umfrage_vorschlaege(*), umfrage_stimmen(id, vorschlag_id, name)")
+    // Seit 1.1010.0 nur offene (Patrick 2. Dezember 2026: „wenn Umfragen
+    // durch sind, sollen sie weg“). Geschlossene bleiben in der Datenbank.
+    .eq("offen", true)
     .order("sort", { ascending: true }).order("erstellt_am", { ascending: false }).limit(40), 9000, "Umfragen");
   if (error) throw error;
   return (data || []).map((u) => ({ ...u,
@@ -111,8 +114,8 @@ export default function Umfragen({ auffrischen }) {
   }
   if (!daten) return <div id="db-umfragen" />;
   const admin = alt.istAdmin();
+  // Geschlossene Umfragen erscheinen nicht mehr (seit 1.1010.0, s. oben)
   const offen = daten.filter((u) => u.offen);
-  const zu = daten.filter((u) => !u.offen);
   // Seit 1.774.0 legt jeder (ausser Externen und Dienst) Umfragen an
   // (Wunsch Patrick 24. November 2026: „Umfragen soll jeder erstellen
   // können auf Start“), darum steht die Karte mit dem Plus auch ohne
@@ -131,11 +134,6 @@ export default function Umfragen({ auffrischen }) {
         </div>
         {!offen.length && <p className="hinweis">Keine offene Umfrage. Mit + legst du eine an.</p>}
         <UmfrageListe liste={offen} neu={neu} admin={admin} id="umf-liste-offen" />
-        {zu.length > 0 && (
-          <details className="umf-zu" data-umf-zu="">
-            <summary>Abgeschlossene Umfragen <span className="probleme-andere__zahl">{zu.length}</span></summary>
-            <UmfrageListe liste={zu} neu={neu} admin={admin} id="umf-liste-zu" />
-          </details>)}
       </section>
     </div>
   );
@@ -372,7 +370,7 @@ async function offenSetzen(u, offen, neu) {
   if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
   alt.merkeSchritt(offen ? "Umfrage öffnen" : "Umfrage schliessen",
     alt.rueckSetz("umfragen", { offen: u.offen, geschlossen_am: u.geschlossen_am || null }, { id: u.id }));
-  alt.meldung(offen ? "Umfrage wieder offen." : "Umfrage geschlossen.");
+  alt.meldung(offen ? "Umfrage wieder offen." : "Umfrage geschlossen und ausgeblendet (Strg + Z holt sie zurück).");
   neu();
 }
 

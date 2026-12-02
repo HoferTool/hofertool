@@ -37,7 +37,7 @@ if (erpApp) {
 }
 
 // =================================================================
-//  KNOPF „ERP“ IN DER KOPFZEILE (seit 1.1007.0, Wunsch Patrick 2. Dezember
+//  KNOPF „ERP“ IN DER KOPFZEILE (seit 1.1011.0, Wunsch Patrick 2. Dezember
 //  2026: „links neben suchleiste oben im balken soll erp aufgehen … am
 //  besten gleich die installierte Version, aber wenn sie nicht installiert
 //  ist einfach in einem Tab“).

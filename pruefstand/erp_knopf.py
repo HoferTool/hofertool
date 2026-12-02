@@ -1,7 +1,7 @@
-# Knopf „ERP“ links neben der Suche (1.1007.0, Wunsch Patrick 2. Dezember 2026):
+# Knopf „ERP“ links neben der Suche (1.1011.0, Wunsch Patrick 2. Dezember 2026):
 # Admin sieht ihn links neben „Suchen“, Klick öffnet die ERP-App-Adresse im Tab
 # (ohne Vermerk der installierten App), Mitarbeiter ohne erpSehen und Externe
-# sehen ihn nicht; bis 1100 Punkte nur das Symbol, bis 900 ausgeblendet
+# sehen ihn nicht; bis 1240 Punkte nur das Symbol, bis 1100 ausgeblendet
 # (kein Platz neben dem mittigen Pad Mode), kein Überlappen.
 import time, os
 from pruefstand import server_starten, FAKE, CH, PORT
@@ -51,13 +51,13 @@ with sync_playwright() as p:
         pg = seite(br, rolle)
         pruef(pg.locator("#kopf-erp").count() == 0, rolle + ": kein ERP-Knopf")
         pg.context.close()
-    for w in [390, 820, 1024, 1180]:
+    for w in [390, 820, 1024, 1180, 1280]:
         pg = seite(br, None, w, 900, True)
         r = pg.evaluate("""() => { const e = document.querySelector('#kopf-erp'), p = document.querySelector('#pad-knopf');
           const a = e.getBoundingClientRect(), b = p ? p.getBoundingClientRect() : { right: 0 };
-          return { w: Math.round(a.width), frei: a.width === 0 || a.left >= b.right, quer: document.documentElement.scrollWidth <= innerWidth,
+          return { w: Math.round(a.width), frei: a.width === 0 || a.left >= b.right - 0.5, quer: document.documentElement.scrollWidth <= innerWidth,
           text: getComputedStyle(e.querySelector('span')).display }; }""")
-        gut = r["quer"] and r["frei"] and (r["w"] == 0 if w <= 900 else (r["w"] <= 50 and r["text"] == "none" if w <= 1100 else r["w"] > 50))
+        gut = r["quer"] and r["frei"] and (r["w"] == 0 if w <= 1100 else (r["w"] <= 50 and r["text"] == "none" if w <= 1240 else r["w"] > 50))
         pruef(gut, f"Breite {w}: passt, überdeckt Pad Mode nicht " + str(r))
         pg.screenshot(path=os.path.join(os.environ.get("SCHUSS", "."), f"erp-knopf-{w}.png"), clip={"x": 0, "y": 0, "width": w, "height": 70})
         pg.context.close()

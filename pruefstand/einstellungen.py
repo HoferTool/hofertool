@@ -1,6 +1,6 @@
 # Einstellungsfenster: Reiter, Konto, Darstellung, Fehlerprotokoll,
 # die noch alten Reiter (Dokumente, Farben, Nutzer), Schliessen, Abmelden
-import time
+import time, os
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
 server_starten(); time.sleep(0.4)
@@ -22,6 +22,9 @@ with sync_playwright() as p:
 
     pg.locator("#kopf-einstellungen").click(); pg.wait_for_timeout(600)
     pruefe("Fenster offen", offen())
+    pg.screenshot(path="/tmp/einst.png") if os.environ.get("BILD") else None
+    blur = pg.evaluate("getComputedStyle(document.querySelector('.dialog--einstellungen').closest('.dialog-huelle')).backdropFilter")
+    pruefe("Hintergrund verschwommen (" + blur + ")", "blur(8px)" in blur)
     pruefe("Version steht da", "Version" in pg.inner_text(".dialog--einstellungen"))
     pg.wait_for_timeout(500)
     pruefe("Dateistand geprüft", "wird geprüft" not in pg.inner_text("#dateistand"))
