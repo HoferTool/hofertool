@@ -290,6 +290,17 @@ body.mit-leiste #app{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 @media (min-width:900px){body:not(.mit-leiste) #app{max-width:none}}
 
 body.ohne-anim *,body.ohne-anim *::before{animation:none!important;transition:none!important}
+/* Wünsche Sümi Dezember 2026 */
+.ava.mit-foto{overflow:hidden;background:#2a2d33}.ava.mit-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.foto-knoepfe{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;width:100%}
+.schild.express{background:#e11d2e;color:#fff;display:inline-flex;align-items:center;gap:3px;margin-right:4px}
+.schild.express svg.i{stroke-width:2.4}
+.seg button.express.an{background:#e11d2e;color:#fff}
+.express-hinweis{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#3a0d14;border:1px solid #e11d2e;color:#fff;border-radius:var(--radius);padding:10px 14px;margin:4px 0 12px}
+.express-hinweis small{display:block;color:#f3b4bb;font-size:12px}.express-hinweis svg{color:#ff5a68}
+.info.bemerkung>div{overflow-wrap:anywhere;line-height:1.45}.info.bemerkung a{color:var(--pink);text-decoration:underline}
+.an-andere{display:block;margin:26px auto 0;color:var(--leise);text-decoration:underline;font-size:14px;padding:8px}
+.anmelden.nur-ich .an-raster{display:flex;justify-content:center}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 .zw-zeile{grid-template-columns:auto 1fr 1fr;grid-template-areas:"a n n" "s1 s1 s2"}
 .zw-zeile>.ava,.zw-zeile>svg{grid-area:a}.zw-zeile>b{grid-area:n}
@@ -445,6 +456,9 @@ Object.assign(I, {
   haken:'<path d="m5 12 5 5 9-10"/>',
   palette:'<path d="M12 3a9 9 0 0 0 0 18c1.2 0 2-.8 2-2 0-.6-.3-1-.6-1.4-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.2-4-7.5-9-7.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/>',
   schloss:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  blitz:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  laster:'<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7z"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+  notiz:'<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
 });
 // ---------- SÜMI Schreinerei: Bestellungen ----------
 // Alles in dieser einen Datei. Daten bleiben vorerst auf dem Gerät (localStorage),
@@ -452,6 +466,13 @@ Object.assign(I, {
 const SPEICHER = "suemi.app.v5";
 const EINHEITEN = ["Stk.", "Pack", "Paar"];
 const STATUS = { offen: "Offen", bearbeitung: "In Bearbeitung", erledigt: "Erledigt" };
+const LIEFERUNG = { express: "Express", sammel: "Sammellieferung" };
+// „Muss bestellt werden von“: ohne bestimmte Person bestellt, wer zuerst dazukommt
+const ALLGEMEIN = "Allgemein";
+// Erledigte Bestellungen verschwinden nach so vielen Tagen von selbst (Wunsch Sümi)
+const ERLEDIGT_TAGE = 10;
+// Merkt sich je Gerät, wer es benutzt: die Startansicht zeigt dann nur diesen Namen
+const GERAET = "suemi.geraet";
 const AKZENTE = { pink: ["#cc0066", "#4f0b2a"], blau: ["#2f7de1", "#13294a"], gruen: ["#2fae5b", "#113a22"], orange: ["#f08a1c", "#4a2a08"], violett: ["#8b5cf6", "#2c1d4f"] };
 const FARBEN = ["#e5175f", "#f08a1c", "#2fae5b", "#2f7de1", "#8b5cf6", "#14b8a6", "#eab308", "#ec4899"];
 
@@ -489,18 +510,20 @@ function vorgabe() {
     p("Mauri Plüss", "Werkstatt", "Lehrling", 9),
     p("Simon Fuhrimann", "Werkstatt", "Lehrling", 10),
     p("Nevio Berger", "Werkstatt", "Lehrling", 11),
+    p("Simon Mathys", "Montage", "Zimmermann", 12),
   ];
   const k = (name, abteilung, verantwortlich) => ({ id: neueId() + name, name, abteilung, verantwortlich, plaene: [] });
   const kom = [k("Küche Muster, Lohn", "Montage", "Daniel Stalder"), k("Badmöbel Meier", "Werkstatt", "Ian Staubitzer")];
   const b = (material, artikelnr, menge, einheit, komArt, kommission, person, status, minuten) => ({
-    id: neueId() + minuten, material, artikelnr, menge, einheit, komArt, kommission, person, status, bild: "",
+    id: neueId() + minuten, material, artikelnr, menge, einheit, komArt, kommission, person, status, bild: "", lieferant: "", lieferung: minuten < 60 ? "express" : "sammel", bemerkung: "",
+    erledigtAm: status === "erledigt" ? new Date().toISOString() : "",
     erstellt: new Date(Date.now() - minuten * 60000).toISOString(),
   });
   return {
-    leute, kom, ich: "", admin: "p0",
+    leute, kom, ich: "", admin: "p3", mig6: true, // Admin ist Ian Staubitzer
     abteilungen: ["Werkstatt", "Lager", "Montage", "Oberfläche", "Büro"],
-    funktionen: ["Geschäftsführer/AVOR", "Projektleiter/AVOR", "Maschinist", "Bankschreiner", "Maschinist/Bankschreiner", "Monteur", "Lehrling"],
-    einst: { firma: "SÜMI Schreinerei", spruch: "Wir begeistern mit Lösungen", akzent: "pink", animationen: true, verantwortlichVorschlagen: true },
+    funktionen: ["Geschäftsführer/AVOR", "Projektleiter/AVOR", "Maschinist", "Bankschreiner", "Maschinist/Bankschreiner", "Monteur", "Zimmermann", "Lehrling"],
+    einst: { firma: "SÜMI Schreinerei", spruch: "Wir begeistern mit Lösungen", akzent: "pink", animationen: false, verantwortlichVorschlagen: true, bestellerWahl: "alle", erledigtLoeschen: true },
     bestellungen: [
       b("Holzbauschrauben 5 x 80 mm", "HBS580", "2", "Pack", "lager", "", "Michael Heimgartner", "offen", 30),
       b("Dreischichtplatte Fichte 27 mm, 2500 x 1250", "", "4", "Stk.", "kom", "Küche Muster, Lohn", "Samuel Andres", "bearbeitung", 120),
@@ -524,7 +547,7 @@ function bestellungNeu(b) {
 function laden() {
   try {
     const d = JSON.parse(localStorage.getItem(SPEICHER));
-    if (d) { const v = Object.assign(vorgabe(), d, { einst: { ...vorgabe().einst, ...(d.einst || {}) } }); v.kom.forEach((k) => (k.plaene ||= [])); return v; }
+    if (d) { const v = Object.assign(vorgabe(), d, { einst: { ...vorgabe().einst, ...(d.einst || {}) } }); v.kom.forEach((k) => (k.plaene ||= [])); if (!d.mig6) umstellen6(v); return v; }
     const alt = JSON.parse(localStorage.getItem("suemi.app.v4"));
     if (alt) {
       const v = vorgabe();
@@ -534,6 +557,24 @@ function laden() {
   } catch {}
   return vorgabe();
 }
+// Wünsche Sümi (Dezember 2026) einmal auf Geräten nachziehen, die schon Daten haben
+function umstellen6(v) {
+  if (!v.leute.some((p) => p.name === "Simon Mathys"))
+    v.leute.push({ id: "p12", name: "Simon Mathys", abteilung: "Montage", funktion: "Zimmermann", geburtstag: "", farbe: FARBEN[12 % FARBEN.length] });
+  if (!v.funktionen.includes("Zimmermann")) v.funktionen.splice(Math.max(0, v.funktionen.indexOf("Lehrling")), 0, "Zimmermann");
+  const ian = v.leute.find((p) => p.name === "Ian Staubitzer"); if (ian) v.admin = ian.id;
+  // Keine Animation beim Öffnen: für alle aus, wer will, schaltet sie wieder ein
+  v.einst.animationen = false; Object.values(v.einst.je || {}).forEach((x) => delete x.animationen);
+  v.bestellungen.forEach((b) => { b.lieferant ??= ""; b.bemerkung ??= ""; b.lieferung ??= "sammel"; if (b.status === "erledigt" && !b.erledigtAm) b.erledigtAm = jetzt(); });
+  v.mig6 = true;
+}
+// Erledigte Bestellungen nach ERLEDIGT_TAGE Tagen entfernen (Schalter in den Einstellungen)
+function aufraeumen() {
+  if (!D.einst.erledigtLoeschen) return;
+  const grenze = Date.now() - ERLEDIGT_TAGE * 864e5, vorher = D.bestellungen.length;
+  D.bestellungen = D.bestellungen.filter((b) => b.status !== "erledigt" || !b.erledigtAm || new Date(b.erledigtAm) > grenze);
+  if (D.bestellungen.length !== vorher) speichern();
+}
 let D = laden();
 function speichern() {
   try { localStorage.setItem(SPEICHER, JSON.stringify(D)); }
@@ -541,6 +582,7 @@ function speichern() {
 }
 
 // Zustand der Ansicht
+aufraeumen();
 const S = { ansicht: "start", filter: "alle", suche: "", id: null, form: null, wahl: null, edit: null, zurueck: [], richtung: "rein" };
 const app = document.getElementById("app");
 const pc = () => matchMedia("(min-width: 900px)").matches;
@@ -580,7 +622,14 @@ async function planTun(art, ...x) { const db = await planDb(); return new Promis
 const planPut = (id, blob) => planTun("put", blob, id), planGet = (id) => planTun("get", id), planDel = (id) => planTun("delete", id);
 const initialen = (n) => String(n || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 const ava = (name, gr = 40) => { const p = person(name); const f = p?.farbe || "#555b63";
-  return `<span class="ava" style="--f:${f};--g:${gr}px;width:${gr}px;height:${gr}px;font-size:${Math.round(gr * 0.38)}px">${esc(initialen(name))}</span>`; };
+  const innen = p?.foto ? `<img src="${p.foto}" alt="">` : name === ALLGEMEIN ? sym("leute", Math.round(gr * 0.55)) : esc(initialen(name));
+  return `<span class="ava${p?.foto ? " mit-foto" : ""}" style="--f:${f};--g:${gr}px;width:${gr}px;height:${gr}px;font-size:${Math.round(gr * 0.38)}px">${innen}</span>`; };
+// Wer darf unter „Muss bestellt werden von“ gewählt werden: alle oder nur Projektleiter (Einstellung)
+const istPL = (p) => /projektleiter/i.test(p.funktion || "");
+const besteller = () => D.einst.bestellerWahl === "pl" ? D.leute.filter(istPL) : D.leute;
+// Bemerkungen: Text sicher ausgeben, Links anklickbar machen
+const mitLinks = (t) => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, "<br>");
+const lieferSchild = (b) => b.lieferung === "express" ? `<span class="schild express">${sym("blitz", 12)}Express</span>` : "";
 // Schreiner-Stimmung bei der Anmeldung: Hobelspäne schweben langsam durchs Bild
 // Anmeldung: die anderen Kacheln fliegen weg, die gewählte kommt in die Mitte,
 // eine Handsäge sägt von links nach rechts durch, dann teilt sich die Seite nach oben und unten.
@@ -677,14 +726,20 @@ function leiste(an) {
 
 // ---------- Ansichten ----------
 function vStart() {
-  return `<div class="start"><img class="start-banner st1" src="${LOGO_BANNER}" alt="SÜMI Schreinerei – Wir begeistern mit Lösungen"><div class="strich st4"></div>
-    <button class="knopf st5 start-knopf" data-a="anmelden">Start</button></div>`;
+  return `<div class="start"><img class="start-banner" src="${LOGO_BANNER}" alt="SÜMI Schreinerei – Wir begeistern mit Lösungen"><div class="strich"></div>
+    <button class="knopf start-knopf" data-a="anmelden">Start</button></div>`;
 }
 
 // Anmelden ohne Passwort: nur Person antippen (für den Anfang)
 function vAnmelden() {
+  const ich = localStorage.getItem(GERAET), p = !S.alleNamen && person(ich);
+  if (p) return `<div class="anmelden nur-ich"><div class="an-logo">${marke(46)}</div>
+    <h1>Hallo ${esc(p.name.split(" ")[0])}</h1><p class="text-leise">Tippe auf deinen Namen.</p>
+    <div class="an-raster"><button class="an-kachel" data-a="wer" data-w="${esc(p.name)}">${ava(p.name, 96)}<b>${esc(p.name)}</b></button></div>
+    <button class="an-andere" data-a="allenamen">Nicht ${esc(p.name.split(" ")[0])}? Andere Person wählen</button>
+  </div>`;
   return `<div class="anmelden"><div class="an-logo">${marke(46)}</div>
-    <h1>Wer meldet sich an?</h1><p class="text-leise">Tippe auf deinen Namen.</p>
+    <h1>Wer meldet sich an?</h1><p class="text-leise">Tippe auf deinen Namen. Dieses Gerät merkt ihn sich.</p>
     <div class="an-raster">${D.leute.slice().sort((a, b) => a.name.localeCompare(b.name, "de")).map((p, i) => `<button class="an-kachel" data-a="wer" data-w="${esc(p.name)}" style="--i:${i}">${ava(p.name, 96)}<b>${esc(p.name)}</b></button>`).join("")
       || `<div class="leer">Noch keine Mitarbeitenden.</div>`}</div>
   </div>`;
@@ -694,7 +749,7 @@ function passt(b) {
   if (S.filter === "meine") { if (b.person !== D.ich || b.status === "erledigt") return false; }
   else if (S.filter !== "alle" && b.status !== S.filter) return false;
   const w = S.suche.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const text = [b.material, b.artikelnr, komText(b), b.person, mengeText(b)].join(" ").toLowerCase();
+  const text = [b.material, b.artikelnr, b.lieferant, komText(b), b.person, mengeText(b), b.bemerkung, b.lieferung === "express" ? "express" : ""].join(" ").toLowerCase();
   return w.every((x) => text.includes(x));
 }
 const sortiert = () => D.bestellungen.filter(passt).sort((a, b) => b.erstellt.localeCompare(a.erstellt));
@@ -704,6 +759,8 @@ function vListe() {
   return `${kopf()}${titel("Bestellungen", false, `<button class="knopf klein" data-a="neu">${sym("plus", 18)}Neue Bestellung</button>`)}
   <main class="inhalt">
     <label class="suche">${sym("suche", 20)}<input id="suche" type="search" placeholder="Nach Material, Artikel Nr., Kommission oder Person suchen …" value="${esc(S.suche)}"></label>
+    ${(() => { const n = D.bestellungen.filter((b) => b.lieferung === "express" && b.status !== "erledigt").length;
+      return n ? `<button class="express-hinweis" data-a="suchliste" data-w="express">${sym("blitz", 20)}<span><b>${n === 1 ? "1 Expressbestellung" : n + " Expressbestellungen"} offen</b><small>Antippen zum Anzeigen</small></span></button>` : ""; })()}
     <div class="filter">${f("alle", "Alle")}${D.ich ? f("meine", "Meine") : ""}${f("offen", "Offen")}${f("bearbeitung", "In Bearbeitung")}${f("erledigt", "Erledigt")}</div>
     <div id="karten" class="karten">${karten(sortiert())}</div>
   </main>`;
@@ -712,8 +769,8 @@ function karten(liste) {
   if (!liste.length) return `<div class="leer">Keine Bestellungen gefunden.</div>`;
   return liste.map((b, i) => `<button class="karte" data-a="detail" data-id="${b.id}" style="--i:${i}">
     <div class="bild">${bildKlein(b)}</div>
-    <div class="mitte"><h3><span>${esc(b.material)}</span>${schild(b.status)}</h3>
-      <div class="zeile">${esc(mengeText(b))} · ${b.komArt === "kom" ? "Kommission: " + esc(b.kommission) : "Lager"}</div>
+    <div class="mitte"><h3><span>${esc(b.material)}</span>${lieferSchild(b)}${schild(b.status)}</h3>
+      <div class="zeile">${esc(mengeText(b))} · ${b.komArt === "kom" ? "Kommission: " + esc(b.kommission) : "Lager"}${b.lieferant ? " · " + esc(b.lieferant) : ""}</div>
       <div class="zeile">Muss bestellt werden von:</div>
       <div class="zeile wer">${ava(b.person, 20)}<b>${esc(b.person)}</b></div></div>
     ${sym("rechts", 20)}</button>`).join("");
@@ -730,12 +787,16 @@ function vDetail() {
       <div class="oben"><div class="bild">${bildKlein(b, 34)}</div>
         <div style="flex:1;min-width:0"><h2><span>${esc(b.material)}</span><span id="schild">${schild(b.status)}</span></h2>
           <dl>${b.artikelnr ? `<dt>Artikel Nr.</dt><dd>${esc(b.artikelnr)}</dd>` : ""}
+          ${b.lieferant ? `<dt>Lieferant</dt><dd>${esc(b.lieferant)}</dd>` : ""}
           <dt>Menge</dt><dd>${esc(mengeText(b))}</dd>
-          <dt>Kommission</dt><dd>${esc(komText(b))}</dd></dl></div></div>
+          <dt>Kommission</dt><dd>${esc(komText(b))}</dd>
+          ${b.lieferung ? `<dt>Lieferung</dt><dd>${b.lieferung === "express" ? lieferSchild(b) : LIEFERUNG.sammel}</dd>` : ""}</dl></div></div>
+      ${b.bemerkung ? `<div class="info bemerkung">${sym("notiz", 24)}<div><small>Bemerkungen</small>${mitLinks(b.bemerkung)}</div></div>` : ""}
       ${planListe(b.komArt === "kom" ? D.kom.find((k) => k.name === b.kommission) : null, false)}
       ${b.bild ? `<dl><dt>Bild</dt></dl><div class="foto"><img src="${b.bild}" alt="Bild" data-a="gross"></div>` : ""}
-      <div class="info">${ava(b.person, 28)}<div><small>Muss bestellt werden von:</small>${esc(b.person)}${p?.funktion ? ` <span class="text-leise">· ${esc(p.funktion)}</span>` : ""}</div></div>
+      <div class="info">${ava(b.person, 28)}<div><small>Muss bestellt werden von:</small>${esc(b.person)}${b.person === ALLGEMEIN ? ` <span class="text-leise">· wer zuerst dazukommt</span>` : ""}${p?.funktion ? ` <span class="text-leise">· ${esc(p.funktion)}</span>` : ""}</div></div>
       <div class="info">${sym("uhr", 24)}<div><small>Erstellt am</small>${datumZeit(b.erstellt)}</div></div>
+      ${b.status === "erledigt" && b.erledigtAm && D.einst.erledigtLoeschen ? `<p class="text-leise">Erledigt am ${datumZeit(b.erledigtAm)}. Wird nach ${ERLEDIGT_TAGE} Tagen automatisch gelöscht.</p>` : ""}
     </div>
     <div class="status-wahl">${sw("offen")}${sw("bearbeitung")}${sw("erledigt")}</div>
     <button class="knopf" data-a="bearbeiten">${sym("stift", 20)}Bearbeiten</button>
@@ -743,7 +804,8 @@ function vDetail() {
 }
 
 function formNeu(b) {
-  S.form = b ? { ...b } : { id: null, material: "", artikelnr: "", menge: "", einheit: "Stk.", komArt: "lager", kommission: "", bild: "", person: D.ich || "", status: "offen" };
+  // „Muss bestellt werden von“ steht neu auf „Allgemein“; Lieferung muss bewusst gewählt werden
+  S.form = b ? { lieferant: "", lieferung: "", bemerkung: "", ...b } : { id: null, material: "", artikelnr: "", lieferant: "", menge: "", einheit: "Stk.", komArt: "lager", kommission: "", lieferung: "", bemerkung: "", bild: "", person: ALLGEMEIN, status: "offen" };
 }
 const wahlFeld = (art, icon, t, wert) => `<button class="feld wahl" data-a="wahl" data-w="${art}" id="f-${art}">${art === "person" && wert ? ava(wert, 26) : sym(icon, 24)}
     <div class="fi"><label>${t} *</label><div class="wert ${wert ? "" : "leer2"}">${esc(wert || "Bitte wählen")}</div></div>${sym("runter", 22)}</button>`;
@@ -753,6 +815,8 @@ function vForm() {
   <main class="inhalt">
     <label class="feld" id="f-material">${sym("paket", 24)}<div class="fi"><label>Material / Bestellung *</label><textarea data-f="material" rows="1" placeholder="z. B. Schrauben 5 x 80, Spanplatte 19 mm …">${esc(f.material)}</textarea></div></label>
     <label class="feld" id="f-artikelnr">${sym("datei", 24)}<div class="fi"><label>Artikel Nr.</label><input data-f="artikelnr" value="${esc(f.artikelnr)}" placeholder="falls bekannt"></div></label>
+    <label class="feld" id="f-lieferant">${sym("laster", 24)}<div class="fi"><label>Lieferant</label><input data-f="lieferant" list="lieferanten" value="${esc(f.lieferant)}" placeholder="falls bekannt">
+      <datalist id="lieferanten">${[...new Set(D.bestellungen.map((b) => b.lieferant).filter(Boolean))].sort().map((x) => `<option>${esc(x)}</option>`).join("")}</datalist></div></label>
     <div class="feld block" id="f-menge"><div class="kopfzeile">${sym("raute", 24)}<div class="fi"><label>Menge *</label>
       <div class="menge-zeile"><input data-f="menge" inputmode="decimal" value="${esc(f.menge)}" placeholder="z. B. 10">
       <div class="seg">${EINHEITEN.map((x) => `<button data-a="einheit" data-w="${x}" class="${f.einheit === x ? "an" : ""}">${x}</button>`).join("")}</div></div></div></div></div>
@@ -760,11 +824,14 @@ function vForm() {
       <div class="seg breit">${[["lager", "Lager"], ["kom", "Kommissioniert"]].map(([k, t]) => `<button data-a="komart" data-w="${k}" class="${f.komArt === k ? "an" : ""}">${t}</button>`).join("")}</div>
       ${f.komArt === "kom" ? `<input data-f="kommission" id="kominput" list="komliste" value="${esc(f.kommission)}" placeholder="Name der Kommission, z. B. Küche Meier" style="margin-top:10px">
       <datalist id="komliste">${D.kom.map((k) => `<option>${esc(k.name)}</option>`).join("")}</datalist>` : ""}</div></div></div>
+    <div class="feld block" id="f-lieferung"><div class="kopfzeile">${sym("blitz", 24)}<div class="fi"><label>Lieferung *</label>
+      <div class="seg breit">${Object.entries(LIEFERUNG).map(([k, t]) => `<button data-a="lieferung" data-w="${k}" class="${f.lieferung === k ? "an" : ""} ${k}">${t}</button>`).join("")}</div></div></div></div>
+    ${wahlFeld("person", "person", "Muss bestellt werden von:", f.person)}
+    <label class="feld" id="f-bemerkung">${sym("notiz", 24)}<div class="fi"><label>Bemerkungen</label><textarea data-f="bemerkung" rows="2" placeholder="Wichtige Infos oder Links, z. B. https://…">${esc(f.bemerkung)}</textarea></div></label>
     <div class="feld block"><div class="kopfzeile">${sym("kamera", 24)}<div class="fi"><label>Bild anhängen</label></div></div>
       ${f.bild ? `<div class="vorschau"><img src="${f.bild}" alt=""><button data-a="bildweg">Entfernen</button></div>`
         : `<div class="ablage" id="ablage" data-a="bildwahl">${sym("kamera", 26)}<span>Bild auswählen oder<br>hier ablegen</span></div>`}
       <input type="file" id="datei" accept="image/*" hidden></div>
-    ${wahlFeld("person", "person", "Muss bestellt werden von:", f.person)}
     ${neu ? "" : `<div class="gruppe-titel">Status</div><div class="status-wahl">${["offen", "bearbeitung", "erledigt"].map((k) => `<button data-a="fstatus" data-w="${k}" class="${k} ${f.status === k ? "an" : ""}">${STATUS[k]}</button>`).join("")}</div>`}
     <button class="knopf" data-a="senden" style="margin-top:12px">${sym(neu ? "senden" : "stift", 20)}${neu ? "Bestellung senden" : "Speichern"}</button>
     ${neu ? "" : `<button class="knopf grau" data-a="loeschen" style="margin-top:10px">${sym("muell", 20)}Bestellung löschen</button>`}
@@ -774,11 +841,13 @@ function vForm() {
 // Auswahl Kommission oder Person
 function vWahl() {
   const f = S.form, art = S.wahl;
-  const liste = D.leute.map((p) => ({ n: p.name, u: [p.funktion, p.abteilung].filter(Boolean).join(" · ") }));
+  const leute = besteller().slice();
+  if (f.person && f.person !== ALLGEMEIN && !leute.some((p) => p.name === f.person) && person(f.person)) leute.push(person(f.person)); // bisherige Wahl nicht verlieren
+  const liste = [{ n: ALLGEMEIN, u: "Wer zuerst dazukommt" }, ...leute.map((p) => ({ n: p.name, u: [p.funktion, p.abteilung].filter(Boolean).join(" · ") }))];
   return `${titel(f.id ? "Bestellung bearbeiten" : "Neue Bestellung")}
   <main class="inhalt">
     ${wahlFeld("person", "person", "Muss bestellt werden von:", f.person)}
-    <div class="gruppe-titel">${art === "person" ? "Mitarbeitende" : "Kommissionen"}</div>
+    <div class="gruppe-titel">${art === "person" ? (D.einst.bestellerWahl === "pl" ? "Projektleiter" : "Mitarbeitende") : "Kommissionen"}</div>
     <div class="liste-kasten">${liste.length ? liste.map((x, i) => `<button class="radio ${f[art] === x.n ? "an" : ""}" data-a="waehle" data-w="${esc(x.n)}" style="--i:${i}"><span class="kreis"></span>${art === "person" ? ava(x.n, 30) : ""}<span class="rt"><b>${esc(x.n)}</b>${x.u ? `<small>${esc(x.u)}</small>` : ""}</span></button>`).join("")
       : `<div class="leer">Noch keine Einträge. Unter ${art === "person" ? "Mitarbeitende" : "Kommissionen"} hinzufügen.</div>`}</div>
   </main>`;
@@ -839,7 +908,9 @@ function vPerson() {
   const kom = D.kom.filter((k) => k.verantwortlich === p.altName && p.altName);
   const farben = FARBEN.map((f) => `<button class="farbe ${p.farbe === f ? "an" : ""}" data-a="efarbe" data-w="${f}" style="--f:${f}" aria-label="Farbe"></button>`).join("");
   return `${kopf()}${titel(neu ? "Neue Person" : "Person bearbeiten")}<main class="inhalt">
-    <div class="pers-kopf">${ava(p.name || "?", 76).replace(/--f:[^;]+/, "--f:" + p.farbe)}<div class="farben">${farben}</div></div>
+    <div class="pers-kopf">${p.foto ? `<span class="ava mit-foto" style="--g:76px;width:76px;height:76px"><img src="${p.foto}" alt=""></span>` : ava(p.name || "?", 76).replace(/--f:[^;]+/, "--f:" + p.farbe)}<div class="farben">${farben}</div>
+      <div class="foto-knoepfe"><button class="knopf grau klein" data-a="fotowahl">${sym("kamera", 18)}${p.foto ? "Bild ändern" : "Bild hinzufügen"}</button>${p.foto ? `<button class="knopf grau klein" data-a="fotoweg">${sym("muell", 18)}Entfernen</button>` : ""}</div>
+      <input type="file" id="fotodatei" accept="image/*" hidden></div>
     <label class="feld" id="e-name">${sym("person", 24)}<div class="fi"><label>Name *</label><input data-e="name" value="${esc(p.name)}" placeholder="Vor- und Nachname"${aus}></div></label>
     <label class="feld">${sym("ordner", 24)}<div class="fi"><label>Abteilung</label><select data-e="abteilung"${aus}>${optionen(D.abteilungen, p.abteilung)}</select></div></label>
     <label class="feld">${sym("marke", 24)}<div class="fi"><label>Funktion</label><input data-e="funktion" list="funktionen" value="${esc(p.funktion)}" placeholder="z. B. Schreiner EFZ"><datalist id="funktionen">${D.funktionen.map((f) => `<option>${esc(f)}</option>`).join("")}</datalist></div></label>
@@ -977,7 +1048,13 @@ function vEinstellungen() {
       <div class="zuweisen">${D.kom.map((k) => `<div class="zw-zeile">${sym("ordner", 22)}<b>${esc(k.name)}</b>
         <select data-zk="${k.id}" data-k="verantwortlich">${optionen(D.leute.map((p) => p.name), k.verantwortlich, "Verantwortlich …")}</select>
         <select data-zk="${k.id}" data-k="abteilung">${optionen(D.abteilungen, k.abteilung, "Abteilung …")}</select></div>`).join("") || `<div class="leer">Keine Kommissionen.</div>`}</div>
-      ${schalter("verantwortlichVorschlagen", "Verantwortliche Person vorschlagen", "Bei neuer Bestellung nach Wahl der Kommission")}</section>
+      ${schalter("verantwortlichVorschlagen", "Verantwortliche Person vorschlagen", "Bei neuer Bestellung nach Wahl der Kommission")}
+      <div class="eb-titel">„Muss bestellt werden von“ zeigt zur Auswahl</div>
+      <div class="seg breit">${[["alle", "Alle Mitarbeitenden"], ["pl", "Nur Projektleiter"]].map(([k, t]) => `<button data-a="bestellerwahl" data-w="${k}" class="${(e.bestellerWahl || "alle") === k ? "an" : ""}">${t}</button>`).join("")}</div>
+      <p class="text-leise">Standard bei neuer Bestellung ist immer „Allgemein“.</p></section>
+
+    <section${nl}><h2>${sym("haken", 20)}Erledigte Bestellungen</h2>
+      ${schalter("erledigtLoeschen", `Nach ${ERLEDIGT_TAGE} Tagen automatisch löschen`, "Zählt ab dem Tag, an dem die Bestellung auf Erledigt gesetzt wird")}</section>
 
     <section${nl}><h2>${sym("datei", 20)}Daten</h2>
       <p class="text-leise">Die Daten sind im Moment nur auf diesem Gerät gespeichert. Für gemeinsame Daten auf allen Geräten kommt später eine Datenbank dazu.</p>
@@ -1027,16 +1104,16 @@ function zahlenZaehlen() {
 }
 
 // Bild verkleinern, damit es im Gerätespeicher Platz hat
-function bildLesen(datei) {
+function bildLesen(datei, max = 900, fertig = (url) => { S.form.bild = url; zeichne(); }) {
   if (!datei.type.startsWith("image/")) return meldung("Bitte ein Bild wählen.");
   const r = new FileReader();
   r.onload = () => {
     const img = new Image();
     img.onload = () => {
-      const max = 900, f = Math.min(1, max / Math.max(img.width, img.height));
+      const f = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement("canvas"); c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      S.form.bild = c.toDataURL("image/jpeg", 0.8); zeichne();
+      fertig(c.toDataURL("image/jpeg", 0.8));
     };
     img.onerror = () => meldung("Bild liess sich nicht lesen.");
     img.src = r.result;
@@ -1064,6 +1141,7 @@ app.addEventListener("input", (e) => {
 app.addEventListener("change", (e) => {
   const t = e.target;
   if (t.id === "datei" && t.files[0]) bildLesen(t.files[0]);
+  if (t.id === "fotodatei" && t.files[0]) bildLesen(t.files[0], 360, (url) => { S.edit.foto = url; zeichne(); });
   if (t.id === "plandatei" && t.files.length) planeDazu([...t.files]);
   if (t.id === "kominput" && D.einst.verantwortlichVorschlagen) {
     const k = D.kom.find((x) => x.name === t.value.trim());
@@ -1088,16 +1166,17 @@ app.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el) return;
   const a = el.dataset.a, w = el.dataset.w;
   if (a === "neuladen") { location.reload(); return; }
-  if ((a === "esichern" || a === "efarbe") && S.edit?.id !== person(D.ich)?.id && !nurAdmin()) return;
+  if (["esichern", "efarbe", "fotowahl", "fotoweg"].includes(a) && S.edit?.id !== person(D.ich)?.id && !nurAdmin()) return;
   if (a === "schalter" && w !== "animationen" && !nurAdmin()) return;
   if (["personneu", "eweg", "ekom", "ldazu", "lweg", "beispiel", "allesweg"].includes(a) && !nurAdmin()) return;
   switch (a) {
+    case "allenamen": S.alleNamen = true; zeichne(); break;
     case "anmelden": S.ansicht = "anmelden"; S.richtung = "vor"; zeichne(); break;
     case "wer": {
-      const weiter = () => { D.ich = w; speichern(); S.zurueck = []; S.ansicht = "liste"; S.richtung = "vor"; zeichne(); meldung("Hallo " + w.split(" ")[0] + " 👋"); };
+      const weiter = () => { D.ich = w; localStorage.setItem(GERAET, w); S.alleNamen = false; speichern(); S.zurueck = []; S.ansicht = "liste"; S.richtung = "vor"; zeichne(); meldung("Hallo " + w.split(" ")[0] + " 👋"); };
       if (app.querySelector(".an-raster.saegt")) break;
       el.classList.add("gewaehlt");
-      if (animAn()) saegen(el, weiter); else weiter();
+      weiter(); // Säge-Animation entfernt: Chef findet sie nicht nötig
       break;
     }
     case "liste": case "uebersicht": case "kommissionen": case "planung": case "einstellungen": reiter(a); break;
@@ -1113,11 +1192,12 @@ app.addEventListener("click", (e) => {
     case "neu": formNeu(); if (S.ansicht === "menue") { S.zurueck = []; S.ansicht = "form"; S.richtung = "reiter"; zeichne(); } else reiter("form"); break;
     case "bearbeiten": formNeu(D.bestellungen.find((b) => b.id === S.id)); gehe("form"); break;
     case "status": {
-      const b = D.bestellungen.find((x) => x.id === S.id); b.status = w; speichern();
+      const b = D.bestellungen.find((x) => x.id === S.id); if (w === "erledigt" && b.status !== "erledigt") b.erledigtAm = jetzt(); b.status = w; speichern();
       app.querySelectorAll('[data-a="status"]').forEach((x) => x.classList.toggle("an", x.dataset.w === w));
       const s = document.getElementById("schild"); s.innerHTML = schild(w); s.firstChild.classList.add("pop");
       meldung("Status: " + STATUS[w]); break;
     }
+    case "lieferung": S.form.lieferung = w; app.querySelectorAll('[data-a="lieferung"]').forEach((x) => x.classList.toggle("an", x.dataset.w === w)); document.getElementById("f-lieferung").classList.remove("fehler"); break;
     case "einheit": S.form.einheit = w; app.querySelectorAll('[data-a="einheit"]').forEach((x) => x.classList.toggle("an", x.dataset.w === w)); break;
     case "komart": S.form.komArt = w; zeichne(); if (w === "kom") document.getElementById("kominput")?.focus(); break;
     case "planneu": document.getElementById("plandatei").click(); break;
@@ -1143,11 +1223,13 @@ app.addEventListener("click", (e) => {
     case "person": { const p = D.leute.find((x) => x.id === w); S.edit = { ...p, altName: p.name, komWahl: null }; gehe("person"); break; }
     case "efarbe": S.edit.farbe = w; app.querySelectorAll(".farbe").forEach((x) => x.classList.toggle("an", x.dataset.w === w)); app.querySelector(".pers-kopf .ava").style.setProperty("--f", w); break;
     case "ekom": el.classList.toggle("an"); break;
+    case "fotowahl": document.getElementById("fotodatei").click(); break;
+    case "fotoweg": S.edit.foto = ""; zeichne(); break;
     case "esichern": {
       const p = S.edit, alt = D.leute.find((x) => x.id === p.id), adm = istAdmin(); if (!adm) { p.name = alt.name; p.abteilung = alt.abteilung; } const n = p.name.trim();
       if (!n) { document.getElementById("e-name").classList.add("fehler"); meldung("Bitte einen Namen eingeben."); break; }
       if (D.leute.some((x) => x.name === n && x.id !== p.id)) { meldung("Diesen Namen gibt es schon."); break; }
-      const daten = { id: p.id || neueId(), name: n, abteilung: p.abteilung, funktion: p.funktion.trim(), geburtstag: p.geburtstag, notiz: p.notiz || "", farbe: p.farbe };
+      const daten = { id: p.id || neueId(), name: n, abteilung: p.abteilung, funktion: p.funktion.trim(), geburtstag: p.geburtstag, notiz: p.notiz || "", farbe: p.farbe, foto: p.foto || "" };
       if (p.id) {
         if (adm) { nameUmbenennen(p.altName, n);
         app.querySelectorAll('[data-a="ekom"]').forEach((b) => { const k = D.kom.find((x) => x.id === b.dataset.w);
@@ -1179,7 +1261,8 @@ app.addEventListener("click", (e) => {
       D.kom = D.kom.filter((x) => x.id !== S.edit.id); speichern(); zurueck(); break;
 
     // Einstellungen
-    case "schalter": { if (w === "animationen") { D.einst.je ??= {}; (D.einst.je[meinId()] ??= {})[w] = !mein(w); } else D.einst[w] = !D.einst[w]; speichern(); el.querySelector(".schalter").classList.toggle("an", !!(w === "animationen" ? mein(w) : D.einst[w])); document.body.classList.toggle("ohne-anim", !mein("animationen")); break; }
+    case "schalter": { if (w === "animationen") { D.einst.je ??= {}; (D.einst.je[meinId()] ??= {})[w] = !mein(w); } else D.einst[w] = !D.einst[w]; speichern(); if (w === "erledigtLoeschen") aufraeumen(); el.querySelector(".schalter").classList.toggle("an", !!(w === "animationen" ? mein(w) : D.einst[w])); document.body.classList.toggle("ohne-anim", !mein("animationen")); break; }
+    case "bestellerwahl": if (!nurAdmin()) break; D.einst.bestellerWahl = w; speichern(); zeichne(); break;
     case "akzent": D.einst.je ??= {}; (D.einst.je[meinId()] ??= {}).akzent = w; speichern(); zeichne(); break;
     case "ldazu": {
       const inp = document.getElementById("neu-" + el.dataset.l), n = inp.value.trim(); if (!n) break;
@@ -1238,18 +1321,20 @@ async function planWeg(id) {
 
 function senden() {
   const f = S.form; let fehlt = [];
-  for (const k of ["material", "menge", "person"]) if (!String(f[k] || "").trim()) fehlt.push(k);
+  for (const k of ["material", "menge", "lieferung", "person"]) if (!String(f[k] || "").trim()) fehlt.push(k);
   if (f.komArt === "kom" && !String(f.kommission || "").trim()) fehlt.push("kommission");
   if (f.komArt !== "kom") f.kommission = ""; else f.kommission = f.kommission.trim();
   fehlt.forEach((k) => { const el = document.getElementById("f-" + k); el?.classList.remove("fehler"); void el?.offsetWidth; el?.classList.add("fehler"); });
   if (fehlt.length) return meldung("Bitte alle Felder mit * ausfüllen.");
   // Neue Kommission gleich in die Liste aufnehmen
   if (f.komArt === "kom" && !D.kom.some((k) => k.name === f.kommission)) D.kom.push({ id: neueId(), name: f.kommission, abteilung: "", verantwortlich: "", plaene: [] });
+  f.lieferant = (f.lieferant || "").trim(); f.bemerkung = (f.bemerkung || "").trim();
   if (f.id) {
+    const alt = D.bestellungen.find((b) => b.id === f.id); if (f.status === "erledigt" && alt?.status !== "erledigt") f.erledigtAm = jetzt();
     const i = D.bestellungen.findIndex((b) => b.id === f.id); D.bestellungen[i] = { ...D.bestellungen[i], ...f };
     speichern(); S.zurueck.pop(); S.ansicht = "detail"; S.id = f.id; S.richtung = "zurueck"; zeichne(); meldung("Gespeichert");
   } else {
-    const b = { ...f, id: neueId(), status: "offen", erstellt: jetzt() };
+    const b = { ...f, id: neueId(), status: "offen", erstellt: jetzt(), erledigtAm: "" };
     D.bestellungen.push(b); speichern(); S.filter = "alle"; S.suche = ""; reiter("liste"); meldung("Bestellung gesendet ✓");
     app.querySelector(`[data-id="${b.id}"]`)?.classList.add("neu-da");
   }
