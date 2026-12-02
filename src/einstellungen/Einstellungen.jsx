@@ -18,6 +18,7 @@ import Symbole from "./Symbole.jsx";
 import MahnBilder from "./MahnBilder.jsx";
 import Nutzer from "./Nutzer.jsx";
 import ErpRechte from "./ErpRechte.jsx";
+import ServerStatus from "./ServerStatus.jsx";
 import { darfErpRechteSetzen } from "../daten/erpRechte.js";
 import Sicherung from "./Sicherung.jsx";
 import PlanwandArchiv from "./PlanwandArchiv.jsx";
@@ -93,7 +94,8 @@ function Einstellungen({ zu }) {
   let inhalt;
   if (offen === "allgemein") inhalt = <Allgemein bin={bin} />;
   else if (offen === "backup") inhalt = <Backup />;
-  else if (offen === "fehler") inhalt = <Fehlerprotokoll />;
+  // Oben der Server-Status (seit 1.1019.0), darunter das Protokoll
+  else if (offen === "fehler") inhalt = <><ServerStatus /><Fehlerprotokoll /></>;
   // Kreditorenrechnungen (nur Admins, seit 1.268.0) sind seit 1.999.0 im
   // HOFER-ERP unter Rechnungen → Fibu (Wunsch Patrick 1. Dezember 2026)
   else if (offen === "dokumente") inhalt = <><Dokumente />{alt.istAdmin() && <KreditorenUmgezogen />}</>;
@@ -628,6 +630,7 @@ function Fehlerprotokoll() {
                   <td className="klein">{e.seite || ""}</td>
                   <td className="klein">{e.person || ""}</td>
                   <td>{e.art === "Programmfehler" && <><span className="marke marke--warn">intern</span> </>}
+                    {e.art === "Server" && <><span className="marke marke--server">Server</span> </>}
                     {e.text || ""}
                     {e.zusatz && <div className="klein gedaempft">{e.zusatz}</div>}</td>
                 </tr>

@@ -377,6 +377,10 @@ function Anmeldung() {
     const px = (el, w) => parseFloat(getComputedStyle(el)[w]) || 0;
     const vw = window.innerWidth, vh = window.innerHeight;
     const handy = vw < 600;
+    // Am PC (Maus, breiter Bildschirm) etwas kleinere Kacheln (Wunsch Patrick
+    // 2. Dezember 2026: „die Felder etwas kleiner bei PC-Version“); iPad und
+    // Handy haben einen Finger als Zeiger und bleiben wie bisher.
+    const pc = vw >= 1024 && window.matchMedia && window.matchMedia("(pointer: fine)").matches;
     const luecke = handy ? 10 : 14;
     const karteX = px(karte, "paddingLeft") + px(karte, "paddingRight");
     const breiteMax = Math.min(vw * 0.96, vw - px(huelle, "paddingLeft") - px(huelle, "paddingRight"));
@@ -392,7 +396,7 @@ function Anmeldung() {
       const r = Math.ceil(zeitAnzahl / c);
       const nachBreite = (W - (c - 1) * luecke) / c;
       const nachHoehe = (H - (r - 1) * luecke) / r - zusatz + 8;
-      const k = Math.floor(Math.min(nachBreite, nachHoehe, handy ? 170 : 240));
+      const k = Math.floor(Math.min(nachBreite, nachHoehe, handy ? 170 : pc ? 160 : 240));
       if (k > best.kachel) best = { spalten: c, kachel: k };
     }
     const mass = { ...best, karte: Math.ceil(Math.min(breiteMax, Math.max(320,

@@ -183,7 +183,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1019.0";
+const APP_VERSION = "1.1021.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -1843,10 +1843,54 @@ function abrufBesetzt() {
   return new Response(JSON.stringify({ message: "Server überlastet, bitte kurz warten." }),
     { status: 503, headers: { "Content-Type": "application/json" } });
 }
+// Server-Lage (seit 1.1019.0, Wunsch Patrick 2. Dezember 2026: „dauerhaft
+// bei Fehlermeldung in Einstellungen … Meldungen bezüglich Server-Antwort,
+// ohne KI, einfach per Website-Check“). Jede Antwort des Servers, die hier
+// ohnehin vorbeikommt, wird mitgezählt; das kostet keine zusätzliche Anfrage.
+// Fällt der Server aus (keine Verbindung, 5xx), kommt ein Eintrag „Server“
+// ins Fehlerprotokoll, höchstens einer je Minute, sonst füllt ein Ausfall
+// mit 25 iPads das Protokoll in Sekunden.
+const serverLage = { gut: 0, fehler: 0, letzteGut: 0, letzterFehler: null, msListe: [] };
+let serverLogZuletzt = 0;
+function serverBereich(url) {
+  if (/\/auth\/v1\//.test(url)) return "Anmeldung";
+  if (/\/storage\/v1\//.test(url)) return "Dateiablage";
+  if (/\/functions\/v1\//.test(url)) return "Server-Funktion";
+  return "Datenbank";
+}
+function serverBeobachten(versprechen, url) {
+  if (!url || url.indexOf(SUPABASE_URL) !== 0) return versprechen;
+  const start = performance.now();
+  return versprechen.then((r) => {
+    const ms = Math.round(performance.now() - start);
+    if (r.status >= 500 || r.status === 0) serverFehler(serverBereich(url) + " antwortet mit Fehler " + r.status, url);
+    else {
+      serverLage.gut++; serverLage.letzteGut = Date.now();
+      serverLage.msListe.push(ms);
+      if (serverLage.msListe.length > 30) serverLage.msListe.shift();
+    }
+    return r;
+  }, (f) => {
+    // Abgebrochene Anfragen (Seitenwechsel) sind kein Serverfehler
+    if (!(f && f.name === "AbortError")) {
+      serverFehler(navigator.onLine === false ? "Gerät ohne Netz, " + serverBereich(url) + " nicht erreichbar"
+        : serverBereich(url) + " nicht erreichbar (" + ((f && f.message) || "keine Antwort") + ")", url);
+    }
+    throw f;
+  });
+}
+function serverFehler(text, url) {
+  serverLage.fehler++;
+  serverLage.letzterFehler = { zeit: Date.now(), text };
+  if (Date.now() - serverLogZuletzt < 60000) return;
+  serverLogZuletzt = Date.now();
+  fehlerMerken("Server", text, String(url || "").replace(SUPABASE_URL, "").split("?")[0].slice(0, 120));
+}
+
 function schonenderAbruf(eingabe, optionen = {}) {
   const url = typeof eingabe === "string" ? eingabe : (eingabe && eingabe.url) || String(eingabe);
   const methode = String(optionen.method || (eingabe && eingabe.method) || "GET").toUpperCase();
-  if (!/\/rest\/v1\//.test(url)) return fetch(eingabe, optionen);
+  if (!/\/rest\/v1\//.test(url)) return serverBeobachten(fetch(eingabe, optionen), url);
   const lesen = methode === "GET" || methode === "HEAD";
   if (lesen && (Date.now() < abrufPauseBis || abrufWarten.length >= ABRUF_STAU)) return Promise.resolve(abrufBesetzt());
   let schluessel = null;
@@ -1860,7 +1904,7 @@ function schonenderAbruf(eingabe, optionen = {}) {
   const ablauf = new Promise((fertig, fehler) => {
     const los = () => {
       abrufLaufen++;
-      fetch(eingabe, optionen).then((r) => {
+      serverBeobachten(fetch(eingabe, optionen), url).then((r) => {
         if ([502, 503, 504, 522, 524].includes(r.status)) {
           abrufPauseBis = Date.now() + abrufPauseMs;
           abrufPauseMs = Math.min(abrufPauseMs * 2, 120000);
@@ -11506,7 +11550,7 @@ Object.assign(alt, {
   farbzuteilungLaden, werkstoffKern, werkstoffSchluessel, werkstoffZuordnen, WERKSTOFFGRUPPEN,
   DOK_ARTEN, dokErkennen, dokZielSuchen, dokZielText,
   dokWaehlen, dokHochladen, dokLoeschen, wbgAufraeumen, personenLaden, fehlerAlsDatei,
-  FEHLER_SCHLUESSEL, themaJetzt, themaSetzen, fensterleisteFaerben, einstellungSetzen,
+  FEHLER_SCHLUESSEL, SUPABASE_URL, SUPABASE_KEY, serverLage, themaJetzt, themaSetzen, fensterleisteFaerben, einstellungSetzen,
   bestellmailText, bestellmailSetzen, BESTELLMAIL_VORGABE, bestellmailVorschau,
   APP_UNTERTITEL, LOGIN_ENDUNG, pinAnmelden, pinMeldung, geraetKontoMerken, geraetKonten,
   sitzungGemerkt, sitzungMerken, gemerktAnmelden, sitzung, istAndererNutzer,

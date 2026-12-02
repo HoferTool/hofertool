@@ -3,7 +3,7 @@
 // Pruefberichte.jsx und hoco/Pruefung.jsx sich nicht gegenseitig laden.
 import { alt } from "../../bruecke.jsx";
 
-// blatt: beim Sprung gleich das bearbeitbare Masse-Blatt öffnen (seit 1.1019.0)
+// blatt: beim Sprung gleich das bearbeitbare Masse-Blatt öffnen (seit 1.1021.0)
 export const qsSprung = { ansicht: null, masse: null, blatt: false };
 
 export function masseInQsOeffnen(hoco) {
