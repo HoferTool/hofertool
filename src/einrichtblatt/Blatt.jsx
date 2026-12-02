@@ -535,11 +535,16 @@ export function BlattSeite({ typ, paths, teil, typDaten, blatt, auftrag, bearbei
           bleiben (Wunsch Patrick, 2. November 2026) */}
           <EineZeile text={p.werkzeug && p.article_id && !p.ungeprueft && p.bezeichnung ? p.bezeichnung : ""} min={5} stil={platzStil(p, "bezeichnung")} html={(p.fmt || {}).bezeichnung} /></div>
         {mitAnsehen && markiert === nr && <div className="eba-ansehen" data-eba-ansehen={nr} onClick={(e) => e.stopPropagation()}>
+          {/* Eigene Karte in Bildschirmgrösse, nicht mit dem Blatt verkleinert
+              (seit 1.1011.1, Patrick 2. Dezember 2026: „kann man die zwei
+              Optionen nicht wirklich lesen“) */}
+          <div className="eba-ansehen__karte">
           {zeichnungen.map((z) => <button key={z.id} type="button" className="knopf knopf--klein knopf--haupt" data-eba-ansehen-pdf={z.id}
             onClick={() => betrachter(z.url, z.name + " · " + (p.werkzeug || ""), true)}>
             {zeichnungen.length === 1 ? "Ansehen" : z.name}</button>)}
           {bestellbar && <button type="button" className="knopf knopf--klein" data-eba-ansehen-bestellen=""
             onClick={() => { markieren(null); bestellen(nr, p); }}>Bestellen</button>}
+          </div>
         </div>}
       </div>
     );
@@ -1654,7 +1659,7 @@ function BlattFenster({ hocoNr, typId, zu, daten: start, nurLesen, gleichBearbei
         {istPdfSeite(zseite) ? <PdfSeiten seite={zseite} />
           : zseite
           ? <ZusatzSeite seite={zseite} bearbeiten={bearbeiten} inhaltBearbeiten={() => inhaltBearbeiten(seiteNr - 1)} />
-          : <div className="eba-zoom" style={{ zoom }}><BlattSeite typ={typ} paths={paths} teil={bearbeiten ? teilE : teil} typDaten={bearbeiten ? typE : typDaten} blatt={blatt} auftrag={auftrag}
+          : <div className="eba-zoom" style={{ zoom, "--eba-gegen": zoom < 1 ? Math.round(100 / zoom) / 100 : 1 }}><BlattSeite typ={typ} paths={paths} teil={bearbeiten ? teilE : teil} typDaten={bearbeiten ? typE : typDaten} blatt={blatt} auftrag={auftrag}
               bearbeiten={bearbeiten} aktiv={platz} artikelBilder={artikelBilder} aendern={aendern} fmtSetzen={kopfFmtSetzen} pruefen={darf}
               platzWahl={platzWahl} tauschen={tauschen} wechsel={wechsel || kopie} bestellen={darf ? bestellen : null}
               pdfs={imPad ? pdfs : null} markiert={markiert} markieren={imPad ? setMarkiert : null}
