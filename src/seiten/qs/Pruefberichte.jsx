@@ -28,7 +28,7 @@ import { STIL, briefkopf, unterschriftSchrift } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
 import FaKontrollen, { visaLaden } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
-import Pruefung, { MasseBlatt } from "../../hoco/Pruefung.jsx";
+import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
@@ -754,7 +754,7 @@ function VorlageLeer({ v, zurueck }) {
   return (
     <div className="pb" data-pbvorlage={v.hoco}>
       {createPortal(<MasseBlatt w={w} hoco={v.hoco} schreibt={darf()} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren}
-        zeilenWeg={zeilenWeg} zeileDazu={zeileDazu} schieben={schieben} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft}
+        zeilenWeg={zeilenWeg} zeileDazu={zeileDazu} schieben={schieben} ordnen={(ids, vor) => setW((x) => ({ ...x, zeilen: zeilenOrdnen(x.zeilen, ids, vor) }))} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft}
         speichern={speichern} zu={zurueck} titel={titel} label={"Prüfbericht " + v.hoco} weiterText={"Prüfbericht " + v.hoco + " · Fortsetzung"}
         standSetzen={setW} extra={extra} zuText="Die Änderungen an der Vorlage sind noch nicht in den Stammdaten gespeichert." />, document.body)}
     </div>
