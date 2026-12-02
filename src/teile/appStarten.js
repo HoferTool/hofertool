@@ -1,5 +1,5 @@
 // =================================================================
-//  INSTALLIERTE APP STARTEN, SONST TAB (seit 1.1012.0, aus dem ERP-Knopf
+//  INSTALLIERTE APP STARTEN, SONST TAB (seit 1.1017.0, aus dem ERP-Knopf
 //  von 1.1011.0 herausgelöst, damit HOFER-ERP und HOFERTIME dieselbe Logik
 //  nutzen; Wunsch Patrick 2. Dezember 2026: „neben dran gleich time button
 //  für hofertime“).

@@ -22,12 +22,9 @@ with sync_playwright() as p:
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
     pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(1200)
-    tab = pg.locator("[data-reiter='reklamationen'], button:has-text('Reklamationsmanagement')").first
-    if not tab.count(): fehler.append("Reiter Reklamationsmanagement fehlt")
-    # Seit 1.1004.0 im HOFER-ERP; unter QS nur noch ein Verweis
-    tab.click(); pg.wait_for_selector("[data-rk-zum-erp]")
-    if pg.locator("#rk").count() or "reklamation" not in (pg.get_attribute("[data-rk-zum-erp]", "href") or ""):
-        fehler.append("QS: Verweis statt Reklamationen fehlt")
+    # Seit 1.1016.0 kein Unterreiter mehr unter QS (nur noch im HOFER-ERP)
+    if pg.locator("[data-reiter='reklamationen'], button:has-text('Reklamationsmanagement')").count():
+        fehler.append("QS: Unterreiter Reklamationsmanagement noch da")
     # Die ERP-App hat eine eigene Adresse (…/erp/), die Seite lädt dort neu
     pg.goto(f"http://127.0.0.1:{PORT}/erp/#/erp", wait_until="domcontentloaded")
     pg.wait_for_selector("[data-erp-reiter='kalk']", timeout=20000); pg.wait_for_timeout(500)
@@ -171,6 +168,11 @@ with sync_playwright() as p:
     pg.click("#rk-vorschau-knopf"); pg.wait_for_timeout(200)
     if not pg.locator("#rk-vorschau").is_visible(): fehler.append("Vorschau-Knopf geht nicht")
     if BILDER: pg.screenshot(path=BILDER + "/rk-schmal.png")
+    # Alter Verweis im HoferTool führt ins ERP, Reiter Reklamationen
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/reklamationen", wait_until="domcontentloaded")
+    pg.wait_for_timeout(2500)
+    if "/erp/" not in pg.url or not pg.locator("[data-erp-reiter='reklamation'].aktiv").count():
+        fehler.append("Alter Verweis nicht ins ERP, Reiter Reklamationen: " + pg.url)
     br.close()
 
 print("Fehler:", "keine" if not fehler else "\n  " + "\n  ".join(fehler))

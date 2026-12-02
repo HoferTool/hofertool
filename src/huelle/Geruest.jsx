@@ -404,7 +404,7 @@ function Geruest() {
         <span className="kopf__luecke" />
         {/* Konto Pad Mode: welche Maschine dieses iPad ist */}
         <GeraetMarke />
-        {/* HOFER-ERP und HOFERTIME links neben der Suche (seit 1.1011.0 bzw. 1.1012.0, Wunsch Patrick
+        {/* HOFER-ERP und HOFERTIME links neben der Suche (seit 1.1011.0 bzw. 1.1017.0, Wunsch Patrick
             2. Dezember 2026: „soll einfach erp stehen ohne symbole, und neben dran gleich time button“):
             nur Text; installierte App, wenn möglich, sonst ein Tab; nur wer darf, nie Externe */}
         {alt.erpKnopfSehen && alt.erpKnopfSehen() &&

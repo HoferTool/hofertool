@@ -3,8 +3,16 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1012.0 (2. Dezember 2026): Knöpfe „ERP“ und „TIME“ in der Kopfzeile
+## 1.1017.0 (2. Dezember 2026): Knöpfe „ERP“ und „TIME“ in der Kopfzeile
 „ERP“ nur noch als Text, daneben „TIME“ öffnet HOFERTIME (installierte App am Computer, sonst Tab; nicht für Externe, Dienst, Gerätekonten). Gemeinsame Logik `src/teile/appStarten.js`, HOFERTIME-Manifest mit `web+hofertime`. Prüfstand `erp_knopf.py`.
+
+## 1.1016.0 (2. Dezember 2026): Unterreiter Reklamationsmanagement unter QS entfernt
+
+Das Reklamationsmanagement ist nur noch im HOFER-ERP (Reiter Reklamationen). Alte Verweise (#/reklamationen, #/qs/reklamationen) führen dorthin; ein gemerkter QS-Reiter fällt auf Ausschussmeldungen zurück. Daten unverändert.
+
+## 1.1012.0 (2. Dezember 2026)
+
+QS → Prüfberichte: der Knopf „Art. ohne Bericht“ neben dem Titel ist weg; „Artikel ohne Bericht“ ist jetzt eine Liste (`ArtOhneBericht` in `Pruefberichte.jsx`) und steht mit „Zuletzt bearbeitet“ und „Vorlagen aus der letzten Produktion“ nebeneinander (`.pb-listen`, schmal untereinander). Frischer Start der QS: „Zuletzt bearbeitet“ zeigt ohne Suche nur Protokolle ab 2. Dezember 2026, 23 Uhr (`PB_FRISCH_AB`); Admins haben dort „🗑 Alte löschen (n)“, das alle älteren Protokolle nach einer Rückfrage löscht und vorher eine JSON-Kopie herunterlädt. Prüfstand `pruefberichte.py`.
 
 ## 1.1011.0 (2. Dezember 2026): Knopf „ERP“ in der Kopfzeile
 
@@ -1859,3 +1867,10 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1010.1** (2. Dezember 2026): Prüfprotokoll im dunklen Modus lesbar: Auf dem weissen A4-Blatt bleiben Zeile unter der Maus, Feld mit Fokus und Abschnittszeilen hell (vorher fast schwarz mit dunkler Schrift). Test in pruefberichte.py.
 
 - **1.1011.1** (2. Dezember 2026): Einrichtblatt im Pad Mode: „Ansehen“ / „Bestellen“ beim angetippten Platz (Spezialwerkzeug mit PDF) als eigene Karte in Bildschirmgrösse (`--eba-gegen` hebt den Zoom des Blatts auf), grössere Knöpfe, feste Farben auch im dunklen Modus (vorher schwarz auf dunkel und winzig). Patrick: „kann man die zwei Optionen nicht wirklich lesen“.
+- **1.1013.0** (2. Dezember 2026): Prüfprotokoll-Vorlage: Felder zum Ausfüllen (Nr., Soll, Min, Max, Prüfmittel mit kleinem Pfeil) haben einen sichtbaren Rahmen, Teil 1–5 sind gestrichelt und blass. Markierte Zeilen lassen sich am Nummernfeld links packen und verschieben (blaue Linie zeigt das Ziel, Strg + Z nimmt zurück). Vorschau zeigt wie das echte Protokoll keine Min/Max, LL und AQL mehr. Knopf „Zu Prüfprotokoll …“ bei den Keyence-Berichten entfernt.
+## 1.1014.0 (2. Dezember 2026): Keyence-Berichte mehrfach wählen
+- QS → Keyence Berichte: Häkchen je Bericht und je HOCO Nr.; Leiste „N Berichte gewählt“ mit „Zusammen drucken“ (ein PDF, jeder Bericht auf eigener Seite, älteste zuerst) und „Zu Prüfprotokoll hinzufügen …“ (alle auf einmal, nur bei gleicher HOCO Nr.).
+- Prüfprotokoll → „+ Keyence-Bericht anfügen“: erst anhaken (auch „Alle“), dann „N hinzufügen“; beim Drucken des Protokolls kommen alle mit.
+- Bericht: „Datum und Uhrzeit der Messung“ weg (steht als „Gemessen“) und „Name der Messeinstellungsdaten“ (steht als „Messeinstellung“), Spalte Einheit immer „mm“. Test `keyence_mehrere.py`.
+
+- **1.1015.0** (2. Dezember 2026): Startseite: Ohne offene Umfrage rutscht die Umfrage-Karte ans Ende (`data-ans-ende`, `SpaltenFluss` sortiert solche Karten nach hinten und streckt beim Auffüllen die Karte darüber statt der leeren Umfrage); mit offener Umfrage wieder oben. Bestellungen und Geburtstage getauscht. Test `pruefstand/umfrage_ans_ende.py`.

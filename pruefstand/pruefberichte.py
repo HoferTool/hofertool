@@ -245,6 +245,8 @@ with sync_playwright() as p:
     pg.click("#pst-vorschau"); pg.wait_for_timeout(200)
     pruefe(pg.locator("#pst-mass-neu").count() == 0 and pg.locator("[data-pstblatt] td.pst-c-kn").count() == 0 and pg.locator("[data-pstkopf]").count() == 0, "Vorschau ohne Bearbeiten-Knöpfe")
     pg.screenshot(path="/tmp/pst_vorschau.png")
+    pruefe(pg.locator("[data-pstblatt] .pst-tol").count() == 0 and pg.locator("[data-pstblatt] th:text-is('AQL')").count() == 0
+           and pg.locator("[data-pstblatt] th:text-is('LL')").count() == 0, "Vorschau ohne Min/Max, LL und AQL wie das Protokoll")
     pg.click("#pst-vorschau"); pg.wait_for_timeout(200)
     pruefe(pg.locator("#pst-mass-neu").count() == 1, "zurück zum Bearbeiten")
     for i in range(18):
@@ -270,6 +272,26 @@ with sync_playwright() as p:
     pruefe(pg.locator("tr.pst-markiert").count() == 2 and nr() != vorher, "zwei markierte Zeilen nach oben: %s -> %s" % (vorher, nr()))
     pg.click("#pst-mark-runter"); pg.wait_for_timeout(150)
     pruefe(nr() == vorher, "und wieder nach unten: %s" % nr())
+    # Ganze Zeilen ziehen (seit 1.1013.0): markierte am Nummernfeld packen und nach oben ziehen
+    ids = lambda: pg.evaluate("() => [...document.querySelectorAll('[data-pstblatt] tbody tr[data-pstzeile]')].slice(0, 6).map(t => t.dataset.pstzeile)")
+    pg.wait_for_timeout(800)  # sonst zählt Strg + Z die Schritte davor mit
+    v = ids(); a = k0.nth(4).bounding_box(); z = k0.nth(0).bounding_box()
+    pg.mouse.move(a["x"] + 5, a["y"] + 5); pg.mouse.down()
+    pg.mouse.move(z["x"] + 5, z["y"] + 12, steps=6); pg.wait_for_timeout(100)
+    pruefe(pg.locator("tr.pst-ziel-oben").count() == 1, "blaue Linie zeigt das Ziel")
+    pg.mouse.move(z["x"] + 5, z["y"] + 3, steps=3); pg.mouse.up(); pg.wait_for_timeout(200)
+    n = ids()
+    pruefe(n[:2] == v[4:6] and n[2:6] == v[0:4], "zwei Zeilen nach oben gezogen: %s -> %s" % (v, n))
+    pruefe(pg.locator("tr.pst-markiert").count() == 2, "bleiben markiert")
+    pg.screenshot(path="/tmp/pst_gezogen.png"); pg.wait_for_timeout(800)
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(200)
+    pg.wait_for_timeout(800); pruefe(ids() == v, "Strg + Z nimmt das Ziehen zurück: %s" % ids())
+    # Antippen einer markierten Zeile ohne Ziehen: nur noch diese markiert
+    k0.nth(4).click(); k0.nth(5).click(modifiers=["Shift"]); k0.nth(5).click(); pg.wait_for_timeout(100)
+    pruefe(pg.locator("tr.pst-markiert").count() == 1, "Antippen markiert nur noch eine")
+    # Eingabefelder haben einen sichtbaren Rahmen
+    rahmen = pg.evaluate("() => getComputedStyle(document.querySelector('[data-pstblatt] .pst-soll')).borderTopStyle")
+    pruefe(rahmen == "solid", "Soll-Feld hat Rahmen: %s" % rahmen)
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
     # Zeilen markieren wie Excel: Kopf antippen, Shift bis zur vierten, leeren, dann löschen
     k = pg.locator("[data-pstkopf]")
@@ -332,9 +354,32 @@ with sync_playwright() as p:
     pg.locator("button:has-text('← Prüfberichte')").first.click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(1500)
     ll = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "ll"]
     pruefe(ll and ll[0].get("abgeschlossen_am") and (ll[0].get("kopf") or {}).get("autoZu"), "LL nach fertig von selbst abgeschlossen: %s" % json.dumps([{k: x.get(k) for k in ("job_id", "fa_nr", "abgeschlossen_am")} for x in ll]))
-    # Knopf „Art. ohne Bericht“ (seit 1.983.0)
+    # Liste „Artikel ohne Bericht“ (seit 1.983.0, als Liste neben den anderen seit 1.1012.0)
     pg.evaluate("() => TEST.daten.jobs.push({ id: 'jpb9', job_number: '88888-0001', fa_nr: '2026000999', plan_status: 'geplant', planned_from: '2026-12-03', target_quantity: 100 })")
-    pg.click("#pb-ohne-bericht"); pg.wait_for_selector("#pb-ohne"); pg.wait_for_timeout(800)
+    pruefe(pg.locator("#pb-ohne-bericht").count() == 0, "Knopf „Art. ohne Bericht“ ist weg")
+    pg.locator("button:has-text('Prüfberichte')").first.click(); pg.wait_for_timeout(300)
+    pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
+    pg.wait_for_selector("#pb-listen #pb-ohne [data-pbohne]", timeout=8000)
+    lage = pg.evaluate("() => ['#pb-ohne', '#pb-liste'].map(s => { const e = document.querySelector(s); return e ? Math.round(e.closest('.pb-karte').getBoundingClientRect().top) : null; })")
+    pruefe(lage[0] is not None and lage[0] == lage[1], "Listen stehen nebeneinander: %s" % lage)
+    import os
+    if os.environ.get("PB_BILDER"):
+        for b, h in ((1600, 1000), (1024, 1366), (390, 844)):
+            pg.set_viewport_size({"width": b, "height": h}); pg.wait_for_timeout(400)
+            pg.locator("#pb-listen").scroll_into_view_if_needed()
+            pg.screenshot(path="/tmp/pb_listen_%d.png" % b)
+            pruefe(pg.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 1"), "kein seitliches Rollen bei %d" % b)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+    # Alte Protokolle löschen (seit 1.1013.0)
+    pg.evaluate("() => TEST.daten.pruefprotokolle.push({ id: 'uralt', hoco_nr: '77777-0001', kopf: { art: 'erstteil' }, werte: {}, erstellt_am: '2026-11-01T08:00:00+00:00' })")
+    pg.evaluate("() => { location.hash = '#/start'; }"); pg.wait_for_timeout(500); pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
+    pruefe(pg.locator("[data-pbprotokoll='uralt']").count() == 0, "altes Protokoll ohne Suche nicht mehr in „Zuletzt bearbeitet“")
+    if pg.locator("#pb-alte-weg").count():
+        pg.click("#pb-alte-weg"); pg.wait_for_timeout(400)
+        pg.locator(".dialog button:has-text('Löschen')").last.click(); pg.wait_for_timeout(1500)
+        pruefe(not any(x.get("id") == "uralt" for x in pg.evaluate("() => TEST.daten.pruefprotokolle")), "„Alte löschen“ löscht das alte Protokoll")
+    else:
+        pruefe(False, "Knopf „Alte löschen“ fehlt")
     pg.screenshot(path="/tmp/pb_ohne.png")
     pruefe(pg.locator("[data-pbohne='88888-0001']").count() == 1, "geplanter Artikel ohne Masse in der Liste")
     pruefe(pg.locator("[data-pbohne='99999-0001']").count() == 0, "Artikel mit Massen nicht in der Liste")

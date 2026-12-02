@@ -18246,10 +18246,6 @@ body.dunkel .pb-blatt .pb-abschluss th { background: #e8eef6; }
 /* Titelzeile QS mit Knopf „Art. ohne Bericht“ (seit 1.983.0) */
 .qs-titelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .qs-titelzeile .seitentitel { margin-right: 0; }
-.pb-ohne { max-width: 560px; max-height: 85vh; display: flex; flex-direction: column; gap: 8px; }
-.pb-ohne__liste { overflow-y: auto; max-height: 60vh; }
-.pb-ohne .pb-suche { flex: none; width: 100%; min-height: 0; }
-.pb-ohne__liste { flex: 1 1 auto; min-height: 0; }
 
 /* Lieferplan: Bemerkung (Bestellnummer des Abrufs) nie zusammengedrückt, auch am Handy lesbar (1.985.1) */
 .lp-tab .lp-bem { min-width: 180px; }
@@ -18345,7 +18341,7 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick { cursor: pointer; }
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick:hover { background: color-mix(in srgb, var(--marke) 7%, transparent); }
 
-/* 1.1011.0: Knopf „ERP“ links neben der Suche in der Kopfzeile (Wunsch Patrick
+/* 1.1014.0: Knopf „ERP“ links neben der Suche in der Kopfzeile (Wunsch Patrick
    2. Dezember 2026), im Stil der Suche. Bis 1240 Punkte nur das Symbol, bis 1100
    Punkte (kleine iPads quer, iPad hochkant, Handy) ausgeblendet: dort ist neben
    dem mittigen „Pad Mode“ kein Platz mehr */
@@ -18376,6 +18372,18 @@ html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
 @media (max-width: 480px) {
   .kopf__rueck.kopf__hoco, .kopf__suche { width: 34px; height: 34px; padding: 0; justify-content: center; }
 }
+
+/* Prüfberichte: „Artikel ohne Bericht“, „Zuletzt bearbeitet“ und „Vorlagen“ nebeneinander (seit 1.1012.0),
+   auf schmalen Geräten untereinander. Breite Tabellen rollen in ihrer Karte, nie die Seite. */
+.pb-listen { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.pb-listen > .pb-karte { min-width: 0; flex: 1 1 300px; max-width: 100%; }
+.pb-listen > .pb-karte:nth-child(2) { flex: 2.2 1 620px; }
+.pb-listen > .pb-karte:nth-child(3) { flex: 1.3 1 380px; }
+.pb-listen__rollen { overflow-x: auto; max-height: 70vh; overflow-y: auto; }
+.pb-ohne__liste { max-height: 70vh; }
+.pb-ohne .pb-todo__eintrag b { white-space: nowrap; }
+.pb-listen .pb-kopfzeile { flex-wrap: wrap; }
+.pb-listen .pb-suche { min-width: 0; flex: 1 1 140px; }
 /* Einstellungen: Hintergrund deutlich verschwommen (Wunsch Patrick,
    2. Dezember 2026). Gilt immer, auch wenn Windows die Animationen
    abgeschaltet hat. Grosse Fenster sind seit 1.819.0 „frei“ (durchsichtig,
@@ -18416,8 +18424,50 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert td.pst-c-kopf { background: 
 .eba-seite .eba-ansehen .knopf--haupt { background: #0b3d91; color: #fff; -webkit-text-fill-color: #fff; }
 body.dunkel .eba-seite .eba-ansehen .knopf { background: #fff !important; color: #0b1a2e !important; -webkit-text-fill-color: #0b1a2e; border-color: #0b3d91; }
 body.dunkel .eba-seite .eba-ansehen .knopf--haupt { background: #0b3d91 !important; color: #fff !important; -webkit-text-fill-color: #fff; }
+/* Prüfprotokoll-Vorlage (1.1013.0, Patrick 2. Dezember 2026: „man checkt es gar nicht,
+   dass man dort was eingeben kann“): Felder, die man hier ausfüllt (Nr., Soll, Min, Max,
+   Prüfmittel), bekommen einen sichtbaren Rahmen wie ein Eingabefeld. Teil 1–5 werden
+   erst im Protokoll ausgefüllt und sind darum gestrichelt und blasser. Das Blatt bleibt
+   auch im dunklen Modus weiss, darum gelten die Farben für beide. */
+.pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled),
+body.dunkel .pst-a4 .pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled) {
+  border: 1px solid #a9bbcf !important; border-radius: 5px; background: #fff !important; }
+.pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled):hover { border-color: #5f86b3 !important; }
+.pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled):focus,
+body.dunkel .pst-a4 .pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled):focus {
+  outline: none; border-color: #0a5bd8 !important; box-shadow: 0 0 0 2px rgba(10,91,216,.2); background: #f7faff !important; }
+.pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled)::placeholder { color: #8a9aab; -webkit-text-fill-color: #8a9aab; opacity: 1; }
+.pst-a4-tabelle.pst-wie-protokoll td.pst-c-nr input:not(:disabled) { padding-left: 4px !important; padding-right: 2px !important; }
+.pst-a4-tabelle.pst-wie-protokoll .pst-sollzelle { padding: 2px 3px 0; }
+.pst-a4-tabelle.pst-wie-protokoll .pst-tolfelder { gap: 3px; padding: 3px 3px 3px; margin-top: 0; }
+.pst-a4-tabelle.pst-wie-protokoll .pst-tolfelder .pst-tol:not(:disabled) { padding: 2px 2px !important; }
+/* Prüfmittel wählen sieht aus wie eine Auswahl (kleiner Pfeil rechts) */
+.pst-a4-tabelle.pst-wie-protokoll td input.pst-pm:not(:disabled) {
+  padding-right: 18px !important; text-overflow: ellipsis;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235f7790' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 6px center !important; }
+.pst-a4-tabelle.pst-wie-protokoll td input.pst-pm:not(:disabled):focus { background-color: #f7faff !important; }
+.pst-blattfenster:not(.pst-vorschau) .pst-teilfeld,
+body.dunkel .pst-blattfenster:not(.pst-vorschau) .pst-teilfeld { border: 1px dashed #dde4ec; background: #f6f8fa; }
+.pst-a4-tabelle.pst-wie-protokoll td.pst-c-teil, body.dunkel .pst-a4 .pst-a4-tabelle.pst-wie-protokoll td.pst-c-teil { background: #fbfcfd; }
+/* Ganze Zeilen ziehen: markierte Zeilen am Nummernfeld packen, blaue Linie = Ziel */
+.pst-a4-tabelle tr.pst-markiert td.pst-c-kopf { cursor: grab; }
+.pst-a4-tabelle tr.pst-ziel-oben td { box-shadow: inset 0 3px 0 #0a5bd8; }
+.pst-a4-tabelle tr.pst-ziel-unten td { box-shadow: inset 0 -3px 0 #0a5bd8; }
+/* Keyence: mehrere Berichte anhaken, zusammen drucken oder anfügen (1.1014.0) */
+.mess__zeile { display: flex; align-items: center; }
+.mess__zeile > .mess__kopf { flex: 1; min-width: 0; }
+.mess__haken { width: 22px; height: 22px; margin: 0 0 0 10px; flex: none; cursor: pointer; }
+.mess__eintrag--gewaehlt > .mess__zeile { background: rgba(0, 56, 132, .08); }
+.mess__wahlleiste { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 8px 10px; margin-bottom: 8px; border: 2px solid #003884; border-radius: 10px; background: #eef3fa; }
+body.dunkel .mess__wahlleiste { background: #1c2a40; }
+.pb-keyence__wahlkopf { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 6px; }
+.pb-keyence__alle { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.pb-keyence__zeile { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid #ccd5e2; border-radius: 6px; cursor: pointer; }
+.pb-keyence__zeile--an { background: rgba(0, 56, 132, .08); border-color: #003884; }
+.pb-keyence__zeile input, .pb-keyence__alle input { width: 20px; height: 20px; flex: none; }
 
-/* 1.1012.0: „ERP“ und „TIME“ nur als Text, ohne Symbol (Wunsch Patrick 2. Dezember 2026:
+/* 1.1017.0: „ERP“ und „TIME“ nur als Text, ohne Symbol (Wunsch Patrick 2. Dezember 2026:
    „soll einfach erp stehen ohne symbole, und neben dran gleich time button für hofertime“).
    Beide gleich gestaltet; unter BREITE_AUS ausgeblendet, weil neben dem mittigen Pad Mode
    der Platz fehlt */

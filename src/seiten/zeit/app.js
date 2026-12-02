@@ -21,7 +21,7 @@ if (zeitApp && !/\/hofertime\//.test(location.pathname) && location.protocol ===
 }
 export const istZeitAdresse = () => /^#\/?zeit(\/|$)/.test(location.hash);
 
-// Knopf „TIME“ in der Kopfzeile des HoferTools (seit 1.1012.0, Wunsch Patrick
+// Knopf „TIME“ in der Kopfzeile des HoferTools (seit 1.1017.0, Wunsch Patrick
 // 2. Dezember 2026: „neben dran gleich time button für hofertime“): wie der
 // ERP-Knopf die installierte App HOFERTIME, wenn möglich, sonst ein Tab.
 // Die App meldet dafür die Adressart „web+hofertime:“ (public/hofertime/app.webmanifest).

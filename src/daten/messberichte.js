@@ -72,6 +72,14 @@ export async function messberichteNachIds(ids) {
   return ids.map((id) => (r.data || []).find((m) => m.id === id)).filter(Boolean);
 }
 
+// Kopfangaben ohne „Datum und Uhrzeit der Messung“: steht schon als
+// „Gemessen“ da (Wunsch Patrick 2. Dezember 2026: „Datum Zeit reicht gemessen“),
+// ebenso „Name der Messeinstellungsdaten“ = „Messeinstellung“
+export function messKopf(m) {
+  return m.kopf && typeof m.kopf === "object"
+    ? Object.entries(m.kopf).filter(([k, w]) => w && !/datum.*uhrzeit|uhrzeit.*datum|name der messeinstellung/i.test(k)) : [];
+}
+
 // Spalten und Zeilen so, dass das Urteil immer in der letzten Spalte steht
 export function messTabelle(m) {
   const spalten = Array.isArray(m.spalten) ? m.spalten : [];
@@ -83,7 +91,11 @@ export function messTabelle(m) {
     ? [...z.slice(0, -1), ...Array(breite - z.length).fill(""), z[z.length - 1]] : z);
   // Das Gerät schreibt das Urteil je Element in eine Spalte ohne Namen
   const namen = Array.from({ length: breite }, (_, i) => spalten[i] || (i === breite - 1 ? "Ergebnis" : ""));
-  return { namen, zeilen, breite };
+  // Einheit immer „mm“ (Wunsch Patrick 2. Dezember 2026: „ist immer so“);
+  // das Gerät lässt die Spalte oft leer
+  const ei = namen.findIndex((n) => /^einheit$/i.test(String(n).trim()));
+  const mitMm = ei < 0 ? zeilen : zeilen.map((z) => { const k = [...z]; while (k.length <= ei) k.push(""); k[ei] = "mm"; return k; });
+  return { namen, zeilen: mitMm, breite };
 }
 
 export const messZeit = (iso) => {
@@ -98,7 +110,7 @@ const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<":
 export function keyenceHtml(m) {
   const { namen, zeilen, breite } = messTabelle(m);
   const u = urteil(m.ergebnis);
-  const kopf = m.kopf && typeof m.kopf === "object" ? Object.entries(m.kopf).filter(([, w]) => w) : [];
+  const kopf = messKopf(m);
   const felder = [["HOCO Nr.", m.hoco_nr], ["Messeinstellung", m.einstellung], ["Gemessen", messZeit(m.gemessen_am)], ...kopf];
   const farbe = (x) => x === "schlecht" ? "#c00" : x === "gut" ? "#0a7a2f" : "#111";
   return "<style>.kyb{font-family:Arial,sans-serif;color:#111;font-size:10pt}"
@@ -144,6 +156,32 @@ export async function keyenceZuweisen(p, mid, an) {
   const { error } = await alt.db.from("pruefprotokolle").update({ kopf }).eq("id", p.id);
   if (error) throw error;
   alt.merkeSchritt(an ? "Keyence-Bericht angefügt" : "Keyence-Bericht entfernt",
+    alt.rueckSetz("pruefprotokolle", { kopf: p.kopf || {} }, { id: p.id }));
+  return kopf;
+}
+
+// Mehrere Berichte auf einmal (seit 1.1014.0, Wunsch Patrick 2. Dezember 2026:
+// „zuerst mehrere anwählen können, dann hinzufügen, drucken, dass sie kommen“).
+// Ein PDF mit allen gewählten Berichten, jeder auf eigener Seite, älteste zuerst.
+export async function keyencePdfMehrere(liste) {
+  if (liste.length === 1) return keyencePdf(liste[0]);
+  const [{ blattPdf }, { STIL, briefkopf }] = await Promise.all([import("../seiten/qs/achtdPdf.js"), import("../seiten/qs/achtdBlatt.js")]);
+  const sortiert = [...liste].sort((a, b) => String(a.gemessen_am || "").localeCompare(String(b.gemessen_am || "")));
+  const hocos = [...new Set(sortiert.map((m) => m.hoco_nr).filter(Boolean))];
+  return blattPdf("<style>" + STIL + "</style>" + briefkopf()
+    + sortiert.map((m, i) => (i ? "<div class='pdf-neue-seite'></div>" : "") + keyenceHtml(m)).join(""),
+    "Messberichte Keyence " + hocos.join(", ") + " · " + sortiert.length + " Berichte");
+}
+
+// Mehrere Berichte in einem Schritt einem Protokoll anfügen (ein Speichern,
+// ein Rückgängig). Gibt den neuen Kopf zurück.
+export async function keyenceZuweisenMehrere(p, mids) {
+  const alt_ = Array.isArray((p.kopf || {}).keyence) ? p.kopf.keyence : [];
+  const neu = [...alt_, ...mids.filter((x) => !alt_.includes(x))];
+  const kopf = { ...(p.kopf || {}), keyence: neu };
+  const { error } = await alt.db.from("pruefprotokolle").update({ kopf }).eq("id", p.id);
+  if (error) throw error;
+  alt.merkeSchritt(mids.length === 1 ? "Keyence-Bericht angefügt" : mids.length + " Keyence-Berichte angefügt",
     alt.rueckSetz("pruefprotokolle", { kopf: p.kopf || {} }, { id: p.id }));
   return kopf;
 }

@@ -3,7 +3,7 @@
 # (ohne Vermerk der installierten App), Mitarbeiter ohne erpSehen und Externe
 # sehen ihn nicht; bis 1240 Punkte nur das Symbol, bis 1100 ausgeblendet
 # (kein Platz neben dem mittigen Pad Mode), kein Überlappen.
-# Seit 1.1012.0 nur Text „ERP“, ohne Symbol, daneben gleich gestaltet „TIME“ (HOFERTIME).
+# Seit 1.1017.0 nur Text „ERP“, ohne Symbol, daneben gleich gestaltet „TIME“ (HOFERTIME).
 import time, os
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
