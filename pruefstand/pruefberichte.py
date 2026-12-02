@@ -386,6 +386,8 @@ with sync_playwright() as p:
     # Liste „Artikel ohne Bericht“ (seit 1.983.0, als Liste neben den anderen seit 1.1012.0)
     pg.evaluate("() => TEST.daten.jobs.push({ id: 'jpb9', job_number: '88888-0001', fa_nr: '2026000999', plan_status: 'geplant', planned_from: '2026-12-03', target_quantity: 100 })")
     pg.evaluate("() => TEST.daten.jobs.push({ id: 'jpb10', job_number: '77777-0002', fa_nr: '2026000998', plan_status: 'geplant', planned_from: '2026-12-04', target_quantity: 100 })")
+    # Protokoll ohne Masse in den Stammdaten: die Vorlage bleibt trotzdem (1.1025.1)
+    pg.evaluate("() => TEST.daten.pruefprotokolle.push({ id: 'pv1', hoco_nr: '77777-0002', kopf: { art: 'erstteil' }, werte: {}, erstellt_am: new Date().toISOString() })")
     pg.evaluate("() => TEST.daten.pruefbericht_dateien.push({ id: 'dv1', hoco_nr: '77777-0002', name: '77777-0002 Pruefbericht.xlsx', url: 'http://127.0.0.1/x.xlsx', quelle: 'ordner', geaendert: '2026-10-01T08:00:00Z' })")
     pruefe(pg.locator("#pb-ohne-bericht").count() == 0, "Knopf „Art. ohne Bericht“ ist weg")
     pg.locator("button:has-text('Prüfberichte')").first.click(); pg.wait_for_timeout(300)
