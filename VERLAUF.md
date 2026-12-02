@@ -3,6 +3,11 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1030.1 (3. Dezember 2026): Pad-Kachel „Notizbücher“ nicht mehr abgeschnitten
+
+- Seit der Kachel PP QS sind die Kacheln Notizbücher und Keyence auf dem iPad nur gut 80 px breit; „Notizbücher“ lief links und rechts hinaus. Der Name wird in schmalen Kacheln jetzt etwas kleiner (`stil.css`, Prüfstand `pad_handy`).
+- Prüfstand `waschprog` liest den gemerkten WBG-Zwischenspeicher unter dem neuen Namen `hofer.wbgfelder3` (seit 1.1001.0).
+
 ## 1.1030.0 (3. Dezember 2026): Prüfprotokoll auch ohne Visum der Prüfmasse
 
 Haben die Prüfmasse noch kein Visum, fragen QS-Protokoll und PP QS gleich beim Öffnen, ob die Masse geprüft sind, und beim Abschliessen, ob alle stimmen. Im QS-Protokoll setzt „Ja“ das Visum der Prüfmasse mit, „Nein“ öffnet die Prüfmasse. Mit Visum keine Fragen. Prüfstand `pb_ohne_visum.py`.
