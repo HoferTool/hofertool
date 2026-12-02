@@ -51,8 +51,10 @@ with sync_playwright() as p:
     pg.evaluate("TEST.daten.pruefprotokolle[0].kopf = { ...(TEST.daten.pruefprotokolle[0].kopf || {}), keyence: ['m1'] }")
 
     # Prüfberichte: Protokoll öffnen, Bericht ist angefügt, zweiten dazu
-    pg.click("[data-unter='qs/pruefberichte']"); pg.wait_for_selector("[data-pbprotokoll='p1']")
-    pg.click("[data-pbprotokoll='p1']"); pg.wait_for_selector("#pb-keyence [data-pbkeyence='m1']")
+    # Seit 1.1024.0 keine Liste „Zuletzt bearbeitet“ mehr: Protokoll über die Suche (Strg + F) öffnen
+    pg.click("[data-unter='qs/pruefberichte']"); pg.wait_for_selector("#pb-listen")
+    pg.keyboard.press("Control+f"); pg.wait_for_timeout(400); pg.keyboard.type("4711"); pg.wait_for_timeout(600)
+    pg.keyboard.press("Enter"); pg.wait_for_selector("#pb-keyence [data-pbkeyence='m1']")
     pruefe("KONZENTR" in pg.inner_text("#pb-keyence"), "Bericht im Protokoll sichtbar")
     pg.click("#pb-keyence-anfuegen"); pg.wait_for_selector("[data-pbkeyence-wahl='m2']")
     pruefe(pg.locator("[data-pbkeyence-wahl='m1']").count() == 0, "Schon angefügter steht nicht zur Wahl")

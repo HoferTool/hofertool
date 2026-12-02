@@ -1,7 +1,13 @@
 # Sperre vor „läuft“ (seit 1.783.0, Wunsch Patrick 24. November 2026): verlangt
 # der Stamm der HOCO Nr. eine Erstteilprüfung, geht ein Auftrag erst auf „läuft“,
 # wenn für genau diesen Auftrag eine Erstteilprüfung abgeschlossen ist. Nur erfundene Daten.
-import time
+import time, os, re, sys
+# Die Sperre ist seit „Neue QS ohne Sperren“ aus (QS_SPERRE = false, Entscheid Patrick).
+# Solange sie aus ist, gibt es hier nichts zu prüfen.
+_q = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "daten", "pruefbericht.js"), encoding="utf-8").read()
+if re.search(r"QS_SPERRE\s*=\s*false", _q):
+    print("info  QS_SPERRE ist aus, Sperre wird nicht geprüft")
+    print("Fehler: keine"); sys.exit(0)
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
 server_starten(); time.sleep(0.4)

@@ -72,8 +72,10 @@ with sync_playwright() as p:
 
     # Im Prüfprotokoll: beide wegnehmen, dann über Alle + hinzufügen wieder dazu
     pg.evaluate("TEST.daten.pruefprotokolle[0].kopf.keyence = []")
-    pg.click("[data-unter='qs/pruefberichte']"); pg.wait_for_selector("[data-pbprotokoll='p1']")
-    pg.click("[data-pbprotokoll='p1']"); pg.wait_for_selector("#pb-keyence-anfuegen")
+    # Seit 1.1024.0 keine Liste „Zuletzt bearbeitet“ mehr: Protokoll über die Suche (Strg + F) öffnen
+    pg.click("[data-unter='qs/pruefberichte']"); pg.wait_for_selector("#pb-listen")
+    pg.keyboard.press("Control+f"); pg.wait_for_timeout(400); pg.keyboard.type("4711"); pg.wait_for_timeout(600)
+    pg.keyboard.press("Enter"); pg.wait_for_selector("#pb-keyence-anfuegen")
     pg.click("#pb-keyence-anfuegen"); pg.wait_for_selector("[data-pbkeyence-wahl='m2']")
     pruefe(pg.is_disabled("#pb-keyence-hinzufuegen"), "Ohne Haken kein Hinzufügen")
     pg.check("#pb-keyence-alle")

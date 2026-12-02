@@ -232,6 +232,11 @@ with sync_playwright() as p:
     # AQL und Prüfniveau seit 1.1026.1 nicht mehr im Blatt (kommt später)
     pruefe(pg.locator("[data-pstblatt] [data-aqleingabe], [data-pstblatt] [data-niveaueingabe]").count() == 0 and pg.locator("[data-pstblatt] [data-pstkopffeld=alltol]").count() == 1, "ohne AQL/Niveau, mit Kopf im Blatt")
     pruefe(pg.locator("[data-pstseite]").count() == 1 and pg.locator("[data-pstblatt] tbody tr").count() == 5, "Masse-Blatt mit 5 Massen")
+    # Werkzeuge und Hinweise links neben dem Blatt, nicht mehr im Blatt (1.1027.0)
+    pruefe(pg.locator("[data-pstseitenleiste] #pst-mass-neu").count() == 1 and pg.locator("[data-pstseite] [data-pstzusatz]").count() == 0, "Werkzeuge in der Seitenleiste, nichts Zusätzliches im Blatt")
+    lb = pg.evaluate("() => { const a = document.querySelector('[data-pstseitenleiste]').getBoundingClientRect(), s = document.querySelector('[data-pstseite]').getBoundingClientRect(); return [a.right, s.left]; }")
+    pruefe(lb[0] <= lb[1], "Seitenleiste links neben dem Blatt: %s" % lb)
+    pg.screenshot(path="/tmp/pst_seitenleiste.png")
     mins = pg.evaluate("() => [...document.querySelectorAll('[data-psttol$=\":min\"]')].map(i => i.value)")
     pruefe(len(mins) >= 1 and any(m for m in mins), "Toleranz Min/Max vorausgefüllt: %s" % mins[:3])
     # Prüfmittel/Hinweis über das kleine Fenster wählen

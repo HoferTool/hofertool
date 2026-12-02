@@ -18600,3 +18600,29 @@ body.dunkel .pb-hoco-ok { color: #fff !important; }
 .pst-leiste-knoepfe .pb-visum-offen { color: #ff9b8f; font-size: .8rem; }
 body.dunkel .pst-leiste-knoepfe .pb-visum-ok { color: #9be3b0 !important; }
 body.dunkel .pst-leiste-knoepfe .pb-visum-offen { color: #ff9b8f !important; }
+
+/* QS Masse-Blatt: Werkzeuge und Hinweise links neben dem Blatt (seit 1.1027.0).
+   Schmal: Streifen unter der Leiste; breit (Platz neben dem Blatt): Spalte links,
+   das Blatt bleibt in der Mitte, rechts bleiben die Knöpfe je Zeile. */
+.pst-rumpf { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pst-seitenleiste { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 14px; background: #2a3240; color: #fff; }
+.pst-seitenleiste__gruppe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pst-seitenleiste .knopf { background: transparent; border-color: #5a6472; color: #fff; min-height: 36px; }
+.pst-seitenleiste .knopf:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+.pst-seitenleiste .pst-zeichen { display: inline-flex; gap: 4px; }
+.pst-seitenleiste .pst-markleiste { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px; border-radius: 8px; background: rgba(255,255,255,.08); }
+.pst-seitenleiste .pst-markleiste b { color: #fff; font-size: .85rem; }
+.pst-seitenleiste .pst-blattzusatz { margin: 0; padding: 0; background: none; border: 0; }
+.pst-seitenleiste .pst-blattzusatz p { margin: 0; color: #e3e9f0; font-size: .85rem; }
+.pst-seitenleiste .pst-blattzusatz .hinweis { background: rgba(255,200,80,.15); border-left: 3px solid #f0b429; padding: 6px 8px; border-radius: 4px; }
+body.dunkel .pst-seitenleiste { background: #2a3240; }
+@media (min-width: 1360px) {
+  .pst-seitenleiste { position: absolute; left: 14px; top: 20px; width: calc((100% - 795px) / 2 - 34px); max-width: 280px; max-height: calc(100% - 40px); overflow: auto;
+    flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 12px; padding: 12px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.3); z-index: 2; }
+  .pst-seitenleiste__gruppe { flex-direction: column; align-items: stretch; }
+  .pst-seitenleiste__gruppe > .knopf { justify-content: flex-start; }
+  .pst-seitenleiste .pst-zeichen { flex-wrap: wrap; }
+}
+/* „Artikel ohne Bericht“ als Tabelle wie die Vorlagen (seit 1.1027.0): HOCO Nr. nie umbrechen */
+#pb-ohne-liste th, #pb-ohne-liste td:first-child, #pb-ohne-liste td:nth-child(3) { white-space: nowrap; }
+#pb-ohne-liste tr { cursor: pointer; }

@@ -506,7 +506,7 @@ export default function Pruefberichte() {
 function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   // „Weitere anzeigen“ wie in den anderen Listen: je 30 mehr (Wunsch Patrick 27. November 2026)
   const [letzteAnzahl, setLetzteAnzahl] = useState(30);
-  // Eigene Suche für „Vorlagen aus der letzten Produktion“ (seit 1.1020.0)
+  // Eigene Suche für „Vorlagen von den letzten Artikeln“ (früher „aus der letzten Produktion“) (seit 1.1020.0)
   const [vSuche, setVSuche] = useState("");
   const [legt, setLegt] = useState(false);
   // Je Spalte ein eigenes Suchfeld (seit 1.839.0, Patrick: „bei allen separat“)
@@ -637,14 +637,14 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
       {(daten.dateien || []).length ? (
         <section className="pb-karte" id="pb-letzte">
           <div className="pb-kopfzeile">
-            <h3 className="pb-titel">Vorlagen aus der letzten Produktion</h3>
+            <h3 className="pb-titel">Vorlagen von den letzten Artikeln</h3>
             <input type="search" className="pb-suche" id="pb-letzte-suche" placeholder="HOCO Nr., Index suchen" value={vSuche}
               onChange={(e) => setVSuche(e.target.value)} />
           </div>
           <p className="klein">Aus dem Prüfbericht der letzten Produktion wird eine leere Vorlage (je Index, alle Seiten zusammen), solange es für die HOCO Nr. noch kein Protokoll in der App gibt. Mit dem ersten Protokoll in der App fällt sie weg, danach bleiben alle Protokolle gespeichert.</p>
           {!letzteZeigen.length ? <p className="klein">{letzte.length ? "Nichts gefunden." : "Alle HOCO Nummern haben schon ein Protokoll in der App."}</p> : (
             <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-letzte-liste">
-              <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Visum</th><th>Bericht</th><th>Stand</th><th /></tr></thead>
+              <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Visum</th><th>Seiten</th><th>Stand</th><th /></tr></thead>
               <tbody>
                 {letzteZeigen.map((x) => { const b = masseBestaetigt(stammJe.get(x.hoco), x.idx); return (
                   <tr key={x.d.id} data-pbletzte={x.hoco} onClick={() => vorlageAnsehen(x)}>
@@ -652,7 +652,9 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                       title={b ? bestaetigtTitel(b) : "Prüfmasse noch nicht bestätigt"}>{x.hoco}</b></td>
                     <td className="nowrap">{x.idx || <b className="pb-idx-fehlt" title="Weder im Bericht noch in den Stammdaten ein Index">fehlt</b>}</td>
                     <td className="nowrap" data-pbletztevisum="">{b ? <b title={bestaetigtTitel(b)}>{b.visum}</b> : null}</td>
-                    <td className="klein pb-letzte-name" title={x.dateien.map((d) => d.name).join(", ")}>{x.d.name}{x.dateien.length > 1 ? " · " + x.dateien.length + " Seiten" : ""}</td>
+                    {/* Ohne Dateinamen (seit 1.1027.0, Patrick: „Bericht soll weg, die Info ist useless,
+                        Anz. Seiten aber gut“); der Name bleibt als Hinweis beim Darüberfahren */}
+                    <td className="klein nowrap" data-pbletzteseiten="" title={x.dateien.map((d) => d.name).join(", ")}>{x.dateien.length}</td>
                     <td className="klein nowrap">{zeitText(x.zeit)}</td>
                     <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbletzteansehen={x.d.id}
                       onClick={(e) => { e.stopPropagation(); vorlageAnsehen(x); }}>Vorlage</button></td>
@@ -1757,16 +1759,22 @@ export function ArtOhneBericht({ oeffnen, mitVorlage }) {
       </div>
       <p className="klein">Geplante, rüstende und laufende Aufträge ohne erfasste Prüfmasse und ohne Vorlage aus einem Excel. Am besten vor dem Rüsten anlegen.</p>
       {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{ohneVorlage.length ? "Nichts gefunden." : "Alle Artikel haben einen Bericht oder eine Vorlage."}</p> : (
-        <ul className="pb-todo__kompakt pb-ohne__liste">
-          {zeigen.slice(0, 300).map((x) => (
-            <li key={x.job_number}>
-              <button type="button" className="pb-todo__eintrag" data-pbohne={x.job_number} onClick={() => oeffnen(x.job_number)}>
-                <b>{x.job_number}</b>
-                <small>{x.maschine || "?"} · {STAND[x.plan_status] || x.plan_status}{x.planned_from ? " ab " + datumText(x.planned_from) : ""}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
+        // Gleiche Tabelle wie die Vorlagen rechts (seit 1.1027.0, Patrick 3. Dezember 2026:
+        // „das sollte gleiches Format haben wie Vorlagen“)
+        <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-ohne-liste">
+          <thead><tr><th>HOCO Nr.</th><th>Maschine</th><th>Stand</th><th /></tr></thead>
+          <tbody>
+            {zeigen.slice(0, 300).map((x) => (
+              <tr key={x.job_number} data-pbohne={x.job_number} onClick={() => oeffnen(x.job_number)}>
+                <td className="nowrap"><b>{x.job_number}</b></td>
+                <td className="klein">{x.maschine || "?"}</td>
+                <td className="klein nowrap" title={STAND[x.plan_status] || x.plan_status}>{x.planned_from ? datumText(x.planned_from) : STAND[x.plan_status] || x.plan_status}</td>
+                <td className="nowrap"><button type="button" className="knopf knopf--klein"
+                  onClick={(e) => { e.stopPropagation(); oeffnen(x.job_number); }}>Anlegen</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
       )}
     </section>
   );

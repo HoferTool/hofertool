@@ -411,23 +411,6 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
         <span className="betrachter__titel">{label || "Prüfprotokoll-Vorlage " + hoco}
           <span className="pst-leiste-info">{w.zeilen.filter((z) => !z.abschnitt).length} Masse · {seiten.length} {seiten.length === 1 ? "Seite" : "Seiten"}{vorschau ? " · Vorschau" : ""}</span></span>
         <div className="betrachter__knoepfe pst-leiste-knoepfe">
-          {schreibt ? <>
-            {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
-              <b>{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert</b>
-              <button type="button" className="knopf knopf--klein" data-pstabschnittdavor="" title="Abschnitt vor der markierten Zeile einfügen"
-                onClick={() => { const i = Math.min(...markiert.map(idx)); setMark(new Set()); zeileDazu(true, i); }}>§ davor</button>
-              <button type="button" className="knopf knopf--klein" id="pst-mark-leeren" onClick={leeren}>Leeren</button>
-              <button type="button" className="knopf knopf--klein" id="pst-mark-weg" onClick={loeschen}>Löschen</button>
-              <button type="button" className="knopf knopf--klein" onClick={() => setMark(new Set())}>Aufheben</button>
-            </span> : null}
-            <span className="pst-zeichen" data-pstzeichen="">
-              {["Ø", "±"].map((z) => <button key={z} type="button" className="knopf knopf--klein" data-pstzeichen-knopf={z}
-                title={z + " einfügen"} onMouseDown={(e) => e.preventDefault()} onClick={() => zeichenEinsetzen(z)}>{z}</button>)}
-              <FormLage behalten={(e) => e.preventDefault()} einsetzen={zeichenEinsetzen} />
-            </span>
-            <button type="button" className="knopf knopf--klein" id="pst-mass-neu" onClick={() => zeileDazu(false)}>+ Mass</button>
-            <button type="button" className="knopf knopf--klein" id="pst-abschnitt-neu" onClick={() => zeileDazu(true)}>+ Abschnitt</button>
-          </> : null}
           {darf ? <button type="button" className={"knopf knopf--klein" + (vorschau ? " pst-vorschau-an" : "")} id="pst-vorschau"
             title={vorschau ? "Zurück zum Bearbeiten" : "So sieht das Prüfprotokoll aus"} onClick={() => { setMark(new Set()); setVorschau((x) => !x); }}>
             {vorschau ? "✎ Bearbeiten" : "👁 Vorschau"}</button> : null}
@@ -442,6 +425,34 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
           bearbeitbar (Patrick 27. November 2026: „die Vorlage zum Bearbeiten soll genau
           gleich anzeigen wie wenn man es ausfüllt“). Teil 1–5, FA, Maschine, Entscheid usw.
           stehen grau da, ausgefüllt werden sie erst im Protokoll. */}
+      {/* Werkzeuge und Hinweise links neben dem Blatt statt oben im Blatt (seit 1.1027.0,
+          Patrick 3. Dezember 2026: „du hast ja links und rechts eine Menge Platz neben
+          dem Blatt … nicht zu viele Sachen duplizieren, so einfach wie möglich“).
+          Rechts bleibt frei für die Knöpfe je Zeile; oben nur Titel, Vorschau,
+          Prüfmasse OK und Schliessen. Auf schmalen Bildschirmen als Streifen oben. */}
+      <div className="pst-rumpf">
+      {(schreibt || (zusatz && !vorschau)) ? (
+        <aside className="pst-seitenleiste" data-pstseitenleiste="">
+          {schreibt ? <div className="pst-seitenleiste__gruppe">
+              <span className="pst-zeichen" data-pstzeichen="">
+                {["Ø", "±"].map((z) => <button key={z} type="button" className="knopf knopf--klein" data-pstzeichen-knopf={z}
+                  title={z + " einfügen"} onMouseDown={(e) => e.preventDefault()} onClick={() => zeichenEinsetzen(z)}>{z}</button>)}
+                <FormLage behalten={(e) => e.preventDefault()} einsetzen={zeichenEinsetzen} />
+              </span>
+              <button type="button" className="knopf knopf--klein" id="pst-mass-neu" onClick={() => zeileDazu(false)}>+ Mass</button>
+              <button type="button" className="knopf knopf--klein" id="pst-abschnitt-neu" onClick={() => zeileDazu(true)}>+ Abschnitt</button>
+              {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
+                <b>{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert</b>
+                <button type="button" className="knopf knopf--klein" data-pstabschnittdavor="" title="Abschnitt vor der markierten Zeile einfügen"
+                  onClick={() => { const i = Math.min(...markiert.map(idx)); setMark(new Set()); zeileDazu(true, i); }}>§ davor</button>
+                <button type="button" className="knopf knopf--klein" id="pst-mark-leeren" onClick={leeren}>Leeren</button>
+                <button type="button" className="knopf knopf--klein" id="pst-mark-weg" onClick={loeschen}>Löschen</button>
+                <button type="button" className="knopf knopf--klein" onClick={() => setMark(new Set())}>Aufheben</button>
+              </span> : null}
+          </div> : null}
+          {zusatz && !vorschau ? zusatz : null}
+        </aside>
+      ) : null}
       <div className="pst-seiten">
         {seiten.map((seite, n) => (
           <div className="pb-blatt pst-a4 hell-bleibt" key={n} data-pstseite={n + 1}>
@@ -456,7 +467,6 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                 <div className="pst-grau"><small>Material</small><b>vom Auftrag</b></div>
                 <div className="pst-grau"><small>Bestellte Menge</small><b>vom Auftrag</b></div>
               </div>
-              {zusatz && !vorschau ? zusatz : null}
               <div className="pb-felder pst-grau"><label>FA Nr.<input disabled /></label><label className="pb-felder__rechts">Maschine<select disabled><option>vom Auftrag</option></select></label></div>
             </> : <p className="klein pst-a4-weiter">{weiterText || "Prüfprotokoll " + hoco + " · Fortsetzung"}</p>}
             <table className="pb-tabelle pst-a4-tabelle pst-wie-protokoll">
@@ -512,6 +522,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
             <p className="pst-a4-fuss klein">Seite {n + 1} von {seiten.length}</p>
           </div>
         ))}
+      </div>
       </div>
     </div>
   );
