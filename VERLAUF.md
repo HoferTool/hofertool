@@ -3,6 +3,9 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1017.0 (2. Dezember 2026): Knöpfe „ERP“ und „TIME“ in der Kopfzeile
+„ERP“ nur noch als Text, daneben „TIME“ öffnet HOFERTIME (installierte App am Computer, sonst Tab; nicht für Externe, Dienst, Gerätekonten). Gemeinsame Logik `src/teile/appStarten.js`, HOFERTIME-Manifest mit `web+hofertime`. Prüfstand `erp_knopf.py`.
+
 ## 1.1016.0 (2. Dezember 2026): Unterreiter Reklamationsmanagement unter QS entfernt
 
 Das Reklamationsmanagement ist nur noch im HOFER-ERP (Reiter Reklamationen). Alte Verweise (#/reklamationen, #/qs/reklamationen) führen dorthin; ein gemerkter QS-Reiter fällt auf Ausschussmeldungen zurück. Daten unverändert.

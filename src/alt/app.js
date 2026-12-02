@@ -3336,6 +3336,12 @@ function erpSehen(u) {
 function erpKnopfSehen() {
   return !ARCHIV && !erpApp && erpSehen(profil) && !istExtern();
 }
+// Knopf „TIME“ daneben (seit 1.1017.0): wer HOFERTIME nutzen darf (wie seiteSichtbar("zeit")
+// und zeit_darf() in der Datenbank), nie Externe, nicht im Archiv und nicht in ERP/HOFERTIME selbst
+function zeitKnopfSehen() {
+  if (ARCHIV || erpApp || zeitApp || !profil || istExtern()) return false;
+  return istAdmin() || (meineRolle() !== "dienst" && !profil.andere_nutzer);
+}
 // Hofer + Co Zahlensprint zum Reihen lernen: nur mit dem Vermerk reihenSehen am Konto
 // (Wunsch Patrick 14. November 2026: „nur für Patrick Ruch“)
 function reihenSehen(u) {
@@ -11484,7 +11490,7 @@ Object.assign(alt, {
   betriebsferienKw: () => BETRIEBSFERIEN_KW.slice(), notizZusammen, dialogSchliessen, leerlaufAktiv,
   problemMelden, zwischenablageSetzen, werkstoffText, planAktualisieren,
   planKonflikteLoesen, planAufruecken, zeichnungErsetzen, zeichnungEntfernen, wbgEntfernen, einrichtblattEntfernen, ablageLoeschen,
-  sucheVorladen, schrittZurueck, sucheOeffnen, erpKnopfSehen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
+  sucheVorladen, schrittZurueck, sucheOeffnen, erpKnopfSehen, zeitKnopfSehen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
   PLAN_INFO_FELDER, planInfoWahl, AUFTRAG_FENSTER_FELDER, auftragFensterAus,
   meineRolle, zeichneSeite,
   masseBerechnen, isMobil, istTippgeraet, zuHeute, hocoFenster, sucheDialog, serverStempel,
