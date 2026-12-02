@@ -1884,3 +1884,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1020.0 (2. Dezember 2026): QS → Prüfberichte: End-/Zwischenkontrolle erst nach abgeschlossener Erstteilprüfung (ohne Skip); „Zuletzt bearbeitet“ nur ein Suchfeld, Prüfmasse-Knopf nimmt die Suche; Vorlagen mit eigener Suche.
 - **1.1021.0** (2. Dezember 2026): HOCO-Stammdaten → Prüfung: Knopf heisst „Zum Prüfbericht“ und öffnet in QS → Prüfberichte gleich das bearbeitbare Masse-Blatt (`qsSprung.blatt`, `blattAuf` in `Pruefung.jsx`).
 - **1.1022.0** (2. Dezember 2026): QS → Prüfberichte: Zwischenseite „Prüfmasse <HOCO>“ entfernt. Alle Wege (Zum Prüfbericht, Artikel ohne Masse, Nummer eintippen, Anpassen aus der Checkliste) öffnen gleich das bearbeitbare Masse-Blatt; AQL, Prüfniveau, Excel-Hinweis und benötigte Lehren stehen oben im Blatt, Schliessen führt zurück.
+
+- **1.1023.0** (2. Dezember 2026): Prüfprotokoll-Vorlage: Jede Zeile hat links einen Griff. Packen und ziehen verschiebt die Zeile (markierte kommen alle mit); sie wandert beim Ziehen schon in die neue Lücke und hebt sich gelb mit Schatten ab. Die Pfeile ↑ ↓ oben und die blaue Ziellinie sind weg.
