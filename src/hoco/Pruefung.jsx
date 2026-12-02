@@ -205,7 +205,7 @@ function seitenTeilen(zeilen) {
 }
 
 // Markierte Zeilen (ids) als Block vor die Zeile „vor“ setzen, ohne „vor“ ans Ende
-// (seit 1.1012.0, Zeilen am Nummernfeld ziehen). Reihenfolge im Block bleibt.
+// (seit 1.1013.0, Zeilen am Nummernfeld ziehen). Reihenfolge im Block bleibt.
 export function zeilenOrdnen(zeilen, ids, vor) {
   const block = zeilen.filter((z) => ids.has(z.id));
   if (!block.length || ids.has(vor)) return zeilen;
@@ -240,7 +240,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
     const [i, j] = [idx(a), idx(b)].sort((x, y) => x - y);
     return new Set(w.zeilen.slice(i, j + 1).map((z) => z.id));
   };
-  // Ganze Zeilen ziehen (seit 1.1012.0, Patrick 2. Dezember 2026: „es fehlt die
+  // Ganze Zeilen ziehen (seit 1.1013.0, Patrick 2. Dezember 2026: „es fehlt die
   // Option, eine ganze Zeile zu packen und zu verschieben“): am Nummernfeld einer
   // schon markierten Zeile drücken und ziehen verschiebt alle markierten Zeilen;
   // eine blaue Linie zeigt, wo sie landen. Bei unmarkierten Zeilen markiert Ziehen
@@ -509,7 +509,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                     <td><input className="pst-pm" data-pstpm={z.id} readOnly value={pmAnzeige(z)} disabled={!schreibt} placeholder={schreibt ? "wählen …" : ""}
                       title="Antippen: Prüfmittel, Prüfstifte oder Hinweis wählen"
                       onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} /></td>
-                    {/* Vorschau wirklich wie das Protokoll (1.1012.0, Patrick: „Max und Min
+                    {/* Vorschau wirklich wie das Protokoll (1.1013.0, Patrick: „Max und Min
                         sieht man dort ja gar nicht“): ohne Min/Max, LL und AQL */}
                     {vorschau ? null : <><td className="pst-c-ll"><input type="checkbox" checked={!!z.ll} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "ll", !z.ll)} /></td>
                     <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} /></td></>}

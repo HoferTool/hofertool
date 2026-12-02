@@ -45,7 +45,7 @@ with sync_playwright() as p:
     pg.click("[data-keyence-pdf='m1']"); pg.wait_for_timeout(2500)
     pruefe(pg.evaluate("window.__blobs.length") >= 1, "Sauberer Bericht als PDF")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
-    # Knopf „Zu Prüfprotokoll …“ ist seit 1.1012.0 weg (Patrick 2. Dezember 2026);
+    # Knopf „Zu Prüfprotokoll …“ ist seit 1.1013.0 weg (Patrick 2. Dezember 2026);
     # angefügt wird im Prüfprotokoll selbst
     pruefe(pg.locator("[data-keyence-zuweisen]").count() == 0, "Kein Knopf „Zu Prüfprotokoll …“ mehr")
     pg.evaluate("TEST.daten.pruefprotokolle[0].kopf = { ...(TEST.daten.pruefprotokolle[0].kopf || {}), keyence: ['m1'] }")

@@ -18430,7 +18430,7 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert td.pst-c-kopf { background: 
 .eba-seite .eba-ansehen .knopf--haupt { background: #0b3d91; color: #fff; -webkit-text-fill-color: #fff; }
 body.dunkel .eba-seite .eba-ansehen .knopf { background: #fff !important; color: #0b1a2e !important; -webkit-text-fill-color: #0b1a2e; border-color: #0b3d91; }
 body.dunkel .eba-seite .eba-ansehen .knopf--haupt { background: #0b3d91 !important; color: #fff !important; -webkit-text-fill-color: #fff; }
-/* Prüfprotokoll-Vorlage (1.1012.0, Patrick 2. Dezember 2026: „man checkt es gar nicht,
+/* Prüfprotokoll-Vorlage (1.1013.0, Patrick 2. Dezember 2026: „man checkt es gar nicht,
    dass man dort was eingeben kann“): Felder, die man hier ausfüllt (Nr., Soll, Min, Max,
    Prüfmittel), bekommen einen sichtbaren Rahmen wie ein Eingabefeld. Teil 1–5 werden
    erst im Protokoll ausgefüllt und sind darum gestrichelt und blasser. Das Blatt bleibt
