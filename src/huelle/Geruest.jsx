@@ -16,6 +16,7 @@ import { anmeldungAbbauen } from "./Anmeldung.jsx";
 import { GeraetMarke } from "../pad/geraet.jsx";
 import { UNTERREITER, reiterAktiv, reiterBeobachten, reiterWaehlen, menuePunkt, hatUnter } from "./unterreiter.js";
 import { todosSichtbar, istPlanerTab } from "../pad/planerTab.js";
+import { zeitAppOeffnen } from "../seiten/zeit/app.js";
 import { erpImEigenenFenster, erpFensterOeffnen, istErpFenster, erpAppOeffnen } from "../seiten/erp/erpFenster.js";
 
 // Todo des Planers unten in der Seitenleiste, nur für Admins (seit 1.536.0).
@@ -403,14 +404,15 @@ function Geruest() {
         <span className="kopf__luecke" />
         {/* Konto Pad Mode: welche Maschine dieses iPad ist */}
         <GeraetMarke />
-        {/* HOFER-ERP links neben der Suche (seit 1.1011.0, Wunsch Patrick 2. Dezember 2026):
-            installierte App, wenn möglich, sonst ein Tab; nur wer das ERP sehen darf, nie Externe */}
+        {/* HOFER-ERP und HOFERTIME links neben der Suche (seit 1.1011.0 bzw. 1.1012.0, Wunsch Patrick
+            2. Dezember 2026: „soll einfach erp stehen ohne symbole, und neben dran gleich time button“):
+            nur Text; installierte App, wenn möglich, sonst ein Tab; nur wer darf, nie Externe */}
         {alt.erpKnopfSehen && alt.erpKnopfSehen() &&
           <button type="button" className="kopf__erp" id="kopf-erp" title="HOFER-ERP öffnen"
-            onClick={() => erpAppOeffnen()}>
-            <img src="erp/icon-192.png" alt="" />
-            <span>ERP</span>
-          </button>}
+            onClick={() => erpAppOeffnen()}>ERP</button>}
+        {alt.zeitKnopfSehen && alt.zeitKnopfSehen() &&
+          <button type="button" className="kopf__erp kopf__time" id="kopf-time" title="HOFERTIME öffnen"
+            onClick={() => zeitAppOeffnen()}>TIME</button>}
         <button className="kopf__suche" id="kopf-suche" title="Suchen (Strg + F)"
           onClick={() => alt.sucheOeffnen()} onMouseEnter={vorladen} onFocus={vorladen}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

@@ -12,12 +12,28 @@
 // Seit 1.627.1 hat HOFERTIME eine echte eigene Adresse …/hofertime/
 // (eigenes Manifest, sonst bot Chrome nur „In App öffnen“ des HoferTools an).
 // Alte Adressen mit ?app=hofertime führen dorthin.
+import { appStarten, appVermerken } from "../../teile/appStarten.js";
+
 export const zeitApp = /\/hofertime\/(index\.html)?$/.test(location.pathname)
   || /(^|[?&])app=hofertime(&|$)/.test(location.search);
 if (zeitApp && !/\/hofertime\//.test(location.pathname) && location.protocol === "https:") {
   location.replace(new URL("hofertime/", location.href.split(/[?#]/)[0].replace(/[^/]*$/, "")).href + "#/zeit");
 }
 export const istZeitAdresse = () => /^#\/?zeit(\/|$)/.test(location.hash);
+
+// Knopf „TIME“ in der Kopfzeile des HoferTools (seit 1.1012.0, Wunsch Patrick
+// 2. Dezember 2026: „neben dran gleich time button für hofertime“): wie der
+// ERP-Knopf die installierte App HOFERTIME, wenn möglich, sonst ein Tab.
+// Die App meldet dafür die Adressart „web+hofertime:“ (public/hofertime/app.webmanifest).
+const ZEIT_APP_MERK = "hofer_zeit_app";
+if (zeitApp) appVermerken(ZEIT_APP_MERK);
+export function zeitAdresse() {
+  return location.href.split(/[?#]/)[0].replace(/[^/]*$/, "").replace(/(erp|hofertime)\/$/, "") + "hofertime/#/zeit";
+}
+export function zeitAppOeffnen() {
+  return appStarten({ merk: ZEIT_APP_MERK, protokoll: "web+hofertime", adresse: zeitAdresse(), name: "hofertime",
+    titel: "HOFERTIME", ohneApp: !!(window.TEST && window.TEST.zeitOhneApp) });
+}
 
 if (zeitApp) {
   try {
