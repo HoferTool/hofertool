@@ -1912,3 +1912,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1027.0 (3. Dezember 2026): Keyence-Bericht sauber umbrechen und direkt öffnen
 - PDF-Blätter mit Briefkopf: keine halben Tabellenzeilen mehr am Seitenende (Randverschiebung ab Seite 2 behoben), Tabellenkopf auf Folgeseiten wiederholt.
 - QS → Keyence Berichte: Bericht antippen öffnet gleich den fertigen Bericht (PDF); Hinweis, dass die Berichte dauerhaft gespeichert bleiben.
+
+## 1.1027.1 (3. Dezember 2026): Produktion → „EB bearbeiten“
+- Der Unterreiter „Infos zum Richten“ heisst jetzt „EB bearbeiten“ (Wunsch Patrick). Adresse `#/produktion` mit Reiter `richten` bleibt gleich, alte Lesezeichen und gemerkte Reiter gehen weiter.
