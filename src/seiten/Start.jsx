@@ -17,7 +17,6 @@ import { Ziffern } from "../effekte/Ziffern.jsx";
 import Durchfahrt from "./start/Durchfahrt.jsx";
 import Batterien from "./start/Batterien.jsx";
 import Jubilaeen from "./start/Jubilaeen.jsx";
-import HeuteOffen from "./start/HeuteOffen.jsx";
 import OhneWbg from "./start/OhneWbg.jsx";
 import KalenderKarte from "./start/Kalender.jsx";
 import Systemzustand from "./start/Systemzustand.jsx";
@@ -167,6 +166,7 @@ export default function Start({ auffrischen, module }) {
             Spalten, so füllen die anderen Karten den Platz neben der hohen
             Umfrage (Patrick 24. November 2026: „soll immer auffüllen, so gut
             wie möglich“); vorher stand neben ihr nur der kurze Kalender */}
+        {/* 1.1026.0: „Heute noch offen“ ist jetzt der rote Balken links oben (Patrick 3. Dezember 2026) */}
         <SpaltenFluss>
           <Umfragen auffrischen={auffrischen} />
           <KalenderKarte auffrischen={auffrischen} />
@@ -174,7 +174,6 @@ export default function Start({ auffrischen, module }) {
           <BestellKurz auffrischen={auffrischen} />
           {probSehen && <Probleme liste={prob.daten} fehler={prob.fehler} neu={prob.neu} />}
           <Materialausgabe auffrischen={auffrischen} />
-          <HeuteOffen auffrischen={auffrischen} />
           {!kopflos && <Geburtstage leute={geb.daten} fehler={geb.fehler} />}
           <OhneWbg auffrischen={auffrischen} />
           <Batterien auffrischen={auffrischen} />
@@ -222,9 +221,8 @@ export default function Start({ auffrischen, module }) {
       {module && <KalenderKarte auffrischen={auffrischen} />}
       {/* Dienstjubiläen alle 5 Jahre, nur Admins (Wunsch Patrick 18. November 2026) */}
       <Jubilaeen auffrischen={auffrischen} />
-      {/* Maschinen ohne Stückzahl von heute oder ohne Stückzeit
-          (Wunsch Patrick 26. Oktober 2026) */}
-      <HeuteOffen auffrischen={auffrischen} />
+      {/* „Heute noch offen“ seit 1.1026.0 als roter Balken links oben
+          unter Pad Mode (src/huelle/StueckzahlMahnung.jsx) */}
       {/* Laufende Aufträge ohne WBG (Wunsch Patrick 28. Oktober 2026) */}
       <OhneWbg auffrischen={auffrischen} />
       {/* Fällige Backup-Batterien für alle (Wunsch Patrick 21. Oktober 2026) */}

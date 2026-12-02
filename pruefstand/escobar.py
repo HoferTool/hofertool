@@ -1,7 +1,7 @@
 # Mahnbild („Escobar“, 1.265.0, Wunsch Patrick 29. Oktober 2026): kein
 # Leuchten, solange an der Maschine gerüstet wird, und nicht am Tag, an
 # dem der Auftrag auf „läuft“ ging, erst ab dem Tag danach. Gilt für die
-# Kacheln im Pad und für „Heute noch offen“ auf der Startseite.
+# Kacheln im Pad (bis 1.1025 auch für „Heute noch offen“ auf der Startseite).
 import time
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
@@ -36,16 +36,15 @@ with sync_playwright() as p:
     pg.add_init_script("window.OHNE_SITZUNG = false;")
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
     werktag = pg.evaluate("[1,2,3,4,5].includes(new Date().getDay())")
-    stk = pg.evaluate("[...document.querySelectorAll('[data-heuteoffen=stk]')].map(b => b.dataset.maschine)")
-    zeit = pg.evaluate("[...document.querySelectorAll('[data-heuteoffen=zeit]')].map(b => b.dataset.maschine)")
-    print("Stückzahl fehlt:", stk, "Stückzeit fehlt:", zeit)
-    pruefe("seit gestern: Stückzeit mahnt", "m-k1" in zeit)
-    if werktag: pruefe("seit gestern: Stückzahl mahnt", "m-k1" in stk)
-    pruefe("seit heute läuft: nichts", "m-l1" not in stk and "m-l1" not in zeit)
-    pruefe("Rüsten an der Maschine: nichts", "m-k2" not in stk and "m-k2" not in zeit)
-
-    # Pad der Maschine m-k1: blinkt; dann Start heute, dann Rüsten daneben
-    pg.click("[data-heuteoffen=zeit][data-maschine=m-k1]"); pg.wait_for_timeout(1500)
+    # Seit 1.1026.0 gibt es „Heute noch offen“ auf der Startseite nicht mehr,
+    # darum geht der Test über Pad Mode zur Maschine m-k1
+    pg.locator("button:has-text('Pad Mode'):visible").first.click(); pg.wait_for_selector("#pad [data-padwo='parks']")
+    pg.click("#pad [data-padwo='parks']"); pg.wait_for_selector("#pad [data-park]")
+    park = pg.evaluate("TEST.daten.machines.find(m => m.id === 'm-k1').park_id")
+    pg.click(f"#pad [data-park='{park}']"); pg.wait_for_timeout(800)
+    if pg.locator("#pad [data-padtyp='t1']").count(): pg.click("#pad [data-padtyp='t1']"); pg.wait_for_timeout(800)
+    pg.locator("#pad .pad-kachel--maschine").filter(has_text=pg.evaluate("window.A")).first.click()
+    pg.wait_for_selector("#pad .pad-stk-zahl"); pg.wait_for_timeout(1500)
     nervt = lambda: pg.locator("#pad .pad-karte2--nervt").count()
     pruefe("Pad seit gestern: Kacheln blinken", nervt() == (2 if werktag else 1))
     def neu():

@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1026.0 (3. Dezember 2026): Roter Balken „Stückzahlen zu melden“ statt Karte „Heute noch offen“
+
+Die rote Karte „Heute noch offen“ ist von der Startseite (und `#/startneu`) weg. Stattdessen steht oben in der Leiste links neben „Pad Mode“ ein roter Balken „n Stückzahlen zu melden“, nur wenn etwas fehlt; ein Klick zeigt die Maschinen, ein Klick auf eine öffnet ihr Pad (`src/huelle/StueckzahlMahnung.jsx`, eingebaut in `padKnopfEinbauen`). Stückzeit mahnt er nicht (wird beim Beenden gefragt). Zählt alle 10 Minuten, beim Zurückkehren in den Tab und nach jeder gespeicherten Stückzahl neu. Prüfstand `heute_offen.py`, `escobar.py` geht jetzt über Pad Mode.
+
 ## 1.1025.1 (3. Dezember 2026): Artikel mit Excel nie in „Artikel ohne Bericht“
 
 Jeder Artikel mit Excel-Prüfbericht fehlt jetzt in „Artikel ohne Bericht“; die Vorlage rechts fällt mit einem Protokoll nur weg, wenn die HOCO Nr. auch Masse in den Stammdaten hat.
