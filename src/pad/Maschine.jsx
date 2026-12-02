@@ -624,7 +624,7 @@ export default function Maschine({ d }) {
     const t = setTimeout(() => padZeichnen(), 20000);
     return () => clearTimeout(t);
   }, [standUnbekannt, m.id]);
-  // PP QS (seit 1.1024.0, Wunsch Patrick 2. Dezember 2026): auf Rüsten
+  // PP QS (seit 1.1025.0, Wunsch Patrick 2. Dezember 2026): auf Rüsten
   // steht statt Art. Info die Prod-Selbstprüfung. Geht der Auftrag danach
   // auf „läuft“ (Freigabe der QS), kommt einmal die Meldung mit dem
   // Hinweis auf Stücklänge und Stückzeit, und die Kachel ist wieder Art. Info.

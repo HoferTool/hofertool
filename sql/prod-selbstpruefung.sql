@@ -1,5 +1,5 @@
 -- =================================================================
---  PROD-SELBSTPRÜFUNG „PP QS“ (1.1024.0, Wunsch Patrick 2. Dezember 2026)
+--  PROD-SELBSTPRÜFUNG „PP QS“ (1.1025.0, Wunsch Patrick 2. Dezember 2026)
 --  Bevor die Produktion die Erstteile zur QS bringt, misst sie selbst
 --  ein ganzes Teil. Früher auf einem Papierprotokoll, jetzt im Pad als
 --  Abhakliste: jedes Mass i.O. abhaken, nur bei einer Abweichung den

@@ -1,5 +1,5 @@
 // =================================================================
-//  PROD-SELBSTPRÜFUNG „PP QS“ (seit 1.1024.0, Wunsch Patrick
+//  PROD-SELBSTPRÜFUNG „PP QS“ (seit 1.1025.0, Wunsch Patrick
 //  2. Dezember 2026: „bevor Leute von Prod Erstteilprüfungsteile zur QS
 //  bringen, messen sie ein ganzes Teil … per Pad ausfüllen finde ich
 //  kacke, tolerieren würde ich Checkboxen durcharbeiten statt aufschreiben“)

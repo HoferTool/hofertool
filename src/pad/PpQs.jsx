@@ -1,6 +1,6 @@
 // =================================================================
 //  PAD MODE: PP QS, PROD-SELBSTPRÜFUNG VOR DER ERSTTEILPRÜFUNG
-//  (seit 1.1024.0, Wunsch Patrick 2. Dezember 2026: „wenn die Maschine
+//  (seit 1.1025.0, Wunsch Patrick 2. Dezember 2026: „wenn die Maschine
 //  zu richten ist, soll der Button ersetzt werden durch Erstteilprüfung
 //  (kurz PP QS) und man soll es dort machen können“)
 //  Steht der Auftrag auf Rüsten, steht im Dashboard statt der Kachel
