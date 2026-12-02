@@ -19,11 +19,10 @@ def unterschreiben(pg, nur_sig=False):
     for _ in range(4):
         pg.wait_for_timeout(500)
         if pg.locator("#pb-sig").count():
-            pg.fill("#pb-sig-name", "Test Prüfer")
-            b = pg.locator("#pb-sig-feld").bounding_box()
-            pg.mouse.move(b["x"] + 30, b["y"] + 60); pg.mouse.down()
-            for i in range(10): pg.mouse.move(b["x"] + 40 + i * 15, b["y"] + 60 + (i % 3) * 12)
-            pg.mouse.up(); pg.click("#pb-sig-ok"); pg.wait_for_timeout(1000)
+            # Seit 1.1006.0 Visum wählen, Unterschrift wie bei der Bestellung
+            if not pg.locator("#pb-sig-visum").input_value(): pg.select_option("#pb-sig-visum", "Ramona")
+            pg.wait_for_timeout(600)
+            pg.click("#pb-sig-ok"); pg.wait_for_timeout(1000)
             # danach noch offene Rückfragen bestätigen
             for _ in range(2):
                 if pg.locator(".dialog-huelle").count():
@@ -114,14 +113,16 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1300)
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle")
     pruefe(len(pp) == 1 and pp[0].get("fa_nr") == "2026000111" and pp[0].get("job_id") == "jpb1", "Erstteil mit FA und Auftrag")
-    pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("T.E"); pg.wait_for_timeout(200)
+    pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("Ramona"); pg.wait_for_timeout(200)
     pruefe(pg.locator("select[data-pbmaschinewahl]").count() == 1, "Maschine als Auswahlliste")
     pg.evaluate("() => { window.__toasts = []; new MutationObserver(() => document.querySelectorAll('.toast-bereich > *').forEach(t => window.__toasts.includes(t.textContent) || window.__toasts.push(t.textContent))).observe(document.body, { childList: true, subtree: true }); }")
     pg.click("#pb-abschliessen"); pruefe(unterschreiben(pg), "Unterschrift-Fenster beim Abschliessen")
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle")
     ab = [((x.get("kopf") or {}).get("abschluss") or {}) for x in pp if x.get("abgeschlossen_am")]
-    pruefe(ab and ab[0].get("name") == "Test Prüfer" and str(ab[0].get("bild", "")).startswith("data:image/png"), "Name und Unterschrift gespeichert")
-    pruefe(pg.locator("[data-pbabschluss='Erstteilprüfung'] img").count() == 1 and pg.locator("[data-pbabschluss='Endkontrolle'] img").count() == 0, "Block unten: Erstteil unterschrieben, Endkontrolle leer")
+    pruefe(ab and ab[0].get("name") == "Ramona" and ab[0].get("sig") == "Ramona" and ab[0].get("visum") == "Ramona", "Visum, Name und Unterschrift gespeichert: %s" % ab[:1])
+    pruefe(pg.locator("[data-pbabschluss='Erstteilprüfung'] .pb-sigschrift").count() == 1 and pg.locator("[data-pbabschluss='Endkontrolle'] .pb-sigschrift").count() == 0, "Block unten: Erstteil unterschrieben, Endkontrolle leer")
+    opts = pg.locator("[data-pbvisum]").last.locator("option").all_inner_texts()
+    pruefe(all(n in " ".join(opts) for n in ("Ramona", "Flavia", "Nadia", "Patricia", "Rita")) and "T.E" not in " ".join(opts), "Visum nur die QS-Leute: %s" % opts)
     pruefe(pp and pp[0].get("abgeschlossen_am"), "abgeschlossen")
     pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600); suche(pg)
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 0, "Erstteil nicht mehr offen")
@@ -136,7 +137,7 @@ with sync_playwright() as p:
     pg.click("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]"); pg.wait_for_selector("#pb-kontrolle")
     pg.click("[data-pbkontrolle=zwischen]"); pg.wait_for_timeout(300)
     pruefe("Zwischenkontrolle" in pg.inner_text("#pb-blatt"), "Titel Zwischenkontrolle")
-    pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("T.E"); pg.wait_for_timeout(200)
+    pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("Ramona"); pg.wait_for_timeout(200)
     pg.click("#pb-abschliessen"); pg.wait_for_timeout(1000)
     leerfrage = pg.locator(".dialog-huelle:has-text('leer')").count()
     pruefe(leerfrage == 0, "keine Frage nach leeren Feldern")
@@ -181,7 +182,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb3]")
     pg.click("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb3]"); pg.wait_for_selector("[data-pbcheckliste]")
     pg.click("button:has-text('Alle abhaken')"); pg.click("#pb-check-quittieren"); pg.wait_for_selector("#pb-blatt")
-    pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("T.E"); pg.wait_for_timeout(200)
+    pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("Ramona"); pg.wait_for_timeout(200)
     pg.click("#pb-abschliessen"); unterschreiben(pg)
     pg.wait_for_timeout(1000)
     st = pg.evaluate("() => TEST.daten.jobs.find(j => j.id === 'jpb3').plan_status")

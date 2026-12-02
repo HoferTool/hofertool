@@ -24,7 +24,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { alt, useDaten } from "../../bruecke.jsx";
 import { passtWoerter } from "../../teile/Suchfeld.jsx";
 import { useSeitenSuche } from "../../teile/seitenSuche.js";
-import { STIL, briefkopf } from "./achtdBlatt.js";
+import { STIL, briefkopf, unterschriftSchrift } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
 import FaKontrollen, { visaLaden } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
@@ -141,16 +141,45 @@ function stammdatenOeffnen(nr) {
   alt.prod.hocoOffen = nr; alt.prod.hocoSuche = nr; alt.hocoFenster();
 }
 
-// Visum-Auswahl: Kürzel aller aktiven Personen; ein altes, getipptes Visum bleibt wählbar
-function VisumWahl({ wert, aus, setzen }) {
-  const [visa, setVisa] = useState([]);
-  useEffect(() => { let weg = false; visaLaden().then((l) => { if (!weg) setVisa(l); }); return () => { weg = true; }; }, []);
+// Visum-Auswahl nur mit den Leuten der QS (seit 1.1006.0, Wunsch Patrick
+// 2. Dezember 2026: „Visum soll man auswählen können, es sind folgende Leute“).
+// Die Liste steht in app_config „qs_visum“ (Admins ändern sie im Fenster
+// beim Abschliessen), sonst diese Vornamen. Gibt es eine Person mit dem
+// Vornamen, gilt ihr Kürzel und ihr ganzer Name. Ein altes Visum bleibt wählbar.
+const QS_VISUM_STANDARD = ["Ramona", "Flavia", "Nadia", "Patricia", "Rita"];
+let qsVisaCache = null;
+async function qsVisumNamen() {
+  try {
+    const r = await alt.db.from("app_config").select("wert").eq("schluessel", "qs_visum").maybeSingle();
+    const l = r.data && JSON.parse(r.data.wert || "null");
+    if (Array.isArray(l) && l.length) return l.map(String);
+  } catch (_) { /* dann die Vorgabe */ }
+  return QS_VISUM_STANDARD;
+}
+export async function qsVisa(neu) {
+  if (qsVisaCache && !neu) return qsVisaCache;
+  const [namen, alle] = await Promise.all([qsVisumNamen(), visaLaden().catch(() => [])]);
+  const klein = (t) => String(t || "").trim().toLowerCase();
+  qsVisaCache = namen.map((n) => {
+    const u = alle.find((v) => klein(v.name).split(/\s+/)[0] === klein(n) || klein(v.name) === klein(n));
+    return { k: u ? u.k : n.trim(), vorname: n.trim(), name: (u && u.name) || n.trim() };
+  });
+  return qsVisaCache;
+}
+// Unterschrift wie bei der Bestellung: „V.Nachname“ in Schreibschrift
+export const sigText = (name) => {
+  const t = String(name || "").trim().split(/\s+/);
+  return t.length > 1 ? t[0].charAt(0) + "." + t[t.length - 1] : t[0] || "";
+};
+function VisumWahl({ wert, aus, setzen, id }) {
+  const [visa, setVisa] = useState(qsVisaCache || []);
+  useEffect(() => { let weg = false; qsVisa().then((l) => { if (!weg) setVisa(l); }); return () => { weg = true; }; }, []);
   const da = !wert || visa.some((v) => v.k === wert);
   return (
-    <select value={wert} disabled={aus} data-pbvisum="" onChange={(x) => setzen(x.target.value)}>
+    <select value={wert} disabled={aus} data-pbvisum="" id={id} onChange={(x) => setzen(x.target.value, visa.find((v) => v.k === x.target.value))}>
       <option value="">– wählen –</option>
       {!da && <option value={wert}>{wert}</option>}
-      {visa.map((v) => <option key={v.k} value={v.k}>{v.k}{v.name ? " · " + v.name : ""}</option>)}
+      {visa.map((v) => <option key={v.k} value={v.k}>{v.vorname}{v.k !== v.vorname ? " (" + v.k + ")" : ""}</option>)}
     </select>);
 }
 
@@ -745,7 +774,7 @@ function Protokoll({ p, zurueck }) {
   const timer = useRef(null);
   const [geschw, setGeschw] = useState([]);
   const [sig, setSig] = useState(null);   // offenes Unterschrift-Fenster: resolve
-  useEffect(() => { let weg = false; geschwisterLaden(p).then((l) => { if (!weg) setGeschw(l); }); return () => { weg = true; }; }, [p.id]);
+  useEffect(() => { let weg = false; unterschriftSchrift(); geschwisterLaden(p).then((l) => { if (!weg) setGeschw(l); }); return () => { weg = true; }; }, [p.id]);
   const letzt = useRef(w);
   letzt.current = w;
   // Ältere Protokolle ohne Material holen es einmal aus dem Auftrag
@@ -780,7 +809,6 @@ function Protokoll({ p, zurueck }) {
   const abschliessen = async () => {
     const e = auswerten(w);
     if (!w.entscheid) { alt.meldung("Bitte zuerst den Prüf-Entscheid wählen.", "warn"); return; }
-    if (!w.visum) { alt.meldung("Bitte das Visum eintragen.", "warn"); return; }
     // Nicht jedes Mass ist bei jeder Prüfung dran (z. B. nach Eloxieren oder
     // Schleifen erst bei Zwischen- oder Endkontrolle): leere Felder sind
     // nur bei AQL und der echten Endkontrolle eine Frage wert, nie bei der
@@ -800,7 +828,7 @@ function Protokoll({ p, zurueck }) {
     if (!a) return;
     clearTimeout(timer.current); timer.current = null;
     const x0 = letzt.current;
-    const n = { ...x0, datum: a.datum || x0.datum, kopf: { ...x0.kopf, abschluss: a }, abgeschlossen_am: new Date().toISOString() };
+    const n = { ...x0, datum: a.datum || x0.datum, visum: a.visum || x0.visum, kopf: { ...x0.kopf, abschluss: a }, abgeschlossen_am: new Date().toISOString() };
     if (!(await speichern(n))) return;
     setW(n);
     // Erstteil mit Freigabe stellt den Auftrag auf „läuft“ (seit 1.785.0,
@@ -832,6 +860,7 @@ function Protokoll({ p, zurueck }) {
   const dateiName = () => ("Prüfprotokoll " + hoco + " " + artName(w.kopf).kurz + (w.fa_nr ? " FA " + w.fa_nr : "") + " " + (w.datum || "") + ".pdf").replace(/[\\/:*?"<>|]/g, "");
   const pdfMachen = async () => {
     const { blattPdf } = await import("./achtdPdf.js");
+    await unterschriftSchrift();
     return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w), await geschwisterLaden(w)), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name);
   };
   // Drucken: PDF im Betrachter der App, dort mit seinem Knopf Drucken
@@ -912,7 +941,7 @@ function Protokoll({ p, zurueck }) {
         </div>
         <AbschlussBlock w={w} geschw={geschw} />
         <KeyenceAnhang w={w} hoco={hoco} schreibt={darf()} setW={setW} />
-        {sig ? <UnterschriftFenster name0={(alt.profil && (alt.profil.full_name || "")) || ""} fertig={sig} /> : null}
+        {sig ? <UnterschriftFenster visum0={w.visum || ""} fertig={sig} /> : null}
       </div>
     </div>
   );
@@ -949,7 +978,7 @@ function abschlussZeilen(w, geschw) {
 }
 const abschlussVon = (p) => {
   const a = (p && (p.kopf || {}).abschluss) || {};
-  return { name: a.name || (p && (p.kopf || {}).autoZu ? "automatisch (Auftrag fertig)" : (p && p.visum) || ""), datum: a.datum || (p && p.datum) || "", bild: a.bild || "" };
+  return { name: a.name || (p && (p.kopf || {}).autoZu ? "automatisch (Auftrag fertig)" : (p && p.visum) || ""), datum: a.datum || (p && p.datum) || "", bild: a.bild || "", sig: a.sig || "" };
 };
 function AbschlussBlock({ w, geschw }) {
   return (
@@ -960,7 +989,7 @@ function AbschlussBlock({ w, geschw }) {
           const a = abschlussVon(z.p);
           return <tr key={i} data-pbabschluss={z.titel}>
             <td><b>{z.titel}</b></td><td>{z.p ? datumText(a.datum) : ""}</td><td>{z.p ? a.name : ""}</td>
-            <td className="pb-abschluss__sig">{z.p && a.bild ? <img src={a.bild} alt="Unterschrift" /> : null}</td>
+            <td className="pb-abschluss__sig">{z.p && a.bild ? <img src={a.bild} alt="Unterschrift" /> : z.p && a.sig ? <span className="pb-sigschrift">{a.sig}</span> : null}</td>
           </tr>;
         })}
       </tbody>
@@ -972,35 +1001,35 @@ function abschlussHtml(w, geschw) {
     + abschlussZeilen(w, geschw).map((z) => {
       const a = abschlussVon(z.p);
       return "<tr><td style='height:13mm'><b>" + h(z.titel) + "</b></td><td>" + (z.p ? h(datumText(a.datum)) : "") + "</td><td>" + (z.p ? h(a.name) : "")
-        + "</td><td style='width:45mm'>" + (z.p && a.bild ? "<img src='" + h(a.bild) + "' style='max-height:12mm;max-width:44mm'>" : "") + "</td></tr>";
+        + "</td><td style='width:45mm'>" + (z.p && a.bild ? "<img src='" + h(a.bild) + "' style='max-height:12mm;max-width:44mm'>"
+          : z.p && a.sig ? "<span style='font-family:\"Alex Brush\",\"Segoe Script\",\"Brush Script MT\",cursive;font-size:20pt;color:#10306e;white-space:nowrap'>" + h(a.sig) + "</span>" : "") + "</td></tr>";
     }).join("") + "</tbody></table>";
 }
 
-// Fenster zum Unterschreiben mit Finger oder Maus
-function UnterschriftFenster({ name0, fertig }) {
-  const [name, setName] = useState(name0 || "");
+// Fenster beim Abschliessen: Datum und Visum wählen, die Unterschrift
+// entsteht wie bei der Bestellung aus dem Namen in Schreibschrift
+// (seit 1.1006.0, Wunsch Patrick 2. Dezember 2026: „Unterschrift wie bei Bestellung“)
+function UnterschriftFenster({ visum0, fertig }) {
+  const [visum, setVisum] = useState(visum0 || "");
+  const [person, setPerson] = useState(null);
   const [datum, setDatum] = useState(heute());
-  const [leer, setLeer] = useState(true);
-  const lw = useRef(null), zieht = useRef(false);
-  useEffect(() => {
-    const c = lw.current; if (!c) return;
-    const r = c.getBoundingClientRect(), f = window.devicePixelRatio || 1;
-    c.width = r.width * f; c.height = r.height * f;
-    const g = c.getContext("2d"); g.scale(f, f); g.lineWidth = 2.2; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#10306e";
-  }, []);
-  const punkt = (e) => { const r = lw.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const runter = (e) => { e.preventDefault(); lw.current.setPointerCapture(e.pointerId); zieht.current = true; const g = lw.current.getContext("2d"); const [x, y] = punkt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.1, y + 0.1); g.stroke(); setLeer(false); };
-  const ziehen = (e) => { if (!zieht.current) return; const g = lw.current.getContext("2d"); const [x, y] = punkt(e); g.lineTo(x, y); g.stroke(); };
-  const hoch = () => { zieht.current = false; };
-  const loeschen = () => { const c = lw.current; c.getContext("2d").clearRect(0, 0, c.width, c.height); setLeer(true); };
+  const [, neu] = useState(0);
+  useEffect(() => { unterschriftSchrift().then(() => neu((x) => x + 1)); qsVisa().then((l) => setPerson(l.find((v) => v.k === visum0) || null)); }, []);
+  const name = (person && person.name) || visum;
   const ok = () => {
-    if (!name.trim()) { alt.meldung("Bitte den Namen eintragen.", "warn"); return; }
-    if (leer) { alt.meldung("Bitte unterschreiben.", "warn"); return; }
-    // Klein ablegen: auf 400 px Breite verkleinert als PNG
-    const c = lw.current, k = document.createElement("canvas");
-    k.width = 400; k.height = Math.round(400 * c.height / c.width);
-    k.getContext("2d").drawImage(c, 0, 0, k.width, k.height);
-    fertig({ name: name.trim(), datum, bild: k.toDataURL("image/png"), am: new Date().toISOString() });
+    if (!visum) { alt.meldung("Bitte das Visum wählen.", "warn"); return; }
+    fertig({ name, visum, datum, sig: sigText(name), am: new Date().toISOString() });
+  };
+  const listeAendern = async () => {
+    const l = await qsVisa();
+    const r = await alt.dialogFelder({ titel: "Personen für das Visum", bestaetigen: "Speichern",
+      felder: [{ name: "liste", label: "Vornamen, mit Komma getrennt", wert: l.map((v) => v.vorname).join(", "), pflicht: true }] });
+    if (!r) return;
+    const namen = String(r.liste).split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    const { error } = await alt.db.from("app_config").upsert([{ schluessel: "qs_visum", wert: JSON.stringify(namen) }]);
+    if (error) { alt.meldung("Nicht gespeichert: " + fehlerText(error), "fehler"); return; }
+    await qsVisa(true); setVisum(""); setPerson(null); neu((x) => x + 1);
+    alt.meldung("Liste gespeichert", "gut");
   };
   return createPortal(
     <div className="dialog-huelle pb-sig-huelle" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fertig(null); } }}>
@@ -1008,14 +1037,13 @@ function UnterschriftFenster({ name0, fertig }) {
         <h3>Abschliessen und unterschreiben</h3>
         <div className="pb-sig__felder">
           <label>Datum<input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} /></label>
-          <label>Name<input id="pb-sig-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+          <label>Visum<VisumWahl id="pb-sig-visum" wert={visum} setzen={(v, p) => { setVisum(v); setPerson(p || null); }} /></label>
         </div>
-        <div className="pb-sig__feld">
-          <canvas ref={lw} id="pb-sig-feld" className="hell-bleibt" onPointerDown={runter} onPointerMove={ziehen} onPointerUp={hoch} onPointerCancel={hoch} />
-          {leer ? <span className="pb-sig__hinweis">Hier mit Finger oder Maus unterschreiben</span> : null}
+        <div className="pb-sig__vorschau hell-bleibt" id="pb-sig-vorschau">
+          {visum ? <><span className="pb-sigschrift">{sigText(name)}</span><small>{name}</small></> : <span className="pb-sig__hinweis">Visum wählen, dann steht hier die Unterschrift</span>}
         </div>
         <div className="pst-knoepfe">
-          <button type="button" className="knopf knopf--klein" onClick={loeschen}>Neu unterschreiben</button>
+          {alt.istAdmin() ? <button type="button" className="knopf knopf--klein" id="pb-sig-liste" onClick={listeAendern}>Personen ändern</button> : null}
           <span className="pst-platz" />
           <button type="button" className="knopf" onClick={() => fertig(null)}>Abbrechen</button>
           <button type="button" className="knopf knopf--haupt" id="pb-sig-ok" onClick={ok}>Abschliessen</button>
@@ -1478,6 +1506,7 @@ const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<":
 // PDF eines Protokolls ohne das Fenster, für die Beilagen zum Lieferschein (seit 1.974.0)
 export async function protokollPdf(w) {
   const { blattPdf } = await import("./achtdPdf.js");
+  await unterschriftSchrift();
   return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w), await geschwisterLaden(w)), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
 }
 // Angefügte Keyence-Berichte (seit 1.978.0); fehlt etwas, druckt das Protokoll trotzdem
