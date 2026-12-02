@@ -10,7 +10,7 @@
 // =================================================================
 import { alt } from "../../bruecke.jsx";
 import {
-  paareRechnen, tageRechnen, feiertageEintragen, abwesendeTage, sollTag, sollJeTag, freierTag, ferienStand, tagVon, uhrzeit,
+  paareRechnen, tageRechnen, feiertageEintragen, abwesendeTage, sollTag, sollJeTag, freierTag, abwesenheitZaehlt, ferienStand, tagVon, uhrzeit,
   minutenJeFerientag, stempelartName, sollBisher,
 } from "../../daten/zeit.js";
 import { ABW_NAMEN } from "../../daten/zeitAuswertung.js";
@@ -67,7 +67,7 @@ export function tagessummen(x, von, bis, stufen) {
     const ist = t ? t.minuten : 0;
     const soll = monat && d < heute && erster && d >= erster ? sollTag(d, einst, abw) : 0;
     const a = abw.get(d);
-    const zaehlt = a && !freierTag(d) && (!monat || sollJeTag(einst, d) > 0);
+    const zaehlt = a && abwesenheitZaehlt(d) && (!monat || sollJeTag(einst, d) > 0);
     if (zaehlt) {
       const tagMin = sollJeTag(einst, d) || minutenJeFerientag(einst);
       arten[a] = arten[a] || { tage: 0, min: 0 };

@@ -13,7 +13,7 @@
 import { alt } from "../bruecke.jsx";
 import {
   paareRechnen, tageRechnen, stempelLaden, feiertageLaden, feiertageEintragen, abwesendeTage, sollTag, sollJeTag,
-  freierTag, ferienStand, saldoRechnen, ferienStufenLaden, tagVon, uhrzeit,
+  freierTag, abwesenheitZaehlt, ferienStand, saldoRechnen, ferienStufenLaden, tagVon, uhrzeit,
 } from "./zeit.js";
 
 export const ABW_NAMEN = {
@@ -98,7 +98,7 @@ export function auswertungRechnen(d, filter) {
       const a = abw.get(t);
       // Gezählt werden Abwesenheiten an Arbeitstagen (mit Soll, bei
       // Stundenlöhnern an jedem Arbeitstag)
-      const zaehlt = a && !freierTag(t) && (!monatslohn || sollJeTag(x.einst, t) > 0);
+      const zaehlt = a && abwesenheitZaehlt(t) && (!monatslohn || sollJeTag(x.einst, t) > 0);
       if (zaehlt) abwZahl[a] = (abwZahl[a] || 0) + 1;
       const m = monate[monatVon(t)] || (monate[monatVon(t)] = { ist: 0, soll: 0, abw: 0 });
       m.ist += im; m.soll += s; if (zaehlt) m.abw++;

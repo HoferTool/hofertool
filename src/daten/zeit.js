@@ -282,7 +282,7 @@ export function abwesendeTage(ferien, name, weitere) {
   const namen = new Set([name].concat(weitere || []).map((x) => String(x || "").trim().toLowerCase()).filter(Boolean));
   for (const f of ferien || []) {
     if (namen.size && !namen.has(String(f.person || "").trim().toLowerCase())) continue;
-    for (const d of alt.arbeitstage(f.von, Number(f.tage) || 1)) tage.set(d, f.abwesenheit || "ferien");
+    for (const d of (alt.ferienTage || alt.arbeitstage)(f.von, Number(f.tage) || 1)) tage.set(d, f.abwesenheit || "ferien");
   }
   return tage;
 }
@@ -298,9 +298,20 @@ export function sollBisher(tag, heute, einst, abwesend, ist) {
   return Math.min(sollTag(tag, einst, abwesend), Math.max(0, ist || 0));
 }
 
+// Werktag in den Betriebsferien (kein Feiertag). Dort gibt es kein Soll,
+// ausser jemand hat Kompensieren eingetragen: das geht von der Gleitzeit
+// ab, Ferien zählen als Ferientag (1.1005.0, Patrick 2. Dezember 2026:
+// Kompensieren in den Betriebsferien Weihnachten). Ohne Eintrag frei wie bisher.
+export function betriebsferienTag(tag) {
+  return !!(alt.istBetriebsferien && alt.istBetriebsferien(tag))
+    && ![0, 6].includes(new Date(tag + "T12:00").getDay()) && !istFeiertag(tag);
+}
+// Zählt eine Abwesenheit an diesem Tag (Ferientag, Auswertung)?
+export function abwesenheitZaehlt(tag) { return !freierTag(tag) || betriebsferienTag(tag); }
+
 export function sollTag(tag, einst, abwesend) {
-  if (freierTag(tag)) return 0;
   const a = abwesend && abwesend.get(tag);
+  if (freierTag(tag)) return a === "kompensieren" && betriebsferienTag(tag) ? sollJeTag(einst, tag) : 0;
   if (a && a !== "kompensieren") return 0;
   return sollJeTag(einst, tag);
 }
@@ -347,7 +358,7 @@ export function ferienStand(einst, abwesend, jahr, heute, extra) {
   // dem alten System stimmen“). Darum zählen dort nur Tage ab Saldo-Start.
   const ab = jahr === startJahr && e.saldo_start_tag ? String(e.saldo_start_tag).slice(0, 10) : "";
   abwesend.forEach((art, tag) => {
-    if (art !== "ferien" || Number(tag.slice(0, 4)) !== jahr || freierTag(tag)) return;
+    if (art !== "ferien" || Number(tag.slice(0, 4)) !== jahr || !abwesenheitZaehlt(tag)) return;
     if (ab && tag < ab) return;
     // Teilpensum: an einem Tag ohne Sollzeit kostet Ferien nichts
     if (e.soll_tage && Object.keys(e.soll_tage).length && e.lohnart !== "stunde" && !sollJeTag(e, tag)) return;

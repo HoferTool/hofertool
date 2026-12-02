@@ -183,7 +183,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1004.0";
+const APP_VERSION = "1.1005.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -4034,6 +4034,35 @@ function arbeitstage(ab, anzahl) {
   return liste.slice();
 }
 
+// Tage einer Abwesenheit (Ferienzeile). Wie arbeitstage, ausser der
+// Eintrag beginnt in den Betriebsferien (1.1005.0, Patrick 2. Dezember
+// 2026: Kompensieren 21.–24.12. landete auf dem 4. Januar): dann zählen
+// Montag bis Freitag in diesen Wochen selbst, statt über sie hinweg zu
+// springen. Die Planwand blendet diese Tage weiter aus, HOFERTIME rechnet
+// sie. Einträge, die vorher beginnen, laufen wie bisher darüber hinweg.
+function ferienTage(von, anzahl) {
+  if (!istBetriebsferien(von)) return arbeitstage(von, anzahl);
+  const liste = [];
+  const werktag = (x) => { const t = ausIso(x).getDay(); return t !== 0 && t !== 6; };
+  let d = von;
+  while (!werktag(d)) d = plusTage(d, 1);
+  for (let i = 0; i < anzahl && i < 400; i++) {
+    liste.push(d);
+    d = plusTage(d, 1);
+    while (!werktag(d)) d = plusTage(d, 1);
+  }
+  return liste;
+}
+
+// Erster Tag einer neuen Abwesenheit: in den Betriebsferien der Werktag
+// selbst (nicht der 4. Januar), sonst der nächste Arbeitstag.
+function ferienStart(datum) {
+  if (!istBetriebsferien(datum)) return naechsterArbeitstag(datum);
+  let d = datum;
+  while ([0, 6].includes(ausIso(d).getDay())) d = plusTage(d, 1);
+  return d;
+}
+
 // Grob vorab: Kann ein Eintrag überhaupt im gezeigten Zeitraum liegen?
 // Fünf Arbeitstage sind höchstens neun Kalendertage, dazu ein Wochenende
 // Luft. So muss nicht für jeden alten Auftrag gerechnet werden.
@@ -6640,11 +6669,11 @@ function freieFerienZeile(von, tage, ausser) {
   const hoechste = Math.max(FERIEN_ZEILEN,
     ...(plan.ferien || []).map((f) => Number(f.zeile) || 1));
   for (let z = 1; z <= hoechste + 1; z++) {
-    const belegt = arbeitstage(von, tage);
+    const belegt = ferienTage(von, tage);
     const kollision = (plan.ferien || []).some((f2) => {
       if (f2.zeile !== z) return false;
       if (ausser && f2.id === ausser) return false;
-      const seine = arbeitstage(f2.von, f2.tage || 1);
+      const seine = ferienTage(f2.von, f2.tage || 1);
       return seine.some((t) => belegt.indexOf(t) !== -1);
     });
     if (!kollision) return z;
@@ -7075,7 +7104,7 @@ function zeichnePlanwand(b) {
   // wie im gezeigten Zeitraum gebraucht werden. In den Sommerferien
   // sind es deutlich mehr als fünf.
   const ferienSichtbar = ferienKandidaten.filter((f) => {
-    const seine = arbeitstage(f.von, f.tage || 1);
+    const seine = ferienTage(f.von, f.tage || 1);
     return seine.some((t) => tagIndex.has(t));
   });
   // Die Bahnen werden beim Zeichnen neu verteilt, nur für den
@@ -7086,7 +7115,7 @@ function zeichnePlanwand(b) {
   const bahnVon = {};
   const belegteBahnen = [];
   ferienSichtbar
-    .map((f) => ({ f: f, t: arbeitstage(f.von, f.tage || 1).filter((d) => tagIndex.has(d)) }))
+    .map((f) => ({ f: f, t: ferienTage(f.von, f.tage || 1).filter((d) => tagIndex.has(d)) }))
     .sort((a, c) => String(a.t[0]).localeCompare(String(c.t[0]))
       || c.t.length - a.t.length || String(a.f.person).localeCompare(String(c.f.person)))
     .forEach((x) => {
@@ -7105,7 +7134,7 @@ function zeichnePlanwand(b) {
 
   const fGriffe = darfFerien() && !isMobil();
   const ferienBalken = ferienSichtbar.map((f2) => {
-    const belegt = arbeitstage(f2.von, f2.tage || 1);
+    const belegt = ferienTage(f2.von, f2.tage || 1);
     const sichtbar = belegt.filter((t) => tagIndex.has(t));
     if (!sichtbar.length) return "";
     const von = tagIndex.get(sichtbar[0]);
@@ -11429,7 +11458,7 @@ Object.assign(alt, {
   artikelSchnellAnlegen, lieferantDialog, langDatum, datumZeitKurz,
   LOGO_WEISS, ORT, begruessung, holeWetter, naechsterFeiertag, solarKachel, solarLaden, solarKw, esc,
   darfPlanen, darfMaterialplatz, darfNotiz, istAdmin, zeitAdmin, darfDokumenteUndSicherung, balkenZeigen, problemQuittieren, darfProblemErledigen, vorbereitungFenster,
-  arbeitstagePlus, ausIso, ladeTodos, loeschen, feiertage, istWochenende, arbeitstage, abmelden,
+  arbeitstagePlus, ausIso, ladeTodos, loeschen, feiertage, istWochenende, arbeitstage, ferienTage, ferienStart, istBetriebsferien, abmelden,
   planArchivDaten, istArchiv, bildVerkleinern,
   prod, plan, ladeParks, ladeMaschinen, ladeLaufendeAuftraege, maschineRuestet, ladePlanAuftraege,
   istExtern, meineTypen, einstellung, rollenMerken, produktionAlteAnsicht, seiteProduktion,

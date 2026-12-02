@@ -426,7 +426,7 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
                   {spalte.has(d) ? dauerText(spalte.get(d)) : ""}</span>}
               </button>
               {offen === d && <TagOffen tag={d} stempel={stempelAlle.filter((x) => tagVon(x.zeit) === d)} personId={personId} neu={neu}
-                abwesend={(ferien || []).filter((f) => f.id && alt.arbeitstage(f.von, Number(f.tage) || 1).includes(d))}
+                abwesend={(ferien || []).filter((f) => f.id && (alt.ferienTage || alt.arbeitstage)(f.von, Number(f.tage) || 1).includes(d))}
                 alle={stempelAlle} tagInfo={t} soll={sollTag(d, einst, abw)} einst={einst} spaetDarf={admin}
                 abwesendDarf={admin || eigene} selbst={!admin} planName={planName(einst, konto, name)} />}
             </div>);
@@ -609,7 +609,7 @@ async function abwesendEintragen(wer, tag, neu, selbst) {
   if (alle && (!w.bis || w.bis < w.von)) { alt.meldung("Bei Wiederholen bitte „Wiederholen bis“ eintragen (nach dem ersten Tag).", "warn"); return; }
   if (alle && tage > 7 * alle) { alt.meldung("Die Abwesenheit ist länger als der Abstand der Wiederholung.", "warn"); return; }
   const schule = alle && w.art === "schule";
-  const termine = wiederholTage(alle ? w.von : alt.naechsterArbeitstag(w.von), alle, w.bis, Number(w.wt) || 0, schule);
+  const termine = wiederholTage(alle ? w.von : (alt.ferienStart || alt.naechsterArbeitstag)(w.von), alle, w.bis, Number(w.wt) || 0, schule);
   if (schule && w.bis > SCHULFERIEN_BIS)
     alt.meldung("Schulferien Solothurn sind erst bis " + alt.kurzDatum(SCHULFERIEN_BIS) + " bekannt, danach wird jede Woche eingetragen.", "warn");
   if (!termine.length) { alt.meldung("Kein Arbeitstag bis zum Enddatum.", "warn"); return; }
@@ -681,7 +681,7 @@ async function abwesenheitAendern(personId, f, neu, selbst) {
   if (!w) return;
   const tage = Math.round(Number(String(w.tage).replace(",", ".")));
   if (!w.von || !(tage >= 1 && tage <= 260)) { alt.meldung("Erster Tag und Anzahl Tage prüfen.", "warn"); return; }
-  const von = alt.naechsterArbeitstag(w.von);
+  const von = (alt.ferienStart || alt.naechsterArbeitstag)(w.von);
   const vorher = selbst ? [] : await alt.rueckSichern("vacations", { id: f.id });
   const r = await alt.db.rpc("zeit_abwesenheit_aendern", { p_person: personId, p_id: f.id, p_von: von, p_tage: tage,
     p_art: w.art, p_notiz: String(w.notiz || "").trim() || null, p_geplant: !!w.geplant });
@@ -745,14 +745,14 @@ async function abwesenheitLoeschen(personId, f, neu, selbst) {
 // Erste Ferienzeile ohne Überschneidung, wie freieFerienZeile auf der
 // Planwand; hier frisch geladen, weil die Planwand nicht offen sein muss.
 async function freieZeile(von, tage) {
-  const tagePlan = alt.arbeitstage(von, tage);
+  const tagePlan = (alt.ferienTage || alt.arbeitstage)(von, tage);
   const ab = alt.plusTage(von, -120);
   const r = await alt.zeitlimit(alt.db.from("vacations").select("zeile, von, tage").gte("von", ab).lte("von", tagePlan[tagePlan.length - 1]), 8000, "Ferien")
     .catch(() => ({ data: [] }));
   const alle = r.data || [];
   const hoechste = Math.max(5, ...alle.map((f) => Number(f.zeile) || 1));
   for (let z = 1; z <= hoechste + 1; z++) {
-    const belegt = alle.some((f) => (Number(f.zeile) || 1) === z && alt.arbeitstage(f.von, f.tage || 1).some((t) => tagePlan.includes(t)));
+    const belegt = alle.some((f) => (Number(f.zeile) || 1) === z && (alt.ferienTage || alt.arbeitstage)(f.von, f.tage || 1).some((t) => tagePlan.includes(t)));
     if (!belegt) return z;
   }
   return hoechste + 1;
