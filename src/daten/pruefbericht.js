@@ -621,6 +621,50 @@ export async function stammBestaetigen(hoco, visum, name, index) {
   return b;
 }
 
+// ---------- Protokoll mit noch nicht visierten Prüfmassen (seit 1.1028.0,
+// Wunsch Patrick 2. Dezember 2026: „man soll PP auch nutzen können für Prüfungen,
+// ohne dass es vorher geprüft wurde, aber beim Abschliessen fragt es, ob alle
+// Masse okay sind (nur wenn kein Visum für die Vorlage vorhanden ist); es soll
+// bevor man es ausfüllt gleich fragen, ob alle Masse stimmen“).
+// Gibt null zurück, wenn die Prüfmasse bestätigt sind (dann keine Fragen),
+// sonst { hoco, index }. Ohne Leserecht oder Stamm: wie unbestätigt. ----------
+export async function masseOhneVisum(hoco, index) {
+  let st = null;
+  try { st = await stammLaden(hoco); } catch (_) { st = null; }
+  const b = bestaetigungVon(st);
+  const gleich = (a, c) => !a || !c || String(a).trim().toUpperCase() === String(c).trim().toUpperCase();
+  if (b && gleich(b.index, index)) return null;
+  return { hoco, index: index || (st && st.kopf && st.kopf.index) || "" };
+}
+// Hinweis beim Öffnen, bevor man ausfüllt: einmal je Protokoll und Sitzung.
+// true = ausfüllen (oder schon bestätigt), false = „Zurück“ gedrückt.
+const visumHinweisGezeigt = new Set();
+const visumHinweisLaeuft = new Map();
+export function visumHinweisStart(schluessel, hoco, index) {
+  if (!schluessel || visumHinweisGezeigt.has(schluessel)) return Promise.resolve(true);
+  // React ruft Effekte beim Entwickeln doppelt: nur ein Fenster je Protokoll
+  if (visumHinweisLaeuft.has(schluessel)) return visumHinweisLaeuft.get(schluessel);
+  const p = (async () => {
+    const o = await masseOhneVisum(hoco, index);
+    if (!o) return true;
+    const ja = await alt.nachfragen({ titel: "Prüfmasse noch nicht bestätigt",
+      text: "Die Prüfmasse von " + hoco + (o.index ? " Index " + o.index : "") + " haben noch kein Visum. Bitte zuerst prüfen, ob alle Masse stimmen (Soll, Toleranz, Prüfmittel). Beim Abschliessen wird nochmals gefragt.",
+      bestaetigen: "Geprüft, ausfüllen", abbrechen: "Zurück" });
+    if (ja) visumHinweisGezeigt.add(schluessel);
+    return !!ja;
+  })().finally(() => visumHinweisLaeuft.delete(schluessel));
+  visumHinweisLaeuft.set(schluessel, p);
+  return p;
+}
+// Frage beim Abschliessen: true = alle Masse stimmen, false = abbrechen, null = hat schon Visum
+export async function visumFrageEnde(hoco, index, zusatz) {
+  const o = await masseOhneVisum(hoco, index);
+  if (!o) return null;
+  return !!(await alt.nachfragen({ titel: "Stimmen alle Masse?",
+    text: "Die Prüfmasse von " + hoco + (o.index ? " Index " + o.index : "") + " haben noch kein Visum. Sind alle Masse in Ordnung (Soll, Toleranz, Prüfmittel)?" + (zusatz ? " " + zusatz : ""),
+    bestaetigen: "Ja, alle Masse stimmen", abbrechen: "Nein, noch nicht" }));
+}
+
 export async function stammSpeichern(hoco, felder) {
   const vorher = await alt.rueckSichern("pruef_stamm", { hoco_nr: hoco });
   const zeile = { hoco_nr: hoco, ...felder };

@@ -60,6 +60,11 @@ with sync_playwright() as p:
     if not k.count(): fehler.append("Keine Kachel PP QS auf Rüsten")
     if pg.locator("#pad [data-padfeld='stueckzeit']").count(): fehler.append("Art. Info trotz Rüsten")
     k.click(); pg.wait_for_selector("#ppqs-liste [data-ppqszeile]")
+    # Prüfmasse ohne Visum (seit 1.1028.0): gleich beim Öffnen bitten, die Masse zu prüfen
+    try:
+        pg.wait_for_selector(".dialog-huelle h2:has-text('Prüfmasse noch nicht bestätigt')", timeout=4000)
+        pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click(); pg.wait_for_timeout(300)
+    except Exception: fehler.append("Kein Hinweis Prüfmasse ohne Visum beim Öffnen")
     if pg.locator("[data-ppqszeile]").count() != 3: fehler.append("Masse: %d statt 3" % pg.locator("[data-ppqszeile]").count())
     if "Härten" in pg.inner_text("#ppqs-fenster"): fehler.append("Abschnitt nach Produktion sichtbar")
     if not pg.locator("#ppqs-fertig[disabled]").count(): fehler.append("Fertig ohne alles abgehakt")
@@ -68,6 +73,13 @@ with sync_playwright() as p:
     if not pg.locator("[data-ppqsist='n2'].ppqs__ist--schlecht").count(): fehler.append("Abweichung nicht rot")
     pg.screenshot(path=os.environ.get("BILD", "/tmp/ppqs-liste.png"))
     pg.click("#ppqs-fertig"); pg.wait_for_timeout(400)
+    # Beim Abschliessen nochmals: „Nein“ lässt PP QS offen, „Ja“ geht weiter
+    if not pg.locator(".dialog-huelle h2:has-text('Stimmen alle Masse?')").count(): fehler.append("Keine Frage Stimmen alle Masse")
+    else:
+        pg.locator(".dialog-huelle button:has-text('Nein, noch nicht')").click(); pg.wait_for_timeout(400)
+        if pg.locator(".dialog-huelle h2:has-text('PP QS abschliessen')").count(): fehler.append("Nein fragt trotzdem das Kürzel")
+        pg.click("#ppqs-fertig"); pg.wait_for_timeout(400)
+        pg.locator(".dialog-huelle button:has-text('Ja, alle Masse stimmen')").click(); pg.wait_for_timeout(400)
     d = pg.locator(".dialog-huelle").last
     d.locator("input").first.fill("jpf")
     d.locator("button:has-text('Visieren')").click(); pg.wait_for_timeout(1200)

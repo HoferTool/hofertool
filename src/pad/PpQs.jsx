@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { kuerzelFeld, kuerzelGut } from "./Werkzeugwechsel.jsx";
-import { tolVon, toleranzText, istPruefen, pmAnzeige } from "../daten/pruefbericht.js";
+import { tolVon, toleranzText, istPruefen, pmAnzeige, visumHinweisStart, visumFrageEnde } from "../daten/pruefbericht.js";
 import { masseLaden, prodLaden, prodSpeichern, prodStand, tabelleFehlt } from "../daten/prodSelbst.js";
 
 const zeitText = (iso) => {
@@ -83,6 +83,14 @@ function PpQsFenster({ j, m, zu }) {
     return () => { weg = true; };
   }, [j.id]);
   letzt.current = p;
+  // Prüfmasse ohne Visum (seit 1.1028.0): bevor man ausfüllt, bitten, die
+  // Masse zu prüfen; „Zurück“ schliesst das Fenster wieder
+  useEffect(() => {
+    if (!schreibt) return;
+    let weg = false;
+    visumHinweisStart("ppqs:" + j.id, j.job_number, "").then((ja) => { if (!ja && !weg) zu2(); }, () => {});
+    return () => { weg = true; };
+  }, [j.id]);
 
   const speichern = async (x) => {
     setStand("Speichert …");
@@ -111,6 +119,9 @@ function PpQsFenster({ j, m, zu }) {
   const zu2 = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; speichern(letzt.current); } zu(); };
 
   const fertig = async () => {
+    // Prüfmasse ohne Visum: nochmals fragen, ob alle Masse stimmen (seit 1.1028.0)
+    const masseOk = await visumFrageEnde(j.job_number, "", "Wenn nicht, bitte der QS melden.");
+    if (masseOk === false) { alt.meldung("Bitte der QS melden, welche Masse nicht stimmen. PP QS bleibt offen.", "warn"); return; }
     let w = { kuerzel: "" };
     for (;;) {
       w = await alt.dialogFelder({ titel: "PP QS abschliessen",

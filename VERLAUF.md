@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1028.0 (3. Dezember 2026): Prüfprotokoll auch ohne Visum der Prüfmasse
+
+Haben die Prüfmasse noch kein Visum, fragen QS-Protokoll und PP QS gleich beim Öffnen, ob die Masse geprüft sind, und beim Abschliessen, ob alle stimmen. Im QS-Protokoll setzt „Ja“ das Visum der Prüfmasse mit, „Nein“ öffnet die Prüfmasse. Mit Visum keine Fragen. Prüfstand `pb_ohne_visum.py`.
+
 ## 1.1025.1 (3. Dezember 2026): Artikel mit Excel nie in „Artikel ohne Bericht“
 
 Jeder Artikel mit Excel-Prüfbericht fehlt jetzt in „Artikel ohne Bericht“; die Vorlage rechts fällt mit einem Protokoll nur weg, wenn die HOCO Nr. auch Masse in den Stammdaten hat.

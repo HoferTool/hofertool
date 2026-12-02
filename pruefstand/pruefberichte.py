@@ -37,7 +37,7 @@ def pruefe(ok, text):
     if not ok: fehler.append(text)
 
 STAMM = {"hoco_nr": "99999-0001", "arten": ["erstteil", "endkontrolle", "aql", "ll"], "aql": 1.0, "niveau": "II",
-         "kopf": {"bezeichnung": "Testwelle", "zeichnung": "Z-123", "index": "B"},
+         "kopf": {"bezeichnung": "Testwelle", "zeichnung": "Z-123", "index": "B", "bestaetigt": {"am": "2026-12-01T10:00:00Z", "visum": "RJ", "name": "Ramona", "index": "B"}},
          "zeilen": [{"id": "n1", "nr": "1", "soll": "Ø5.5 ±0.05", "pm": "Grenzlehrdorn Ø5.5", "ll": True},
                     {"id": "n2", "nr": "2", "soll": "12.0 +0.1/-0", "pm": "Messschieber"},
                     {"id": "n3", "nr": "3", "soll": "M6", "pm": "Gewindelehrdorn M6 6H", "ll": True},
@@ -352,6 +352,9 @@ with sync_playwright() as p:
         pg.locator("button:has-text('← Prüfberichte')").first.click(); pg.wait_for_timeout(600)
     pg.wait_for_selector("#pb-todo", timeout=8000); pg.wait_for_timeout(600); suche(pg)
     pg.click("[data-pbtodo=aql] [data-pbtodoauftrag=jpb1]"); pg.wait_for_timeout(1000)
+    # Masse geändert, Visum der Prüfmasse weg: Hinweis beim Öffnen (seit 1.1028.0)
+    pruefe(pg.locator(".dialog-huelle h2:has-text('Prüfmasse noch nicht bestätigt')").count() == 1, "Hinweis Prüfmasse ohne Visum beim Öffnen")
+    if pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").count(): pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click(); pg.wait_for_timeout(300)
     aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
     zz = [z for z in ((aq[-1].get("kopf") or {}).get("zeilen") or []) if "abschnitt" not in z] if aq else []
     aw = (aq[-1].get("kopf") or {}).get("auswahl") or [] if aq else []

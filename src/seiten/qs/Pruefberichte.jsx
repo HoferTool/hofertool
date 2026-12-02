@@ -39,7 +39,7 @@ import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
-  bestaetigungVon, stammBestaetigen, eigenesVisum,
+  bestaetigungVon, stammBestaetigen, eigenesVisum, visumHinweisStart, visumFrageEnde,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -864,6 +864,16 @@ function Protokoll({ p, zurueck }) {
   const [geschw, setGeschw] = useState([]);
   const [sig, setSig] = useState(null);   // offenes Unterschrift-Fenster: resolve
   useEffect(() => { let weg = false; unterschriftSchrift(); geschwisterLaden(p).then((l) => { if (!weg) setGeschw(l); }); return () => { weg = true; }; }, [p.id]);
+  // Prüfmasse ohne Visum (seit 1.1028.0): gleich beim Öffnen, bevor man
+  // ausfüllt, bitten, die Masse zu prüfen; „Zurück“ schliesst das Protokoll
+  const vorlageIndex = ((w.kopf || {}).vorlage || {}).index || "";
+  const [masseAnpassen, setMasseAnpassen] = useState(false);
+  useEffect(() => {
+    if (zu || !schreibt || (w.kopf || {}).alt) return;
+    let weg = false;
+    visumHinweisStart(w.id, hoco, vorlageIndex).then((ja) => { if (!ja && !weg) zurueck(); }, () => {});
+    return () => { weg = true; };
+  }, [p.id]);
   const letzt = useRef(w);
   letzt.current = w;
   // Ältere Protokolle ohne Material holen es einmal aus dem Auftrag
@@ -921,6 +931,15 @@ function Protokoll({ p, zurueck }) {
       const ok = await alt.nachfragen({ titel: "Noch leere Felder", text: e.offen + " Felder sind noch leer. Trotzdem abschliessen?", bestaetigen: "Abschliessen" });
       if (!ok) return;
     }
+    // Prüfmasse ohne Visum: nochmals fragen, ob alle Masse stimmen (seit 1.1028.0);
+    // „Ja“ setzt mit dem Visum dieses Protokolls auch das Visum der Prüfmasse
+    const masseOk = await visumFrageEnde(hoco, vorlageIndex, "Mit „Ja“ gilt das Visum beim Abschliessen auch als Visum für die Prüfmasse.");
+    if (masseOk === false) {
+      // Nicht alles stimmt: gleich die Prüfmasse öffnen; zurück im Protokoll gelten die korrigierten Masse
+      alt.meldung("Bitte die Prüfmasse korrigieren, danach das Protokoll abschliessen.", "warn");
+      setMasseAnpassen(true);
+      return;
+    }
     // Datum, Name und Unterschrift (seit 1.982.0)
     const a = await new Promise((ok) => setSig(() => ok));
     setSig(null);
@@ -930,6 +949,16 @@ function Protokoll({ p, zurueck }) {
     const n = { ...x0, datum: a.datum || x0.datum, visum: a.visum || x0.visum, kopf: { ...x0.kopf, abschluss: a }, abgeschlossen_am: new Date().toISOString() };
     if (!(await speichern(n))) return;
     setW(n);
+    if (masseOk) {
+      try {
+        // Visum als Initialen wie bei „Prüfmasse OK“ (Ramona Jordi = RJ); ist nur ein Vorname bekannt, dieser
+        const kurz = String(a.visum || "").toUpperCase().replace(/[.\s]/g, "");
+        const worte = String(a.name || "").trim().split(/\s+/).filter(Boolean);
+        const visum = /^[A-ZÄÖÜ]{1,4}$/.test(kurz) ? kurz : worte.length > 1 ? worte.map((x) => x[0].toUpperCase()).join("") : String(a.visum || a.name || "").trim();
+        await stammBestaetigen(hoco, visum, a.name || "", vorlageIndex);
+        alt.meldung("Prüfmasse von " + hoco + " bestätigt, Visum " + visum + ".", "gut");
+      } catch (f) { alt.meldung("Visum der Prüfmasse ging nicht: " + fehlerText(f), "warn"); }
+    }
     // Erstteil mit Freigabe stellt den Auftrag auf „läuft“ (seit 1.785.0,
     // Wunsch Patrick 24. November 2026), nur den Auftrag dieses Protokolls
     if (art === "erstteil" && n.entscheid === "freigabe" && n.job_id) {
@@ -976,6 +1005,13 @@ function Protokoll({ p, zurueck }) {
   // Erstteil: zuerst die Checkliste quittieren, dann das Protokoll (seit 1.785.0).
   // Ältere Protokolle mit schon eingetragenen Werten brauchen sie nicht.
   const braucheCheck = art === "erstteil" && !zu && !(w.kopf.checkliste || {}).am && !(e.gut + e.schlecht);
+  if (masseAnpassen) return <Pruefung hoco={hoco} modus="qs" darf={schreibt} zurueckText="← Zurück zum Protokoll" zurueck={async () => {
+    setMasseAnpassen(false);
+    try {
+      const st = await stammMitMassen(hoco);
+      if (st && (st.zeilen || []).length) aendern((x) => ({ ...x, kopf: { ...x.kopf, zeilen: eindeutigeIds(st.zeilen), vorlage: st.kopf || {} } }));
+    } catch (f) { alt.meldung("Masse konnten nicht neu gelesen werden: " + fehlerText(f), "warn"); }
+  }} />;
   if (braucheCheck) return <Checkliste w={w} hoco={hoco} schreibt={schreibt} zurueck={zurueck}
     quittieren={(c) => { const n = { ...w, kopf: { ...w.kopf, checkliste: c } }; setW(n); speichern(n); }}
     kopfNeu={(k) => { const n = { ...w, kopf: { ...w.kopf, ...k } }; setW(n); speichern(n); }} />;
