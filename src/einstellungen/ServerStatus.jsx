@@ -25,6 +25,9 @@ async function messen(name, anfrage) {
   try {
     const r = await anfrage(ctrl.signal);
     const ms = Math.round(performance.now() - start);
+    // 4xx heisst: der Server antwortet, lehnt aber die Probe ab (z. B.
+    // abgelaufene Anmeldung). Das ist keine Störung des Servers, darum gelb.
+    if (r.status >= 400 && r.status < 500) return { name, stufe: "gelb", ms, text: "antwortet, Probe abgelehnt (" + r.status + ")" };
     if (!r.ok) return { name, stufe: "rot", ms, text: "Fehler " + r.status };
     return { name, stufe: ms > LANGSAM ? "gelb" : "gruen", ms, text: ms > LANGSAM ? "langsam" : "in Ordnung" };
   } catch (f) {
@@ -42,9 +45,11 @@ async function allesPruefen() {
   const kopf = { apikey: key, Authorization: "Bearer " + token };
   const stand = "stand=" + Date.now();
   const proben = await Promise.all([
+    // Ohne „stand=…“: PostgREST liest jeden Zusatz als Filter auf eine
+    // Spalte und antwortete mit 400 (1.1023.1, Bildschirmfoto Patrick).
     // Direkt mit fetch, nicht über den schonenden Abruf: der würde in
     // einer Pause sofort 503 melden, gemessen werden soll der Server.
-    messen("Datenbank", (signal) => fetch(url + "/rest/v1/app_config?select=key&limit=1&" + stand,
+    messen("Datenbank", (signal) => fetch(url + "/rest/v1/app_config?select=schluessel&limit=1",
       { headers: kopf, cache: "no-store", signal })),
     messen("Anmeldung", (signal) => fetch(url + "/auth/v1/health?" + stand, { headers: { apikey: key }, cache: "no-store", signal })),
     messen("Dateiablage", (signal) => fetch(url + "/storage/v1/status?" + stand, { headers: { apikey: key }, cache: "no-store", signal })),
