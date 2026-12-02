@@ -40,6 +40,7 @@ import { qsOeffnen } from "./QsMassnahmen.jsx";
 import { QS_NEU } from "../daten/pruefbericht.js";
 import { stueckzeitLaden, stueckzeitText } from "../daten/stueckzahl.js";
 import { faAusPlanwand } from "./faErstellen.js";
+import { Lieferpositionen } from "./Lieferpositionen.jsx";
 import { erpDarfSchreiben } from "../daten/erpRechte.js";
 
 // Hinweis auf erledigte Probleme dieser HOCO Nr. (seit 1.634.0, Wunsch
@@ -924,6 +925,8 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
                   </div>}
             </div>}
           </div>); })()}
+          {/* Lieferpositionen des verknüpften Kundenauftrags, nur zum Lesen (seit 1.1001.0) */}
+          {auftrag && !extern && zeig("lieferpos") && <Lieferpositionen auftrag={auftrag} faNr={w.faNr} />}
           {(() => {
             const masch = zeig("maschine") || !w.maschine, termin = zeig("termin");
             const n = (masch ? 1 : 0) + (termin ? 3 : 0);

@@ -50,7 +50,7 @@ with sync_playwright() as p:
     zu(pg)
 
     oeffne(pg)
-    pruefe("17 Teile zur Wahl", pg.locator("[data-auftragwahl]").count() == 17)
+    pruefe("18 Teile zur Wahl", pg.locator("[data-auftragwahl]").count() == 18)
     for k in ["fa", "zeichnung", "dokumente", "matinfo", "stueckzeit", "notiz"]:
         pg.locator(f"[data-auftragwahl='{k}']").uncheck()
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)

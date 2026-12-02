@@ -12927,7 +12927,7 @@ body.dunkel .qma-mb__chip { background: #222b36; border-color: #3d4a5a; }
 .qma-mb__auto { background: #f3f7fb; border-radius: 6px; padding: 6px 8px; }
 body.dunkel .qma-mb__auto { background: #1b2430; }
 .qma-mb__auto table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.qma-mb__auto td { padding: 3px 6px; border-top: 1px solid var(--linie, #e1e7ee); vertical-align: top; overflow-wrap: anywhere; }
+.qma-mb__auto td { padding: 3px 6px; border-top: 1px solid var(--linie, #e1e7ee); vertical-align: top; overflow-wrap: break-word; }
 .qma-mb__auto td:nth-child(2) { white-space: nowrap; }
 .qma-mb__frage { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; min-width: 0; }
 .qma-mb__frage textarea, .qma-mb__frage input { font: inherit; font-weight: 400; padding: 6px 8px; border: 1px solid var(--linie, #c9d2dc);
@@ -13225,7 +13225,7 @@ body.dunkel .mag5-wz { background: #fff; }
 
 /* Liste der Fächer unter dem runden Magazin der 508 (seit 1.502.0) */
 .mag5-tabelle { min-width: 0; }
-.mag5-tabelle td { vertical-align: top; overflow-wrap: anywhere; }
+.mag5-tabelle td { vertical-align: top; overflow-wrap: break-word; }
 .mag5-zeile { cursor: pointer; }
 .mag5-zeile--leer td { color: #8a97a8; }
 .mag5-zeile--cam td:last-child { background: #fff1e2; }
@@ -15113,7 +15113,7 @@ body.dunkel .erp-rot { color: #ff8a80 !important; }
 .gf-tab-huelle { overflow-x: auto; border: 1px solid var(--linie, #d5dde6); border-radius: 8px; }
 .gf-tab { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .gf-tab th { background: #e8eef5; text-align: left; padding: 6px 8px; font-weight: 600; white-space: nowrap; }
-.gf-tab td { padding: 5px 8px; border-top: 1px solid #e3e8ee; vertical-align: top; overflow-wrap: anywhere; }
+.gf-tab td { padding: 5px 8px; border-top: 1px solid #e3e8ee; vertical-align: top; overflow-wrap: break-word; }
 .gf-tab .rechts { text-align: right; }
 .gf-tab tr.erp-klick { cursor: pointer; }
 .gf-tab tr.erp-klick:hover td { background: #f0f5fb; }
@@ -15166,7 +15166,7 @@ body.dunkel .cam-protokoll { background: #18222e; border-color: #3d6a96; }
 .cam-protokoll__kopf { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .cam-protokoll__wahl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cam-protokoll__tab { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
-.cam-protokoll__tab th, .cam-protokoll__tab td { text-align: left; padding: 4px 6px; border-bottom: 1px solid rgba(120, 140, 170, .3); vertical-align: top; overflow-wrap: anywhere; }
+.cam-protokoll__tab th, .cam-protokoll__tab td { text-align: left; padding: 4px 6px; border-bottom: 1px solid rgba(120, 140, 170, .3); vertical-align: top; overflow-wrap: break-word; }
 .cam-protokoll--leer td { opacity: .55; }
 .cam-protokoll__knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -16395,7 +16395,7 @@ body.dunkel .pm-schild--rot { background: #4a1f1c; }
 .pm-tabelle { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .pm-tabelle th { text-align: left; padding: 8px 10px; background: var(--grund); border-bottom: 1px solid var(--linie);
   font-size: .8rem; color: var(--gedaempft); }
-.pm-tabelle td { padding: 8px 10px; border-bottom: 1px solid var(--linie); vertical-align: top; overflow-wrap: anywhere; }
+.pm-tabelle td { padding: 8px 10px; border-bottom: 1px solid var(--linie); vertical-align: top; overflow-wrap: break-word; }
 .pm-tabelle tbody tr { cursor: pointer; }
 .pm-tabelle tbody tr:hover { background: var(--marke-hell); }
 @media (max-width: 700px) {
@@ -18324,3 +18324,14 @@ body.dunkel .erp-za--naechst { background: #5a4a10; }
   body.erp-eigenfenster .dialog.erp-fenster--gross,
   body.erp-eigenfenster .kalk-fenster { height: calc(100dvh - 16px); min-height: 0; }
 }
+
+/* 1.1001.0: Lieferpositionen des Kundenauftrags im Auftragsfenster der Planwand */
+.dialog--auftrag .auf-liefer { margin-top: 2px; min-width: 0; }
+.auf-liefer__tabelle { width: 100%; border-collapse: collapse; font-size: .9em; table-layout: auto; }
+.auf-liefer__tabelle th, .auf-liefer__tabelle td { text-align: left; padding: 3px 8px; border-bottom: 1px solid rgba(127,127,127,.25); vertical-align: top; overflow-wrap: break-word; }
+.auf-liefer__tabelle th { font-weight: 600; opacity: .75; }
+.auf-liefer__tabelle td.zahl { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.auf-liefer__tabelle th:nth-child(2), .auf-liefer__tabelle td:nth-child(2) { white-space: nowrap; }
+.auf-liefer__kw { opacity: .65; }
+.dialog--auftrag .auf-spalte .feld.auf-liefer > span.feldlabel { white-space: normal; overflow: visible; text-overflow: clip; }
+@media (max-width: 560px) { .auf-liefer__kw { display: none; } .auf-liefer__tabelle th, .auf-liefer__tabelle td { padding: 3px 5px; } }

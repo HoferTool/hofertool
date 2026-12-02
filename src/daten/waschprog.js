@@ -16,7 +16,9 @@ import { pdfjs } from "../teile/PdfAnsicht.jsx";
 // darum je Adresse beides, unter neuem Namen; die alte Liste ohne
 // Zeichnungsnummer wird nicht mehr gelesen, jede WBG also einmal neu.
 // Seit 1.829.0 auch der Index („Ind. B“), darum nochmals neuer Name.
-const SCHLUESSEL = "hofer.wbgfelder2";
+// Seit 1.1001.0 auch der Kundenauftrag („Kunden-Auftrag Nr. 2026007016 - 1“),
+// darum nochmals neuer Name.
+const SCHLUESSEL = "hofer.wbgfelder3";
 const MAX_GEMERKT = 400;
 const gemerkt = new Map();
 const unterwegs = new Map();
@@ -82,7 +84,19 @@ export function indexAusText(stuecke) {
   return null;
 }
 
-// Liest die Felder einer WBG: { wasch, znr, idx }, je "" wenn nicht da
+// Kundenauftrag der WBG (seit 1.1001.0, Wunsch Patrick 2. Dezember 2026:
+// „aktuell findest du im WBG die Kundenauftragsnummer“). Gewatec schreibt
+// „Kunden-Auftrag Nr. 2026007016 - 1“ (Auftrag - Position), die WBG aus dem
+// HOFER-ERP „Kd.-Auftrag: 2026007016 / Pos 1“. Gibt "nr|pos" oder null.
+export function kundenAuftragAusText(stuecke) {
+  for (const text of zeilenAusText(stuecke)) {
+    const m = /(?:kunden|kd)\.?\s*-?\s*auftrag(?:\s*nr\.?)?\s*:?\s*(\d{4,})(?:\s*[-\/]\s*(?:pos\.?\s*)?(\d+))?/i.exec(text);
+    if (m) return m[1] + "|" + (m[2] || "");
+  }
+  return null;
+}
+
+// Liest die Felder einer WBG: { wasch, znr, idx, kauf }, je "" wenn nicht da
 export function wbgFelderLesen(adresse) {
   if (!adresse) return Promise.resolve(null);
   if (gemerkt.has(adresse)) return Promise.resolve(gemerkt.get(adresse));
@@ -101,7 +115,8 @@ export function wbgFelderLesen(adresse) {
       // einfach: nichts anzeigen. Auch das wird gemerkt.
       const wert = { wasch: waschprogAusText(inhalt.items) || "",
         znr: zeichnungNrAusText(inhalt.items) || "",
-        idx: indexAusText(inhalt.items) || "" };
+        idx: indexAusText(inhalt.items) || "",
+        kauf: kundenAuftragAusText(inhalt.items) || "" };
       merken(adresse, wert);
       return wert;
     } finally { aufgabe.destroy(); }
@@ -112,6 +127,7 @@ export function wbgFelderLesen(adresse) {
 
 export const waschprogLesen = (adresse) => wbgFelderLesen(adresse).then((w) => (w ? w.wasch : null));
 export const indexLesen = (adresse) => wbgFelderLesen(adresse).then((w) => (w ? w.idx : null));
+export const kundenAuftragLesen = (adresse) => wbgFelderLesen(adresse).then((w) => (w ? w.kauf || "" : null));
 export const zeichnungNrLesen = (adresse) => wbgFelderLesen(adresse).then((w) => (w ? w.znr : null));
 // Sofort, ohne zu lesen: was schon gemerkt ist, sonst undefined
 export const zeichnungNrGemerkt = (adresse) => (gemerkt.has(adresse) ? gemerkt.get(adresse).znr : undefined);
