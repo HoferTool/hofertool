@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pruefe("88888-0001" in t, "Excel ohne Protokoll steht da")
     pruefe("99999-0001" not in t, "Excel mit Protokoll ist weg")
     pruefe(pg.locator("[data-pbletzteansehen]").count() == 1, "ein Knopf Ansehen")
-    # Eigenes Suchfeld der Vorlagen (1.1018.0)
+    # Eigenes Suchfeld der Vorlagen (1.1020.0)
     pg.fill("#pb-letzte-suche", "gibtsnicht"); pg.wait_for_timeout(200)
     pruefe(pg.locator("[data-pbletzte]").count() == 0, "Vorlagen-Suche blendet aus")
     pg.fill("#pb-letzte-suche", "88888"); pg.wait_for_timeout(200)

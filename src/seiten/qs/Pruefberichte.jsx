@@ -208,7 +208,7 @@ export function anstehend(jobs, stamm, protokolle) {
     const fertig = (art) => von(art).some((p) => p.abgeschlossen_am && (art !== "erstteil" || p.entscheid === "freigabe"));
     // Jeder Auftrag auf Rüsten, auch ohne FA Nr. (seit 1.869.0, Wunsch Patrick 26. November 2026)
     if (j.plan_status === "ruesten" && arten.includes("erstteil") && !fertig("erstteil")) aus.erstteil.push({ j, art: "erstteil", p: offenes("erstteil") });
-    // End- und Zwischenkontrolle erst nach einer Erstteilprüfung in der App (seit 1.1018.0,
+    // End- und Zwischenkontrolle erst nach einer Erstteilprüfung in der App (seit 1.1020.0,
     // Patrick 2. Dezember 2026: „bringt nichts wenn man diese nicht ausgefüllt hat, sollen erst
     // dort erscheinen wenn eine Erstteilprüfung gemacht wurde“). Ein „Skip“ zählt nicht, weil
     // dann keine Prüfmasse erfasst sind.
@@ -397,6 +397,20 @@ const JOB_SPALTEN = "id, fa_nr, job_number, plan_status, target_quantity, machin
 // „maschine soll dropdown menu sein“). Die Liste wird einmal je Sitzung geladen;
 // ein alter Freitext-Wert bleibt als eigener Eintrag sichtbar, damit nichts verloren geht.
 let maschinenVorrat = null;
+// Maschine immer mit Nummer, z. B. „Star SB-16 113“ (seit 1.1018.0, Wunsch Patrick
+// 2. Dezember 2026: „nicht nur Typ, sondern auch Nr. von Maschine“), gleiches Format
+// wie sonst im Tool (`maschineZielText`).
+function maschineVoll(m) {
+  if (!m) return "";
+  return [m.name, m.machine_number && m.machine_number !== m.name ? m.machine_number : ""].filter(Boolean).join(" ");
+}
+// Ältere Protokolle tragen nur den Typ („Star SB-16“): passt die Maschine des
+// Auftrags dazu, gilt sie samt Nummer.
+function maschineMitNr(kopfM, jobM) {
+  const k = String(kopfM || "").trim(), j = String(jobM || "").trim();
+  if (!j) return k;
+  return !k || (j.length > k.length && j.startsWith(k)) ? j : k;
+}
 function MaschineWahl({ wert, schreibt, setzen }) {
   const [liste, setListe] = useState(maschinenVorrat || []);
   useEffect(() => {
@@ -407,7 +421,7 @@ function MaschineWahl({ wert, schreibt, setzen }) {
     (async () => {
       await alt.ladeParks(false);
       const m = (await alt.ladeMaschinen(false)).filter((x) => !alt.parkIstExtern(x.park_id));
-      const n = [...new Set(m.map((x) => x.name).filter(Boolean))]
+      const n = [...new Set(m.map(maschineVoll).filter(Boolean))]
         .sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
       maschinenVorrat = n;
       if (!weg) setListe(n);
@@ -437,12 +451,12 @@ export default function Pruefberichte() {
     try { await llFertigeAbschliessen(protokolle); } catch (f) { if (alt.fehlerMerken) alt.fehlerMerken("LL abschliessen", String((f && f.message) || f)); }
     let jobs = (jobsR.data || []).concat(fertigR.data || []);
     const ids = [...new Set(jobs.map((j) => j.machine_id).filter(Boolean))];
-    const m = ids.length ? (await alt.db.from("machines").select("id, name, park_id").in("id", ids)).data || [] : [];
+    const m = ids.length ? (await alt.db.from("machines").select("id, name, machine_number, park_id").in("id", ids)).data || [] : [];
     // Aufträge auf Maschinen externer Parks prüft die QS nicht (Patrick 27. November 2026)
     try { await alt.ladeParks(false); } catch (_) { /* ohne Parks alle zeigen */ }
     const extern = new Set(m.filter((x) => alt.parkIstExtern(x.park_id)).map((x) => x.id));
     if (extern.size) jobs = jobs.filter((j) => !extern.has(j.machine_id));
-    const name = new Map(m.map((x) => [x.id, x.name]));
+    const name = new Map(m.map((x) => [x.id, maschineVoll(x)]));
     for (const j of jobs) j.maschine = name.get(j.machine_id) || "";
     // Index der Stammdaten für Berichte, aus denen die Aufgabe keinen lesen konnte
     // (Patrick 25. November 2026: „es braucht immer einen Index“)
@@ -482,7 +496,7 @@ export default function Pruefberichte() {
   return <Uebersicht daten={daten} neu={neu} oeffnen={oeffnen} zeichnen={neuZeichnen} />;
 }
 
-// Prüfmasse einer HOCO Nr. bearbeiten. Seit 1.1018.0 ohne eigenes Feld (Patrick
+// Prüfmasse einer HOCO Nr. bearbeiten. Seit 1.1020.0 ohne eigenes Feld (Patrick
 // 2. Dezember 2026: „soll nur ein Suchfeld pro Feld sein“): nimmt die HOCO Nr. aus der
 // Suche von „Zuletzt bearbeitet“, ist die leer, fragt der Knopf danach.
 function MasseAuf({ zeichnen, suche }) {
@@ -506,7 +520,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   // „Weitere anzeigen“ wie in den anderen Listen: je 30 mehr (Wunsch Patrick 27. November 2026)
   const [anzahl, setAnzahl] = useState(30);
   const [letzteAnzahl, setLetzteAnzahl] = useState(30);
-  // Eigene Suche für „Vorlagen aus der letzten Produktion“ (seit 1.1018.0)
+  // Eigene Suche für „Vorlagen aus der letzten Produktion“ (seit 1.1020.0)
   const [vSuche, setVSuche] = useState("");
   const [legt, setLegt] = useState(false);
   // Je Spalte ein eigenes Suchfeld (seit 1.839.0, Patrick: „bei allen separat“)
@@ -644,7 +658,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                     <td><b>{p.hoco_nr}</b></td>
                     <td>{p.fa_nr || <span className="pb-rot">fehlt</span>}</td>
                     {/* Wo es gelaufen ist (Patrick 25. November 2026) */}
-                    <td data-pbmaschine>{(p.kopf || {}).maschine || (jobMaschine.get(p.job_id) || "") || <span className="klein">–</span>}</td>
+                    <td data-pbmaschine>{maschineMitNr((p.kopf || {}).maschine, jobMaschine.get(p.job_id)) || <span className="klein">–</span>}</td>
                     <td>{datumText(p.datum || p.erstellt_am)}</td>
                     <td className="nowrap">{e.schlecht ? <b className="pb-rot">{e.schlecht} n.i.O. </b> : null}<span className="klein">{e.gut} i.O.</span></td>
                     <td>{p.abgeschlossen_am ? ((p.kopf || {}).alt ? "⏭ übersprungen (Skip)" : "✓ " + (entscheidText(p.entscheid) || "abgeschlossen")) : "in Arbeit"}</td>
@@ -842,6 +856,16 @@ function Protokoll({ p, zurueck }) {
       const mat = materialText(data);
       if (!weg && mat) setW((x) => ({ ...x, kopf: { ...x.kopf, material: mat } }));
     }, () => {});
+    return () => { weg = true; };
+  }, [w.job_id]);
+  // Ältere Protokolle ohne Maschinennummer holen sie einmal aus dem Auftrag (seit 1.1018.0)
+  useEffect(() => {
+    if (!w.job_id) return;
+    let weg = false;
+    maschineDesAuftrags(w.job_id).then((jm) => {
+      const voll = maschineMitNr(letzt.current.kopf.maschine, jm);
+      if (!weg && voll && voll !== letzt.current.kopf.maschine) setW((x) => ({ ...x, kopf: { ...x.kopf, maschine: voll } }));
+    });
     return () => { weg = true; };
   }, [w.job_id]);
 
@@ -1584,8 +1608,21 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
 const sollHtml = (z) => (bildVon(z) ? '<img class="pb-massbild" style="max-height:12mm;max-width:45mm;display:block" src="' + h(bildVon(z)) + '" alt="">' : "") + gdtHtml(h(z.soll));
 const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 // PDF eines Protokolls ohne das Fenster, für die Beilagen zum Lieferschein (seit 1.974.0)
+// Maschine des Auftrags samt Nummer, für Protokolle, die nur den Typ tragen
+async function maschineDesAuftrags(jobId) {
+  if (!jobId) return "";
+  try {
+    const { data } = await alt.db.from("jobs").select("machine_id").eq("id", jobId).maybeSingle();
+    if (!data || !data.machine_id) return "";
+    const { data: m } = await alt.db.from("machines").select("id, name, machine_number").eq("id", data.machine_id).maybeSingle();
+    return maschineVoll(m);
+  } catch (_) { return ""; }
+}
 export async function protokollPdf(w) {
   const { blattPdf } = await import("./achtdPdf.js");
+  const k0 = w.kopf || {};
+  const voll = maschineMitNr(k0.maschine, await maschineDesAuftrags(w.job_id));
+  if (voll && voll !== k0.maschine) w = { ...w, kopf: { ...k0, maschine: voll } };
   await unterschriftSchrift();
   return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w), await geschwisterLaden(w)), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
 }
@@ -1669,10 +1706,10 @@ export function ArtOhneBericht({ oeffnen }) {
     const mitExcel = new Set((dateien || []).map((d) => d.hoco_nr));
     const jobs = (jr.data || []).filter((j) => j.job_number && !mitMassen.has(j.job_number));
     const ids = [...new Set(jobs.map((j) => j.machine_id).filter(Boolean))];
-    const m = ids.length ? (await alt.db.from("machines").select("id, name, park_id").in("id", ids)).data || [] : [];
+    const m = ids.length ? (await alt.db.from("machines").select("id, name, machine_number, park_id").in("id", ids)).data || [] : [];
     try { await alt.ladeParks(false); } catch (_) { /* ohne Parks alle */ }
     const extern = new Set(m.filter((x) => alt.parkIstExtern(x.park_id)).map((x) => x.id));
-    const name = new Map(m.map((x) => [x.id, x.name]));
+    const name = new Map(m.map((x) => [x.id, maschineVoll(x)]));
     // Je HOCO Nr. der früheste Auftrag zählt
     const je = new Map();
     for (const j of jobs) {
