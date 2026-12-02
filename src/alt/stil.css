@@ -18505,3 +18505,61 @@ body.dunkel .ss-gesamt.ss--gelb { background: #3d2f0c; }
 body.dunkel .ss-gesamt.ss--rot { background: #451712; }
 body.dunkel .marke--server { background: #451712; }
 @media (max-width: 500px) { .ss-zeile { grid-template-columns: 12px 6.5em 1fr auto; gap: 6px; } }
+
+/* ---------- PP QS: Prod-Selbstprüfung im Pad (1.1022.0) ----------
+   Kachel an der Stelle von Art. Info, solange auf Rüsten: orange wie ein
+   offener Auftrag an die QS, grün, wenn erledigt. */
+.pad-karte2--zeit.pad-karte2--ppqs { background: linear-gradient(140deg, #8a4b12, #4a2608) !important;
+  border-color: rgba(255,190,120,.35) !important; cursor: pointer; }
+.pad-karte2--ppqs .pad-name { color: #ffe0bf; }
+.pad-karte2--zeit.pad-karte2--ppqsfertig { background: linear-gradient(140deg, #1d6b3a, #0f3a20) !important;
+  border-color: rgba(140,230,170,.35) !important; }
+.pad-karte2--ppqsfertig .pad-name { color: #c9f5d6; }
+.ppqs { width: min(760px, 96vw); max-height: 92vh; overflow-y: auto; overflow-x: hidden; position: relative; box-sizing: border-box; }
+.ppqs__titel { margin: 0 48px 4px 0; font-size: 1.3rem; }
+.ppqs__unter { margin: 0 0 12px; }
+.ppqs__fehler { color: #b3261e; font-weight: 600; }
+.ppqs__liste { display: flex; flex-direction: column; gap: 6px; }
+.ppqs__abschnitt { font-weight: 700; margin-top: 10px; padding: 4px 0; border-bottom: 2px solid var(--linie, #ddd); }
+.ppqs__zeile { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
+  padding: 8px 10px; border: 1px solid var(--linie, #ddd); border-radius: 10px; }
+.ppqs__zeile--ok { background: #e7f6ec; border-color: #8fd3a5; }
+.ppqs__zeile--abw { background: #fff3e0; border-color: #f0b36a; }
+.ppqs__nr { font-weight: 700; color: #667; }
+.ppqs__soll { min-width: 0; overflow-wrap: anywhere; }
+.ppqs__soll b { font-size: 1.15rem; }
+.ppqs__soll small { display: block; color: #667; }
+.ppqs__knoepfe { display: flex; gap: 8px; }
+.ppqs__ok, .ppqs__abw { min-width: 56px; min-height: 48px; border-radius: 10px; border: 2px solid #9aa; background: #fff;
+  font-size: 1.05rem; font-weight: 700; cursor: pointer; color: #333; }
+.ppqs__ok { min-width: 84px; }
+.ppqs__ok.an { background: #1f8a4c; border-color: #1f8a4c; color: #fff; }
+.ppqs__abw.an { background: #d9822b; border-color: #d9822b; color: #fff; }
+.ppqs__ok:disabled, .ppqs__abw:disabled { opacity: .6; cursor: default; }
+.ppqs__ist { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+.ppqs__ist input { font-size: 1.2rem; width: 9em; max-width: 100%; padding: 6px 8px; border-radius: 8px; border: 2px solid #d9822b; }
+.ppqs__ist input.ppqs__ist--schlecht { border-color: #b3261e; background: #fde8e6; }
+.ppqs__ist input.ppqs__ist--gut { border-color: #1f8a4c; }
+.ppqs__fuss { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  margin-top: 14px; position: sticky; bottom: -1px; background: inherit; padding: 8px 0; }
+.ppqs__visum { font-weight: 700; color: #1f8a4c; }
+body.dunkel .ppqs__zeile--ok { background: #173a20; border-color: #2f7a46; }
+body.dunkel .ppqs__zeile--abw { background: #3d2a0c; border-color: #8a5a1c; }
+body.dunkel .ppqs__ok, body.dunkel .ppqs__abw { background: #1e2733; border-color: #4a5868; }
+body.dunkel .ppqs__ok.an { background: #1f8a4c; }
+body.dunkel .ppqs__abw.an { background: #b86a1c; }
+body.dunkel .ppqs__ist input.ppqs__ist--schlecht { background: #451712; }
+body.dunkel .ppqs__fuss { background: #1b2230; }
+@media (max-width: 520px) {
+  .ppqs__zeile { grid-template-columns: minmax(0, 1fr) auto; }
+  .ppqs__nr { display: none; }
+  .ppqs__ok { min-width: 64px; }
+}
+/* QS: Stand der PP QS bei Erstteil-Checkliste und Protokoll */
+.pb-prod { margin: 8px 0 12px; padding: 8px 12px; border-radius: 8px; background: #e7f6ec; border: 1px solid #8fd3a5; }
+.pb-prod--offen { background: #fff3e0; border-color: #f0b36a; }
+.pb-prod--abw { background: #fff3e0; border-color: #f0b36a; }
+.pb-prod__liste { margin: 6px 0 0 18px; padding: 0; }
+.pb-prod--schlecht { color: #b3261e; }
+body.dunkel .pb-prod { background: #173a20; border-color: #2f7a46; }
+body.dunkel .pb-prod--offen, body.dunkel .pb-prod--abw { background: #3d2a0c; border-color: #8a5a1c; }

@@ -3,6 +3,9 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1022.0 (2. Dezember 2026): PP QS, Prod-Selbstprüfung im Pad
+Statt des Papierprotokolls vor der Erstteilprüfung: steht der Auftrag im Pad auf Rüsten, ersetzt die Kachel „PP QS“ die Kachel Art. Info. Sie öffnet eine Abhakliste mit den Prüfmassen der HOCO Nr. (ohne Abschnitte nach der Produktion): je Mass „✓ i.O.“ oder „≠“ mit gemessenem Wert (rot ausserhalb der Toleranz), speichert von selbst, „Fertig, visieren“ erst wenn alles erledigt ist, mit Kürzel. QS sieht in der Spalte Erstteil „PP QS ✓ Kürzel · n Abw.“ und in Checkliste und Erstteil-Protokoll den Stand mit den Abweichungen. Geht der Auftrag danach auf „läuft“ (QS-Freigabe), kommt im Pad einmal „Freigabe erhalten“ mit Hinweis auf Stücklänge und Stückzeit (Knopf öffnet Art. Info), die Kachel ist wieder Art. Info. Nicht für Externe. Tabelle `prod_selbstpruefung` (`sql/prod-selbstpruefung.sql`), Code `src/pad/PpQs.jsx`, `src/daten/prodSelbst.js`, `src/seiten/qs/ProdSelbstHinweis.jsx`. Test `pad_ppqs.py`.
+
 ## 1.1017.0 (2. Dezember 2026): Knöpfe „ERP“ und „TIME“ in der Kopfzeile
 „ERP“ nur noch als Text, daneben „TIME“ öffnet HOFERTIME (installierte App am Computer, sonst Tab; nicht für Externe, Dienst, Gerätekonten). Gemeinsame Logik `src/teile/appStarten.js`, HOFERTIME-Manifest mit `web+hofertime`. Prüfstand `erp_knopf.py`.
 
