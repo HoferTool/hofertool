@@ -349,7 +349,7 @@ async function protokollAnlegen(hoco, art, j, protokolle, zwischen) {
 
 // Frischer Start der QS (Wunsch Patrick 2. Dezember 2026: „das zuletzt bearbeitete
 // alle weg, dass die Leute von QS frisch anfangen können … so als hätte man sie noch
-// nie geöffnet, falls ausgefüllt wurde, raus“, seit 1.1009.0): ein Admin löscht alle
+// nie geöffnet, falls ausgefüllt wurde, raus“, seit 1.1012.0): ein Admin löscht alle
 // Protokolle von vor dem Stichtag auf einmal. Vorher lädt der Browser eine Kopie als
 // Datei herunter, falls doch einmal etwas gebraucht wird.
 async function alteProtokolleLoeschen(anzahl) {
@@ -524,7 +524,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     .filter((p) => passtWoerter(suche, [p.hoco_nr, p.fa_nr, artName(p.kopf).name, p.visum, ((p.kopf || {}).vorlage || {}).bezeichnung]));
   // Frischer Start für die QS (Wunsch Patrick 2. Dezember 2026: „das zuletzt
   // bearbeitete alle weg, dass die Leute von QS frisch anfangen können“, seit
-  // 1.1009.0): ohne Suche zeigt die Liste nur Protokolle ab dem 2. Dezember 2026, 23 Uhr.
+  // 1.1012.0): ohne Suche zeigt die Liste nur Protokolle ab dem 2. Dezember 2026, 23 Uhr.
   // Die alten bleiben gespeichert und über die Suche auffindbar.
   const frisch = liste.filter((p) => !p.erstellt_am || String(p.erstellt_am) >= PB_FRISCH_AB);
   const zeigen = suche ? liste.slice(0, 200) : frisch.slice(0, anzahl);
@@ -606,7 +606,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
         ))}
       </div>
 
-      {/* Drei Listen nebeneinander, auf schmalen Geräten untereinander (seit 1.1009.0) */}
+      {/* Drei Listen nebeneinander, auf schmalen Geräten untereinander (seit 1.1012.0) */}
       <div className="pb-listen" id="pb-listen">
       {!alt.istExtern() && alt.meineRolle() !== "dienst"
         ? <ArtOhneBericht oeffnen={(hoco) => { pbZustand.masse = hoco; zeichnen(); }} /> : null}
@@ -1610,7 +1610,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = []) {
 // Ab hier (2. Dezember 2026, 23:00 Schweizer Zeit) zeigt „Zuletzt bearbeitet“ die Protokolle ohne Suche
 const PB_FRISCH_AB = "2026-12-02T22:00:00";
 
-// ---------- Liste „Artikel ohne Bericht“ (seit 1.983.0, als Liste seit 1.1009.0) ----------
+// ---------- Liste „Artikel ohne Bericht“ (seit 1.983.0, als Liste seit 1.1012.0) ----------
 // Wunsch Patrick 30. November 2026: „neben dran einen Button für Art. ohne
 // Bericht, um neue Berichte zu erstellen, da diese schon existieren müssen,
 // bevor man rüsten tut (keine Regel, ist meistens so und der Optimalfall)“.

@@ -3,9 +3,14 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1009.0 (2. Dezember 2026)
+## 1.1012.0 (2. Dezember 2026)
 
 QS → Prüfberichte: der Knopf „Art. ohne Bericht“ neben dem Titel ist weg; „Artikel ohne Bericht“ ist jetzt eine Liste (`ArtOhneBericht` in `Pruefberichte.jsx`) und steht mit „Zuletzt bearbeitet“ und „Vorlagen aus der letzten Produktion“ nebeneinander (`.pb-listen`, schmal untereinander). Frischer Start der QS: „Zuletzt bearbeitet“ zeigt ohne Suche nur Protokolle ab 2. Dezember 2026, 23 Uhr (`PB_FRISCH_AB`); Admins haben dort „🗑 Alte löschen (n)“, das alle älteren Protokolle nach einer Rückfrage löscht und vorher eine JSON-Kopie herunterlädt. Prüfstand `pruefberichte.py`.
+
+## 1.1011.0 (2. Dezember 2026): Knopf „ERP“ in der Kopfzeile
+
+- Links neben „Suchen“ ein Knopf „ERP“ mit dem Symbol der ERP-App (Wunsch Patrick: „links neben suchleiste oben im balken soll erp aufgehen … am besten gleich die installierte Version, aber wenn sie nicht installiert ist einfach in einem Tab“). Nur wer das ERP sehen darf (`erpKnopfSehen` in `app.js`), nie Externe. Bis 1240 Punkte Breite nur das Symbol, bis 1100 Punkte ausgeblendet (kein Platz neben dem mittigen „Pad Mode“).
+- Installierte App: läuft die ERP-App als App, merkt sie sich das im Browser (`hofer_erp_app` im localStorage); ihr Manifest meldet die Adressart `web+hofererp:` (`protocol_handlers`) und `launch_handler` focus-existing. Mit Vermerk startet der Knopf am Computer `web+hofererp:start` (Chrome/Edge fragt beim ersten Mal „Öffnen?“); verliert das Fenster innert 1,5 s den Fokus nicht, geht doch ein Tab auf und der Vermerk fällt weg. Ohne Vermerk, am iPad und Handy: Tab (`erpAppOeffnen` in `erpFenster.js`). Prüfstand `erp_knopf.py`.
 
 ## 1.1003.0 (2. Dezember 2026)
 
@@ -1846,3 +1851,12 @@ QS Prüfberichte (1.1007.0): Visum nur noch aus den QS-Leuten (Vorgabe Ramona, F
 
 ## 1.1008.0 (2. Dezember 2026): HOCO-Ordner in der Kopfzeile
 Der Knopf „HOCO Nr.“ ist von der Planwand oben in die Kopfzeile gewandert, nur noch als Ordnerzeichen, und öffnet das HOCO-Fenster von jeder Seite aus (Externe und Archiv ohne). Am Handy rücken Suche und Ordner zusammen, damit nichts unter „Pad Mode“ liegt. Prüfstand `hoco_kopf.py`.
+
+## 1.1009.0 (2. Dezember 2026): Einstellungen mit verschwommenem Hintergrund
+Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8px, leicht abgedunkelt), auch wenn Windows die Animationen abgeschaltet hat. Das „freie“ Fensterverhalten (Fensterleiste, Klick daneben schliesst nicht) bleibt. Prüfung in `pruefstand/einstellungen.py`.
+
+- **1.1010.0** (2. Dezember 2026): Geschlossene Umfragen erscheinen nicht mehr, weder auf der Startseite (Bereich „Abgeschlossene Umfragen“ weg, geladen werden nur offene) noch auf Infoboard, Empfang und Pausenraum (Fläche bleibt leer). Daten bleiben in der Datenbank; Strg + Z nach „Schliessen“ holt sie zurück. Wunsch Patrick: „wenn Umfragen durch sind, sollen sie weg“.
+
+- **1.1010.1** (2. Dezember 2026): Prüfprotokoll im dunklen Modus lesbar: Auf dem weissen A4-Blatt bleiben Zeile unter der Maus, Feld mit Fokus und Abschnittszeilen hell (vorher fast schwarz mit dunkler Schrift). Test in pruefberichte.py.
+
+- **1.1011.1** (2. Dezember 2026): Einrichtblatt im Pad Mode: „Ansehen“ / „Bestellen“ beim angetippten Platz (Spezialwerkzeug mit PDF) als eigene Karte in Bildschirmgrösse (`--eba-gegen` hebt den Zoom des Blatts auf), grössere Knöpfe, feste Farben auch im dunklen Modus (vorher schwarz auf dunkel und winzig). Patrick: „kann man die zwei Optionen nicht wirklich lesen“.

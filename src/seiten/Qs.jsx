@@ -53,7 +53,7 @@ export default function Qs({ auffrischen, behaelter }) {
   const waehlen = (w) => { qsZustand.ansicht = w; zeichnen(); };
   return (
     <>
-      {/* Der Knopf „Art. ohne Bericht“ ist seit 1.1009.0 eine Liste in den Prüfberichten */}
+      {/* Der Knopf „Art. ohne Bericht“ ist seit 1.1012.0 eine Liste in den Prüfberichten */}
       <div className="qs-titelzeile">
         <h1 className="seitentitel">Qualitätssicherung</h1>
       </div>
