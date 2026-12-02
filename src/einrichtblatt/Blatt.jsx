@@ -1261,10 +1261,20 @@ function BlattFenster({ hocoNr, typId, zu, daten: start, nurLesen, gleichBearbei
   };
   // Ein anderes Blatt als Anfang nehmen: Werkzeuge, Programme und Kopf
   // kommen mit, die HOCO Nr. bleibt die eigene (Wunsch Patrick 29. Oktober 2026)
+  // Seit 1.1006.0 auch, wenn schon ein Blatt da ist (Wunsch Patrick
+  // 2. Dezember 2026: „auch wenn ein EB schon … ein anderes nehmen, welches
+  // man dann geringfügig anpassen kann“). Dann ersetzt es Werkzeuge, Kopf
+  // und Bemerkung; die eigene Programm-Nr., Geometrie, Zusatzseiten und
+  // freien Bilder bleiben. Gespeichert wird erst mit Speichern, Abbrechen
+  // stellt das alte Blatt wieder her.
   const vonAnderem = async () => {
+    const schonDa = !!daten.blatt;
     const w = await alt.dialogFelder({ titel: "Von anderem Blatt übernehmen",
-      text: "Das Blatt einer anderen HOCO Nr. wird übernommen, auch von einem anderen Typ, und als "
-        + hocoNr + " gespeichert. Danach anpassen und Speichern.",
+      text: (schonDa
+        ? "Die Werkzeuge und der Kopf dieses Blatts werden durch die einer anderen HOCO Nr. ersetzt, auch von einem anderen Typ. "
+          + "Programm-Nr. und Zusatzseiten bleiben. Erst mit Speichern gilt es, Abbrechen lässt alles wie vorher."
+        : "Das Blatt einer anderen HOCO Nr. wird übernommen, auch von einem anderen Typ, und als "
+          + hocoNr + " gespeichert. Danach anpassen und Speichern."),
       felder: [{ name: "nr", label: "HOCO Nr. des anderen Blatts", platzhalter: "z. B. 10000-0355", pflicht: true }],
       bestaetigen: "Übernehmen" });
     if (!w) return;
@@ -1272,10 +1282,22 @@ function BlattFenster({ hocoNr, typId, zu, daten: start, nurLesen, gleichBearbei
     try {
       const v = await blattVonAnderem(w.nr, hocoNr, typ);
       if (!v) return;
-      setEntwurf((b) => entwurfVon(Object.assign({}, b, v.blatt, { hoco_nr: hocoNr, type_id: typId })));
+      setEntwurf((b) => {
+        const neu = Object.assign({}, b, v.blatt, { hoco_nr: hocoNr, type_id: typId });
+        if (schonDa) {
+          // Was zur eigenen HOCO Nr. gehört, bleibt
+          // Neue Werkzeuge: das Blatt muss wieder jemand mit „EB OK“ bestätigen
+          neu.gut_am = null; neu.gut_von = null;
+          neu.programme = b.programme || {}; neu.geometrie = b.geometrie || null; neu.seiten = b.seiten || [];
+          neu.kopf = Object.assign({}, neu.kopf || {});
+          if (b.kopf && b.kopf.bilder) neu.kopf.bilder = b.kopf.bilder; else delete neu.kopf.bilder;
+        }
+        return entwurfVon(neu);
+      });
       setPlatz(null); setSeiteNr(0);
       setVorgelesen({ uebernommen: w.nr.trim(), hinweise: v.hinweise || [] });
-      setPrgPflicht(true);
+      // Ohne eigene Programm-Nr. muss man sie eintragen (rot umrandet)
+      setPrgPflicht(!schonDa || !Object.values((daten.blatt && daten.blatt.programme) || {}).some((x) => String(x || "").trim()));
     } catch (f) { alt.meldung(alt.fehlertext(f), "warn"); }
     finally { setLaeuft(false); }
   };
@@ -1557,7 +1579,7 @@ function BlattFenster({ hocoNr, typId, zu, daten: start, nurLesen, gleichBearbei
           {bearbeiten
             ? <>
                 <span className="eba-hinweis">{istPdfSeite(zseite) ? "PDF-Seite: Name ändern oder löschen" : zseite ? "Seite antippen zum Schreiben" : "Kopf direkt ausfüllen, Platz antippen für Werkzeug"}</span>
-                {!daten.blatt && <button className="knopf knopf--klein" data-eba-von-anderem="" disabled={laeuft} onClick={vonAnderem}>Von anderem Blatt übernehmen</button>}
+                <button className="knopf knopf--klein" data-eba-von-anderem="" disabled={laeuft} onClick={vonAnderem}>Von anderem Blatt übernehmen</button>
                 {bildKnopf}
                 <button className="knopf knopf--klein" data-eba-zurueck="" disabled={!verlauf.current.liste.length}
                   title="Letzte Änderung zurücknehmen (Strg + Z)" onClick={entwurfZurueck}>↶ Rückgängig</button>
