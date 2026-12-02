@@ -18345,5 +18345,26 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick { cursor: pointer; }
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick:hover { background: color-mix(in srgb, var(--marke) 7%, transparent); }
 
-/* 1.1007.0: geschlossene Umfrage auf der Anzeige ist weg (leere, durchsichtige Fläche) */
+/* Unterschrift wie bei der Bestellung: Name in Schreibschrift (seit 1.1007.0) */
+.pb-sigschrift { font-family: "Alex Brush", "Segoe Script", "Brush Script MT", cursive; font-size: 26px; line-height: 1.1; color: #10306e !important; white-space: nowrap; }
+.pb-sig__vorschau { position: relative; min-height: 80px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 8px 14px; margin-bottom: 10px; background: #fff; border: 1px solid #c8d3df; border-radius: 10px; }
+.pb-sig__vorschau .pb-sigschrift { font-size: 34px; }
+.pb-sig__vorschau small { color: #5b6b80 !important; }
+.pb-sig__felder select { padding: 7px 9px; border: 1px solid #c8d3df; border-radius: 8px; font-size: 15px; }
+body.dunkel .pb-sig__felder select { background: #13202c; border-color: #34465a; }
+/* 1.1008.0: Ordner der HOCO Nummern in der Kopfzeile, nur das Zeichen,
+   gleich gross wie Rückgängig am Handy */
+.kopf__rueck.kopf__hoco { padding: 0; width: 38px; justify-content: center; }
+html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
+/* Am Handy steht „Pad Mode“ in der Mitte: Ordner und Suche rücken
+   zusammen, damit nichts unter den Knopf rutscht */
+@media (max-width: 760px) {
+  .kopf__rueck.kopf__hoco { margin: 0; }
+  .kopf__suche { margin-right: 0; }
+}
+@media (max-width: 480px) {
+  .kopf__rueck.kopf__hoco, .kopf__suche { width: 34px; height: 34px; padding: 0; justify-content: center; }
+}
+
+/* 1.1009.0: geschlossene Umfrage auf der Anzeige ist weg (leere, durchsichtige Fläche) */
 .ib-umf.ib-umf--weg { background: transparent; border: 0; box-shadow: none; }
