@@ -1880,3 +1880,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1019.0 (2. Dezember 2026): Server-Status in den Einstellungen
 - Einstellungen → Fehlerprotokoll: oben „Server-Status“ mit Ampel (grün / gelb ab 1,5 s / rot) für Datenbank, Anmeldung, Dateiablage (api.hofertool.ch auf LNX01), Live-Abgleich und App-Seite (GitHub Pages), Antwortzeit in ms; prüft beim Öffnen und alle 30 Sekunden, Knopf „Jetzt prüfen“ (`src/einstellungen/ServerStatus.jsx`).
 - `serverBeobachten` in `app.js` zählt jede Server-Antwort im Alltag mit (ohne zusätzliche Anfragen); keine Verbindung oder 5xx kommt als „Server“ ins Fehlerprotokoll, höchstens einmal je Minute. Test `server_status.py`.
+- **1.1019.1** (2. Dezember 2026): HOFERTIME-Anmeldung am PC (Maus, ab 1024 px) Personenkacheln höchstens 160 px statt 240 px; iPad und Handy unverändert. Test `anmeldung_pc_kacheln.py`.
