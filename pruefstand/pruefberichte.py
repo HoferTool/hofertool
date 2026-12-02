@@ -229,7 +229,8 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000)
     # Keine Zwischenseite mehr; AQL und Prüfniveau stehen oben im Blatt (1.1022.0)
     pruefe(pg.locator("#pst-blatt-auf").count() == 0, "keine Zwischenseite Prüfmasse")
-    pruefe(pg.locator("[data-pstblatt] [data-pstzusatz] [data-aqleingabe]").count() == 1 and pg.locator("[data-pstblatt] [data-pstkopffeld=alltol]").count() == 1, "AQL, Niveau und Kopf im Blatt")
+    # AQL und Prüfniveau seit 1.1026.1 nicht mehr im Blatt (kommt später)
+    pruefe(pg.locator("[data-pstblatt] [data-aqleingabe], [data-pstblatt] [data-niveaueingabe]").count() == 0 and pg.locator("[data-pstblatt] [data-pstkopffeld=alltol]").count() == 1, "ohne AQL/Niveau, mit Kopf im Blatt")
     pruefe(pg.locator("[data-pstseite]").count() == 1 and pg.locator("[data-pstblatt] tbody tr").count() == 5, "Masse-Blatt mit 5 Massen")
     mins = pg.evaluate("() => [...document.querySelectorAll('[data-psttol$=\":min\"]')].map(i => i.value)")
     pruefe(len(mins) >= 1 and any(m for m in mins), "Toleranz Min/Max vorausgefüllt: %s" % mins[:3])
@@ -335,7 +336,10 @@ with sync_playwright() as p:
     pg.locator(".dialog-huelle button:has-text('Löschen')").click(); pg.wait_for_timeout(200)
     pruefe(pg.locator("[data-pstblatt] tbody tr").count() == 23, "2 Zeilen gelöscht: %d" % pg.locator("[data-pstblatt] tbody tr").count())
     pg.screenshot(path="/tmp/pst_blatt.png")
-    pg.click("#pst-blatt-speichern"); pg.wait_for_timeout(600)
+    # Kein Knopf Speichern mehr, Schliessen speichert (seit 1.1026.1)
+    pruefe(pg.locator("#pst-blatt-speichern").count() == 0, "kein Knopf Speichern im Blatt")
+    pg.click("#pst-blatt-zu"); pg.wait_for_timeout(600)
+    pruefe(pg.locator(".dialog-huelle:has-text('Trotzdem schliessen')").count() == 0, "Schliessen fragt nicht, sondern speichert")
     # anderer Index als in den Stammdaten: Rückfrage, „Ja“ übernimmt ihn in die Stammdaten
     frage = pg.locator(".dialog-huelle:has-text('Neuer Index')").count()
     if frage: pg.locator(".dialog-huelle button:has-text('Ja, neuer Index')").click(); pg.wait_for_timeout(800)
@@ -344,8 +348,8 @@ with sync_playwright() as p:
     st = pg.evaluate("() => TEST.daten.pruef_stamm[0]")
     pruefe(len(st.get("zeilen") or []) == 23, "gespeichert: %d Zeilen" % len(st.get("zeilen") or []))
     pruefe(len([z for z in st.get("zeilen") or [] if z.get("aql")]) == 2, "zwei Masse mit Häkchen AQL gespeichert")
-    pg.click("#pst-blatt-zu"); pg.wait_for_timeout(400)
-    pruefe(pg.locator("[data-pstblatt]").count() == 0 and pg.locator("#pst").count() == 0, "Blatt zu, zurück in den Prüfberichten")
+    pg.wait_for_timeout(400)
+    pruefe(pg.locator("[data-pstblatt]").count() == 0 and pg.locator("#pst").count() == 0, "Blatt nach dem Speichern zu, zurück in den Prüfberichten")
     # AQL-Protokoll nimmt nur die Masse mit Häkchen AQL (seit 1.943.0)
     for _ in range(3):
         if pg.locator("#pb-todo").count() or not pg.locator("button:has-text('← Prüfberichte')").count(): break

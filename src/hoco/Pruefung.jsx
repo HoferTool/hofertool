@@ -106,7 +106,8 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
       alt.meldung("Prüfung gespeichert", "gut");
       setSt({ ...st, ...felder, aus: "stamm" });
       setW({ ...w, ...(qs ? { kopf } : {}), aql: felder.aql ?? "", niveau: felder.niveau || "" });
-    } catch (f) { alt.meldung(fehltTabelle(f) ? "sql/pruef-stamm.sql fehlt noch." : alt.fehlertext(f), "fehler"); }
+      return true;
+    } catch (f) { alt.meldung(fehltTabelle(f) ? "sql/pruef-stamm.sql fehlt noch." : alt.fehlertext(f), "fehler"); return false; }
     finally { setLaeuft(false); }
   };
 
@@ -159,9 +160,11 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
   // „meiner meinung nach sollte es diese ansicht gar nicht geben“): QS zeigt gleich
   // das bearbeitbare Masse-Blatt. AQL, Prüfniveau, der Excel-Hinweis und die
   // benötigten Lehren stehen oben im Blatt; Schliessen führt zurück (zurueck).
+  // AQL und Prüfniveau seit 1.1026.1 nicht mehr im Blatt (Patrick 2. Dezember 2026:
+  // „steht da was wegen aql, soll weg, das kommt dan später“). Die Werte bleiben in
+  // den Stammdaten und werden beim Speichern unverändert mitgegeben.
   const zusatz = (
     <div className="pst-blattzusatz" data-pstzusatz="">
-      <div className="pst-zeile"><AqlFelder aql={w.aql} niveau={w.niveau} schreibt={schreibt} vorgabe setzen={(n, v) => setW((y) => ({ ...y, [n]: v }))} /></div>
       {st.aus === "excel" ? <p className="hinweis">Diese Masse kommen aus einem früher abgelegten Excel. Bitte prüfen und speichern, danach gilt nur noch, was hier steht.</p> : null}
       {lehren.lehren.length ? <p className="klein" data-pstlehren="">Benötigte Lehren: {lehren.lehren.map((l) => l.name + " " + l.mass).join(" · ")}</p> : null}
     </div>
@@ -313,10 +316,14 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
     window.addEventListener("keydown", t, true);
     return () => window.removeEventListener("keydown", t, true);
   });
+  // Kein Knopf Speichern mehr: Schliessen speichert (seit 1.1026.1, Patrick
+  // 3. Dezember 2026: „aufheben button weg und so das man wegklickt es aufhebt“).
+  // Klappt das Speichern nicht (Fehler, Rückfrage abgebrochen), bleibt das Blatt offen.
   const zuFragen = async () => {
+    if (laeuft) return;
     if (geaendert && darf) {
-      const ok = await alt.nachfragen({ titel: "Noch nicht gespeichert", text: zuText || "Die Änderungen bleiben in den Stammdaten stehen, sind aber noch nicht gespeichert.", bestaetigen: "Trotzdem schliessen" });
-      if (!ok) return;
+      const ok = await speichern();
+      if (ok === false) return;
     }
     zu();
   };
@@ -426,8 +433,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
             {vorschau ? "✎ Bearbeiten" : "👁 Vorschau"}</button> : null}
           {extra || null}
           {darf ? <>
-            {geaendert ? <span className="pst-leiste-hinweis">Noch nicht gespeichert</span> : null}
-            <button type="button" className="knopf knopf--klein knopf--haupt" id="pst-blatt-speichern" disabled={laeuft || !geaendert} onClick={speichern}>Speichern</button>
+            {geaendert ? <span className="pst-leiste-hinweis">Wird beim Schliessen gespeichert</span> : null}
           </> : null}
           <button type="button" className="knopf knopf--klein" id="pst-blatt-zu" onClick={zuFragen}>Schliessen</button>
         </div>
