@@ -18345,6 +18345,23 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick { cursor: pointer; }
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick:hover { background: color-mix(in srgb, var(--marke) 7%, transparent); }
 
+/* 1.1011.0: Knopf „ERP“ links neben der Suche in der Kopfzeile (Wunsch Patrick
+   2. Dezember 2026), im Stil der Suche. Bis 1240 Punkte nur das Symbol, bis 1100
+   Punkte (kleine iPads quer, iPad hochkant, Handy) ausgeblendet: dort ist neben
+   dem mittigen „Pad Mode“ kein Platz mehr */
+.kopf__erp { display: inline-flex; align-items: center; gap: 7px; height: 38px; flex: none;
+  padding: 0 12px 0 8px; margin-right: 8px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--linie); background: var(--flaeche); color: var(--tinte);
+  font: inherit; font-size: .9rem; font-weight: 600; }
+.kopf__erp img { width: 24px; height: 24px; border-radius: 6px; flex: none; display: block; }
+.kopf__erp:hover { border-color: var(--marke); }
+.kopf__erp:active { scale: .97; }
+@media (max-width: 1240px) {
+  .kopf__erp { padding: 0 6px; margin-right: 6px; }
+  .kopf__erp span { display: none; }
+}
+@media (max-width: 1100px) { .kopf__erp { display: none; } }
+html.ohne-kopf body:not(.rolle-extern) .kopf__erp { order: 3; margin: 0; }
 /* Unterschrift wie bei der Bestellung: Name in Schreibschrift (seit 1.1007.0) */
 .pb-sigschrift { font-family: "Alex Brush", "Segoe Script", "Brush Script MT", cursive; font-size: 26px; line-height: 1.1; color: #10306e !important; white-space: nowrap; }
 .pb-sig__vorschau { position: relative; min-height: 80px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 8px 14px; margin-bottom: 10px; background: #fff; border: 1px solid #c8d3df; border-radius: 10px; }
@@ -18388,7 +18405,24 @@ body.dunkel .pst-a4 .pst-a4-tabelle .pst-abschnitt td { background: #eef4fa; }
 body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert td { background: #d6e6fb !important; }
 body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert td.pst-c-kopf { background: #0a5bd8 !important; color: #fff !important; -webkit-text-fill-color: #fff; }
 
-/* Prüfprotokoll-Vorlage (1.1011.0, Patrick 2. Dezember 2026: „man checkt es gar nicht,
+/* Einrichtblatt im Pad Mode: „Ansehen“ / „Bestellen“ beim angetippten Platz
+   gut lesbar (seit 1.1011.1, Patrick 2. Dezember 2026). Das Blatt ist am
+   iPad verkleinert (zoom), die Karte darum mit --eba-gegen zurück auf
+   Bildschirmgrösse; sie darf über die Nachbarplätze ragen. Feste Farben,
+   auch im dunklen Modus (vorher schwarze Schrift auf dunklem Knopf). */
+.eba-zelle.eba-platz--ansehen { overflow: visible; z-index: 30; }
+.eba-platz > .eba-ansehen { inset: 0; padding: 0; gap: 0; align-items: center; justify-content: center; overflow: visible;
+  background: rgba(255, 255, 255, 0.55); }
+.eba-ansehen__karte { zoom: var(--eba-gegen, 1); display: flex; flex-direction: column; gap: 8px; flex: none;
+  min-width: 170px; max-width: 260px; padding: 10px; box-sizing: border-box; background: #fff; border: 2px solid #0b3d91;
+  border-radius: 12px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); }
+.eba-seite .eba-ansehen .knopf { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600;
+  line-height: 1.2; padding: 10px 14px; min-height: 46px; border-radius: 9px; background: #fff; color: #0b1a2e;
+  -webkit-text-fill-color: #0b1a2e; border: 2px solid #0b3d91; }
+.eba-seite .eba-ansehen .knopf--haupt { background: #0b3d91; color: #fff; -webkit-text-fill-color: #fff; }
+body.dunkel .eba-seite .eba-ansehen .knopf { background: #fff !important; color: #0b1a2e !important; -webkit-text-fill-color: #0b1a2e; border-color: #0b3d91; }
+body.dunkel .eba-seite .eba-ansehen .knopf--haupt { background: #0b3d91 !important; color: #fff !important; -webkit-text-fill-color: #fff; }
+/* Prüfprotokoll-Vorlage (1.1012.0, Patrick 2. Dezember 2026: „man checkt es gar nicht,
    dass man dort was eingeben kann“): Felder, die man hier ausfüllt (Nr., Soll, Min, Max,
    Prüfmittel), bekommen einen sichtbaren Rahmen wie ein Eingabefeld. Teil 1–5 werden
    erst im Protokoll ausgefüllt und sind darum gestrichelt und blasser. Das Blatt bleibt

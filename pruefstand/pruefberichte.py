@@ -272,7 +272,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("tr.pst-markiert").count() == 2 and nr() != vorher, "zwei markierte Zeilen nach oben: %s -> %s" % (vorher, nr()))
     pg.click("#pst-mark-runter"); pg.wait_for_timeout(150)
     pruefe(nr() == vorher, "und wieder nach unten: %s" % nr())
-    # Ganze Zeilen ziehen (seit 1.1011.0): markierte am Nummernfeld packen und nach oben ziehen
+    # Ganze Zeilen ziehen (seit 1.1012.0): markierte am Nummernfeld packen und nach oben ziehen
     ids = lambda: pg.evaluate("() => [...document.querySelectorAll('[data-pstblatt] tbody tr[data-pstzeile]')].slice(0, 6).map(t => t.dataset.pstzeile)")
     pg.wait_for_timeout(800)  # sonst zählt Strg + Z die Schritte davor mit
     v = ids(); a = k0.nth(4).bounding_box(); z = k0.nth(0).bounding_box()

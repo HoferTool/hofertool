@@ -143,7 +143,7 @@ function BerichtKnoepfe({ m }) {
   return (
     <div className="mess__knoepfe">
       <button type="button" className="knopf knopf--klein" data-keyence-pdf={m.id} onClick={pdf}>📄 Bericht</button>
-      {/* Knopf „Zu Prüfprotokoll …“ entfernt (1.1011.0, Patrick 2. Dezember 2026:
+      {/* Knopf „Zu Prüfprotokoll …“ entfernt (1.1012.0, Patrick 2. Dezember 2026:
           „braucht nicht diesen Button“); das Zuweisen darunter bleibt für später. */}
       {false && darf && m.hoco_nr ? <button type="button" onClick={auf} /> : null}
       {liste === "laedt" ? <span className="klein">Lädt …</span>
