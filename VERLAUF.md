@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1012.0 (2. Dezember 2026)
+
+QS → Prüfberichte: der Knopf „Art. ohne Bericht“ neben dem Titel ist weg; „Artikel ohne Bericht“ ist jetzt eine Liste (`ArtOhneBericht` in `Pruefberichte.jsx`) und steht mit „Zuletzt bearbeitet“ und „Vorlagen aus der letzten Produktion“ nebeneinander (`.pb-listen`, schmal untereinander). Frischer Start der QS: „Zuletzt bearbeitet“ zeigt ohne Suche nur Protokolle ab 2. Dezember 2026, 23 Uhr (`PB_FRISCH_AB`); Admins haben dort „🗑 Alte löschen (n)“, das alle älteren Protokolle nach einer Rückfrage löscht und vorher eine JSON-Kopie herunterlädt. Prüfstand `pruefberichte.py`.
+
 ## 1.1011.0 (2. Dezember 2026): Knopf „ERP“ in der Kopfzeile
 
 - Links neben „Suchen“ ein Knopf „ERP“ mit dem Symbol der ERP-App (Wunsch Patrick: „links neben suchleiste oben im balken soll erp aufgehen … am besten gleich die installierte Version, aber wenn sie nicht installiert ist einfach in einem Tab“). Nur wer das ERP sehen darf (`erpKnopfSehen` in `app.js`), nie Externe. Bis 1240 Punkte Breite nur das Symbol, bis 1100 Punkte ausgeblendet (kein Platz neben dem mittigen „Pad Mode“).
