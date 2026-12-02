@@ -36,7 +36,6 @@ import Notizen from "./start/Notizen.jsx";
 import Materialausgabe from "./start/Materialausgabe.jsx";
 import Batterien from "./start/Batterien.jsx";
 import Jubilaeen from "./start/Jubilaeen.jsx";
-import HeuteOffen from "./start/HeuteOffen.jsx";
 import OhneWbg from "./start/OhneWbg.jsx";
 import KalenderKarte from "./start/Kalender.jsx";
 import Systemzustand from "./start/Systemzustand.jsx";
@@ -396,7 +395,6 @@ export default function StartModule({ auffrischen }) {
       <div className="db3-raster" id="db3-raster">
         {alt.istAdmin() && <Z voll><Systemzustand auffrischen={a} /></Z>}
         <Z voll><NeuesTutorial /></Z>
-        <Z voll><HeuteOffen auffrischen={a} /></Z>
         <Z><Bestellstand auffrischen={a} /></Z>
         {intern() && <Z><SolarKarte auffrischen={a} /></Z>}
         {probSehen && <Z><Probleme liste={prob.daten} fehler={prob.fehler} neu={prob.neu} /></Z>}

@@ -60,7 +60,7 @@ with sync_playwright() as p:
     if not k.count(): fehler.append("Keine Kachel PP QS auf Rüsten")
     if pg.locator("#pad [data-padfeld='stueckzeit']").count(): fehler.append("Art. Info trotz Rüsten")
     k.click(); pg.wait_for_selector("#ppqs-liste [data-ppqszeile]")
-    # Prüfmasse ohne Visum (seit 1.1028.0): gleich beim Öffnen bitten, die Masse zu prüfen
+    # Prüfmasse ohne Visum (seit 1.1030.0): gleich beim Öffnen bitten, die Masse zu prüfen
     try:
         pg.wait_for_selector(".dialog-huelle h2:has-text('Prüfmasse noch nicht bestätigt')", timeout=4000)
         pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click(); pg.wait_for_timeout(300)

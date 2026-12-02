@@ -621,7 +621,7 @@ export async function stammBestaetigen(hoco, visum, name, index) {
   return b;
 }
 
-// ---------- Protokoll mit noch nicht visierten Prüfmassen (seit 1.1028.0,
+// ---------- Protokoll mit noch nicht visierten Prüfmassen (seit 1.1030.0,
 // Wunsch Patrick 2. Dezember 2026: „man soll PP auch nutzen können für Prüfungen,
 // ohne dass es vorher geprüft wurde, aber beim Abschliessen fragt es, ob alle
 // Masse okay sind (nur wenn kein Visum für die Vorlage vorhanden ist); es soll

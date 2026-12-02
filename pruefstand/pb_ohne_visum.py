@@ -1,4 +1,4 @@
-# Protokoll mit noch nicht visierten Prüfmassen (seit 1.1028.0, Wunsch Patrick
+# Protokoll mit noch nicht visierten Prüfmassen (seit 1.1030.0, Wunsch Patrick
 # 2. Dezember 2026): beim Öffnen gleich bitten, die Masse zu prüfen; beim
 # Abschliessen nochmals fragen, ob alle Masse stimmen. „Nein“ öffnet die
 # Prüfmasse, „Ja“ setzt mit dem Visum des Protokolls auch das Visum der

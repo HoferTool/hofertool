@@ -106,7 +106,8 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
       alt.meldung("Prüfung gespeichert", "gut");
       setSt({ ...st, ...felder, aus: "stamm" });
       setW({ ...w, ...(qs ? { kopf } : {}), aql: felder.aql ?? "", niveau: felder.niveau || "" });
-    } catch (f) { alt.meldung(fehltTabelle(f) ? "sql/pruef-stamm.sql fehlt noch." : alt.fehlertext(f), "fehler"); }
+      return true;
+    } catch (f) { alt.meldung(fehltTabelle(f) ? "sql/pruef-stamm.sql fehlt noch." : alt.fehlertext(f), "fehler"); return false; }
     finally { setLaeuft(false); }
   };
 
@@ -159,9 +160,11 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
   // „meiner meinung nach sollte es diese ansicht gar nicht geben“): QS zeigt gleich
   // das bearbeitbare Masse-Blatt. AQL, Prüfniveau, der Excel-Hinweis und die
   // benötigten Lehren stehen oben im Blatt; Schliessen führt zurück (zurueck).
+  // AQL und Prüfniveau seit 1.1029.0 nicht mehr im Blatt (Patrick 2. Dezember 2026:
+  // „steht da was wegen aql, soll weg, das kommt dan später“). Die Werte bleiben in
+  // den Stammdaten und werden beim Speichern unverändert mitgegeben.
   const zusatz = (
     <div className="pst-blattzusatz" data-pstzusatz="">
-      <div className="pst-zeile"><AqlFelder aql={w.aql} niveau={w.niveau} schreibt={schreibt} vorgabe setzen={(n, v) => setW((y) => ({ ...y, [n]: v }))} /></div>
       {st.aus === "excel" ? <p className="hinweis">Diese Masse kommen aus einem früher abgelegten Excel. Bitte prüfen und speichern, danach gilt nur noch, was hier steht.</p> : null}
       {lehren.lehren.length ? <p className="klein" data-pstlehren="">Benötigte Lehren: {lehren.lehren.map((l) => l.name + " " + l.mass).join(" · ")}</p> : null}
     </div>
@@ -313,10 +316,14 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
     window.addEventListener("keydown", t, true);
     return () => window.removeEventListener("keydown", t, true);
   });
+  // Kein Knopf Speichern mehr: Schliessen speichert (seit 1.1029.0, Patrick
+  // 3. Dezember 2026: „aufheben button weg und so das man wegklickt es aufhebt“).
+  // Klappt das Speichern nicht (Fehler, Rückfrage abgebrochen), bleibt das Blatt offen.
   const zuFragen = async () => {
+    if (laeuft) return;
     if (geaendert && darf) {
-      const ok = await alt.nachfragen({ titel: "Noch nicht gespeichert", text: zuText || "Die Änderungen bleiben in den Stammdaten stehen, sind aber noch nicht gespeichert.", bestaetigen: "Trotzdem schliessen" });
-      if (!ok) return;
+      const ok = await speichern();
+      if (ok === false) return;
     }
     zu();
   };
@@ -404,30 +411,12 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
         <span className="betrachter__titel">{label || "Prüfprotokoll-Vorlage " + hoco}
           <span className="pst-leiste-info">{w.zeilen.filter((z) => !z.abschnitt).length} Masse · {seiten.length} {seiten.length === 1 ? "Seite" : "Seiten"}{vorschau ? " · Vorschau" : ""}</span></span>
         <div className="betrachter__knoepfe pst-leiste-knoepfe">
-          {schreibt ? <>
-            {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
-              <b>{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert</b>
-              <button type="button" className="knopf knopf--klein" data-pstabschnittdavor="" title="Abschnitt vor der markierten Zeile einfügen"
-                onClick={() => { const i = Math.min(...markiert.map(idx)); setMark(new Set()); zeileDazu(true, i); }}>§ davor</button>
-              <button type="button" className="knopf knopf--klein" id="pst-mark-leeren" onClick={leeren}>Leeren</button>
-              <button type="button" className="knopf knopf--klein" id="pst-mark-weg" onClick={loeschen}>Löschen</button>
-              <button type="button" className="knopf knopf--klein" onClick={() => setMark(new Set())}>Aufheben</button>
-            </span> : null}
-            <span className="pst-zeichen" data-pstzeichen="">
-              {["Ø", "±"].map((z) => <button key={z} type="button" className="knopf knopf--klein" data-pstzeichen-knopf={z}
-                title={z + " einfügen"} onMouseDown={(e) => e.preventDefault()} onClick={() => zeichenEinsetzen(z)}>{z}</button>)}
-              <FormLage behalten={(e) => e.preventDefault()} einsetzen={zeichenEinsetzen} />
-            </span>
-            <button type="button" className="knopf knopf--klein" id="pst-mass-neu" onClick={() => zeileDazu(false)}>+ Mass</button>
-            <button type="button" className="knopf knopf--klein" id="pst-abschnitt-neu" onClick={() => zeileDazu(true)}>+ Abschnitt</button>
-          </> : null}
           {darf ? <button type="button" className={"knopf knopf--klein" + (vorschau ? " pst-vorschau-an" : "")} id="pst-vorschau"
             title={vorschau ? "Zurück zum Bearbeiten" : "So sieht das Prüfprotokoll aus"} onClick={() => { setMark(new Set()); setVorschau((x) => !x); }}>
             {vorschau ? "✎ Bearbeiten" : "👁 Vorschau"}</button> : null}
           {extra || null}
           {darf ? <>
-            {geaendert ? <span className="pst-leiste-hinweis">Noch nicht gespeichert</span> : null}
-            <button type="button" className="knopf knopf--klein knopf--haupt" id="pst-blatt-speichern" disabled={laeuft || !geaendert} onClick={speichern}>Speichern</button>
+            {geaendert ? <span className="pst-leiste-hinweis">Wird beim Schliessen gespeichert</span> : null}
           </> : null}
           <button type="button" className="knopf knopf--klein" id="pst-blatt-zu" onClick={zuFragen}>Schliessen</button>
         </div>
@@ -436,6 +425,34 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
           bearbeitbar (Patrick 27. November 2026: „die Vorlage zum Bearbeiten soll genau
           gleich anzeigen wie wenn man es ausfüllt“). Teil 1–5, FA, Maschine, Entscheid usw.
           stehen grau da, ausgefüllt werden sie erst im Protokoll. */}
+      {/* Werkzeuge und Hinweise links neben dem Blatt statt oben im Blatt (seit 1.1029.0,
+          Patrick 3. Dezember 2026: „du hast ja links und rechts eine Menge Platz neben
+          dem Blatt … nicht zu viele Sachen duplizieren, so einfach wie möglich“).
+          Rechts bleibt frei für die Knöpfe je Zeile; oben nur Titel, Vorschau,
+          Prüfmasse OK und Schliessen. Auf schmalen Bildschirmen als Streifen oben. */}
+      <div className="pst-rumpf">
+      {(schreibt || (zusatz && !vorschau)) ? (
+        <aside className="pst-seitenleiste" data-pstseitenleiste="">
+          {schreibt ? <div className="pst-seitenleiste__gruppe">
+              <span className="pst-zeichen" data-pstzeichen="">
+                {["Ø", "±"].map((z) => <button key={z} type="button" className="knopf knopf--klein" data-pstzeichen-knopf={z}
+                  title={z + " einfügen"} onMouseDown={(e) => e.preventDefault()} onClick={() => zeichenEinsetzen(z)}>{z}</button>)}
+                <FormLage behalten={(e) => e.preventDefault()} einsetzen={zeichenEinsetzen} />
+              </span>
+              <button type="button" className="knopf knopf--klein" id="pst-mass-neu" onClick={() => zeileDazu(false)}>+ Mass</button>
+              <button type="button" className="knopf knopf--klein" id="pst-abschnitt-neu" onClick={() => zeileDazu(true)}>+ Abschnitt</button>
+              {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
+                <b>{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert</b>
+                <button type="button" className="knopf knopf--klein" data-pstabschnittdavor="" title="Abschnitt vor der markierten Zeile einfügen"
+                  onClick={() => { const i = Math.min(...markiert.map(idx)); setMark(new Set()); zeileDazu(true, i); }}>§ davor</button>
+                <button type="button" className="knopf knopf--klein" id="pst-mark-leeren" onClick={leeren}>Leeren</button>
+                <button type="button" className="knopf knopf--klein" id="pst-mark-weg" onClick={loeschen}>Löschen</button>
+                <button type="button" className="knopf knopf--klein" onClick={() => setMark(new Set())}>Aufheben</button>
+              </span> : null}
+          </div> : null}
+          {zusatz && !vorschau ? zusatz : null}
+        </aside>
+      ) : null}
       <div className="pst-seiten">
         {seiten.map((seite, n) => (
           <div className="pb-blatt pst-a4 hell-bleibt" key={n} data-pstseite={n + 1}>
@@ -450,7 +467,6 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                 <div className="pst-grau"><small>Material</small><b>vom Auftrag</b></div>
                 <div className="pst-grau"><small>Bestellte Menge</small><b>vom Auftrag</b></div>
               </div>
-              {zusatz && !vorschau ? zusatz : null}
               <div className="pb-felder pst-grau"><label>FA Nr.<input disabled /></label><label className="pb-felder__rechts">Maschine<select disabled><option>vom Auftrag</option></select></label></div>
             </> : <p className="klein pst-a4-weiter">{weiterText || "Prüfprotokoll " + hoco + " · Fortsetzung"}</p>}
             <table className="pb-tabelle pst-a4-tabelle pst-wie-protokoll">
@@ -506,6 +522,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
             <p className="pst-a4-fuss klein">Seite {n + 1} von {seiten.length}</p>
           </div>
         ))}
+      </div>
       </div>
     </div>
   );

@@ -48,7 +48,7 @@ with sync_playwright() as p:
     pruefe("NC-Funktionen: Gravur über die Leiste", pg.evaluate("document.querySelector('.reiter__knopf.aktiv').textContent") == "Gravur")
     pg.click(".nav__punkt[data-nav='produktion']"); pg.wait_for_selector(".nav__unterpunkt[data-unter='produktion/richten']")
     pg.click(".nav__unterpunkt[data-unter='produktion/richten']"); pg.wait_for_timeout(500)
-    pruefe("Produktion: Infos zum Richten über die Leiste", pg.evaluate("document.querySelector('.reiter__knopf.aktiv').textContent") == "Infos zum Richten")
+    pruefe("Produktion: EB bearbeiten über die Leiste", pg.evaluate("document.querySelector('.reiter__knopf.aktiv').textContent") == "EB bearbeiten")
     pg.screenshot(path="unterreiter.png")
 
     # Eingeklappt und am Handy: nicht sichtbar

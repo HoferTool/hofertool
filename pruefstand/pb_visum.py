@@ -75,9 +75,11 @@ with sync_playwright() as p:
     feld = pg.locator(".pb-blatt input[value='5.5 ±0.05'], .pst-blatt input[value='5.5 ±0.05'], input[value='5.5 ±0.05']").first
     if feld.count():
         feld.fill("5.6 ±0.05"); pg.wait_for_timeout(200)
-        pg.locator(".pst-leiste-knoepfe .knopf--haupt").first.click(); pg.wait_for_timeout(1200)
+        pg.click("#pst-blatt-zu"); pg.wait_for_timeout(1200)  # Schliessen speichert (seit 1.1029.0)
         if pg.locator(".dialog-huelle").count(): pg.locator(".dialog-huelle .knopf--haupt").last.click(); pg.wait_for_timeout(1000)
         pruefe(not bestaetigt(pg), "nach Ändern kein Visum mehr")
+        pruefe(pg.locator("[data-pstblatt]").count() == 0, "Blatt nach Speichern zu")
+        pg.click("[data-pbletzteansehen]"); pg.wait_for_timeout(1200)
         pruefe(pg.locator("#pb-vorlage-ok").count() == 1, "Knopf Prüfmasse OK wieder da")
     else:
         pruefe(False, "Mass-Feld im Blatt gefunden")

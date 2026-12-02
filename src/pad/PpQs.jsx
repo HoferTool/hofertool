@@ -83,7 +83,7 @@ function PpQsFenster({ j, m, zu }) {
     return () => { weg = true; };
   }, [j.id]);
   letzt.current = p;
-  // Prüfmasse ohne Visum (seit 1.1028.0): bevor man ausfüllt, bitten, die
+  // Prüfmasse ohne Visum (seit 1.1030.0): bevor man ausfüllt, bitten, die
   // Masse zu prüfen; „Zurück“ schliesst das Fenster wieder
   useEffect(() => {
     if (!schreibt) return;
@@ -119,7 +119,7 @@ function PpQsFenster({ j, m, zu }) {
   const zu2 = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; speichern(letzt.current); } zu(); };
 
   const fertig = async () => {
-    // Prüfmasse ohne Visum: nochmals fragen, ob alle Masse stimmen (seit 1.1028.0)
+    // Prüfmasse ohne Visum: nochmals fragen, ob alle Masse stimmen (seit 1.1030.0)
     const masseOk = await visumFrageEnde(j.job_number, "", "Wenn nicht, bitte der QS melden.");
     if (masseOk === false) { alt.meldung("Bitte der QS melden, welche Masse nicht stimmen. PP QS bleibt offen.", "warn"); return; }
     let w = { kuerzel: "" };

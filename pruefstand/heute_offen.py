@@ -1,5 +1,7 @@
-# Startseite „Heute noch offen“ (1.186.0): Maschinen, deren laufender
-# Auftrag heute noch keine Stückzahl hat, und solche ohne Stückzeit.
+# Roter Balken „… Stückzahlen zu melden“ links oben unter Pad Mode
+# (1.1028.0, vorher Karte „Heute noch offen“ auf der Startseite seit
+# 1.186.0): Maschinen, deren laufender Auftrag heute noch keine Stückzahl
+# hat. Stückzeit mahnt er nicht mehr, die Karte ist weg.
 import time
 from pruefstand import server_starten, FAKE, CH, PORT, tagsueber
 from playwright.sync_api import sync_playwright
@@ -35,33 +37,39 @@ F = FAKE.replace("if (typeof window !== \"undefined\") window.TEST = TEST;", K +
 fehler = []
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
-    for breite, hoehe, name in [(1440, 900, "pc"), (390, 844, "handy")]:
-        pg = br.new_context(viewport={"width": breite, "height": hoehe}).new_page()
-        f = []; pg.on("pageerror", lambda e: f.append(str(e)[:200]))
-        pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=F))
-        for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
-            pg.route(u, lambda r: r.abort())
-        pg.add_init_script("window.OHNE_SITZUNG = false;")
-        tagsueber(pg)
-        pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
-        werktag = pg.evaluate("[1,2,3,4,5].includes(new Date().getDay())")
+    pg = br.new_context(viewport={"width": 1440, "height": 900}).new_page()
+    f = []; pg.on("pageerror", lambda e: f.append(str(e)[:200]))
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=F))
+    for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
+        pg.route(u, lambda r: r.abort())
+    pg.add_init_script("window.OHNE_SITZUNG = false;")
+    tagsueber(pg)
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded"); pg.wait_for_timeout(4000)
+    werktag = pg.evaluate("[1,2,3,4,5].includes(new Date().getDay())")
+    if pg.evaluate("!!document.querySelector('#db-heuteoffen')"): fehler.append("rote Karte steht noch auf der Startseite")
+    balken = pg.locator("#stk-mahnung")
+    if not werktag:
+        if balken.count(): fehler.append("Balken am Wochenende")
+    elif not balken.count() or not balken.is_visible():
+        fehler.append("roter Balken fehlt")
+    else:
+        text = balken.inner_text(); print("Balken:", text)
+        if text.strip() != "1 Stückzahl zu melden": fehler.append(f"Text: {text}")
+        box = balken.bounding_box(); pad = pg.locator("#pad-knopf").bounding_box()
+        print("Balken", box, "Pad Mode", pad)
+        if not (box["x"] + box["width"] <= pad["x"] and abs(box["y"] - pad["y"]) < 4): fehler.append("Balken nicht links neben Pad Mode")
+        pg.screenshot(path="/tmp/stk-mahnung.png", clip={"x": 0, "y": 0, "width": 1000, "height": 120})
+        balken.click(); pg.wait_for_timeout(300)
         stk = pg.evaluate("[...document.querySelectorAll('[data-heuteoffen=stk]')].map(b => b.dataset.maschine)")
-        zeit = pg.evaluate("[...document.querySelectorAll('[data-heuteoffen=zeit]')].map(b => b.dataset.maschine)")
-        print(name, "Stückzahl fehlt:", stk, "Stückzeit fehlt:", zeit)
-        if werktag and ("m-k1" not in stk or "m-l1" in stk): fehler.append(f"{name}: Stückzahl {stk}")
-        if "m-k2" in stk or "m-k2" in zeit: fehler.append(f"{name}: externe Maschine m-k2 steht da")
-        if "m-k1" not in zeit or "m-l1" in zeit: fehler.append(f"{name}: Stückzeit {zeit}")
-        n = pg.evaluate("document.querySelectorAll('#db-heuteoffen [data-mahnbild]').length")
-        blinkt = pg.evaluate("getComputedStyle(document.querySelector('#db-heuteoffen'), '::after').animationName")
-        print(name, "Bilder:", n, "Blinken:", blinkt)
-        if n != 2: fehler.append(f"{name}: {n} Bilder statt 2")
-        if blinkt != "pad-zeit-rot": fehler.append(f"{name}: blinkt nicht")
-        pg.locator("#db-heuteoffen").screenshot(path=f"/tmp/heuteoffen-{name}.png")
-        if name == "pc":
-            # Antippen öffnet das Pad dieser Maschine
-            pg.click("[data-heuteoffen=zeit][data-maschine=m-k1]"); pg.wait_for_timeout(1500)
-            if not pg.evaluate("!!document.querySelector('[data-padfeld]')"): fehler.append("Pad geht nicht auf")
-            pg.screenshot(path="/tmp/heuteoffen-pad.png")
-        fehler += f; pg.close()
+        print("Stückzahl fehlt:", stk)
+        if stk != ["m-k1"]: fehler.append(f"Liste {stk}")
+        pg.screenshot(path="/tmp/stk-mahnung-liste.png")
+        pg.evaluate("document.body.classList.add('dunkel')"); pg.wait_for_timeout(200)
+        pg.screenshot(path="/tmp/stk-dunkel.png", clip={"x": 400, "y": 0, "width": 450, "height": 140})
+        pg.evaluate("document.body.classList.remove('dunkel')")
+        # Antippen öffnet das Pad dieser Maschine
+        pg.click("[data-heuteoffen=stk][data-maschine=m-k1]"); pg.wait_for_timeout(1500)
+        if not pg.evaluate("!!document.querySelector('[data-padfeld]')"): fehler.append("Pad geht nicht auf")
+    fehler += f; pg.close()
     br.close()
 print("Fehler:", "; ".join(fehler) if fehler else "keine")
