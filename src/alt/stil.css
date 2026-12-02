@@ -18344,3 +18344,13 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
 /* 1.1002.0: Lieferpositionen antippen öffnet den Auftrag im ERP */
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick { cursor: pointer; }
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick:hover { background: color-mix(in srgb, var(--marke) 7%, transparent); }
+
+/* Einstellungen: Hintergrund deutlich verschwommen (Wunsch Patrick,
+   2. Dezember 2026). Gilt immer, auch wenn Windows die Animationen
+   abgeschaltet hat. Grosse Fenster sind seit 1.819.0 „frei“ (durchsichtig,
+   ohne Blur); hier bekommt die Hülle den Schleier trotzdem, das Verhalten
+   (Fensterleiste, Klick daneben schliesst nicht) bleibt gleich. */
+.dialog-huelle:has(> .dialog--einstellungen),
+.dialog-huelle.dialog-huelle--frei:has(> .dialog--einstellungen) {
+  background: rgba(15, 18, 21, .35) !important;
+  -webkit-backdrop-filter: blur(8px) !important; backdrop-filter: blur(8px) !important; }
