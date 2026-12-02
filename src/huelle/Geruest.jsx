@@ -16,7 +16,7 @@ import { anmeldungAbbauen } from "./Anmeldung.jsx";
 import { GeraetMarke } from "../pad/geraet.jsx";
 import { UNTERREITER, reiterAktiv, reiterBeobachten, reiterWaehlen, menuePunkt, hatUnter } from "./unterreiter.js";
 import { todosSichtbar, istPlanerTab } from "../pad/planerTab.js";
-import { erpImEigenenFenster, erpFensterOeffnen, istErpFenster } from "../seiten/erp/erpFenster.js";
+import { erpImEigenenFenster, erpFensterOeffnen, istErpFenster, erpAppOeffnen } from "../seiten/erp/erpFenster.js";
 
 // Todo des Planers unten in der Seitenleiste, nur für Admins (seit 1.536.0).
 // Erst nachgeladen, damit der Planer nicht im Startpaket steckt.
@@ -403,6 +403,14 @@ function Geruest() {
         <span className="kopf__luecke" />
         {/* Konto Pad Mode: welche Maschine dieses iPad ist */}
         <GeraetMarke />
+        {/* HOFER-ERP links neben der Suche (seit 1.1007.0, Wunsch Patrick 2. Dezember 2026):
+            installierte App, wenn möglich, sonst ein Tab; nur wer das ERP sehen darf, nie Externe */}
+        {alt.erpKnopfSehen && alt.erpKnopfSehen() &&
+          <button type="button" className="kopf__erp" id="kopf-erp" title="HOFER-ERP öffnen"
+            onClick={() => erpAppOeffnen()}>
+            <img src="erp/icon-192.png" alt="" />
+            <span>ERP</span>
+          </button>}
         <button className="kopf__suche" id="kopf-suche" title="Suchen (Strg + F)"
           onClick={() => alt.sucheOeffnen()} onMouseEnter={vorladen} onFocus={vorladen}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
