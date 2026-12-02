@@ -1838,6 +1838,10 @@ HOFERTIME (1.1005.0): Abwesenheit in den Betriebsferien (KW 52/53). Kompensieren
 
 ## 1.1006.0 (2. Dezember 2026): EB von anderem Blatt auch bei vorhandenem Blatt
 „Von anderem Blatt übernehmen“ steht im Bearbeiten jetzt immer da. Bei einem schon vorhandenen Blatt ersetzt es Werkzeuge, Kopf und Bemerkung; eigene Programm-Nr., Geometrie, Zusatzseiten und freie Bilder bleiben, das Blatt ist danach wieder „noch nicht bestätigt“. Gilt erst mit Speichern, Abbrechen lässt alles wie vorher. Test in `pruefstand/eb_von_anderem.py`.
+QS Prüfberichte (1.1007.0): Visum nur noch aus den QS-Leuten (Vorgabe Ramona, Flavia, Nadia, Patricia, Rita; änderbar von Admins, app_config `qs_visum`, `qsVisa`); Abschliessen wählt Datum und Visum, die Unterschrift ist wie bei der Bestellung der Name in Schreibschrift (`sigText`, `kopf.abschluss.sig`), statt von Hand gezeichnet.
 
-## 1.1007.0 (2. Dezember 2026): Einstellungen mit verschwommenem Hintergrund
+## 1.1008.0 (2. Dezember 2026): HOCO-Ordner in der Kopfzeile
+Der Knopf „HOCO Nr.“ ist von der Planwand oben in die Kopfzeile gewandert, nur noch als Ordnerzeichen, und öffnet das HOCO-Fenster von jeder Seite aus (Externe und Archiv ohne). Am Handy rücken Suche und Ordner zusammen, damit nichts unter „Pad Mode“ liegt. Prüfstand `hoco_kopf.py`.
+
+## 1.1009.0 (2. Dezember 2026): Einstellungen mit verschwommenem Hintergrund
 Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8px, leicht abgedunkelt), auch wenn Windows die Animationen abgeschaltet hat. Das „freie“ Fensterverhalten (Fensterleiste, Klick daneben schliesst nicht) bleibt. Prüfung in `pruefstand/einstellungen.py`.

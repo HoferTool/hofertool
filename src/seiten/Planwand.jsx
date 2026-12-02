@@ -356,15 +356,9 @@ function Kopfleiste({ b, mobil }) {
             <circle cx="12" cy="14.5" r="1.8" fill="currentColor" /></svg>
           <span>Heute</span><kbd className="pw-taste">H</kbd>
         </button>
-        {/* Die HOCO Nummern liegen gleich daneben — von der Planwand aus
-            schaut man am häufigsten dort nach. */}
-        <button className="knopf knopf--klein pw-eck" id="pw-hoco" title="HOCO Nr."
-          onClick={() => alt.hocoFenster(b)}>
-          <svg viewBox="0 0 24 24" className="pw-ecksym" fill="none" stroke="currentColor"
-            strokeWidth="1.9" strokeLinejoin="round">
-            <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
-          <span>HOCO Nr.</span>
-        </button>
+        {/* Der Ordner der HOCO Nummern steht seit 1.1008.0 oben in der
+            Kopfzeile (Geruest.jsx), damit man von jeder Seite hineinkommt
+            (Wunsch Patrick 2. Dezember 2026). */}
       </div>
       {/* Ohne Planrecht kein dauernder Hinweis mehr (Wunsch Patrick
           13. November 2026: „die Info brauchts nicht, soll kommen, wenn
