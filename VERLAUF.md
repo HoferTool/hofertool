@@ -6,6 +6,7 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 ## 1.1000.0 (2. Dezember 2026)
 
 - „FA erstellen“ auf der Planwand: Auswahl der offenen Kundenaufträge mit diesem Artikel (Auftrag, Pos, Kunde, Menge, nächste Fälligkeit, Bestellnummer) oder „ohne: Lager-FA“. Verknüpft setzt `bezug_id` an FA und Position und `daten.kunde_auftrag`, sonst `daten.lager_fa`. WBG zeigt unten „Kd.-Auftrag“ (bzw. „Lager-FA“), das Begleitblatt „Kunden-Auftrag“ und „Ihre Bestellung“ (`faDaten.js`).
+
 ## 1.999.5 (2. Dezember 2026)
 
 - Prüfstand an gewollte Änderungen angepasst, damit die nächtliche Prüfung wieder grün wird: `kalkulation` und `kalk_sammel` klicken nach „Angebot“ zuerst in der Druckvorschau auf „Auf diesem Gerät drucken“ (Vorschau seit 1.973.0); `padwetter` zählt das unsichtbare Dateifeld für Bilder in der Skizzenleiste (seit 1.991.0) nicht mehr mit. In der App ändert sich nichts.
