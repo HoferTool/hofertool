@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1012.0 (2. Dezember 2026): Unterreiter Reklamationsmanagement unter QS entfernt
+
+Das Reklamationsmanagement ist nur noch im HOFER-ERP (Reiter Reklamationen). Alte Verweise (#/reklamationen, #/qs/reklamationen) führen dorthin; ein gemerkter QS-Reiter fällt auf Ausschussmeldungen zurück. Daten unverändert.
+
 ## 1.1011.0 (2. Dezember 2026): Knopf „ERP“ in der Kopfzeile
 
 - Links neben „Suchen“ ein Knopf „ERP“ mit dem Symbol der ERP-App (Wunsch Patrick: „links neben suchleiste oben im balken soll erp aufgehen … am besten gleich die installierte Version, aber wenn sie nicht installiert ist einfach in einem Tab“). Nur wer das ERP sehen darf (`erpKnopfSehen` in `app.js`), nie Externe. Bis 1240 Punkte Breite nur das Symbol, bis 1100 Punkte ausgeblendet (kein Platz neben dem mittigen „Pad Mode“).

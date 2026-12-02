@@ -183,7 +183,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1011.1";
+const APP_VERSION = "1.1012.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -11895,6 +11895,13 @@ function zeichneSeite() {
     // Unterpfad (z. B. #/erp/kreditoren aus den Einstellungen) bleibt erhalten
     const unter = (location.hash.match(/^#\/?erp\/([a-z]+)/) || [])[1] || "";
     location.replace(erpAdresse(roh === "kalkulation" ? "kalk" : unter));
+    return;
+  }
+  // Reklamationsmanagement: seit 1.1012.0 kein Unterreiter mehr unter QS
+  // (Wunsch Patrick 2. Dezember 2026: „dieser unterreiter kann weg, da er bei
+  // erp ist“); alte Verweise führen in den ERP-Reiter Reklamationen
+  if ((roh === "reklamationen" || /^#\/?qs\/reklamation/.test(location.hash)) && !erpHier()) {
+    location.replace(erpAdresse("reklamation"));
     return;
   }
   // Das kleine Infofenster eines Planwand-Balkens hängt am Seitenende —

@@ -4,8 +4,8 @@
 //  Unterreiter Ausschussmeldungen und dann Prüfmittel, wie damals“).
 //  Ausschussmeldungen ist die frühere Seite QS (1.77.0 bis 1.316.x),
 //  Prüfmittel (1.558.0 bis 1.701.x) ist seit 1.702.0 entfernt. Nicht für
-//  Externe und Dienst (seiteSichtbar „qs“). Seit 1.744.0 Reiter
-//  Reklamationsmanagement (qs/Reklamationen.jsx), seit 1.755.0 wieder
+//  Externe und Dienst (seiteSichtbar „qs“). Reklamationsmanagement
+//  (qs/Reklamationen.jsx) ist seit 1.1004.0 im HOFER-ERP; seit 1.755.0 wieder
 //  Prüfmittelverwaltung (Pruefmittel.jsx, nur Admins).
 // =================================================================
 import { teilMerken } from "../teile/wiederherstellen.js";
@@ -13,7 +13,6 @@ import { useReducer } from "react";
 import { alt } from "../bruecke.jsx";
 import { Reiter, Uebergang } from "../teile/Reiter.jsx";
 import Ausschuss from "./qs/Ausschuss.jsx";
-import { erpAdresse } from "./erp/erpFenster.js";
 import Pruefmittel from "./Pruefmittel.jsx";
 import Pruefberichte, { ArtOhneBericht } from "./qs/Pruefberichte.jsx";
 import { QS_NEU } from "../daten/pruefbericht.js";
@@ -35,8 +34,10 @@ export function qsReiter() {
   if (!QS_NEU) return [...r, keyence];
   // Prüfberichte seit 1.771.0 für alle, die QS sehen (Wunsch Patrick 24. November 2026)
   r.push(["pruefberichte", "Prüfberichte"]);
-  // Reklamationsmanagement nur für Admins (seit 1.748.0, Wunsch Patrick 23. November 2026)
-  if (alt.istAdmin()) r.push(["reklamationen", "Reklamationsmanagement"]);
+  // Reklamationsmanagement (1.748.0 bis 1.1011.x) ist im HOFER-ERP, Reiter
+  // Reklamationen; der Unterreiter hier ist seit 1.1012.0 weg (Wunsch Patrick
+  // 2. Dezember 2026). Ein gemerkter Reiter „reklamationen“ fällt unten auf
+  // Ausschussmeldungen zurück.
   // Prüfmittelverwaltung wieder da seit 1.755.0, nur Admins (Wunsch Patrick 24. November 2026:
   // „Bei QS soll noch als Unterreiter Prüfmittelverwaltung hinein“; 1.702.0 bis 1.754.x entfernt)
   if (alt.seiteSichtbar("pruefmittel")) r.push(["pruefmittel", "Prüfmittelverwaltung"]);
@@ -62,27 +63,12 @@ export default function Qs({ auffrischen, behaelter }) {
       <Reiter reiter={reiter} aktiv={qsZustand.ansicht} waehlen={waehlen} merkmal="qs" seite="qs" />
       <Uebergang key={qsZustand.ansicht}>
         <div id="qs-inhalt">
-          {qsZustand.ansicht === "reklamationen" ? <ReklamationenUmgezogen />
-            : qsZustand.ansicht === "pruefberichte" ? <Pruefberichte />
+          {qsZustand.ansicht === "pruefberichte" ? <Pruefberichte />
             : qsZustand.ansicht === "keyence" ? <KeyenceBerichte />
             : qsZustand.ansicht === "pruefmittel" ? <Pruefmittel auffrischen={auffrischen} behaelter={behaelter} eingebettet />
             : <Ausschuss auffrischen={auffrischen} behaelter={behaelter} />}
         </div>
       </Uebergang>
     </>
-  );
-}
-
-// Hinweis am alten Ort: das Reklamationsmanagement ist seit 1.1004.0 im
-// HOFER-ERP im Reiter Reklamationen (Wunsch Patrick 2. Dezember 2026: „nimm
-// das reklamationsmanagement ins erp“), wie vorher die Kreditorenrechnungen.
-// Daten, Rechte (nur Admins) und Massnahmen in der Fertigung bleiben gleich.
-function ReklamationenUmgezogen() {
-  return (
-    <div className="karte" id="rk-umgezogen">
-      <h2>Reklamationsmanagement</h2>
-      <p>Das Reklamationsmanagement ist jetzt im HOFER-ERP im Reiter Reklamationen.</p>
-      <p><a className="knopf knopf--haupt" data-rk-zum-erp="" href={erpAdresse("reklamation")} target="hofer-erp">Im HOFER-ERP öffnen</a></p>
-    </div>
   );
 }
