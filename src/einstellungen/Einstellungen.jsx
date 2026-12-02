@@ -94,7 +94,7 @@ function Einstellungen({ zu }) {
   let inhalt;
   if (offen === "allgemein") inhalt = <Allgemein bin={bin} />;
   else if (offen === "backup") inhalt = <Backup />;
-  // Oben der Server-Status (seit 1.1018.0), darunter das Protokoll
+  // Oben der Server-Status (seit 1.1019.0), darunter das Protokoll
   else if (offen === "fehler") inhalt = <><ServerStatus /><Fehlerprotokoll /></>;
   // Kreditorenrechnungen (nur Admins, seit 1.268.0) sind seit 1.999.0 im
   // HOFER-ERP unter Rechnungen → Fibu (Wunsch Patrick 1. Dezember 2026)

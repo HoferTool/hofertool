@@ -1,4 +1,4 @@
-# Server-Status in Einstellungen → Fehlerprotokoll (seit 1.1018.0):
+# Server-Status in Einstellungen → Fehlerprotokoll (seit 1.1019.0):
 # Ampel je Teil, Störung kommt einmal ins Protokoll, Erholung wird grün,
 # kein seitliches Rollen am Handy
 import time, os

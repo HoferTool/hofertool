@@ -183,7 +183,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1018.0";
+const APP_VERSION = "1.1019.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -1843,7 +1843,7 @@ function abrufBesetzt() {
   return new Response(JSON.stringify({ message: "Server überlastet, bitte kurz warten." }),
     { status: 503, headers: { "Content-Type": "application/json" } });
 }
-// Server-Lage (seit 1.1018.0, Wunsch Patrick 2. Dezember 2026: „dauerhaft
+// Server-Lage (seit 1.1019.0, Wunsch Patrick 2. Dezember 2026: „dauerhaft
 // bei Fehlermeldung in Einstellungen … Meldungen bezüglich Server-Antwort,
 // ohne KI, einfach per Website-Check“). Jede Antwort des Servers, die hier
 // ohnehin vorbeikommt, wird mitgezählt; das kostet keine zusätzliche Anfrage.
