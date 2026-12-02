@@ -1865,3 +1865,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - QS → Keyence Berichte: Häkchen je Bericht und je HOCO Nr.; Leiste „N Berichte gewählt“ mit „Zusammen drucken“ (ein PDF, jeder Bericht auf eigener Seite, älteste zuerst) und „Zu Prüfprotokoll hinzufügen …“ (alle auf einmal, nur bei gleicher HOCO Nr.).
 - Prüfprotokoll → „+ Keyence-Bericht anfügen“: erst anhaken (auch „Alle“), dann „N hinzufügen“; beim Drucken des Protokolls kommen alle mit.
 - Bericht: „Datum und Uhrzeit der Messung“ weg (steht als „Gemessen“) und „Name der Messeinstellungsdaten“ (steht als „Messeinstellung“), Spalte Einheit immer „mm“. Test `keyence_mehrere.py`.
+
+## 1.1015.0 (2. Dezember 2026): Server-Status in den Einstellungen
+- Einstellungen → Fehlerprotokoll: oben „Server-Status“ mit Ampel (grün / gelb ab 1,5 s / rot) für Datenbank, Anmeldung, Dateiablage (api.hofertool.ch auf LNX01), Live-Abgleich und App-Seite (GitHub Pages), Antwortzeit in ms; prüft beim Öffnen und alle 30 Sekunden, Knopf „Jetzt prüfen“ (`src/einstellungen/ServerStatus.jsx`).
+- `serverBeobachten` in `app.js` zählt jede Server-Antwort im Alltag mit (ohne zusätzliche Anfragen); keine Verbindung oder 5xx kommt als „Server“ ins Fehlerprotokoll, höchstens einmal je Minute. Test `server_status.py`.

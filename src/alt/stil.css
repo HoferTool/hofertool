@@ -18472,3 +18472,28 @@ body.dunkel .mess__wahlleiste { background: #1c2a40; }
 .pb-keyence__zeile { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid #ccd5e2; border-radius: 6px; cursor: pointer; }
 .pb-keyence__zeile--an { background: rgba(0, 56, 132, .08); border-color: #003884; }
 .pb-keyence__zeile input, .pb-keyence__alle input { width: 20px; height: 20px; flex: none; }
+
+/* Server-Status in Einstellungen → Fehlerprotokoll (seit 1.1015.0) */
+.ss-gesamt { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1em; padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; }
+.ss-gesamt.ss--gruen { background: #e3f4e6; color: #1d6b2c; }
+.ss-gesamt.ss--gelb { background: #fdf1d6; color: #7a5410; }
+.ss-gesamt.ss--rot { background: #fbe2e0; color: #9b1c14; }
+.ss-gesamt.ss--grau { background: var(--linie); color: var(--gedaempft); }
+.ss-gesamt .ss-punkt { width: 16px; height: 16px; }
+.ss-liste { list-style: none; margin: 0; padding: 0; }
+.ss-zeile { display: grid; grid-template-columns: 14px minmax(90px, 9em) 1fr auto; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--linie); }
+.ss-zeile:last-child { border-bottom: 0; }
+.ss-name { font-weight: 600; }
+.ss-text { min-width: 0; overflow-wrap: anywhere; }
+.ss-ms { font-variant-numeric: tabular-nums; color: var(--gedaempft); white-space: nowrap; }
+.ss-punkt { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #9aa3ad; flex: none; }
+.ss--gruen .ss-punkt { background: #2e9e44; box-shadow: 0 0 0 3px rgba(46, 158, 68, .18); }
+.ss--gelb .ss-punkt { background: #e2a516; box-shadow: 0 0 0 3px rgba(226, 165, 22, .2); }
+.ss--rot .ss-punkt { background: #d93025; box-shadow: 0 0 0 3px rgba(217, 48, 37, .2); }
+.ss-alltag { margin: 8px 0 0; }
+.marke--server { background: #fbe2e0; color: #9b1c14; }
+body.dunkel .ss-gesamt.ss--gruen { background: #173a20; }
+body.dunkel .ss-gesamt.ss--gelb { background: #3d2f0c; }
+body.dunkel .ss-gesamt.ss--rot { background: #451712; }
+body.dunkel .marke--server { background: #451712; }
+@media (max-width: 500px) { .ss-zeile { grid-template-columns: 12px 6.5em 1fr auto; gap: 6px; } }
