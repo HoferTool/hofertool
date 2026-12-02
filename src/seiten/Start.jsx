@@ -40,9 +40,13 @@ function SpaltenFluss({ children }) {
     if (!el) return;
     let bild = 0;
     const ordnen = () => {
-      const zellen = [...el.children];
+      // 1.1015.0: Karten mit data-ans-ende (leere Umfrage) kommen ans Ende
+      // (Patrick 2. Dezember 2026: „wenn keine Umfrage da ist, nach unten
+      // rutschen, wenn wieder eine gemacht wird, wieder rauf“)
+      const ende = (z) => (z.querySelector("[data-ans-ende]") ? 1 : 0);
+      const zellen = [...el.children].sort((a, b) => ende(a) - ende(b));
       const zwei = getComputedStyle(el).gridTemplateColumns.split(" ").length > 1;
-      const hoehe = [0, 0], letzte = [null, null];
+      const hoehe = [0, 0], spalte = [[], []];
       for (const z of zellen) {
         const karte = z.querySelector(".karte") || z.firstElementChild;
         if (z.firstElementChild && z.firstElementChild !== karte) z.firstElementChild.style.minHeight = "";
@@ -56,15 +60,21 @@ function SpaltenFluss({ children }) {
         z.style.gridColumn = zwei ? String(sp + 1) : "";
         z.style.gridRow = (hoehe[sp] / ZEILE + 1) + " / span " + reihen;
         hoehe[sp] += reihen * ZEILE;
-        letzte[sp] = { z, karte, h, reihen };
+        spalte[sp].push({ z, karte, h, reihen, start: hoehe[sp] - reihen * ZEILE, ende: ende(z) });
       }
-      // Kürzere Spalte unten auffüllen
-      if (zwei && letzte[0] && letzte[1]) {
+      // Kürzere Spalte unten auffüllen. Gestreckt wird die letzte Karte,
+      // die nicht ans Ende gehört (eine leere Umfrage bleibt klein und
+      // rutscht nur um den Unterschied nach unten)
+      if (zwei && spalte[0].length && spalte[1].length) {
         const kurz = hoehe[0] < hoehe[1] ? 0 : 1, diff = Math.abs(hoehe[0] - hoehe[1]);
-        const l = letzte[kurz];
+        const liste = spalte[kurz];
+        let i = liste.length - 1;
+        while (i > 0 && liste[i].ende) i--;
         if (diff > 0) {
+          const l = liste[i];
           l.karte.style.minHeight = (l.reihen * ZEILE - LUECKE + diff) + "px";
-          l.z.style.gridRow = ((hoehe[kurz] - l.reihen * ZEILE) / ZEILE + 1) + " / span " + (l.reihen + diff / ZEILE);
+          l.z.style.gridRow = (l.start / ZEILE + 1) + " / span " + (l.reihen + diff / ZEILE);
+          for (const n of liste.slice(i + 1)) n.z.style.gridRow = ((n.start + diff) / ZEILE + 1) + " / span " + n.reihen;
         }
       }
     };
@@ -74,7 +84,7 @@ function SpaltenFluss({ children }) {
     const beobachten = () => [el, ...el.children].forEach((z) => { if (!gesehen.has(z)) { gesehen.add(z); ro.observe(z); } });
     const mo = new MutationObserver(() => { beobachten(); spaeter(); });
     beobachten();
-    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-ans-ende"] });
     ordnen();
     return () => { cancelAnimationFrame(bild); ro.disconnect(); mo.disconnect(); };
   }, []);
@@ -160,11 +170,12 @@ export default function Start({ auffrischen, module }) {
         <SpaltenFluss>
           <Umfragen auffrischen={auffrischen} />
           <KalenderKarte auffrischen={auffrischen} />
-          {!kopflos && <Geburtstage leute={geb.daten} fehler={geb.fehler} />}
+          {/* 1.1015.0: Bestellungen und Geburtstage getauscht (Patrick 2. Dezember 2026) */}
+          <BestellKurz auffrischen={auffrischen} />
           {probSehen && <Probleme liste={prob.daten} fehler={prob.fehler} neu={prob.neu} />}
           <Materialausgabe auffrischen={auffrischen} />
           <HeuteOffen auffrischen={auffrischen} />
-          <BestellKurz auffrischen={auffrischen} />
+          {!kopflos && <Geburtstage leute={geb.daten} fehler={geb.fehler} />}
           <OhneWbg auffrischen={auffrischen} />
           <Batterien auffrischen={auffrischen} />
           <Jubilaeen auffrischen={auffrischen} />

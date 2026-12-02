@@ -183,7 +183,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1015.0";
+const APP_VERSION = "1.1018.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -1843,7 +1843,7 @@ function abrufBesetzt() {
   return new Response(JSON.stringify({ message: "Server überlastet, bitte kurz warten." }),
     { status: 503, headers: { "Content-Type": "application/json" } });
 }
-// Server-Lage (seit 1.1015.0, Wunsch Patrick 2. Dezember 2026: „dauerhaft
+// Server-Lage (seit 1.1018.0, Wunsch Patrick 2. Dezember 2026: „dauerhaft
 // bei Fehlermeldung in Einstellungen … Meldungen bezüglich Server-Antwort,
 // ohne KI, einfach per Website-Check“). Jede Antwort des Servers, die hier
 // ohnehin vorbeikommt, wird mitgezählt; das kostet keine zusätzliche Anfrage.
@@ -3379,6 +3379,12 @@ function erpSehen(u) {
 // und nicht in der Archiv-Fassung
 function erpKnopfSehen() {
   return !ARCHIV && !erpApp && erpSehen(profil) && !istExtern();
+}
+// Knopf „TIME“ daneben (seit 1.1017.0): wer HOFERTIME nutzen darf (wie seiteSichtbar("zeit")
+// und zeit_darf() in der Datenbank), nie Externe, nicht im Archiv und nicht in ERP/HOFERTIME selbst
+function zeitKnopfSehen() {
+  if (ARCHIV || erpApp || zeitApp || !profil || istExtern()) return false;
+  return istAdmin() || (meineRolle() !== "dienst" && !profil.andere_nutzer);
 }
 // Hofer + Co Zahlensprint zum Reihen lernen: nur mit dem Vermerk reihenSehen am Konto
 // (Wunsch Patrick 14. November 2026: „nur für Patrick Ruch“)
@@ -11528,7 +11534,7 @@ Object.assign(alt, {
   betriebsferienKw: () => BETRIEBSFERIEN_KW.slice(), notizZusammen, dialogSchliessen, leerlaufAktiv,
   problemMelden, zwischenablageSetzen, werkstoffText, planAktualisieren,
   planKonflikteLoesen, planAufruecken, zeichnungErsetzen, zeichnungEntfernen, wbgEntfernen, einrichtblattEntfernen, ablageLoeschen,
-  sucheVorladen, schrittZurueck, sucheOeffnen, erpKnopfSehen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
+  sucheVorladen, schrittZurueck, sucheOeffnen, erpKnopfSehen, zeitKnopfSehen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
   PLAN_INFO_FELDER, planInfoWahl, AUFTRAG_FENSTER_FELDER, auftragFensterAus,
   meineRolle, zeichneSeite,
   masseBerechnen, isMobil, istTippgeraet, zuHeute, hocoFenster, sucheDialog, serverStempel,
@@ -11939,6 +11945,13 @@ function zeichneSeite() {
     // Unterpfad (z. B. #/erp/kreditoren aus den Einstellungen) bleibt erhalten
     const unter = (location.hash.match(/^#\/?erp\/([a-z]+)/) || [])[1] || "";
     location.replace(erpAdresse(roh === "kalkulation" ? "kalk" : unter));
+    return;
+  }
+  // Reklamationsmanagement: seit 1.1016.0 kein Unterreiter mehr unter QS
+  // (Wunsch Patrick 2. Dezember 2026: „dieser unterreiter kann weg, da er bei
+  // erp ist“); alte Verweise führen in den ERP-Reiter Reklamationen
+  if ((roh === "reklamationen" || /^#\/?qs\/reklamation/.test(location.hash)) && !erpHier()) {
+    location.replace(erpAdresse("reklamation"));
     return;
   }
   // Das kleine Infofenster eines Planwand-Balkens hängt am Seitenende —

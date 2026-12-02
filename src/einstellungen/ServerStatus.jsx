@@ -1,5 +1,5 @@
 // =================================================================
-//  Server-Status (Einstellungen → Fehlerprotokoll), seit 1.1015.0
+//  Server-Status (Einstellungen → Fehlerprotokoll), seit 1.1018.0
 //  Wunsch Patrick 2. Dezember 2026: „dauerhaft bei Fehlermeldung in
 //  Einstellungen … Meldungen bezüglich Server-Antwort, aber ohne KI,
 //  einfach per Website-Check … so mässig Status“.

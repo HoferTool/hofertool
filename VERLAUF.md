@@ -3,6 +3,13 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1017.0 (2. Dezember 2026): Knöpfe „ERP“ und „TIME“ in der Kopfzeile
+„ERP“ nur noch als Text, daneben „TIME“ öffnet HOFERTIME (installierte App am Computer, sonst Tab; nicht für Externe, Dienst, Gerätekonten). Gemeinsame Logik `src/teile/appStarten.js`, HOFERTIME-Manifest mit `web+hofertime`. Prüfstand `erp_knopf.py`.
+
+## 1.1016.0 (2. Dezember 2026): Unterreiter Reklamationsmanagement unter QS entfernt
+
+Das Reklamationsmanagement ist nur noch im HOFER-ERP (Reiter Reklamationen). Alte Verweise (#/reklamationen, #/qs/reklamationen) führen dorthin; ein gemerkter QS-Reiter fällt auf Ausschussmeldungen zurück. Daten unverändert.
+
 ## 1.1012.0 (2. Dezember 2026)
 
 QS → Prüfberichte: der Knopf „Art. ohne Bericht“ neben dem Titel ist weg; „Artikel ohne Bericht“ ist jetzt eine Liste (`ArtOhneBericht` in `Pruefberichte.jsx`) und steht mit „Zuletzt bearbeitet“ und „Vorlagen aus der letzten Produktion“ nebeneinander (`.pb-listen`, schmal untereinander). Frischer Start der QS: „Zuletzt bearbeitet“ zeigt ohne Suche nur Protokolle ab 2. Dezember 2026, 23 Uhr (`PB_FRISCH_AB`); Admins haben dort „🗑 Alte löschen (n)“, das alle älteren Protokolle nach einer Rückfrage löscht und vorher eine JSON-Kopie herunterlädt. Prüfstand `pruefberichte.py`.
@@ -1866,6 +1873,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Prüfprotokoll → „+ Keyence-Bericht anfügen“: erst anhaken (auch „Alle“), dann „N hinzufügen“; beim Drucken des Protokolls kommen alle mit.
 - Bericht: „Datum und Uhrzeit der Messung“ weg (steht als „Gemessen“) und „Name der Messeinstellungsdaten“ (steht als „Messeinstellung“), Spalte Einheit immer „mm“. Test `keyence_mehrere.py`.
 
-## 1.1015.0 (2. Dezember 2026): Server-Status in den Einstellungen
+- **1.1015.0** (2. Dezember 2026): Startseite: Ohne offene Umfrage rutscht die Umfrage-Karte ans Ende (`data-ans-ende`, `SpaltenFluss` sortiert solche Karten nach hinten und streckt beim Auffüllen die Karte darüber statt der leeren Umfrage); mit offener Umfrage wieder oben. Bestellungen und Geburtstage getauscht. Test `pruefstand/umfrage_ans_ende.py`.
+## 1.1018.0 (2. Dezember 2026): Server-Status in den Einstellungen
 - Einstellungen → Fehlerprotokoll: oben „Server-Status“ mit Ampel (grün / gelb ab 1,5 s / rot) für Datenbank, Anmeldung, Dateiablage (api.hofertool.ch auf LNX01), Live-Abgleich und App-Seite (GitHub Pages), Antwortzeit in ms; prüft beim Öffnen und alle 30 Sekunden, Knopf „Jetzt prüfen“ (`src/einstellungen/ServerStatus.jsx`).
 - `serverBeobachten` in `app.js` zählt jede Server-Antwort im Alltag mit (ohne zusätzliche Anfragen); keine Verbindung oder 5xx kommt als „Server“ ins Fehlerprotokoll, höchstens einmal je Minute. Test `server_status.py`.

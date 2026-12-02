@@ -18349,14 +18349,8 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
   padding: 0 12px 0 8px; margin-right: 8px; border-radius: 10px; cursor: pointer;
   border: 1px solid var(--linie); background: var(--flaeche); color: var(--tinte);
   font: inherit; font-size: .9rem; font-weight: 600; }
-.kopf__erp img { width: 24px; height: 24px; border-radius: 6px; flex: none; display: block; }
 .kopf__erp:hover { border-color: var(--marke); }
 .kopf__erp:active { scale: .97; }
-@media (max-width: 1240px) {
-  .kopf__erp { padding: 0 6px; margin-right: 6px; }
-  .kopf__erp span { display: none; }
-}
-@media (max-width: 1100px) { .kopf__erp { display: none; } }
 html.ohne-kopf body:not(.rolle-extern) .kopf__erp { order: 3; margin: 0; }
 /* Unterschrift wie bei der Bestellung: Name in Schreibschrift (seit 1.1007.0) */
 .pb-sigschrift { font-family: "Alex Brush", "Segoe Script", "Brush Script MT", cursive; font-size: 26px; line-height: 1.1; color: #10306e !important; white-space: nowrap; }
@@ -18473,7 +18467,21 @@ body.dunkel .mess__wahlleiste { background: #1c2a40; }
 .pb-keyence__zeile--an { background: rgba(0, 56, 132, .08); border-color: #003884; }
 .pb-keyence__zeile input, .pb-keyence__alle input { width: 20px; height: 20px; flex: none; }
 
-/* Server-Status in Einstellungen → Fehlerprotokoll (seit 1.1015.0) */
+/* 1.1017.0: „ERP“ und „TIME“ nur als Text, ohne Symbol (Wunsch Patrick 2. Dezember 2026:
+   „soll einfach erp stehen ohne symbole, und neben dran gleich time button für hofertime“).
+   Beide gleich gestaltet; unter BREITE_AUS ausgeblendet, weil neben dem mittigen Pad Mode
+   der Platz fehlt */
+.kopf__erp { padding: 0 12px; gap: 0; letter-spacing: .04em; margin-right: 6px; }
+.kopf__erp + .kopf__suche { margin-left: 2px; }
+@media (max-width: 1240px) { .kopf__erp { padding: 0 9px; margin-right: 5px; font-size: .84rem; } }
+@media (max-width: 1100px) { .kopf__erp { display: none; } }
+/* Damit ERP und TIME bis 1101 Punkte neben dem mittigen Pad Mode Platz haben, wird die Suche
+   daneben schmaler (ohne „Strg F“); Strg + F geht weiter */
+@media (min-width: 1101px) and (max-width: 1360px) {
+  .kopf:has(.kopf__erp) .kopf__suche { min-width: 0; }
+  .kopf:has(.kopf__erp) .kopf__suche kbd { display: none; }
+}
+/* Server-Status in Einstellungen → Fehlerprotokoll (seit 1.1018.0) */
 .ss-gesamt { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1em; padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; }
 .ss-gesamt.ss--gruen { background: #e3f4e6; color: #1d6b2c; }
 .ss-gesamt.ss--gelb { background: #fdf1d6; color: #7a5410; }
