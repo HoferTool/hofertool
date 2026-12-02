@@ -252,7 +252,9 @@ function begleitblattBlatt(d, b, f) {
     + "<table class='fb-kopf'><tr>" + z("HOCO Nr.", "<span style='font-size:12pt'>" + esc(f.hoco) + "</span>" + (f.idx ? " <span class='fb-klein'>Ind. " + esc(f.idx) + "</span>" : ""), true) + z("Kunde", esc(f.kunde), true) + "</tr>"
     + "<tr>" + z("Bezeichnung", esc(f.bezeichnung), true) + z("K-Art.-Nr.", esc(f.kArt), true) + "</tr>"
     + "<tr>" + z("Z-Nr.", esc([f.zNr, f.idx ? "Ind. " + f.idx : ""].filter(Boolean).join(" ")), true) + z("Gedreht auf", esc(f.maschine), true) + "</tr>"
-    + "<tr>" + z("Material", esc(f.material), true) + z("Werkstoff-Nr.", esc(f.wkstNr), true) + "</tr></table>"
+    + "<tr>" + z("Material", esc(f.material), true) + z("Werkstoff-Nr.", esc(f.wkstNr), true) + "</tr>"
+    // Kundenauftrag aus der Verknüpfung, sonst Lager-FA (seit 1.1000.0)
+    + "<tr>" + z("Kunden-Auftrag", esc(f.kAuftrag || "Lager-FA"), true) + z("Ihre Bestellung", esc(f.ihreNr || ""), true) + "</tr></table>"
     + "<div class='fb-mengen'><div>Soll-Menge<b>" + esc(mengeText(f.menge) + " " + f.einheit) + "</b></div>"
     + "<div class='" + (f.fertig ? "" : "leer") + "'>Gedreht / fertig gemeldet<b>" + (f.fertig ? esc(mengeText(f.fertig) + " " + f.einheit) : "") + "</b></div>"
     // Kein Liefertermin mehr: es war nur das geplante Ende auf der Planwand (Patrick 1. Dezember 2026: „weg damit“)

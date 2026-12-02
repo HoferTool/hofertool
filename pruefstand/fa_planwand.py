@@ -12,7 +12,8 @@ TEST.daten.erp_partner = [{ id: 'k1', art: 'kunde', nr: '10001', name: 'Muster A
 TEST.daten.erp_artikel = [{ id: 'a1', art: 'hofer', nr: '10007-0589', idx: 'B', bezeichnung: 'Bolzen', einheit: 'Stk', kunde_id: 'k1', aktiv: true,
   arbeitsplan: [{ pos: 10, bez: 'Drehen', maschine: '124' }, { pos: 20, bez: 'Waschen' }], daten: {} }];
 TEST.daten.erp_belege = [{ id: 'f0', typ: 'fertigung', nr: '2026008598', status: 'offen', daten: {} }];
-TEST.daten.erp_positionen = []; })();
+TEST.daten.erp_belege.push({ id: 'au1', typ: 'auftrag', nr: '20260150', status: 'offen', partner_id: 'k1', daten: { ihre_nr: 'B-77' } });
+TEST.daten.erp_positionen = [{ id: 'ap1', beleg_id: 'au1', pos: 20, artikel_id: 'a1', menge: 5000, termin: '2026-12-20', daten: {} }]; })();
 """
 fehler = []
 def pruefe(name, ok):
@@ -34,6 +35,9 @@ with sync_playwright() as p:
     pg.click("#pl-fa-erstellen"); pg.wait_for_selector(".dialog-huelle [data-ja]")
     feld = pg.locator(".dialog-huelle input").last
     pruefe("Menge vorgeschlagen", feld.input_value() == "1200")
+    wahl = pg.locator(".dialog-huelle select").last
+    pruefe("Auftrag zur Wahl", "Auftrag 20260150" in wahl.inner_text() and "Lager-FA" in wahl.inner_text())
+    wahl.select_option("ap1")
     feld.fill("1000"); pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(1200)
     fa = pg.evaluate("TEST.daten.erp_belege.filter(b => b.typ === 'fertigung' && b.id !== 'f0')")
     pruefe("ein FA angelegt", len(fa) == 1)
@@ -41,10 +45,11 @@ with sync_playwright() as p:
         f = fa[0]
         pruefe("Nummer aus Nummernkreis", f["nr"] == "2026008599")
         pruefe("Kunde des Artikels", f.get("partner_id") == "k1")
+        pruefe("mit Auftrag verknüpft", f.get("bezug_id") == "au1" and f["daten"].get("kunde_auftrag", {}).get("nr") == "20260150")
         pruefe("Arbeitsplan übernommen", len(f["daten"].get("ap", [])) == 2)
         pruefe("aus Planwand vermerkt", f["daten"].get("aus_knopf") is True and f["daten"]["planwand"]["job_id"] == jid)
         pos = pg.evaluate(f"TEST.daten.erp_positionen.filter(p => p.beleg_id === {json.dumps(f['id'])})")
-        pruefe("Position mit Menge 1000", len(pos) == 1 and pos[0]["menge"] == 1000 and pos[0]["artikel_id"] == "a1")
+        pruefe("Position mit Menge 1000", len(pos) == 1 and pos[0]["menge"] == 1000 and pos[0]["artikel_id"] == "a1" and pos[0].get("bezug_id") == "ap1")
         pruefe("FA Nr. am Auftrag", pg.evaluate("TEST.daten.jobs[0].fa_nr") == "2026008599")
         pruefe("FA Nr. im Feld", pg.input_value("#pl-fa-nr") == "2026008599")
         pruefe("Knopf weg", pg.locator("#pl-fa-erstellen").count() == 0)

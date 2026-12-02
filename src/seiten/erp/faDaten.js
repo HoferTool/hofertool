@@ -9,7 +9,7 @@
 //   - Material unten (neben K-Art.-Nr.): Werkstoff-Nr. = Ident-Nr. des Rohmaterials
 //   - Waschprog-Nr.: Vorschriften des Artikels, sonst „CNC-Programm Nr.“ im Arbeitsgang Waschen (Gewatec)
 //   - Verpackungsart: Verpackungsvorschrift des Artikels
-//   - Kunden-Auftrag Nr.: vorerst weggelassen (FAs aus der Planwand haben keinen)
+//   - Kunden-Auftrag Nr.: seit 1.1000.0 aus der Verknüpfung beim „FA erstellen“, sonst „Lager-FA“
 // =================================================================
 import { zahl, posIdx, gebucht } from "../../daten/erp.js";
 
@@ -23,6 +23,14 @@ export function waschprogAus(ap, artikelAp) {
     if (ag) return String(ag.cnc).trim();
   }
   return "";
+}
+
+function kundenAuftrag(d, b) {
+  const k = (b.daten || {}).kunde_auftrag;
+  const au = (k && d.belegMap.get(k.id)) || (b.bezug_id && d.belegMap.get(b.bezug_id)) || null;
+  if (!k && !(au && au.typ === "auftrag")) return { kAuftrag: "", ihreNr: "", lagerFa: !!(b.daten || {}).lager_fa };
+  const nr = (au && au.nr) || k.nr;
+  return { kAuftrag: nr + (k && k.pos ? " / Pos " + k.pos : ""), ihreNr: (au && (au.daten || {}).ihre_nr) || (k && k.ihre_nr) || "", lagerFa: false };
 }
 
 export function faDaten(d, b) {
@@ -62,5 +70,7 @@ export function faDaten(d, b) {
     nachher,
     zaBest: (agPosNr) => zaBest.find((x) => String(x.daten.ag_pos) === String(agPosNr)) || null,
     hatExtern: ap.some((x) => x.extern),
+    // Kundenauftrag (seit 1.1000.0): verknüpft beim „FA erstellen“, sonst Lager-FA
+    ...kundenAuftrag(d, b),
   };
 }

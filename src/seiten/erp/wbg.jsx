@@ -7,7 +7,8 @@
 //  und Index lesen die Planwand und das Pad weiterhin aus dem Text
 //  (src/daten/waschprog.js), und „Beim Auftrag ablegen“ legt sie wie
 //  eine WBG aus dem Pool beim Auftrag ab (Dokumente, Art wbg).
-//  Die Kunden-Auftrag Nr. bleibt vorerst weg (Patrick: „lass den mal weg“).
+//  Die Kunden-Auftrag Nr. steht seit 1.1000.0 unten, wenn der FA mit einem
+//  Auftrag verknüpft ist, sonst „Lager-FA“ (Patrick 2. Dezember 2026).
 // =================================================================
 import { jsPDF } from "jspdf";
 import { alt } from "../../bruecke.jsx";
@@ -45,6 +46,9 @@ export function wbgPdf(f) {
   t(281.16, 159.74, 10, "Material:"); t(326, 159.74, 10, f.wkstNr);
   t(19.44, 193.58, 10, "Waschprog-Nr.:"); t(143.88, 193.58, 10, f.waschprog);
   t(19.44, 218.3, 10, "Verpackungsart:"); t(143.88, 219.14, 10, f.verpackung);
+  // Kundenauftrag, wenn der FA damit verknüpft ist, sonst „Lager-FA“ (seit 1.1000.0, Patrick 2. Dezember 2026)
+  t(19.44, 240.3, 10, "Kd.-Auftrag:");
+  t(143.88, 240.3, 10, f.kAuftrag ? f.kAuftrag + (f.ihreNr ? "  (Best. " + f.ihreNr + ")" : "") : "Lager-FA", !!f.kAuftrag);
   doc.setProperties({ title: "WBG " + f.nr + "_" + f.hoco, creator: "HOFER-ERP" });
   return doc.output("blob");
 }
