@@ -45,12 +45,10 @@ with sync_playwright() as p:
     pg.click("[data-keyence-pdf='m1']"); pg.wait_for_timeout(2500)
     pruefe(pg.evaluate("window.__blobs.length") >= 1, "Sauberer Bericht als PDF")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
-    pg.click("[data-keyence-zuweisen='m1']"); pg.wait_for_selector("[data-keyence-protokoll='p1']")
-    pg.screenshot(path=os.path.join(BILD, "keyence-zuweisen.png"))
-    pg.click("[data-keyence-protokoll='p1']"); pg.wait_for_timeout(500)
-    k = pg.evaluate("TEST.daten.pruefprotokolle[0].kopf.keyence")
-    pruefe(k == ["m1"], "Zugewiesen im Protokoll gespeichert: %s" % k)
-    pruefe("✓" in pg.inner_text("[data-keyence-protokoll='p1']"), "Knopf zeigt angefügt")
+    # Knopf „Zu Prüfprotokoll …“ ist seit 1.1013.0 weg (Patrick 2. Dezember 2026);
+    # angefügt wird im Prüfprotokoll selbst
+    pruefe(pg.locator("[data-keyence-zuweisen]").count() == 0, "Kein Knopf „Zu Prüfprotokoll …“ mehr")
+    pg.evaluate("TEST.daten.pruefprotokolle[0].kopf = { ...(TEST.daten.pruefprotokolle[0].kopf || {}), keyence: ['m1'] }")
 
     # Prüfberichte: Protokoll öffnen, Bericht ist angefügt, zweiten dazu
     pg.click("[data-unter='qs/pruefberichte']"); pg.wait_for_selector("[data-pbprotokoll='p1']")
@@ -58,7 +56,7 @@ with sync_playwright() as p:
     pruefe("KONZENTR" in pg.inner_text("#pb-keyence"), "Bericht im Protokoll sichtbar")
     pg.click("#pb-keyence-anfuegen"); pg.wait_for_selector("[data-pbkeyence-wahl='m2']")
     pruefe(pg.locator("[data-pbkeyence-wahl='m1']").count() == 0, "Schon angefügter steht nicht zur Wahl")
-    pg.click("[data-pbkeyence-wahl='m2']"); pg.wait_for_selector("[data-pbkeyence='m2']")
+    pg.check("[data-pbkeyence-wahl='m2']"); pg.click("#pb-keyence-hinzufuegen"); pg.wait_for_selector("[data-pbkeyence='m2']")
     # Eine Eingabe danach darf die Zuweisung nicht überschreiben
     pg.locator(".pb-felder input").first.fill("4712"); pg.wait_for_timeout(1500)
     k = pg.evaluate("TEST.daten.pruefprotokolle[0].kopf.keyence")

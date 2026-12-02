@@ -14,7 +14,7 @@ import { alt } from "../bruecke.jsx";
 import { Reiter, Uebergang } from "../teile/Reiter.jsx";
 import Ausschuss from "./qs/Ausschuss.jsx";
 import Pruefmittel from "./Pruefmittel.jsx";
-import Pruefberichte, { ArtOhneBericht } from "./qs/Pruefberichte.jsx";
+import Pruefberichte from "./qs/Pruefberichte.jsx";
 import { QS_NEU } from "../daten/pruefbericht.js";
 import { qsSprung } from "./qs/qsSprung.js";
 import { KeyenceBerichte } from "../teile/Messberichte.jsx";
@@ -35,7 +35,7 @@ export function qsReiter() {
   // Prüfberichte seit 1.771.0 für alle, die QS sehen (Wunsch Patrick 24. November 2026)
   r.push(["pruefberichte", "Prüfberichte"]);
   // Reklamationsmanagement (1.748.0 bis 1.1011.x) ist im HOFER-ERP, Reiter
-  // Reklamationen; der Unterreiter hier ist seit 1.1012.0 weg (Wunsch Patrick
+  // Reklamationen; der Unterreiter hier ist seit 1.1016.0 weg (Wunsch Patrick
   // 2. Dezember 2026). Ein gemerkter Reiter „reklamationen“ fällt unten auf
   // Ausschussmeldungen zurück.
   // Prüfmittelverwaltung wieder da seit 1.755.0, nur Admins (Wunsch Patrick 24. November 2026:
@@ -54,11 +54,9 @@ export default function Qs({ auffrischen, behaelter }) {
   const waehlen = (w) => { qsZustand.ansicht = w; zeichnen(); };
   return (
     <>
-      {/* Knopf „Art. ohne Bericht“ neben dem Titel (seit 1.983.0), nur bei den Prüfberichten */}
+      {/* Der Knopf „Art. ohne Bericht“ ist seit 1.1012.0 eine Liste in den Prüfberichten */}
       <div className="qs-titelzeile">
         <h1 className="seitentitel">Qualitätssicherung</h1>
-        {qsZustand.ansicht === "pruefberichte" && !alt.istExtern() && alt.meineRolle() !== "dienst"
-          ? <ArtOhneBericht oeffnen={(hoco) => { qsSprung.masse = hoco; zeichnen(); }} /> : null}
       </div>
       <Reiter reiter={reiter} aktiv={qsZustand.ansicht} waehlen={waehlen} merkmal="qs" seite="qs" />
       <Uebergang key={qsZustand.ansicht}>

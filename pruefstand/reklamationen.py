@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
     pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(1200)
-    # Seit 1.1012.0 kein Unterreiter mehr unter QS (nur noch im HOFER-ERP)
+    # Seit 1.1016.0 kein Unterreiter mehr unter QS (nur noch im HOFER-ERP)
     if pg.locator("[data-reiter='reklamationen'], button:has-text('Reklamationsmanagement')").count():
         fehler.append("QS: Unterreiter Reklamationsmanagement noch da")
     # Die ERP-App hat eine eigene Adresse (…/erp/), die Seite lädt dort neu
