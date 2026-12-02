@@ -37,6 +37,7 @@ import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
+  bestaetigungVon, stammBestaetigen, eigenesVisum,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -585,8 +586,9 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     if (!v) jeIndex.set(k, { hoco: d.hoco_nr, idx: d.index_nr || "", d, zeit: z, dateien: [d] });
     else { v.dateien.push(d); if (String(z) > String(v.zeit)) { v.zeit = z; v.d = d; } }
   }
+  const stammJe = new Map((daten.stamm || []).map((x) => [x.hoco_nr, x]));
   const letzte = [...jeIndex.values()]
-    .filter((x) => passtWoerter(vSuche, [x.hoco, x.idx, x.d.name]))
+    .filter((x) => passtWoerter(vSuche, [x.hoco, x.idx, x.d.name, (masseBestaetigt(stammJe.get(x.hoco), x.idx) || {}).visum]))
     .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)) || String(a.hoco).localeCompare(String(b.hoco)));
   const letzteZeigen = vSuche ? letzte.slice(0, 200) : letzte.slice(0, letzteAnzahl);
   // Das Excel selbst zeigt die App nie: daraus wird eine leere Vorlage (seit 1.823.0)
@@ -685,18 +687,20 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
           <p className="klein">Aus dem Prüfbericht der letzten Produktion wird eine leere Vorlage (je Index, alle Seiten zusammen), solange es für die HOCO Nr. noch kein Protokoll in der App gibt. Mit dem ersten Protokoll in der App fällt sie weg, danach bleiben alle Protokolle gespeichert.</p>
           {!letzteZeigen.length ? <p className="klein">{letzte.length ? "Nichts gefunden." : "Alle HOCO Nummern haben schon ein Protokoll in der App."}</p> : (
             <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-letzte-liste">
-              <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Bericht</th><th>Stand</th><th /></tr></thead>
+              <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Visum</th><th>Bericht</th><th>Stand</th><th /></tr></thead>
               <tbody>
-                {letzteZeigen.map((x) => (
+                {letzteZeigen.map((x) => { const b = masseBestaetigt(stammJe.get(x.hoco), x.idx); return (
                   <tr key={x.d.id} data-pbletzte={x.hoco} onClick={() => vorlageAnsehen(x)}>
-                    <td className="nowrap"><b>{x.hoco}</b></td>
+                    <td className="nowrap"><b className={b ? "pb-hoco-ok" : "pb-hoco-offen"} data-pbok={b ? "1" : "0"}
+                      title={b ? bestaetigtTitel(b) : "Prüfmasse noch nicht bestätigt"}>{x.hoco}</b></td>
                     <td className="nowrap">{x.idx || <b className="pb-idx-fehlt" title="Weder im Bericht noch in den Stammdaten ein Index">fehlt</b>}</td>
+                    <td className="nowrap" data-pbletztevisum="">{b ? <b title={bestaetigtTitel(b)}>{b.visum}</b> : null}</td>
                     <td className="klein pb-letzte-name" title={x.dateien.map((d) => d.name).join(", ")}>{x.d.name}{x.dateien.length > 1 ? " · " + x.dateien.length + " Seiten" : ""}</td>
                     <td className="klein nowrap">{zeitText(x.zeit)}</td>
                     <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbletzteansehen={x.d.id}
                       onClick={(e) => { e.stopPropagation(); vorlageAnsehen(x); }}>Vorlage</button></td>
                   </tr>
-                ))}
+                ); })}
               </tbody>
             </table></div>
           )}
@@ -719,6 +723,15 @@ function KopfRaster({ kopf, w, hoco }) {
   );
 }
 
+// Prüfmasse bestätigt (seit 1.1023.0, wie „EB OK“): gilt nur für den Index, für
+// den bestätigt wurde. Rot = noch nicht geprüft, schwarz mit Visum = bestätigt.
+const gleicherIndex = (a, b) => !a || !b || String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
+export function masseBestaetigt(stamm, idx) {
+  const b = bestaetigungVon(stamm);
+  return b && gleicherIndex(b.index, idx) ? b : null;
+}
+const bestaetigtTitel = (b) => "Prüfmasse bestätigt von " + (b.name || b.visum) + " am " + zeitText(b.am);
+
 // ---------- Vorlage aus dem Excel der letzten Produktion (seit 1.823.0, seit
 // 1.872.0 gleich bearbeitbar, Wunsch Patrick 26. November 2026: „will nicht auf
 // prüfmasse drücken müssen, soll alles gleich bearbeitbar sein … soll einfach
@@ -734,14 +747,23 @@ function VorlageLeer({ v, zurueck }) {
   const setW = (f) => { setW0(f); setGeaendert(true); };
   useEffect(() => {
     let weg = false;
-    Promise.all([vorlageLaden(v.dateien), stammLaden(v.hoco).catch(() => null)]).then(([x, s]) => {
+    // Das Excel muss nur lesbar sein, wenn es noch keine gespeicherten Masse gibt
+    Promise.all([vorlageLaden(v.dateien).catch((f) => ({ zeilen: [], kopf: {}, fehler: f })), stammLaden(v.hoco).catch(() => null)]).then(([x, s]) => {
       if (weg) return;
+      if (x.fehler && !(s && (s.zeilen || []).length && gleicherIndex((s.kopf || {}).index, v.idx))) throw x.fehler;
+      // Stehen für die HOCO Nr. (und diesen Index) schon Masse in den Stammdaten,
+      // zeigt das Blatt diese (seit 1.1023.0): sonst wären bestätigte oder
+      // nachgebesserte Masse beim nächsten Öffnen wieder die aus dem Excel.
+      const ausStamm = !!(s && (s.zeilen || []).length && gleicherIndex((s.kopf || {}).index, v.idx));
+      const quelle = ausStamm ? eindeutigeIds(s.zeilen) : eindeutigeIds(x.zeilen || []);
       const zeilen = [];
-      for (const z of eindeutigeIds(x.zeilen || [])) zeilen.push({ ...z, id: z.id || zeilenId(zeilen, z) });
-      const kopf = { ...((s && s.kopf) || {}), ...(x.kopf || {}) };
-      kopf.index = (x.kopf || {}).index || v.idx || kopf.index || "";
-      setStamm(s); setSt({ v: x }); setW0({ zeilen, kopf }); setGeaendert(true);
-    }, (f) => { if (!weg) setSt({ fehler: fehlerText(f) }); });
+      for (const z of quelle) zeilen.push({ ...z, id: z.id || zeilenId(zeilen, z) });
+      const kopf = ausStamm ? { ...(x.kopf || {}), ...(s.kopf || {}) } : { ...((s && s.kopf) || {}), ...(x.kopf || {}) };
+      kopf.index = ausStamm ? (kopf.index || v.idx || "") : (x.kopf || {}).index || v.idx || kopf.index || "";
+      delete kopf.bestaetigt;
+      if (ausStamm) s.__bestaetigt = true;
+      setStamm(s); setSt({ v: x, ausStamm }); setW0({ zeilen, kopf }); setGeaendert(!ausStamm);
+    }).catch((f) => { if (!weg) setSt({ fehler: fehlerText(f) }); });
     return () => { weg = true; };
   }, [v]);
   const vor = st.v;
@@ -766,12 +788,13 @@ function VorlageLeer({ v, zurueck }) {
 
   // Speichern: die Masse kommen in die Stammdaten der HOCO Nr.; danach nehmen
   // Erstteilprüfung und Endkontrolle sie von dort.
-  const speichern = async () => {
-    if (!w || laeuft) return;
+  const speichern = async (still) => {
+    if (!w || laeuft) return false;
     if (hatMasse && !stamm.__bestaetigt) {
       const ok = await alt.nachfragen({ titel: "Masse ersetzen?", text: "Für " + v.hoco + " stehen schon " + stamm.zeilen.length + " Masse in den Stammdaten. Speichern ersetzt sie durch dieses Blatt.", bestaetigen: "Ersetzen" });
-      if (!ok) return;
+      if (!ok) return false;
     }
+    let gut = false;
     setLaeuft(true);
     try {
       const arten = stamm && (stamm.arten || []).length ? stamm.arten : ["erstteil", "endkontrolle"];
@@ -780,8 +803,42 @@ function VorlageLeer({ v, zurueck }) {
         zeilen: w.zeilen.map((z) => ({ ...z })), kopf });
       const s = await stammLaden(v.hoco).catch(() => null);
       if (s) s.__bestaetigt = true;
+      setStamm(s); setGeaendert(false); gut = true;
+      if (still !== true) alt.meldung("Gespeichert: " + w.zeilen.filter((z) => z.soll).length + " Masse in den Stammdaten von " + v.hoco + "."
+        + (bestaetigungVon(s) ? "" : " Die Prüfmasse brauchen wieder ein Visum („Prüfmasse OK“)."), "gut");
+    } catch (f) { alt.meldung(fehlerText(f), "fehler"); }
+    setLaeuft(false);
+    return gut;
+  };
+
+  // „Prüfmasse OK“ wie „EB OK“ beim Einrichtblatt: speichert, was noch offen ist,
+  // und hält fest, wer bestätigt hat (Visum = Initialen, z. B. Ramona Jordi = RJ)
+  const bestaetigt = !geaendert ? masseBestaetigt(stamm, idx) : null;
+  const okDruecken = async () => {
+    if (!w || laeuft) return;
+    // Visum ohne Punkte („R.J“ → „RJ“, Wunsch Patrick: „Ramona Jordi RJ“)
+    const ohnePunkt = (t) => String(t || "").toUpperCase().replace(/[.\s]/g, "");
+    const ich = eigenesVisum();
+    const visa = await qsVisa().catch(() => []);
+    const wahl = [];
+    if (ich) wahl.push([ich, ich + " · " + ((alt.profil && alt.profil.full_name) || "ich")]);
+    for (const x of visa) if (x.k && !wahl.some(([k]) => k === ohnePunkt(x.k))) wahl.push([ohnePunkt(x.k), ohnePunkt(x.k) + " · " + x.name]);
+    const e = await alt.dialogFelder({ titel: "Prüfmasse OK",
+      text: "Stimmen die Prüfmasse von " + v.hoco + (idx ? " Index " + idx : "") + "? Mit dem Visum ist bestätigt, dass sie geprüft sind. Wird danach etwas geändert, braucht es wieder ein Visum.",
+      felder: wahl.length ? [{ name: "visum", label: "Visum", auswahl: wahl, wert: ich || wahl[0][0] }] : [{ name: "visum", label: "Visum (Initialen)", pflicht: true }],
+      bestaetigen: "Prüfmasse OK" });
+    const visum = ohnePunkt(e && e.visum);
+    if (!visum) return;
+    if ((geaendert || !hatMasse) && !(await speichern(true))) return;
+    setLaeuft(true);
+    try {
+      const p = visa.find((x) => ohnePunkt(x.k) === visum);
+      const name = visum === ohnePunkt(ich) ? (alt.profil && alt.profil.full_name) || "" : (p && p.name) || "";
+      await stammBestaetigen(v.hoco, visum, name, idx);
+      const s = await stammLaden(v.hoco).catch(() => null);
+      if (s) s.__bestaetigt = true;
       setStamm(s); setGeaendert(false);
-      alt.meldung("Gespeichert: " + w.zeilen.filter((z) => z.soll).length + " Masse in den Stammdaten von " + v.hoco + ".", "gut");
+      alt.meldung("Prüfmasse von " + v.hoco + " bestätigt, Visum " + visum + ".", "gut");
     } catch (f) { alt.meldung(fehlerText(f), "fehler"); }
     setLaeuft(false);
   };
@@ -820,6 +877,10 @@ function VorlageLeer({ v, zurueck }) {
       <button type="button" className="knopf knopf--klein" id="pb-vorlage-drucken" onClick={drucken}>Drucken</button>
       {teilweise.length ? <span className="pb-rot klein" id="pb-vorlage-teilweise">⚠ Zum Teil nicht lesbar: {teilweise.join("; ")}. Fehlende Masse direkt im Blatt ergänzen.</span> : null}
       <span className="klein" id="pb-vorlage-stand">{hatMasse && !geaendert ? "✓ In den Stammdaten gespeichert" : hatMasse ? "In den Stammdaten stehen " + stamm.zeilen.length + " Zeilen" : "Noch nicht in den Stammdaten"}</span>
+      {bestaetigt
+        ? <span className="pb-visum-ok" id="pb-vorlage-visum" title={bestaetigtTitel(bestaetigt)}>✓ Prüfmasse OK · Visum <b>{bestaetigt.visum}</b> · {zeitText(bestaetigt.am)}</span>
+        : <span className="pb-visum-offen" id="pb-vorlage-visum">Prüfmasse noch nicht bestätigt</span>}
+      {darf() && !bestaetigt ? <button type="button" className="knopf knopf--klein" id="pb-vorlage-ok" disabled={laeuft} onClick={okDruecken}>Prüfmasse OK</button> : null}
     </>
   );
   return (

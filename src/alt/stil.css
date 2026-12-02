@@ -18512,3 +18512,16 @@ body.dunkel .marke--server { background: #451712; }
 .pst-blattzusatz .pst-zeile label { flex: 0 0 auto; width: 150px; }
 .pst-blattzusatz .pst-zeile input { width: 100%; }
 .pst-blattzusatz p { margin: 4px 0; }
+
+/* QS → Vorlagen aus der letzten Produktion: Prüfmasse bestätigt mit Visum
+   (seit 1.1023.0, wie „EB OK“). Rot, aber lesbar = noch nicht geprüft;
+   schwarz mit Visum = von einer Person bestätigt. */
+.pb-hoco-offen { color: #c62828; }
+body.dunkel .pb-hoco-offen { color: #ff8a80 !important; }
+.pb-hoco-ok { color: #111; }
+body.dunkel .pb-hoco-ok { color: #fff !important; }
+.pst-leiste-knoepfe .pb-visum-ok { color: #9be3b0; font-size: .8rem; white-space: nowrap; }
+.pst-leiste-knoepfe .pb-visum-ok b { color: #fff; }
+.pst-leiste-knoepfe .pb-visum-offen { color: #ff9b8f; font-size: .8rem; }
+body.dunkel .pst-leiste-knoepfe .pb-visum-ok { color: #9be3b0 !important; }
+body.dunkel .pst-leiste-knoepfe .pb-visum-offen { color: #ff9b8f !important; }
