@@ -1,5 +1,5 @@
 # Keyence: mehrere Berichte anhaken, zusammen drucken und zusammen einem
-# Prüfprotokoll hinzufügen (1.1011.0, Wunsch Patrick 2. Dezember 2026).
+# Prüfprotokoll hinzufügen (1.1014.0, Wunsch Patrick 2. Dezember 2026).
 import time, os, re
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
@@ -23,7 +23,7 @@ with sync_playwright() as p:
     pg.evaluate("""h => {
       TEST.daten.messberichte = [
       { id: 'm1', datei: 'W:/a.csv', hoco_nr: h, einstellung: h + ' 1. Seite M2 SMO', gemessen_am: '2026-11-06T13:09:25Z',
-        ergebnis: 'Fehler', kopf: { 'Messgerät': 'KEYENCE IM Series(Hofer)', 'Datum und Uhrzeit der Messung': '06.11.2026 14:09:25' },
+        ergebnis: 'Fehler', kopf: { 'Messgerät': 'KEYENCE IM Series(Hofer)', 'Datum und Uhrzeit der Messung': '06.11.2026 14:09:25', 'Name der Messeinstellungsdaten': h + ' 1. Seite M2 SMO' },
         spalten: ['Nr.','Messelemente','Messwert','Einheit','Sollwert','Obergr.','Untergrz.','Auflsg.'],
         zeilen: [['3','KONZENTR Ø8','','','0,000','0,020','0,000','Fehler'], ['5','LK Ø11.7','11,702','mm','11,700','0,050','-0,050','0,001','OK']] },
       { id: 'm2', datei: 'W:/b.csv', hoco_nr: h, einstellung: h + ' 2. Seite', gemessen_am: '2026-11-05T10:00:00Z',
@@ -46,6 +46,7 @@ with sync_playwright() as p:
     pg.click("[data-messbericht='m1']"); pg.wait_for_selector("#keyence-berichte .mess__tabelle")
     t = pg.inner_text("#keyence-berichte .mess__werte")
     pruefe("Uhrzeit der Messung" not in t, "Doppeltes Datum weg")
+    pruefe("Name der Messeinstellung" not in t, "Doppelter Name der Messeinstellung weg")
     ei = pg.evaluate("""() => { const th = [...document.querySelectorAll('#keyence-berichte .mess__tabelle th')].map(x => x.textContent);
       const i = th.indexOf('Einheit'); return [...document.querySelectorAll('#keyence-berichte .mess__tabelle tbody tr')].map(r => r.children[i].textContent); }""")
     pruefe(ei == ["mm", "mm"], "Einheit überall mm: %s" % ei)

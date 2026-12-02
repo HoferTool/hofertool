@@ -18246,10 +18246,6 @@ body.dunkel .pb-blatt .pb-abschluss th { background: #e8eef6; }
 /* Titelzeile QS mit Knopf „Art. ohne Bericht“ (seit 1.983.0) */
 .qs-titelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .qs-titelzeile .seitentitel { margin-right: 0; }
-.pb-ohne { max-width: 560px; max-height: 85vh; display: flex; flex-direction: column; gap: 8px; }
-.pb-ohne__liste { overflow-y: auto; max-height: 60vh; }
-.pb-ohne .pb-suche { flex: none; width: 100%; min-height: 0; }
-.pb-ohne__liste { flex: 1 1 auto; min-height: 0; }
 
 /* Lieferplan: Bemerkung (Bestellnummer des Abrufs) nie zusammengedrückt, auch am Handy lesbar (1.985.1) */
 .lp-tab .lp-bem { min-width: 180px; }
@@ -18345,6 +18341,23 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick { cursor: pointer; }
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick:hover { background: color-mix(in srgb, var(--marke) 7%, transparent); }
 
+/* 1.1014.0: Knopf „ERP“ links neben der Suche in der Kopfzeile (Wunsch Patrick
+   2. Dezember 2026), im Stil der Suche. Bis 1240 Punkte nur das Symbol, bis 1100
+   Punkte (kleine iPads quer, iPad hochkant, Handy) ausgeblendet: dort ist neben
+   dem mittigen „Pad Mode“ kein Platz mehr */
+.kopf__erp { display: inline-flex; align-items: center; gap: 7px; height: 38px; flex: none;
+  padding: 0 12px 0 8px; margin-right: 8px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--linie); background: var(--flaeche); color: var(--tinte);
+  font: inherit; font-size: .9rem; font-weight: 600; }
+.kopf__erp img { width: 24px; height: 24px; border-radius: 6px; flex: none; display: block; }
+.kopf__erp:hover { border-color: var(--marke); }
+.kopf__erp:active { scale: .97; }
+@media (max-width: 1240px) {
+  .kopf__erp { padding: 0 6px; margin-right: 6px; }
+  .kopf__erp span { display: none; }
+}
+@media (max-width: 1100px) { .kopf__erp { display: none; } }
+html.ohne-kopf body:not(.rolle-extern) .kopf__erp { order: 3; margin: 0; }
 /* Unterschrift wie bei der Bestellung: Name in Schreibschrift (seit 1.1007.0) */
 .pb-sigschrift { font-family: "Alex Brush", "Segoe Script", "Brush Script MT", cursive; font-size: 26px; line-height: 1.1; color: #10306e !important; white-space: nowrap; }
 .pb-sig__vorschau { position: relative; min-height: 80px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 8px 14px; margin-bottom: 10px; background: #fff; border: 1px solid #c8d3df; border-radius: 10px; }
@@ -18365,6 +18378,18 @@ html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
 @media (max-width: 480px) {
   .kopf__rueck.kopf__hoco, .kopf__suche { width: 34px; height: 34px; padding: 0; justify-content: center; }
 }
+
+/* Prüfberichte: „Artikel ohne Bericht“, „Zuletzt bearbeitet“ und „Vorlagen“ nebeneinander (seit 1.1012.0),
+   auf schmalen Geräten untereinander. Breite Tabellen rollen in ihrer Karte, nie die Seite. */
+.pb-listen { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.pb-listen > .pb-karte { min-width: 0; flex: 1 1 300px; max-width: 100%; }
+.pb-listen > .pb-karte:nth-child(2) { flex: 2.2 1 620px; }
+.pb-listen > .pb-karte:nth-child(3) { flex: 1.3 1 380px; }
+.pb-listen__rollen { overflow-x: auto; max-height: 70vh; overflow-y: auto; }
+.pb-ohne__liste { max-height: 70vh; }
+.pb-ohne .pb-todo__eintrag b { white-space: nowrap; }
+.pb-listen .pb-kopfzeile { flex-wrap: wrap; }
+.pb-listen .pb-suche { min-width: 0; flex: 1 1 140px; }
 /* Einstellungen: Hintergrund deutlich verschwommen (Wunsch Patrick,
    2. Dezember 2026). Gilt immer, auch wenn Windows die Animationen
    abgeschaltet hat. Grosse Fenster sind seit 1.819.0 „frei“ (durchsichtig,
@@ -18379,7 +18404,62 @@ html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
 /* 1.1010.0: geschlossene Umfrage auf der Anzeige ist weg (leere, durchsichtige Fläche) */
 .ib-umf.ib-umf--weg { background: transparent; border: 0; box-shadow: none; }
 
-/* Keyence: mehrere Berichte anhaken, zusammen drucken oder anfügen (1.1011.0) */
+/* Prüfprotokoll im dunklen Modus (1.1010.1): das A4-Blatt bleibt weiss, also müssen
+   Zeile unter der Maus, Feld mit Fokus und Abschnittszeilen hell bleiben, sonst steht
+   dunkle Schrift auf fast schwarzem Grund und ist nicht lesbar. */
+body.dunkel .pst-a4 .pst-a4-tabelle tbody tr:hover td { background: #f5f8fc; }
+body.dunkel .pst-a4 .pst-a4-tabelle tbody td input:not([type=checkbox]):focus { background: #f2f7ff; }
+body.dunkel .pst-a4 .pst-a4-tabelle .pst-abschnitt td { background: #eef4fa; }
+body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert td { background: #d6e6fb !important; }
+body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert td.pst-c-kopf { background: #0a5bd8 !important; color: #fff !important; -webkit-text-fill-color: #fff; }
+
+/* Einrichtblatt im Pad Mode: „Ansehen“ / „Bestellen“ beim angetippten Platz
+   gut lesbar (seit 1.1011.1, Patrick 2. Dezember 2026). Das Blatt ist am
+   iPad verkleinert (zoom), die Karte darum mit --eba-gegen zurück auf
+   Bildschirmgrösse; sie darf über die Nachbarplätze ragen. Feste Farben,
+   auch im dunklen Modus (vorher schwarze Schrift auf dunklem Knopf). */
+.eba-zelle.eba-platz--ansehen { overflow: visible; z-index: 30; }
+.eba-platz > .eba-ansehen { inset: 0; padding: 0; gap: 0; align-items: center; justify-content: center; overflow: visible;
+  background: rgba(255, 255, 255, 0.55); }
+.eba-ansehen__karte { zoom: var(--eba-gegen, 1); display: flex; flex-direction: column; gap: 8px; flex: none;
+  min-width: 170px; max-width: 260px; padding: 10px; box-sizing: border-box; background: #fff; border: 2px solid #0b3d91;
+  border-radius: 12px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); }
+.eba-seite .eba-ansehen .knopf { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600;
+  line-height: 1.2; padding: 10px 14px; min-height: 46px; border-radius: 9px; background: #fff; color: #0b1a2e;
+  -webkit-text-fill-color: #0b1a2e; border: 2px solid #0b3d91; }
+.eba-seite .eba-ansehen .knopf--haupt { background: #0b3d91; color: #fff; -webkit-text-fill-color: #fff; }
+body.dunkel .eba-seite .eba-ansehen .knopf { background: #fff !important; color: #0b1a2e !important; -webkit-text-fill-color: #0b1a2e; border-color: #0b3d91; }
+body.dunkel .eba-seite .eba-ansehen .knopf--haupt { background: #0b3d91 !important; color: #fff !important; -webkit-text-fill-color: #fff; }
+/* Prüfprotokoll-Vorlage (1.1013.0, Patrick 2. Dezember 2026: „man checkt es gar nicht,
+   dass man dort was eingeben kann“): Felder, die man hier ausfüllt (Nr., Soll, Min, Max,
+   Prüfmittel), bekommen einen sichtbaren Rahmen wie ein Eingabefeld. Teil 1–5 werden
+   erst im Protokoll ausgefüllt und sind darum gestrichelt und blasser. Das Blatt bleibt
+   auch im dunklen Modus weiss, darum gelten die Farben für beide. */
+.pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled),
+body.dunkel .pst-a4 .pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled) {
+  border: 1px solid #a9bbcf !important; border-radius: 5px; background: #fff !important; }
+.pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled):hover { border-color: #5f86b3 !important; }
+.pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled):focus,
+body.dunkel .pst-a4 .pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled):focus {
+  outline: none; border-color: #0a5bd8 !important; box-shadow: 0 0 0 2px rgba(10,91,216,.2); background: #f7faff !important; }
+.pst-a4-tabelle.pst-wie-protokoll td input:not([type=checkbox]):not(:disabled)::placeholder { color: #8a9aab; -webkit-text-fill-color: #8a9aab; opacity: 1; }
+.pst-a4-tabelle.pst-wie-protokoll td.pst-c-nr input:not(:disabled) { padding-left: 4px !important; padding-right: 2px !important; }
+.pst-a4-tabelle.pst-wie-protokoll .pst-sollzelle { padding: 2px 3px 0; }
+.pst-a4-tabelle.pst-wie-protokoll .pst-tolfelder { gap: 3px; padding: 3px 3px 3px; margin-top: 0; }
+.pst-a4-tabelle.pst-wie-protokoll .pst-tolfelder .pst-tol:not(:disabled) { padding: 2px 2px !important; }
+/* Prüfmittel wählen sieht aus wie eine Auswahl (kleiner Pfeil rechts) */
+.pst-a4-tabelle.pst-wie-protokoll td input.pst-pm:not(:disabled) {
+  padding-right: 18px !important; text-overflow: ellipsis;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235f7790' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 6px center !important; }
+.pst-a4-tabelle.pst-wie-protokoll td input.pst-pm:not(:disabled):focus { background-color: #f7faff !important; }
+.pst-blattfenster:not(.pst-vorschau) .pst-teilfeld,
+body.dunkel .pst-blattfenster:not(.pst-vorschau) .pst-teilfeld { border: 1px dashed #dde4ec; background: #f6f8fa; }
+.pst-a4-tabelle.pst-wie-protokoll td.pst-c-teil, body.dunkel .pst-a4 .pst-a4-tabelle.pst-wie-protokoll td.pst-c-teil { background: #fbfcfd; }
+/* Ganze Zeilen ziehen: markierte Zeilen am Nummernfeld packen, blaue Linie = Ziel */
+.pst-a4-tabelle tr.pst-markiert td.pst-c-kopf { cursor: grab; }
+.pst-a4-tabelle tr.pst-ziel-oben td { box-shadow: inset 0 3px 0 #0a5bd8; }
+.pst-a4-tabelle tr.pst-ziel-unten td { box-shadow: inset 0 -3px 0 #0a5bd8; }
+/* Keyence: mehrere Berichte anhaken, zusammen drucken oder anfügen (1.1014.0) */
 .mess__zeile { display: flex; align-items: center; }
 .mess__zeile > .mess__kopf { flex: 1; min-width: 0; }
 .mess__haken { width: 22px; height: 22px; margin: 0 0 0 10px; flex: none; cursor: pointer; }

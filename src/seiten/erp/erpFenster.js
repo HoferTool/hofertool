@@ -35,6 +35,62 @@ if (erpApp) {
     t.setAttribute("content", "HOFER-ERP");
   } catch (f) { /* egal */ }
 }
+
+// =================================================================
+//  KNOPF „ERP“ IN DER KOPFZEILE (seit 1.1011.0, Wunsch Patrick 2. Dezember
+//  2026: „links neben suchleiste oben im balken soll erp aufgehen … am
+//  besten gleich die installierte Version, aber wenn sie nicht installiert
+//  ist einfach in einem Tab“).
+//  Eine Webseite kann eine installierte App nicht direkt starten und auch
+//  nicht sicher erkennen, ob sie installiert ist. Darum:
+//  - Die ERP-App merkt sich auf diesem Gerät, dass sie als App läuft
+//    (gleicher Ursprung = gleicher localStorage wie das HoferTool im Browser).
+//  - Ihr Manifest meldet die Adressart „web+hofererp:“ (protocol_handlers).
+//    Ein Aufruf davon startet am Computer (Chrome/Edge) die installierte App;
+//    beim ersten Mal fragt der Browser einmal „Öffnen?“.
+//  - Ohne Vermerk, am iPad/Handy oder wenn die App nicht aufgeht (Fenster
+//    verliert den Fokus nicht), geht das ERP in einem Tab auf.
+// =================================================================
+const APP_MERK = "hofer_erp_app";
+const alsApp = () => !!(window.matchMedia && ["standalone", "window-controls-overlay", "minimal-ui", "fullscreen"]
+  .some((m) => window.matchMedia("(display-mode: " + m + ")").matches));
+if (erpApp) {
+  try {
+    if (alsApp()) localStorage.setItem(APP_MERK, String(Date.now()));
+    window.addEventListener("appinstalled", () => { try { localStorage.setItem(APP_MERK, String(Date.now())); } catch (f) { /* egal */ } });
+  } catch (f) { /* egal */ }
+}
+// Nur am Computer: iPad, iPhone und Android starten keine App über eigene Adressarten
+const appStartMoeglich = () => mitMaus() && !/iPad|iPhone|Android/i.test(navigator.userAgent || "")
+  && !(navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ""));
+
+function erpTabOeffnen() {
+  let w = null;
+  try { w = window.open(erpAdresse(), NAME); } catch (f) { w = null; }
+  if (w) { try { w.focus(); } catch (f) { /* egal */ } return; }
+  alt.meldung("Der Browser hat den neuen Tab blockiert. Oben rechts in der Adresszeile Pop-ups für das HoferTool erlauben.", "warn");
+}
+
+export function erpAppOeffnen() {
+  let merk = null;
+  try { merk = localStorage.getItem(APP_MERK); } catch (f) { merk = null; }
+  if (!merk || !appStartMoeglich() || (window.TEST && window.TEST.erpOhneApp)) { erpTabOeffnen(); return "tab"; }
+  // Geht die App auf, verliert dieses Fenster den Fokus. Sonst nach 1,5 s doch der Tab,
+  // und der Vermerk fällt weg (App deinstalliert oder Browser ohne Unterstützung).
+  let weg = false;
+  const fort = () => { weg = true; };
+  window.addEventListener("blur", fort);
+  document.addEventListener("visibilitychange", fort);
+  try { location.href = "web+hofererp:start"; } catch (f) { /* Tab unten */ }
+  setTimeout(() => {
+    window.removeEventListener("blur", fort);
+    document.removeEventListener("visibilitychange", fort);
+    if (weg) return;
+    try { localStorage.removeItem(APP_MERK); } catch (f) { /* egal */ }
+    erpTabOeffnen();
+  }, 1500);
+  return "app";
+}
 export const istErpAdresse = () => /^#\/?erp(\/|$)/.test(location.hash);
 export const istErpFenster = () => erpApp || /^#\/?erp\/fenster(\/|$)/.test(location.hash);
 const mitMaus = () => !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches);

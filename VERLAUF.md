@@ -3,6 +3,15 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1012.0 (2. Dezember 2026)
+
+QS → Prüfberichte: der Knopf „Art. ohne Bericht“ neben dem Titel ist weg; „Artikel ohne Bericht“ ist jetzt eine Liste (`ArtOhneBericht` in `Pruefberichte.jsx`) und steht mit „Zuletzt bearbeitet“ und „Vorlagen aus der letzten Produktion“ nebeneinander (`.pb-listen`, schmal untereinander). Frischer Start der QS: „Zuletzt bearbeitet“ zeigt ohne Suche nur Protokolle ab 2. Dezember 2026, 23 Uhr (`PB_FRISCH_AB`); Admins haben dort „🗑 Alte löschen (n)“, das alle älteren Protokolle nach einer Rückfrage löscht und vorher eine JSON-Kopie herunterlädt. Prüfstand `pruefberichte.py`.
+
+## 1.1011.0 (2. Dezember 2026): Knopf „ERP“ in der Kopfzeile
+
+- Links neben „Suchen“ ein Knopf „ERP“ mit dem Symbol der ERP-App (Wunsch Patrick: „links neben suchleiste oben im balken soll erp aufgehen … am besten gleich die installierte Version, aber wenn sie nicht installiert ist einfach in einem Tab“). Nur wer das ERP sehen darf (`erpKnopfSehen` in `app.js`), nie Externe. Bis 1240 Punkte Breite nur das Symbol, bis 1100 Punkte ausgeblendet (kein Platz neben dem mittigen „Pad Mode“).
+- Installierte App: läuft die ERP-App als App, merkt sie sich das im Browser (`hofer_erp_app` im localStorage); ihr Manifest meldet die Adressart `web+hofererp:` (`protocol_handlers`) und `launch_handler` focus-existing. Mit Vermerk startet der Knopf am Computer `web+hofererp:start` (Chrome/Edge fragt beim ersten Mal „Öffnen?“); verliert das Fenster innert 1,5 s den Fokus nicht, geht doch ein Tab auf und der Vermerk fällt weg. Ohne Vermerk, am iPad und Handy: Tab (`erpAppOeffnen` in `erpFenster.js`). Prüfstand `erp_knopf.py`.
+
 ## 1.1003.0 (2. Dezember 2026)
 
 - Gewatec-Abgleich übernimmt die im Gewatec offenen Bestellungen als richtige Bestellungen ins HOFER-ERP, Einzel- und Rahmenbestellungen (Wunsch Patrick: „bestellungen welche im gewatec offen sind als richtige bestellungen übernehmen“, „rahmenbestellungen und einzelbestellungen“; gewählt „letzte 12 Monate + mit Termin“). Offen = Position nicht erledigt, Bestellung nicht deaktiviert und noch Menge offen: mit offenen Lieferterminen deren Summe, sonst Menge minus Wareneingänge aus `erp_belege_gewatec` (die Gewatec-„Liefermenge“ ist nicht die gelieferte Menge, darum kamen vorher fast keine Rohmaterial-Bestellungen mit). Termin „auf Abruf“ (Abruf = 1 oder 31.12.) → Rahmenbestellung mit Lieferplan. Neu angelegt werden alle offenen der letzten 12 Monate und ältere mit offenem Termin; offene Gewatec-Positionen werden nachgeführt (Menge, Termin, Lieferplan, Einzel/Rahmen), solange im ERP nichts eingebucht ist. `sql/gewatec-abgleich.sql`, Abschnitt 3. Im Beleg heisst es bei Bestellungen „Einzelbestellung“ / „Rahmenbestellung“. Als Wareneingang zählen nur echte Eingänge mit Lagerbuchung; die Zeilen „WE-…“ ohne Datum aus der Verlaufs-Übernahme (Menge = Bestellmenge) hatten offene Bestellungen als ganz geliefert erscheinen lassen.
@@ -1848,7 +1857,11 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 - **1.1010.0** (2. Dezember 2026): Geschlossene Umfragen erscheinen nicht mehr, weder auf der Startseite (Bereich „Abgeschlossene Umfragen“ weg, geladen werden nur offene) noch auf Infoboard, Empfang und Pausenraum (Fläche bleibt leer). Daten bleiben in der Datenbank; Strg + Z nach „Schliessen“ holt sie zurück. Wunsch Patrick: „wenn Umfragen durch sind, sollen sie weg“.
 
-## 1.1011.0 (2. Dezember 2026): Keyence-Berichte mehrfach wählen
+- **1.1010.1** (2. Dezember 2026): Prüfprotokoll im dunklen Modus lesbar: Auf dem weissen A4-Blatt bleiben Zeile unter der Maus, Feld mit Fokus und Abschnittszeilen hell (vorher fast schwarz mit dunkler Schrift). Test in pruefberichte.py.
+
+- **1.1011.1** (2. Dezember 2026): Einrichtblatt im Pad Mode: „Ansehen“ / „Bestellen“ beim angetippten Platz (Spezialwerkzeug mit PDF) als eigene Karte in Bildschirmgrösse (`--eba-gegen` hebt den Zoom des Blatts auf), grössere Knöpfe, feste Farben auch im dunklen Modus (vorher schwarz auf dunkel und winzig). Patrick: „kann man die zwei Optionen nicht wirklich lesen“.
+- **1.1013.0** (2. Dezember 2026): Prüfprotokoll-Vorlage: Felder zum Ausfüllen (Nr., Soll, Min, Max, Prüfmittel mit kleinem Pfeil) haben einen sichtbaren Rahmen, Teil 1–5 sind gestrichelt und blass. Markierte Zeilen lassen sich am Nummernfeld links packen und verschieben (blaue Linie zeigt das Ziel, Strg + Z nimmt zurück). Vorschau zeigt wie das echte Protokoll keine Min/Max, LL und AQL mehr. Knopf „Zu Prüfprotokoll …“ bei den Keyence-Berichten entfernt.
+## 1.1014.0 (2. Dezember 2026): Keyence-Berichte mehrfach wählen
 - QS → Keyence Berichte: Häkchen je Bericht und je HOCO Nr.; Leiste „N Berichte gewählt“ mit „Zusammen drucken“ (ein PDF, jeder Bericht auf eigener Seite, älteste zuerst) und „Zu Prüfprotokoll hinzufügen …“ (alle auf einmal, nur bei gleicher HOCO Nr.).
 - Prüfprotokoll → „+ Keyence-Bericht anfügen“: erst anhaken (auch „Alle“), dann „N hinzufügen“; beim Drucken des Protokolls kommen alle mit.
-- Bericht: „Datum und Uhrzeit der Messung“ weg (steht als „Gemessen“), Spalte Einheit immer „mm“. Test `keyence_mehrere.py`.
+- Bericht: „Datum und Uhrzeit der Messung“ weg (steht als „Gemessen“) und „Name der Messeinstellungsdaten“ (steht als „Messeinstellung“), Spalte Einheit immer „mm“. Test `keyence_mehrere.py`.

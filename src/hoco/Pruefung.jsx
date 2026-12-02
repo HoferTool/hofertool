@@ -71,6 +71,7 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
     neuFokus.current = neu.id;
     return { ...x, zeilen: l };
   });
+  const ordnen = (ids, vor) => setW((x) => ({ ...x, zeilen: zeilenOrdnen(x.zeilen, ids, vor) }));
   const schieben = (i, d) => setW((x) => {
     const z = [...x.zeilen]; const j = i + d;
     if (j < 0 || j >= z.length) return x;
@@ -177,7 +178,7 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
           : "Noch keine Masse. Öffne das Blatt und trage sie ein."}</span>
       </div>
       {blatt ? createPortal(<MasseBlatt w={w} hoco={hoco} schreibt={schreibt} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren} zeilenWeg={zeilenWeg} zeileDazu={zeileDazu}
-        schieben={schieben} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft} speichern={speichern} zu={() => setBlatt(false)} standSetzen={setW} />, document.body) : null}
+        schieben={schieben} ordnen={ordnen} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft} speichern={speichern} zu={() => setBlatt(false)} standSetzen={setW} />, document.body) : null}
       {lehren.lehren.length ? <p className="klein">Benötigte Lehren: {lehren.lehren.map((l) => l.name + " " + l.mass).join(" · ")}</p> : null}
       {/* Kein Knopf „Excel einlesen“ mehr (Patrick 27. November 2026: „reicht per Ordner,
           eines Tages braucht es ihn gar nicht mehr“); Excel kommt über den Ordner-Abgleich. */}
@@ -203,9 +204,21 @@ function seitenTeilen(zeilen) {
   return s;
 }
 
+// Markierte Zeilen (ids) als Block vor die Zeile „vor“ setzen, ohne „vor“ ans Ende
+// (seit 1.1013.0, Zeilen am Nummernfeld ziehen). Reihenfolge im Block bleibt.
+export function zeilenOrdnen(zeilen, ids, vor) {
+  const block = zeilen.filter((z) => ids.has(z.id));
+  if (!block.length || ids.has(vor)) return zeilen;
+  const rest = zeilen.filter((z) => !ids.has(z.id));
+  const i = vor == null ? rest.length : rest.findIndex((z) => z.id === vor);
+  if (i < 0) return zeilen;
+  rest.splice(i, 0, ...block);
+  return rest;
+}
+
 // Auch für die Vorlage in QS → Prüfberichte gebraucht (seit 1.872.0), dort
 // mit eigenem Titel und Knopf Drucken (titel, weiterText, label, extra, zuText).
-export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, zeileWeg, zeilenLeeren, zeilenWeg, zeileDazu, schieben, neuFokus, geaendert, laeuft, speichern, zu, titel, weiterText, label, extra, zuText, standSetzen }) {
+export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, zeileWeg, zeilenLeeren, zeilenWeg, zeileDazu, schieben, ordnen, neuFokus, geaendert, laeuft, speichern, zu, titel, weiterText, label, extra, zuText, standSetzen }) {
   const huelle = useRef(null);
   // Strg + Z nimmt im Masse-Blatt jeden Schritt zurück (Abschnitt dazu,
   // Zeile gelöscht, verschoben …), solange nicht gespeichert (seit 1.967.5,
@@ -227,9 +240,20 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
     const [i, j] = [idx(a), idx(b)].sort((x, y) => x - y);
     return new Set(w.zeilen.slice(i, j + 1).map((z) => z.id));
   };
+  // Ganze Zeilen ziehen (seit 1.1013.0, Patrick 2. Dezember 2026: „es fehlt die
+  // Option, eine ganze Zeile zu packen und zu verschieben“): am Nummernfeld einer
+  // schon markierten Zeile drücken und ziehen verschiebt alle markierten Zeilen;
+  // eine blaue Linie zeigt, wo sie landen. Bei unmarkierten Zeilen markiert Ziehen
+  // wie bisher einen Bereich.
+  const packt = useRef(null);
+  const [ziel, setZiel] = useState(null);
   const kopfDown = (id) => (e) => {
     e.preventDefault();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (ordnen && mark.has(id) && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      packt.current = { id, ids: new Set([...mark].filter((m) => idx(m) >= 0)), x: e.clientX, y: e.clientY, los: false };
+      return;
+    }
     if (e.shiftKey && anker.current && idx(anker.current) >= 0) setMark(bereich(anker.current, id));
     else if (e.ctrlKey || e.metaKey) { setMark((m) => { const n = new Set(m); n.has(id) ? n.delete(id) : n.add(id); return n; }); anker.current = id; }
     else { anker.current = id; setMark(new Set([id])); }
@@ -237,11 +261,34 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
   };
   useEffect(() => {
     const bewegt = (e) => {
+      const p = packt.current;
+      if (p) {
+        if (!p.los && Math.abs(e.clientY - p.y) < 6) return;
+        p.los = true;
+        const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("tr[data-pstzeile]");
+        if (!tr) return;
+        const r = tr.getBoundingClientRect(); const zid = tr.getAttribute("data-pstzeile");
+        const i = idx(zid) + (e.clientY > r.top + r.height / 2 ? 1 : 0);
+        // Ziel = erste nicht markierte Zeile ab i, sonst Ende
+        let vor = null;
+        for (let k = i; k < w.zeilen.length; k++) if (!p.ids.has(w.zeilen[k].id)) { vor = w.zeilen[k].id; break; }
+        p.vor = vor; p.hat = true;
+        setZiel({ id: i < w.zeilen.length ? w.zeilen[i].id : w.zeilen[w.zeilen.length - 1].id, unten: i >= w.zeilen.length });
+        return;
+      }
       if (!zieht.current || !anker.current) return;
       const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("tr[data-pstzeile]");
       if (tr) setMark(bereich(anker.current, tr.getAttribute("data-pstzeile")));
     };
-    const los = () => { zieht.current = false; };
+    const los = () => {
+      zieht.current = false;
+      const p = packt.current; packt.current = null;
+      if (!p) return;
+      setZiel(null);
+      // Nur angetippt (nicht gezogen): Markierung aufheben wie bisher ein Klick
+      if (!p.los) { anker.current = p.id; setMark(new Set([p.id])); return; }
+      if (p.hat) ordnen(p.ids, p.vor);
+    };
     window.addEventListener("pointermove", bewegt); window.addEventListener("pointerup", los);
     return () => { window.removeEventListener("pointermove", bewegt); window.removeEventListener("pointerup", los); };
   });
@@ -251,6 +298,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
   const dialogDarueber = () => [...document.querySelectorAll(".dialog-huelle")].some((d) =>
     huelle.current && !d.contains(huelle.current) && (huelle.current.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING));
   const markiert = [...mark].filter((id) => idx(id) >= 0);
+  const zielKlasse = (id) => (ziel && ziel.id === id ? (ziel.unten ? " pst-ziel-unten" : " pst-ziel-oben") : "");
   // Markierte Zeilen gemeinsam eine Stelle nach oben oder unten schieben.
   // Die Knöpfe § ↑ ↓ ✕ standen früher neben jeder Zeile und ragten aus dem
   // Blatt (Patrick 29. November 2026: „diese Symbole aus dem Blatt, dass es
@@ -377,7 +425,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
         <div className="betrachter__knoepfe pst-leiste-knoepfe">
           {schreibt ? <>
             {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
-              <b>{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert</b>
+              <b title="Am Nummernfeld links packen und ziehen verschiebt die markierten Zeilen">{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert · ziehen zum Verschieben</b>
               <button type="button" className="knopf knopf--klein" id="pst-mark-hoch" title="Nach oben" onClick={() => markSchieben(-1)}>↑</button>
               <button type="button" className="knopf knopf--klein" id="pst-mark-runter" title="Nach unten" onClick={() => markSchieben(1)}>↓</button>
               <button type="button" className="knopf knopf--klein" data-pstabschnittdavor="" title="Abschnitt vor der markierten Zeile einfügen"
@@ -426,18 +474,18 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
               <div className="pb-felder pst-grau"><label>FA Nr.<input disabled /></label><label className="pb-felder__rechts">Maschine<select disabled><option>vom Auftrag</option></select></label></div>
             </> : <p className="klein pst-a4-weiter">{weiterText || "Prüfprotokoll " + hoco + " · Fortsetzung"}</p>}
             <table className="pb-tabelle pst-a4-tabelle pst-wie-protokoll">
-              <thead><tr>{schreibt ? <th className="pst-c-kopf" title="Zeilen markieren: antippen, ziehen, Shift oder Strg" /> : null}<th className="pst-c-nr">Nr.</th><th className="pst-c-soll">Soll</th>
+              <thead><tr>{schreibt ? <th className="pst-c-kopf" title="Zeilen markieren: antippen, ziehen, Shift oder Strg. Markierte Zeilen hier packen und ziehen verschiebt sie." /> : null}<th className="pst-c-nr">Nr.</th><th className="pst-c-soll">Soll</th>
                 {[1, 2, 3, 4, 5].map((t) => <th key={t} className="pst-c-teil">Teil {t}</th>)}
-                <th>Prüfmittel/Hinweis</th><th className="pst-c-ll" title="Kommt auf die Langläufer-Liste">LL</th><th className="pst-c-ll pst-c-aql" title="Wird bei der AQL-Prüfung gemessen (ohne Häkchen: alle Masse)">AQL</th></tr></thead>
+                <th>Prüfmittel/Hinweis</th>{vorschau ? null : <><th className="pst-c-ll" title="Kommt auf die Langläufer-Liste">LL</th><th className="pst-c-ll pst-c-aql" title="Wird bei der AQL-Prüfung gemessen (ohne Häkchen: alle Masse)">AQL</th></>}</tr></thead>
               <tbody>
                 {seite.map(({ z, i }) => "abschnitt" in z ? (
-                  <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "")} data-pstzeile={z.id}>
+                  <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "") + zielKlasse(z.id)} data-pstzeile={z.id}>
                     {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{i + 1}</td> : null}
-                    <td colSpan={10}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
+                    <td colSpan={vorschau ? 8 : 10}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
                       onChange={(e) => zeileSetzen(z.id, "abschnitt", e.target.value)} onKeyDown={enter(i)} /></td>
                   </tr>
                 ) : (
-                  <tr key={z.id} className={mark.has(z.id) ? "pst-markiert" : ""} data-pstzeile={z.id}>
+                  <tr key={z.id} className={(mark.has(z.id) ? "pst-markiert" : "") + zielKlasse(z.id)} data-pstzeile={z.id}>
                     {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{i + 1}</td> : null}
                     <td className="pst-c-nr"><input value={z.nr || ""} disabled={!schreibt} onChange={(e) => zeileSetzen(z.id, "nr", e.target.value)} /></td>
                     <td className="pst-c-soll"><div className="pst-sollzelle">
@@ -449,7 +497,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                       {schreibt && bildVon(z) ? (laedt === z.id ? <span className="klein">…</span>
                         : <button type="button" className="pst-bildknopf" title="Bild entfernen" data-pstbildweg={z.id} onClick={() => bildWeg(z.id)}>✕</button>) : null}
                     </div>
-                    {!String(z.soll || "").trim() && z.tol_min == null && z.tol_max == null ? null : (() => { const t = toleranz(z.soll);
+                    {vorschau || (!String(z.soll || "").trim() && z.tol_min == null && z.tol_max == null) ? null : (() => { const t = toleranz(z.soll);
                       // Min und Max klein unter dem Soll, wie gerechnet; was man ändert, gilt (tolVon)
                       const feld = (k, auto) => <input className="pst-tol" data-psttol={z.id + ":" + k} inputMode="decimal" disabled={!schreibt}
                         value={z["tol_" + k] !== undefined && z["tol_" + k] !== null ? z["tol_" + k] : auto === null || auto === undefined ? "" : String(auto)}
@@ -461,8 +509,10 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                     <td><input className="pst-pm" data-pstpm={z.id} readOnly value={pmAnzeige(z)} disabled={!schreibt} placeholder={schreibt ? "wählen …" : ""}
                       title="Antippen: Prüfmittel, Prüfstifte oder Hinweis wählen"
                       onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} /></td>
-                    <td className="pst-c-ll"><input type="checkbox" checked={!!z.ll} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "ll", !z.ll)} /></td>
-                    <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} /></td>
+                    {/* Vorschau wirklich wie das Protokoll (1.1013.0, Patrick: „Max und Min
+                        sieht man dort ja gar nicht“): ohne Min/Max, LL und AQL */}
+                    {vorschau ? null : <><td className="pst-c-ll"><input type="checkbox" checked={!!z.ll} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "ll", !z.ll)} /></td>
+                    <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} /></td></>}
                   </tr>
                 ))}
               </tbody>

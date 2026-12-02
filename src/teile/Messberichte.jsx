@@ -58,7 +58,7 @@ export function KeyenceBerichte({ nur = "" }) {
   const setSuche = (x) => { merk.suche = x; setSucheS(x); };
   const setHoco = (x) => { merk.hoco = x; setHocoS(x); };
   const setBericht = (x) => { merk.bericht = x; setBerichtS(x); };
-  // Mehrfachauswahl (seit 1.1011.0): Häkchen je Bericht oder je HOCO Nr.,
+  // Mehrfachauswahl (seit 1.1014.0): Häkchen je Bericht oder je HOCO Nr.,
   // dann gemeinsam drucken oder einem Prüfprotokoll anfügen
   const [wahl, setWahlS] = useState(merk.wahl);
   const setWahl = (x) => { merk.wahl = x; setWahlS(x); };
@@ -212,8 +212,9 @@ function BerichtKnoepfe({ m }) {
   return (
     <div className="mess__knoepfe">
       <button type="button" className="knopf knopf--klein" data-keyence-pdf={m.id} onClick={pdf}>📄 Bericht</button>
-      {darf && m.hoco_nr ? <button type="button" className="knopf knopf--klein" data-keyence-zuweisen={m.id} onClick={auf}>
-        {liste ? "Schliessen" : "Zu Prüfprotokoll …"}</button> : null}
+      {/* Knopf „Zu Prüfprotokoll …“ entfernt (1.1013.0, Patrick 2. Dezember 2026:
+          „braucht nicht diesen Button“); das Zuweisen darunter bleibt für später. */}
+      {false && darf && m.hoco_nr ? <button type="button" onClick={auf} /> : null}
       {liste === "laedt" ? <span className="klein">Lädt …</span>
         : Array.isArray(liste) ? (liste.length
           ? <ul className="mess__protokolle">{liste.map((p) => {

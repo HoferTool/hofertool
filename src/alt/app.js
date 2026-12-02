@@ -183,7 +183,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1011.0";
+const APP_VERSION = "1.1014.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -3330,6 +3330,11 @@ function erpHier() {
 }
 function erpSehen(u) {
   return !!(u && (u.role === "admin" || (u.einstellungen && u.einstellungen.erpSehen)));
+}
+// Knopf „ERP“ oben in der Kopfzeile (seit 1.1011.0): wer das ERP sehen darf, nie Externe
+// und nicht in der Archiv-Fassung
+function erpKnopfSehen() {
+  return !ARCHIV && !erpApp && erpSehen(profil) && !istExtern();
 }
 // Hofer + Co Zahlensprint zum Reihen lernen: nur mit dem Vermerk reihenSehen am Konto
 // (Wunsch Patrick 14. November 2026: „nur für Patrick Ruch“)
@@ -11479,7 +11484,7 @@ Object.assign(alt, {
   betriebsferienKw: () => BETRIEBSFERIEN_KW.slice(), notizZusammen, dialogSchliessen, leerlaufAktiv,
   problemMelden, zwischenablageSetzen, werkstoffText, planAktualisieren,
   planKonflikteLoesen, planAufruecken, zeichnungErsetzen, zeichnungEntfernen, wbgEntfernen, einrichtblattEntfernen, ablageLoeschen,
-  sucheVorladen, schrittZurueck, sucheOeffnen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
+  sucheVorladen, schrittZurueck, sucheOeffnen, erpKnopfSehen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
   PLAN_INFO_FELDER, planInfoWahl, AUFTRAG_FENSTER_FELDER, auftragFensterAus,
   meineRolle, zeichneSeite,
   masseBerechnen, isMobil, istTippgeraet, zuHeute, hocoFenster, sucheDialog, serverStempel,

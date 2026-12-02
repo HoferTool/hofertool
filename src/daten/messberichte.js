@@ -73,10 +73,11 @@ export async function messberichteNachIds(ids) {
 }
 
 // Kopfangaben ohne „Datum und Uhrzeit der Messung“: steht schon als
-// „Gemessen“ da (Wunsch Patrick 2. Dezember 2026: „Datum Zeit reicht gemessen“)
+// „Gemessen“ da (Wunsch Patrick 2. Dezember 2026: „Datum Zeit reicht gemessen“),
+// ebenso „Name der Messeinstellungsdaten“ = „Messeinstellung“
 export function messKopf(m) {
   return m.kopf && typeof m.kopf === "object"
-    ? Object.entries(m.kopf).filter(([k, w]) => w && !/datum.*uhrzeit|uhrzeit.*datum/i.test(k)) : [];
+    ? Object.entries(m.kopf).filter(([k, w]) => w && !/datum.*uhrzeit|uhrzeit.*datum|name der messeinstellung/i.test(k)) : [];
 }
 
 // Spalten und Zeilen so, dass das Urteil immer in der letzten Spalte steht
@@ -159,7 +160,7 @@ export async function keyenceZuweisen(p, mid, an) {
   return kopf;
 }
 
-// Mehrere Berichte auf einmal (seit 1.1011.0, Wunsch Patrick 2. Dezember 2026:
+// Mehrere Berichte auf einmal (seit 1.1014.0, Wunsch Patrick 2. Dezember 2026:
 // „zuerst mehrere anwählen können, dann hinzufügen, drucken, dass sie kommen“).
 // Ein PDF mit allen gewählten Berichten, jeder auf eigener Seite, älteste zuerst.
 export async function keyencePdfMehrere(liste) {
