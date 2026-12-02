@@ -208,12 +208,17 @@ export function anstehend(jobs, stamm, protokolle) {
     const fertig = (art) => von(art).some((p) => p.abgeschlossen_am && (art !== "erstteil" || p.entscheid === "freigabe"));
     // Jeder Auftrag auf Rüsten, auch ohne FA Nr. (seit 1.869.0, Wunsch Patrick 26. November 2026)
     if (j.plan_status === "ruesten" && arten.includes("erstteil") && !fertig("erstteil")) aus.erstteil.push({ j, art: "erstteil", p: offenes("erstteil") });
+    // End- und Zwischenkontrolle erst nach einer Erstteilprüfung in der App (seit 1.1018.0,
+    // Patrick 2. Dezember 2026: „bringt nichts wenn man diese nicht ausgefüllt hat, sollen erst
+    // dort erscheinen wenn eine Erstteilprüfung gemacht wurde“). Ein „Skip“ zählt nicht, weil
+    // dann keine Prüfmasse erfasst sind.
+    const etDa = von("erstteil").some((p) => p.abgeschlossen_am && !(p.kopf || {}).alt);
     // Eine Zwischenkontrolle erledigt die Endkontrolle nicht
     const endFertig = von("endkontrolle").some((p) => p.abgeschlossen_am && !istZwischen(p.kopf));
-    if (j.plan_status === "fertig" && arten.includes("endkontrolle") && !endFertig) aus.endkontrolle.push({ j, art: "endkontrolle", p: offenes("endkontrolle") });
+    if (etDa && j.plan_status === "fertig" && arten.includes("endkontrolle") && !endFertig) aus.endkontrolle.push({ j, art: "endkontrolle", p: offenes("endkontrolle") });
     // Läuft er, steht er als Zwischenkontrolle an, bis eine abgeschlossen ist (seit 1.869.0)
     const zwDa = von("endkontrolle").some((p) => p.abgeschlossen_am);
-    if (j.plan_status === "laeuft" && arten.includes("endkontrolle") && !zwDa) aus.endkontrolle.push({ j, art: "endkontrolle", zwischen: true, p: offenes("endkontrolle") });
+    if (etDa && j.plan_status === "laeuft" && arten.includes("endkontrolle") && !zwDa) aus.endkontrolle.push({ j, art: "endkontrolle", zwischen: true, p: offenes("endkontrolle") });
     if (j.plan_status !== "laeuft") continue;
     if (arten.includes("aql") && !fertig("aql")) aus.aql.push({ j, art: "aql", p: offenes("aql") });
     if (arten.includes("ll") && !altDa("ll")) {
@@ -477,17 +482,22 @@ export default function Pruefberichte() {
   return <Uebersicht daten={daten} neu={neu} oeffnen={oeffnen} zeichnen={neuZeichnen} />;
 }
 
-// HOCO Nr. eintippen und ihre Prüfmasse hier bearbeiten
-function MasseAuf({ zeichnen }) {
-  const [nr, setNr] = useState("");
-  const auf = () => { const h = nr.trim(); if (!h) return; pbZustand.masse = h; zeichnen(); };
-  return (
-    <span className="pb-masse-auf">
-      <input className="pb-suche" id="pb-masse-hoco" placeholder="HOCO Nr." value={nr}
-        onChange={(e) => setNr(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") auf(); }} />
-      <button type="button" className="knopf knopf--klein" id="pb-masse-auf" onClick={auf}>Prüfmasse bearbeiten</button>
-    </span>
-  );
+// Prüfmasse einer HOCO Nr. bearbeiten. Seit 1.1018.0 ohne eigenes Feld (Patrick
+// 2. Dezember 2026: „soll nur ein Suchfeld pro Feld sein“): nimmt die HOCO Nr. aus der
+// Suche von „Zuletzt bearbeitet“, ist die leer, fragt der Knopf danach.
+function MasseAuf({ zeichnen, suche }) {
+  const auf = async () => {
+    let h = String(suche || "").trim();
+    if (!h) {
+      const w = await alt.dialogFelder({ titel: "Prüfmasse bearbeiten", bestaetigen: "Öffnen",
+        felder: [{ name: "hoco", label: "HOCO Nr.", pflicht: true }] });
+      h = String((w && w.hoco) || "").trim();
+    }
+    if (!h) return;
+    pbZustand.masse = h; zeichnen();
+  };
+  return <button type="button" className="knopf knopf--klein" id="pb-masse-auf"
+    title="Prüfmasse der HOCO Nr. aus der Suche bearbeiten" onClick={auf}>Prüfmasse bearbeiten</button>;
 }
 
 // ---------- Übersicht: was ansteht und die zuletzt bearbeiteten ----------
@@ -496,6 +506,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   // „Weitere anzeigen“ wie in den anderen Listen: je 30 mehr (Wunsch Patrick 27. November 2026)
   const [anzahl, setAnzahl] = useState(30);
   const [letzteAnzahl, setLetzteAnzahl] = useState(30);
+  // Eigene Suche für „Vorlagen aus der letzten Produktion“ (seit 1.1018.0)
+  const [vSuche, setVSuche] = useState("");
   const [legt, setLegt] = useState(false);
   // Je Spalte ein eigenes Suchfeld (seit 1.839.0, Patrick: „bei allen separat“)
   // Die Suche bleibt seit 1.843.1 nicht über das Neuladen stehen: ein vergessener
@@ -560,16 +572,16 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     else { v.dateien.push(d); if (String(z) > String(v.zeit)) { v.zeit = z; v.d = d; } }
   }
   const letzte = [...jeIndex.values()]
-    .filter((x) => passtWoerter(suche, [x.hoco, x.idx, x.d.name]))
+    .filter((x) => passtWoerter(vSuche, [x.hoco, x.idx, x.d.name]))
     .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)) || String(a.hoco).localeCompare(String(b.hoco)));
-  const letzteZeigen = suche ? letzte.slice(0, 200) : letzte.slice(0, letzteAnzahl);
+  const letzteZeigen = vSuche ? letzte.slice(0, 200) : letzte.slice(0, letzteAnzahl);
   // Das Excel selbst zeigt die App nie: daraus wird eine leere Vorlage (seit 1.823.0)
   const vorlageAnsehen = (x) => { pbZustand.vorlage = { hoco: x.hoco, idx: x.idx, dateien: x.dateien }; zeichnen(); };
 
   const gefiltert = (id) => todo[id].filter((t) => passtWoerter(sp[id], [t.j.job_number]));
   const SPALTEN = [
     ["erstteil", "Erstteilprüfung", "Aufträge auf Rüsten ohne freigegebene Erstteilprüfung"],
-    ["endkontrolle", "End- / Zwischenkontrolle", "Laufende Aufträge als Zwischenkontrolle, fertige (60 Tage) als Endkontrolle"],
+    ["endkontrolle", "End- / Zwischenkontrolle", "Nur Aufträge mit Erstteilprüfung: laufende als Zwischenkontrolle, fertige (60 Tage) als Endkontrolle"],
     ["aql", "AQL", "Laufende Aufträge ohne abgeschlossene AQL-Stichprobe"],
     ["ll", "LL Langläufer", "Laufende Aufträge: je eine Messung am Morgen und am Nachmittag, bis der Auftrag fertig ist"],
   ];
@@ -615,7 +627,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
           <h3 className="pb-titel">Zuletzt bearbeitet</h3>
           <input type="search" className="pb-suche" id="pb-suche" placeholder="HOCO Nr., FA Nr., Art suchen" value={suche}
             onChange={(e) => { setSuche(e.target.value); pbZustand.suche = e.target.value; }} />
-          <MasseAuf zeichnen={zeichnen} />
+          <MasseAuf zeichnen={zeichnen} suche={suche} />
           {alt.istAdmin() && alte ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-alte-weg"
             title="Alle Protokolle von vor dem 2. Dezember 2026 löschen, damit die QS frisch anfängt"
             onClick={async () => { if (await alteProtokolleLoeschen(alte)) neu(); }}>🗑 Alte löschen ({alte})</button> : null}
@@ -653,6 +665,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
         <section className="pb-karte" id="pb-letzte">
           <div className="pb-kopfzeile">
             <h3 className="pb-titel">Vorlagen aus der letzten Produktion</h3>
+            <input type="search" className="pb-suche" id="pb-letzte-suche" placeholder="HOCO Nr., Index suchen" value={vSuche}
+              onChange={(e) => setVSuche(e.target.value)} />
           </div>
           <p className="klein">Aus dem Prüfbericht der letzten Produktion wird eine leere Vorlage (je Index, alle Seiten zusammen), solange es für die HOCO Nr. noch kein Protokoll in der App gibt. Mit dem ersten Protokoll in der App fällt sie weg, danach bleiben alle Protokolle gespeichert.</p>
           {!letzteZeigen.length ? <p className="klein">{letzte.length ? "Nichts gefunden." : "Alle HOCO Nummern haben schon ein Protokoll in der App."}</p> : (
@@ -672,7 +686,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
               </tbody>
             </table></div>
           )}
-          {!suche && letzte.length > letzteZeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">Die neusten {letzteZeigen.length} von {alt.zahlText(letzte.length)}.</span>
+          {!vSuche && letzte.length > letzteZeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">Die neusten {letzteZeigen.length} von {alt.zahlText(letzte.length)}.</span>
             <button type="button" className="knopf" id="pb-letzte-mehr" onClick={() => setLetzteAnzahl((n) => n + 30)}>Weitere anzeigen ({Math.min(30, letzte.length - letzteZeigen.length)} weitere)</button></div> : null}
         </section>
       ) : null}

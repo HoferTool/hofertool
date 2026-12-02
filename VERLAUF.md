@@ -1874,3 +1874,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Bericht: „Datum und Uhrzeit der Messung“ weg (steht als „Gemessen“) und „Name der Messeinstellungsdaten“ (steht als „Messeinstellung“), Spalte Einheit immer „mm“. Test `keyence_mehrere.py`.
 
 - **1.1015.0** (2. Dezember 2026): Startseite: Ohne offene Umfrage rutscht die Umfrage-Karte ans Ende (`data-ans-ende`, `SpaltenFluss` sortiert solche Karten nach hinten und streckt beim Auffüllen die Karte darüber statt der leeren Umfrage); mit offener Umfrage wieder oben. Bestellungen und Geburtstage getauscht. Test `pruefstand/umfrage_ans_ende.py`.
+
+- 1.1018.0 (2. Dezember 2026): QS → Prüfberichte: End-/Zwischenkontrolle erst nach abgeschlossener Erstteilprüfung (ohne Skip); „Zuletzt bearbeitet“ nur ein Suchfeld, Prüfmasse-Knopf nimmt die Suche; Vorlagen mit eigener Suche.
