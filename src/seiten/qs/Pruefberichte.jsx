@@ -1802,7 +1802,8 @@ export function ArtOhneBericht({ oeffnen, mitVorlage }) {
           <tbody>
             {zeigen.slice(0, 300).map((x) => (
               <tr key={x.job_number} data-pbohne={x.job_number} onClick={() => oeffnen(x.job_number)}>
-                <td className="nowrap"><b>{x.job_number}</b></td>
+                {/* Rot wie ungeprüfte Vorlagen (seit 1.1031.0, Patrick: „die sollten logischerweise auch rot sein“) */}
+                <td className="nowrap"><b className="pb-hoco-offen" title="Noch kein Bericht und keine Vorlage">{x.job_number}</b></td>
                 <td className="klein">{x.maschine || "?"}</td>
                 <td className="klein nowrap" title={STAND[x.plan_status] || x.plan_status}>{x.planned_from ? datumText(x.planned_from) : STAND[x.plan_status] || x.plan_status}</td>
                 <td className="nowrap"><button type="button" className="knopf knopf--klein"

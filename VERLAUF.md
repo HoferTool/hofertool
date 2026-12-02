@@ -1927,3 +1927,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1029.0 (3. Dezember 2026): QS Masse-Blatt mit Seitenleiste
 - QS Masse-Blatt ohne AQL/Prüfniveau (Werte bleiben in den Stammdaten, AQL kommt später); kein Knopf Speichern mehr, Schliessen speichert (bei Fehler bleibt das Blatt offen). Werkzeuge (+ Mass, + Abschnitt, Ø ±, Markiert-Knöpfe) und Hinweise (Lehren, Excel) links neben dem Blatt, schmal als Streifen oben. „Artikel ohne Bericht“ als Tabelle wie die Vorlagen; „Vorlagen von den letzten Artikeln“ statt „aus der letzten Produktion“, Spalte Bericht durch Seiten ersetzt. Tests keyence_protokoll/keyence_mehrere (Protokoll über Strg + F), pb_visum, pruef_sperre (bei QS_SPERRE = false übersprungen) nachgezogen.
+- 1.1031.0 (2. Dezember 2026): QS → Prüfberichte, „Artikel ohne Bericht“: HOCO Nr. rot wie ungeprüfte Vorlagen (Klasse pb-hoco-offen).

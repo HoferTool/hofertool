@@ -427,6 +427,8 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/pb_ohne.png")
     pruefe(pg.locator("[data-pbohne='88888-0001']").count() == 1, "geplanter Artikel ohne Masse in der Liste")
     pruefe(pg.locator("[data-pbohne='99999-0001']").count() == 0, "Artikel mit Massen nicht in der Liste")
+    farbe = pg.eval_on_selector("[data-pbohne='88888-0001'] b", "e => getComputedStyle(e).color")
+    pruefe(farbe == "rgb(198, 40, 40)", "HOCO Nr. ohne Bericht rot wie ungeprüfte Vorlagen: " + farbe)
     pruefe(pg.locator("[data-pbohne='77777-0002']").count() == 0 and pg.locator("[data-pbletzte='77777-0002']").count() == 1, "Artikel mit Excel nur rechts als Vorlage, nicht ohne Bericht")
     pg.click("[data-pbohne='88888-0001']"); pg.wait_for_timeout(1000)
     pruefe("88888-0001" in pg.inner_text("[data-pstblatt] .betrachter__titel") if pg.locator("[data-pstblatt]").count() else False, "Tippen öffnet gleich das Masse-Blatt")
