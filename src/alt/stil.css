@@ -18588,8 +18588,33 @@ body.dunkel .ppqs__fuss { background: #1b2230; }
 .pb-prod--schlecht { color: #b3261e; }
 body.dunkel .pb-prod { background: #173a20; border-color: #2f7a46; }
 body.dunkel .pb-prod--offen, body.dunkel .pb-prod--abw { background: #3d2a0c; border-color: #8a5a1c; }
+
+/* Roter Balken „… Stückzahlen zu melden“ oben links neben „Pad Mode“
+   (seit 1.1028.0, StueckzahlMahnung.jsx, statt der Karte „Heute noch offen“).
+   Steht ausserhalb des Leistenflusses, damit „Pad Mode“ nicht verrutscht. */
+#stk-mahnung-platz { position: absolute; right: calc(100% + 10px); top: 0; }
+#stk-mahnung-platz:empty { display: none; }
+@media (max-width: 780px) { #stk-mahnung-platz { display: none; } }
+.stk-mahnung { position: relative; }
+.stk-mahnung__balken { display: block; height: 38px; padding: 0 16px; white-space: nowrap; border: 0; border-radius: 999px;
+  background: #c81e1e; color: #fff; font: inherit; font-weight: 700; font-size: .82rem; letter-spacing: .02em; text-align: center;
+  cursor: pointer; box-shadow: 0 2px 6px rgba(200, 30, 30, .35); animation: stk-mahnung-puls 2.4s ease-in-out infinite; }
+.stk-mahnung__balken:hover { background: #a91717; }
+.stk-mahnung__balken:active { scale: .98; }
+@keyframes stk-mahnung-puls { 50% { background: #e23b3b; } }
+@media (prefers-reduced-motion: reduce) { .stk-mahnung__balken { animation: none; } }
+.stk-mahnung__liste { position: absolute; right: 0; min-width: 100%; top: calc(100% + 6px); z-index: 60;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px; max-height: 60vh; overflow-y: auto;
+  background: var(--karte, #fff); border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 8px 24px rgba(15, 23, 42, .18); }
+.stk-mahnung__maschine { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  padding: 7px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--tinte, #1e293b); white-space: nowrap;
+  font: inherit; text-align: left; cursor: pointer; }
+.stk-mahnung__maschine:hover { background: #fdecec; }
+.stk-mahnung__maschine .klein { color: #64748b; font-size: .82rem; }
+body.dunkel .stk-mahnung__liste { background: #1e293b; border-color: #334155; }
+body.dunkel .stk-mahnung__maschine:hover { background: #3b1d24; }
 /* QS → Vorlagen aus der letzten Produktion: Prüfmasse bestätigt mit Visum
-   (seit 1.1026.0, wie „EB OK“). Rot, aber lesbar = noch nicht geprüft;
+   (seit 1.1028.0, wie „EB OK“). Rot, aber lesbar = noch nicht geprüft;
    schwarz mit Visum = von einer Person bestätigt. */
 .pb-hoco-offen { color: #c62828; }
 body.dunkel .pb-hoco-offen { color: #ff8a80 !important; }
@@ -18601,7 +18626,7 @@ body.dunkel .pb-hoco-ok { color: #fff !important; }
 body.dunkel .pst-leiste-knoepfe .pb-visum-ok { color: #9be3b0 !important; }
 body.dunkel .pst-leiste-knoepfe .pb-visum-offen { color: #ff9b8f !important; }
 
-/* QS Masse-Blatt: Werkzeuge und Hinweise links neben dem Blatt (seit 1.1027.0).
+/* QS Masse-Blatt: Werkzeuge und Hinweise links neben dem Blatt (seit 1.1029.0).
    Schmal: Streifen unter der Leiste; breit (Platz neben dem Blatt): Spalte links,
    das Blatt bleibt in der Mitte, rechts bleiben die Knöpfe je Zeile. */
 .pst-rumpf { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -18623,6 +18648,6 @@ body.dunkel .pst-seitenleiste { background: #2a3240; }
   .pst-seitenleiste__gruppe > .knopf { justify-content: flex-start; }
   .pst-seitenleiste .pst-zeichen { flex-wrap: wrap; }
 }
-/* „Artikel ohne Bericht“ als Tabelle wie die Vorlagen (seit 1.1027.0): HOCO Nr. nie umbrechen */
+/* „Artikel ohne Bericht“ als Tabelle wie die Vorlagen (seit 1.1029.0): HOCO Nr. nie umbrechen */
 #pb-ohne-liste th, #pb-ohne-liste td:first-child, #pb-ohne-liste td:nth-child(3) { white-space: nowrap; }
 #pb-ohne-liste tr { cursor: pointer; }

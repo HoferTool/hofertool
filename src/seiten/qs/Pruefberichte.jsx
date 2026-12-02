@@ -652,7 +652,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                       title={b ? bestaetigtTitel(b) : "Prüfmasse noch nicht bestätigt"}>{x.hoco}</b></td>
                     <td className="nowrap">{x.idx || <b className="pb-idx-fehlt" title="Weder im Bericht noch in den Stammdaten ein Index">fehlt</b>}</td>
                     <td className="nowrap" data-pbletztevisum="">{b ? <b title={bestaetigtTitel(b)}>{b.visum}</b> : null}</td>
-                    {/* Ohne Dateinamen (seit 1.1027.0, Patrick: „Bericht soll weg, die Info ist useless,
+                    {/* Ohne Dateinamen (seit 1.1029.0, Patrick: „Bericht soll weg, die Info ist useless,
                         Anz. Seiten aber gut“); der Name bleibt als Hinweis beim Darüberfahren */}
                     <td className="klein nowrap" data-pbletzteseiten="" title={x.dateien.map((d) => d.name).join(", ")}>{x.dateien.length}</td>
                     <td className="klein nowrap">{zeitText(x.zeit)}</td>
@@ -1759,7 +1759,7 @@ export function ArtOhneBericht({ oeffnen, mitVorlage }) {
       </div>
       <p className="klein">Geplante, rüstende und laufende Aufträge ohne erfasste Prüfmasse und ohne Vorlage aus einem Excel. Am besten vor dem Rüsten anlegen.</p>
       {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{ohneVorlage.length ? "Nichts gefunden." : "Alle Artikel haben einen Bericht oder eine Vorlage."}</p> : (
-        // Gleiche Tabelle wie die Vorlagen rechts (seit 1.1027.0, Patrick 3. Dezember 2026:
+        // Gleiche Tabelle wie die Vorlagen rechts (seit 1.1029.0, Patrick 3. Dezember 2026:
         // „das sollte gleiches Format haben wie Vorlagen“)
         <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-ohne-liste">
           <thead><tr><th>HOCO Nr.</th><th>Maschine</th><th>Stand</th><th /></tr></thead>

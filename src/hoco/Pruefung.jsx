@@ -160,7 +160,7 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
   // „meiner meinung nach sollte es diese ansicht gar nicht geben“): QS zeigt gleich
   // das bearbeitbare Masse-Blatt. AQL, Prüfniveau, der Excel-Hinweis und die
   // benötigten Lehren stehen oben im Blatt; Schliessen führt zurück (zurueck).
-  // AQL und Prüfniveau seit 1.1026.1 nicht mehr im Blatt (Patrick 2. Dezember 2026:
+  // AQL und Prüfniveau seit 1.1029.0 nicht mehr im Blatt (Patrick 2. Dezember 2026:
   // „steht da was wegen aql, soll weg, das kommt dan später“). Die Werte bleiben in
   // den Stammdaten und werden beim Speichern unverändert mitgegeben.
   const zusatz = (
@@ -316,7 +316,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
     window.addEventListener("keydown", t, true);
     return () => window.removeEventListener("keydown", t, true);
   });
-  // Kein Knopf Speichern mehr: Schliessen speichert (seit 1.1026.1, Patrick
+  // Kein Knopf Speichern mehr: Schliessen speichert (seit 1.1029.0, Patrick
   // 3. Dezember 2026: „aufheben button weg und so das man wegklickt es aufhebt“).
   // Klappt das Speichern nicht (Fehler, Rückfrage abgebrochen), bleibt das Blatt offen.
   const zuFragen = async () => {
@@ -425,7 +425,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
           bearbeitbar (Patrick 27. November 2026: „die Vorlage zum Bearbeiten soll genau
           gleich anzeigen wie wenn man es ausfüllt“). Teil 1–5, FA, Maschine, Entscheid usw.
           stehen grau da, ausgefüllt werden sie erst im Protokoll. */}
-      {/* Werkzeuge und Hinweise links neben dem Blatt statt oben im Blatt (seit 1.1027.0,
+      {/* Werkzeuge und Hinweise links neben dem Blatt statt oben im Blatt (seit 1.1029.0,
           Patrick 3. Dezember 2026: „du hast ja links und rechts eine Menge Platz neben
           dem Blatt … nicht zu viele Sachen duplizieren, so einfach wie möglich“).
           Rechts bleibt frei für die Knöpfe je Zeile; oben nur Titel, Vorschau,

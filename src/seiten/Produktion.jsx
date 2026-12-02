@@ -21,7 +21,7 @@ import Statistik, { st } from "./Statistik.jsx";
 import { ms } from "./Maschinen.jsx";
 import { useSeitenSuche, hinzeigen } from "../teile/seitenSuche.js";
 
-// „Infos zum Richten“ seit 1.170.0: Einrichtblätter in der App ändern
+// „EB bearbeiten“ (früher „Infos zum Richten“) seit 1.170.0: Einrichtblätter in der App ändern
 // „Statistik“ seit 1.318.0 hier statt als eigene Seite im Menü (Wunsch
 // Patrick 30. Oktober 2026: „Statistik zu Produktion integrieren“);
 // nicht für Externe (Entscheid offen) und das Dienstkonto
@@ -29,7 +29,7 @@ import { useSeitenSuche, hinzeigen } from "../teile/seitenSuche.js";
 // 30. Oktober 2026)
 // „Keyence Berichte“ (1.443.0 bis 1.976.x hier) ist seit 1.977.0 ein Reiter
 // der Qualitätssicherung (Wunsch Patrick 30. November 2026)
-export const REITER = [["erfassen", "Erfassen"], ["richten", "Infos zum Richten"], ["statistik", "Statistik"]];
+export const REITER = [["erfassen", "Erfassen"], ["richten", "EB bearbeiten"], ["statistik", "Statistik"]];
 
 // Was die Person davon sieht; auch für die Seitenleiste (unterreiter.js)
 export function sichtbareReiter() {

@@ -41,8 +41,7 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#qs'"); pg.wait_for_selector("[data-unter='qs/keyence']")
     pg.click("[data-unter='qs/keyence']"); pg.wait_for_selector(f"[data-keyence-hoco='{hoco}']")
     if pg.locator("[data-messbericht='m1']").count() == 0: pg.click(f"[data-keyence-hoco='{hoco}']")
-    pg.click("[data-messbericht='m1']"); pg.wait_for_selector("[data-keyence-pdf='m1']")
-    pg.click("[data-keyence-pdf='m1']"); pg.wait_for_timeout(2500)
+    pg.click("[data-messbericht='m1']"); pg.wait_for_timeout(2500)
     pruefe(pg.evaluate("window.__blobs.length") >= 1, "Sauberer Bericht als PDF")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
     # Knopf „Zu Prüfprotokoll …“ ist seit 1.1013.0 weg (Patrick 2. Dezember 2026);

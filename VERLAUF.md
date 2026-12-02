@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1028.0 (3. Dezember 2026): Roter Balken „Stückzahlen zu melden“ statt Karte „Heute noch offen“
+
+Die rote Karte „Heute noch offen“ ist von der Startseite (und `#/startneu`) weg. Stattdessen steht oben in der Leiste links neben „Pad Mode“ ein roter Balken „n Stückzahlen zu melden“, nur wenn etwas fehlt; ein Klick zeigt die Maschinen, ein Klick auf eine öffnet ihr Pad (`src/huelle/StueckzahlMahnung.jsx`, eingebaut in `padKnopfEinbauen`). Stückzeit mahnt er nicht (wird beim Beenden gefragt). Zählt alle 10 Minuten, beim Zurückkehren in den Tab und nach jeder gespeicherten Stückzahl neu. Prüfstand `heute_offen.py`, `escobar.py` geht jetzt über Pad Mode.
+
 ## 1.1025.1 (3. Dezember 2026): Artikel mit Excel nie in „Artikel ohne Bericht“
 
 Jeder Artikel mit Excel-Prüfbericht fehlt jetzt in „Artikel ohne Bericht“; die Vorlage rechts fällt mit einem Protokoll nur weg, wenn die HOCO Nr. auch Masse in den Stammdaten hat.
@@ -1908,4 +1912,14 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Gerät merkt sich die Person: Anmeldung zeigt nur noch den eigenen Namen (Link „Andere Person wählen“). Keine Säge- und Start-Animation mehr, Animationen standardmässig aus.
 - Simon Mathys (Zimmermann, Montage) dazu, Admin neu Ian Staubitzer, Profilbilder für Mitarbeitende, Express-Hinweis oben in der Liste, erledigte Bestellungen nach 10 Tagen automatisch gelöscht (abschaltbar). Bestehende Geräte werden einmalig umgestellt (`umstellen6`).
 - Echte Mitteilungen an andere Geräte gehen erst mit gemeinsamer Datenbank; die Daten liegen noch je Gerät.
-- **1.1026.1 / 1.1027.0** (3. Dezember 2026): QS Masse-Blatt ohne AQL/Prüfniveau (Werte bleiben in den Stammdaten, AQL kommt später); kein Knopf Speichern mehr, Schliessen speichert (bei Fehler bleibt das Blatt offen). Werkzeuge (+ Mass, + Abschnitt, Ø ±, Markiert-Knöpfe) und Hinweise (Lehren, Excel) links neben dem Blatt, schmal als Streifen oben. „Artikel ohne Bericht“ als Tabelle wie die Vorlagen; „Vorlagen von den letzten Artikeln“ statt „aus der letzten Produktion“, Spalte Bericht durch Seiten ersetzt. Tests keyence_protokoll/keyence_mehrere (Protokoll über Strg + F), pb_visum, pruef_sperre (bei QS_SPERRE = false übersprungen) nachgezogen.
+
+## 1.1027.0 (3. Dezember 2026): Keyence-Bericht sauber umbrechen und direkt öffnen
+- PDF-Blätter mit Briefkopf: keine halben Tabellenzeilen mehr am Seitenende (Randverschiebung ab Seite 2 behoben), Tabellenkopf auf Folgeseiten wiederholt.
+- QS → Keyence Berichte: Bericht antippen öffnet gleich den fertigen Bericht (PDF); Hinweis, dass die Berichte dauerhaft gespeichert bleiben.
+
+## 1.1027.1 (3. Dezember 2026): Produktion → „EB bearbeiten“
+- Der Unterreiter „Infos zum Richten“ heisst jetzt „EB bearbeiten“ (Wunsch Patrick). Adresse `#/produktion` mit Reiter `richten` bleibt gleich, alte Lesezeichen und gemerkte Reiter gehen weiter.
+- SÜMI: ruhige Animationen immer an (kurzes Einblenden, leichtes Nachgeben beim Antippen, Anheben am PC, sanft leuchtender Express-Blitz, Zahlen zählen kurz hoch); Öffnen und Anmelden ohne Bewegung; Schalter heisst jetzt „Mehr Animationen“.
+
+## 1.1029.0 (3. Dezember 2026): QS Masse-Blatt mit Seitenleiste
+- QS Masse-Blatt ohne AQL/Prüfniveau (Werte bleiben in den Stammdaten, AQL kommt später); kein Knopf Speichern mehr, Schliessen speichert (bei Fehler bleibt das Blatt offen). Werkzeuge (+ Mass, + Abschnitt, Ø ±, Markiert-Knöpfe) und Hinweise (Lehren, Excel) links neben dem Blatt, schmal als Streifen oben. „Artikel ohne Bericht“ als Tabelle wie die Vorlagen; „Vorlagen von den letzten Artikeln“ statt „aus der letzten Produktion“, Spalte Bericht durch Seiten ersetzt. Tests keyence_protokoll/keyence_mehrere (Protokoll über Strg + F), pb_visum, pruef_sperre (bei QS_SPERRE = false übersprungen) nachgezogen.
