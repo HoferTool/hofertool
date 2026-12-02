@@ -1,5 +1,5 @@
 # Roter Balken „… Stückzahlen zu melden“ links oben unter Pad Mode
-# (1.1026.0, vorher Karte „Heute noch offen“ auf der Startseite seit
+# (1.1028.0, vorher Karte „Heute noch offen“ auf der Startseite seit
 # 1.186.0): Maschinen, deren laufender Auftrag heute noch keine Stückzahl
 # hat. Stückzeit mahnt er nicht mehr, die Karte ist weg.
 import time

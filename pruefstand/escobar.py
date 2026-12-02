@@ -36,7 +36,7 @@ with sync_playwright() as p:
     pg.add_init_script("window.OHNE_SITZUNG = false;")
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded"); pg.wait_for_timeout(2500)
     werktag = pg.evaluate("[1,2,3,4,5].includes(new Date().getDay())")
-    # Seit 1.1026.0 gibt es „Heute noch offen“ auf der Startseite nicht mehr,
+    # Seit 1.1028.0 gibt es „Heute noch offen“ auf der Startseite nicht mehr,
     # darum geht der Test über Pad Mode zur Maschine m-k1
     pg.locator("button:has-text('Pad Mode'):visible").first.click(); pg.wait_for_selector("#pad [data-padwo='parks']")
     pg.click("#pad [data-padwo='parks']"); pg.wait_for_selector("#pad [data-park]")

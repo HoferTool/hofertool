@@ -166,7 +166,7 @@ export default function Start({ auffrischen, module }) {
             Spalten, so füllen die anderen Karten den Platz neben der hohen
             Umfrage (Patrick 24. November 2026: „soll immer auffüllen, so gut
             wie möglich“); vorher stand neben ihr nur der kurze Kalender */}
-        {/* 1.1026.0: „Heute noch offen“ ist jetzt der rote Balken links oben (Patrick 3. Dezember 2026) */}
+        {/* 1.1028.0: „Heute noch offen“ ist jetzt der rote Balken links oben (Patrick 3. Dezember 2026) */}
         <SpaltenFluss>
           <Umfragen auffrischen={auffrischen} />
           <KalenderKarte auffrischen={auffrischen} />
@@ -221,7 +221,7 @@ export default function Start({ auffrischen, module }) {
       {module && <KalenderKarte auffrischen={auffrischen} />}
       {/* Dienstjubiläen alle 5 Jahre, nur Admins (Wunsch Patrick 18. November 2026) */}
       <Jubilaeen auffrischen={auffrischen} />
-      {/* „Heute noch offen“ seit 1.1026.0 als roter Balken links oben
+      {/* „Heute noch offen“ seit 1.1028.0 als roter Balken links oben
           unter Pad Mode (src/huelle/StueckzahlMahnung.jsx) */}
       {/* Laufende Aufträge ohne WBG (Wunsch Patrick 28. Oktober 2026) */}
       <OhneWbg auffrischen={auffrischen} />

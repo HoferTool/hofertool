@@ -1,5 +1,5 @@
 // =================================================================
-//  STÜCKZAHLEN ZU MELDEN (seit 1.1026.0, ersetzt die rote Karte
+//  STÜCKZAHLEN ZU MELDEN (seit 1.1028.0, ersetzt die rote Karte
 //  „Heute noch offen“ auf der Startseite, die seit 1.186.0 dort stand)
 //
 //  Patrick 3. Dezember 2026: „soll neben Padmode links oben beim Balken

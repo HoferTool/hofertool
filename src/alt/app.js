@@ -184,7 +184,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1026.0";
+const APP_VERSION = "1.1028.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -3890,7 +3890,7 @@ async function speichereStand(maschineId, datum, stand, auftragId) {
       12000, "Speichern");
   }
   if (r.error) throw r.error;
-  // Roter Balken „… Stückzahlen zu melden“ links oben gleich nachzählen (1.1026.0)
+  // Roter Balken „… Stückzahlen zu melden“ links oben gleich nachzählen (1.1028.0)
   window.dispatchEvent(new Event("hofer-stueckzahl"));
 }
 
@@ -11738,7 +11738,7 @@ async function padKnopfEinbauen() {
   knopf.className = "pad-start";
   knopf.title = "Oberfläche für das Tablet an der Maschine";
   knopf.textContent = "Pad Mode";
-  // Roter Balken „… Stückzahlen zu melden“ links daneben (seit 1.1026.0,
+  // Roter Balken „… Stückzahlen zu melden“ links daneben (seit 1.1028.0,
   // statt der Karte „Heute noch offen“ auf der Startseite)
   const platz = document.createElement("div");
   platz.id = "stk-mahnung-platz";

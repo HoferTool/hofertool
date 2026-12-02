@@ -81,7 +81,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(500)
     pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]").count() == 1, "fertiger Auftrag mit Erstteilprüfung bei Endkontrolle")
     # Nur ein Suchfeld je Karte, auch bei den Vorlagen (1.1020.0)
-    pruefe(pg.locator("#pb-masse-hoco").count() == 0 and pg.locator("#pb-leiste #pb-masse-auf").count() == 1, "Prüfmasse-Knopf in der Leiste über den Listen")
+    pruefe(pg.locator("#pb-masse-hoco").count() == 0 and pg.locator("#pb-masse-auf").count() == 0, "kein Knopf Prüfmasse bearbeiten mehr (1.1026.0)")
     # „Zuletzt bearbeitet“ ist weg (1.1024.0, Patrick: „finde ich unnötig“)
     pruefe(pg.locator("#pb-liste").count() == 0 and pg.locator("#pb-suche").count() == 0 and "Zuletzt bearbeitet" not in pg.inner_text("#pb-listen"), "keine Liste „Zuletzt bearbeitet“ mehr")
     pruefe(pg.locator("#pb-hochladen").count() == 0, "kein Excel-Hochladen im Reiter")

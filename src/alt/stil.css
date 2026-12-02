@@ -18590,7 +18590,7 @@ body.dunkel .pb-prod { background: #173a20; border-color: #2f7a46; }
 body.dunkel .pb-prod--offen, body.dunkel .pb-prod--abw { background: #3d2a0c; border-color: #8a5a1c; }
 
 /* Roter Balken „… Stückzahlen zu melden“ oben links neben „Pad Mode“
-   (seit 1.1026.0, StueckzahlMahnung.jsx, statt der Karte „Heute noch offen“).
+   (seit 1.1028.0, StueckzahlMahnung.jsx, statt der Karte „Heute noch offen“).
    Steht ausserhalb des Leistenflusses, damit „Pad Mode“ nicht verrutscht. */
 #stk-mahnung-platz { position: absolute; right: calc(100% + 10px); top: 0; }
 #stk-mahnung-platz:empty { display: none; }
@@ -18613,3 +18613,15 @@ body.dunkel .pb-prod--offen, body.dunkel .pb-prod--abw { background: #3d2a0c; bo
 .stk-mahnung__maschine .klein { color: #64748b; font-size: .82rem; }
 body.dunkel .stk-mahnung__liste { background: #1e293b; border-color: #334155; }
 body.dunkel .stk-mahnung__maschine:hover { background: #3b1d24; }
+/* QS → Vorlagen aus der letzten Produktion: Prüfmasse bestätigt mit Visum
+   (seit 1.1028.0, wie „EB OK“). Rot, aber lesbar = noch nicht geprüft;
+   schwarz mit Visum = von einer Person bestätigt. */
+.pb-hoco-offen { color: #c62828; }
+body.dunkel .pb-hoco-offen { color: #ff8a80 !important; }
+.pb-hoco-ok { color: #111; }
+body.dunkel .pb-hoco-ok { color: #fff !important; }
+.pst-leiste-knoepfe .pb-visum-ok { color: #9be3b0; font-size: .8rem; white-space: nowrap; }
+.pst-leiste-knoepfe .pb-visum-ok b { color: #fff; }
+.pst-leiste-knoepfe .pb-visum-offen { color: #ff9b8f; font-size: .8rem; }
+body.dunkel .pst-leiste-knoepfe .pb-visum-ok { color: #9be3b0 !important; }
+body.dunkel .pst-leiste-knoepfe .pb-visum-offen { color: #ff9b8f !important; }

@@ -578,6 +578,49 @@ export async function stammMitMassen(hoco) {
   } catch (_) { return st ? { ...st, aus: "stamm" } : null; }
 }
 
+// ---------- Prüfmasse bestätigen mit Visum (seit 1.1026.0, wie „EB OK“ beim
+// Einrichtblatt; Wunsch Patrick 2. Dezember 2026: „man soll erkennen können,
+// dass es bestätigt wurde durch eine Person, soll dann Visum ersichtlich sein;
+// wenn es trotzdem nicht stimmt, soll es bearbeitet werden und dann neues Visum
+// von neuerer Person“). Steht in pruef_stamm.kopf.bestaetigt als
+// { am, von, visum, name, index }, darum braucht es kein neues SQL.
+// Ändern sich danach Masse oder Kopf, fällt die Bestätigung weg und es braucht
+// ein neues Visum; Arten, AQL und Niveau ändern daran nichts. ----------
+export const bestaetigungVon = (st) => (st && st.kopf && st.kopf.bestaetigt && st.kopf.bestaetigt.am ? st.kopf.bestaetigt : null);
+// Gleich, ohne Schlüssel mit „_“ (Bilder nur zum Ansehen), leere Werte und Reihenfolge der Schlüssel
+function vergleichText(x) {
+  if (Array.isArray(x)) return "[" + x.map(vergleichText).join(",") + "]";
+  if (x && typeof x === "object") return "{" + Object.keys(x).filter((k) => k[0] !== "_" && k !== "bestaetigt" && x[k] != null && x[k] !== "" && x[k] !== false)
+    .sort().map((k) => JSON.stringify(k) + ":" + vergleichText(x[k])).join(",") + "}";
+  return JSON.stringify(x == null ? "" : String(x));
+}
+function bestaetigungNachfuehren(zeile, alt0) {
+  const neuKopf = zeile.kopf;
+  const b = bestaetigungVon(alt0);
+  // Neu bestätigt (stammBestaetigen): so lassen. Eine mitgeschickte alte Bestätigung
+  // (z. B. Kopf aus den Stammdaten mit geänderter Allg. Toleranz) zählt nicht.
+  const nb = neuKopf && neuKopf.bestaetigt;
+  if (nb && nb.am && (!b || nb.am !== b.am)) return;
+  if (!b) { if (nb) zeile.kopf = { ...neuKopf, bestaetigt: null }; return; }
+  const geaendert = (zeile.zeilen && vergleichText(zeile.zeilen) !== vergleichText(alt0.zeilen || []))
+    || (neuKopf && vergleichText(neuKopf) !== vergleichText(alt0.kopf || {}));
+  if (geaendert) { if (neuKopf) zeile.kopf = { ...neuKopf, bestaetigt: null }; else zeile.kopf = { ...(alt0.kopf || {}), bestaetigt: null }; }
+  else if (neuKopf) zeile.kopf = { ...neuKopf, bestaetigt: b };
+}
+// Visum der angemeldeten Person: Initialen aus dem Profil, sonst aus dem Namen (Ramona Jordi = RJ)
+export function eigenesVisum() {
+  const p = alt.profil || {};
+  const i = String(p.initialen || "").toUpperCase().replace(/[.\s]/g, "");
+  if (i) return i;
+  return String(p.full_name || "").split(/[\s.-]+/).filter(Boolean).map((w) => w[0].toUpperCase()).join("");
+}
+export async function stammBestaetigen(hoco, visum, name, index) {
+  const st = await stammLaden(hoco);
+  const b = { am: new Date().toISOString(), von: (alt.profil && alt.profil.id) || null, visum, name: name || "", index: index || "" };
+  await stammSpeichern(hoco, { kopf: { ...((st && st.kopf) || {}), bestaetigt: b } });
+  return b;
+}
+
 export async function stammSpeichern(hoco, felder) {
   const vorher = await alt.rueckSichern("pruef_stamm", { hoco_nr: hoco });
   const zeile = { hoco_nr: hoco, ...felder };
@@ -585,6 +628,7 @@ export async function stammSpeichern(hoco, felder) {
   // anderen Erstteil und Endkontrolle, sonst stünde mit dem ersten Speichern nichts mehr an
   if (!(vorher && vorher.length) && !zeile.arten) zeile.arten = ["erstteil", "endkontrolle"];
   if (zeile.zeilen) zeile.zeilen = await zeilenFuerAblage(hoco, zeile.zeilen);
+  bestaetigungNachfuehren(zeile, vorher && vorher[0]);
   const { error } = await alt.db.from("pruef_stamm").upsert(zeile, { onConflict: "hoco_nr" });
   if (error) throw error;
   alt.merkeSchritt("Prüfung " + hoco + " ändern",

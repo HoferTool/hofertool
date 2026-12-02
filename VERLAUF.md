@@ -3,7 +3,7 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1026.0 (3. Dezember 2026): Roter Balken „Stückzahlen zu melden“ statt Karte „Heute noch offen“
+## 1.1028.0 (3. Dezember 2026): Roter Balken „Stückzahlen zu melden“ statt Karte „Heute noch offen“
 
 Die rote Karte „Heute noch offen“ ist von der Startseite (und `#/startneu`) weg. Stattdessen steht oben in der Leiste links neben „Pad Mode“ ein roter Balken „n Stückzahlen zu melden“, nur wenn etwas fehlt; ein Klick zeigt die Maschinen, ein Klick auf eine öffnet ihr Pad (`src/huelle/StueckzahlMahnung.jsx`, eingebaut in `padKnopfEinbauen`). Stückzeit mahnt er nicht (wird beim Beenden gefragt). Zählt alle 10 Minuten, beim Zurückkehren in den Tab und nach jeder gespeicherten Stückzahl neu. Prüfstand `heute_offen.py`, `escobar.py` geht jetzt über Pad Mode.
 
@@ -1905,9 +1905,14 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1023.1 (3. Dezember 2026): Server-Status Datenbank fälschlich rot
 - Die Datenbank-Probe schickte eine unbekannte Spalte und einen Zeitstempel mit, den PostgREST als Filter las: Antwort 400, Ampel rot, obwohl der Server lief. Jetzt `select=schluessel` ohne Zusatz; Antworten 4xx sind gelb („antwortet, Probe abgelehnt“), rot nur ohne Antwort oder bei 5xx.
+- **1.1026.0** (2. Dezember 2026): QS → Prüfberichte, Vorlagen aus der letzten Produktion: „Prüfmasse OK“ mit Visum wie „EB OK“; HOCO Nr. rot = offen, schwarz mit Visum = bestätigt, Ändern verlangt neues Visum (`pruef_stamm.kopf.bestaetigt`); Knopf „Prüfmasse bearbeiten“ über den Listen entfernt. Test `pb_visum.py`.
 
 ## SÜMI Bestell-App (3. Dezember 2026): Wünsche von Sümi
 - `public/suemi/`: Bestellformular in neuer Reihenfolge (Material*, Artikel Nr., Lieferant, Menge*, Kommission*, Lieferung Express/Sammellieferung*, Muss bestellt werden von*, Bemerkungen mit anklickbaren Links, Bild). „Muss bestellt werden von“ steht neu auf „Allgemein“; Einstellung „Alle Mitarbeitenden / Nur Projektleiter“ für die Auswahl.
 - Gerät merkt sich die Person: Anmeldung zeigt nur noch den eigenen Namen (Link „Andere Person wählen“). Keine Säge- und Start-Animation mehr, Animationen standardmässig aus.
 - Simon Mathys (Zimmermann, Montage) dazu, Admin neu Ian Staubitzer, Profilbilder für Mitarbeitende, Express-Hinweis oben in der Liste, erledigte Bestellungen nach 10 Tagen automatisch gelöscht (abschaltbar). Bestehende Geräte werden einmalig umgestellt (`umstellen6`).
 - Echte Mitteilungen an andere Geräte gehen erst mit gemeinsamer Datenbank; die Daten liegen noch je Gerät.
+
+## 1.1027.0 (3. Dezember 2026): Keyence-Bericht sauber umbrechen und direkt öffnen
+- PDF-Blätter mit Briefkopf: keine halben Tabellenzeilen mehr am Seitenende (Randverschiebung ab Seite 2 behoben), Tabellenkopf auf Folgeseiten wiederholt.
+- QS → Keyence Berichte: Bericht antippen öffnet gleich den fertigen Bericht (PDF); Hinweis, dass die Berichte dauerhaft gespeichert bleiben.
