@@ -115,6 +115,8 @@ with sync_playwright() as p:
     pruefe(len(pp) == 1 and pp[0].get("fa_nr") == "2026000111" and pp[0].get("job_id") == "jpb1", "Erstteil mit FA und Auftrag")
     pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("Ramona"); pg.wait_for_timeout(200)
     pruefe(pg.locator("select[data-pbmaschinewahl]").count() == 1, "Maschine als Auswahlliste")
+    mw = pg.eval_on_selector("select[data-pbmaschinewahl]", "e => e.value")
+    pruefe(mw and any(ch.isdigit() for ch in mw.split()[-1]) and len(mw.split()) >= 2, "Maschine mit Nummer: %s" % mw)
     pg.evaluate("() => { window.__toasts = []; new MutationObserver(() => document.querySelectorAll('.toast-bereich > *').forEach(t => window.__toasts.includes(t.textContent) || window.__toasts.push(t.textContent))).observe(document.body, { childList: true, subtree: true }); }")
     pg.click("#pb-abschliessen"); pruefe(unterschreiben(pg), "Unterschrift-Fenster beim Abschliessen")
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle")
