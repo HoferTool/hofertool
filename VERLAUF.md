@@ -3,6 +3,13 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1025.0 (2. Dezember 2026): PP QS, Prod-Selbstprüfung im Pad
+Statt des Papierprotokolls vor der Erstteilprüfung: steht der Auftrag im Pad auf Rüsten, ersetzt die Kachel „PP QS“ die Kachel Art. Info. Sie öffnet eine Abhakliste mit den Prüfmassen der HOCO Nr. (ohne Abschnitte nach der Produktion): je Mass „✓ i.O.“ oder „≠“ mit gemessenem Wert (rot ausserhalb der Toleranz), speichert von selbst, „Fertig, visieren“ erst wenn alles erledigt ist, mit Kürzel. QS sieht in der Spalte Erstteil „PP QS ✓ Kürzel · n Abw.“ und in Checkliste und Erstteil-Protokoll den Stand mit den Abweichungen. Geht der Auftrag danach auf „läuft“ (QS-Freigabe), kommt im Pad einmal „Freigabe erhalten“ mit Hinweis auf Stücklänge und Stückzeit (Knopf öffnet Art. Info), die Kachel ist wieder Art. Info. Nicht für Externe. Tabelle `prod_selbstpruefung` (`sql/prod-selbstpruefung.sql`), Code `src/pad/PpQs.jsx`, `src/daten/prodSelbst.js`, `src/seiten/qs/ProdSelbstHinweis.jsx`. Test `pad_ppqs.py`.
+
+## 1.1024.0 (2. Dezember 2026): QS → Prüfberichte ohne „Zuletzt bearbeitet“
+
+Die Liste „Zuletzt bearbeitet“ ist weg (Patrick: „finde ich unnötig“); Protokolle findet weiter Strg + F, Löschen geht im Protokoll. „Prüfmasse bearbeiten“ (fragt nach der HOCO Nr.) und für Admins „Alte Protokolle löschen“ stehen in einer Leiste über den Listen (`#pb-leiste`). „Artikel ohne Bericht“ und „Vorlagen aus der letzten Produktion“ nebeneinander; HOCO Nummern mit Vorlage rechts stehen nicht mehr in „Artikel ohne Bericht“ (Patrick: „fast alle haben ein Excel mit Massen“). `pb_mehr.py` prüft „Weitere anzeigen“ jetzt an den Vorlagen.
+
 ## 1.1017.0 (2. Dezember 2026): Knöpfe „ERP“ und „TIME“ in der Kopfzeile
 „ERP“ nur noch als Text, daneben „TIME“ öffnet HOFERTIME (installierte App am Computer, sonst Tab; nicht für Externe, Dienst, Gerätekonten). Gemeinsame Logik `src/teile/appStarten.js`, HOFERTIME-Manifest mit `web+hofertime`. Prüfstand `erp_knopf.py`.
 
@@ -1885,4 +1892,8 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1021.0** (2. Dezember 2026): HOCO-Stammdaten → Prüfung: Knopf heisst „Zum Prüfbericht“ und öffnet in QS → Prüfberichte gleich das bearbeitbare Masse-Blatt (`qsSprung.blatt`, `blattAuf` in `Pruefung.jsx`).
 - **1.1022.0** (2. Dezember 2026): QS → Prüfberichte: Zwischenseite „Prüfmasse <HOCO>“ entfernt. Alle Wege (Zum Prüfbericht, Artikel ohne Masse, Nummer eintippen, Anpassen aus der Checkliste) öffnen gleich das bearbeitbare Masse-Blatt; AQL, Prüfniveau, Excel-Hinweis und benötigte Lehren stehen oben im Blatt, Schliessen führt zurück.
 
-- **1.1023.0** (2. Dezember 2026): QS → Prüfberichte, Vorlagen aus der letzten Produktion: „Prüfmasse OK“ mit Visum wie „EB OK“; HOCO Nr. rot = offen, schwarz mit Visum = bestätigt, Ändern verlangt neues Visum (`pruef_stamm.kopf.bestaetigt`). Test `pb_visum.py`.
+- **1.1023.0** (2. Dezember 2026): Prüfprotokoll-Vorlage: Jede Zeile hat links einen Griff. Packen und ziehen verschiebt die Zeile (markierte kommen alle mit); sie wandert beim Ziehen schon in die neue Lücke und hebt sich gelb mit Schatten ab. Die Pfeile ↑ ↓ oben und die blaue Ziellinie sind weg.
+
+## 1.1023.1 (3. Dezember 2026): Server-Status Datenbank fälschlich rot
+- Die Datenbank-Probe schickte eine unbekannte Spalte und einen Zeitstempel mit, den PostgREST als Filter las: Antwort 400, Ampel rot, obwohl der Server lief. Jetzt `select=schluessel` ohne Zusatz; Antworten 4xx sind gelb („antwortet, Probe abgelehnt“), rot nur ohne Antwort oder bei 5xx.
+- **1.1026.0** (2. Dezember 2026): QS → Prüfberichte, Vorlagen aus der letzten Produktion: „Prüfmasse OK“ mit Visum wie „EB OK“; HOCO Nr. rot = offen, schwarz mit Visum = bestätigt, Ändern verlangt neues Visum (`pruef_stamm.kopf.bestaetigt`); Knopf „Prüfmasse bearbeiten“ über den Listen entfernt. Test `pb_visum.py`.

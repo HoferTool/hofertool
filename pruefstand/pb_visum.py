@@ -1,4 +1,4 @@
-# Prüfmasse-Vorlagen mit Visum bestätigen (seit 1.1023.0, wie „EB OK“; Wunsch
+# Prüfmasse-Vorlagen mit Visum bestätigen (seit 1.1026.0, wie „EB OK“; Wunsch
 # Patrick 2. Dezember 2026): HOCO Nr. rot = noch nicht geprüft, schwarz mit
 # Visum (Initialen) = bestätigt; ändert danach jemand die Masse, braucht es
 # ein neues Visum. Nur erfundene Daten.

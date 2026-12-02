@@ -578,7 +578,7 @@ export async function stammMitMassen(hoco) {
   } catch (_) { return st ? { ...st, aus: "stamm" } : null; }
 }
 
-// ---------- Prüfmasse bestätigen mit Visum (seit 1.1023.0, wie „EB OK“ beim
+// ---------- Prüfmasse bestätigen mit Visum (seit 1.1026.0, wie „EB OK“ beim
 // Einrichtblatt; Wunsch Patrick 2. Dezember 2026: „man soll erkennen können,
 // dass es bestätigt wurde durch eine Person, soll dann Visum ersichtlich sein;
 // wenn es trotzdem nicht stimmt, soll es bearbeitet werden und dann neues Visum

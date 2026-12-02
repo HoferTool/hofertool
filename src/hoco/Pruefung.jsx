@@ -229,19 +229,28 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
     return new Set(w.zeilen.slice(i, j + 1).map((z) => z.id));
   };
   // Ganze Zeilen ziehen (seit 1.1013.0, Patrick 2. Dezember 2026: „es fehlt die
-  // Option, eine ganze Zeile zu packen und zu verschieben“): am Nummernfeld einer
-  // schon markierten Zeile drücken und ziehen verschiebt alle markierten Zeilen;
-  // eine blaue Linie zeigt, wo sie landen. Bei unmarkierten Zeilen markiert Ziehen
-  // wie bisher einen Bereich.
+  // Option, eine ganze Zeile zu packen und zu verschieben“). Seit 1.1023.0 mit
+  // einem Griff links an jeder Zeile (Patrick: „so einen Klotz links, man greift
+  // es und zieht es, soll auch wirklich mitkommen, dass man sieht, in welche
+  // Lücke es geht“): Während des Ziehens steht die Zeile schon an der neuen
+  // Stelle, die anderen rücken zur Seite. Ist die Zeile markiert, kommen alle
+  // markierten mit. Die Pfeile ↑ ↓ oben sind dafür weg.
   const packt = useRef(null);
-  const [ziel, setZiel] = useState(null);
+  const [zug, setZug] = useState(null); // { ids, vor } während des Ziehens
+  const griffDown = (id) => (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!ordnen) return;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const ids = mark.has(id) ? new Set([...mark].filter((m) => idx(m) >= 0)) : new Set([id]);
+    if (!mark.has(id)) { setMark(new Set([id])); anker.current = id; }
+    const rest = w.zeilen.filter((z) => !ids.has(z.id));
+    const erste = w.zeilen.findIndex((z) => ids.has(z.id));
+    const vor = (w.zeilen.slice(erste).find((z) => !ids.has(z.id)) || {}).id ?? null;
+    packt.current = { ids, rest, vor, start: vor, y: e.clientY, los: false };
+  };
   const kopfDown = (id) => (e) => {
     e.preventDefault();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    if (ordnen && mark.has(id) && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-      packt.current = { id, ids: new Set([...mark].filter((m) => idx(m) >= 0)), x: e.clientX, y: e.clientY, los: false };
-      return;
-    }
     if (e.shiftKey && anker.current && idx(anker.current) >= 0) setMark(bereich(anker.current, id));
     else if (e.ctrlKey || e.metaKey) { setMark((m) => { const n = new Set(m); n.has(id) ? n.delete(id) : n.add(id); return n; }); anker.current = id; }
     else { anker.current = id; setMark(new Set([id])); }
@@ -251,17 +260,17 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
     const bewegt = (e) => {
       const p = packt.current;
       if (p) {
-        if (!p.los && Math.abs(e.clientY - p.y) < 6) return;
-        p.los = true;
-        const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("tr[data-pstzeile]");
+        if (!p.los && Math.abs(e.clientY - p.y) < 4) return;
+        if (!p.los) { p.los = true; document.body.classList.add("pst-zieht"); setZug({ ids: p.ids, vor: p.vor }); }
+        const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-pstblatt] tr[data-pstzeile]");
         if (!tr) return;
-        const r = tr.getBoundingClientRect(); const zid = tr.getAttribute("data-pstzeile");
-        const i = idx(zid) + (e.clientY > r.top + r.height / 2 ? 1 : 0);
-        // Ziel = erste nicht markierte Zeile ab i, sonst Ende
-        let vor = null;
-        for (let k = i; k < w.zeilen.length; k++) if (!p.ids.has(w.zeilen[k].id)) { vor = w.zeilen[k].id; break; }
-        p.vor = vor; p.hat = true;
-        setZiel({ id: i < w.zeilen.length ? w.zeilen[i].id : w.zeilen[w.zeilen.length - 1].id, unten: i >= w.zeilen.length });
+        const zid = tr.getAttribute("data-pstzeile");
+        if (p.ids.has(zid)) return; // über der gezogenen Zeile selbst: bleibt
+        const r = tr.getBoundingClientRect();
+        const k = p.rest.findIndex((z) => z.id === zid);
+        if (k < 0) return;
+        const vor = e.clientY < r.top + r.height / 2 ? zid : (p.rest[k + 1] || {}).id ?? null;
+        if (vor !== p.vor) { p.vor = vor; setZug({ ids: p.ids, vor }); }
         return;
       }
       if (!zieht.current || !anker.current) return;
@@ -272,10 +281,9 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
       zieht.current = false;
       const p = packt.current; packt.current = null;
       if (!p) return;
-      setZiel(null);
-      // Nur angetippt (nicht gezogen): Markierung aufheben wie bisher ein Klick
-      if (!p.los) { anker.current = p.id; setMark(new Set([p.id])); return; }
-      if (p.hat) ordnen(p.ids, p.vor);
+      document.body.classList.remove("pst-zieht");
+      setZug(null);
+      if (p.los && p.vor !== p.start) ordnen(p.ids, p.vor);
     };
     window.addEventListener("pointermove", bewegt); window.addEventListener("pointerup", los);
     return () => { window.removeEventListener("pointermove", bewegt); window.removeEventListener("pointerup", los); };
@@ -286,22 +294,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
   const dialogDarueber = () => [...document.querySelectorAll(".dialog-huelle")].some((d) =>
     huelle.current && !d.contains(huelle.current) && (huelle.current.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING));
   const markiert = [...mark].filter((id) => idx(id) >= 0);
-  const zielKlasse = (id) => (ziel && ziel.id === id ? (ziel.unten ? " pst-ziel-unten" : " pst-ziel-oben") : "");
-  // Markierte Zeilen gemeinsam eine Stelle nach oben oder unten schieben.
-  // Die Knöpfe § ↑ ↓ ✕ standen früher neben jeder Zeile und ragten aus dem
-  // Blatt (Patrick 29. November 2026: „diese Symbole aus dem Blatt, dass es
-  // nicht so komisch aussieht“); jetzt in der Leiste oben bei markierten Zeilen.
-  // schieben() wirkt nacheinander auf den jeweils neuen Stand, darum von der
-  // Seite her, in die geschoben wird.
-  const markSchieben = (d) => {
-    const pos = markiert.map(idx).sort((a, b) => (d < 0 ? a - b : b - a));
-    // Am Rand stehende Zeilen (und markierte direkt dahinter) bleiben stehen
-    const fest = new Set();
-    for (const i of pos) {
-      if (i + d < 0 || i + d >= w.zeilen.length || fest.has(i + d)) { fest.add(i); continue; }
-      schieben(i, d);
-    }
-  };
+  const zugKlasse = (id) => (zug && zug.ids.has(id) ? " pst-gepackt" : "");
   const leeren = () => { if (markiert.length) zeilenLeeren(new Set(markiert)); };
   const loeschen = async () => {
     if (!markiert.length) return;
@@ -399,7 +392,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
     e.preventDefault();
     bildSetzen(id, f);
   };
-  const seiten = seitenTeilen(w.zeilen);
+  const seiten = seitenTeilen(zug ? zeilenOrdnen(w.zeilen, zug.ids, zug.vor) : w.zeilen);
   const v = w.kopf || {};
   const enter = (i) => (e) => { if (e.key === "Enter") { e.preventDefault(); zeileDazu(false, i + 1); } };
   return (
@@ -413,9 +406,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
         <div className="betrachter__knoepfe pst-leiste-knoepfe">
           {schreibt ? <>
             {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
-              <b title="Am Nummernfeld links packen und ziehen verschiebt die markierten Zeilen">{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert · ziehen zum Verschieben</b>
-              <button type="button" className="knopf knopf--klein" id="pst-mark-hoch" title="Nach oben" onClick={() => markSchieben(-1)}>↑</button>
-              <button type="button" className="knopf knopf--klein" id="pst-mark-runter" title="Nach unten" onClick={() => markSchieben(1)}>↓</button>
+              <b>{markiert.length} {markiert.length === 1 ? "Zeile" : "Zeilen"} markiert</b>
               <button type="button" className="knopf knopf--klein" data-pstabschnittdavor="" title="Abschnitt vor der markierten Zeile einfügen"
                 onClick={() => { const i = Math.min(...markiert.map(idx)); setMark(new Set()); zeileDazu(true, i); }}>§ davor</button>
               <button type="button" className="knopf knopf--klein" id="pst-mark-leeren" onClick={leeren}>Leeren</button>
@@ -463,19 +454,19 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
               <div className="pb-felder pst-grau"><label>FA Nr.<input disabled /></label><label className="pb-felder__rechts">Maschine<select disabled><option>vom Auftrag</option></select></label></div>
             </> : <p className="klein pst-a4-weiter">{weiterText || "Prüfprotokoll " + hoco + " · Fortsetzung"}</p>}
             <table className="pb-tabelle pst-a4-tabelle pst-wie-protokoll">
-              <thead><tr>{schreibt ? <th className="pst-c-kopf" title="Zeilen markieren: antippen, ziehen, Shift oder Strg. Markierte Zeilen hier packen und ziehen verschiebt sie." /> : null}<th className="pst-c-nr">Nr.</th><th className="pst-c-soll">Soll</th>
+              <thead><tr>{schreibt ? <th className="pst-c-kopf" title="Zeilen markieren: Nummer antippen, ziehen, Shift oder Strg. Am Griff packen verschiebt die Zeile." /> : null}<th className="pst-c-nr">Nr.</th><th className="pst-c-soll">Soll</th>
                 {[1, 2, 3, 4, 5].map((t) => <th key={t} className="pst-c-teil">Teil {t}</th>)}
                 <th>Prüfmittel/Hinweis</th>{vorschau ? null : <><th className="pst-c-ll" title="Kommt auf die Langläufer-Liste">LL</th><th className="pst-c-ll pst-c-aql" title="Wird bei der AQL-Prüfung gemessen (ohne Häkchen: alle Masse)">AQL</th></>}</tr></thead>
               <tbody>
                 {seite.map(({ z, i }) => "abschnitt" in z ? (
-                  <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "") + zielKlasse(z.id)} data-pstzeile={z.id}>
-                    {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{i + 1}</td> : null}
+                  <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "") + zugKlasse(z.id)} data-pstzeile={z.id}>
+                    {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{ordnen ? <span className="pst-griff" data-pstgriff={z.id} title="Packen und ziehen zum Verschieben" onPointerDown={griffDown(z.id)} /> : null}<span className="pst-kopfnr">{i + 1}</span></td> : null}
                     <td colSpan={vorschau ? 8 : 10}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
                       onChange={(e) => zeileSetzen(z.id, "abschnitt", e.target.value)} onKeyDown={enter(i)} /></td>
                   </tr>
                 ) : (
-                  <tr key={z.id} className={(mark.has(z.id) ? "pst-markiert" : "") + zielKlasse(z.id)} data-pstzeile={z.id}>
-                    {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{i + 1}</td> : null}
+                  <tr key={z.id} className={(mark.has(z.id) ? "pst-markiert" : "") + zugKlasse(z.id)} data-pstzeile={z.id}>
+                    {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{ordnen ? <span className="pst-griff" data-pstgriff={z.id} title="Packen und ziehen zum Verschieben" onPointerDown={griffDown(z.id)} /> : null}<span className="pst-kopfnr">{i + 1}</span></td> : null}
                     <td className="pst-c-nr"><input value={z.nr || ""} disabled={!schreibt} onChange={(e) => zeileSetzen(z.id, "nr", e.target.value)} /></td>
                     <td className="pst-c-soll"><div className="pst-sollzelle">
                       {bildVon(z) ? <img className="pst-massbild" src={bildVon(z)} alt="Mass" data-pstbild={z.id}

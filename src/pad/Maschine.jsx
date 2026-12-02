@@ -36,6 +36,8 @@ import { useQsMeldungen, useProbleme, PadMeldungen } from "./QsMeldung.jsx";
 import { standTagWaehlen, standTagHinweis, stueckzeitText, stueckzeitSetzen, artInfoFragen, laengeText,
   laengeSetzen } from "../daten/stueckzahl.js";
 import { laengeVersuchen } from "../daten/material.js";
+import { PpQsKachel, useFreigabeWache } from "./PpQs.jsx";
+import { freigabeWarten, freigabeWartet } from "../daten/prodSelbst.js";
 import {
   holeWetterTage, wetterZeichen, tagesmengen, letzteTage, schnitte,
   schnittTage, schnittLang, prognose,
@@ -104,6 +106,8 @@ async function zustandWechseln(m, j) {
         if (!ok) return;
       }
       const vorher = j.plan_status || "geplant";
+      // Selbst am Pad umgestellt: keine Meldung „Freigabe erhalten“ (PP QS)
+      freigabeWarten(j.id, false);
       const r = await alt.zustandSetzen(j, wahl);
       alt.meldung((wahl === "fertig" ? "Auftrag beendet." : "Zustand geändert.")
         + (r.hinweis ? " " + r.hinweis : ""));
@@ -620,6 +624,25 @@ export default function Maschine({ d }) {
     const t = setTimeout(() => padZeichnen(), 20000);
     return () => clearTimeout(t);
   }, [standUnbekannt, m.id]);
+  // PP QS (seit 1.1025.0, Wunsch Patrick 2. Dezember 2026): auf Rüsten
+  // steht statt Art. Info die Prod-Selbstprüfung. Geht der Auftrag danach
+  // auf „läuft“ (Freigabe der QS), kommt einmal die Meldung mit dem
+  // Hinweis auf Stücklänge und Stückzeit, und die Kachel ist wieder Art. Info.
+  const ppQs = !!(j && j.plan_status === "ruesten" && !alt.istExtern());
+  useFreigabeWache(ppQs ? j.id : null, ppQs, padZeichnen);
+  useEffect(() => {
+    if (!j || alt.istExtern()) return;
+    if (j.plan_status === "ruesten") { freigabeWarten(j.id); return; }
+    if (j.plan_status !== "laeuft" || !freigabeWartet(j.id)) return;
+    freigabeWarten(j.id, false);
+    (async () => {
+      const ja = await alt.nachfragen({ titel: "✓ Freigabe erhalten",
+        text: "Die QS hat " + j.job_number + " freigegeben. Du kannst die Produktion starten. "
+          + "Bitte jetzt in Art. Info die Stücklänge und die Stückzeit eintragen.",
+        bestaetigen: "Art. Info eintragen", abbrechen: "Später" });
+      if (ja && mitTyp) artInfoBearbeiten(j, m, blattDaten, teil);
+    })();
+  }, [j && j.id, j && j.plan_status]);
   const stkBild = useMahnBild("stueckzahl", stkFehlt);
   const mahnFoto = useMahnBild("stueckzeit", zeitFehlt);
   // Aus der WBG gelesen (Wunsch Patrick, 12. Oktober 2026)
@@ -771,6 +794,7 @@ export default function Maschine({ d }) {
             {alt.istExtern()
               ? <div className="pad-karte2 pad-karte2--verzug"><Fortschritt j={j} /></div>
               : <div className="pad-geteilt"><Notizen m={m} /><Keyence j={j} /></div>}
+            {ppQs ? <PpQsKachel key={j.id} j={j} m={m} /> : <>
             {/* Fehlt die Stückzeit, pulsiert die Kachel absichtlich lästig,
                 bis sie eingetragen ist (Wunsch Patrick, 12. Oktober 2026) */}
             <div className={"pad-karte2 pad-karte2--zeit" + (zeitFehlt ? " pad-karte2--zeitfehlt pad-karte2--nervt" : "")}
@@ -786,7 +810,7 @@ export default function Maschine({ d }) {
               </span>
               {mitTyp && laenge && <span className="pad-artinfo-laenge" data-laenge={laenge.mm || ""}>
                 {laenge.mm ? "Länge " + laengeText(laenge.mm) + (laenge.sicher ? "" : " · prüfen") : "Länge fehlt"}</span>}
-            </div>
+            </div></>}
           </div>
         </div>
 
