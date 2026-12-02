@@ -438,8 +438,7 @@ function MaschineWahl({ wert, schreibt, setzen }) {
 }
 
 export default function Pruefberichte() {
-  // blattSofort: erst verbrauchen, wenn die Prüfmasse gezeigt werden (vorher läuft das Laden)
-  if (qsSprung.masse) { pbZustand.masse = qsSprung.masse; qsSprung.masse = null; pbZustand.blattSofort = qsSprung.blatt; qsSprung.blatt = false; }
+  if (qsSprung.masse) { pbZustand.masse = qsSprung.masse; qsSprung.masse = null; }
   const [, setF] = useState(0);
   const neuZeichnen = () => setF((x) => x + 1);
   const laden = async () => {
@@ -484,9 +483,7 @@ export default function Pruefberichte() {
   if (!daten) return <p className="klein">{fehler ? fehlerText(fehler) : "Wird geladen …"}</p>;
 
   const oeffnen = (p) => { pbZustand.protokoll = p.id; pbZustand.frisch = p; neuZeichnen(); };
-  let blattSofort = false;
-  if (pbZustand.masse && pbZustand.blattSofort) { blattSofort = true; pbZustand.blattSofort = false; }
-  if (pbZustand.masse) return <Pruefung key={pbZustand.masse} hoco={pbZustand.masse} modus="qs" blattAuf={blattSofort}
+  if (pbZustand.masse) return <Pruefung key={pbZustand.masse} hoco={pbZustand.masse} modus="qs"
     darf={alt.darfSchreiben() && !alt.istExtern()}
     zurueck={() => { pbZustand.masse = null; neu(); neuZeichnen(); }} />;
   if (pbZustand.protokoll) {
@@ -534,7 +531,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const [sp, setSp] = useState({});
   const spSetzen = (id, t) => setSp((v) => ({ ...v, [id]: t }));
   const todo = useMemo(() => anstehend(daten.jobs, daten.stamm, daten.protokolle), [daten]);
-  // Stand der PP QS (Prod-Selbstprüfung im Pad) je Auftrag der Spalte Erstteil (seit 1.1022.0)
+  // Stand der PP QS (Prod-Selbstprüfung im Pad) je Auftrag der Spalte Erstteil (seit 1.1024.0)
   const [prod, setProd] = useState(() => new Map());
   useEffect(() => {
     let weg = false;

@@ -3,7 +3,7 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1022.0 (2. Dezember 2026): PP QS, Prod-Selbstprüfung im Pad
+## 1.1024.0 (2. Dezember 2026): PP QS, Prod-Selbstprüfung im Pad
 Statt des Papierprotokolls vor der Erstteilprüfung: steht der Auftrag im Pad auf Rüsten, ersetzt die Kachel „PP QS“ die Kachel Art. Info. Sie öffnet eine Abhakliste mit den Prüfmassen der HOCO Nr. (ohne Abschnitte nach der Produktion): je Mass „✓ i.O.“ oder „≠“ mit gemessenem Wert (rot ausserhalb der Toleranz), speichert von selbst, „Fertig, visieren“ erst wenn alles erledigt ist, mit Kürzel. QS sieht in der Spalte Erstteil „PP QS ✓ Kürzel · n Abw.“ und in Checkliste und Erstteil-Protokoll den Stand mit den Abweichungen. Geht der Auftrag danach auf „läuft“ (QS-Freigabe), kommt im Pad einmal „Freigabe erhalten“ mit Hinweis auf Stücklänge und Stückzeit (Knopf öffnet Art. Info), die Kachel ist wieder Art. Info. Nicht für Externe. Tabelle `prod_selbstpruefung` (`sql/prod-selbstpruefung.sql`), Code `src/pad/PpQs.jsx`, `src/daten/prodSelbst.js`, `src/seiten/qs/ProdSelbstHinweis.jsx`. Test `pad_ppqs.py`.
 
 ## 1.1017.0 (2. Dezember 2026): Knöpfe „ERP“ und „TIME“ in der Kopfzeile
@@ -1886,3 +1886,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1019.1** (2. Dezember 2026): HOFERTIME-Anmeldung am PC (Maus, ab 1024 px) Personenkacheln höchstens 160 px statt 240 px; iPad und Handy unverändert. Test `anmeldung_pc_kacheln.py`.
 - 1.1020.0 (2. Dezember 2026): QS → Prüfberichte: End-/Zwischenkontrolle erst nach abgeschlossener Erstteilprüfung (ohne Skip); „Zuletzt bearbeitet“ nur ein Suchfeld, Prüfmasse-Knopf nimmt die Suche; Vorlagen mit eigener Suche.
 - **1.1021.0** (2. Dezember 2026): HOCO-Stammdaten → Prüfung: Knopf heisst „Zum Prüfbericht“ und öffnet in QS → Prüfberichte gleich das bearbeitbare Masse-Blatt (`qsSprung.blatt`, `blattAuf` in `Pruefung.jsx`).
+- **1.1022.0** (2. Dezember 2026): QS → Prüfberichte: Zwischenseite „Prüfmasse <HOCO>“ entfernt. Alle Wege (Zum Prüfbericht, Artikel ohne Masse, Nummer eintippen, Anpassen aus der Checkliste) öffnen gleich das bearbeitbare Masse-Blatt; AQL, Prüfniveau, Excel-Hinweis und benötigte Lehren stehen oben im Blatt, Schliessen führt zurück.
+
+- **1.1023.0** (2. Dezember 2026): Prüfprotokoll-Vorlage: Jede Zeile hat links einen Griff. Packen und ziehen verschiebt die Zeile (markierte kommen alle mit); sie wandert beim Ziehen schon in die neue Lücke und hebt sich gelb mit Schatten ab. Die Pfeile ↑ ↓ oben und die blaue Ziellinie sind weg.

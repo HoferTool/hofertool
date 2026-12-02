@@ -1,4 +1,4 @@
-# PP QS im Pad (1.1022.0, Wunsch Patrick 2. Dezember 2026): Auftrag auf
+# PP QS im Pad (1.1024.0, Wunsch Patrick 2. Dezember 2026): Auftrag auf
 # Rüsten zeigt statt Art. Info die Kachel PP QS mit der Abhakliste der
 # Prüfmasse (ohne Masse nach der Produktion); Abweichung mit Wert, Visum
 # mit Kürzel; die QS sieht den Stand beim Erstteil. Geht der Auftrag

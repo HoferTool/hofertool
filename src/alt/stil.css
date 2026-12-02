@@ -18506,7 +18506,28 @@ body.dunkel .ss-gesamt.ss--rot { background: #451712; }
 body.dunkel .marke--server { background: #451712; }
 @media (max-width: 500px) { .ss-zeile { grid-template-columns: 12px 6.5em 1fr auto; gap: 6px; } }
 
-/* ---------- PP QS: Prod-Selbstprüfung im Pad (1.1022.0) ----------
+/* AQL und Prüfniveau oben im Masse-Blatt (seit 1.1022.0, ohne Zwischenseite Prüfmasse) */
+.pst-blattzusatz { margin: 6px 0 4px; }
+.pst-blattzusatz .pst-zeile { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
+.pst-blattzusatz .pst-zeile label { flex: 0 0 auto; width: 150px; }
+.pst-blattzusatz .pst-zeile input { width: 100%; }
+.pst-blattzusatz p { margin: 4px 0; }
+
+/* Prüfprotokoll-Vorlage: Griff links zum Ziehen ganzer Zeilen (1.1023.0, Patrick
+   2. Dezember 2026: „so einen Klotz links, man greift es und zieht es“). Die gezogene
+   Zeile steht beim Ziehen schon an der neuen Stelle und hebt sich ab. */
+.pst-a4-tabelle.pst-wie-protokoll .pst-c-kopf { width: 34px; }
+.pst-a4-tabelle td.pst-c-kopf { position: relative; padding: 0 2px 0 15px !important; }
+.pst-griff { position: absolute; left: 2px; top: 3px; bottom: 3px; width: 11px; border-radius: 3px; cursor: grab; touch-action: none;
+  background: #c9d4e0 radial-gradient(circle, #5f7286 1.1px, transparent 1.3px) 0 0 / 5px 5px; }
+.pst-griff:hover { background-color: #9fb3c8; }
+.pst-a4-tabelle tr.pst-markiert .pst-griff { background-color: #8fb3e8; }
+.pst-a4-tabelle .pst-kopfnr { display: block; text-align: center; }
+body.pst-zieht, body.pst-zieht * { cursor: grabbing !important; user-select: none; }
+.pst-a4-tabelle tr.pst-gepackt td, body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-gepackt td { background: #fff7d6 !important; }
+.pst-a4-tabelle tr.pst-gepackt { outline: 2px solid #0a5bd8; outline-offset: -2px; box-shadow: 0 6px 16px rgba(10, 40, 90, .28); position: relative; z-index: 2; }
+.pst-a4-tabelle tr.pst-gepackt .pst-griff { background-color: #0a5bd8; }
+/* ---------- PP QS: Prod-Selbstprüfung im Pad (1.1024.0) ----------
    Kachel an der Stelle von Art. Info, solange auf Rüsten: orange wie ein
    offener Auftrag an die QS, grün, wenn erledigt. */
 .pad-karte2--zeit.pad-karte2--ppqs { background: linear-gradient(140deg, #8a4b12, #4a2608) !important;

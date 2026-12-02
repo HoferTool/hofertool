@@ -1,6 +1,6 @@
 // =================================================================
 //  QS: STAND DER PROD-SELBSTPRÜFUNG (PP QS) BEIM ERSTTEIL
-//  (seit 1.1022.0, Wunsch Patrick 2. Dezember 2026)
+//  (seit 1.1024.0, Wunsch Patrick 2. Dezember 2026)
 //  Früher lag das ausgefüllte Papierprotokoll der Produktion bei den
 //  Erstteilen als Zeichen, dass ein ganzes Teil gemessen wurde. Jetzt
 //  steht hier, ob und von wem die Produktion im Pad gemessen hat, und
