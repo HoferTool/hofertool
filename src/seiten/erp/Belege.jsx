@@ -397,7 +397,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   const schliessen = async () => { if (await schliessenFragen(geaendert, alt, speichern)) zu(); };
   const stand = b ? belegStand(d, b) : null;
   const summe = b && mitPreis(typ) ? belegSumme(d, b) : null;
-  const titel = t.name + " " + (b ? b.nr : "neu") + (kopf.art === "rahmen" ? " · Rahmenauftrag" : "")
+  const titel = t.name + " " + (b ? b.nr : "neu") + (kopf.art === "rahmen" ? (typ === "bestellung" ? " · Rahmenbestellung" : " · Rahmenauftrag") : "")
     + (summe ? " (Gesamtwert " + chf(summe.netto) + " CHF)" : "");
   const bezug = d.belegMap.get(kopf.bezug_id);
   const partnerMenue = partner && [[(t.partner === "lieferant" ? "Lieferant" : "Kunde") + " öffnen", () => partnerFensterOeffnen(d, aussen, partner)],
@@ -408,7 +408,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       <KF label="Nummer" nurLesen wert={<b>{b.nr}</b>} />
       <KF label="Datum" nurLesen wert={datumText(b.datum)} />
       {typ !== "fertigung" && <KF label={t.partner === "lieferant" ? "Lieferant" : "Kunde"} nurLesen wert={partnerText(partner)} menue={partnerMenue} />}
-      {(typ === "auftrag" || typ === "bestellung") && <KF label="Art" nurLesen wert={kopf.art === "rahmen" ? "Rahmenauftrag" : "Einzelauftrag"} />}
+      {(typ === "auftrag" || typ === "bestellung") && <KF label="Art" nurLesen wert={(kopf.art === "rahmen" ? "Rahmen" : "Einzel") + (typ === "bestellung" ? "bestellung" : "auftrag")} />}
       <KF label="Stand" nurLesen wert={<span className={"erp-schild " + stand[1]}>{stand[0]}</span>} />
       {kopf.daten.ihre_nr && <KF label={typ === "bestellung" ? "AB Lieferant" : "Ihre Bestellung"} nurLesen wert={kopf.daten.ihre_nr} />}
       {/* FA aus der Planwand (seit 1.907.0, sql/erp-fa-aus-planwand.sql): Maschine und Stand beim Übernehmen */}
@@ -491,7 +491,8 @@ function KopfFelder({ d, kopf, setKopf, setDaten, teil }) {
     {typ !== "fertigung" && <KF label={t.partner === "lieferant" ? "Lieferant" : "Kunde"} name="partner_id" wert={kopf.partner_id} setzen={partnerWahl} auswahl={pAuswahl} />}
     <KF label="Datum" typ="datum" name="datum" wert={kopf.datum} setzen={setK("datum")} />
     {(typ === "auftrag" || typ === "bestellung") && <KF label="Art" name="art" wert={kopf.art} setzen={setK("art")}
-      auswahl={[["einzel", "Einzelauftrag"], ["rahmen", "Rahmenauftrag (Lieferplan)"]]} />}
+      auswahl={typ === "bestellung" ? [["einzel", "Einzelbestellung"], ["rahmen", "Rahmenbestellung (Lieferplan)"]]
+        : [["einzel", "Einzelauftrag"], ["rahmen", "Rahmenauftrag (Lieferplan)"]]} />}
     {typ === "bestellung" && <KF label="Bestellart" name="bestellart" wert={kopf.daten.bestellart || ""} setzen={(w) => setDaten("bestellart", w)}
       auswahl={[["", "— von selbst —"]].concat(BESTELLARTEN)} />}
     <KF label="Status" name="status" wert={kopf.status} setzen={setK("status")} auswahl={[["offen", "offen"], ["abgeschlossen", "abgeschlossen"], ["storniert", "storniert"]]} />

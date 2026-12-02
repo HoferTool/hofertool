@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1003.0 (2. Dezember 2026)
+
+- Gewatec-Abgleich übernimmt die im Gewatec offenen Bestellungen als richtige Bestellungen ins HOFER-ERP, Einzel- und Rahmenbestellungen (Wunsch Patrick: „bestellungen welche im gewatec offen sind als richtige bestellungen übernehmen“, „rahmenbestellungen und einzelbestellungen“; gewählt „letzte 12 Monate + mit Termin“). Offen = Position nicht erledigt, Bestellung nicht deaktiviert und noch Menge offen: mit offenen Lieferterminen deren Summe, sonst Menge minus Wareneingänge aus `erp_belege_gewatec` (die Gewatec-„Liefermenge“ ist nicht die gelieferte Menge, darum kamen vorher fast keine Rohmaterial-Bestellungen mit). Termin „auf Abruf“ (Abruf = 1 oder 31.12.) → Rahmenbestellung mit Lieferplan. Neu angelegt werden alle offenen der letzten 12 Monate und ältere mit offenem Termin; offene Gewatec-Positionen werden nachgeführt (Menge, Termin, Lieferplan, Einzel/Rahmen), solange im ERP nichts eingebucht ist. `sql/gewatec-abgleich.sql`, Abschnitt 3. Im Beleg heisst es bei Bestellungen „Einzelbestellung“ / „Rahmenbestellung“.
+
 ## 1.1001.3 (2. Dezember 2026)
 
 - Korrektur Briefkopf: Mit dem neuen Logo zeigten die PDF-Formulare (z. B. FA-Begleitblatt) nur zwei weisse Balken, weil das Briefkopf-Bild das SVG mit verschachtelter Umrechnung falsch zeichnete. `LOGO_BRIEF` ist wieder ein PNG (1'800 px), alle Logo-SVG haben jetzt flache Koordinaten und feste Grösse.
