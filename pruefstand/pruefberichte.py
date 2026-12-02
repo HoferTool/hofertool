@@ -325,9 +325,32 @@ with sync_playwright() as p:
     pg.locator("button:has-text('← Prüfberichte')").first.click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(1500)
     ll = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "ll"]
     pruefe(ll and ll[0].get("abgeschlossen_am") and (ll[0].get("kopf") or {}).get("autoZu"), "LL nach fertig von selbst abgeschlossen: %s" % json.dumps([{k: x.get(k) for k in ("job_id", "fa_nr", "abgeschlossen_am")} for x in ll]))
-    # Knopf „Art. ohne Bericht“ (seit 1.983.0)
+    # Liste „Artikel ohne Bericht“ (seit 1.983.0, als Liste neben den anderen seit 1.1009.0)
     pg.evaluate("() => TEST.daten.jobs.push({ id: 'jpb9', job_number: '88888-0001', fa_nr: '2026000999', plan_status: 'geplant', planned_from: '2026-12-03', target_quantity: 100 })")
-    pg.click("#pb-ohne-bericht"); pg.wait_for_selector("#pb-ohne"); pg.wait_for_timeout(800)
+    pruefe(pg.locator("#pb-ohne-bericht").count() == 0, "Knopf „Art. ohne Bericht“ ist weg")
+    pg.locator("button:has-text('Prüfberichte')").first.click(); pg.wait_for_timeout(300)
+    pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
+    pg.wait_for_selector("#pb-listen #pb-ohne [data-pbohne]", timeout=8000)
+    lage = pg.evaluate("() => ['#pb-ohne', '#pb-liste'].map(s => { const e = document.querySelector(s); return e ? Math.round(e.closest('.pb-karte').getBoundingClientRect().top) : null; })")
+    pruefe(lage[0] is not None and lage[0] == lage[1], "Listen stehen nebeneinander: %s" % lage)
+    import os
+    if os.environ.get("PB_BILDER"):
+        for b, h in ((1600, 1000), (1024, 1366), (390, 844)):
+            pg.set_viewport_size({"width": b, "height": h}); pg.wait_for_timeout(400)
+            pg.locator("#pb-listen").scroll_into_view_if_needed()
+            pg.screenshot(path="/tmp/pb_listen_%d.png" % b)
+            pruefe(pg.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 1"), "kein seitliches Rollen bei %d" % b)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+    # Alte Protokolle löschen (seit 1.1009.0)
+    pg.evaluate("() => TEST.daten.pruefprotokolle.push({ id: 'uralt', hoco_nr: '77777-0001', kopf: { art: 'erstteil' }, werte: {}, erstellt_am: '2026-11-01T08:00:00+00:00' })")
+    pg.evaluate("() => { location.hash = '#/start'; }"); pg.wait_for_timeout(500); pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
+    pruefe(pg.locator("[data-pbprotokoll='uralt']").count() == 0, "altes Protokoll ohne Suche nicht mehr in „Zuletzt bearbeitet“")
+    if pg.locator("#pb-alte-weg").count():
+        pg.click("#pb-alte-weg"); pg.wait_for_timeout(400)
+        pg.locator(".dialog button:has-text('Löschen')").last.click(); pg.wait_for_timeout(1500)
+        pruefe(not any(x.get("id") == "uralt" for x in pg.evaluate("() => TEST.daten.pruefprotokolle")), "„Alte löschen“ löscht das alte Protokoll")
+    else:
+        pruefe(False, "Knopf „Alte löschen“ fehlt")
     pg.screenshot(path="/tmp/pb_ohne.png")
     pruefe(pg.locator("[data-pbohne='88888-0001']").count() == 1, "geplanter Artikel ohne Masse in der Liste")
     pruefe(pg.locator("[data-pbohne='99999-0001']").count() == 0, "Artikel mit Massen nicht in der Liste")

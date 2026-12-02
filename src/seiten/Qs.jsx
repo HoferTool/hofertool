@@ -15,7 +15,7 @@ import { Reiter, Uebergang } from "../teile/Reiter.jsx";
 import Ausschuss from "./qs/Ausschuss.jsx";
 import { erpAdresse } from "./erp/erpFenster.js";
 import Pruefmittel from "./Pruefmittel.jsx";
-import Pruefberichte, { ArtOhneBericht } from "./qs/Pruefberichte.jsx";
+import Pruefberichte from "./qs/Pruefberichte.jsx";
 import { QS_NEU } from "../daten/pruefbericht.js";
 import { qsSprung } from "./qs/qsSprung.js";
 import { KeyenceBerichte } from "../teile/Messberichte.jsx";
@@ -53,11 +53,9 @@ export default function Qs({ auffrischen, behaelter }) {
   const waehlen = (w) => { qsZustand.ansicht = w; zeichnen(); };
   return (
     <>
-      {/* Knopf „Art. ohne Bericht“ neben dem Titel (seit 1.983.0), nur bei den Prüfberichten */}
+      {/* Der Knopf „Art. ohne Bericht“ ist seit 1.1009.0 eine Liste in den Prüfberichten */}
       <div className="qs-titelzeile">
         <h1 className="seitentitel">Qualitätssicherung</h1>
-        {qsZustand.ansicht === "pruefberichte" && !alt.istExtern() && alt.meineRolle() !== "dienst"
-          ? <ArtOhneBericht oeffnen={(hoco) => { qsSprung.masse = hoco; zeichnen(); }} /> : null}
       </div>
       <Reiter reiter={reiter} aktiv={qsZustand.ansicht} waehlen={waehlen} merkmal="qs" seite="qs" />
       <Uebergang key={qsZustand.ansicht}>

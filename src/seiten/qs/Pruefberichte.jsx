@@ -347,6 +347,35 @@ async function protokollAnlegen(hoco, art, j, protokolle, zwischen) {
   return data;
 }
 
+// Frischer Start der QS (Wunsch Patrick 2. Dezember 2026: „das zuletzt bearbeitete
+// alle weg, dass die Leute von QS frisch anfangen können … so als hätte man sie noch
+// nie geöffnet, falls ausgefüllt wurde, raus“, seit 1.1009.0): ein Admin löscht alle
+// Protokolle von vor dem Stichtag auf einmal. Vorher lädt der Browser eine Kopie als
+// Datei herunter, falls doch einmal etwas gebraucht wird.
+async function alteProtokolleLoeschen(anzahl) {
+  const ok = await alt.nachfragen({ titel: "Alle bisherigen Protokolle löschen",
+    text: alt.zahlText(anzahl) + " Prüfprotokolle von vor dem 2. Dezember 2026, 23 Uhr, werden gelöscht, auch ausgefüllte. Die QS fängt danach frisch an. Eine Kopie wird vorher als Datei heruntergeladen.",
+    bestaetigen: "Löschen", gefahr: true });
+  if (!ok) return false;
+  const r = await alt.db.from("pruefprotokolle").select("*").lt("erstellt_am", PB_FRISCH_AB + "Z");
+  if (r.error) { alt.meldung(fehlerText(r.error), "fehler"); return false; }
+  const zeilen = r.data || [];
+  if (!zeilen.length) return true;
+  try {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(zeilen)], { type: "application/json" }));
+    a.download = "Pruefprotokolle-vor-2026-12-02.json";
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (_) { /* ohne Kopie weiter: die Server-Sicherung hat sie auch */ }
+  const ids = zeilen.map((x) => x.id);
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await alt.db.from("pruefprotokolle").delete().in("id", ids.slice(i, i + 100));
+    if (error) { alt.meldung(fehlerText(error), "fehler"); return false; }
+  }
+  alt.meldung(alt.zahlText(ids.length) + " alte Prüfprotokolle gelöscht.", "gut");
+  return true;
+}
+
 async function protokollLoeschen(p) {
   const ok = await alt.nachfragen({ titel: "Protokoll löschen", text: artName(p.kopf).name + " " + p.hoco_nr + (p.fa_nr ? " · FA " + p.fa_nr : "") + " vom " + datumText(p.datum || p.erstellt_am) + " wird gelöscht.", bestaetigen: "Löschen", gefahr: true });
   if (!ok) return false;
@@ -493,7 +522,13 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const liste = [...daten.protokolle]
     .sort((a, b) => String(b.geaendert_am || b.erstellt_am).localeCompare(String(a.geaendert_am || a.erstellt_am)))
     .filter((p) => passtWoerter(suche, [p.hoco_nr, p.fa_nr, artName(p.kopf).name, p.visum, ((p.kopf || {}).vorlage || {}).bezeichnung]));
-  const zeigen = suche ? liste.slice(0, 200) : liste.slice(0, anzahl);
+  // Frischer Start für die QS (Wunsch Patrick 2. Dezember 2026: „das zuletzt
+  // bearbeitete alle weg, dass die Leute von QS frisch anfangen können“, seit
+  // 1.1009.0): ohne Suche zeigt die Liste nur Protokolle ab dem 2. Dezember 2026, 23 Uhr.
+  // Die alten bleiben gespeichert und über die Suche auffindbar.
+  const frisch = liste.filter((p) => !p.erstellt_am || String(p.erstellt_am) >= PB_FRISCH_AB);
+  const zeigen = suche ? liste.slice(0, 200) : frisch.slice(0, anzahl);
+  const alte = daten.protokolle.filter((p) => p.erstellt_am && String(p.erstellt_am) < PB_FRISCH_AB).length;
 
   const loeschen = async (p) => { if (await protokollLoeschen(p)) neu(); };
 
@@ -571,15 +606,22 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
         ))}
       </div>
 
+      {/* Drei Listen nebeneinander, auf schmalen Geräten untereinander (seit 1.1009.0) */}
+      <div className="pb-listen" id="pb-listen">
+      {!alt.istExtern() && alt.meineRolle() !== "dienst"
+        ? <ArtOhneBericht oeffnen={(hoco) => { pbZustand.masse = hoco; zeichnen(); }} /> : null}
       <section className="pb-karte">
         <div className="pb-kopfzeile">
           <h3 className="pb-titel">Zuletzt bearbeitet</h3>
           <input type="search" className="pb-suche" id="pb-suche" placeholder="HOCO Nr., FA Nr., Art suchen" value={suche}
             onChange={(e) => { setSuche(e.target.value); pbZustand.suche = e.target.value; }} />
           <MasseAuf zeichnen={zeichnen} />
+          {alt.istAdmin() && alte ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-alte-weg"
+            title="Alle Protokolle von vor dem 2. Dezember 2026 löschen, damit die QS frisch anfängt"
+            onClick={async () => { if (await alteProtokolleLoeschen(alte)) neu(); }}>🗑 Alte löschen ({alte})</button> : null}
         </div>
-        {!zeigen.length ? <p className="klein">{daten.protokolle.length ? "Nichts gefunden." : "Noch kein Protokoll."}</p> : (
-          <table className="tabelle pb-zuletzt" id="pb-liste">
+        {!zeigen.length ? <p className="klein">{suche && daten.protokolle.length ? "Nichts gefunden." : "Noch kein Protokoll." + (!suche && liste.length ? " Ältere Protokolle findet die Suche." : "")}</p> : (
+          <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-liste">
             <thead><tr><th>Art</th><th>HOCO Nr.</th><th>FA Nr.</th><th>Maschine</th><th>Datum</th><th>Ergebnis</th><th>Stand</th><th>Geändert</th><th /></tr></thead>
             <tbody>
               {zeigen.map((p) => {
@@ -601,10 +643,10 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         )}
-        {!suche && liste.length > zeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">Die letzten {zeigen.length} von {alt.zahlText(liste.length)}.</span>
-          <button type="button" className="knopf" id="pb-mehr" onClick={() => setAnzahl((n) => n + 30)}>Weitere anzeigen ({Math.min(30, liste.length - zeigen.length)} weitere)</button></div> : null}
+        {!suche && frisch.length > zeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">Die letzten {zeigen.length} von {alt.zahlText(frisch.length)}.</span>
+          <button type="button" className="knopf" id="pb-mehr" onClick={() => setAnzahl((n) => n + 30)}>Weitere anzeigen ({Math.min(30, frisch.length - zeigen.length)} weitere)</button></div> : null}
       </section>
 
       {(daten.dateien || []).length ? (
@@ -614,7 +656,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
           </div>
           <p className="klein">Aus dem Prüfbericht der letzten Produktion wird eine leere Vorlage (je Index, alle Seiten zusammen), solange es für die HOCO Nr. noch kein Protokoll in der App gibt. Mit dem ersten Protokoll in der App fällt sie weg, danach bleiben alle Protokolle gespeichert.</p>
           {!letzteZeigen.length ? <p className="klein">{letzte.length ? "Nichts gefunden." : "Alle HOCO Nummern haben schon ein Protokoll in der App."}</p> : (
-            <table className="tabelle pb-zuletzt" id="pb-letzte-liste">
+            <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-letzte-liste">
               <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Bericht</th><th>Stand</th><th /></tr></thead>
               <tbody>
                 {letzteZeigen.map((x) => (
@@ -628,12 +670,13 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
           {!suche && letzte.length > letzteZeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">Die neusten {letzteZeigen.length} von {alt.zahlText(letzte.length)}.</span>
             <button type="button" className="knopf" id="pb-letzte-mehr" onClick={() => setLetzteAnzahl((n) => n + 30)}>Weitere anzeigen ({Math.min(30, letzte.length - letzteZeigen.length)} weitere)</button></div> : null}
         </section>
       ) : null}
+      </div>
     </div>
   );
 }
@@ -1564,14 +1607,18 @@ function protokollHtml(w, hoco, keyence = [], geschw = []) {
     + keyence.map((m) => "<div class='pdf-neue-seite'></div>" + keyenceHtml(m)).join("");
 }
 
-// ---------- Knopf „Art. ohne Bericht“ (seit 1.983.0) ----------
+// Ab hier (2. Dezember 2026, 23:00 Schweizer Zeit) zeigt „Zuletzt bearbeitet“ die Protokolle ohne Suche
+const PB_FRISCH_AB = "2026-12-02T22:00:00";
+
+// ---------- Liste „Artikel ohne Bericht“ (seit 1.983.0, als Liste seit 1.1009.0) ----------
 // Wunsch Patrick 30. November 2026: „neben dran einen Button für Art. ohne
 // Bericht, um neue Berichte zu erstellen, da diese schon existieren müssen,
 // bevor man rüsten tut (keine Regel, ist meistens so und der Optimalfall)“.
+// 2. Dezember 2026: der Knopf „soll weg und wie zuletzt bearbeitet und
+// vorgeschlagen auch aufgelistet werden“, die drei Listen nebeneinander.
 // Zeigt die HOCO Nummern der geplanten, rüstenden und laufenden Aufträge, für
 // die in den Stammdaten noch keine Prüfmasse stehen; Tippen öffnet die Masse.
 export function ArtOhneBericht({ oeffnen }) {
-  const [offen, setOffen] = useState(false);
   const [liste, setListe] = useState(null);
   const [suche, setSuche] = useState("");
   const laden = async () => {
@@ -1600,34 +1647,29 @@ export function ArtOhneBericht({ oeffnen }) {
     const rang = { laeuft: 0, ruesten: 1, geplant: 2 };
     setListe([...je.values()].sort((a, b) => (rang[a.plan_status] - rang[b.plan_status]) || String(a.planned_from || "9").localeCompare(String(b.planned_from || "9"))));
   };
-  const auf = () => { setOffen(true); setSuche(""); laden().catch((f) => { alt.meldung("Liste nicht ladbar: " + fehlerText(f), "fehler"); setListe([]); }); };
+  useEffect(() => { laden().catch((f) => { alt.meldung("Liste „Artikel ohne Bericht“ nicht ladbar: " + fehlerText(f), "fehler"); setListe([]); }); }, []);
   const zeigen = (liste || []).filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine]));
   return (
-    <>
-      <button type="button" className="knopf knopf--klein" id="pb-ohne-bericht" onClick={auf}
-        title="Artikel ohne Prüfbericht: Prüfmasse anlegen, bevor gerüstet wird">📄 Art. ohne Bericht{liste ? " (" + liste.length + ")" : ""}</button>
-      {offen ? createPortal(
-        <div className="dialog-huelle" onClick={(e) => { if (e.target === e.currentTarget) setOffen(false); }}
-          onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOffen(false); } }}>
-          <div className="dialog pb-ohne" id="pb-ohne" role="dialog" aria-label="Artikel ohne Bericht">
-            <div className="pb-kopfzeile"><h3 className="pb-titel">Artikel ohne Bericht</h3><span className="pst-platz" />
-              <button type="button" className="knopf knopf--klein" onClick={() => setOffen(false)}>✕</button></div>
-            <p className="klein">Geplante, rüstende und laufende Aufträge, für deren HOCO Nr. noch keine Prüfmasse erfasst sind. Am besten vor dem Rüsten anlegen.</p>
-            <input type="search" className="pb-suche" autoFocus placeholder="HOCO Nr., FA Nr., Maschine" value={suche} onChange={(e) => setSuche(e.target.value)} />
-            {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{liste.length ? "Nichts gefunden." : "Alle Artikel haben einen Bericht."}</p> : (
-              <ul className="pb-todo__kompakt pb-ohne__liste">
-                {zeigen.slice(0, 300).map((x) => (
-                  <li key={x.job_number}>
-                    <button type="button" className="pb-todo__eintrag" data-pbohne={x.job_number} onClick={() => { setOffen(false); oeffnen(x.job_number); }}>
-                      <b>{x.job_number}</b>
-                      <small>{x.maschine || "?"} · {STAND[x.plan_status] || x.plan_status}{x.planned_from ? " ab " + datumText(x.planned_from) : ""}{x.excel ? " · altes Excel da" : ""}</small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>, document.body) : null}
-    </>
+    <section className="pb-karte pb-ohne" id="pb-ohne">
+      <div className="pb-kopfzeile">
+        <h3 className="pb-titel">Artikel ohne Bericht {liste ? <span className={"marke" + (liste.length ? " pb-todo__zahl" : "")}>{liste.length}</span> : null}</h3>
+        <input type="search" className="pb-suche" id="pb-ohne-suche" placeholder="HOCO Nr., FA Nr., Maschine" value={suche}
+          onChange={(e) => setSuche(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Escape" && suche) { e.preventDefault(); e.stopPropagation(); setSuche(""); } }} />
+      </div>
+      <p className="klein">Geplante, rüstende und laufende Aufträge ohne erfasste Prüfmasse. Am besten vor dem Rüsten anlegen.</p>
+      {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{liste.length ? "Nichts gefunden." : "Alle Artikel haben einen Bericht."}</p> : (
+        <ul className="pb-todo__kompakt pb-ohne__liste">
+          {zeigen.slice(0, 300).map((x) => (
+            <li key={x.job_number}>
+              <button type="button" className="pb-todo__eintrag" data-pbohne={x.job_number} onClick={() => oeffnen(x.job_number)}>
+                <b>{x.job_number}</b>
+                <small>{x.maschine || "?"} · {STAND[x.plan_status] || x.plan_status}{x.planned_from ? " ab " + datumText(x.planned_from) : ""}{x.excel ? " · altes Excel da" : ""}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

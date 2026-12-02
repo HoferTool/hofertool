@@ -18246,10 +18246,6 @@ body.dunkel .pb-blatt .pb-abschluss th { background: #e8eef6; }
 /* Titelzeile QS mit Knopf „Art. ohne Bericht“ (seit 1.983.0) */
 .qs-titelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .qs-titelzeile .seitentitel { margin-right: 0; }
-.pb-ohne { max-width: 560px; max-height: 85vh; display: flex; flex-direction: column; gap: 8px; }
-.pb-ohne__liste { overflow-y: auto; max-height: 60vh; }
-.pb-ohne .pb-suche { flex: none; width: 100%; min-height: 0; }
-.pb-ohne__liste { flex: 1 1 auto; min-height: 0; }
 
 /* Lieferplan: Bemerkung (Bestellnummer des Abrufs) nie zusammengedrückt, auch am Handy lesbar (1.985.1) */
 .lp-tab .lp-bem { min-width: 180px; }
@@ -18365,3 +18361,15 @@ html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
 @media (max-width: 480px) {
   .kopf__rueck.kopf__hoco, .kopf__suche { width: 34px; height: 34px; padding: 0; justify-content: center; }
 }
+
+/* Prüfberichte: „Artikel ohne Bericht“, „Zuletzt bearbeitet“ und „Vorlagen“ nebeneinander (seit 1.1009.0),
+   auf schmalen Geräten untereinander. Breite Tabellen rollen in ihrer Karte, nie die Seite. */
+.pb-listen { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.pb-listen > .pb-karte { min-width: 0; flex: 1 1 300px; max-width: 100%; }
+.pb-listen > .pb-karte:nth-child(2) { flex: 2.2 1 620px; }
+.pb-listen > .pb-karte:nth-child(3) { flex: 1.3 1 380px; }
+.pb-listen__rollen { overflow-x: auto; max-height: 70vh; overflow-y: auto; }
+.pb-ohne__liste { max-height: 70vh; }
+.pb-ohne .pb-todo__eintrag b { white-space: nowrap; }
+.pb-listen .pb-kopfzeile { flex-wrap: wrap; }
+.pb-listen .pb-suche { min-width: 0; flex: 1 1 140px; }

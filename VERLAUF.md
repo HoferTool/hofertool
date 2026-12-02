@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1009.0 (2. Dezember 2026)
+
+QS → Prüfberichte: der Knopf „Art. ohne Bericht“ neben dem Titel ist weg; „Artikel ohne Bericht“ ist jetzt eine Liste (`ArtOhneBericht` in `Pruefberichte.jsx`) und steht mit „Zuletzt bearbeitet“ und „Vorlagen aus der letzten Produktion“ nebeneinander (`.pb-listen`, schmal untereinander). Frischer Start der QS: „Zuletzt bearbeitet“ zeigt ohne Suche nur Protokolle ab 2. Dezember 2026, 23 Uhr (`PB_FRISCH_AB`); Admins haben dort „🗑 Alte löschen (n)“, das alle älteren Protokolle nach einer Rückfrage löscht und vorher eine JSON-Kopie herunterlädt. Prüfstand `pruefberichte.py`.
+
 ## 1.1003.0 (2. Dezember 2026)
 
 - Gewatec-Abgleich übernimmt die im Gewatec offenen Bestellungen als richtige Bestellungen ins HOFER-ERP, Einzel- und Rahmenbestellungen (Wunsch Patrick: „bestellungen welche im gewatec offen sind als richtige bestellungen übernehmen“, „rahmenbestellungen und einzelbestellungen“; gewählt „letzte 12 Monate + mit Termin“). Offen = Position nicht erledigt, Bestellung nicht deaktiviert und noch Menge offen: mit offenen Lieferterminen deren Summe, sonst Menge minus Wareneingänge aus `erp_belege_gewatec` (die Gewatec-„Liefermenge“ ist nicht die gelieferte Menge, darum kamen vorher fast keine Rohmaterial-Bestellungen mit). Termin „auf Abruf“ (Abruf = 1 oder 31.12.) → Rahmenbestellung mit Lieferplan. Neu angelegt werden alle offenen der letzten 12 Monate und ältere mit offenem Termin; offene Gewatec-Positionen werden nachgeführt (Menge, Termin, Lieferplan, Einzel/Rahmen), solange im ERP nichts eingebucht ist. `sql/gewatec-abgleich.sql`, Abschnitt 3. Im Beleg heisst es bei Bestellungen „Einzelbestellung“ / „Rahmenbestellung“. Als Wareneingang zählen nur echte Eingänge mit Lagerbuchung; die Zeilen „WE-…“ ohne Datum aus der Verlaufs-Übernahme (Menge = Bestellmenge) hatten offene Bestellungen als ganz geliefert erscheinen lassen.
