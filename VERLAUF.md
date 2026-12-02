@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1001.1 (2. Dezember 2026)
+
+- Auftragsfenster: Feld „Lieferpositionen“ mit Rahmen in der Themenfarbe und fettem Titel, damit man es gleich erkennt (Wunsch Patrick).
+
 ## 1.1001.0 (2. Dezember 2026)
 
 - Planwand, Auftragsfenster: unter der Abrufinformation das Feld „Lieferpositionen“ mit Auftrag / Pos, Kunde, Bestellnummer und den Lieferungen (Menge, Datum mit KW, Bemerkung) aus dem Lieferplan der Position. Die Verknüpfung FA ↔ Kundenauftrag kommt bei bestehenden FAs aus der WBG („Kunden-Auftrag Nr. … - Pos“) und wird am FA eingetragen wie beim „FA erstellen“, beim Öffnen und im Hintergrund (`src/planwand/lieferpositionen.js`, Prüfstand `lieferpositionen.py`). Nicht für Externe.

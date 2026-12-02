@@ -10912,7 +10912,7 @@ body.dunkel .eba-pf-geogroesse button.aktiv { background: #1f6feb; color: #fff; 
 .es-wartung__art { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 4px; }
 .es-wartung__art-titel { font-weight: 700; margin-right: 4px; }
 .wartung__ziel { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
-  background: color-mix(in srgb, var(--blau, #1f5fa8) 14%, transparent); color: var(--blau, #1f5fa8); }
+  background: color-mix(in srgb, var(--marke) 14%, transparent); color: var(--marke); }
 .wartung__ziel--park { background: color-mix(in srgb, #2e8b57 16%, transparent); color: #2e7a4f; }
 .wartung__ziel--maschine { background: color-mix(in srgb, #e08a2c 18%, transparent); color: #b5651a; }
 
@@ -13660,14 +13660,14 @@ body.dunkel .pl-abg__zeile { background: #1a2433; border-color: #2c3a50; }
 .es-wartung__zuteilen .es-wartung__art button { border: 0; background: transparent; font: inherit; font-size: 13px;
   font-weight: 600; padding: 8px 4px; cursor: pointer; color: inherit; }
 .es-wartung__zuteilen .es-wartung__art button + button { border-left: 1px solid var(--rand, #d6dde5); }
-.es-wartung__zuteilen .es-wartung__art button.aktiv { background: var(--blau, #1f5fa8); color: #fff !important; }
+.es-wartung__zuteilen .es-wartung__art button.aktiv { background: var(--marke); color: #fff !important; }
 .es-wartung__wahl { display: flex; flex-direction: column; gap: 2px; overflow: auto; min-height: 0; padding-right: 2px; }
 .es-wartung__eintrag { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; text-align: left;
   border: 0; background: transparent; font: inherit; color: inherit; padding: 7px 10px; border-radius: 8px;
   cursor: pointer; border-left: 3px solid transparent; }
-.es-wartung__eintrag:hover { background: color-mix(in srgb, var(--blau, #1f5fa8) 8%, transparent); }
-.es-wartung__eintrag.aktiv { background: color-mix(in srgb, var(--blau, #1f5fa8) 15%, transparent);
-  border-left-color: var(--blau, #1f5fa8); }
+.es-wartung__eintrag:hover { background: color-mix(in srgb, var(--marke) 8%, transparent); }
+.es-wartung__eintrag.aktiv { background: color-mix(in srgb, var(--marke) 15%, transparent);
+  border-left-color: var(--marke); }
 .es-wartung__eintrag-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .es-wartung__eintrag-n { grid-column: 1 / -1; opacity: .7; }
 .es-wartung__eintrag--faellig { border-left-color: #e08a2c; }
@@ -13708,12 +13708,12 @@ body.dunkel .pl-abg__zeile { background: #1a2433; border-color: #2c3a50; }
 .es-wartung__zuteilen .es-wartung__art button { font-size: 16px; font-weight: 700; padding: 12px 6px; border-radius: 10px;
   border: 1px solid var(--linie-stark, #c5ced8); background: var(--flaeche, #fff); }
 .es-wartung__zuteilen .es-wartung__art button + button { border-left: 1px solid var(--linie-stark, #c5ced8); }
-.es-wartung__zuteilen .es-wartung__art button.aktiv { border-color: var(--blau, #1f5fa8); }
+.es-wartung__zuteilen .es-wartung__art button.aktiv { border-color: var(--marke); }
 .es-wartung__wahl { gap: 8px; }
 .es-wartung__eintrag { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--linie-stark, #c5ced8);
   border-left-width: 5px; background: var(--flaeche, #fff); gap: 4px 10px; }
-.es-wartung__eintrag:hover { border-color: var(--blau, #1f5fa8); }
-.es-wartung__eintrag.aktiv { border-color: var(--blau, #1f5fa8); background: color-mix(in srgb, var(--blau, #1f5fa8) 16%, var(--flaeche, #fff)); }
+.es-wartung__eintrag:hover { border-color: var(--marke); }
+.es-wartung__eintrag.aktiv { border-color: var(--marke); background: color-mix(in srgb, var(--marke) 16%, var(--flaeche, #fff)); }
 .es-wartung__eintrag--faellig { border-left-color: #e08a2c; }
 .es-wartung__eintrag-name { font-size: 18px; font-weight: 700; }
 .es-wartung__eintrag-n { font-size: 14px; }
@@ -18335,3 +18335,9 @@ body.dunkel .erp-za--naechst { background: #5a4a10; }
 .auf-liefer__kw { opacity: .65; }
 .dialog--auftrag .auf-spalte .feld.auf-liefer > span.feldlabel { white-space: normal; overflow: visible; text-overflow: clip; }
 @media (max-width: 560px) { .auf-liefer__kw { display: none; } .auf-liefer__tabelle th, .auf-liefer__tabelle td { padding: 3px 5px; } }
+
+/* 1.1001.1: Lieferpositionen umrahmt, damit man das Feld gleich erkennt (Wunsch Patrick 2. Dezember 2026) */
+.dialog--auftrag .auf-spalte .feld.auf-liefer { border: 2px solid var(--marke); border-radius: 8px; padding: 6px 8px 4px; margin: 4px 0 8px; }
+.dialog--auftrag .auf-spalte .feld.auf-liefer > span.feldlabel { font-weight: 700; color: var(--marke); }
+body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e0; }
+.auf-liefer__tabelle tbody tr:last-child td { border-bottom: 0; }
