@@ -14,6 +14,9 @@ TEST.daten.umfragen = [{ id: "u-1", titel: "Wohin geht der Firmenausflug?", besc
     { id: "v-2", umfrage_id: "u-1", text: "Brauereibesuch", bild_url: "%s", sort: 1 },
     { id: "v-3", umfrage_id: "u-1", text: "Bowling", bild_url: null, sort: 2 }],
   umfrage_stimmen: [{ id: "s-1", vorschlag_id: "v-2", name: "Tristan" }] }];
+// 1.1007.0: geschlossene Umfrage erscheint nicht mehr
+TEST.daten.umfragen.push({ id: "u-zu", titel: "Alte Umfrage", mehrfach: false, offen: false, sort: 9,
+  umfrage_vorschlaege: [{ id: "v-z", umfrage_id: "u-zu", text: "Alt", sort: 0 }], umfrage_stimmen: [] });
 TEST.rpc.umfrage_abstimmen = (a) => {
   const u = TEST.daten.umfragen.find((x) => x.id === a.p_umfrage);
   u.umfrage_stimmen = u.umfrage_stimmen.filter((s) => s.name.toLowerCase() !== a.p_name.toLowerCase());
@@ -36,6 +39,7 @@ with sync_playwright() as p:
         pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
         pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(900)
         pruefe(art + ": Karte da", pg.locator("#db-umfragen .umf").count() == 1)
+        pruefe(art + ": geschlossene weg", pg.locator("[data-umfrage='u-zu'], [data-umf-zu]").count() == 0)
         pruefe(art + ": drei Vorschläge", pg.locator("[data-umfvorschlag]").count() == 3)
         if art == "pc":
             pg.locator("#db-umfragen").screenshot(path=SP + "umfrage_vorher.png")
@@ -94,13 +98,13 @@ with sync_playwright() as p:
             pg.screenshot(path=SP + "umfrage_neu.png")
             pg.click("#umf-speichern"); pg.wait_for_timeout(700)
             n = pg.evaluate("TEST.daten.umfrage_vorschlaege ? TEST.daten.umfrage_vorschlaege.length : 0")
-            pruefe("neue Umfrage mit 2 Vorschlägen", n == 2 and pg.evaluate("TEST.daten.umfragen.length") == 2)
+            pruefe("neue Umfrage mit 2 Vorschlägen", n == 2 and pg.evaluate("TEST.daten.umfragen.length") == 3)
             # Seit 1.760.0: ein einziger Vorschlag genügt
             pg.click("#umf-neu"); pg.wait_for_selector(".umf-bearbeiten")
             pg.fill("#umf-titel", "Grillabend am Freitag?")
             pg.locator(".umf-b__v input").nth(0).fill("Ich komme")
             pg.click("#umf-speichern"); pg.wait_for_timeout(700)
-            pruefe("Umfrage mit nur einem Vorschlag gespeichert", pg.evaluate("TEST.daten.umfragen.length") == 3
+            pruefe("Umfrage mit nur einem Vorschlag gespeichert", pg.evaluate("TEST.daten.umfragen.length") == 4
                    and pg.locator(".umf-bearbeiten").count() == 0)
             # Seit 1.760.0: Admin sortiert die Umfragen am Griff
             pg.wait_for_timeout(500)

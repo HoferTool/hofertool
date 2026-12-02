@@ -18344,3 +18344,6 @@ body.dunkel .dialog--auftrag .auf-spalte .feld.auf-liefer { border-color: #6fa3e
 /* 1.1002.0: Lieferpositionen antippen öffnet den Auftrag im ERP */
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick { cursor: pointer; }
 .dialog--auftrag .auf-spalte .feld.auf-liefer--klick:hover { background: color-mix(in srgb, var(--marke) 7%, transparent); }
+
+/* 1.1007.0: geschlossene Umfrage auf der Anzeige ist weg (leere, durchsichtige Fläche) */
+.ib-umf.ib-umf--weg { background: transparent; border: 0; box-shadow: none; }
