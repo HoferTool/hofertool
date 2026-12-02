@@ -18651,3 +18651,8 @@ body.dunkel .pst-seitenleiste { background: #2a3240; }
 /* „Artikel ohne Bericht“ als Tabelle wie die Vorlagen (seit 1.1029.0): HOCO Nr. nie umbrechen */
 #pb-ohne-liste th, #pb-ohne-liste td:first-child, #pb-ohne-liste td:nth-child(3) { white-space: nowrap; }
 #pb-ohne-liste tr { cursor: pointer; }
+/* Pad: Name unter Notizbücher/Keyence wird in schmalen Kacheln kleiner statt
+   abgeschnitten (seit der Kachel PP QS sind sie auf dem iPad nur gut 80 px
+   breit, „Notizbücher“ lief links und rechts hinaus; 1.1030.1) */
+.pad-geteilt > .pad-app { container-type: inline-size; }
+.pad-geteilt > .pad-app .pad-app__name { max-width: 100%; font-size: min(.78rem, 14cqw); letter-spacing: 0; }
