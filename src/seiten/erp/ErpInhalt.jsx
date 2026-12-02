@@ -1,7 +1,7 @@
 // Test ERP: Hauptseite mit Reitern. Lädt alle ERP-Tabellen auf einmal,
 // für die Testversion sind es wenige Zeilen.
 import { teilMerken } from "../../teile/wiederherstellen.js";
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { useDaten, useGemerkt } from "../../bruecke.jsx";
 import { allesLaden } from "../../daten/erp.js";
 import Stammdaten, { Artikel } from "./Stammdaten.jsx";
@@ -14,6 +14,10 @@ import { gewatecLogOeffnen } from "./GewatecLog.jsx";
 import { teststandOeffnen } from "./Teststand.jsx";
 import { druckEinstellungenOeffnen } from "./DruckEinstellungen.jsx";
 import { erpBereichDarf, erpDarfSchreiben, gruppenLaden } from "../../daten/erpRechte.js";
+// Reklamationsmanagement seit 1.1004.0 im HOFER-ERP statt unter QS (Wunsch
+// Patrick 2. Dezember 2026: „nimm das reklamationsmanagement ins erp“).
+// Erst beim Öffnen geladen, damit das ERP schnell bleibt.
+const Reklamationen = lazy(() => import("../qs/Reklamationen.jsx"));
 
 // Reihenfolge: zuerst Kalkulation, Stammdaten gleich nach Rechnungen
 // (Wunsch Patrick 21. November 2026; 27. November 2026: Artikel nach Kalkulation,
@@ -22,8 +26,11 @@ import { erpBereichDarf, erpDarfSchreiben, gruppenLaden } from "../../daten/erpR
 const REITER = [
   ["kalk", "Kalkulation"], ["artikel", "Artikel"],
   ["auftrag", "Aufträge"], ["fertigung", "Fertigung"], ["bestellung", "Bestellungen"], ["logistik", "Logistik"], ["lieferschein", "Lieferscheine"],
-  ["rechnung", "Rechnungen"], ["stamm", "Stammdaten"], ["statistik", "Statistik"],
+  ["rechnung", "Rechnungen"], ["reklamation", "Reklamationen"], ["stamm", "Stammdaten"], ["statistik", "Statistik"],
 ];
+// Reklamationen sehen wie bisher nur Admins (die Datenbank lässt nur sie
+// lesen, bin_admin()); darum kein Gruppenrecht, Externe nie
+const reiterDarf = (w) => w === "reklamation" ? !!(alt.istAdmin && alt.istAdmin()) : erpBereichDarf(w);
 const gemerkt = { reiter: "kalk", kalk: "modul" };
 // Reiter je Belegart, damit hinter einem geöffneten Beleg die passende Liste steht
 const BELEG_REITER = { auftrag: "auftrag", proforma: "auftrag", fertigung: "fertigung", bestellung: "bestellung", lieferschein: "lieferschein", rechnung: "rechnung", gutschrift: "rechnung" };
@@ -45,6 +52,8 @@ function reiterAusAdresse() {
   const m = location.hash.match(/^#\/?erp\/([a-z]+)/);
   // Kreditorenrechnungen liegen unter Rechnungen → Fibu (seit 1.999.0)
   if (m && m[1] === "kreditoren") { kreditorenVorwaehlen(); m[1] = "rechnung"; }
+  // alter Name aus dem Verweis in QS (seit 1.1004.0)
+  if (m && m[1] === "reklamationen") m[1] = "reklamation";
   if (!m || !REITER.some(([w]) => w === m[1])) return null;
   try { history.replaceState(history.state, "", location.pathname + location.search + "#/erp"); } catch (f) { /* egal */ }
   return m[1];
@@ -54,7 +63,7 @@ export default function ErpInhalt({ auffrischen }) {
   // Nur die Reiter, die die Gruppe der Person sehen darf (seit 1.969.0, Einstellungen → Benutzer)
   const [gruppenDa, setGruppenDa] = useState(false);
   useEffect(() => { gruppenLaden().then(() => setGruppenDa(true)); }, [auffrischen]);
-  const reiterFrei = REITER.filter(([w]) => erpBereichDarf(w));
+  const reiterFrei = REITER.filter(([w]) => reiterDarf(w));
   const [reiterWahl, setReiter] = useState(() => reiterAusAdresse() || gemerkt.reiter);
   // „Zur Kalkulation“ in den Stammdaten wechselt den Reiter (seit 1.995.0 ist das ERP eine eigene App)
   useEffect(() => { const f = (e) => setReiter(e.detail); window.addEventListener("hofer-erp-reiter", f); return () => window.removeEventListener("hofer-erp-reiter", f); }, []);
@@ -87,7 +96,7 @@ export default function ErpInhalt({ auffrischen }) {
           onClick={() => setReiter(w)}>{t}</button>)}
       </div>
       {gruppenDa && !reiterFrei.length && <div className="karte" data-erp-nichts=""><p>Für dich ist im HOFER-ERP noch kein Bereich freigegeben. Bitte beim Admin melden.</p></div>}
-      {reiter && !erpDarfSchreiben(reiter) && erpBereichDarf(reiter) && <div className="erp-nurlesen" data-erp-nurlesen="">👁 Nur lesen: hier kannst du nichts ändern.</div>}
+      {reiter && reiter !== "reklamation" && !erpDarfSchreiben(reiter) && erpBereichDarf(reiter) && <div className="erp-nurlesen" data-erp-nurlesen="">👁 Nur lesen: hier kannst du nichts ändern.</div>}
       {fehler && <div className="karte karte--fehler"><p>{String(fehler.message || fehler)}</p></div>}
       {!d && !fehler && <div className="laedt">HOFER-ERP lädt …</div>}
       {d && gruppenDa && <>
@@ -107,6 +116,7 @@ export default function ErpInhalt({ auffrischen }) {
           {/* Artikel und Arbeitsplan übernimmt seit 1.848.0 der Knopf in der offenen Kalkulation */}
           <Kalkulation auffrischen={auffrischen} />
         </div>}
+        {reiter === "reklamation" && <Suspense fallback={<div className="laedt">Reklamationen laden …</div>}><Reklamationen /></Suspense>}
         {reiter === "stamm" && <Stammdaten d={d} neu={neu} />}
         {reiter === "statistik" && <Statistik d={d} neu={neu} />}
       </>}

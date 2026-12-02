@@ -21,16 +21,24 @@ with sync_playwright() as p:
         pg.route(u, lambda r: r.abort())
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
+    pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(1200)
+    tab = pg.locator("[data-reiter='reklamationen'], button:has-text('Reklamationsmanagement')").first
+    if not tab.count(): fehler.append("Reiter Reklamationsmanagement fehlt")
+    # Seit 1.1004.0 im HOFER-ERP; unter QS nur noch ein Verweis
+    tab.click(); pg.wait_for_selector("[data-rk-zum-erp]")
+    if pg.locator("#rk").count() or "reklamation" not in (pg.get_attribute("[data-rk-zum-erp]", "href") or ""):
+        fehler.append("QS: Verweis statt Reklamationen fehlt")
+    # Die ERP-App hat eine eigene Adresse (…/erp/), die Seite lädt dort neu
+    pg.goto(f"http://127.0.0.1:{PORT}/erp/#/erp", wait_until="domcontentloaded")
+    pg.wait_for_selector("[data-erp-reiter='kalk']", timeout=20000); pg.wait_for_timeout(500)
     # Eine frühere Reklamation derselben HOCO Nr.
     pg.evaluate("""() => { TEST.daten.reklamationen = [{ id: 'rk1', nr: 'RK26-001', art: 'kunde', partner: 'Kunde A',
         eingang: '2026-10-02', hoco_nr: '10000-0301', fehler: 'Durchmesser zu gross', fehlerart: 'Mass ausser Toleranz',
         status: 'abgeschlossen', kontakt: 'Herr Alt', kopf: { adresse: 'Gasse 5\\n4500 Solothurn', kunden_art: 'KA-77', index: 'C' }, dateien: [], achtd: { d4: ['Werkzeugverschleiss'], d5: ['Endkontrolle verschärfen'] } }];
         TEST.daten.erp_partner = [{ id: 'p1', art: 'kunde', nr: '10000', name: 'Muster AG', aktiv: true,
           daten: { adresse: { strasse: 'Weg 1', plz: '3000', ort: 'Bern', land: 'CH' }, kontakte: [{ name: 'Frau Test' }] } }];}""")
-    pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(1200)
-    tab = pg.locator("[data-reiter='reklamationen'], button:has-text('Reklamationsmanagement')").first
-    if not tab.count(): fehler.append("Reiter Reklamationsmanagement fehlt")
-    tab.click(); pg.wait_for_selector("#rk")
+    pg.click("[data-erp-reiter='reklamation']"); pg.wait_for_selector("#rk", timeout=15000)
+    if not pg.locator("[data-erp-reiter='reklamation'].aktiv").count(): fehler.append("ERP: Reiter Reklamationen nicht gewählt")
     if not pg.locator("#rk-leer").count() and pg.locator("[data-rk]").count(): fehler.append("Abgeschlossene im Filter Offen")
     pg.click("[data-rkstand='alle']"); pg.wait_for_selector("[data-rk='RK26-001']")
     if BILDER: pg.screenshot(path=BILDER + "/rk-liste.png")

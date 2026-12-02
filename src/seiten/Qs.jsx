@@ -13,7 +13,7 @@ import { useReducer } from "react";
 import { alt } from "../bruecke.jsx";
 import { Reiter, Uebergang } from "../teile/Reiter.jsx";
 import Ausschuss from "./qs/Ausschuss.jsx";
-import Reklamationen from "./qs/Reklamationen.jsx";
+import { erpAdresse } from "./erp/erpFenster.js";
 import Pruefmittel from "./Pruefmittel.jsx";
 import Pruefberichte, { ArtOhneBericht } from "./qs/Pruefberichte.jsx";
 import { QS_NEU } from "../daten/pruefbericht.js";
@@ -62,7 +62,7 @@ export default function Qs({ auffrischen, behaelter }) {
       <Reiter reiter={reiter} aktiv={qsZustand.ansicht} waehlen={waehlen} merkmal="qs" seite="qs" />
       <Uebergang key={qsZustand.ansicht}>
         <div id="qs-inhalt">
-          {qsZustand.ansicht === "reklamationen" ? <Reklamationen />
+          {qsZustand.ansicht === "reklamationen" ? <ReklamationenUmgezogen />
             : qsZustand.ansicht === "pruefberichte" ? <Pruefberichte />
             : qsZustand.ansicht === "keyence" ? <KeyenceBerichte />
             : qsZustand.ansicht === "pruefmittel" ? <Pruefmittel auffrischen={auffrischen} behaelter={behaelter} eingebettet />
@@ -70,5 +70,19 @@ export default function Qs({ auffrischen, behaelter }) {
         </div>
       </Uebergang>
     </>
+  );
+}
+
+// Hinweis am alten Ort: das Reklamationsmanagement ist seit 1.1004.0 im
+// HOFER-ERP im Reiter Reklamationen (Wunsch Patrick 2. Dezember 2026: „nimm
+// das reklamationsmanagement ins erp“), wie vorher die Kreditorenrechnungen.
+// Daten, Rechte (nur Admins) und Massnahmen in der Fertigung bleiben gleich.
+function ReklamationenUmgezogen() {
+  return (
+    <div className="karte" id="rk-umgezogen">
+      <h2>Reklamationsmanagement</h2>
+      <p>Das Reklamationsmanagement ist jetzt im HOFER-ERP im Reiter Reklamationen.</p>
+      <p><a className="knopf knopf--haupt" data-rk-zum-erp="" href={erpAdresse("reklamation")} target="hofer-erp">Im HOFER-ERP öffnen</a></p>
+    </div>
   );
 }
