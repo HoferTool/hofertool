@@ -123,7 +123,7 @@ export default function Umfragen({ auffrischen }) {
   // löschen darf, wer sie erstellt hat, Admins alle.
 
   return (
-    <div id="db-umfragen">
+    <div id="db-umfragen" data-ans-ende={offen.length ? undefined : ""}>
       <section className="karte umf-karte">
         <div className="karte__kopf"><h2>Umfrage{offen.length > 1 ? "n" : ""}
           {offen.length > 1 && <> <span className="marke">{offen.length}</span></>}</h2>
