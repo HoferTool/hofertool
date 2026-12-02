@@ -1908,3 +1908,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Gerät merkt sich die Person: Anmeldung zeigt nur noch den eigenen Namen (Link „Andere Person wählen“). Keine Säge- und Start-Animation mehr, Animationen standardmässig aus.
 - Simon Mathys (Zimmermann, Montage) dazu, Admin neu Ian Staubitzer, Profilbilder für Mitarbeitende, Express-Hinweis oben in der Liste, erledigte Bestellungen nach 10 Tagen automatisch gelöscht (abschaltbar). Bestehende Geräte werden einmalig umgestellt (`umstellen6`).
 - Echte Mitteilungen an andere Geräte gehen erst mit gemeinsamer Datenbank; die Daten liegen noch je Gerät.
+
+## 1.1027.0 (3. Dezember 2026): Keyence-Bericht sauber umbrechen und direkt öffnen
+- PDF-Blätter mit Briefkopf: keine halben Tabellenzeilen mehr am Seitenende (Randverschiebung ab Seite 2 behoben), Tabellenkopf auf Folgeseiten wiederholt.
+- QS → Keyence Berichte: Bericht antippen öffnet gleich den fertigen Bericht (PDF); Hinweis, dass die Berichte dauerhaft gespeichert bleiben.

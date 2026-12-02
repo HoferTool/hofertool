@@ -18,10 +18,25 @@ const OBEN = BRIEF_HOEHE + 8;
 // nächste Seite die Linie über der Zeile nochmals zeigt (sonst begann
 // Seite 2 mit offenen Zellen ohne obere Linie).
 let zeilenStellen = new Set();
+// Seit 1.1027.0: Tabellenköpfe (thead) mit Lage, damit eine Tabelle, die
+// über eine Seite hinausgeht, auf der nächsten Seite ihren Kopf nochmals
+// zeigt; direkt unter einem Kopf wird nie getrennt (sonst stünde er allein
+// unten auf der Seite).
+let tabellenKoepfe = [];
 function trennstellen(blatt) {
   const oben = blatt.getBoundingClientRect().top;
   const s = new Set();
   zeilenStellen = new Set();
+  tabellenKoepfe = [];
+  const kopfEnden = new Set();
+  blatt.querySelectorAll("table").forEach((t) => {
+    const k = t.tHead;
+    if (!k) return;
+    const a = k.getBoundingClientRect(), b = t.getBoundingClientRect();
+    if (!a.height) return;
+    tabellenKoepfe.push({ von: Math.floor(a.top - oben) - 1, bis: Math.ceil(a.bottom - oben) + 1, ende: Math.ceil(b.bottom - oben) });
+    kopfEnden.add(Math.ceil(a.bottom - oben) + 1);
+  });
   blatt.querySelectorAll("tr").forEach((x) => {
     const q = x.getBoundingClientRect();
     if (q.height) zeilenStellen.add(Math.ceil(q.bottom - oben) + 1);
@@ -31,7 +46,7 @@ function trennstellen(blatt) {
     if (q.height) s.add(Math.ceil(q.bottom - oben) + 1);
   });
   blatt.querySelectorAll(".sk").forEach((x) => s.add(Math.floor(x.getBoundingClientRect().top - oben) - 2));
-  return [...s].filter((x) => x > 0).sort((a, b) => a - b);
+  return [...s].filter((x) => x > 0 && !kopfEnden.has(x)).sort((a, b) => a - b);
 }
 
 export async function achtdPdf(w, fuss) {
@@ -49,7 +64,11 @@ export async function blattPdf(html, fuss) {
   huelle.style.cssText = "position:fixed;left:-30000px;top:0;pointer-events:none;background:#fff;overflow:hidden;width:" + breite + "px";
   const blatt = document.createElement("div");
   blatt.className = "rkpdf";
-  blatt.style.cssText = "width:" + breite + "px";
+  // flow-root, damit der obere Rand des Briefkopfs (5 mm seit 1.997.0) nicht
+  // mit dem negativen Rand beim Zerlegen zusammenfällt: sonst rutschte ab
+  // Seite 2 alles 5 mm nach unten und die letzte Zeile wurde abgeschnitten
+  // (Patrick 2. Dezember 2026, Keyence-Bericht, Zeile 10 halb).
+  blatt.style.cssText = "display:flow-root;width:" + breite + "px";
   blatt.innerHTML = html;
   huelle.appendChild(blatt);
   document.body.appendChild(huelle);
@@ -66,27 +85,43 @@ export async function blattPdf(html, fuss) {
     // Seite 1 beginnt ganz oben mit dem Balken, die weiteren mit Rand oben
     const enden = [];
     let ab = 0;
+    let kopf = null; // Tabellenkopf, der oben auf der Seite wiederholt wird
     while (ab < gesamt - 1) {
-      const seite = (HOEHE - UNTEN - (enden.length ? OBEN : 0)) * MM;
+      const seite = (HOEHE - UNTEN - (enden.length ? OBEN : 0)) * MM - (kopf ? kopf.bis - kopf.von : 0);
       const grenze = ab + seite;
       const z = zwang.find((x) => x > ab + 5 && x <= Math.min(grenze, gesamt));
-      if (z) { enden.push([ab, z]); ab = z; continue; }
-      if (grenze >= gesamt) { enden.push([ab, gesamt]); break; }
-      const passend = stellen.filter((s) => s > ab + seite * 0.4 && s <= grenze);
+      if (z) { enden.push([ab, z, kopf]); ab = z; kopf = null; continue; }
+      if (grenze >= gesamt) { enden.push([ab, gesamt, kopf]); break; }
+      // Nur an Zeilen- und Absatzgrenzen trennen; reicht die Seite nicht bis
+      // 40 %, dann an der letzten Grenze überhaupt, erst ganz zuletzt mitten durch
+      let passend = stellen.filter((s) => s > ab + seite * 0.4 && s <= grenze);
+      if (!passend.length) passend = stellen.filter((s) => s > ab + 20 && s <= grenze);
       const ende = passend.length ? passend[passend.length - 1] : Math.floor(grenze);
-      enden.push([ab, ende]);
-      ab = zeilenStellen.has(ende) ? ende - 3 : ende;
+      enden.push([ab, ende, kopf]);
+      // Geht es mitten in einer Tabelle weiter, kommt ihr Kopf nochmals
+      kopf = tabellenKoepfe.find((k) => ende >= k.bis && ende < k.ende - 2) || null;
+      ab = !kopf && zeilenStellen.has(ende) ? ende - 3 : ende;
     }
     const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
-    for (let n = 0; n < enden.length; n++) {
-      const [von, bis] = enden[n];
-      const h = Math.max(1, bis - von);
+    const aufnahme = async (von, h) => {
       huelle.style.height = h + "px";
       blatt.style.marginTop = -von + "px";
-      const bild = await html2canvas(huelle, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false,
+      return html2canvas(huelle, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false,
         width: breite, height: h, windowWidth: Math.ceil(breite) + 40 });
+    };
+    const kopfBilder = new Map();
+    for (let n = 0; n < enden.length; n++) {
+      const [von, bis, kopf] = enden[n];
+      const h = Math.max(1, bis - von);
+      let y = n ? OBEN : 0;
       if (n) { pdf.addPage("a4", "portrait"); await briefkopfAufSeite(pdf, BREITE); }
-      pdf.addImage(bild.toDataURL("image/jpeg", 0.9), "JPEG", 0, n ? OBEN : 0, BREITE, h / MM);
+      if (kopf) {
+        if (!kopfBilder.has(kopf)) kopfBilder.set(kopf, (await aufnahme(kopf.von, kopf.bis - kopf.von)).toDataURL("image/jpeg", 0.9));
+        pdf.addImage(kopfBilder.get(kopf), "JPEG", 0, y, BREITE, (kopf.bis - kopf.von) / MM);
+        y += (kopf.bis - kopf.von) / MM;
+      }
+      const bild = await aufnahme(von, h);
+      pdf.addImage(bild.toDataURL("image/jpeg", 0.9), "JPEG", 0, y, BREITE, h / MM);
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8);
       pdf.setTextColor(130);

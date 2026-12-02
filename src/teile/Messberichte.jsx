@@ -6,7 +6,9 @@
 //
 //  <KeyenceBerichte />: Suche, darunter je HOCO Nr. eine Zeile mit der
 //  Zahl der Berichte und dem letzten; antippen zeigt die Berichte mit
-//  Datum und Zeit, ein Bericht klappt seine Messwerte auf.
+//  Datum und Zeit; ein Bericht öffnet sich seit 1.1027.0 gleich als
+//  fertiger Bericht mit Briefkopf (PDF), nicht mehr als grosse Tabelle
+//  (Patrick 3. Dezember 2026: „soll gleich so öffnen, nicht diese Tabelle“).
 //  Reiter „Keyence Berichte“ der Produktion und Fenster aus dem
 //  QS Check im Pad (keyenceOeffnen). Nicht für Externe.
 // =================================================================
@@ -15,7 +17,7 @@ import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "./Fenster.jsx";
 import { wiederOeffner } from "./wiederherstellen.js";
 import { Suchfeld, passtWoerter } from "./Suchfeld.jsx";
-import { messberichteLaden, fehltMessTabelle, urteil, nachHoco, messTabelle, keyencePdf, keyencePdfMehrere, protokolleFuerHoco, keyenceZuweisen, keyenceZuweisenMehrere, messKopf } from "../daten/messberichte.js";
+import { messberichteLaden, fehltMessTabelle, urteil, nachHoco, keyencePdf, keyencePdfMehrere, protokolleFuerHoco, keyenceZuweisenMehrere } from "../daten/messberichte.js";
 import { artName } from "../daten/pruefbericht.js";
 
 // Mit hoco (Kachel an der Maschine im Pad, seit 1.444.0) zeigt das
@@ -46,7 +48,7 @@ function Schild({ text }) {
 }
 
 // Gemerkt, solange die App offen ist: Suche und offene HOCO Nr.
-const merk = { suche: "", hoco: null, bericht: null, wahl: [] };
+const merk = { suche: "", hoco: null, wahl: [] };
 
 export function KeyenceBerichte({ nur = "" }) {
   const [liste, setListe] = useState(null);
@@ -54,10 +56,19 @@ export function KeyenceBerichte({ nur = "" }) {
   const [fehler, setFehler] = useState("");
   const [suche, setSucheS] = useState(merk.suche);
   const [hoco, setHocoS] = useState(merk.hoco);
-  const [bericht, setBerichtS] = useState(merk.bericht);
+  // Bericht, dessen PDF gerade entsteht (für „Lädt …“ in der Zeile)
+  const [bericht, setBericht] = useState(null);
   const setSuche = (x) => { merk.suche = x; setSucheS(x); };
   const setHoco = (x) => { merk.hoco = x; setHocoS(x); };
-  const setBericht = (x) => { merk.bericht = x; setBerichtS(x); };
+  const oeffnen = async (m) => {
+    if (bericht) return;
+    setBericht(m.id);
+    try {
+      const blob = await keyencePdf(m);
+      alt.betrachter(URL.createObjectURL(blob), ("Messbericht Keyence " + (m.hoco_nr || "") + ".pdf").replace(/[\\/:*?"<>|]/g, ""), true);
+    } catch (f) { alt.meldung("Bericht ging nicht: " + alt.fehlertext(f), "fehler"); }
+    setBericht(null);
+  };
   // Mehrfachauswahl (seit 1.1014.0): Häkchen je Bericht oder je HOCO Nr.,
   // dann gemeinsam drucken oder einem Prüfprotokoll anfügen
   const [wahl, setWahlS] = useState(merk.wahl);
@@ -84,6 +95,9 @@ export function KeyenceBerichte({ nur = "" }) {
             <Suchfeld id="keyence-suche" wert={suche} setzen={setSuche} platzhalter="HOCO Nr. oder Messeinstellung …" />
             <span className="klein">{liste ? liste.length + " Berichte" : ""}</span>
           </div>}
+      {/* Patrick 3. Dezember 2026: „soll oben stehen, wie lange die Berichte
+          gespeichert werden“. Seit 1.814.0 wird nichts mehr von selbst gelöscht. */}
+      <p className="klein keyence__dauer" id="keyence-dauer">Die Berichte bleiben dauerhaft gespeichert, es wird nichts von selbst gelöscht.</p>
       {fehler && <p className="fehlertext">{fehler}</p>}
       {wahl.length > 0 && liste ? <WahlLeiste gewaehlt={(liste || []).filter((m) => wahl.includes(m.id))} leeren={() => setWahl([])} /> : null}
       {liste === null
@@ -116,14 +130,14 @@ export function KeyenceBerichte({ nur = "" }) {
                     <input type="checkbox" className="mess__haken" title="Bericht wählen" data-keyence-wahl={m.id}
                       checked={wahl.includes(m.id)} onChange={(e) => kippen([m.id], e.target.checked)} />
                     <button type="button" className="mess__kopf" data-messbericht={m.id}
-                      onClick={() => setBericht(bericht === m.id ? null : m.id)}>
-                      <span className="mess__pfeil">{bericht === m.id ? "▾" : "▸"}</span>
+                      title="Bericht öffnen" onClick={() => oeffnen(m)}>
+                      <span className="mess__pfeil">📄</span>
                       <b>{zeitText(m.gemessen_am)}</b>
                       <span className="mess__name">{m.einstellung || ""}</span>
+                      {bericht === m.id ? <span className="klein">Lädt …</span> : null}
                       <Schild text={m.ergebnis} />
                     </button>
                     </div>
-                    {bericht === m.id && <MessWerte m={m} />}
                   </li>)}
                 </ul>}
               </li>;
@@ -181,71 +195,6 @@ function WahlLeiste({ gewaehlt, leeren }) {
               </button></li>;
             })}</ul>
           : <span className="klein">Noch kein Prüfprotokoll zu {eineHoco}.</span>) : null}
-    </div>
-  );
-}
-
-// Unter dem offenen Bericht (seit 1.978.0): sauberer Bericht als PDF und
-// Zuweisen zu einem Prüfprotokoll derselben HOCO Nr.
-function BerichtKnoepfe({ m }) {
-  const [liste, setListe] = useState(null);
-  const darf = !alt.istExtern() && alt.meineRolle() !== "dienst";
-  const pdf = async () => {
-    try {
-      const blob = await keyencePdf(m);
-      alt.betrachter(URL.createObjectURL(blob), ("Messbericht Keyence " + (m.hoco_nr || "") + ".pdf").replace(/[\\/:*?"<>|]/g, ""), true);
-    } catch (f) { alt.meldung("Bericht ging nicht: " + alt.fehlertext(f), "fehler"); }
-  };
-  const auf = async () => {
-    if (liste) { setListe(null); return; }
-    setListe("laedt");
-    try { setListe(await protokolleFuerHoco(m.hoco_nr)); } catch (f) { setListe([]); alt.meldung("Prüfprotokolle nicht geladen: " + alt.fehlertext(f), "fehler"); }
-  };
-  const umschalten = async (p) => {
-    const an = !((p.kopf || {}).keyence || []).includes(m.id);
-    try {
-      const kopf = await keyenceZuweisen(p, m.id, an);
-      setListe((l) => l.map((x) => x.id === p.id ? { ...x, kopf } : x));
-      alt.meldung(an ? "Dem Prüfprotokoll angefügt" : "Vom Prüfprotokoll entfernt", "gut");
-    } catch (f) { alt.meldung("Ging nicht: " + alt.fehlertext(f), "fehler"); }
-  };
-  return (
-    <div className="mess__knoepfe">
-      <button type="button" className="knopf knopf--klein" data-keyence-pdf={m.id} onClick={pdf}>📄 Bericht</button>
-      {/* Knopf „Zu Prüfprotokoll …“ entfernt (1.1013.0, Patrick 2. Dezember 2026:
-          „braucht nicht diesen Button“); das Zuweisen darunter bleibt für später. */}
-      {false && darf && m.hoco_nr ? <button type="button" onClick={auf} /> : null}
-      {liste === "laedt" ? <span className="klein">Lädt …</span>
-        : Array.isArray(liste) ? (liste.length
-          ? <ul className="mess__protokolle">{liste.map((p) => {
-              const drin = ((p.kopf || {}).keyence || []).includes(m.id);
-              return <li key={p.id}><button type="button" className={"knopf knopf--klein" + (drin ? " knopf--haupt" : "")} data-keyence-protokoll={p.id} onClick={() => umschalten(p)}>
-                {drin ? "✓ " : "+ "}{artName(p.kopf || {}).name}{p.fa_nr ? " · FA " + p.fa_nr : ""}{p.datum ? " · " + String(p.datum).split("-").reverse().join(".") : ""}{p.abgeschlossen_am ? " · abgeschlossen" : ""}
-              </button></li>;
-            })}</ul>
-          : <span className="klein">Noch kein Prüfprotokoll zu {m.hoco_nr}.</span>) : null}
-    </div>
-  );
-}
-
-function MessWerte({ m }) {
-  const { namen, zeilen, breite } = messTabelle(m);
-  const kopf = messKopf(m);
-  return (
-    <div className="mess__werte">
-      <BerichtKnoepfe m={m} />
-      {kopf.length > 0 && <dl className="mess__angaben">
-        {kopf.map(([k, w]) => <div key={k}><dt>{k}</dt><dd>{w}</dd></div>)}</dl>}
-      {zeilen.length
-        ? <div className="mess__tabelle"><table>
-            <thead><tr>{namen.map((n, i) => <th key={i}>{n}</th>)}</tr></thead>
-            <tbody>{zeilen.map((z, j) => {
-              const u = urteil(z[breite - 1]);
-              return <tr key={j} className={u ? "mess__zeile--" + u : ""}>
-                {namen.map((_, i) => <td key={i}>{i === breite - 1 && z[i] ? <Schild text={z[i]} /> : z[i] || ""}</td>)}
-              </tr>;
-            })}</tbody></table></div>
-        : <p className="klein">Keine Messwerte im Bericht.</p>}
     </div>
   );
 }
