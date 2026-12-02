@@ -19,6 +19,8 @@
 //  fällt es hier weg, und pruefberichte.ps1 nimmt es aus der App und lädt es
 //  nie wieder hoch. Die Protokolle der App bleiben alle.
 // =================================================================
+import { ProdSelbstHinweis, prodKurz } from "./ProdSelbstHinweis.jsx";
+import { prodFuerAuftraege } from "../../daten/prodSelbst.js";
 import { teilMerken } from "../../teile/wiederherstellen.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { alt, useDaten } from "../../bruecke.jsx";
@@ -524,6 +526,13 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const [sp, setSp] = useState({});
   const spSetzen = (id, t) => setSp((v) => ({ ...v, [id]: t }));
   const todo = useMemo(() => anstehend(daten.jobs, daten.stamm, daten.protokolle), [daten]);
+  // Stand der PP QS (Prod-Selbstprüfung im Pad) je Auftrag der Spalte Erstteil (seit 1.1025.0)
+  const [prod, setProd] = useState(() => new Map());
+  useEffect(() => {
+    let weg = false;
+    prodFuerAuftraege(todo.erstteil.map((t) => t.j.id)).then((k) => { if (!weg) setProd(k); }, () => {});
+    return () => { weg = true; };
+  }, [todo]);
 
   const anlegen = async (hoco, art, j, zwischen) => {
     if (!darf() || legt) return;
@@ -545,7 +554,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   // Letzte Produktion: je HOCO Nr. und Index nur der neuste Bericht aus dem Ordner,
   // eine Zeile je Index (Wunsch Patrick 25. November 2026: „nicht so gebündelt“)
   // Eine Vorlage fällt mit dem ersten Protokoll weg, aber nur, wenn die HOCO Nr. auch Masse in
-  // den Stammdaten hat; sonst stünde ein Artikel mit Excel nirgends mehr (seit 1.1024.1)
+  // den Stammdaten hat; sonst stünde ein Artikel mit Excel nirgends mehr (seit 1.1025.1)
   const mitMasse = new Set((daten.stamm || []).filter((x) => masse(x.zeilen).length).map((x) => x.hoco_nr));
   const mitProtokoll = new Set(daten.protokolle.map((p) => p.hoco_nr).filter((h) => mitMasse.has(h)));
   const jeIndex = new Map();
@@ -609,7 +618,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                   <li key={t.j.id}>
                     <button type="button" className="pb-todo__eintrag" data-pbtodoauftrag={t.j.id} disabled={!darf() && !t.p} onClick={() => todoTippen(t)}>
                       <b>{t.j.job_number}</b>
-                      <small>{t.j.maschine || "?"} · {t.zwischen ? "Zwischenkontrolle" : (STAND[t.j.plan_status] || "")}{t.runde ? " · " + rundeText(t.runde) + " fehlt" : t.p ? " · in Arbeit" : ""}</small>
+                      <small>{t.j.maschine || "?"} · {t.zwischen ? "Zwischenkontrolle" : (STAND[t.j.plan_status] || "")}{t.runde ? " · " + rundeText(t.runde) + " fehlt" : t.p ? " · in Arbeit" : ""}{id === "erstteil" ? prodKurz(prod.get(t.j.id)) : ""}</small>
                     </button>
                     {darf() ? <button type="button" className="pb-todo__alt" data-pbalt={t.j.id} title="Von Hand ohne System geprüft: überspringen, der Ablauf geht weiter"
                       onClick={async () => { if (await altGeprueft(t)) neu(); }}>Skip</button> : null}
@@ -934,6 +943,7 @@ function Protokoll({ p, zurueck }) {
         {darf() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
       </div>
 
+      {art === "erstteil" ? <ProdSelbstHinweis jobId={w.job_id} hoco={hoco} /> : null}
       <div className="pb-blatt hell-bleibt" id="pb-blatt">
         <div className="rkpdf pb-briefkopf" dangerouslySetInnerHTML={{ __html: "<style>" + STIL + "</style>" + briefkopf() }} />
         <h2 className="pb-blatt__titel">Prüfprotokoll</h2>
@@ -1304,6 +1314,7 @@ function Checkliste({ w, hoco, schreibt, zurueck, quittieren, kopfNeu }) {
       <div className="pb-check karte">
         <h2>Erstteilprüfung {hoco}{w.fa_nr ? " · FA " + w.fa_nr : ""}</h2>
         <p className="klein">Zuerst prüfen, ob alles Richtige hervorgenommen ist. Danach kommt das Protokoll.</p>
+        <ProdSelbstHinweis jobId={w.job_id} hoco={hoco} />
         <ul className="pb-check__liste">
           {punkte.map(([id, text, unter, lehre]) => (
             <li key={id}>

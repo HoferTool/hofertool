@@ -3,9 +3,13 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1024.1 (3. Dezember 2026): Artikel mit Excel nie in „Artikel ohne Bericht“
+## 1.1025.1 (3. Dezember 2026): Artikel mit Excel nie in „Artikel ohne Bericht“
 
 Jeder Artikel mit Excel-Prüfbericht fehlt jetzt in „Artikel ohne Bericht“; die Vorlage rechts fällt mit einem Protokoll nur weg, wenn die HOCO Nr. auch Masse in den Stammdaten hat.
+
+
+## 1.1025.0 (2. Dezember 2026): PP QS, Prod-Selbstprüfung im Pad
+Statt des Papierprotokolls vor der Erstteilprüfung: steht der Auftrag im Pad auf Rüsten, ersetzt die Kachel „PP QS“ die Kachel Art. Info. Sie öffnet eine Abhakliste mit den Prüfmassen der HOCO Nr. (ohne Abschnitte nach der Produktion): je Mass „✓ i.O.“ oder „≠“ mit gemessenem Wert (rot ausserhalb der Toleranz), speichert von selbst, „Fertig, visieren“ erst wenn alles erledigt ist, mit Kürzel. QS sieht in der Spalte Erstteil „PP QS ✓ Kürzel · n Abw.“ und in Checkliste und Erstteil-Protokoll den Stand mit den Abweichungen. Geht der Auftrag danach auf „läuft“ (QS-Freigabe), kommt im Pad einmal „Freigabe erhalten“ mit Hinweis auf Stücklänge und Stückzeit (Knopf öffnet Art. Info), die Kachel ist wieder Art. Info. Nicht für Externe. Tabelle `prod_selbstpruefung` (`sql/prod-selbstpruefung.sql`), Code `src/pad/PpQs.jsx`, `src/daten/prodSelbst.js`, `src/seiten/qs/ProdSelbstHinweis.jsx`. Test `pad_ppqs.py`.
 
 ## 1.1024.0 (2. Dezember 2026): QS → Prüfberichte ohne „Zuletzt bearbeitet“
 
