@@ -14,7 +14,7 @@ TEST.daten.umfragen = [{ id: "u-1", titel: "Wohin geht der Firmenausflug?", besc
     { id: "v-2", umfrage_id: "u-1", text: "Brauereibesuch", bild_url: "%s", sort: 1 },
     { id: "v-3", umfrage_id: "u-1", text: "Bowling", bild_url: null, sort: 2 }],
   umfrage_stimmen: [{ id: "s-1", vorschlag_id: "v-2", name: "Tristan" }] }];
-// 1.1009.0: geschlossene Umfrage erscheint nicht mehr
+// 1.1010.0: geschlossene Umfrage erscheint nicht mehr
 TEST.daten.umfragen.push({ id: "u-zu", titel: "Alte Umfrage", mehrfach: false, offen: false, sort: 9,
   umfrage_vorschlaege: [{ id: "v-z", umfrage_id: "u-zu", text: "Alt", sort: 0 }], umfrage_stimmen: [] });
 TEST.rpc.umfrage_abstimmen = (a) => {

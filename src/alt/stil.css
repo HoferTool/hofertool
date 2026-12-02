@@ -18365,6 +18365,16 @@ html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
 @media (max-width: 480px) {
   .kopf__rueck.kopf__hoco, .kopf__suche { width: 34px; height: 34px; padding: 0; justify-content: center; }
 }
+/* Einstellungen: Hintergrund deutlich verschwommen (Wunsch Patrick,
+   2. Dezember 2026). Gilt immer, auch wenn Windows die Animationen
+   abgeschaltet hat. Grosse Fenster sind seit 1.819.0 „frei“ (durchsichtig,
+   ohne Blur); hier bekommt die Hülle den Schleier trotzdem, das Verhalten
+   (Fensterleiste, Klick daneben schliesst nicht) bleibt gleich. */
+.dialog-huelle:has(> .dialog--einstellungen),
+.dialog-huelle.dialog-huelle--frei:has(> .dialog--einstellungen) {
+  background: rgba(15, 18, 21, .35) !important;
+  -webkit-backdrop-filter: blur(8px) !important; backdrop-filter: blur(8px) !important; }
 
-/* 1.1009.0: geschlossene Umfrage auf der Anzeige ist weg (leere, durchsichtige Fläche) */
+
+/* 1.1010.0: geschlossene Umfrage auf der Anzeige ist weg (leere, durchsichtige Fläche) */
 .ib-umf.ib-umf--weg { background: transparent; border: 0; box-shadow: none; }

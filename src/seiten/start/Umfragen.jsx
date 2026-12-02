@@ -76,7 +76,7 @@ export function umfrageSehen() {
 async function umfragenLaden() {
   const { data, error } = await alt.zeitlimit(alt.db.from("umfragen")
     .select("*, umfrage_vorschlaege(*), umfrage_stimmen(id, vorschlag_id, name)")
-    // Seit 1.1009.0 nur offene (Patrick 2. Dezember 2026: „wenn Umfragen
+    // Seit 1.1010.0 nur offene (Patrick 2. Dezember 2026: „wenn Umfragen
     // durch sind, sollen sie weg“). Geschlossene bleiben in der Datenbank.
     .eq("offen", true)
     .order("sort", { ascending: true }).order("erstellt_am", { ascending: false }).limit(40), 9000, "Umfragen");
@@ -114,7 +114,7 @@ export default function Umfragen({ auffrischen }) {
   }
   if (!daten) return <div id="db-umfragen" />;
   const admin = alt.istAdmin();
-  // Geschlossene Umfragen erscheinen nicht mehr (seit 1.1009.0, s. oben)
+  // Geschlossene Umfragen erscheinen nicht mehr (seit 1.1010.0, s. oben)
   const offen = daten.filter((u) => u.offen);
   // Seit 1.774.0 legt jeder (ausser Externen und Dienst) Umfragen an
   // (Wunsch Patrick 24. November 2026: „Umfragen soll jeder erstellen
