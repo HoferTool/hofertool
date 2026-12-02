@@ -18395,3 +18395,12 @@ html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
 
 /* 1.1010.0: geschlossene Umfrage auf der Anzeige ist weg (leere, durchsichtige Fläche) */
 .ib-umf.ib-umf--weg { background: transparent; border: 0; box-shadow: none; }
+
+/* Prüfprotokoll im dunklen Modus (1.1010.1): das A4-Blatt bleibt weiss, also müssen
+   Zeile unter der Maus, Feld mit Fokus und Abschnittszeilen hell bleiben, sonst steht
+   dunkle Schrift auf fast schwarzem Grund und ist nicht lesbar. */
+body.dunkel .pst-a4 .pst-a4-tabelle tbody tr:hover td { background: #f5f8fc; }
+body.dunkel .pst-a4 .pst-a4-tabelle tbody td input:not([type=checkbox]):focus { background: #f2f7ff; }
+body.dunkel .pst-a4 .pst-a4-tabelle .pst-abschnitt td { background: #eef4fa; }
+body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert td { background: #d6e6fb !important; }
+body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert td.pst-c-kopf { background: #0a5bd8 !important; color: #fff !important; -webkit-text-fill-color: #fff; }
