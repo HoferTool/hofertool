@@ -1902,3 +1902,9 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1023.1 (3. Dezember 2026): Server-Status Datenbank fälschlich rot
 - Die Datenbank-Probe schickte eine unbekannte Spalte und einen Zeitstempel mit, den PostgREST als Filter las: Antwort 400, Ampel rot, obwohl der Server lief. Jetzt `select=schluessel` ohne Zusatz; Antworten 4xx sind gelb („antwortet, Probe abgelehnt“), rot nur ohne Antwort oder bei 5xx.
 - **1.1026.0** (2. Dezember 2026): QS → Prüfberichte, Vorlagen aus der letzten Produktion: „Prüfmasse OK“ mit Visum wie „EB OK“; HOCO Nr. rot = offen, schwarz mit Visum = bestätigt, Ändern verlangt neues Visum (`pruef_stamm.kopf.bestaetigt`); Knopf „Prüfmasse bearbeiten“ über den Listen entfernt. Test `pb_visum.py`.
+
+## SÜMI Bestell-App (3. Dezember 2026): Wünsche von Sümi
+- `public/suemi/`: Bestellformular in neuer Reihenfolge (Material*, Artikel Nr., Lieferant, Menge*, Kommission*, Lieferung Express/Sammellieferung*, Muss bestellt werden von*, Bemerkungen mit anklickbaren Links, Bild). „Muss bestellt werden von“ steht neu auf „Allgemein“; Einstellung „Alle Mitarbeitenden / Nur Projektleiter“ für die Auswahl.
+- Gerät merkt sich die Person: Anmeldung zeigt nur noch den eigenen Namen (Link „Andere Person wählen“). Keine Säge- und Start-Animation mehr, Animationen standardmässig aus.
+- Simon Mathys (Zimmermann, Montage) dazu, Admin neu Ian Staubitzer, Profilbilder für Mitarbeitende, Express-Hinweis oben in der Liste, erledigte Bestellungen nach 10 Tagen automatisch gelöscht (abschaltbar). Bestehende Geräte werden einmalig umgestellt (`umstellen6`).
+- Echte Mitteilungen an andere Geräte gehen erst mit gemeinsamer Datenbank; die Daten liegen noch je Gerät.
