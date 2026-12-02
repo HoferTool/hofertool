@@ -409,6 +409,17 @@ function Geruest() {
             <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <span>Suchen</span><kbd>Strg F</kbd>
         </button>
+        {/* Ordner der HOCO Nummern: von jeder Seite aus erreichbar, nur das
+            Ordnerzeichen (Wunsch Patrick 2. Dezember 2026, vorher Knopf
+            „HOCO Nr.“ auf der Planwand). Externe sehen ihn nicht (wie bisher,
+            CSS body.rolle-extern #pw-hoco), das Archiv auch nicht. */}
+        {!alt.istExtern() && !(alt.istArchiv && alt.istArchiv()) && !istErpFenster() &&
+          <button className="kopf__rueck kopf__hoco" id="pw-hoco" title="HOCO Nr." aria-label="HOCO Nr."
+            onClick={() => alt.hocoFenster(document.getElementById("inhalt"))}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+              strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
+          </button>}
         {/* Das Bild ganz rechts führt in die Einstellungen */}
         {/* Nur am Handy im neuen Look sichtbar (statt „Pad Mode“ als Schild) */}
         <KopfTodos />
