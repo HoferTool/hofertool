@@ -15,7 +15,7 @@ import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "./Fenster.jsx";
 import { wiederOeffner } from "./wiederherstellen.js";
 import { Suchfeld, passtWoerter } from "./Suchfeld.jsx";
-import { messberichteLaden, fehltMessTabelle, urteil, nachHoco, messTabelle, keyencePdf, protokolleFuerHoco, keyenceZuweisen } from "../daten/messberichte.js";
+import { messberichteLaden, fehltMessTabelle, urteil, nachHoco, messTabelle, keyencePdf, keyencePdfMehrere, protokolleFuerHoco, keyenceZuweisen, keyenceZuweisenMehrere, messKopf } from "../daten/messberichte.js";
 import { artName } from "../daten/pruefbericht.js";
 
 // Mit hoco (Kachel an der Maschine im Pad, seit 1.444.0) zeigt das
@@ -46,7 +46,7 @@ function Schild({ text }) {
 }
 
 // Gemerkt, solange die App offen ist: Suche und offene HOCO Nr.
-const merk = { suche: "", hoco: null, bericht: null };
+const merk = { suche: "", hoco: null, bericht: null, wahl: [] };
 
 export function KeyenceBerichte({ nur = "" }) {
   const [liste, setListe] = useState(null);
@@ -58,6 +58,11 @@ export function KeyenceBerichte({ nur = "" }) {
   const setSuche = (x) => { merk.suche = x; setSucheS(x); };
   const setHoco = (x) => { merk.hoco = x; setHocoS(x); };
   const setBericht = (x) => { merk.bericht = x; setBerichtS(x); };
+  // Mehrfachauswahl (seit 1.1011.0): Häkchen je Bericht oder je HOCO Nr.,
+  // dann gemeinsam drucken oder einem Prüfprotokoll anfügen
+  const [wahl, setWahlS] = useState(merk.wahl);
+  const setWahl = (x) => { merk.wahl = x; setWahlS(x); };
+  const kippen = (ids, an) => setWahl(an ? [...wahl, ...ids.filter((x) => !wahl.includes(x))] : wahl.filter((x) => !ids.includes(x)));
   const laden = () => messberichteLaden()
     .then((l) => { setListe(l); setFehler(""); })
     .catch((f) => { setFehler(fehltMessTabelle(f) ? "Die Datenbank kennt die Keyence Berichte noch nicht." : alt.fehlertext(f)); setListe((x) => x || []); });
@@ -80,6 +85,7 @@ export function KeyenceBerichte({ nur = "" }) {
             <span className="klein">{liste ? liste.length + " Berichte" : ""}</span>
           </div>}
       {fehler && <p className="fehlertext">{fehler}</p>}
+      {wahl.length > 0 && liste ? <WahlLeiste gewaehlt={(liste || []).filter((m) => wahl.includes(m.id))} leeren={() => setWahl([])} /> : null}
       {liste === null
         ? <p className="klein">Lädt …</p>
         : !gruppen.length
@@ -89,7 +95,13 @@ export function KeyenceBerichte({ nur = "" }) {
             {gruppen.map((g) => {
               const auf = nurHoco ? true : (hoco === g.hoco || (gruppen.length === 1 && hoco === null));
               const neu = g.berichte[0];
+              const gIds = g.berichte.map((m) => m.id);
+              const gZahl = gIds.filter((x) => wahl.includes(x)).length;
               return <li key={g.hoco} className={"mess__eintrag" + (auf ? " mess__eintrag--offen" : "")}>
+                <div className="mess__zeile">
+                <input type="checkbox" className="mess__haken" title="Alle Berichte dieser HOCO Nr. wählen" data-keyence-wahl-hoco={g.hoco}
+                  checked={gZahl === gIds.length} ref={(el) => { if (el) el.indeterminate = gZahl > 0 && gZahl < gIds.length; }}
+                  onChange={(e) => kippen(gIds, e.target.checked)} />
                 <button type="button" className="mess__kopf" data-keyence-hoco={g.hoco}
                   onClick={() => setHoco(auf ? "" : g.hoco)}>
                   <span className="mess__pfeil">{auf ? "▾" : "▸"}</span>
@@ -97,8 +109,12 @@ export function KeyenceBerichte({ nur = "" }) {
                   <span className="mess__name">{g.berichte.length} {g.berichte.length === 1 ? "Bericht" : "Berichte"} · zuletzt {zeitText(neu.gemessen_am)}</span>
                   <Schild text={neu.ergebnis} />
                 </button>
+                </div>
                 {auf && <ul className="mess__liste mess__liste--innen">
-                  {g.berichte.map((m) => <li key={m.id} className="mess__eintrag">
+                  {g.berichte.map((m) => <li key={m.id} className={"mess__eintrag" + (wahl.includes(m.id) ? " mess__eintrag--gewaehlt" : "")}>
+                    <div className="mess__zeile">
+                    <input type="checkbox" className="mess__haken" title="Bericht wählen" data-keyence-wahl={m.id}
+                      checked={wahl.includes(m.id)} onChange={(e) => kippen([m.id], e.target.checked)} />
                     <button type="button" className="mess__kopf" data-messbericht={m.id}
                       onClick={() => setBericht(bericht === m.id ? null : m.id)}>
                       <span className="mess__pfeil">{bericht === m.id ? "▾" : "▸"}</span>
@@ -106,12 +122,65 @@ export function KeyenceBerichte({ nur = "" }) {
                       <span className="mess__name">{m.einstellung || ""}</span>
                       <Schild text={m.ergebnis} />
                     </button>
+                    </div>
                     {bericht === m.id && <MessWerte m={m} />}
                   </li>)}
                 </ul>}
               </li>;
             })}
           </ul>}
+    </div>
+  );
+}
+
+// Leiste über der Liste, sobald Berichte angehakt sind: alle gewählten
+// zusammen als ein PDF (jeder auf eigener Seite) oder alle auf einmal einem
+// Prüfprotokoll anfügen (nur wenn alle dieselbe HOCO Nr. haben).
+function WahlLeiste({ gewaehlt, leeren }) {
+  const [liste, setListe] = useState(null);
+  const darf = !alt.istExtern() && alt.meineRolle() !== "dienst";
+  const hocos = [...new Set(gewaehlt.map((m) => m.hoco_nr || ""))];
+  const eineHoco = hocos.length === 1 && hocos[0] ? hocos[0] : "";
+  const ids = gewaehlt.map((m) => m.id);
+  const schluessel = ids.join(",");
+  // Andere Auswahl: Protokollliste neu holen lassen
+  useEffect(() => { setListe(null); }, [schluessel]);
+  const drucken = async () => {
+    try {
+      const blob = await keyencePdfMehrere(gewaehlt);
+      alt.betrachter(URL.createObjectURL(blob), ("Messberichte Keyence " + hocos.filter(Boolean).join(" ") + ".pdf").replace(/[\\/:*?"<>|]/g, ""), true);
+    } catch (f) { alt.meldung("Drucken ging nicht: " + alt.fehlertext(f), "fehler"); }
+  };
+  const auf = async () => {
+    if (liste) { setListe(null); return; }
+    setListe("laedt");
+    try { setListe(await protokolleFuerHoco(eineHoco)); } catch (f) { setListe([]); alt.meldung("Prüfprotokolle nicht geladen: " + alt.fehlertext(f), "fehler"); }
+  };
+  const anfuegen = async (p) => {
+    try {
+      const kopf = await keyenceZuweisenMehrere(p, ids);
+      setListe((l) => l.map((x) => x.id === p.id ? { ...x, kopf } : x));
+      alt.meldung(ids.length === 1 ? "Dem Prüfprotokoll angefügt" : ids.length + " Berichte dem Prüfprotokoll angefügt", "gut");
+    } catch (f) { alt.meldung("Ging nicht: " + alt.fehlertext(f), "fehler"); }
+  };
+  return (
+    <div className="mess__wahlleiste" id="keyence-wahl">
+      <b>{gewaehlt.length} {gewaehlt.length === 1 ? "Bericht" : "Berichte"} gewählt</b>
+      <button type="button" className="knopf knopf--klein knopf--haupt" id="keyence-wahl-drucken" onClick={drucken}>🖨 Zusammen drucken</button>
+      {darf && eineHoco ? <button type="button" className="knopf knopf--klein" id="keyence-wahl-zuweisen" onClick={auf}>
+        {liste ? "Schliessen" : "Zu Prüfprotokoll hinzufügen …"}</button> : null}
+      {darf && !eineHoco && hocos.length > 1 ? <span className="klein">Hinzufügen geht nur mit Berichten derselben HOCO Nr.</span> : null}
+      <button type="button" className="knopf knopf--klein knopf--still" id="keyence-wahl-leeren" onClick={leeren}>Auswahl aufheben</button>
+      {liste === "laedt" ? <span className="klein">Lädt …</span>
+        : Array.isArray(liste) ? (liste.length
+          ? <ul className="mess__protokolle">{liste.map((p) => {
+              const drin = ids.every((x) => ((p.kopf || {}).keyence || []).includes(x));
+              return <li key={p.id}><button type="button" className={"knopf knopf--klein" + (drin ? " knopf--haupt" : "")} data-keyence-wahl-protokoll={p.id}
+                disabled={drin} onClick={() => anfuegen(p)}>
+                {drin ? "✓ " : "+ "}{artName(p.kopf || {}).name}{p.fa_nr ? " · FA " + p.fa_nr : ""}{p.datum ? " · " + String(p.datum).split("-").reverse().join(".") : ""}{p.abgeschlossen_am ? " · abgeschlossen" : ""}
+              </button></li>;
+            })}</ul>
+          : <span className="klein">Noch kein Prüfprotokoll zu {eineHoco}.</span>) : null}
     </div>
   );
 }
@@ -160,7 +229,7 @@ function BerichtKnoepfe({ m }) {
 
 function MessWerte({ m }) {
   const { namen, zeilen, breite } = messTabelle(m);
-  const kopf = m.kopf && typeof m.kopf === "object" ? Object.entries(m.kopf).filter(([, w]) => w) : [];
+  const kopf = messKopf(m);
   return (
     <div className="mess__werte">
       <BerichtKnoepfe m={m} />

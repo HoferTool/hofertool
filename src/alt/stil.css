@@ -18378,3 +18378,17 @@ html.ohne-kopf body:not(.rolle-extern) .kopf__hoco { order: 2; }
 
 /* 1.1010.0: geschlossene Umfrage auf der Anzeige ist weg (leere, durchsichtige Fläche) */
 .ib-umf.ib-umf--weg { background: transparent; border: 0; box-shadow: none; }
+
+/* Keyence: mehrere Berichte anhaken, zusammen drucken oder anfügen (1.1011.0) */
+.mess__zeile { display: flex; align-items: center; }
+.mess__zeile > .mess__kopf { flex: 1; min-width: 0; }
+.mess__haken { width: 22px; height: 22px; margin: 0 0 0 10px; flex: none; cursor: pointer; }
+.mess__eintrag--gewaehlt > .mess__zeile { background: rgba(0, 56, 132, .08); }
+.mess__wahlleiste { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 8px 10px; margin-bottom: 8px; border: 2px solid #003884; border-radius: 10px; background: #eef3fa; }
+body.dunkel .mess__wahlleiste { background: #1c2a40; }
+.pb-keyence__wahlkopf { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 6px; }
+.pb-keyence__alle { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.pb-keyence__zeile { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid #ccd5e2; border-radius: 6px; cursor: pointer; }
+.pb-keyence__zeile--an { background: rgba(0, 56, 132, .08); border-color: #003884; }
+.pb-keyence__zeile input, .pb-keyence__alle input { width: 20px; height: 20px; flex: none; }

@@ -33,7 +33,7 @@ import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { dokZeigen } from "../../teile/DokAbruf.jsx";
-import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen, messZeit } from "../../daten/messberichte.js";
+import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere, messZeit } from "../../daten/messberichte.js";
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
@@ -1060,6 +1060,8 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
   const ids = (w.kopf || {}).keyence || [];
   const [berichte, setBerichte] = useState([]);
   const [wahl, setWahl] = useState(null);
+  // Seit 1.1011.0 erst mehrere anhaken, dann alle zusammen hinzufügen
+  const [haken, setHaken] = useState([]);
   const schluessel = ids.join(",");
   useEffect(() => {
     let weg = false;
@@ -1073,8 +1075,17 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
       if (an) setWahl(null);
     } catch (f) { alt.meldung("Ging nicht: " + fehlerText(f), "fehler"); }
   };
+  const hinzufuegen = async () => {
+    if (!haken.length) return;
+    try {
+      const kopf = await keyenceZuweisenMehrere(w, haken);
+      setW((x) => ({ ...x, kopf: { ...x.kopf, keyence: kopf.keyence } }));
+      alt.meldung(haken.length === 1 ? "Keyence-Bericht angefügt" : haken.length + " Keyence-Berichte angefügt", "gut");
+      setHaken([]); setWahl(null);
+    } catch (f) { alt.meldung("Ging nicht: " + fehlerText(f), "fehler"); }
+  };
   const auf = async () => {
-    if (wahl) { setWahl(null); return; }
+    if (wahl) { setWahl(null); setHaken([]); return; }
     setWahl("laedt");
     try { setWahl(await messberichteFuerHoco(hoco)); } catch (f) { setWahl([]); alt.meldung("Keyence Berichte nicht geladen: " + fehlerText(f), "fehler"); }
   };
@@ -1089,10 +1100,22 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
       {wahl === "laedt" ? <p className="klein">Lädt …</p>
         : Array.isArray(wahl) ? (() => {
           const frei = wahl.filter((m) => !ids.includes(m.id));
+          const sicht = frei.slice(0, 30);
+          const alle = sicht.length > 0 && sicht.every((m) => haken.includes(m.id));
           return frei.length
-            ? <ul className="pb-keyence__wahl">{frei.slice(0, 30).map((m) => (
-                <li key={m.id}><button type="button" className="knopf knopf--klein" data-pbkeyence-wahl={m.id} onClick={() => zuweisen(m.id, true)}>
-                  {messZeit(m.gemessen_am)} · {m.einstellung || ""} {m.ergebnis ? "· " + m.ergebnis : ""}</button></li>))}</ul>
+            ? <div className="pb-keyence__waehler">
+                <div className="pb-keyence__wahlkopf">
+                  <label className="pb-keyence__alle"><input type="checkbox" id="pb-keyence-alle" checked={alle}
+                    onChange={(e) => setHaken(e.target.checked ? sicht.map((m) => m.id) : [])} /> Alle</label>
+                  <button type="button" className="knopf knopf--klein knopf--haupt" id="pb-keyence-hinzufuegen" disabled={!haken.length} onClick={hinzufuegen}>
+                    {haken.length ? haken.length + " hinzufügen" : "Berichte anhaken"}</button>
+                </div>
+                <ul className="pb-keyence__wahl">{sicht.map((m) => (
+                <li key={m.id}><label className={"pb-keyence__zeile" + (haken.includes(m.id) ? " pb-keyence__zeile--an" : "")}>
+                  <input type="checkbox" data-pbkeyence-wahl={m.id} checked={haken.includes(m.id)}
+                    onChange={(e) => setHaken((h) => e.target.checked ? [...h, m.id] : h.filter((x) => x !== m.id))} />
+                  <span>{messZeit(m.gemessen_am)} · {m.einstellung || ""} {m.ergebnis ? "· " + m.ergebnis : ""}</span></label></li>))}</ul>
+              </div>
             : <p className="klein">Keine {ids.length ? "weiteren " : ""}Keyence Berichte zu {hoco}.</p>;
         })() : null}
       {berichte.map((m) => (
