@@ -2043,3 +2043,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1055.0 (3. Dezember 2026): ERP-Aufträge eine Zeile je Position
 - Reiter Aufträge: jede Auftragsposition eine eigene Zeile mit Pos., Artikel, Bezeichnung, Kunden-Art.-Nr., Zeichnungsnr., Material, Bestellnr. Kunde (Kopf, Position, Abruf-Bemerkungen), Menge, Netto CHF und Stand; Nr., Datum, Kunde ab der zweiten Position grau. Bei einer Suche nur die passenden Positionen (passt sie nur zum Kopf, alle). Gewatec-Aufträge ebenso. Test in `pruefstand/erp_auftrag_suche.py`.
+
+## Daten (3. Dezember 2026): Texte aus dem Arbeitsgang MATERIAL aus den Artikel-Vorschriften
+- 55 Punkte bei 34 Artikeln (53 Fertigungshinweise, 2 Liefervorschriften) stammten aus dem Gewatec-AG «1 MATERIAL» und werden entfernt; Punkte aus Reklamationen bleiben, alter Stand in `erp_artikel_vs_sicherung` (Grund «vor Material-AG-Texte weg 3.12.2026»). Einspielen mit `material-texte-weg.cmd` (ZIP in `/mnt/project-files/gewatec/material-weg/`). `neu.py` und `vorschriften-arbeitsgang.sql` übernehmen den AG nicht mehr.
