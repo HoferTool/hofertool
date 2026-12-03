@@ -18698,3 +18698,6 @@ body.dunkel .rk-zusatz__name small { color: #f0b46a; }
 .erp-vs-punkte__neu:hover { background: rgba(31, 78, 140, 0.08); }
 body.dunkel .erp-vs-punkte__neu { border-color: #6c86a8; color: #9cc3ff; }
 .erp-vs-punkte { margin-bottom: 10px; }
+/* D6: Zusatztext aus D5 hinter dem Punkt (1.1043.0) */
+.rk-haken__zusatz { color: #7a4300; font-weight: 400; margin-left: 2px; }
+body.dunkel .rk-haken__zusatz { color: #f0b46a; }

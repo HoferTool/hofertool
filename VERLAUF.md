@@ -1972,3 +1972,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1042.0 (3. Dezember 2026): Reklamation D5 mit Zusatztext, Übernahme in die Artikel-Vorschriften
 - D5 „Abstellmassnahmen festlegen“: zu jedem angekreuzten Punkt ein Feld für Zusatztext (mit Hinweis, in welchen Vorschriften-Bereich er kommt), im 8D-Bericht hinter dem Punkt.
 - Speichern mit HOCO Nr. schreibt die D5-Punkte in die Vorschriften des Artikels (Prüfvorgaben, Fertigungshinweise, Verpackung; Dokumente nicht), mit Reklamations-Nr. als Herkunft; erneutes Speichern ersetzt nur die Punkte dieser Reklamation.
+
+## 1.1043.0 (3. Dezember 2026): Reklamation D6 nur mit den D5-Massnahmen
+- D6 „Abstellmassnahmen einführen“ zeigt nur noch die Gegenstücke der in D5 angekreuzten Punkte (in den Gruppen von D6), mit dem D5-Zusatztext dahinter; ohne D5-Häkchen ein Hinweis. Schon angekreuzte D6-Punkte ohne D5 stehen unter „Nicht in D5 festgelegt“ zum Abwählen.
+- Abkreuzen in D5 nimmt das Gegenstück in D6 mit weg; der 8D-Bericht zeigt den Zusatztext auch bei D6. Prüfstand `reklamationen.py` ergänzt.
