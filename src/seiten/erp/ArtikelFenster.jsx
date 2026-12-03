@@ -144,7 +144,7 @@ function VsPunkte({ k, label, platzhalter, punkte, setzen }) {
           {(liste.length > 1 || p.text) && <button type="button" className="erp-vs-punkt__weg" title="Punkt löschen" aria-label="Punkt löschen"
             data-erp-vs-weg={i} onClick={() => weg(i)}>×</button>}
         </div>)}
-        <button type="button" className="knopf erp-vs-punkte__neu" data-erp-vs-neu={k} onClick={() => neu(liste.length - 1)}>+ Punkt hinzufügen</button>
+        <button type="button" className="erp-vs-punkte__neu" data-erp-vs-neu={k} onClick={() => neu(liste.length - 1)}>+ Punkt hinzufügen</button>
       </div>
     </div>
   );

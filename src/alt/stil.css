@@ -18685,3 +18685,16 @@ body.dunkel .rk-erp-treffer:hover, body.dunkel .rk-erp-treffer.aktiv { backgroun
 body.dunkel .erp-vs-punkt__weg { background: #2a3240; border-color: #4a5566; }
 body.dunkel .erp-vs-punkt__herkunft { background: #5a3a10; }
 body.dunkel .erp-vs-punkt__zeichen { color: #9cc3ff; }
+
+/* Reklamation D5: Zusatztext je angekreuztem Punkt (seit 1.1042.0) */
+.rk-zusatz { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 8px; align-items: center; margin: 6px 0 0; min-width: 0; }
+.rk-zusatz__name { font-size: 13px; color: #33465e; min-width: 0; overflow-wrap: anywhere; }
+.rk-zusatz__name small { color: #7a4300; }
+.rk-zusatz input { min-width: 0; width: 100%; }
+@media (max-width: 600px) { .rk-zusatz { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+body.dunkel .rk-zusatz__name small { color: #f0b46a; }
+.rk-gruppe__rechts { flex: 1 1 auto; min-width: 0; }
+.erp-vs-punkte__neu { border: 1px dashed #8aa3c2; border-radius: 6px; background: transparent; color: #1f4e8c; cursor: pointer; font-weight: 600; }
+.erp-vs-punkte__neu:hover { background: rgba(31, 78, 140, 0.08); }
+body.dunkel .erp-vs-punkte__neu { border-color: #6c86a8; color: #9cc3ff; }
+.erp-vs-punkte { margin-bottom: 10px; }

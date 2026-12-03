@@ -1968,3 +1968,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Reiter „Vorschriften“ im Artikel: Verpackung, Liefervorschriften, Prüfvorgaben, Fertigungshinweise sind Listen einzelner Punkte mit „+ Punkt hinzufügen“ (auch Enter) und × je Punkt (fragt einmal). Bisheriger Text wird Zeile für Zeile zu Punkten.
 - Gespeichert: `daten.vorschriften[bereich]` weiter als Text (ein Punkt je Zeile, alle Leser bleiben gleich), dazu `daten.vorschriften.punkte[bereich] = [{ text, rk_id, rk_nr }]` mit Herkunft aus der Reklamation (D5).
 - WBG Verpackungsart: Punkte mit Komma in einer Zeile; Begleitblatt: Punkte untereinander; FA-Liste/Lieferschein: Punkte mit · bzw. Komma.
+
+## 1.1042.0 (3. Dezember 2026): Reklamation D5 mit Zusatztext, Übernahme in die Artikel-Vorschriften
+- D5 „Abstellmassnahmen festlegen“: zu jedem angekreuzten Punkt ein Feld für Zusatztext (mit Hinweis, in welchen Vorschriften-Bereich er kommt), im 8D-Bericht hinter dem Punkt.
+- Speichern mit HOCO Nr. schreibt die D5-Punkte in die Vorschriften des Artikels (Prüfvorgaben, Fertigungshinweise, Verpackung; Dokumente nicht), mit Reklamations-Nr. als Herkunft; erneutes Speichern ersetzt nur die Punkte dieser Reklamation.

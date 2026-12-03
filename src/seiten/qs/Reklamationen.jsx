@@ -21,6 +21,7 @@ import { useSeitenSuche } from "../../teile/seitenSuche.js";
 import { achtdVorschau } from "./achtdBlatt.js";
 import { erpSuchen, ERP_FELDER, RK_ZIEL } from "../../daten/rkErpSuche.js";
 import { massnahmeVeroeffentlichen, quittungenFuerRk } from "../../planwand/QsMassnahmen.jsx";
+import { rkInVorschriften, d5Stand, d5Bereich } from "../erp/vorschriftenRk.js";
 
 export const ARTEN = [
   ["kunde", "Kundenreklamation"],
@@ -249,6 +250,8 @@ const KOPF = ["team", "umsetzung", "bearbeiter", "tel", "mail", "adresse", "beri
 const angekreuzt = (w, s) => ((w.achtd && Array.isArray(w.achtd[s])) ? w.achtd[s] : []);
 
 const leer = (v) => v == null || String(v).trim() === "";
+// Bereich der Artikel-Vorschriften, in den ein D5-Punkt beim Speichern kommt
+const VS_NAME = { verpackung: "Verpackung", liefer: "Liefervorschriften", pruef: "Prüfvorgaben", fertigung: "Fertigungshinweise" };
 const heute = () => alt.isoDatum(new Date());
 const datum = (d) => {
   if (!d) return "";
@@ -360,7 +363,7 @@ export default function Reklamationen() {
     if (filter.stand === "spaet" && !ueberfaellig(r)) return false;
     if (filter.art && r.art !== filter.art) return false;
     return passtWoerter(filter.suche, [r.nr, r.partner, r.kontakt, r.ref_partner, r.hoco_nr, r.fa_nr, r.teil,
-      r.fehlerart, r.fehler, r.verantwortlich, r.ursache, r.fehlerort, r.bemerkung, Object.values(r.kopf || {}).join(" "), Object.values(r.achtd || {}).flat().join(" "), r.sofort, r.korrektur, r.vorbeugung, STAND_KURZ[r.status], ART_KURZ[r.art]]);
+      r.fehlerart, r.fehler, r.verantwortlich, r.ursache, r.fehlerort, r.bemerkung, Object.values(r.kopf || {}).join(" "), Object.values(r.achtd || {}).filter(Array.isArray).flat().join(" "), Object.values(((r.achtd || {}).zusatz || {}).d5 || {}).join(" "), r.sofort, r.korrektur, r.vorbeugung, STAND_KURZ[r.status], ART_KURZ[r.art]]);
   });
 
   return (
@@ -598,6 +601,22 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
     const a = { ...(x.achtd || {}) };
     const l = Array.isArray(a[schritt]) ? a[schritt] : [];
     a[schritt] = l.includes(punkt) ? l.filter((y) => y !== punkt) : l.concat(punkt);
+    // Abgekreuzt: Zusatztext in D5 fällt mit weg
+    if (schritt === "d5" && !a.d5.includes(punkt) && a.zusatz && a.zusatz.d5 && punkt in a.zusatz.d5) {
+      const z = { ...a.zusatz.d5 }; delete z[punkt];
+      a.zusatz = { ...a.zusatz, d5: z };
+    }
+    return { ...x, achtd: a };
+  });
+  // Zusatztext zu einem angekreuzten Punkt in D5 (seit 1.1042.0, Patrick 3. Dezember 2026: „sobald ich hier
+  // ein kästchen aktiviere, soll ein zusatztext dazu eingegeben werden können“), in achtd.zusatz.d5[punkt]
+  // D5 wie beim Öffnen gespeichert (eigener Stand, weil r nach dem Speichern schon den neuen Inhalt tragen kann)
+  const d5Gespeichert = useRef(d5Stand(r && r.achtd));
+  const zusatzSetzen = (punkt, t) => setW((x) => {
+    const a = { ...(x.achtd || {}) };
+    const z = { ...((a.zusatz && a.zusatz.d5) || {}) };
+    if (t) z[punkt] = t; else delete z[punkt];
+    a.zusatz = { ...(a.zusatz || {}), d5: z };
     return { ...x, achtd: a };
   });
   const dateien = Array.isArray(w.dateien) ? w.dateien : [];
@@ -768,6 +787,16 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
       // D7 „In die Fertigung übernehmen“: Massnahme für die Maschinen dieser HOCO Nr.
       try { await massnahmeVeroeffentlichen({ id, nr, hoco_nr: d.hoco_nr, kopf: d.kopf, achtd: d.achtd }); }
       catch (f) { alt.meldung("Massnahme für die Fertigung nicht gespeichert: " + fehlerText(f), "warn"); }
+      // D5-Abstellmassnahmen in die Vorschriften des Artikels (seit 1.1042.0), nur wenn sich D5 geändert hat,
+      // damit im Artikel gelöschte Punkte nicht bei jedem Speichern zurückkommen
+      if (!leer(d.hoco_nr) && d5Stand(d.achtd) !== d5Gespeichert.current) {
+        try {
+          const v = await rkInVorschriften({ id, nr, hoco_nr: d.hoco_nr, achtd: d.achtd }, ACHT_D.find((x) => x.s === "d5").gruppen);
+          d5Gespeichert.current = d5Stand(d.achtd);
+          if (v && !v.unveraendert) alt.meldung(v.anzahl ? v.anzahl + (v.anzahl === 1 ? " Abstellmassnahme" : " Abstellmassnahmen") + " in die Vorschriften von Artikel " + v.artikel + " übernommen"
+            : "Abstellmassnahmen dieser Reklamation aus den Vorschriften von Artikel " + v.artikel + " entfernt", "gut");
+        } catch (f) { alt.meldung("Abstellmassnahmen nicht in die Artikel-Vorschriften übernommen: " + fehlerText(f), "warn"); }
+      }
       alt.meldung((r ? "Gespeichert: " : "Erfasst: ") + nr, "gut");
       if (nachher) nachher();
       if (schliessen) zu();
@@ -1060,6 +1089,7 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
           {d.gruppen.concat(ausserListe(w, d)).map(([g, punkte]) => (
             <div key={g || "x"} className="rk-gruppe">
               {g && <span className="rk-gruppe__name">{g}</span>}
+              <div className="rk-gruppe__rechts">
               <div className="rk-haken">
                 {punkte.map((pk) => {
                   const an = angekreuzt(w, d.s).includes(pk);
@@ -1067,6 +1097,13 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
                     aria-pressed={an} data-rkhaken={pk} onClick={() => kreuzen(d.s, pk)}>
                     <span className="rk-haken__box">{an ? "✓" : ""}</span>{pk}</button>;
                 })}
+              </div>
+              {d.s === "d5" && punkte.filter((pk) => angekreuzt(w, "d5").includes(pk)).map((pk) => (
+                <label key={"z" + pk} className="rk-zusatz" data-rkzusatz={pk}>
+                  <span className="rk-zusatz__name">{pk}{d5Bereich(g) ? <small> → {VS_NAME[d5Bereich(g)]}</small> : null}</span>
+                  <input type="text" value={((w.achtd && w.achtd.zusatz && w.achtd.zusatz.d5) || {})[pk] || ""} disabled={!darf}
+                    placeholder="Zusatztext, z.B. was genau, welches Mass …" onChange={(e) => zusatzSetzen(pk, e.target.value)} />
+                </label>))}
               </div>
             </div>))}
           {darf && <button type="button" className="knopf knopf--klein rk-liste-knopf" data-rkliste={d.s}

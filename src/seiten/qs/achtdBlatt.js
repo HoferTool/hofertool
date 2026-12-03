@@ -130,7 +130,9 @@ function abschnitt(w, a) {
   for (const [g, punkte] of a.gruppen) {
     punkte.forEach((p) => bekannt.add(p));
     const da = punkte.filter((p) => l.includes(p) && !(a.s === "d8" && p === WIRKSAM));
-    if (da.length) teile.push([a.pdfGruppen ? g : "", da]);
+    // D5: Zusatztext zum Punkt dahinter (seit 1.1042.0)
+    const z = a.s === "d5" ? (((w.achtd || {}).zusatz || {}).d5 || {}) : {};
+    if (da.length) teile.push([a.pdfGruppen ? g : "", da.map((p) => (leer(z[p]) ? p : p + ": " + String(z[p]).trim()))]);
   }
   const rest = l.filter((p) => !bekannt.has(p) && p !== WIRKSAM);
   if (rest.length) teile.push([teile.some((t) => t[0]) ? "Weitere" : "", rest]);
