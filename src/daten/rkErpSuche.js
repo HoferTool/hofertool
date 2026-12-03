@@ -88,15 +88,17 @@ async function artikelSuchen(feld, text) {
 
 // ---------- Bewegungsdaten: Belege des HOFER-ERP ----------
 // Belege (nach Nummer oder zum Artikel) mit allen Positionen zu Vorschlägen machen
-async function belegeZuTreffern(belege, nurArtikelId) {
+async function belegeZuTreffern(belege, nurArtikelIds) {
   if (!belege.length) return [];
   const pos = await je("erp_positionen", "id, beleg_id, pos, artikel_id, text, menge, bezug_id, daten", "beleg_id", belege.map((b) => b.id));
   // Bezüge eine und zwei Stufen weit (Rechnung → LS-Position → Auftrags-Position)
   const bez1 = await je("erp_positionen", "id, beleg_id, pos, artikel_id, menge, bezug_id, daten", "id", pos.map((p) => p.bezug_id));
   const bez2 = await je("erp_positionen", "id, beleg_id, pos, artikel_id, menge, bezug_id, daten", "id", bez1.map((p) => p.bezug_id));
   const posMap = new Map(bez1.concat(bez2).map((p) => [p.id, p]));
+  // Beim FA auch den verknüpften Kundenauftrag (daten.kunde_auftrag), für dessen Bestellnummer
   const fremdBelege = await je("erp_belege", "id, typ, nr, datum, partner_id, daten", "id",
-    bez1.concat(bez2).map((p) => p.beleg_id).filter((id) => !belege.some((b) => b.id === id)));
+    bez1.concat(bez2).map((p) => p.beleg_id).concat(belege.map((b) => ((b.daten || {}).kunde_auftrag || {}).id || b.bezug_id))
+      .filter((id) => !belege.some((b) => b.id === id)));
   const belegMap = new Map(belege.concat(fremdBelege).map((b) => [b.id, b]));
   const artikel = new Map((await je("erp_artikel", "id, nr, idx, bezeichnung, zeichnung, kunde_id, daten", "id", pos.map((p) => p.artikel_id))).map((a) => [a.id, a]));
   const partner = new Map((await je("erp_partner", "id, nr, name", "id",
@@ -104,7 +106,7 @@ async function belegeZuTreffern(belege, nurArtikelId) {
   const aus = [];
   for (const b of belege) {
     const ps = pos.filter((p) => p.beleg_id === b.id && (p.artikel_id || s(p.text)))
-      .filter((p) => !nurArtikelId || p.artikel_id === nurArtikelId)
+      .filter((p) => !nurArtikelIds || nurArtikelIds.includes(p.artikel_id))
       .sort((x, y) => x.pos - y.pos);
     for (const p of ps) {
       const a = artikel.get(p.artikel_id);
@@ -125,9 +127,18 @@ async function belegeZuTreffern(belege, nurArtikelId) {
         if (qb && qb.typ === "auftrag") { au = qb; auPos = q; }
       }
       if (b.typ === "fertigung") {
+        // Verknüpfter Kundenauftrag (seit 1.1048.0 auch in der Auswahl sichtbar, Wunsch
+        // Patrick 3. Dezember 2026: „verlinkte auftragsnummer und bestellnummer des kunden“)
         const ka = (b.daten || {}).kunde_auftrag;
+        const q = posMap.get(p.bezug_id);
+        const kb = (q && belegMap.get(q.beleg_id)) || (ka && belegMap.get(ka.id)) || (b.bezug_id && belegMap.get(b.bezug_id)) || null;
+        const auB = kb && kb.typ === "auftrag" ? kb : null;
         f.fa_nr = s(b.nr);
-        if (ka && ka.nr) f.auftrag = s(ka.nr) + (ka.pos ? " / " + ka.pos : "");
+        const auNr = s((auB && auB.nr) || (ka && ka.nr));
+        const auPosNr = (q && auB && q.beleg_id === auB.id && q.pos) || (ka && ka.pos);
+        if (auNr) f.auftrag = auNr + (auPosNr ? " / " + auPosNr : "");
+        const ihre = s((auB && (auB.daten || {}).ihre_nr) || (ka && ka.ihre_nr));
+        if (ihre) f.ihre_nr = ihre;
         f.bestellt = zahl(p.menge);
       } else {
         const fa = faAusCharge((lsPos && (lsPos.daten || {}).charge) || pd.charge);
@@ -143,7 +154,8 @@ async function belegeZuTreffern(belege, nurArtikelId) {
         k: "b:" + p.id, quelle: TYP_TEXT[b.typ] || b.typ, datum: tag(b.datum),
         titel: (TYP_TEXT[b.typ] || b.typ) + " " + b.nr + (ps.length > 1 ? " / " + p.pos : "") + "  " + (f.hoco_nr || f.teil),
         unter: [kurz(b.datum), b.typ !== "fertigung" && p.menge != null && zahl(p.menge) + " Stk", f.partner,
-          b.typ === "rechnung" && ls && "LS " + ls.nr, b.typ !== "auftrag" && au && "Auftrag " + au.nr, f.fa_nr && b.typ !== "fertigung" && "FA " + f.fa_nr]
+          b.typ === "rechnung" && ls && "LS " + ls.nr, b.typ !== "auftrag" && au && "Auftrag " + au.nr, b.typ === "fertigung" && f.auftrag && "Auftrag " + f.auftrag,
+          f.ihre_nr && "Best. " + f.ihre_nr, f.fa_nr && b.typ !== "fertigung" && "FA " + f.fa_nr]
           .filter(Boolean).join(" · "),
         felder: f, echt: b.typ + ":" + b.nr,
       });
@@ -157,10 +169,10 @@ function kurz(iso) {
   return t ? t.slice(8, 10) + "." + t.slice(5, 7) + "." + t.slice(0, 4) : "";
 }
 
-async function belegeSuchen(typen, text, artikelId) {
+async function belegeSuchen(typen, text, artikelIds, nurArtikel) {
   const t = sauber(text);
   const SP = "id, typ, nr, datum, partner_id, status, daten";
-  if (t.length >= 2) {
+  if (t.length >= 2 && !nurArtikel) {
     let b = await hol(alt.db.from("erp_belege").select(SP).in("typ", typen).ilike("nr", t + "%")
       .order("datum", { ascending: false }).limit(8), "Belege suchen");
     if (b.length < 8 && t.length >= 3) {
@@ -178,24 +190,31 @@ async function belegeSuchen(typen, text, artikelId) {
     }
     return belegeZuTreffern(b, null);
   }
-  // Leeres Feld, Artikel bekannt: die jüngsten Belege dieses Artikels
-  if (!artikelId) return [];
-  const pos = await hol(alt.db.from("erp_positionen").select("beleg_id").eq("artikel_id", artikelId).limit(400), "Belege zum Artikel");
+  // Leeres Feld, Artikel bekannt: die jüngsten Belege dieses Artikels (alle
+  // Artikel-Einträge mit dieser HOCO Nr., z. B. je Index einer)
+  if (!artikelIds || !artikelIds.length) return [];
+  const pos = await hol(alt.db.from("erp_positionen").select("beleg_id").in("artikel_id", artikelIds).limit(400), "Belege zum Artikel");
   const b = await hol(alt.db.from("erp_belege").select(SP).in("typ", typen).in("id", [...new Set(pos.map((p) => p.beleg_id))].slice(0, 200))
-    .order("datum", { ascending: false }).limit(8), "Belege zum Artikel");
-  return belegeZuTreffern(b, artikelId);
+    .order("datum", { ascending: false }).limit(MAX), "Belege zum Artikel");
+  return belegeZuTreffern(b, artikelIds);
 }
 
 // ---------- Bewegungsdaten: Gewatec-Verlauf ----------
-async function gewatecSuchen(typen, text, artikelId, nachCharge) {
+async function gewatecSuchen(typen, text, artikelIds, nachCharge) {
   const t = sauber(text);
   const SP = "gw_key, typ, nr, datum, partner, partner_id, artikel_id, artikelcode, text, menge, charge, bezug, ihre_nr";
   let z;
   if (nachCharge) {
     // FA-Nr. steht im Gewatec als Charge der Lieferschein-Position
-    if (t.length < 2) return [];
-    z = await hol(alt.db.from("erp_belege_gewatec").select(SP).eq("typ", "lieferschein").ilike("charge", t + "%")
-      .order("datum", { ascending: false, nullsFirst: false }).limit(10), "Gewatec suchen");
+    if (t.length >= 2) {
+      z = await hol(alt.db.from("erp_belege_gewatec").select(SP).eq("typ", "lieferschein").ilike("charge", t + "%")
+        .order("datum", { ascending: false, nullsFirst: false }).limit(10), "Gewatec suchen");
+    } else {
+      // Leeres Feld, Artikel bekannt: die Lieferscheine dieses Artikels mit Charge (= FA Nr.)
+      if (!artikelIds || !artikelIds.length) return [];
+      z = (await hol(alt.db.from("erp_belege_gewatec").select(SP).eq("typ", "lieferschein").in("artikel_id", artikelIds)
+        .order("datum", { ascending: false, nullsFirst: false }).limit(30), "Gewatec zum Artikel")).filter((r) => faAusCharge(r.charge));
+    }
   } else if (t.length >= 2) {
     z = await hol(alt.db.from("erp_belege_gewatec").select(SP).in("typ", typen).ilike("nr", t + "%")
       .order("datum", { ascending: false, nullsFirst: false }).limit(20), "Gewatec suchen");
@@ -203,8 +222,8 @@ async function gewatecSuchen(typen, text, artikelId, nachCharge) {
       z = z.concat(await hol(alt.db.from("erp_belege_gewatec").select(SP).eq("typ", "auftrag").ilike("ihre_nr", "%" + t + "%")
         .order("datum", { ascending: false, nullsFirst: false }).limit(8), "Gewatec suchen"));
     }
-  } else if (artikelId) {
-    z = await hol(alt.db.from("erp_belege_gewatec").select(SP).in("typ", typen).eq("artikel_id", artikelId)
+  } else if (artikelIds && artikelIds.length) {
+    z = await hol(alt.db.from("erp_belege_gewatec").select(SP).in("typ", typen).in("artikel_id", artikelIds)
       .order("datum", { ascending: false, nullsFirst: false }).limit(10), "Gewatec zum Artikel");
   } else return [];
   const gesehen = new Set();
@@ -244,22 +263,38 @@ async function gewatecSuchen(typen, text, artikelId, nachCharge) {
       titel: typ + " " + r.nr + "  " + (f.hoco_nr || f.teil),
       unter: [kurz(r.datum), r.menge != null && zahl(r.menge) + " Stk", f.partner,
         r.typ === "rechnung" && f.lieferschein && "LS " + f.lieferschein, r.typ !== "auftrag" && f.auftrag && "Auftrag " + f.auftrag,
-        f.fa_nr && "FA " + f.fa_nr, "Gewatec"].filter(Boolean).join(" · "),
+        f.ihre_nr && "Best. " + f.ihre_nr, f.fa_nr && "FA " + f.fa_nr, "Gewatec"].filter(Boolean).join(" · "),
       felder: f, echt: r.typ + ":" + r.nr,
     };
   });
 }
 
-// Artikel-ID zur eingetragenen HOCO Nr. (für Vorschläge bei leerem Feld)
+// Artikel-IDs zur eingetragenen HOCO Nr. (für Vorschläge bei leerem Feld). Alle,
+// nicht nur eine: gibt es die HOCO Nr. mehrfach (je Index), hängen die FAs an
+// verschiedenen Einträgen (vor 1.1048.0 kam darum oft nur ein FA).
 const idCache = new Map();
-export async function artikelIdZu(hocoNr) {
+export async function artikelIdsZu(hocoNr) {
   const nr = s(hocoNr);
-  if (!nr) return null;
+  if (!nr) return [];
   if (idCache.has(nr)) return idCache.get(nr);
-  const z = await hol(alt.db.from("erp_artikel").select("id").eq("art", "hofer").eq("nr", nr).limit(1), "Artikel");
-  const id = (z[0] && z[0].id) || null;
-  idCache.set(nr, id);
-  return id;
+  const z = await hol(alt.db.from("erp_artikel").select("id").eq("art", "hofer").eq("nr", nr).limit(20), "Artikel");
+  const ids = z.map((a) => a.id).filter(Boolean);
+  if (ids.length) idCache.set(nr, ids);
+  return ids;
+}
+
+// FAs der Planwand zur HOCO Nr., die (noch) keinen FA im ERP haben
+async function planwandFas(hocoNr) {
+  const nr = s(hocoNr);
+  if (!nr) return [];
+  const z = await hol(alt.db.from("jobs").select("id, fa_nr, job_number, planned_from, target_quantity, customer_number")
+    .eq("job_number", nr).order("planned_from", { ascending: false, nullsFirst: false }).limit(40), "Planwand FAs");
+  return z.filter((j) => /^20\d{8}$/.test(s(j.fa_nr))).map((j) => ({
+    k: "j:" + j.id, quelle: "Planwand", datum: tag(j.planned_from),
+    titel: "FA " + s(j.fa_nr) + "  " + nr,
+    unter: [kurz(j.planned_from), j.target_quantity != null && zahl(j.target_quantity) + " Stk", "Planwand"].filter(Boolean).join(" · "),
+    felder: { hoco_nr: nr, fa_nr: s(j.fa_nr) }, echt: "fertigung:" + s(j.fa_nr),
+  }));
 }
 
 // Hauptfunktion: Vorschläge für ein Feld
@@ -267,17 +302,51 @@ export async function erpSuchen(feld, text, { hocoNr } = {}) {
   const wo = ERP_FELDER[feld];
   if (!wo || !alt.db) return [];
   if (wo === "artikel") return artikelSuchen(feld, text);
-  const artikelId = sauber(text).length < 2 ? await artikelIdZu(hocoNr) : null;
+  const t = sauber(text);
   const typen = wo === "lieferschein" ? ["lieferschein", "rechnung"] : wo === "auftrag" ? ["auftrag"] : ["fertigung"];
+  if (wo === "fertigung") return faSuchen(t, hocoNr);
+  const artikelIds = t.length < 2 ? await artikelIdsZu(hocoNr) : null;
   const [echt, gw] = await Promise.all([
-    belegeSuchen(typen, text, artikelId),
-    wo === "fertigung" ? gewatecSuchen(["lieferschein"], text, null, true) : gewatecSuchen(typen, text, artikelId),
+    belegeSuchen(typen, text, artikelIds),
+    gewatecSuchen(typen, text, artikelIds),
   ]);
-  // Was schon als echter Beleg übernommen ist, nicht doppelt aus dem Verlauf
-  const da = new Set(echt.map((x) => x.echt));
-  const alle = echt.concat(gw.filter((x) => !da.has(x.echt)));
+  return zusammen([echt, gw]).slice(0, MAX);
+}
+
+// Spätere Listen bringen nur, was nicht schon als echter Beleg drin ist; neuste zuerst
+function zusammen(listen) {
+  const da = new Set(), keys = new Set(), alle = [];
+  for (const l of listen) {
+    const neu = l.filter((x) => (keys.has(x.k) ? false : keys.add(x.k)) && !da.has(x.echt)
+      // Gewatec-Lieferschein mit Charge = FA, den es schon als FA gibt: nicht doppelt
+      && !(x.k.startsWith("g:") && x.felder.fa_nr && da.has("fertigung:" + x.felder.fa_nr)));
+    alle.push(...neu);
+    neu.forEach((x) => { da.add(x.echt); if (x.felder.fa_nr && !x.k.startsWith("b:")) da.add("fertigung:" + x.felder.fa_nr); });
+  }
   alle.sort((a, b) => s(b.datum).localeCompare(s(a.datum)));
-  return alle.slice(0, MAX);
+  return alle;
+}
+
+// Fabrikationsauftrag: bei bekannter HOCO Nr. immer alle FAs dieses Artikels
+// (ERP, Gewatec-Lieferscheine, Planwand), nicht nur die zur eingetippten Nummer.
+// Sonst steht nach dem Ausfüllen der HOCO Nr. die FA Nr. schon im Feld und die
+// Liste zeigt nur genau diesen einen FA (Frage Patrick 3. Dezember 2026).
+async function faSuchen(t, hocoNr) {
+  const artikelIds = await artikelIdsZu(hocoNr);
+  const [echt, gw, zumArtikel, gwArtikel, pw] = await Promise.all([
+    t.length >= 2 ? belegeSuchen(["fertigung"], t, null) : [],
+    t.length >= 2 ? gewatecSuchen(["lieferschein"], t, null, true) : [],
+    belegeSuchen(["fertigung"], "", artikelIds, true),
+    gewatecSuchen(["lieferschein"], "", artikelIds, true),
+    planwandFas(hocoNr),
+  ]);
+  // Halb getippte Nummer: vom Artikel nur, was dazu passt; ganze FA Nr.: alle
+  const passt = (x) => t.length < 2 || /^20\d{8}$/.test(t) || s(x.felder.fa_nr).includes(t);
+  const alle = zusammen([echt.concat(zumArtikel.filter(passt)), gw.concat(gwArtikel.filter(passt)), pw.filter(passt)]);
+  // Der FA, der schon im Feld steht, zuoberst
+  const i = alle.findIndex((x) => s(x.felder.fa_nr) === t);
+  if (i > 0) alle.unshift(alle.splice(i, 1)[0]);
+  return alle.slice(0, 20);
 }
 
 // Welche Felder der Reklamation ein Vorschlag setzt: [Feld, Beschriftung, im Kopf?]

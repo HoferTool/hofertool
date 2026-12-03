@@ -1995,3 +1995,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1047.2 (3. Dezember 2026): Neue Reklamation links
 - Reiter Reklamationen: Knopf „+ Neue Reklamation“ steht jetzt vorne am linken Rand vor den Zahlen-Kacheln statt rechts aussen.
+
+## 1.1048.0 (3. Dezember 2026): FA-Auswahl der Reklamation mit Auftrag und Bestellnummer
+- Reklamation, Feld Fabrikationsauftrag: jeder FA zeigt den verknüpften Kundenauftrag („Auftrag 2026007016 / 1“) und die Bestellnummer des Kunden („Best. …“), wenn vorhanden; ebenso Aufträge, Lieferscheine und Gewatec-Zeilen mit Bestellnummer.
+- Warum vorher nur ein FA kam: nach der HOCO Nr. stand die FA Nr. schon im Feld, gesucht wurde nur nach dieser Nummer; zudem zählte nur ein Artikel-Eintrag je HOCO Nr. Jetzt bei bekannter HOCO Nr. immer alle FAs des Artikels (alle Einträge der HOCO Nr., Gewatec-Lieferscheine mit Charge, Planwand-FAs ohne ERP-FA), der FA im Feld zuoberst, höchstens 20. `src/daten/rkErpSuche.js`, Prüfstand `rk_erp_suche.py` Schritt 6.

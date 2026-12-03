@@ -100,6 +100,30 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
     if pg.locator("#rk-erp-liste").count(): fehler.append("Escape schliesst Liste nicht")
     if not pg.locator("#rk-fenster").count(): fehler.append("Escape hat das ganze Fenster geschlossen")
+
+    # 6. (1.1048.0) FA-Auswahl: verknüpfter Auftrag und Bestellnummer des Kunden sichtbar; steht
+    # schon eine FA Nr. im Feld, trotzdem alle FAs des Artikels (auch zweiter Artikel-Eintrag
+    # derselben HOCO Nr., Gewatec-Charge und Planwand)
+    pg.evaluate("""() => {
+      TEST.daten.erp_artikel.push({ id: 'a2', art: 'hofer', nr: '10841-0009', idx: 'E', bezeichnung: 'Achse 12', kunde_id: 'p1', aktiv: true, daten: {} });
+      TEST.daten.erp_belege.push({ id: 'fa2', typ: 'fertigung', nr: '2026008100', partner_id: 'p1', datum: '2026-11-25', status: 'offen', bezug_id: 'au1',
+        daten: { kunde_auftrag: { id: 'au1', nr: '2026007016', pos: 1 } } });
+      TEST.daten.erp_positionen.push({ id: 'fp2', beleg_id: 'fa2', pos: 10, artikel_id: 'a2', menge: 600, bezug_id: 'ap1', daten: {} });
+      TEST.daten.jobs = (TEST.daten.jobs || []).concat([{ id: 'jfa', job_number: '10841-0009', fa_nr: '2026009999', planned_from: '2026-12-10', target_quantity: 300 }]);
+    }""")
+    pg.fill("#rk-f-fa_nr", "2026008100"); pg.wait_for_timeout(1200)
+    l = pg.locator("#rk-erp-liste [data-erp-treffer]")
+    keys = [l.nth(i).get_attribute("data-erp-treffer") for i in range(l.count())]
+    for k in ["b:fp2", "b:fp1", "g:LS1", "j:jfa"]:
+        if k not in keys: fehler.append(f"FA-Auswahl: {k} fehlt, da sind {keys}")
+    if keys and keys[0] != "b:fp2": fehler.append("FA im Feld nicht zuoberst: " + str(keys))
+    if pg.locator("[data-erp-treffer='b:fp2']").count():
+        tx = pg.inner_text("[data-erp-treffer='b:fp2']")
+        if "Auftrag 2026007016 / 1" not in tx or "Best. PO-9" not in tx: fehler.append("FA ohne Auftrag/Bestellnummer: " + tx)
+    if pg.locator("[data-erp-treffer='b:fp1']").count() and "Auftrag 2026007016" not in pg.inner_text("[data-erp-treffer='b:fp1']"):
+        fehler.append("FA 123456 ohne Auftrag")
+    if BILDER: pg.screenshot(path=BILDER + "/rk-erp-fa.png")
+    pg.keyboard.press("Escape")
     if BILDER: pg.screenshot(path=BILDER + "/rk-erp-fertig.png")
     br.close()
 
