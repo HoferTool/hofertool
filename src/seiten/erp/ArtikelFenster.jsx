@@ -25,6 +25,7 @@ import { umbuchenOeffnen, BewegungListe } from "./Bewegungen.jsx";
 import { useGewatecBelege, gwReiterZeilen, gwPositionen, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
 import { ZiehListe } from "../../teile/ZiehListe.jsx";
 import { ArtikelZertifikate } from "./Zertifikate.jsx";
+import { erpNachHoco, feldName } from "../../daten/hocoErp.js";
 
 let agZaehler = 0;
 const agKey = () => "ag" + Date.now().toString(36) + "-" + (++agZaehler);
@@ -58,6 +59,7 @@ export async function neuerIndex(d, a, fertig) {
   if (neu === (a.idx || "")) { alt.meldung("Das ist schon der aktuelle Index.", "warn"); return null; }
   const r = await tun(() => aendern("erp_artikel", a.id, { idx: neu, daten: indexVerlauf(a, neu, w.notiz), geaendert_am: new Date().toISOString() }),
     "Index von " + a.nr + " ist jetzt " + neu + ".");
+  if (r !== null && a.art === "hofer") await erpNachHoco({ ...a, idx: neu }, a);
   if (r !== null && fertig) await fertig();
   return r;
 }
@@ -235,7 +237,10 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     setId(r.id);
     const f = formAus(n || r, w.art, {}, d);
     setW(f); setBasis(standText(f));
-    alt.meldung("Artikel " + artikelText(r) + " gespeichert.", "gut");
+    // Der ERP-Artikel ist führend: Artikel, Zeichnung, Index und Material auch
+    // ins Fenster HOCO Nr. (seit 1.1049.0, Patrick 3. Dezember 2026)
+    const nachHoco = hofer ? await erpNachHoco(n || r, a) : [];
+    alt.meldung("Artikel " + artikelText(r) + " gespeichert" + (nachHoco.length ? ", in der HOCO Nr. nachgeführt: " + nachHoco.map(feldName).join(", ") + "." : "."), "gut");
   };
 
   const schliessen = async () => { if (await schliessenFragen(geaendert, alt, speichern)) zu(); };

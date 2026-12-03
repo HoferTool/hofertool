@@ -14,6 +14,8 @@ import Pruefung from "./Pruefung.jsx";
 import { QS_NEU, stammLaden, stammSpeichern } from "../daten/pruefbericht.js";
 import { stueckzeitText, stueckzeitFragen, stueckzeitSetzen, laengeText, laengeSetzen, artInfoFragen }
   from "../daten/stueckzahl.js";
+import { hocoNachErp, erpWert, gleichText, erpArtikelAnlegen } from "../daten/hocoErp.js";
+import { erpZugang, erpDarfSchreiben } from "../daten/erpRechte.js";
 
 const sicher = (name) => name.replace(/[^A-Za-z0-9.\-]/g, "_");
 
@@ -27,6 +29,37 @@ export default function HocoTeil({ t, darf, zurueck, nachAenderung }) {
     if (QS_NEU && !alt.istExtern()) stammLaden(t.hoco_nr).then((x) => { if (!weg) setPstKopf((x && x.kopf) || {}); }, () => {});
     return () => { weg = true; };
   }, [t.hoco_nr]);
+  // Der ERP-Artikel zur HOCO Nr. (seit 1.1049.0, Patrick 3. Dezember 2026, Variante A):
+  // er ist führend für Artikel, Zeichnung, Index und Material. undefined = noch
+  // nicht gelesen, null = keiner (oder kein Recht, das ERP zu lesen).
+  const [erp, setErp] = useState(undefined);
+  const [erpStand, setErpStand] = useState(0);
+  useEffect(() => {
+    let weg = false;
+    if (!erpZugang(alt.profil)) { setErp(null); return undefined; }
+    (async () => {
+      const r = await alt.db.from("erp_artikel").select("*").eq("art", "hofer").eq("nr", t.hoco_nr).limit(1);
+      const a = !r.error && (r.data || [])[0];
+      if (!a) { if (!weg) setErp(null); return; }
+      let roh = null;
+      if ((a.daten || {}).rohmaterial_id) {
+        const q = await alt.db.from("erp_artikel").select("nr").eq("id", a.daten.rohmaterial_id).maybeSingle();
+        roh = (q && q.data) || null;
+      }
+      if (!weg) setErp({ a, roh });
+    })().catch(() => { if (!weg) setErp(null); });
+    return () => { weg = true; };
+  }, [t, erpStand]);
+  const erpAnders = (feld, wert) => {
+    if (!erp) return null;
+    const e = gleichText(erpWert(erp.a, feld, erp.roh));
+    if (!e || e === gleichText(wert)) return null;
+    return <small className="hocoteil__erp" data-hoco-erp-anders={feld} title="Im ERP-Artikel steht etwas anderes. Abgleich: ERP → Stammdaten → Artikel → Abgleich mit HOCO Nr.">ERP: {e}</small>;
+  };
+  const erpAnlegen = async () => {
+    try { await erpArtikelAnlegen(t); alt.meldung("ERP-Artikel " + t.hoco_nr + " angelegt.", "gut"); setErpStand((x) => x + 1); }
+    catch (f) { alt.meldung(alt.fehlertext(f), "fehler"); }
+  };
   const { meldung, fehlertext } = alt;
   const db = alt.db;
   // Nach einer Änderung an den Stammdaten die ganze Liste frisch. Das
@@ -114,7 +147,9 @@ export default function HocoTeil({ t, darf, zurueck, nachAenderung }) {
       alt.merkeSchritt(label + " " + t.hoco_nr, [alt.rueckSetz("hoco_parts", { [feld]: t[feld] || null }, { hoco_nr: t.hoco_nr })]);
       // Materialmengen gleich neu rechnen (Regel „Materialmengen live“)
       if (feld === "material") materialTeilGeaendert(t.hoco_nr, { material: neu });
-      fertig(label + " gespeichert.");
+      // Auch in den ERP-Artikel (führend), damit beide gleich bleiben
+      const imErp = await hocoNachErp(t.hoco_nr, feld, neu);
+      fertig(label + " gespeichert" + (imErp ? ", auch im ERP-Artikel." : "."));
     } catch (f) { fehler(f); }
   };
   const indexStamm = async (jetzt) => {
@@ -126,7 +161,8 @@ export default function HocoTeil({ t, darf, zurueck, nachAenderung }) {
       const u = await db.from("hoco_parts").update({ index_nr: neuIdx }).eq("hoco_nr", t.hoco_nr);
       if (u.error) throw u.error;
       alt.merkeSchritt("Index " + t.hoco_nr, [alt.rueckSetz("hoco_parts", { index_nr: t.index_nr || null }, { hoco_nr: t.hoco_nr })]);
-      fertig("Index gespeichert.");
+      const imErp = neuIdx ? await hocoNachErp(t.hoco_nr, "index_nr", neuIdx) : false;
+      fertig("Index gespeichert" + (imErp ? ", auch im ERP-Artikel." : "."));
     } catch (f) { fehler(f); }
   };
   const indexFa = async (x) => {
@@ -188,6 +224,8 @@ export default function HocoTeil({ t, darf, zurueck, nachAenderung }) {
             <h2 className="hoco-teilnr">{t.hoco_nr}</h2>
           </div>
           {darf && <div className="karte__aktionen">
+            {/* Ohne ERP-Artikel: gleich anlegen, mit den Angaben von hier */}
+            {erp === null && (erpDarfSchreiben("artikel") || erpDarfSchreiben("stamm")) && <button className="knopf knopf--klein" id="hoco-erp-anlegen" onClick={erpAnlegen}>Im ERP anlegen</button>}
             <button className="knopf knopf--klein" id="hoco-bearb" onClick={bearbeiten}>Bearbeiten</button></div>}
         </div>
         {/* „Allgemeine Infos“ ist weg (Wunsch 5. Oktober 2026), die Spalte bleibt */}
@@ -196,12 +234,13 @@ export default function HocoTeil({ t, darf, zurueck, nachAenderung }) {
           {!alt.istExtern() && [["bezeichnung", "Artikel", t.bezeichnung], ["zeichnungs_nr", "Zeichnung", t.zeichnungs_nr],
             ...(QS_NEU ? [["alltol", "Allg. Toleranz", (pstKopf || {}).alltol]] : [])].map(([f, l, v]) => (
             <span className="hocoteil__angabe" key={f} data-hocoangabe={f}><small>{l}</small>
-              {darf ? <button className="knopf knopf--klein" onClick={() => angabeAendern(f, l, v)}>{v || "eintragen"}</button> : <b>{v || "—"}</b>}</span>))}
+              {darf ? <button className="knopf knopf--klein" onClick={() => angabeAendern(f, l, v)}>{v || "eintragen"}</button> : <b>{v || "—"}</b>}
+              {erpAnders(f, v)}</span>))}
           {/* Material bearbeitbar (seit 1.967.6, Patrick 29. November 2026:
               „kann das immer noch nicht bearbeiten“); vorher nur Text */}
           <span className="hocoteil__angabe" data-hocoangabe="material"><small>Material</small>
             {darf && !alt.istExtern() ? <button className="knopf knopf--klein" id="hoco-material-knopf" onClick={() => angabeAendern("material", "Material", t.material)}>{t.material || "eintragen"}</button>
-              : <b>{t.material || "—"}</b>}</span>
+              : <b>{t.material || "—"}</b>}{erpAnders("material", t.material)}</span>
           {mitLaenge && <span className="hocoteil__angabe" data-hocolaenge={t.teil_laenge_mm || ""}>
             <small>Länge</small>
             {darf
@@ -221,7 +260,8 @@ export default function HocoTeil({ t, darf, zurueck, nachAenderung }) {
               {darf
                 ? <button className="knopf knopf--klein" id="hoco-index-knopf" onClick={() => indexStamm(idx)}>{idx || "eintragen"}</button>
                 : <b>{idx}</b>}
-              {alle.length > 1 && <small> früher: {alle.filter((x) => x !== idx).join(", ")}</small>}</span>;
+              {alle.length > 1 && <small> früher: {alle.filter((x) => x !== idx).join(", ")}</small>}
+              {erpAnders("index_nr", idx)}</span>;
           })()}
           <span className="hocoteil__angabe"><small>Maschinentypen</small><b>{typenGenutzt.length}</b></span>
           <span className="hocoteil__angabe"><small>FA Nummern</small><b>{faListe.length}</b></span>

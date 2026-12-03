@@ -18780,3 +18780,11 @@ body.dunkel .qma-lb-kat--leer { background: #3a2a14; }
 .auf-rkm__titel--neu { color: #b3400b; }
 body.dunkel .auf-rkm__teil + .auf-rkm__teil { border-color: #5a4636; }
 #pad .pad-rkm-knopf--leer { opacity: .55; }
+
+/* 1.1049.0: HOCO Nr. und ERP-Artikel gleich halten. Hinweis „ERP: …“ unter
+   einer Angabe, die im ERP-Artikel anders steht, und die Abweichungsliste */
+.hocoteil__angabe .hocoteil__erp { display: block; color: #b45309; font-weight: 600; text-transform: none; letter-spacing: 0; margin-top: 3px; max-width: 16em; overflow-wrap: anywhere; }
+body.dunkel .hocoteil__angabe .hocoteil__erp { color: #fbbf24 !important; }
+.hoco-abgleich__knoepfe { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.hoco-abgleich__laenge { margin: 8px 0; padding: 10px 12px; }
+.hoco-abgleich__laenge p { margin: 0 0 6px; }

@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1049.0 (3. Dezember 2026): HOCO Nr. und ERP-Artikel gleich halten
+
+Patrick: „ist das seit wir das erp eingeführt haben harmonisiert, oder läuft das komplett separat?“ Es lief separat: das ERP hatte `hoco_parts` nur einmal mit „Aus HoferTool übernehmen“ abgeschrieben. Variante A: der ERP-Artikel ist führend für Artikel, Zeichnungs-Nr., Index und Material, `hoco_parts` wird nachgeführt. ERP → Stammdaten → Artikel → „Abgleich mit HOCO Nr.“ zeigt die Abweichungen (verschieden / nur HoferTool / nur ERP) mit „HoferTool gilt“ / „ERP gilt“ je Zeile oder für alle sichtbaren und „Leere Felder ergänzen“; dazu „Längen übernehmen“ für HOCO Nr. ohne Länge, deren ERP-Text eine hat (Patrick: „kannst du sie nicht aus dem artikelbeschrieb holen?“, auch `laengeVersuchen` nimmt den ERP-Text, wenn das Einrichtblatt keine hat). Fenster HOCO Nr.: Änderungen gehen in den ERP-Artikel, „ERP: …“ unter abweichenden Angaben, „Im ERP anlegen“ ohne ERP-Artikel. ERP-Artikel speichern und „Neuer Index“ führen `hoco_parts` nach (nur geänderte Angaben, leere überschreiben nichts). `sql/hoco-erp-gleich.sql` (Auslöser in beide Richtungen, Patrick spielt es ein). `src/daten/hocoErp.js`, `src/seiten/erp/HocoAbgleich.jsx`, Prüfstand `hoco_erp.py`.
+
 ## 1.1045.0 (3. Dezember 2026): Massnahmen aus Reklamationen in der Produktion verfolgen
 
 D5-Abstellmassnahmen im Artikel erscheinen beim nächsten FA je Arbeitsgang. Pad Mode: beim Einrichten blinkender Kasten, neue Massnahmen einzeln abhaken mit Person (auch nur HOFERTIME), bekannte Hinweise mit einem Klick; auch für Externe. Erstteilprüfung fragt „Fehler behoben?“, Endkontrolle „über die gesamte Menge wirksam?“, danach abgeschlossen. Stand in `rk_massnahmen` (`sql/rk-massnahmen.sql`), Übersicht im QMS unter „Massnahmen (KVP)“, Hinweise im FA und im Prüfprotokoll. Prüfstand `rk_massnahmen.py`.

@@ -634,6 +634,21 @@ export async function laengeVersuchen(nr, typId) {
     }
     if (m && !grund) grund = m.grund + (m.text ? ": " + m.text : "");
   }
+  // Sonst aus dem Text des ERP-Artikels (Patrick 3. Dezember 2026: „kannst du
+  // sie nicht aus dem artikelbeschrieb holen?“). Ohne ERP-Recht liefert die
+  // Abfrage nichts, dann bleibt es beim Einrichtblatt.
+  try {
+    const e = await alt.db.from("erp_artikel").select("bezeichnung, daten").eq("art", "hofer").eq("nr", nr).limit(1);
+    const a = !e.error && (e.data || [])[0];
+    const m = a ? [a.bezeichnung, (a.daten || {}).text].map(massLesen).find((x) => x && x.laenge) : null;
+    if (m) {
+      await alt.db.from("hoco_parts").update({ teil_d_mm: m.d, teil_laenge_mm: m.laenge,
+        teil_mass_bestaetigt: false, teil_mass_quelle: ("ERP-Artikel: " + m.text).slice(0, 160) })
+        .eq("hoco_nr", nr).is("teil_laenge_mm", null);
+      materialTeilGeaendert(nr).catch(() => null);
+      return { mm: m.laenge, sicher: false, text: m.text };
+    }
+  } catch (f) { /* geht auch ohne ERP */ }
   await alt.db.from("hoco_parts").update({ teil_mass_quelle:
     ("Nicht gefunden (" + LESEN_FASSUNG + "): " + (grund || "keine Länge im Blatt")).slice(0, 160) })
     .eq("hoco_nr", nr).is("teil_laenge_mm", null);
