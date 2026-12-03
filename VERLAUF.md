@@ -1939,3 +1939,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Neuer Test `pb_umbruch` (40 und 75 Zeilen, PC/iPad/Handy, 125 %/150 %, gerollt, abweichende Kopie); keyence_protokoll/keyence_mehrere bestätigen den Hinweis „Prüfmasse noch nicht bestätigt“.
 
 - **1.1032.0** (3. Dezember 2026) HOFER-ERP → Rechnungen → Fibu: **Debitoren-Export als TAF für Infoniqa ONE 50**, gleich aufgebaut wie die Gewatec-Dateien (Adr, PKd, OPd, Blg; Gutschriften „GT“, alle Beträge negativ; Datei `JJMMTT.taf` in Windows-1252). Korrekturen gegenüber Gewatec nach Patrick: immer `TIdx=3`; `Exp0` nach Land des Kunden (alles ausser Schweiz), nicht nach Währung; Konto 1105 und `ValFW` weiter nach Währung; Umlaute statt „?“; PLZ und Ort getrennt; jeder Kunde nur einmal. `src/daten/fibuTaf.js`, Prüfstand `erp_test.py`. Kreditoren bekommen keine Fibu-Schnittstelle (Patrick).
+
+## 1.1033.0 (3. Dezember 2026): Strg + P druckt nur das Blatt
+- Ist ein Fenster mit Knopf „Drucken“ offen (Betrachter mit Keyence-Bericht, PDF, Bild, Excel, Prüfprotokoll …), macht Strg + P dasselbe wie der Knopf: nur die Seiten, hochkant wie das Blatt, statt die ganze App quer mit der Leiste oben (Patrick: „bei drucken nur seite, das überall eigentlich“). Ohne solches Fenster druckt der Browser wie bisher. `src/teile/strgP.js`, Test `strg_p_drucken`.

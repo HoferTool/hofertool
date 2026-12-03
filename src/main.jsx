@@ -10,6 +10,8 @@ import "./alt/stil.css";
 import "./alt/app.js";
 // Fenster verschieben, mehrere offen, Fensterleiste oben
 import "./teile/fensterVerwalter.js";
+// Strg + P druckt das Blatt im obersten Fenster, nicht den Bildschirm
+import "./teile/strgP.js";
 // Profilbilder grau, sehr helle mässig umgekehrt
 import "./teile/profilbilder.js";
 // Dateien vom Computer in jedes Dateifeld ziehen
