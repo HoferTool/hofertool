@@ -1,4 +1,4 @@
-# Strg + P druckt im offenen Fenster nur das Blatt (1.1033.0, Patrick 3. Dezember 2026:
+# Strg + P druckt im offenen Fenster nur das Blatt (1.1034.0, Patrick 3. Dezember 2026:
 # „bei drucken nur seite, das überall eigentlich“), nicht den Bildschirm quer.
 import time, os, re
 from pruefstand import server_starten, FAKE, CH, PORT
