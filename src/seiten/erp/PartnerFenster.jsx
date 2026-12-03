@@ -14,6 +14,7 @@ import { allesLaden, einfuegen, aendern, loeschen, naechstePartnerNr, mapsLink, 
 import { belegOeffnen, belegStand } from "./Belege.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
+import { LB_KATEGORIEN } from "../../daten/lieferantenListe.js";
 import { useGewatecBelege, useGwAn, gwBelege, gwBelegOeffnen, gwSumme, gwStand, mitPreisGw, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
 
 // p: bestehender Partner oder null; art: kunde | lieferant (für neue)
@@ -40,6 +41,8 @@ function formAus(p, d, art) {
     sprache: pd.sprache || "de", waehrung: pd.waehrung || "CHF", ust: pd.ust || "", unsere_nr: pd.unsere_nr || "",
     sammel: !!pd.sammel, termin_art: pd.termin_art || "datum", mwst: pd.mwst ?? "", rechnung_mail: pd.rechnung_mail || "",
     notiz: pd.notiz || "",
+    // Lieferantenbewertung im QMS (seit 1.1044.0): A jedes Jahr, B wenn bestellt, C nie
+    lb_kat: (pd.lb || {}).kat || "",
     // Beilagen zum Lieferschein (seit 1.980.0, Patrick 30. November 2026: „Beilagen im Kunde …
     // Alles Texteingabefelder ausser Materialattest und Prüfbericht beilegen“)
     beil_attest: !!(pd.beilagen || {}).materialattest, beil_pruef: !!(pd.beilagen || {}).pruefbericht,
@@ -74,6 +77,7 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
         sprache: w.sprache, waehrung: w.waehrung, ust: w.ust, unsere_nr: w.unsere_nr, sammel: !!w.sammel,
         termin_art: w.termin_art, mwst: w.mwst, rechnung_mail: w.rechnung_mail, notiz: w.notiz,
         anschriften: w.anschriften, kontakte: w.kontakte,
+        ...(!kunde && w.lb_kat !== (((p0 && p0.daten) || {}).lb || {}).kat ? { lb: w.lb_kat ? { kat: w.lb_kat, aus: "von Hand", am: new Date().toISOString().slice(0, 10) } : null } : {}),
         ...(kunde ? { beilagen: { materialattest: !!w.beil_attest, pruefbericht: !!w.beil_pruef, text: w.beil_text } } : {}) } };
     const r = id ? (await aendern("erp_partner", id, zeile)) || { ...zeile, id, nr: (p || {}).nr } : await einfuegen("erp_partner", zeile);
     const n = await allesLaden();
@@ -177,6 +181,9 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
           {kunde && <KF label="Termin als KW drucken" typ="haken" name="termin_kw" wert={w.termin_art === "kw"}
             setzen={(x) => set("termin_art")(x ? "kw" : "datum")} />}
           {kunde && <KF label="MWST %" name="mwst" wert={w.mwst} setzen={set("mwst")} platzhalter="leer = 8.1, Ausland 0" />}
+          {!kunde && <KF label="Lieferantenbewertung" name="lb_kat" wert={w.lb_kat} setzen={set("lb_kat")}
+            auswahl={[["", "— nicht festgelegt"]].concat(LB_KATEGORIEN)} />}
+          {!kunde && <p className="klein">Für die jährliche Lieferantenbewertung im QMS: A jedes Jahr, B nur in Jahren mit Bestellungen, C nie.</p>}
         </div>
       </div>}
 

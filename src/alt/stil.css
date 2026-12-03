@@ -18701,3 +18701,13 @@ body.dunkel .erp-vs-punkte__neu { border-color: #6c86a8; color: #9cc3ff; }
 /* D6: Zusatztext aus D5 hinter dem Punkt (1.1043.0) */
 .rk-haken__zusatz { color: #7a4300; font-weight: 400; margin-left: 2px; }
 body.dunkel .rk-haken__zusatz { color: #f0b46a; }
+
+/* 1.1044.0 Lieferantenbewertung: Kategorie A/B/C aus dem HOFER-ERP in der Auswahl */
+.qma-lb-wahl label:has(.qma-lb-kat) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.qma-lb-kat { font-size: 13px; padding: 3px 4px; max-width: 210px; }
+.qma-lb-kat--leer { border-color: #d9822b; background: #fff6ea; }
+body.dunkel .qma-lb-kat--leer { background: #3a2a14; }
+@media (max-width: 600px) {
+  .qma-lb-wahl label:has(.qma-lb-kat) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .qma-lb-wahl label:has(.qma-lb-kat) .qma-lb-kat { grid-column: 2 / -1; max-width: none; }
+}

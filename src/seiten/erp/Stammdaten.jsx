@@ -1,5 +1,6 @@
 // Test ERP: Stammdaten (Lieferanten, Kunden, Artikel mit Index, Betriebsmittel,
 // Prüfmittel, Liefer- und Zahlungsbedingungen, Lager, Arbeitspläne)
+import { lbKatText } from "../../daten/lieferantenListe.js";
 import { useState } from "react";
 import { alt, useDaten } from "../../bruecke.jsx";
 import { formular, Tabelle, Suche, passt, tun, Feld, AG_FELDER, ohneSuche as ohneSuche0, sucheLeer, useListeAnzeigen } from "./teile.jsx";
@@ -124,13 +125,16 @@ function Partner({ d, neu, art }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Name, Ort, Ansprechpartner …" fokus />
         {listeHaken}
       </div>
-      <Tabelle kopf={["Nr.", "Name", art === "kunde" ? "Kundenart" : "Lieferantenart", "Ort", "Telefon", "E-Mail", "Links"]}
+      <Tabelle kopf={["Nr.", "Name", art === "kunde" ? "Kundenart" : "Lieferantenart", ...(art === "kunde" ? [] : ["Bewertung"]), "Ort", "Telefon", "E-Mail", "Links"]}
         leer={ohneSuche(suche) ? sucheLeer(art === "kunde" ? "Kunden" : "Lieferanten") : "Keine " + (art === "kunde" ? "Kunden" : "Lieferanten") + " gefunden."}
         zeilen={liste.map((p) => {
           const pd = p.daten || {}, ad = pd.adresse || {};
           const karte = mapsLink(ad);
           return { key: p.id, klasse: p.aktiv ? "" : "erp-blass", klick: () => partnerFensterOeffnen(d, neu, p),
-            zellen: [<b>{p.nr}</b>, p.name, p.gruppe || "", [ad.plz, ad.ort].filter(Boolean).join(" "), pd.telefon || "", pd.mail || "",
+            zellen: [<b>{p.nr}</b>, p.name, p.gruppe || "",
+              // Kategorie der Lieferantenbewertung (seit 1.1044.0)
+              ...(art === "kunde" ? [] : [<span title={lbKatText((pd.lb || {}).kat)} data-erp-lbkat={p.nr}>{(pd.lb || {}).kat || "–"}</span>]),
+              [ad.plz, ad.ort].filter(Boolean).join(" "), pd.telefon || "", pd.mail || "",
               <span className="erp-links" onClick={(e) => e.stopPropagation()}>
                 {pd.webseite && <a href={/^https?:/.test(pd.webseite) ? pd.webseite : "https://" + pd.webseite} target="_blank" rel="noreferrer">Web</a>}
                 {karte && <a href={karte} target="_blank" rel="noreferrer">Karte</a>}</span>] };

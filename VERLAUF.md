@@ -3,6 +3,16 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1044.0 (3. Dezember 2026): Lieferantenbewertung aus dem HOFER-ERP statt Gewatec
+
+Patrick: „die lieferantenbewertung kommt dann jetzt nicht mehr aus dem gewatec. somit muss die kategorisierung der zu bewertenden lieferanten im hofer erp gemacht werden.“
+
+- Neues Feld „Lieferantenbewertung“ beim ERP-Lieferanten (Reiter Parameter): A jedes Jahr bewerten, B bewerten wenn im Jahr bestellt, C nicht bewerten. Gespeichert in `erp_partner.daten.lb` = {kat, aus, am}, kein neues SQL. Spalte „Bewertung“ in Stammdaten → Lieferanten.
+- QMS → Lieferanten: Hauptknopf „Auswahl aus dem HOFER-ERP“. Zählt die Bestellungen des Jahres (eigene `erp_belege` und übernommene `erp_belege_gewatec`, je Bestell-Nr. einmal), listet alle mit Bestellungen plus alle A, hakt A und B mit Bestellungen an; Kategorie lässt sich in der Liste gleich ändern (schreibt ins ERP). Jahr: ab Oktober das laufende, sonst das Vorjahr; anderes Jahr zählt neu. Liste mit `quelle: "erp"` in `qma_texte` „lieferanten:<Jahr>“, PDF nennt die neue Auswahlregel.
+- Einmalige Übernahme beim ersten Öffnen (solange kein Lieferant eine Kategorie hat): Gewatec-Haken „Bewertung“ = A (Notz, Steeltec), in der letzten Auswahl der Bewertung = B, alle übrigen C.
+- „Gewatec-Liste einlesen“ bleibt klein für frühere Jahre.
+- Prüfstand `qm_lieferanten_erp.py`.
+
 ## 1.1035.0 (3. Dezember 2026): Gewatec-Lieferscheine und -Rechnungen als echte Belege
 
 - Der Gewatec-Abgleich (alle 15 Minuten) legt neue Lieferscheine, Rechnungen und Gutschriften ab 25. November 2026 als echte Belege im HOFER-ERP an, genau wie die einmalige Übernahme bis RE 2026009597 (Wunsch Patrick: „alles was neu kommt, seit wir den automatischen abgleich gestartet haben, nicht nur rechnungen“). Funktion `gw_belege_echt()` in `sql/gewatec-abgleich.sql`, Schritt 5b; beim Einspielen holt sie gleich alles seit 25. November nach.
