@@ -23,7 +23,8 @@ TEST.daten.erp_positionen.push({ id: 'aup1', beleg_id: 'au1', pos: 10, artikel_i
   { id: 'lsp1', beleg_id: 'ls1', pos: 10, artikel_id: 'ka1', menge: 10, bezug_id: 'aup1', daten: {} },
   { id: 'rep1', beleg_id: 're1', pos: 10, artikel_id: 'ka1', menge: 10, preis: 1, bezug_id: 'lsp1', daten: { ls: '2026LS4711' } },
   { id: 'rep2', beleg_id: 're2', pos: 10, artikel_id: 'ka2', menge: 10, preis: 1, daten: { ls: '2026LS4712' } },
-  { id: 'aup2', beleg_id: 'au2', pos: 10, artikel_id: 'ka2', menge: 50, daten: {} });
+  { id: 'aup2', beleg_id: 'au2', pos: 10, artikel_id: 'ka2', menge: 50, daten: {} },
+  { id: 'aup3', beleg_id: 'au2', pos: 20, artikel_id: 'ka1', menge: 70, daten: { abrufe: [{ bemerkung: 'ABRUF-77' }] } });
 """
 
 with sync_playwright() as p:
@@ -44,7 +45,7 @@ with sync_playwright() as p:
         return pg.inner_text("table") if pg.locator("table").count() else ""
     kopf = pg.inner_text("table thead") if pg.locator("table thead").count() else ""
     t = zeilen("KID-55501")
-    pruefe("2026AU901" in t and "2026AU902" not in t, "Suche nach Kunden-Artikelnr.")
+    pruefe("2026AU901" in t and "Hülse" not in t, "Suche nach Kunden-Artikelnr. (AU902 nur mit Pos. 20)")
     pruefe("Kunden-Art.-Nr." in pg.inner_text("table thead") and "Zeichnungsnr." in pg.inner_text("table thead") and "Bezeichnung" in pg.inner_text("table thead"), "Spaltenköpfe da")
     pruefe("ZX-77123" in t and "Lagerbolzen Probe" in t, "Zeichnungsnr. und Bezeichnung in der Zeile")
     t = zeilen("ZX-88000")
@@ -52,11 +53,20 @@ with sync_playwright() as p:
     t = zeilen("Hülse")
     pruefe("2026AU902" in t and "2026AU901" not in t, "Suche nach Bezeichnung")
     t = zeilen("CW614N")
-    pruefe("2026AU901" in t and "2026AU902" not in t, "Suche nach Material")
+    pruefe("2026AU901" in t and "Hülse" not in t, "Suche nach Material")
     pruefe("Messing Probestab CW614N" in t and "Material" in pg.inner_text("table thead"), "Spalte Material")
     t = zeilen("BEST-K-3344")
     pruefe("2026AU901" in t and "Bestellnr. Kunde" in pg.inner_text("table thead"), "Spalte Bestellnr. Kunde")
-    pg.screenshot(path="/tmp/auftrag.png")
+    # Eine Zeile je Position (1.1055.0)
+    t = zeilen("AU902")
+    n = pg.locator("tbody tr").count()
+    pruefe(n == 2 and pg.locator("tbody tr.erp-pos-folge").count() == 1, "Auftrag mit 2 Positionen = 2 Zeilen (%d)" % n)
+    pruefe("Pos." in pg.inner_text("table thead"), "Spalte Pos.")
+    t = zeilen("AU902 ABRUF-77")
+    pruefe(pg.locator("tbody tr").count() == 1 and "Lagerbolzen Probe" in t and "Hülse Probe" not in t, "Suche zeigt nur die passende Position")
+    t = zeilen("Lagerbolzen")
+    pruefe(pg.locator("tbody tr").count() == 2 and "2026AU901" in t and "2026AU902" in t and "Hülse" not in t, "Suche über Aufträge: nur passende Positionen")
+    zeilen("Probe"); pg.screenshot(path="/tmp/auftrag.png")
     # Reiter Artikel: Suche nach Kunden-Artikelnr. und Material
     pg.click("[data-erp-reiter='artikel']") if pg.locator("[data-erp-reiter='artikel']").count() else None
     pg.wait_for_timeout(500)

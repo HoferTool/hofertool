@@ -26,7 +26,8 @@ import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, AG_FORM } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, ZertLinks } from "./Zertifikate.jsx";
-import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
+import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN,
+  gwPartner, gwBetrag, gwStand, gwBelegOeffnen } from "./GewatecBelege.jsx";
 import { vsZeile } from "./faDaten.js";
 
 const heute = () => new Date().toISOString().slice(0, 10);
@@ -344,6 +345,53 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     const j = ((b.daten || {}).planwand || {}).job_id;
     return stk == null ? "…" : j && stk.has(j) ? <span data-erp-fa-stk="">{mengeText(stk.get(j))}</span> : "–";
   };
+  // Aufträge: eine Zeile je Position statt alles in einer Zeile (seit 1.1055.0, Patrick 3. Dezember 2026:
+  // „unterteile in der suchliste für aufträge in auftragspositionen. sonst ist zu viel in einer zeile“).
+  // Nr., Datum und Kunde stehen in jeder Zeile (Sortieren bleibt richtig), ab der zweiten Position grau.
+  // Bei einer Suche nur die Positionen, auf die sie passt; passt sie nur zum Kopf (Nr., Kunde), alle.
+  const posKopf = ["Nr.", "Pos.", "Datum", "Kunde", "Artikel", "Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Material", bestName, "Menge", "Netto CHF", "Stand"];
+  const posBest = (b, x) => [...new Set([(b.daten || {}).ihre_nr, (x.daten || {}).ihre_nr, x.ihre_nr]
+    .concat(((x.daten || {}).abrufe || []).map((a) => a.bemerkung)).filter((v) => v && String(v).trim()).map((v) => String(v).trim()))];
+  const posPassend = (kopfText, pos, text) => {
+    if (ohneSuche(suche) || pos.length < 2) return pos;
+    const treffer = pos.filter((x) => passt(suche, kopfText + " " + text(x)));
+    return treffer.length ? treffer : pos;
+  };
+  const posTextHt = (x) => [artikelText(d.artikelMap.get(x.artikel_id)), x.text || "", ((x.daten || {}).abrufe || []).map((a) => a.bemerkung || "").join(" "),
+    (x.daten || {}).ihre_nr || "", kundenText([x])].join(" ");
+  const posZeilenHt = (b, stand) => {
+    const p = d.partnerMap.get(b.partner_id) || {};
+    const alle = d.posJe.get(b.id) || [];
+    const pos = posPassend([b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, datumText(b.datum)].join(" "), alle, posTextHt);
+    return (pos.length ? pos : [null]).map((x, i) => {
+      const a = x && d.artikelMap.get(x.artikel_id);
+      const ix = x && posIdx(d, x);
+      const k = x ? kundenNummern(d, [x]) : { bz: [], ka: [], zn: [], mat: [] };
+      return {
+        key: b.id + ":" + (x ? x.id : ""), klasse: stand[1] + (i ? " erp-pos-folge" : ""), klick: () => belegOeffnen(d, neu, b),
+        zellen: [<b>{b.nr}</b>, x ? x.pos ?? "" : "", datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
+          x ? (a ? a.nr + (ix ? " " + ix : "") : x.text || "") : "",
+          <span data-erp-bezeichnung="">{k.bz.join(", ")}</span>, <span data-erp-kunden-art="">{k.ka.join(", ")}</span>,
+          <span data-erp-zeichnung="">{k.zn.join(", ")}</span>, <span data-erp-material="">{k.mat.join(", ")}</span>,
+          <span data-erp-bestellnr="">{kurzListe(x ? posBest(b, x) : posBest(b, {}))}</span>,
+          x ? mengeText(zahl(x.menge)) : "", x ? chf(posBetrag(x)) : "", stand[0]],
+      };
+    });
+  };
+  const posZeilenGw = (b) => {
+    const pos = posPassend([b.nr, b.partner, datumText(b.datum)].join(" "), b.pos,
+      (z) => [z.artikelcode, z.text, z.charge, z.ihre_nr, kundenText([z])].filter(Boolean).join(" "));
+    const stand = gwStand(b);
+    return pos.map((z, i) => {
+      const k = kundenNummern(d, [z]);
+      return {
+        key: b.key + ":" + i, klasse: "erp-gewatec" + (i ? " erp-pos-folge" : ""), klick: () => gwBelegOeffnen(d, b.typ, b.nr),
+        zellen: [<b>{b.nr}</b>, (z.daten && z.daten.pos) || "", datumText(b.datum), gwPartner(d, b), gwArtikel(d, z) || "",
+          k.bz.join(", "), k.ka.join(", "), k.zn.join(", "), k.mat.join(", "), kurzListe(posBest({}, z)),
+          mengeText(Number(z.menge) || 0) + (z.einheit ? " " + z.einheit : ""), chf(gwBetrag(z) || 0), stand],
+      };
+    });
+  };
   return (
     <>
       <div className="mat-kopf">
@@ -364,6 +412,9 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
           <label className="feld-haken" data-erp-fa-filter="verp" title="Ohne Gebinde HoCo und Stulpschachtel"><input type="checkbox" checked={zf.verp} onChange={(e) => zfUm("verp", e.target.checked)} /><span>Mit Spez. Verpackung</span></label></span>}
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
+      {mitKunde ? <Tabelle kopf={posKopf}
+        leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
+        zeilen={liste.flatMap(({ b, stand }) => posZeilenHt(b, stand)).concat(gwListe.flatMap(posZeilenGw))} /> :
       <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(zusatzKopf).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
           .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
@@ -380,7 +431,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
               mitPreis(typ) ? chf(belegSumme(d, b).netto) : mengeText(pos.reduce((s, x) => s + zahl(x.menge), 0))]
               .concat(mitStand ? [vsZelle(d, pos, "verpackung"), vsZelle(d, pos, "liefer"), zaZelle(d, b), planwandZelle(b)] : []).concat([typ === "fertigung" ? faStandZelle(d, b, stand[0]) : stand[0]]),
           }, b.nr);
-        }).concat(gwListenZeilen(d, gwListe, typ, zusatzKopf.length ? gwZusatz : null).map((z, i) => mitZert(z, gwListe[i].nr)))} />
+        }).concat(gwListenZeilen(d, gwListe, typ, zusatzKopf.length ? gwZusatz : null).map((z, i) => mitZert(z, gwListe[i].nr)))} />}
       {mitGw && gwAn && !warten && !nurOffen && <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 1000)} />}
     </>
   );

@@ -18806,3 +18806,9 @@ body.dunkel .hocoteil__angabe .hocoteil__erp { color: #fbbf24 !important; }
 /* QMS → KVP: Zeile öffnet die Reklamation (1.1051.0) */
 .qma-kvp__zeile { cursor: pointer; }
 .qma-kvp__zeile:hover td { background: rgba(0, 90, 160, .06); }
+
+/* ERP Aufträge: eine Zeile je Position; ab der zweiten Position Kopfangaben grau und ohne Trennlinie (seit 1.1055.0) */
+.erp-tabelle tr:has(+ tr.erp-pos-folge) td { border-bottom-style: dotted; }
+.erp-tabelle tr.erp-pos-folge td:nth-child(-n+4):not(:nth-child(2)) { color: #9aa3ae; }
+.erp-tabelle tr.erp-pos-folge td:nth-child(1) b { font-weight: 500; }
+body.dunkel .erp-tabelle tr.erp-pos-folge td:nth-child(-n+4):not(:nth-child(2)) { color: #8b949e !important; }

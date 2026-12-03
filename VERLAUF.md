@@ -2040,3 +2040,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Reklamation löschen räumt die Punkte in allen Einträgen der HOCO Nr. weg und meldet, wenn das Ändern nicht erlaubt war.
 - `sql/artikel-hinweise-aufraeumen.sql`: Funktion `artikel_vorschriften` wählt den aktuellen Eintrag und zeigt Punkte gelöschter Reklamationen nie mehr; entfernt sie einmalig aus allen Artikeln (Sicherung in `erp_artikel_vs_sicherung`), aus `rk_massnahmen` und `app_config.qs_massnahmen`. Prüfstand `artikel_hinweise_index.py`.
 - „Materialattest bestellen!“ bei 10007-0026 stammt aus dem Gewatec-Arbeitsplan 554, Arbeitsgang „1 MATERIAL“, Textzeile 3 (Übernahme der Arbeitsgang-Texte vom 3.12.).
+
+## 1.1055.0 (3. Dezember 2026): ERP-Aufträge eine Zeile je Position
+- Reiter Aufträge: jede Auftragsposition eine eigene Zeile mit Pos., Artikel, Bezeichnung, Kunden-Art.-Nr., Zeichnungsnr., Material, Bestellnr. Kunde (Kopf, Position, Abruf-Bemerkungen), Menge, Netto CHF und Stand; Nr., Datum, Kunde ab der zweiten Position grau. Bei einer Suche nur die passenden Positionen (passt sie nur zum Kopf, alle). Gewatec-Aufträge ebenso. Test in `pruefstand/erp_auftrag_suche.py`.
