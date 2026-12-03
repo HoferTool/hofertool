@@ -1955,3 +1955,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1036.0** (3. Dezember 2026) QS → Prüfberichte → Vorlage → **Drucken**: leeres Protokoll für **ein Teil** (eine breite Spalte Ist statt Teil 1–5), unten ein grosses Feld **Notizen** und Datum/Visum (Wunsch Patrick).
 
 - **1.1037.0** (3. Dezember 2026) Pad → **PP QS** (bei Rüsten statt Art. Info): Knopf **„🖨 Leer drucken“** gibt das leere Protokoll für ein Teil zum Ausfüllen von Hand (Nr., Soll, Ist, Prüfmittel, grosses Feld Notizen, Datum/Visum; ohne Masse nach der Produktion). Gemeinsam mit Vorlage → Drucken in `src/seiten/qs/leerProtokoll.js`. Test in `pad_ppqs`.
+- **1.1037.1** (3. Dezember 2026) Fibu-Export (TAF): Belege aufsteigend nach Nummer wie im Gewatec, die tiefste Rechnungsnummer zuerst (Patrick: „du musst mit der tiefsten rechnungsnummer anfangen, damit der export identisch kommt“).

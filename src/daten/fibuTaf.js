@@ -60,7 +60,10 @@ export function fibuTaf(d, belege, summe) {
   const ops = [];
   const blg = [];
   const code = (id) => ((d.bedingungen || []).find((x) => x.id === id) || {}).code;
-  for (const b of belege) {
+  // Aufsteigend nach Beleg-Nr., wie Gewatec, damit die Datei gleich herauskommt (Patrick 3. Dezember 2026:
+  // „du musst mit der tiefsten rechnungsnummer anfangen“). Die Liste im ERP zeigt die neusten oben.
+  const sortiert = [...belege].sort((a, b) => String(a.nr).localeCompare(String(b.nr), "de", { numeric: true }));
+  for (const b of sortiert) {
     const p = d.partnerMap.get(b.partner_id) || {};
     const pd = p.daten || {};
     const ad = pd.adresse || {};
