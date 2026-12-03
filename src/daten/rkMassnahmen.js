@@ -113,7 +113,11 @@ export async function massnahmenLaden(hoco) {
     p.zeile = z;
     p.status = z ? z.status || "offen" : (lok[schluessel(p.rk_id, p.text)] || "offen");
   }
-  return { hoco: nr, punkte, ohneTabelle };
+  // Material Infos (1.1056.0): eigene Liste, nur fürs Auftragsfenster der Planwand
+  const material = vs && vs.punkte && Array.isArray(vs.punkte.material)
+    ? vs.punkte.material.map((p) => String((typeof p === "string" ? p : p && p.text) || "").trim()).filter(Boolean)
+    : String((vs && vs.material) || "").split("\n").map((t) => t.trim()).filter(Boolean);
+  return { hoco: nr, punkte, material, ohneTabelle };
 }
 
 // Hat der Punkt in diesem FA den Schritt schon beantwortet?

@@ -18812,3 +18812,7 @@ body.dunkel .hocoteil__angabe .hocoteil__erp { color: #fbbf24 !important; }
 .erp-tabelle tr.erp-pos-folge td:nth-child(-n+4):not(:nth-child(2)) { color: #9aa3ae; }
 .erp-tabelle tr.erp-pos-folge td:nth-child(1) b { font-weight: 500; }
 body.dunkel .erp-tabelle tr.erp-pos-folge td:nth-child(-n+4):not(:nth-child(2)) { color: #8b949e !important; }
+
+/* Material Infos im Auftragsfenster der Planwand (1.1056.0) */
+.auf-rkm__material { margin: 2px 0 0; padding-left: 18px; }
+.auf-rkm__material li { margin: 1px 0; }

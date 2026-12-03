@@ -320,7 +320,9 @@ export async function drehenAbmeldenFragen(j) {
 // artikeln anzeigen, als liste. die erst zu behandelnden punkte sollen hervorgehoben sein“)
 export function AuftragHinweise({ hoco }) {
   const [d] = useMassnahmen(hoco, "");
-  if (!d || !d.punkte.length) return null;
+  // Material Infos nur hier und nicht für Externe (neue Funktion, Patrick 3. Dezember 2026)
+  const material = d && !alt.istExtern() ? d.material || [] : [];
+  if (!d || (!d.punkte.length && !material.length)) return null;
   // Patrick 3. Dezember 2026: „kategorisiere die angaben in neue vorgaben und schon bekannte
   // vorgaben. nenne es nicht vorschriften, sondern hinweise aus dem artikel“
   const neu = d.punkte.filter((p) => p.rk_id && p.status !== "wirksam");
@@ -332,6 +334,8 @@ export function AuftragHinweise({ hoco }) {
         <RkListe punkte={neu} /></div> : null}
       {bekannt.length ? <div className="auf-rkm__teil" data-auf-rkm-bekannt=""><b className="auf-rkm__titel">Schon bekannte Vorgaben</b>
         <RkListe punkte={bekannt} /></div> : null}
+      {material.length ? <div className="auf-rkm__teil" data-auf-rkm-material=""><b className="auf-rkm__titel">Material Infos</b>
+        <ul className="auf-rkm__material">{material.map((t, i) => <li key={i}>{t}</li>)}</ul></div> : null}
     </div>
   );
 }

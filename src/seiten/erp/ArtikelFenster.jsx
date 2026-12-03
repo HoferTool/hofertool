@@ -75,6 +75,10 @@ const VORSCHRIFTEN = [
   ["liefer", "Liefervorschriften", "z.B. chargenrein, ein Artikel pro Lieferschein, Schmelze-Nr. auf Lieferschein"],
   ["pruef", "Prüfvorgaben", "z.B. 100% Sichtkontrolle, AQL, SPC"],
   ["fertigung", "Fertigungshinweise", "z.B. gratfrei, Drehbild, Rundlauf"],
+  // Texte aus dem Gewatec-Arbeitsgang „Material bereitstellen“ (Patrick 3. Dezember 2026: „mach einen
+  // bereich im artikel Material Infos … Es sind wichtige informationen. anzeigen nur im planwand auftrag“).
+  // Nicht im Pad, FA, Prüfprotokoll oder Lieferschein, darum nicht in BEREICHE von rkMassnahmen.js.
+  ["material", "Material Infos", "z.B. Materialattest bestellen, vom Kunden beigestellt, Magnet prüfen"],
 ];
 
 const kundenBeilagen = (d, kid) => (((d && kid && d.partnerMap.get(kid)) || {}).daten || {}).beilagen || {};
