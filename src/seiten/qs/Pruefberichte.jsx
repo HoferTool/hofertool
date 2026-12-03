@@ -807,15 +807,19 @@ function VorlageLeer({ v, zurueck }) {
     const k = w.kopf || {};
     const kf = [["HOCO Nr.", v.hoco], ["Artikel", k.bezeichnung], ["Zeichnung", k.zeichnung], ["Index", k.index], ["Allg. Toleranz", k.alltol]]
       .filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small><b>" + h(x) + "</b></div>").join("");
-    // Leeres Protokoll zum Ausfüllen von Hand: ohne Spalte Toleranz (Min … Max),
-    // nur Nr., Soll, leere Teil-Spalten und Prüfmittel (Wunsch Patrick 3. Dezember 2026)
-    const sp = TEILE + 3;
+    // Leeres Protokoll zum Ausfüllen von Hand für EIN Teil: ohne Spalte Toleranz,
+    // nur Nr., Soll, eine breite Spalte Ist, Prüfmittel und unten ein grosses Feld
+    // für Notizen (Wunsch Patrick 3. Dezember 2026: „nur für ein Teil und noch ein
+    // längeres Feld für eventuelle Notizen“)
+    const sp = 4;
     const reihen = w.zeilen.map((z) => ("abschnitt" in z)
       ? "<tr class='ab'><td colspan='" + sp + "'>" + h(z.abschnitt) + "</td></tr>"
-      : "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td>" + "<td></td>".repeat(TEILE) + "<td>" + h(pmAnzeige(z)) + "</td></tr>").join("");
-    const html = "<style>" + STIL + "</style><style>.pbp{font-family:Arial,sans-serif;color:#111;font-size:10pt}.pbp h1{font-size:15pt;margin:0 0 6px;color:#003884}.pbp .pbp-kf{display:grid;grid-template-columns:repeat(4,1fr);gap:3px 12px;margin-bottom:8px}.pbp .pbp-kf small{color:#666;display:block;font-size:8pt}.pbp table{width:100%;border-collapse:collapse}.pbp th,.pbp td{border:1px solid #999;padding:2px 4px;text-align:left;font-size:9pt;height:7mm}.pbp th{background:#e8eef6}.pbp tr.ab td{background:#f3f3f3;font-weight:700}</style>"
+      : "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td></td><td>" + h(pmAnzeige(z)) + "</td></tr>").join("");
+    const html = "<style>" + STIL + "</style><style>.pbp{font-family:Arial,sans-serif;color:#111;font-size:10pt}.pbp h1{font-size:15pt;margin:0 0 6px;color:#003884}.pbp .pbp-kf{display:grid;grid-template-columns:repeat(4,1fr);gap:3px 12px;margin-bottom:8px}.pbp .pbp-kf small{color:#666;display:block;font-size:8pt}.pbp table{width:100%;border-collapse:collapse}.pbp th,.pbp td{border:1px solid #999;padding:2px 4px;text-align:left;font-size:9pt;height:7mm}.pbp th{background:#e8eef6}.pbp tr.ab td{background:#f3f3f3;font-weight:700}.pbp .pbp-ist{width:28%}.pbp .pbp-notiz{margin-top:10px;border:1px solid #999;min-height:45mm;padding:3px 5px;break-inside:avoid}.pbp .pbp-notiz small{color:#666;font-size:8pt}.pbp .pbp-fuss{display:flex;gap:24px;margin-top:10px}.pbp .pbp-fuss div{flex:1;border-bottom:1px solid #999;padding-top:8mm;font-size:8pt;color:#666}</style>"
       + briefkopf() + "<div class='inhalt pbp'><h1>" + h(titel) + "</h1><div class='pbp-kf'>" + kf + "</div><table><thead><tr><th>Nr.</th><th>Soll</th>"
-      + [...Array(TEILE)].map((_, i) => "<th>Teil " + (i + 1) + "</th>").join("") + "<th>Prüfmittel/Hinweis</th></tr></thead><tbody>" + reihen + "</tbody></table></div>";
+      + "<th class='pbp-ist'>Ist</th><th>Prüfmittel/Hinweis</th></tr></thead><tbody>" + reihen + "</tbody></table>"
+      + "<div class='pbp-notiz'><small>Notizen</small></div>"
+      + "<div class='pbp-fuss'><div>Datum</div><div>Visum</div></div></div>";
     try {
       const { blattPdf } = await import("./achtdPdf.js");
       const blob = await blattPdf(html, titel);
