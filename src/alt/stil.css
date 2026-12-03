@@ -18656,3 +18656,18 @@ body.dunkel .pst-seitenleiste { background: #2a3240; }
    breit, „Notizbücher“ lief links und rechts hinaus; 1.1030.1) */
 .pad-geteilt > .pad-app { container-type: inline-size; }
 .pad-geteilt > .pad-app .pad-app__name { max-width: 100%; font-size: min(.78rem, 14cqw); letter-spacing: 0; }
+
+/* 1.1040.0: Reklamation, Felder suchen im ERP (Vorschläge unter dem Feld) */
+.rk-raster .feld { position: relative; }
+.rk-erp-liste { position: absolute; z-index: 40; left: 0; top: 100%; margin-top: 2px; width: 100%;
+  max-height: 320px; overflow-y: auto; background: #fff; border: 1px solid #c5cfdd; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 40, 80, .18); padding: 4px; }
+
+.rk-erp-treffer { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px;
+  padding: 6px 8px; cursor: pointer; font: inherit; color: #1b2a3d; }
+.rk-erp-treffer b { display: block; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-erp-treffer small { display: block; color: #5b6b80; font-size: 12px; line-height: 1.35; }
+.rk-erp-treffer:hover, .rk-erp-treffer.aktiv { background: #e8f0fb; }
+.rk-erp-leer { padding: 8px; color: #5b6b80; font-size: 13px; }
+body.dunkel .rk-erp-liste { background: #1f2733; border-color: #3a4656; }
+body.dunkel .rk-erp-treffer:hover, body.dunkel .rk-erp-treffer.aktiv { background: #2d3a4d; }

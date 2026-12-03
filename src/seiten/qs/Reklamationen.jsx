@@ -19,6 +19,7 @@ import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { passtWoerter } from "../../teile/Suchfeld.jsx";
 import { useSeitenSuche } from "../../teile/seitenSuche.js";
 import { achtdVorschau } from "./achtdBlatt.js";
+import { erpSuchen, ERP_FELDER, RK_ZIEL } from "../../daten/rkErpSuche.js";
 import { massnahmeVeroeffentlichen, quittungenFuerRk } from "../../planwand/QsMassnahmen.jsx";
 
 export const ARTEN = [
@@ -819,6 +820,99 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
     } catch (f) { alt.meldung("Bericht ging nicht: " + alt.fehlertext(f), "fehler"); }
   };
 
+  // Felder im Schritt „Teil und Mengen“ suchen in den ERP-Stamm- und Bewegungsdaten
+  // (seit 1.1040.0, Wunsch Patrick 3. Dezember 2026): Vorschläge unter dem Feld,
+  // ein Vorschlag füllt alle passenden Felder (src/daten/rkErpSuche.js)
+  const [erp, setErp] = useState({ feld: null, liste: [], laedt: false, wahl: -1, fuer: "" });
+  const imKopf = (n) => !!(RK_ZIEL.find((z) => z[0] === n) || [])[2];
+  const wertVon = (n) => String((imKopf(n) ? (w.kopf || {})[n] : w[n]) || "");
+  const erpText = erp.feld ? wertVon(erp.feld) : "";
+  useEffect(() => {
+    if (!erp.feld || !darf) return undefined;
+    const feldJetzt = erp.feld, text = erpText;
+    let weg = false;
+    setErp((e) => (e.feld === feldJetzt ? { ...e, laedt: true } : e));
+    const z = setTimeout(() => {
+      erpSuchen(feldJetzt, text, { hocoNr: w.hoco_nr }).then((liste) => {
+        if (!weg) setErp((e) => (e.feld === feldJetzt ? { ...e, liste, laedt: false, wahl: -1, fuer: text } : e));
+      }, () => { if (!weg) setErp((e) => ({ ...e, liste: [], laedt: false })); });
+    }, 280);
+    return () => { weg = true; clearTimeout(z); };
+  }, [erp.feld, erpText, darf]); // eslint-disable-line react-hooks/exhaustive-deps
+  const erpZu = () => setErp({ feld: null, liste: [], laedt: false, wahl: -1, fuer: "" });
+  const erpUebernehmen = (tr) => {
+    const g = new Set();
+    setW((x) => {
+      const n = { ...x, kopf: { ...(x.kopf || {}) } };
+      for (const [f, label, kopf] of RK_ZIEL) {
+        const v = tr.felder[f];
+        if (leer(v)) continue;
+        const bisher = kopf ? n.kopf[f] : n[f];
+        if (String(bisher == null ? "" : bisher) === String(v)) continue;
+        if (kopf) n.kopf[f] = v; else n[f] = v;
+        g.add(label);
+      }
+      // Kunde aus dem Beleg bzw. Artikel, nur wenn noch keiner eingetragen ist
+      if (x.art === "kunde" && leer(n.partner) && !leer(tr.felder.partner)) {
+        const p = stammFinden("kunde", tr.felder.partner);
+        const l = [];
+        if (p) stammEinsetzen(n, p, l); else { n.partner = tr.felder.partner; l.push("Kunde"); }
+        l.forEach((y) => g.add(y));
+      }
+      return n;
+    });
+    erpZu();
+    setTimeout(() => setHinweis(g.size ? "Aus dem ERP (" + tr.quelle + ") ausgefüllt: " + [...g].join(", ") + "." : "Die Felder passen schon zu diesem Vorschlag."), 0);
+  };
+  const erpTaste = (e) => {
+    if (!erp.feld) return;
+    const l = erp.liste;
+    if (e.key === "ArrowDown" && l.length) { e.preventDefault(); setErp((x) => ({ ...x, wahl: Math.min(l.length - 1, x.wahl + 1) })); }
+    else if (e.key === "ArrowUp" && l.length) { e.preventDefault(); setErp((x) => ({ ...x, wahl: Math.max(-1, x.wahl - 1) })); }
+    else if (e.key === "Enter" && erp.wahl >= 0 && l[erp.wahl]) { e.preventDefault(); erpUebernehmen(l[erp.wahl]); }
+  };
+  // Escape schliesst zuerst nur die Vorschläge, nicht das Fenster: vor der
+  // zentralen Escape-Behandlung (document, capture) am window abfangen
+  const erpListeOffen = !!erp.feld && (erp.liste.length > 0 || erp.laedt);
+  useEffect(() => {
+    if (!erpListeOffen) return undefined;
+    const h = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); erpZu(); } };
+    window.addEventListener("keydown", h, true);
+    return () => window.removeEventListener("keydown", h, true);
+  }, [erpListeOffen]);
+  const erpFeld = (n, blur) => (ERP_FELDER[n] && darf ? {
+    autoComplete: "off", "data-erp-suche": n, "aria-autocomplete": "list", "aria-expanded": erp.feld === n && erp.liste.length > 0,
+    onFocus: () => setErp((e) => (e.feld === n ? e : { feld: n, liste: [], laedt: false, wahl: -1, fuer: "" })),
+    onKeyDown: erpTaste,
+    // nach einer Wahl bleibt der Fokus im Feld: Weitertippen sucht wieder
+    onInput: () => setErp((e) => (e.feld === n ? e : { feld: n, liste: [], laedt: false, wahl: -1, fuer: "" })),
+    onBlur: (e) => {
+      const el = e.target;
+      // kurz warten; ist das Feld inzwischen wieder im Fokus, bleibt die Liste
+      setTimeout(() => { if (document.activeElement !== el) setErp((x) => (x.feld === n ? { feld: null, liste: [], laedt: false, wahl: -1, fuer: "" } : x)); }, 150);
+      if (blur) blur(e);
+    },
+  } : { onBlur: blur });
+  // Liste so breit wie nötig, aber nie über den Rand des Formulars hinaus
+  const erpListeLage = (el) => {
+    if (!el) return;
+    const raster = el.closest(".rk-raster"), feld = el.parentElement;
+    if (!raster || !feld) return;
+    const r = raster.getBoundingClientRect(), f = feld.getBoundingClientRect();
+    const b = Math.min(380, r.width);
+    el.style.width = Math.max(f.width, b) + "px";
+    el.style.left = Math.min(0, r.right - f.left - Math.max(f.width, b)) + "px";
+  };
+  const erpListe = (n) => erp.feld === n && (erp.liste.length > 0 || (erp.laedt && wertVon(n).trim().length >= 2)) && (
+    <div className="rk-erp-liste" id="rk-erp-liste" role="listbox" onMouseDown={(e) => e.preventDefault()} ref={erpListeLage}>
+      {!erp.liste.length && <div className="rk-erp-leer">Suche im ERP …</div>}
+      {erp.liste.map((tr, i) => (
+        <button key={tr.k} type="button" role="option" aria-selected={i === erp.wahl} data-erp-treffer={tr.k}
+          className={"rk-erp-treffer" + (i === erp.wahl ? " aktiv" : "")} onClick={() => erpUebernehmen(tr)}>
+          <b>{tr.titel}</b><small>{tr.unter}</small>
+        </button>))}
+    </div>);
+
   const K = (n, label, extra = {}) => (
     <label className={"feld" + (extra.breit ? " rk-breit" : "")}>
       <span>{label}</span>
@@ -826,8 +920,9 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
         ? <textarea id={"rk-k-" + n} rows={extra.zeilen} value={(w.kopf || {})[n] || ""} placeholder={extra.ph || ""} disabled={!darf}
             onChange={(e) => setzeKopf(n, e.target.value)} />
         : <input id={"rk-k-" + n} type={extra.typ || "text"} value={(w.kopf || {})[n] || ""} placeholder={extra.ph || ""}
-            disabled={!darf} list={extra.liste} inputMode={extra.zahl ? "decimal" : undefined}
+            disabled={!darf} list={extra.liste} inputMode={extra.zahl ? "decimal" : undefined} {...erpFeld(n)}
             onChange={(e) => setzeKopf(n, e.target.value)} />}
+      {erpListe(n)}
     </label>
   );
   const T = (n, label, extra = {}) => (
@@ -838,8 +933,9 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
             onChange={(e) => setze(n, e.target.value)} />
         : <input id={"rk-f-" + n} type={extra.typ || "text"} value={w[n] == null ? "" : w[n]} placeholder={extra.ph || ""}
             disabled={!darf} list={extra.liste} inputMode={extra.zahl ? "decimal" : undefined}
-            data-fokus={extra.fokus ? "" : undefined} onBlur={extra.blur}
+            data-fokus={extra.fokus ? "" : undefined} {...erpFeld(n, extra.blur)}
             onChange={(e) => setze(n, e.target.value)} />}
+      {erpListe(n)}
     </label>
   );
   // Frühere Reklamationen derselben HOCO Nr.: ihre Häkchen lassen sich übernehmen,
