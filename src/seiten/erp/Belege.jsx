@@ -15,7 +15,7 @@ import { beilagenFragen } from "./Beilagen.jsx";
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
-  partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, belegSumme, chargeVerfolgen,
+  partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
@@ -468,7 +468,7 @@ function bedAuswahl(d, art) {
 
 function anschriften(p, typ) {
   const pd = (p && p.daten) || {};
-  const haupt = { name: p ? p.name : "", ...(pd.adresse || {}) };
+  const haupt = hauptAdresse(p);
   return [["haupt", haupt]].concat((pd.anschriften || []).filter((a) => !typ || a.typ === typ).map((a, i) => ["a" + i, a]));
 }
 

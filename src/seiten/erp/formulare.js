@@ -17,7 +17,7 @@ import { alt } from "../../bruecke.jsx";
 import { briefkopfHtml, BRIEF_CSS } from "../../teile/briefkopf.js";
 import { schreibenPruefen } from "../../daten/erpRechte.js";
 import { adresseText, chf, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
-  posBetrag, kwText, folgePositionen, BELEGTYP } from "../../daten/erp.js";
+  posBetrag, kwText, hauptAdresse, folgePositionen, BELEGTYP } from "../../daten/erp.js";
 
 const esc = (t) => alt.esc(t == null ? "" : String(t));
 const n = (v) => { const m = /-?\d[\d']*(?:[.,]\d+)?/.exec(String(v ?? "")); return m ? Number(m[0].replace(/'/g, "").replace(",", ".")) || 0 : 0; };
@@ -384,7 +384,7 @@ function partnerInfo(d, b, anschrift) {
   const p = d.partnerMap.get(b.partner_id) || {};
   const pd = p.daten || {};
   const kontakt = (pd.kontakte || [])[0] || {};
-  return { p, pd, an: anschrift || { name: p.name, ...(pd.adresse || {}) }, tel: pd.telefon || kontakt.telefon || "", fax: pd.fax || "", kontakt };
+  return { p, pd, an: anschrift || hauptAdresse(p), tel: pd.telefon || kontakt.telefon || "", fax: pd.fax || "", kontakt };
 }
 
 // Lieferplan einer Position (Abrufe oder der eine Termin)

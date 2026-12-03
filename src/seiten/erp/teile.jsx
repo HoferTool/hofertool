@@ -5,7 +5,7 @@ import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { adresseText, chf, datumText, mengeText, terminText, belegSumme, BELEGTYP, artikelText, artikelIdxText, posIdx, posPe, posBetrag, peKurz, kwText, folgePositionen,
-  HOFER_LAGERARTEN, istHoferLager, lagerFuer, lagerName, lagerplatzId, bestand } from "../../daten/erp.js";
+  HOFER_LAGERARTEN, istHoferLager, lagerFuer, lagerName, lagerplatzId, bestand, hauptAdresse } from "../../daten/erp.js";
 
 // Felder eines Arbeitsgangs (Arbeitsplan beim Artikel und Fenster Arbeitsplan)
 export const AG_FELDER = [
@@ -212,7 +212,7 @@ export function belegDrucken(d, b) {
   const t = BELEGTYP[b.typ];
   const p = d.partnerMap.get(b.partner_id) || {};
   const pd = p.daten || {};
-  const an = (b.daten && b.daten.anschrift) || { name: p.name, ...(pd.adresse || {}) };
+  const an = (b.daten && b.daten.anschrift) || hauptAdresse(p);
   const pos = d.posJe.get(b.id) || [];
   const mitPreis = b.typ !== "lieferschein" && b.typ !== "fertigung";
   const s = belegSumme(d, b);

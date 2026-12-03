@@ -33,7 +33,8 @@ function formAus(p, d, art) {
   const ad = pd.adresse || {};
   return {
     nr: p ? p.nr : naechstePartnerNr(d, art), name: p ? p.name : "", gruppe: (p && p.gruppe) || "", aktiv: p ? p.aktiv !== false : true,
-    name2: ad.name2 || "", strasse: ad.strasse || "", plz: ad.plz || "", ort: ad.ort || "", land: ad.land || "CH",
+    // Name 1 getrennt vom Matchcode wie im Gewatec (seit 1.1038.0); ohne eigenen Wert der Matchcode
+    name1: ad.name1 || (p ? p.name : ""), name2: ad.name2 || "", strasse: ad.strasse || "", plz: ad.plz || "", ort: ad.ort || "", land: ad.land || "CH",
     telefon: pd.telefon || "", mail: pd.mail || "", webseite: pd.webseite || "",
     liefer: pd.liefer || "", zahlung: pd.zahlung || "",
     sprache: pd.sprache || "de", waehrung: pd.waehrung || "CHF", ust: pd.ust || "", unsere_nr: pd.unsere_nr || "",
@@ -68,7 +69,7 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
     const zeile = { art, nr: w.nr.trim(), name: w.name.trim(), gruppe: w.gruppe.trim() || null, aktiv: !!w.aktiv,
       geaendert_am: new Date().toISOString(),
       daten: { ...((p0 && p0.daten) || {}),
-        adresse: { name2: w.name2, strasse: w.strasse, plz: w.plz, ort: w.ort, land: w.land },
+        adresse: { name1: w.name1.trim() && w.name1.trim() !== w.name.trim() ? w.name1.trim() : "", name2: w.name2, strasse: w.strasse, plz: w.plz, ort: w.ort, land: w.land },
         telefon: w.telefon, mail: w.mail, webseite: w.webseite, liefer: w.liefer || null, zahlung: w.zahlung || null,
         sprache: w.sprache, waehrung: w.waehrung, ust: w.ust, unsere_nr: w.unsere_nr, sammel: !!w.sammel,
         termin_art: w.termin_art, mwst: w.mwst, rechnung_mail: w.rechnung_mail, notiz: w.notiz,
@@ -132,7 +133,7 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
       {reiter === "adresse" && <div className="gf-spalten">
         <div>
           <Gruppe titel="Hausanschrift">
-            <KF label="Name 1" wert={w.name} setzen={set("name")} name="adr_name" />
+            <KF label="Name 1" wert={w.name1} setzen={set("name1")} name="adr_name" />
             <KF label="Name 2" wert={w.name2} setzen={set("name2")} name="name2" />
             <KF label="Strasse" wert={w.strasse} setzen={set("strasse")} name="strasse" />
             <div className="gf-plzort">

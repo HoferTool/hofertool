@@ -297,6 +297,13 @@ export function terminText(p) {
   return p.termin ? datumText(p.termin) : "";
 }
 
+// Hauptadresse eines Partners für Belege und Druck. Seit 1.1038.0 sind Matchcode (p.name)
+// und Name 1 (daten.adresse.name1) getrennt wie im Gewatec (Patrick 3. Dezember 2026);
+// ohne Name 1 gilt weiter der Matchcode.
+export function hauptAdresse(p) {
+  const { name1, ...ad } = (p && p.daten && p.daten.adresse) || {};
+  return { name: name1 || (p ? p.name : ""), ...ad };
+}
 export function adresseText(a) {
   if (!a) return "";
   return [a.name, a.zusatz, a.strasse, [a.plz, a.ort].filter(Boolean).join(" "), a.land && a.land !== "CH" ? a.land : ""]
