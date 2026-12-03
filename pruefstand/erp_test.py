@@ -188,7 +188,7 @@ with sync_playwright() as p:
     text = roh.decode("cp1252")
     pruefe(dl.value.suggested_filename.endswith(".taf") and len(dl.value.suggested_filename) == 10, "Dateiname TAF: %s" % dl.value.suggested_filename)
     pruefe(not roh.startswith(b"\xef\xbb\xbf"), "TAF ohne UTF-8-Kennung")
-    pruefe(text.count("{OPd ") == 2 and text.count("{Blg ") == 2 and text.count("TIdx=3") == 2 and "TIdx=2" not in text, "TAF: 2 OPd, 2 Belege, TIdx=3")
+    pruefe("\r" not in text and text.count("{OPd ") == 2 and text.count("{Blg ") == 2 and text.count("TIdx=3") == 2 and "TIdx=2" not in text, "TAF: 2 OPd, 2 Belege, TIdx=3")
     pruefe('Text="AR ' in text and 'Text="GT ' in text and "MVal=-" in text, "TAF: Rechnung und Gutschrift (GT negativ)")
     pg.wait_for_timeout(600)
     pruefe(all((b.get("daten") or {}).get("fibu_am") for b in tabelle(pg, "erp_belege") if b["typ"] in ("rechnung", "gutschrift")), "fibu_am gesetzt")

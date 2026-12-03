@@ -99,7 +99,7 @@ export function fibuTaf(d, belege, summe) {
   }
   const k = [...kunden.values()];
   return ["", TRENN, "", ...k.map((x) => x.adr), "", TRENN, "", ...k.map((x) => x.pkd), "", TRENN, "",
-    ...ops, "", TRENN, "", ...blg, "", TRENN, "", ""].join("\r\n");
+    ...ops, "", TRENN, "", ...blg, "", TRENN, "", ""].join("\n"); // nur LF wie die Gewatec-Dateien
 }
 
 // Infoniqa liest TAF als Windows-1252 (ANSI). TextEncoder kann nur UTF-8, darum von Hand.
