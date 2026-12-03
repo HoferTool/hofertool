@@ -15,11 +15,15 @@ import { vsPunkteMitHerkunft } from "./faDaten.js";
 import { massnahmenAbgleichen, tabelleFehlt, aktuellerArtikel } from "../../daten/rkMassnahmen.js";
 import { massnahmeVeroeffentlichen } from "../../planwand/QsMassnahmen.jsx";
 
-const BEREICHE = ["verpackung", "liefer", "pruef", "fertigung"];
+// material = Material Infos (1.1057.0, Patrick 3. Dezember 2026: Gruppe „Material“ in D5 → Material Infos)
+const BEREICHE = ["verpackung", "liefer", "pruef", "fertigung", "material"];
+// Punkte, die nie in den Artikel kommen (Patrick 3. Dezember 2026: „vergiss mitarbeiter informieren“)
+const NIE_IN_ARTIKEL = /mitarbeiter\s+informier/i;
 
 // Gruppe aus D5 (Name frei bearbeitbar in „Liste bearbeiten“) → Bereich der Vorschriften
 export function d5Bereich(gruppe) {
   const g = String(gruppe || "");
+  if (/material/i.test(g)) return "material";
   if (/verpack/i.test(g)) return "verpackung";
   if (/liefer/i.test(g)) return "liefer";
   if (/pr[uü]e?f|kontroll|[uü]berwach/i.test(g)) return "pruef";
@@ -38,7 +42,7 @@ export function d5Punkte(achtd, gruppen) {
     const k = d5Bereich(g);
     if (!k) continue;
     for (const p of punkte) {
-      if (!an.includes(p)) continue;
+      if (!an.includes(p) || NIE_IN_ARTIKEL.test(p)) continue;
       const zt = String(z[p] || "").replace(/\s*\n\s*/g, " ").trim();
       raus[k].push(zt ? p + ": " + zt : p);
     }
@@ -60,7 +64,8 @@ export async function rkInVorschriften(rk, gruppen) {
   if (!a) return null;
   const neu = d5Punkte(rk.achtd, gruppen);
   // Massnahmen für die Verfolgung in der Produktion (seit 1.1045.0): neue offen anlegen, bestehende behalten ihren Stand
-  await massnahmenAbgleichen(a.nr, rk, BEREICHE.flatMap((k) => neu[k].map((text) => ({ bereich: k, text }))));
+  // Material Infos nur als Hinweis im Auftragsfenster, ohne Verfolgung in Pad und QS
+  await massnahmenAbgleichen(a.nr, rk, BEREICHE.filter((k) => k !== "material").flatMap((k) => neu[k].map((text) => ({ bereich: k, text }))));
   const daten = { ...(a.daten || {}) };
   const vs = { ...(daten.vorschriften || {}) };
   const punkte = {};

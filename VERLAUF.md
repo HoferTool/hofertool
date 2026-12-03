@@ -2047,3 +2047,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1056.0 (3. Dezember 2026): Material Infos im Artikel
 - Neuer Bereich „Material Infos“ im Artikel-Reiter Vorschriften (`vorschriften.material`), angezeigt nur im Auftragsfenster der Planwand unter den Hinweisen aus dem Artikel (nicht für Externe, nicht Pad/FA/QS). Test `pruefstand/material_infos.py`.
 - Daten: die 57 Texte aus dem Gewatec-AG «1 MATERIAL» bei 35 Artikeln (53 bisher Fertigungshinweise, 2 Liefervorschriften, 2 nirgends) werden dorthin verschoben, Sicherung in `erp_artikel_vs_sicherung` (Grund «vor Material Infos 3.12.2026»). Einspielen mit `material-infos.cmd` (ZIP in `/mnt/project-files/gewatec/material-weg/`). `neu.py` legt den AG künftig unter material ab.
+
+## 1.1057.0 (3. Dezember 2026): Reklamation D5 Gruppe Material → Material Infos
+- D5-Punkte der Gruppe „Material“ kommen in die Material Infos des Artikels (ohne Verfolgung in Pad/QS); Gruppe mit drei Vorgabepunkten wird in D5/D6 ergänzt, auch in gespeicherten Listen. „Mitarbeiter informieren“ kommt nie in den Artikel. Test in `pruefstand/erp_rk_vorschriften.py`.

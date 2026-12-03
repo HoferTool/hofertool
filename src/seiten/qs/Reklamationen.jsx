@@ -48,6 +48,11 @@ const STAND_KURZ = { offen: "Offen", bearbeitung: "In Bearbeitung", abgeschlosse
 // Die festgelegten Massnahmen (D5) haben je ein Gegenstück für „eingeführt“
 // (D6, MASSNAHMEN), damit „Wie geplant“ D6 in einem Zug ankreuzt.
 // Dritter Wert: Gruppe zum Ankreuzen (seit 1.749.0, Patrick: „besser kategorisiert“)
+const MATERIAL_MASSNAHMEN = [
+  ["Materialattest anfordern", "Materialattest wird angefordert", "Material"],
+  ["Material vor Produktionsstart prüfen", "Material wird vor Produktionsstart geprüft", "Material"],
+  ["Anderes Material / anderen Lieferanten verwenden", "Anderes Material / anderer Lieferant wird verwendet", "Material"],
+];
 export const MASSNAHMEN = [
   ["Teile müssen an der Maschine besser überwacht werden", "Teile werden in Zukunft besser überwacht", "Überwachung und Prüfung"],
   ["Endkontrolle verschärfen", "Endkontrolle wurde angepasst", "Überwachung und Prüfung"],
@@ -61,6 +66,8 @@ export const MASSNAHMEN = [
   ["Einrichtblatt ergänzen", "Einrichtblatt wurde ergänzt", "Dokumente"],
   ["Verpackung anpassen", "Verpackung wurde angepasst", "Verpackung und Information"],
   ["Mitarbeiter informieren", "Alle nötigen Mitarbeiter wurden informiert", "Verpackung und Information"],
+  // Gruppe Material → Material Infos im Artikel (1.1057.0, Patrick 3. Dezember 2026)
+  ...MATERIAL_MASSNAHMEN,
 ];
 const d5Punkte0 = (achtd) => !!(achtd && Array.isArray(achtd.d5) && achtd.d5.length);
 const massnahmenGruppen = (i) => {
@@ -149,6 +156,10 @@ function punkteAnwenden(map) {
   for (const d of ACHT_D) {
     const g = punkteGespeichert[d.s];
     d.gruppen = gruppenGut(g) ? g.map(([n, p]) => [n, p.filter((x) => typeof x === "string" && x.trim())]) : PUNKTE_VORGABE[d.s];
+    // Gruppe Material (1.1057.0) auch in schon gespeicherten Listen ergänzen, solange keine Gruppe „Material“ heisst
+    if ((d.s === "d5" || d.s === "d6") && gruppenGut(g) && !d.gruppen.some(([n]) => /material/i.test(n))) {
+      d.gruppen = d.gruppen.concat([["Material", MATERIAL_MASSNAHMEN.map((m) => m[d.s === "d5" ? 0 : 1])]]);
+    }
   }
 }
 async function punkteLaden() {
@@ -279,7 +290,7 @@ const angekreuzt = (w, s) => ((w.achtd && Array.isArray(w.achtd[s])) ? w.achtd[s
 
 const leer = (v) => v == null || String(v).trim() === "";
 // Bereich der Artikel-Vorschriften, in den ein D5-Punkt beim Speichern kommt
-const VS_NAME = { verpackung: "Verpackung", liefer: "Liefervorschriften", pruef: "Prüfvorgaben", fertigung: "Fertigungshinweise" };
+const VS_NAME = { verpackung: "Verpackung", liefer: "Liefervorschriften", pruef: "Prüfvorgaben", fertigung: "Fertigungshinweise", material: "Material Infos" };
 const heute = () => alt.isoDatum(new Date());
 const datum = (d) => {
   if (!d) return "";
