@@ -133,7 +133,12 @@ export function hinweiseFensterOeffnen(d, hoco, nochmals) {
 export function PadRkKnopf({ d, hoco, j, neu }) {
   // An der Maschine nur die Fertigungshinweise
   const l = d ? d.punkte.filter((p) => p.bereich === "fertigung") : [];
-  if (!l.length) return null;
+  // Immer sichtbar, sobald ein Auftrag da ist, ohne Hinweise grau (Patrick 3. Dezember 2026: „ja einbauen“)
+  if (!j) return null;
+  if (!l.length) {
+    return <button className="pad__unterlagen pad-rkm-knopf pad-rkm-knopf--leer" data-padrkm="" data-padrkm-leer=""
+      onClick={() => hinweiseFensterOeffnen({ ...(d || {}), punkte: [] }, hoco)}>Keine Hinweise</button>;
+  }
   const aktiv = l.some((p) => p.rk_id && p.status !== "wirksam");
   return <button className={"pad__unterlagen pad-rkm-knopf" + (aktiv ? " pad-rkm-knopf--aktiv" : "")}
     data-padrkm="" onClick={() => hinweiseFensterOeffnen({ ...d, punkte: l }, hoco,

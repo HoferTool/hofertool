@@ -18779,3 +18779,4 @@ body.dunkel .qma-lb-kat--leer { background: #3a2a14; }
 .auf-rkm__titel { display: block; font-size: .85rem; margin-bottom: 2px; }
 .auf-rkm__titel--neu { color: #b3400b; }
 body.dunkel .auf-rkm__teil + .auf-rkm__teil { border-color: #5a4636; }
+#pad .pad-rkm-knopf--leer { opacity: .55; }
