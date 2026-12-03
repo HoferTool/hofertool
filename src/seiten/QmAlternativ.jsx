@@ -39,7 +39,7 @@ const REITER = [["cockpit", "Cockpit"], ["handbuch", "Handbuch"], ["ziel", "Ziel
 const gemerkt = { reiter: "cockpit", filter: {}, partei: "" };
 teilMerken("qmalt", () => ({ ...gemerkt }), (x) => { Object.assign(gemerkt, x); });
 
-export default function QmAlternativ({ auffrischen }) {
+export default function QmAlternativ({ auffrischen, imErp }) {
   const [reiter, setReiter] = useState(gemerkt.reiter);
   useGemerkt(gemerkt, { reiter });
   // Von der Landkarte aus: Reiter wechseln, bei Kontext und Risiken gleich auf die Anspruchsgruppe
@@ -84,7 +84,8 @@ export default function QmAlternativ({ auffrischen }) {
   else inhalt = <Liste key={reiter} art={reiter} daten={d.daten} neu={d.neu} />;
 
   return (<>
-    <h1 className="seitentitel">QMS</h1>
+    {/* Im HOFER-ERP steht schon der Reiter „QMS“ darüber */}
+    {!imErp && <h1 className="seitentitel">QMS</h1>}
     <Reiter reiter={REITER} aktiv={reiter} waehlen={setReiter} merkmal="qmareiter" />
     <div id="qma-inhalt" data-qma={reiter}>{inhalt}</div>
   </>);

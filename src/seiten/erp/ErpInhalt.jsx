@@ -18,6 +18,9 @@ import { erpBereichDarf, erpDarfSchreiben, gruppenLaden } from "../../daten/erpR
 // Patrick 2. Dezember 2026: „nimm das reklamationsmanagement ins erp“).
 // Erst beim Öffnen geladen, damit das ERP schnell bleibt.
 const Reklamationen = lazy(() => import("../qs/Reklamationen.jsx"));
+// QMS seit 1.1049.0 auch im HOFER-ERP (Wunsch Patrick 3. Dezember 2026: „nimm qms
+// auch ins erp“): dieselbe Seite wie im Menü, nicht doppelt gebaut.
+const Qms = lazy(() => import("../QmAlternativ.jsx"));
 
 // Reihenfolge: zuerst Kalkulation, Stammdaten gleich nach Rechnungen
 // (Wunsch Patrick 21. November 2026; 27. November 2026: Artikel nach Kalkulation,
@@ -26,11 +29,14 @@ const Reklamationen = lazy(() => import("../qs/Reklamationen.jsx"));
 const REITER = [
   ["kalk", "Kalkulation"], ["artikel", "Artikel"],
   ["auftrag", "Aufträge"], ["fertigung", "Fertigung"], ["bestellung", "Bestellungen"], ["logistik", "Logistik"], ["lieferschein", "Lieferscheine"],
-  ["rechnung", "Rechnungen"], ["reklamation", "Reklamationen"], ["stamm", "Stammdaten"], ["statistik", "Statistik"],
+  ["rechnung", "Rechnungen"], ["reklamation", "Reklamationen"], ["qms", "QMS"], ["stamm", "Stammdaten"], ["statistik", "Statistik"],
 ];
 // Reklamationen sehen wie bisher nur Admins (die Datenbank lässt nur sie
 // lesen, bin_admin()); darum kein Gruppenrecht, Externe nie
-const reiterDarf = (w) => w === "reklamation" ? !!(alt.istAdmin && alt.istAdmin()) : erpBereichDarf(w);
+// QMS sieht, wer es auch im Menü sieht (Admins oder Vermerk qmSehen, nie Externe,
+// die Datenbank prüft qm_darf())
+const reiterDarf = (w) => w === "reklamation" ? !!(alt.istAdmin && alt.istAdmin())
+  : w === "qms" ? !!(alt.seiteSichtbar && alt.seiteSichtbar("qmalt")) : erpBereichDarf(w);
 const gemerkt = { reiter: "kalk", kalk: "modul" };
 // Reiter je Belegart, damit hinter einem geöffneten Beleg die passende Liste steht
 const BELEG_REITER = { auftrag: "auftrag", proforma: "auftrag", fertigung: "fertigung", bestellung: "bestellung", lieferschein: "lieferschein", rechnung: "rechnung", gutschrift: "rechnung" };
@@ -96,7 +102,7 @@ export default function ErpInhalt({ auffrischen }) {
           onClick={() => setReiter(w)}>{t}</button>)}
       </div>
       {gruppenDa && !reiterFrei.length && <div className="karte" data-erp-nichts=""><p>Für dich ist im HOFER-ERP noch kein Bereich freigegeben. Bitte beim Admin melden.</p></div>}
-      {reiter && reiter !== "reklamation" && !erpDarfSchreiben(reiter) && erpBereichDarf(reiter) && <div className="erp-nurlesen" data-erp-nurlesen="">👁 Nur lesen: hier kannst du nichts ändern.</div>}
+      {reiter && reiter !== "reklamation" && reiter !== "qms" && !erpDarfSchreiben(reiter) && erpBereichDarf(reiter) && <div className="erp-nurlesen" data-erp-nurlesen="">👁 Nur lesen: hier kannst du nichts ändern.</div>}
       {fehler && <div className="karte karte--fehler"><p>{String(fehler.message || fehler)}</p></div>}
       {!d && !fehler && <div className="laedt">HOFER-ERP lädt …</div>}
       {d && gruppenDa && <>
@@ -117,6 +123,7 @@ export default function ErpInhalt({ auffrischen }) {
           <Kalkulation auffrischen={auffrischen} />
         </div>}
         {reiter === "reklamation" && <Suspense fallback={<div className="laedt">Reklamationen laden …</div>}><Reklamationen /></Suspense>}
+        {reiter === "qms" && <Suspense fallback={<div className="laedt">QMS laden …</div>}><Qms auffrischen={auffrischen} imErp /></Suspense>}
         {reiter === "stamm" && <Stammdaten d={d} neu={neu} />}
         {reiter === "statistik" && <Statistik d={d} neu={neu} />}
       </>}
