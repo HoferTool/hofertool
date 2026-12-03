@@ -17,6 +17,21 @@ const istWaschen = (ag) => /WASCH/i.test(String(ag.ag_code || ag.code || "") + "
 export const agPos = (ag, i) => ag.pos || (i + 1) * 10;
 
 // Waschprogramm: zuerst im FA, sonst im Arbeitsplan des Artikels
+// Vorschriften im Artikel sind seit 1.1041.0 einzelne Punkte (Patrick 3. Dezember 2026: „nicht reine
+// textfelder sondern einzelne punkt“). Gespeichert bleibt ein Text mit einem Punkt je Zeile, damit alle
+// bisherigen Leser und alte Einträge weiter passen; hier die Punkte als Liste bzw. in einer Zeile.
+export const vsPunkte = (t) => (Array.isArray(t) ? t : String(t || "").split("\n")).map((x) => String(x || "").trim()).filter(Boolean);
+export const vsZeile = (t, trenner) => vsPunkte(t).join(trenner || ", ");
+// Punkte mit Herkunft (seit 1.1041.0): daten.vorschriften.punkte[bereich] = [{ text, rk_id, rk_nr }].
+// rk_* gesetzt, wenn der Punkt aus einer Reklamation (D5 Abstellmassnahmen) stammt (Patrick 3. Dezember 2026:
+// „es werden hier auch punkte aus dem reklamationsmanagement D5 Abstellmassnahmen einfliessen“).
+// Ohne diese Liste (ältere Artikel) gelten die Zeilen des Textes.
+export function vsPunkteMitHerkunft(vs, k) {
+  const l = vs && vs.punkte && Array.isArray(vs.punkte[k]) ? vs.punkte[k] : null;
+  if (l) return l.map((p) => (typeof p === "string" ? { text: p } : { ...p, text: String((p && p.text) || "") })).filter((p) => p.text.trim());
+  return vsPunkte(vs && vs[k]).map((text) => ({ text }));
+}
+
 export function waschprogAus(ap, artikelAp) {
   for (const liste of [ap || [], artikelAp || []]) {
     const ag = liste.find((x) => istWaschen(x) && String(x.cnc || "").trim());
@@ -60,7 +75,8 @@ export function faDaten(d, b) {
     kArt: ad.kunden_nr || ad.zeichnung_nr || "",
     // Waschprogramm: zuerst bei den Vorschriften des Artikels (seit 1.996.0), sonst im Arbeitsgang Waschen
     waschprog: String(vs.waschprog || "").trim() || waschprogAus(b.daten && b.daten.ap, a && a.arbeitsplan),
-    verpackung: vs.verpackung || "",
+    // WBG hat für die Verpackungsart nur eine Zeile: Punkte mit Komma
+    verpackung: vsZeile(vs.verpackung),
     vs,
     kunde: kunde ? kunde.name : "",
     maschine: [pw.maschine_nr, pw.maschine].filter(Boolean).join(" "),

@@ -1963,3 +1963,8 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 - **1.1039.0** (3. Dezember 2026) Pad → **PP QS**: Antippen zeigt gleich die Druckvorschau des leeren Protokolls für ein Teil (wie WBG/Zeichnung), die Abhakliste am Pad ist weg (Patrick: „das weg, soll gleich Druckvorschau kommen“). Kachel zeigt die Zahl der Masse.
 - **1.1040.0** (3. Dezember 2026) Reklamation, Schritt „Teil und Mengen“: Artikelnummer, Bezeichnung, Zeichnungs-Nr., Kunden-Art.-Nr., Lieferschein, Auftrag und Fabrikationsauftrag suchen beim Tippen in den ERP-Stammdaten (Hofer-Artikel) und Bewegungsdaten (Aufträge, Lieferscheine, Rechnungen, FAs in `erp_belege`, Gewatec-Verlauf `erp_belege_gewatec`); ein Vorschlag füllt alle ableitbaren Felder (Rechnung → Lieferschein → Auftrag mit bestellter Menge, Charge → FA, Lieferdatum, Index, Kunde wenn leer). `src/daten/rkErpSuche.js`, Prüfstand `rk_erp_suche.py`.
+
+## 1.1041.0 (3. Dezember 2026): Artikel-Vorschriften als einzelne Punkte
+- Reiter „Vorschriften“ im Artikel: Verpackung, Liefervorschriften, Prüfvorgaben, Fertigungshinweise sind Listen einzelner Punkte mit „+ Punkt hinzufügen“ (auch Enter) und × je Punkt (fragt einmal). Bisheriger Text wird Zeile für Zeile zu Punkten.
+- Gespeichert: `daten.vorschriften[bereich]` weiter als Text (ein Punkt je Zeile, alle Leser bleiben gleich), dazu `daten.vorschriften.punkte[bereich] = [{ text, rk_id, rk_nr }]` mit Herkunft aus der Reklamation (D5).
+- WBG Verpackungsart: Punkte mit Komma in einer Zeile; Begleitblatt: Punkte untereinander; FA-Liste/Lieferschein: Punkte mit · bzw. Komma.

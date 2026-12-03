@@ -8,7 +8,7 @@
 // Zeichnung kommt aus der HOCO Nr. (hoco_parts.zeichnung_url), das 3D-Modell mit dem Dokumentenmanagement (Patrick:
 // „noch nicht holen, wir brauchen dann ein Dokumentenmanagement“).
 import { useState, useEffect, lazy, Suspense } from "react";
-import { waschprogAus } from "./faDaten.js";
+import { waschprogAus, vsPunkteMitHerkunft } from "./faDaten.js";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
@@ -101,12 +101,53 @@ function formAus(a, art, was, d) {
     arbeitsplan: ((a && a.arbeitsplan) || []).map((x) => ({ ...x, _k: agKey() })),
     // Vorschriften (seit 1.980.0): Patrick 30. November 2026 „Verpackung, Liefervorschriften,
     // Prüfvorgaben, Fertigungshinweise im Artikel“, nicht im Arbeitsgang
-    ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => ["vs_" + k, vs[k] || ""])),
+    // Seit 1.1041.0 einzelne Punkte: bisheriger Text wird Zeile für Zeile zu Punkten
+    ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => ["vs_" + k, vsPunkteMitHerkunft(vs, k)])),
     // Waschprogramm bei den Vorschriften (seit 1.996.0, Patrick 1. Dezember 2026: „nimm sie in den Artikel
     // zu den Vorschriften“); ohne eigenen Eintrag das aus dem Gewatec übernommene im Arbeitsgang Waschen
     vs_waschprog: vs.waschprog || waschprogAus(null, a && a.arbeitsplan),
     vs_b_attest: vs.materialattest ?? !!kb.materialattest, vs_b_pruef: vs.pruefbericht ?? !!kb.pruefbericht,
   };
+}
+
+// Ein Bereich der Vorschriften als Liste einzelner Punkte mit „+ Punkt hinzufügen“ und × je Punkt
+// (Patrick 3. Dezember 2026: „nicht reine textfelder sondern einzelne punkt und eine option zum punkte
+// hinzufügen. die 4 bereiche bleiben“). Enter im Punkt legt darunter einen neuen an. Leere Punkte fallen
+// beim Speichern weg.
+function VsPunkte({ k, label, platzhalter, punkte, setzen }) {
+  const liste = punkte && punkte.length ? punkte : [{ text: "" }];
+  const [fokus, setFokus] = useState(-1);
+  useEffect(() => {
+    if (fokus < 0) return;
+    const el = document.querySelector('[data-erp-vs-punkte="' + k + '"] [data-erp-vs-punkt="' + fokus + '"]');
+    if (el) el.focus();
+    setFokus(-1);
+  }, [fokus, k]);
+  const aendern = (i, t) => setzen(liste.map((x, j) => (j === i ? { ...x, text: t } : x)));
+  const neu = (nach) => { const n = liste.slice(); n.splice(nach + 1, 0, { text: "" }); setzen(n); setFokus(nach + 1); };
+  // Löschen fragt einmal nach (leere Punkte nicht)
+  const weg = async (i) => {
+    const t = String(liste[i].text || "").trim();
+    if (t && !(await alt.nachfragen({ titel: "Punkt löschen", text: "„" + t + "“ löschen?", bestaetigen: "Löschen", gefahr: true }))) return;
+    const n = liste.filter((_, j) => j !== i); setzen(n); setFokus(Math.min(i, n.length - 1));
+  };
+  return (
+    <div className="gf-f gf-f--breit erp-vs-punkte" data-erp-vs-punkte={k}>
+      <span className="gf-l">{label}</span>
+      <div className="erp-vs-punkte__liste">
+        {liste.map((p, i) => <div key={i} className="erp-vs-punkt">
+          <span className="erp-vs-punkt__zeichen" aria-hidden="true">•</span>
+          <input type="text" value={p.text} data-erp-vs-punkt={i} placeholder={i === 0 ? platzhalter : "Punkt"}
+            onChange={(e) => aendern(i, e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); neu(i); } }} />
+          {p.rk_nr && <span className="erp-vs-punkt__herkunft" title="Aus der Reklamation (D5 Abstellmassnahmen)" data-erp-vs-rk={p.rk_nr}>{p.rk_nr}</span>}
+          {(liste.length > 1 || p.text) && <button type="button" className="erp-vs-punkt__weg" title="Punkt löschen" aria-label="Punkt löschen"
+            data-erp-vs-weg={i} onClick={() => weg(i)}>×</button>}
+        </div>)}
+        <button type="button" className="knopf erp-vs-punkte__neu" data-erp-vs-neu={k} onClick={() => neu(liste.length - 1)}>+ Punkt hinzufügen</button>
+      </div>
+    </div>
+  );
 }
 
 function ArtikelFenster({ start, aussen, a0, was, zu }) {
@@ -154,7 +195,10 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
       // Teilegewicht für das Nettogewicht im Lieferschein (Patrick 1. Dezember 2026)
       const g = Number(String(w.gewicht_g || "").replace(",", ".").replace(/['\s]/g, ""));
       if (g > 0) daten.gewicht = Math.round(g * 1e3) / 1e6; else delete daten.gewicht;
-      daten.vorschriften = { ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => [k, w["vs_" + k] || ""])),
+      // Text (ein Punkt je Zeile) für alle bisherigen Leser, dazu die Punkte mit Herkunft
+      const punkte = Object.fromEntries(VORSCHRIFTEN.map(([k]) => [k, (w["vs_" + k] || [])
+        .map((p) => ({ ...p, text: String(p.text || "").replace(/\s*\n\s*/g, " ").trim() })).filter((p) => p.text)]));
+      daten.vorschriften = { ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => [k, punkte[k].map((p) => p.text).join("\n")])), punkte,
         materialattest: !!w.vs_b_attest, pruefbericht: !!w.vs_b_pruef, waschprog: String(w.vs_waschprog || "").trim() };
       daten.rohmaterial_id = w.rohmaterial_id || null;
       daten.material = w.material;
@@ -285,8 +329,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
             <KF label="Materialattest beilegen" typ="haken" name="vs_b_attest" wert={w.vs_b_attest} setzen={set("vs_b_attest")} />
             <KF label="Prüfbericht beilegen" typ="haken" name="vs_b_pruef" wert={w.vs_b_pruef} setzen={set("vs_b_pruef")} />
           </Gruppe>}
-          {teil.map(([k, name, bsp]) => <KF key={k} label={name} name={"vs_" + k} typ="textarea" zeilen={6} wert={w["vs_" + k]}
-            setzen={set("vs_" + k)} platzhalter={bsp} breit />)}
+          {teil.map(([k, name, bsp]) => <VsPunkte key={k} k={k} label={name} platzhalter={bsp} punkte={w["vs_" + k]} setzen={set("vs_" + k)} />)}
         </div>)}
       </div>}
 

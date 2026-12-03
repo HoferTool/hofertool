@@ -24,6 +24,7 @@ import { artikelFensterOeffnen, AG_FORM } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, ZertLinks } from "./Zertifikate.jsx";
 import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
+import { vsZeile } from "./faDaten.js";
 
 const heute = () => new Date().toISOString().slice(0, 10);
 const mitPreis = (typ) => typ !== "lieferschein" && typ !== "fertigung";
@@ -110,7 +111,7 @@ export const spezVerpackung = (text) => {
 // Verpackungs- und Liefervorschrift des Artikels in der FA-Übersicht (Patrick 1. Dezember 2026:
 // „zeige mir … die Texte von Verpackungsanweisung und Lieferanweisung an“)
 function vsTexte(d, pos, k) {
-  return [...new Set(pos.map((p) => String(((((d.artikelMap.get(p.artikel_id) || {}).daten || {}).vorschriften || {})[k]) || "").trim()).filter(Boolean))].join(" · ");
+  return [...new Set(pos.map((p) => vsZeile((((d.artikelMap.get(p.artikel_id) || {}).daten || {}).vorschriften || {})[k], " · ")).filter(Boolean))].join(" · ");
 }
 function vsZelle(d, pos, k) {
   const t = vsTexte(d, pos, k);
@@ -1310,7 +1311,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
   // Versanddaten gleich beim Erstellen, vor dem Drucken (Patrick 1. Dezember 2026: „ich muss diese informationen
   // im lieferschein anlegen können, vor dem drucken“). Verpackung vorgeschlagen aus den Vorschriften der Artikel.
   const [vs, setVs] = useState(() => ({
-    verpackung: [...new Set(pos.map((p) => String(((((d.artikelMap.get(p.artikel_id) || {}).daten || {}).vorschriften || {}).verpackung) || "").trim()).filter(Boolean))].join(" / "),
+    verpackung: [...new Set(pos.map((p) => vsZeile((((d.artikelMap.get(p.artikel_id) || {}).daten || {}).vorschriften || {}).verpackung)).filter(Boolean))].join(" / "),
     verp_kosten: "", porto: "", gewicht_brutto: "" }));
   const vsSetzen = (k, v) => setVs((x) => ({ ...x, [k]: v }));
   const setzen = (i, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, [name]: v } : x)));

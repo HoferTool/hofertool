@@ -16,6 +16,7 @@
 import { alt } from "../../bruecke.jsx";
 import { briefkopfHtml, BRIEF_CSS } from "../../teile/briefkopf.js";
 import { schreibenPruefen } from "../../daten/erpRechte.js";
+import { vsPunkte } from "./faDaten.js";
 import { adresseText, chf, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
   posBetrag, kwText, hauptAdresse, folgePositionen, BELEGTYP } from "../../daten/erp.js";
 
@@ -259,16 +260,18 @@ function begleitblattBlatt(d, b, f) {
     + "<div class='" + (f.fertig ? "" : "leer") + "'>Gedreht / fertig gemeldet<b>" + (f.fertig ? esc(mengeText(f.fertig) + " " + f.einheit) : "") + "</b></div>"
     // Kein Liefertermin mehr: es war nur das geplante Ende auf der Planwand (Patrick 1. Dezember 2026: „weg damit“)
     + "<div class='" + (f.waschprog ? "" : "leer") + "'>Waschprog-Nr.<b>" + esc(f.waschprog) + "</b></div></div>";
+  // Punkte der Vorschriften untereinander (ein Punkt je Zeile im Artikel)
+  const vsHtml = (t) => vsPunkte(t).map(esc).join("<br>") || "–";
   const inhalt = "<h2 class='fb-h'>Externe Arbeitsgänge (ZA extern)</h2>"
     + "<table class='fb-ag'>" + colgroup([28, 0, 115, 52, 52, 40]).replace("width:0pt", "width:auto")
     + "<thead><tr><th>AG</th><th>Arbeitsgang</th><th>Arbeitsplatz / Lieferant</th><th>Menge gut</th><th>Datum</th><th>Visum</th></tr></thead><tbody>"
     + (zeilen || "<tr><td colspan='6'>Keine externen Arbeitsgänge im Arbeitsplan.</td></tr>") + "</tbody></table>"
     + "<div class='pos'><h2 class='fb-h'>Vorschriften aus dem Artikel</h2><div class='fb-vs'>"
-    + "<div><span class='fb-l'>Verpackung</span>" + esc(vs.verpackung || "–") + "</div>"
-    + "<div><span class='fb-l'>Liefervorschriften</span>" + esc(vs.liefer || "–") + "</div>"
-    + "<div><span class='fb-l'>Prüfvorgaben</span>" + esc(vs.pruef || "–") + "</div>"
+    + "<div><span class='fb-l'>Verpackung</span>" + vsHtml(vs.verpackung) + "</div>"
+    + "<div><span class='fb-l'>Liefervorschriften</span>" + vsHtml(vs.liefer) + "</div>"
+    + "<div><span class='fb-l'>Prüfvorgaben</span>" + vsHtml(vs.pruef) + "</div>"
     + "<div><span class='fb-l'>Beilagen</span><span class='fb-box'>" + (vs.materialattest ? "✓" : "") + "</span>Materialattest &nbsp; <span class='fb-box'>" + (vs.pruefbericht ? "✓" : "") + "</span>Prüfbericht</div>"
-    + (vs.fertigung ? "<div style='width:100%'><span class='fb-l'>Fertigungshinweise</span>" + esc(vs.fertigung) + "</div>" : "")
+    + (vs.fertigung ? "<div style='width:100%'><span class='fb-l'>Fertigungshinweise</span>" + vsHtml(vs.fertigung) + "</div>" : "")
     + "</div></div>"
     + "<div class='pos'><h2 class='fb-h'>Bemerkungen</h2><div class='fb-linien'><div></div><div></div><div></div></div></div>";
   return blattOeffnen({ titel: "FA " + f.nr + " Weiterbearbeitung", kopf, inhalt, form: "fa" });
