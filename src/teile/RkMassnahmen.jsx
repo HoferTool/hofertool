@@ -114,25 +114,33 @@ export function useMassnahmen(hoco, nochmal) {
   return [d, setD];
 }
 
-export function hinweiseFensterOeffnen(d, hoco) {
+// nochmals: im Pad, wenn die bekannten Hinweise dieses Auftrags schon bestätigt sind (Patrick
+// 3. Dezember 2026: „was ist mit der liste aus vorhergegangenen punkten?“) – holt den Kasten zurück
+export function hinweiseFensterOeffnen(d, hoco, nochmals) {
   fensterOeffnen((zu) => (
     <div className="dialog rkm-fenster" role="dialog" aria-modal="true" data-rkm-fenster="">
       <h2>Hinweise aus dem Artikel {hoco}</h2>
       <p className="klein">Je Bereich. Punkte aus Reklamationen zeigen ihren Stand.</p>
       <RkListe punkte={d.punkte} leer="Keine Hinweise." />
-      <div className="dialog__knoepfe"><button className="knopf knopf--haupt" data-fokus="" onClick={zu}>Schliessen</button></div>
+      <div className="dialog__knoepfe">
+        {nochmals ? <button className="knopf" data-rkm-nochmals="" onClick={() => { zu(); nochmals(); }}>Bekannte Hinweise nochmals bestätigen lassen</button> : null}
+        <button className="knopf knopf--haupt" data-fokus="" onClick={zu}>Schliessen</button></div>
     </div>
   ));
 }
 
 // Pad Mode: Knopf in der Kopfzeile (nur wenn der Artikel Hinweise hat)
-export function PadRkKnopf({ d, hoco }) {
+export function PadRkKnopf({ d, hoco, j, neu }) {
   // An der Maschine nur die Fertigungshinweise
   const l = d ? d.punkte.filter((p) => p.bereich === "fertigung") : [];
   if (!l.length) return null;
   const aktiv = l.some((p) => p.rk_id && p.status !== "wirksam");
   return <button className={"pad__unterlagen pad-rkm-knopf" + (aktiv ? " pad-rkm-knopf--aktiv" : "")}
-    data-padrkm="" onClick={() => hinweiseFensterOeffnen({ ...d, punkte: l }, hoco)}>⚠ Hinweise ({l.length})</button>;
+    data-padrkm="" onClick={() => hinweiseFensterOeffnen({ ...d, punkte: l }, hoco,
+      j && j.plan_status === "ruesten" && bekanntOk(j) ? () => {
+        try { localStorage.removeItem(bekanntKey(j)); } catch (f) { /* egal */ }
+        if (neu) neu();
+      } : null)}>⚠ Hinweise ({l.length})</button>;
 }
 
 // Personen zur Auswahl: alle aktiven, auch die nur in HOFERTIME erfasst sind (Patrick
@@ -167,8 +175,8 @@ export function PersonWahl({ wert, setzen }) {
 }
 
 // Bekannte Hinweise je Auftrag „zur Kenntnis“ (ohne Person), gemerkt auf dem Gerät
-const bekanntKey = (j) => "hofer.rkm.ok." + j.id;
-const bekanntOk = (j) => { try { return !!localStorage.getItem(bekanntKey(j)); } catch (f) { return false; } };
+function bekanntKey(j) { return "hofer.rkm.ok." + j.id; }
+function bekanntOk(j) { try { return !!localStorage.getItem(bekanntKey(j)); } catch (f) { return false; } }
 
 // Pad Mode: blinkender Kasten beim Einrichten (Patrick 3. Dezember 2026: „die punkte welche
 // zum ersten mal behandelt werden, sollen explizit einzeln abgehakt werden müssen mit auswahl

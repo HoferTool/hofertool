@@ -96,6 +96,9 @@ with sync_playwright() as p:
         pruefe("KVP: nicht abgeschlossene", pg.locator("[data-kvp-zeile]").count() == 1)
         pg.click("[data-kvp-filter='alle']"); pg.wait_for_timeout(200)
         pruefe("KVP: alle", pg.locator("[data-kvp-zeile]").count() == 2)
+        pg.click("[data-kvp-aktivieren='m1']"); pg.click(".dialog [data-ja]"); pg.wait_for_timeout(800)
+        z = pg.evaluate("TEST.daten.rk_massnahmen.find(x => x.id === 'm1')")
+        pruefe("KVP: wieder aktiviert", z["status"] == "offen" and z["verlauf"][-1]["schritt"] == "reaktiviert")
     else:
         pruefe("QMS Reiter KVP da", False)
     pg.context.close()
@@ -127,7 +130,10 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/rkm-pad2.png")
     pg.click("[data-padrkm-alle]"); pg.wait_for_timeout(500)
     pruefe("Pad: Kasten weg", pg.locator("[data-padrkm-blinken]").count() == 0)
-    pruefe("Pad: bekannte Liste zeigt alle Bereiche", True)
+    pg.click("#pad [data-padrkm]"); pg.wait_for_selector("[data-rkm-nochmals]")
+    pg.click("[data-rkm-nochmals]"); pg.wait_for_timeout(1200)
+    pruefe("Pad: bekannte Hinweise wieder aktiviert", pg.locator("[data-padrkm-bekannt]").count() == 1)
+    pg.click("[data-padrkm-alle]"); pg.wait_for_timeout(500)
     # Drehen komplett abmelden: die beim Einrichten abgehakte Massnahme kommt nochmals
     pg.click("#pad [data-padstatus='wechseln']"); pg.wait_for_selector(".dialog [data-w='fertig']")
     pg.click(".dialog [data-w='fertig']"); pg.wait_for_timeout(300); pg.click(".dialog [data-ja]")

@@ -708,7 +708,7 @@ export default function Maschine({ d }) {
           <button className="pad__unterlagen" data-padunterlagen="" onClick={() => unterlagenOeffnen(m)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z" />
               <path d="M4 19V5M8 7h6M8 11h6" /></svg>Unterlagen</button>}
-        {!datei && <PadRkKnopf d={rkm} hoco={j ? j.job_number : ""} />}
+        {!datei && <PadRkKnopf d={rkm} hoco={j ? j.job_number : ""} j={j} neu={() => setRkmNochmal((x) => x + 1)} />}
         {/* Macodel: direkt zu den 508 Werkzeugen (seit 1.501.0, Wunsch
             Patrick 12. November 2026), Zurück führt wieder hierher */}
         {!datei && wz508Sichtbar() && istMacodel(m) &&
