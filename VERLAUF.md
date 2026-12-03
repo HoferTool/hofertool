@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1050.1 (3. Dezember 2026): Abgleich zeigt HOCO Nr., die im ERP mehrfach stehen
+
+Patrick: „du hast die artikel als hoco nr mehrfach geführt“ (10000-0086 mit Index – und 001). Auf dem eigenen Server fehlt `sql/erp-artikel-je-hoco.sql` (eindeutiger Index je HOCO Nr.). Der Abgleich zeigt solche Nummern oben als Hinweis und lässt sie aus der Liste, bis sie mit dem SQL zusammengelegt sind.
+
 ## 1.1050.0 (3. Dezember 2026): HOCO Nr. und ERP-Artikel gleich halten
 
 Patrick: „ist das seit wir das erp eingeführt haben harmonisiert, oder läuft das komplett separat?“ Es lief separat: das ERP hatte `hoco_parts` nur einmal mit „Aus HoferTool übernehmen“ abgeschrieben. Variante A: der ERP-Artikel ist führend für Artikel, Zeichnungs-Nr., Index und Material, `hoco_parts` wird nachgeführt. ERP → Stammdaten → Artikel → „Abgleich mit HOCO Nr.“ zeigt die Abweichungen (verschieden / nur HoferTool / nur ERP) mit „HoferTool gilt“ / „ERP gilt“ je Zeile oder für alle sichtbaren und „Leere Felder ergänzen“; dazu „Längen übernehmen“ für HOCO Nr. ohne Länge, deren ERP-Text eine hat (Patrick: „kannst du sie nicht aus dem artikelbeschrieb holen?“, auch `laengeVersuchen` nimmt den ERP-Text, wenn das Einrichtblatt keine hat). Fenster HOCO Nr.: Änderungen gehen in den ERP-Artikel, „ERP: …“ unter abweichenden Angaben, „Im ERP anlegen“ ohne ERP-Artikel. ERP-Artikel speichern und „Neuer Index“ führen `hoco_parts` nach (nur geänderte Angaben, leere überschreiben nichts). `sql/hoco-erp-gleich.sql` (Auslöser in beide Richtungen, Patrick spielt es ein). `src/daten/hocoErp.js`, `src/seiten/erp/HocoAbgleich.jsx`, Prüfstand `hoco_erp.py`.

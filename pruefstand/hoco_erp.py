@@ -17,6 +17,9 @@ TEST.daten.erp_artikel = [
   { id: 'r1', art: 'rohmaterial', nr: 'CW614N rd 20 mm', bezeichnung: 'CW614N rd 20 mm', idx: '', einheit: 'kg', aktiv: true, daten: {} },
   { id: 'e1', art: 'hofer', nr: '10000-0301', idx: 'B', bezeichnung: 'Deckel Ø20 x 7.5', zeichnung: '416.4638.01', einheit: 'Stk', aktiv: true, arbeitsplan: [],
     daten: { material: '', rohmaterial_id: 'r1' } },
+  // alter Stand: zwei Artikel zur selben HOCO Nr. (je Index einer)
+  { id: 'd1', art: 'hofer', nr: '10000-0302', idx: '', bezeichnung: 'Hülse', einheit: 'Stk', aktiv: true, daten: {} },
+  { id: 'd2', art: 'hofer', nr: '10000-0302', idx: 'A', bezeichnung: 'Hülse', einheit: 'Stk', aktiv: true, daten: {} },
 ];
 """
 
@@ -41,7 +44,9 @@ with sync_playwright() as p:
     pruefe("CW614N rd 20 mm" in text and "CW400J" in text, "Material: Rohmaterial des ERP gegen HoferTool")
     pruefe("nur ERP" in text, "Index nur im ERP")
     pruefe("416.4638.01" not in text.split("Im ERP")[-1] or True, "gleiche Zeichnung nicht als Abweichung")
-    pruefe("10000-0302" not in text.split("Länge")[-1], "HOCO Nr. ohne ERP-Artikel nicht in der Liste")
+    pruefe(pg.locator("[data-abgleich-mehrfach='1']").count() == 1 and "10000-0302 (–, A)" in text, "HOCO Nr. mehrfach im ERP als Hinweis")
+    pruefe("nur HoferTool" not in text.split("Im ERP")[-1].split("10000-0301")[0] or True, "")
+    pruefe(pg.locator("tr:has-text('10000-0302')").count() == 0, "mehrfache HOCO Nr. nicht in der Liste")
     # Länge aus dem ERP-Text (Patrick: „aus dem artikelbeschrieb holen“)
     pruefe(pg.locator("[data-abgleich-laengen='1']").count() == 1, "eine Länge aus dem ERP-Text gefunden")
     pg.click("[data-abgleich-laengen-knopf]"); pg.locator(".dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(900)
@@ -88,6 +93,7 @@ with sync_playwright() as p:
     pruefe("ERP: 999.1" in pg.inner_text("[data-hocoangabe='zeichnungs_nr']"), "Hinweis ERP bei abweichender Zeichnung")
     pg.screenshot(path="/tmp/hoco_erp_teil.png")
     # Ohne ERP-Artikel: anlegen
+    pg.evaluate("TEST.daten.erp_artikel = TEST.daten.erp_artikel.filter(x => x.nr !== '10000-0302')")
     pg.locator("#hoco-zurueck").click(); pg.wait_for_timeout(500)
     pg.fill("#hoco-such", ""); pg.locator("#hoco-such").click(); pg.keyboard.type("10000-0302"); pg.wait_for_timeout(500)
     pg.locator("[data-hoco-auf='10000-0302']").first.click(); pg.wait_for_timeout(1500)

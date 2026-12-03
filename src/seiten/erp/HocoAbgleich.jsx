@@ -125,6 +125,12 @@ function HocoAbgleich({ neu, zu }) {
         Ab jetzt ist der ERP-Artikel führend, Änderungen gehen auf beide Seiten. Länge, Maschinentypen und Stückzeit gibt es nur im HoferTool, sie bleiben dort.</p>
       {fehler && <div className="karte karte--fehler"><p>{fehler}</p></div>}
       {!liste && !fehler && <div className="laedt">Wird geladen …</div>}
+      {liste && (liste.mehrfach || []).length > 0 && <div className="karte karte--warnung hoco-abgleich__laenge" data-abgleich-mehrfach={liste.mehrfach.length}>
+        <p><b>Mehrfach im ERP:</b> {alt.zahlText(liste.mehrfach.length)} HOCO Nr. haben im ERP mehr als einen Artikel (alter Stand: ein Artikel je Index).
+          Pro HOCO Nr. darf es nur einen geben. Diese Nummern stehen darum nicht in der Liste unten, bis sie zusammengelegt sind
+          (Datei <code>sql/erp-artikel-je-hoco.sql</code>: behält je HOCO Nr. einen Artikel, die anderen Indexe kommen in seinen Verlauf, Lager und Belege zeigen danach auf ihn).</p>
+        <p className="klein">{liste.mehrfach.slice(0, 12).map((x) => x.nr + " (" + x.indexe.join(", ") + ")").join(" · ")}{liste.mehrfach.length > 12 ? " …" : ""}</p>
+      </div>}
       {liste && laengen.length > 0 && <div className="karte hoco-abgleich__laenge" data-abgleich-laengen={laengen.length}>
         <p><b>Länge:</b> {alt.zahlText(laengen.length)} HOCO Nr. haben noch keine Länge, im Text ihres ERP-Artikels steht aber eine
           {" "}(z. B. {laengen.slice(0, 3).map((x) => x.nr + " → " + String(x.laenge).replace(".", ".") + " mm").join(", ")}).</p>

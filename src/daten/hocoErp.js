@@ -48,9 +48,17 @@ export function abweichungen(teile, artikel) {
   const jeNr = new Map((teile || []).map((t) => [t.hoco_nr, t]));
   const rohMap = new Map((artikel || []).filter((a) => a.art === "rohmaterial").map((a) => [a.id, a]));
   const liste = [];
+  // Steht eine HOCO Nr. im ERP mehrfach (alter Stand: ein Artikel je Index),
+  // lässt sie sich nicht abgleichen: ein neuer Index stösst an den anderen
+  // Artikel (Patrick 3. Dezember 2026: „du hast die artikel als hoco nr
+  // mehrfach geführt“). Die kommen in liste.mehrfach statt in die Liste.
+  const anzahl = new Map();
+  (artikel || []).filter((a) => a.art === "hofer").forEach((a) => anzahl.set(a.nr, (anzahl.get(a.nr) || 0) + 1));
+  liste.mehrfach = [...anzahl].filter(([, n]) => n > 1).map(([nr, n]) => ({ nr, n,
+    indexe: (artikel || []).filter((a) => a.art === "hofer" && a.nr === nr).map((a) => a.idx || "–") })).sort((x, y) => x.nr.localeCompare(y.nr));
   (artikel || []).filter((a) => a.art === "hofer").forEach((a) => {
     const t = jeNr.get(a.nr);
-    if (!t) return;
+    if (!t || anzahl.get(a.nr) > 1) return;
     const roh = rohMap.get((a.daten || {}).rohmaterial_id);
     GLEICHE_FELDER.forEach(([feld]) => {
       const h = gleichText(t[feld]);
@@ -60,7 +68,10 @@ export function abweichungen(teile, artikel) {
         art: !e ? "nur_hoco" : !h ? "nur_erp" : "beide" });
     });
   });
-  return liste.sort((x, y) => x.nr.localeCompare(y.nr) || x.feld.localeCompare(y.feld));
+  const mehrfach = liste.mehrfach;
+  const sortiert = liste.sort((x, y) => x.nr.localeCompare(y.nr) || x.feld.localeCompare(y.feld));
+  sortiert.mehrfach = mehrfach;
+  return sortiert;
 }
 
 // hoco_parts ganz lesen (nur die gemeinsamen Spalten), seitenweise
