@@ -18789,6 +18789,20 @@ body.dunkel .hocoteil__angabe .hocoteil__erp { color: #fbbf24 !important; }
 .hoco-abgleich__laenge { margin: 8px 0; padding: 10px 12px; }
 .hoco-abgleich__laenge p { margin: 0 0 6px; }
 
+/* Reklamation: Datei je Häkchen (seit 1.1052.0) neben dem Zusatztext, klein gehalten */
+.rk-zusatz { grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto; }
+.rk-danhang--punkt { margin: 0; min-width: 0; }
+.rk-danhang--punkt .lk-dateien { margin: 0; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.rk-danhang--punkt .lk-datei, .rk-danhang--punkt .lk-datei__knopf { width: 56px; }
+.rk-danhang--punkt .lk-datei__knopf img, .rk-danhang--punkt .lk-datei__pdf { height: 40px; }
+.rk-danhang--punkt .lk-datei__name { display: none; }
+.rk-danhang--punkt .lk-datei--neu { height: 34px; width: auto; padding: 0 8px; white-space: nowrap; }
+.rk-danhang--punkt .feldhinweis { margin: 2px 0 0; font-size: 11px; }
+@media (max-width: 600px) {
+  .rk-zusatz { grid-template-columns: minmax(0, 1fr) auto; }
+  .rk-zusatz .rk-zusatz__name { grid-column: 1 / -1; }
+  .rk-danhang--punkt .lk-dateien { justify-content: flex-start; }
+}
 /* QMS → KVP: Zeile öffnet die Reklamation (1.1051.0) */
 .qma-kvp__zeile { cursor: pointer; }
 .qma-kvp__zeile:hover td { background: rgba(0, 90, 160, .06); }

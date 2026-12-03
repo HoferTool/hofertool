@@ -121,6 +121,14 @@ const sek = (s, nr, titel, inhalt, extra) => '<section class="sek' + (extra ? " 
   + '<div class="sk"><span class="nr">' + nr + "</span><h2>" + esc(titel) + '</h2></div><div class="karte">' + inhalt + "</div></section>";
 const angekreuzt = (w, s) => (w.achtd && Array.isArray(w.achtd[s])) ? w.achtd[s] : [];
 
+// Punkt mit seinem Zusatztext (D6: erst der aus D5, dann der eigene)
+function mitZusatz(w, s, p) {
+  const eigen = String((((w.achtd || {}).zusatz || {})[s] || {})[p] || "").trim();
+  const von5 = s === "d6" ? String((d6Herkunft(w)[p] || {}).zusatz || "").trim() : "";
+  const t = [von5, eigen].filter(Boolean).join(" – ");
+  return t ? p + ": " + t : p;
+}
+
 // Ein Abschnitt D1 bis D8: angekreuzte Punkte je Gruppe, dann der freie Text
 function abschnitt(w, a) {
   const l = angekreuzt(w, a.s);
@@ -132,13 +140,11 @@ function abschnitt(w, a) {
     const da = punkte.filter((p) => l.includes(p) && !(a.s === "d8" && p === WIRKSAM));
     // D5: Zusatztext zum Punkt dahinter (seit 1.1042.0)
     // D6: Zusatztext des zugehörigen D5-Punkts (seit 1.1043.0)
-    const z = a.s === "d5" ? (((w.achtd || {}).zusatz || {}).d5 || {})
-      : a.s === "d6" ? Object.fromEntries(Object.entries(d6Herkunft(w)).map(([k, v]) => [k, v.zusatz])) : {};
-    if (da.length) teile.push([a.pdfGruppen ? g : "", da.map((p) => (leer(z[p]) ? p : p + ": " + String(z[p]).trim()))]);
+    // Seit 1.1052.0 jeder Schritt mit eigenem Zusatztext; D6 dazu der Text aus D5
+    if (da.length) teile.push([a.pdfGruppen ? g : "", da.map((p) => mitZusatz(w, a.s, p))]);
   }
   const rest = l.filter((p) => !bekannt.has(p) && p !== WIRKSAM);
-  const z6 = a.s === "d6" ? d6Herkunft(w) : {};
-  if (rest.length) teile.push([teile.some((t) => t[0]) ? "Weitere" : "", rest.map((p) => (z6[p] && z6[p].zusatz ? p + ": " + z6[p].zusatz : p))]);
+  if (rest.length) teile.push([teile.some((t) => t[0]) ? "Weitere" : "", rest.map((p) => mitZusatz(w, a.s, p))]);
   if (teile.some((t) => t[0])) {
     // Gruppen nebeneinander, je mit Überschrift
     h += '<div class="gruppen">' + teile.map(([g, da]) => "<div>" + (g ? '<p class="gruppe">' + esc(g) + "</p>" : "")
@@ -153,10 +159,10 @@ function abschnitt(w, a) {
   const bilder = anh.filter((x) => x.typ === "bild" && x.url);
   const andere = anh.filter((x) => !(x.typ === "bild" && x.url));
   if (bilder.length) h += '<div class="dbilder">' + bilder.map((x) => '<figure><img src="' + esc(x.url) + '" crossorigin="anonymous" alt=""><figcaption>'
-    + esc(x.name || "") + "</figcaption></figure>").join("") + "</div>";
-  if (andere.length) h += '<p class="danh">Beilage: ' + andere.map((x) => esc(x.name || "Datei")).join(", ") + "</p>";
+    + (x.p ? "<b>" + esc(x.p) + ":</b> " : "") + esc(x.name || "") + "</figcaption></figure>").join("") + "</div>";
+  if (andere.length) h += '<p class="danh">Beilage: ' + andere.map((x) => (x.p ? esc(x.p) + ": " : "") + esc(x.name || "Datei")).join(", ") + "</p>";
   if (a.s === "d8" && !leer(w.bemerkung)) h += '<p class="frei"><b>Bemerkung:</b> ' + zl(w.bemerkung) + "</p>";
-  if (a.s === "d8" && l.includes(WIRKSAM)) h += '<div class="wirk"><span class="stempel">✓ WIRKSAM</span><span>' + esc(WIRKSAM) + "</span></div>";
+  if (a.s === "d8" && l.includes(WIRKSAM)) h += '<div class="wirk"><span class="stempel">✓ WIRKSAM</span><span>' + esc(mitZusatz(w, "d8", WIRKSAM)) + "</span></div>";
   return sek(a.s, "D" + a.nr, a.titel, h || '<p class="nichts">–</p>', a.s === "d4" ? "ursache" : "");
 }
 
