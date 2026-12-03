@@ -18816,3 +18816,7 @@ body.dunkel .erp-tabelle tr.erp-pos-folge td:nth-child(-n+4):not(:nth-child(2)) 
 /* Material Infos im Auftragsfenster der Planwand (1.1056.0) */
 .auf-rkm__material { margin: 2px 0 0; padding-left: 18px; }
 .auf-rkm__material li { margin: 1px 0; }
+
+/* Von Hand ergänzte Vorgabe im ERP-Artikel (1.1058.0): blaues „neu“ statt Reklamations-Nr. */
+.erp-vs-punkt__herkunft--hand { background: #d6e8fb; color: #0b4a8a; }
+body.dunkel .erp-vs-punkt__herkunft--hand { background: #123e66; }

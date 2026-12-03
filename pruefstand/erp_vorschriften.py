@@ -110,7 +110,8 @@ with sync_playwright() as p:
     gw = pg.evaluate("(TEST.daten.erp_artikel.find(x => x.id === 'a2').daten || {}).gewicht")
     pruefe(gw == 0.0125, "Teilegewicht 12,5 g gespeichert als 0.0125 kg: %s" % gw)
     vs = pg.evaluate("(TEST.daten.erp_artikel.find(x => x.id === 'a2').daten || {}).vorschriften")
-    pruefe(vs and vs.get("verpackung") == "Stulpschachtel\neinreihen" and (vs.get("punkte") or {}).get("verpackung") == [{"text": "Stulpschachtel"}, {"text": "einreihen"}] and vs.get("fertigung") == "gratfrei" and vs.get("pruefbericht") is True and vs.get("materialattest") is False, "Artikel speichert Vorschriften: %s" % vs)
+    pruefe(vs and vs.get("verpackung") == "Stulpschachtel\neinreihen" and [x.get("text") for x in (vs.get("punkte") or {}).get("verpackung")] == ["Stulpschachtel", "einreihen"]
+           and all(str(x.get("rk_id", "")).startswith("hand:") for x in (vs.get("punkte") or {}).get("verpackung")) and vs.get("fertigung") == "gratfrei" and vs.get("pruefbericht") is True and vs.get("materialattest") is False, "Artikel speichert Vorschriften: %s" % vs)
     breite = pg.evaluate("() => document.querySelector('[data-erp-artfenster]').getBoundingClientRect().width")
     pruefe(breite <= 1440, "Fenster nicht breiter als der Bildschirm")
     g.locator("[data-nein]").last.click(); pg.wait_for_timeout(300)

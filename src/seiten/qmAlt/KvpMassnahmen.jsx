@@ -8,7 +8,7 @@
 // =================================================================
 import { useEffect, useState } from "react";
 import { alt } from "../../bruecke.jsx";
-import { alleMassnahmen, tabelleFehlt, BEREICH_NAME, STATUS } from "../../daten/rkMassnahmen.js";
+import { alleMassnahmen, tabelleFehlt, BEREICH_NAME, STATUS, istHand } from "../../daten/rkMassnahmen.js";
 import { RkStatus } from "../../teile/RkMassnahmen.jsx";
 
 const SCHRITT = { reaktiviert: "Wieder aktiviert", kenntnis: "Einrichten: zur Kenntnis", drehen: "Drehen komplett: beachtet", erstteil: "Erstteil", end: "Endkontrolle" };
@@ -26,7 +26,8 @@ function letzter(z) {
 // „testreklamation erfasst und wieder gelöscht. im qms unter KVP massnahmen ist es aber nicht
 // gelöscht“). Wer schreiben darf, räumt die Reste gleich ganz weg (auch aus den Artikel-Vorschriften).
 async function ohneGeloeschte(l) {
-  const ids = [...new Set(l.map((z) => z.rk_id).filter(Boolean))];
+  // von Hand im Artikel ergänzte (1.1058.0) haben keine Reklamation
+  const ids = [...new Set(l.map((z) => z.rk_id).filter((x) => x && !istHand({ rk_id: x })))];
   if (!ids.length) return l;
   const r = await alt.zeitlimit(alt.db.from("reklamationen").select("id").in("id", ids), 8000, "Reklamationen");
   if (r.error) return l;
@@ -36,7 +37,7 @@ async function ohneGeloeschte(l) {
     const { rkAufraeumen } = await import("../erp/vorschriftenRk.js");
     for (const id of weg) await rkAufraeumen(id, l.filter((z) => z.rk_id === id).map((z) => z.hoco_nr));
   }
-  return l.filter((z) => !z.rk_id || da.has(String(z.rk_id)));
+  return l.filter((z) => !z.rk_id || istHand(z) || da.has(String(z.rk_id)));
 }
 
 export default function KvpMassnahmen() {
@@ -61,6 +62,7 @@ export default function KvpMassnahmen() {
   // Zeile antippen öffnet die Reklamation (1.1051.0, Patrick 3. Dezember 2026: „ich kann die
   // massnahmen aus reklamation im qms nicht öffnen“)
   const oeffnen = async (z) => {
+    if (istHand(z)) { alt.meldung("Diese Vorgabe wurde im Artikel " + z.hoco_nr + " von Hand ergänzt (ERP → Artikel → Vorschriften).", "warn"); return; }
     try {
       const r = await alt.zeitlimit(alt.db.from("reklamationen").select("*").eq("id", z.rk_id).limit(1), 8000, "Reklamation");
       if (r.error) throw r.error;
@@ -81,9 +83,10 @@ export default function KvpMassnahmen() {
   const zeigen = liste.filter((z) => filter === "alle" || (filter === "wirksam" ? z.status === "wirksam" : z.status !== "wirksam"));
   return (
     <div className="karte qma-kvp" data-qma-kvp="">
-      <h2>Massnahmen aus Reklamationen</h2>
+      <h2>Massnahmen aus Reklamationen und neue Vorgaben</h2>
       <p className="klein">D5-Abstellmassnahmen fliessen in die Vorschriften des Artikels. Beim nächsten FA: Einrichten zur Kenntnis,
-        Erstteilprüfung „Fehler behoben?“, Endkontrolle „über die gesamte Menge wirksam?“. Erst dann ist die Massnahme abgeschlossen.</p>
+        Erstteilprüfung „Fehler behoben?“, Endkontrolle „über die gesamte Menge wirksam?“. Erst dann ist die Massnahme abgeschlossen.
+        Gleich laufen Punkte, die im Artikel unter Vorschriften von Hand neu ergänzt werden.</p>
       {fehler ? <p className="karte--fehler">{fehler}</p> : null}
       <div className="qma-kvp__zahlen">
         {Object.keys(STATUS).map((s) => <span key={s} className={"rkm-st " + STATUS[s].klasse}>{STATUS[s].text}: {zahl(s)}</span>)}
@@ -96,9 +99,9 @@ export default function KvpMassnahmen() {
         <div className="tabelle-rahmen"><table className="tabelle qma-kvp__tabelle">
           <thead><tr><th>HOCO Nr.</th><th>Reklamation</th><th>Bereich</th><th>Massnahme</th><th>Stand</th><th>Zuletzt</th><th></th></tr></thead>
           <tbody>{zeigen.map((z) => (
-            <tr key={z.id} data-kvp-zeile={z.status} className="qma-kvp__zeile" title="Reklamation öffnen"
+            <tr key={z.id} data-kvp-zeile={z.status} className="qma-kvp__zeile" title={istHand(z) ? "Im Artikel ergänzt" : "Reklamation öffnen"}
               onClick={(e) => { if (!e.target.closest("button")) oeffnen(z); }}>
-              <td>{z.hoco_nr}</td><td><button type="button" className="linkknopf" data-kvp-rk={z.rk_id} onClick={() => oeffnen(z)}>{z.rk_nr || "öffnen"}</button></td><td>{BEREICH_NAME[z.bereich] || z.bereich}</td>
+              <td>{z.hoco_nr}</td><td><button type="button" className="linkknopf" data-kvp-rk={z.rk_id} onClick={() => oeffnen(z)}>{istHand(z) ? "im Artikel ergänzt" : z.rk_nr || "öffnen"}</button></td><td>{BEREICH_NAME[z.bereich] || z.bereich}</td>
               <td>{z.text}</td><td><RkStatus p={{ rk_id: z.rk_id, status: z.status }} /></td><td className="klein">{letzter(z)}</td>
               <td>{z.status !== "offen" && alt.darfSchreiben() && !alt.istExtern()
                 ? <button type="button" className="knopf knopf--klein" data-kvp-aktivieren={z.id} onClick={() => aktivieren(z)}>Wieder aktivieren</button> : null}</td>

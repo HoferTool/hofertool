@@ -55,6 +55,28 @@ export function aktuellerArtikel(zeilen) {
   })[0];
 }
 
+// VON HAND ERGÄNZTE VORGABEN (seit 1.1058.0, Patrick 3. Dezember 2026: „Was machst du wenn punkte
+// in den vorschriften dazu kommen, welche nicht aus den reklamationen kommen, sondern direkt im artikel
+// zugefügt werden? Behandelst du sie auch als erst zubehandelnde?“ … „Ja, mach das“).
+// Ein Punkt, der im ERP-Artikel neu eingetragen wird, bekommt statt einer Reklamation die Herkunft
+// rk_id = "hand:<Kennung>" mit hand_von und hand_am. So läuft er durch dieselbe Verfolgung
+// (offen → zur Kenntnis → behoben → wirksam). Bestehende Punkte (z. B. aus der Gewatec-Übernahme)
+// haben keine Herkunft und bleiben ohne Verfolgung, ebenso Material Infos.
+export const HAND = "hand:";
+export const istHand = (p) => String((p && p.rk_id) || "").startsWith(HAND);
+export const HAND_NR = "von Hand";
+export const neueHandKennung = () => HAND + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// Herkunft eines Punkts für die Anzeige: „Reklamation RK-…“ oder „von Hand (Name, 3.12.2026)“
+export function herkunftText(p) {
+  if (!p) return "";
+  if (istHand(p)) {
+    const zusatz = [p.hand_von || "", p.hand_am ? new Date(p.hand_am).toLocaleDateString("de-CH") : ""].filter(Boolean).join(", ");
+    return "im Artikel ergänzt" + (zusatz ? " (" + zusatz + ")" : "");
+  }
+  return "Reklamation " + (p.rk_nr || "");
+}
+
 const schluessel = (rk, text) => String(rk || "") + "|" + String(text || "").trim();
 
 // Punkte der Vorschriften (gleich wie vsPunkteMitHerkunft in faDaten.js, hier ohne ERP-Abhängigkeit)
@@ -67,7 +89,7 @@ function punkteAus(vs) {
       : String((vs && vs[k]) || "").split("\n").map((text) => ({ text }));
     for (const p of liste) {
       const text = String(p.text || "").trim();
-      if (text) raus.push({ bereich: k, text, rk_id: p.rk_id || "", rk_nr: p.rk_nr || "" });
+      if (text) raus.push({ bereich: k, text, rk_id: p.rk_id || "", rk_nr: p.rk_nr || "", hand_von: p.hand_von || "", hand_am: p.hand_am || "" });
     }
   }
   return raus;
@@ -175,7 +197,7 @@ export async function schrittSpeichern(daten, p, schritt, ja, ctx) {
   if (p.zeile && p.zeile.id) {
     r = await alt.zeitlimit(alt.db.from(TABELLE).update({ status, verlauf }).eq("id", p.zeile.id).select(), 8000, "Massnahme");
   } else {
-    r = await alt.zeitlimit(alt.db.from(TABELLE).insert({ hoco_nr: daten.hoco, rk_id: p.rk_id, rk_nr: p.rk_nr || null,
+    r = await alt.zeitlimit(alt.db.from(TABELLE).insert({ hoco_nr: daten.hoco, rk_id: p.rk_id, rk_nr: istHand(p) ? HAND_NR : p.rk_nr || null,
       bereich: p.bereich, text: p.text, status, verlauf }).select(), 8000, "Massnahme");
   }
   if (r.error) {
@@ -206,6 +228,33 @@ export async function massnahmenAbgleichen(hoco, rk, neu) {
       if (!texte.has(String(z.text).trim()) && z.status === "offen") await alt.db.from(TABELLE).delete().eq("id", z.id);
     }
   } catch (f) { alt.fehlerMerken && alt.fehlerMerken("Massnahmen abgleichen", String((f && f.message) || f)); }
+}
+
+// Von Hand ergänzte Punkte eines Artikels abgleichen (beim Speichern im ERP-Artikel):
+// neue offen anlegen, damit sie auch im QMS (KVP) stehen; gelöschte oder geänderte fallen weg,
+// ausser sie sind schon abgeschlossen (wirksam bleibt als Nachweis).
+// punkte: [{ bereich, text, rk_id }] nur mit Herkunft „hand:“; vorher: Kennungen, die der Artikel vor
+// dem Speichern hatte. Nur diese dürfen wegfallen, damit ein älterer Index derselben HOCO Nr. nicht
+// die Vorgaben des aktuellen löscht.
+export async function handAbgleichen(hoco, punkte, vorher) {
+  const darfWeg = new Set(vorher || []);
+  const nr = String(hoco || "").trim();
+  if (!nr) return;
+  try {
+    const r = await alt.zeitlimit(alt.db.from(TABELLE).select("id, rk_id, text, status").eq("hoco_nr", nr).like("rk_id", HAND + "%"), 8000, "Massnahmen");
+    if (r.error) { if (tabelleFehlt(r.error)) return; throw r.error; }
+    const da = new Map((r.data || []).filter((z) => istHand(z)).map((z) => [schluessel(z.rk_id, z.text), z]));
+    const soll = new Set(punkte.map((p) => schluessel(p.rk_id, p.text)));
+    const dazu = punkte.filter((p) => !da.has(schluessel(p.rk_id, p.text)))
+      .map((p) => ({ hoco_nr: nr, rk_id: p.rk_id, rk_nr: HAND_NR, bereich: p.bereich, text: String(p.text).trim(), status: "offen", verlauf: [] }));
+    if (dazu.length) {
+      const i = await alt.zeitlimit(alt.db.from(TABELLE).insert(dazu), 8000, "Massnahmen");
+      if (i.error) throw i.error;
+    }
+    for (const [k, z] of da) {
+      if (!soll.has(k) && darfWeg.has(z.rk_id) && z.status !== "wirksam") await alt.db.from(TABELLE).delete().eq("id", z.id);
+    }
+  } catch (f) { alt.fehlerMerken && alt.fehlerMerken("Massnahmen abgleichen (von Hand)", String((f && f.message) || f)); }
 }
 
 // Alle Massnahmen fürs QMS (KVP)

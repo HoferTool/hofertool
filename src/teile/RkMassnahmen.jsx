@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "./Fenster.jsx";
-import { massnahmenLaden, faellig, schrittSpeichern, punkteFuerArt, BEREICH_NAME, STATUS } from "../daten/rkMassnahmen.js";
+import { massnahmenLaden, faellig, schrittSpeichern, punkteFuerArt, BEREICH_NAME, STATUS, herkunftText } from "../daten/rkMassnahmen.js";
 
 export function RkStatus({ p }) {
   if (!p.rk_id) return null;
@@ -34,7 +34,7 @@ export function RkListe({ punkte, leer }) {
               className={p.rk_id && p.status === "offen" ? "rkm-aktiv rkm-neu" : p.rk_id && p.status !== "wirksam" ? "rkm-aktiv" : ""}>
               {p.rk_id && p.status === "offen" ? <b className="rkm-neu-schild">NEU</b> : null}
               <span className="rkm-text">{p.text}</span>
-              {p.rk_id && <small className="rkm-herkunft"> · Reklamation {p.rk_nr || ""}</small>}
+              {p.rk_id && <small className="rkm-herkunft"> · {herkunftText(p)}</small>}
               {" "}<RkStatus p={p} />
             </li>))}</ul>
         </div>))}
@@ -55,7 +55,7 @@ function FrageFenster({ titel, frage, punkte, fertig }) {
         {punkte.map((p, i) => (
           <li key={i} data-rkm-fragepunkt={i}>
             <div><span className="rkm-bereich">{BEREICH_NAME[p.bereich] || ""}</span> {p.text}
-              <small className="rkm-herkunft"> · Reklamation {p.rk_nr || ""}</small></div>
+              <small className="rkm-herkunft"> · {herkunftText(p)}</small></div>
             <div className="rkm-janein">
               <button type="button" className={"knopf knopf--klein" + (antw[i] === true ? " knopf--haupt" : "")} data-rkm-ja={i}
                 onClick={() => setAntw({ ...antw, [i]: true })}>Ja</button>
@@ -80,7 +80,7 @@ export async function massnahmenFragen(hoco, schritt, ctx) {
   try { daten = await massnahmenLaden(hoco); } catch (f) { return 0; }
   const offen = faellig(daten, schritt, ctx && ctx.fa_nr);
   if (!offen.length) return 0;
-  const titel = (schritt === "erstteil" ? "Erstteilprüfung" : "Endkontrolle") + " · Massnahmen aus Reklamationen";
+  const titel = (schritt === "erstteil" ? "Erstteilprüfung" : "Endkontrolle") + " · Neue Vorgaben";
   const frage = schritt === "erstteil" ? "Ist der Fehler behoben?" : "War die Massnahme über die gesamte Menge wirksam?";
   const antw = await new Promise((ok) => {
     let wert = null, zu = null;
@@ -120,7 +120,7 @@ export function hinweiseFensterOeffnen(d, hoco, nochmals) {
   fensterOeffnen((zu) => (
     <div className="dialog rkm-fenster" role="dialog" aria-modal="true" data-rkm-fenster="">
       <h2>Hinweise aus dem Artikel {hoco}</h2>
-      <p className="klein">Je Bereich. Punkte aus Reklamationen zeigen ihren Stand.</p>
+      <p className="klein">Je Bereich. Neue Vorgaben (aus Reklamationen oder im Artikel ergänzt) zeigen ihren Stand.</p>
       <RkListe punkte={d.punkte} leer="Keine Hinweise." />
       <div className="dialog__knoepfe">
         {nochmals ? <button className="knopf" data-rkm-nochmals="" onClick={() => { zu(); nochmals(); }}>Bekannte Hinweise nochmals bestätigen lassen</button> : null}
@@ -233,11 +233,11 @@ export function PadRkBlinken({ d, j, neu }) {
       <div className="pad-rkm-kasten">
         <h2>⚠ Achtung beim Einrichten · {d.hoco}</h2>
         {neue.length ? <section className="pad-rkm-neu" data-padrkm-neu="">
-          <p><b>Neue Massnahmen aus Reklamationen</b>, jede einzeln abhaken:</p>
+          <p><b>Neue Vorgaben</b>, jede einzeln abhaken:</p>
           <ul className="pad-rkm-haken">{neue.map((p, i) => (
             <li key={i}><label><input type="checkbox" data-padrkm-haken={i} checked={!!haken[i]}
               onChange={(e) => setHaken({ ...haken, [i]: e.target.checked })} />
-              <span>{p.text}<small> · Reklamation {p.rk_nr || ""}</small></span></label></li>))}</ul>
+              <span>{p.text}<small> · {herkunftText(p)}</small></span></label></li>))}</ul>
           <div className="pad-rkm-wer"><span>Wer hat es gelesen?</span><PersonWahl wert={person} setzen={setPerson} /></div>
           <button className="knopf knopf--haupt pad-rkm-ok" data-padrkm-ok="" disabled={laeuft || !alleHaken || !String(person).trim()} onClick={neueOk}>
             {laeuft ? "Wird gespeichert …" : "Zur Kenntnis genommen"}</button>
@@ -280,11 +280,11 @@ function DrehenFenster({ hoco, punkte, fertig }) {
   return (
     <div className="dialog rkm-frage" role="dialog" aria-modal="true" data-rkm-drehen="">
       <h2>Drehen komplett abmelden · {hoco}</h2>
-      <p>Beim Einrichten wurden diese Massnahmen aus Reklamationen zur Kenntnis genommen. Wurden sie während der ganzen Produktion beachtet? Jede einzeln abhaken.</p>
+      <p>Beim Einrichten wurden diese neuen Vorgaben zur Kenntnis genommen. Wurden sie während der ganzen Produktion beachtet? Jede einzeln abhaken.</p>
       <ul className="pad-rkm-haken">{punkte.map((p, i) => (
         <li key={i}><label><input type="checkbox" data-rkm-drehen-haken={i} checked={!!haken[i]}
           onChange={(e) => setHaken({ ...haken, [i]: e.target.checked })} />
-          <span>{p.text}<small className="rkm-herkunft"> · Reklamation {p.rk_nr || ""}</small></span></label></li>))}</ul>
+          <span>{p.text}<small className="rkm-herkunft"> · {herkunftText(p)}</small></span></label></li>))}</ul>
       <div className="pad-rkm-wer"><span>Wer?</span><PersonWahl wert={person} setzen={setPerson} /></div>
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" data-nein="" onClick={() => fertig(null)}>Abbrechen</button>

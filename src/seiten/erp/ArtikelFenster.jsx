@@ -26,6 +26,7 @@ import { useGewatecBelege, gwReiterZeilen, gwPositionen, GwHaken, GwHinweis, GW_
 import { ZiehListe } from "../../teile/ZiehListe.jsx";
 import { ArtikelZertifikate } from "./Zertifikate.jsx";
 import { erpNachHoco, feldName } from "../../daten/hocoErp.js";
+import { istHand, neueHandKennung, handAbgleichen, herkunftText } from "../../daten/rkMassnahmen.js";
 
 let agZaehler = 0;
 const agKey = () => "ag" + Date.now().toString(36) + "-" + (++agZaehler);
@@ -121,7 +122,8 @@ function formAus(a, art, was, d) {
 // hinzufügen. die 4 bereiche bleiben“). Enter im Punkt legt darunter einen neuen an. Leere Punkte fallen
 // beim Speichern weg.
 function VsPunkte({ k, label, platzhalter, punkte, setzen }) {
-  const liste = punkte && punkte.length ? punkte : [{ text: "" }];
+  // neu: im Fenster hinzugefügt; beim Speichern bekommt der Punkt die Herkunft „von Hand“ (1.1058.0)
+  const liste = punkte && punkte.length ? punkte : [{ text: "", neu: true }];
   const [fokus, setFokus] = useState(-1);
   useEffect(() => {
     if (fokus < 0) return;
@@ -130,7 +132,7 @@ function VsPunkte({ k, label, platzhalter, punkte, setzen }) {
     setFokus(-1);
   }, [fokus, k]);
   const aendern = (i, t) => setzen(liste.map((x, j) => (j === i ? { ...x, text: t } : x)));
-  const neu = (nach) => { const n = liste.slice(); n.splice(nach + 1, 0, { text: "" }); setzen(n); setFokus(nach + 1); };
+  const neu = (nach) => { const n = liste.slice(); n.splice(nach + 1, 0, { text: "", neu: true }); setzen(n); setFokus(nach + 1); };
   // Löschen fragt einmal nach (leere Punkte nicht)
   const weg = async (i) => {
     const t = String(liste[i].text || "").trim();
@@ -146,7 +148,9 @@ function VsPunkte({ k, label, platzhalter, punkte, setzen }) {
           <input type="text" value={p.text} data-erp-vs-punkt={i} placeholder={i === 0 ? platzhalter : "Punkt"}
             onChange={(e) => aendern(i, e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); neu(i); } }} />
-          {p.rk_nr && <span className="erp-vs-punkt__herkunft" title="Aus der Reklamation (D5 Abstellmassnahmen)" data-erp-vs-rk={p.rk_nr}>{p.rk_nr}</span>}
+          {istHand(p) ? <span className="erp-vs-punkt__herkunft erp-vs-punkt__herkunft--hand" data-erp-vs-hand=""
+            title={"Neue Vorgabe, " + herkunftText(p) + ": wird in der Produktion wie eine Reklamations-Massnahme verfolgt"}>neu</span>
+            : p.rk_nr && <span className="erp-vs-punkt__herkunft" title="Aus der Reklamation (D5 Abstellmassnahmen)" data-erp-vs-rk={p.rk_nr}>{p.rk_nr}</span>}
           {(liste.length > 1 || p.text) && <button type="button" className="erp-vs-punkt__weg" title="Punkt löschen" aria-label="Punkt löschen"
             data-erp-vs-weg={i} onClick={() => weg(i)}>×</button>}
         </div>)}
@@ -224,8 +228,15 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
       const g = Number(String(w.gewicht_g || "").replace(",", ".").replace(/['\s]/g, ""));
       if (g > 0) daten.gewicht = Math.round(g * 1e3) / 1e6; else delete daten.gewicht;
       // Text (ein Punkt je Zeile) für alle bisherigen Leser, dazu die Punkte mit Herkunft
+      // Neu von Hand eingetragene Punkte (ausser Material Infos) bekommen eine eigene Herkunft und
+      // laufen dann wie Massnahmen aus Reklamationen durch Pad, Erstteil und Endkontrolle (1.1058.0)
+      const jetzt = new Date().toISOString(), wer = (alt.meinName && alt.meinName()) || "";
       const punkte = Object.fromEntries(VORSCHRIFTEN.map(([k]) => [k, (w["vs_" + k] || [])
-        .map((p) => ({ ...p, text: String(p.text || "").replace(/\s*\n\s*/g, " ").trim() })).filter((p) => p.text)]));
+        .map(({ neu, ...p }) => {
+          const q = { ...p, text: String(p.text || "").replace(/\s*\n\s*/g, " ").trim() };
+          // nur in einem bestehenden Artikel: bei einem ganz neuen ist ohnehin alles neu
+          return neu && a && !q.rk_id && k !== "material" && q.text ? { ...q, rk_id: neueHandKennung(), hand_von: wer, hand_am: jetzt } : q;
+        }).filter((p) => p.text)]));
       daten.vorschriften = { ...Object.fromEntries(VORSCHRIFTEN.map(([k]) => [k, punkte[k].map((p) => p.text).join("\n")])), punkte,
         materialattest: !!w.vs_b_attest, pruefbericht: !!w.vs_b_pruef, waschprog: String(w.vs_waschprog || "").trim() };
       daten.rohmaterial_id = w.rohmaterial_id || null;
@@ -254,11 +265,25 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
       zeichnung: hofer ? w.zeichnung.trim() || null : null, kunde_id: hofer ? w.kunde_id || null : null, einheit: w.einheit,
       preis: hofer ? (st0.length ? st0[0].preis : null) : w.preis === "" ? null : zahl(w.preis), aktiv: !!w.aktiv,
       arbeitsplan: w.arbeitsplan.map(({ _k, ...x }, i) => ({ ...x, pos: (i + 1) * 10 })), geaendert_am: new Date().toISOString(), daten };
+    // Von Hand ergänzte Punkte, die der Artikel vor dem Speichern in der Datenbank hatte (die Liste
+    // im ERP kann älter sein als das, was das Fenster gerade zeigt)
+    let handVorher = [];
+    if (hofer && id) {
+      try {
+        const v = await alt.zeitlimit(alt.db.from("erp_artikel").select("daten").eq("id", id).limit(1), 8000, "Artikel");
+        const vs0 = (((v.data || [])[0] || {}).daten || {}).vorschriften || {};
+        handVorher = VORSCHRIFTEN.flatMap(([k]) => vsPunkteMitHerkunft(vs0, k)).filter(istHand).map((p) => p.rk_id);
+      } catch (f) { /* dann bleiben alte Massnahmen stehen */ }
+    }
     let r;
     // aendern kann ohne Zeile zurückkommen; dann gilt der Stand, den wir geschrieben haben,
     // sonst verlöre das Fenster seinen Artikel und hiesse wieder „neu“
     if (id) r = (await aendern("erp_artikel", id, zeile)) || { ...a, ...zeile, id };
     else r = await einfuegen("erp_artikel", { ...zeile, kalkulation_id: null });
+    // Verfolgung der von Hand ergänzten Punkte nachführen (neue anlegen, gelöschte weg)
+    if (hofer) await handAbgleichen(nr, VORSCHRIFTEN.filter(([k]) => k !== "material")
+      .flatMap(([k]) => daten.vorschriften.punkte[k].filter(istHand).map((p) => ({ bereich: k, text: p.text, rk_id: p.rk_id }))),
+      handVorher);
     const n = await frisch(r.id);
     setId(r.id);
     const f = formAus(n || r, w.art, {}, d);

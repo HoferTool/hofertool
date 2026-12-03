@@ -2053,3 +2053,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1057.1 (3. Dezember 2026): Material Infos auch für Externe
 - Zurbrügg sieht die Material Infos im Auftragsfenster ebenfalls (Patrick: „Zurbrügg, ja“). Test `pruefstand/material_infos.py` mit Extern-Durchlauf.
+
+## 1.1058.0 (3. Dezember 2026): Von Hand ergänzte Artikel-Vorgaben werden verfolgt
+- Neue Punkte in den Vorschriften eines bestehenden ERP-Artikels (ausser Material Infos) gelten als „neue Vorgaben“ wie D5-Massnahmen aus Reklamationen: Pad beim Einrichten, Erstteil, Endkontrolle, Auftragsfenster, QMS KVP. Herkunft „im Artikel ergänzt“. Test `pruefstand/erp_hand_vorgaben.py`.
