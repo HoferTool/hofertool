@@ -5,6 +5,8 @@
 // Warum alles über Bewegungen: Bestand, Liefermengen und Herkunft rechnet
 // die App aus erp_bewegungen. So gibt es keinen zweiten Stand, der
 // auseinanderlaufen kann, und jede Charge lässt sich zurückverfolgen.
+import { useMassnahmen, RkListe } from "../../teile/RkMassnahmen.jsx";
+import { punkteFuerArt } from "../../daten/rkMassnahmen.js";
 import { fibuTaf, ansi, tafName } from "../../daten/fibuTaf.js";
 import { useState, useRef, useEffect, lazy, Suspense } from "react";
 import { faStandAus, agArt } from "../../daten/faStand.js";
@@ -1091,6 +1093,10 @@ function Arbeitsgaenge({ d, b, frisch }) {
   const ap = (b.daten || {}).ap || [];
   // Was von selbst erledigt ist (Planwand, QS, Lager), zeigt der Haken mit „automatisch“
   const st = b.status === "offen" ? faStandAus(d, b) : null;
+  // Vorschriften des Artikels je Arbeitsgang, mit dem Stand der Massnahmen aus Reklamationen (seit 1.1043.0)
+  const faPos = (d.posJe.get(b.id) || []).find((x) => x.artikel_id);
+  const faArt = faPos ? d.artikelMap.get(faPos.artikel_id) : null;
+  const [rkm] = useMassnahmen(faArt && faArt.art === "hofer" ? faArt.nr : "", b.id);
   if (!ap.length) return <p className="klein">Kein Arbeitsplan beim Artikel hinterlegt.</p>;
   const haken = async (i, an) => {
     const neu = ap.map((x, j) => (j === i ? { ...x, erledigt_am: an ? new Date().toISOString() : null, erledigt_von: an ? alt.meineProfilId() : null } : x));
@@ -1123,6 +1129,8 @@ function Arbeitsgaenge({ d, b, frisch }) {
               {st && st.i === i && <b className="erp-ag-jetzt" data-erp-ag-jetzt=""> ◀ aktuell</b>}</span>
           </label>
           <button type="button" className="knopf knopf--klein" data-erp-ag-oeffnen={i} onClick={() => oeffnen(i)}>Öffnen</button>
+          {rkm && punkteFuerArt(rkm, agArt(x)).length ? <div className="rkm-hinweis rkm-hinweis--ag" data-erp-ag-hinweise={i}>
+            <RkListe punkte={punkteFuerArt(rkm, agArt(x))} /></div> : null}
         </div>))}
     </fieldset>
   );

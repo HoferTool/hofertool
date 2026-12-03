@@ -19,6 +19,7 @@
 //  fällt es hier weg, und pruefberichte.ps1 nimmt es aus der App und lädt es
 //  nie wieder hoch. Die Protokolle der App bleiben alle.
 // =================================================================
+import { massnahmenFragen, ProzessHinweise } from "../../teile/RkMassnahmen.jsx";
 import { ProdSelbstHinweis, prodKurz } from "./ProdSelbstHinweis.jsx";
 import { prodFuerAuftraege } from "../../daten/prodSelbst.js";
 import { teilMerken } from "../../teile/wiederherstellen.js";
@@ -954,6 +955,12 @@ function Protokoll({ p, zurueck }) {
         alt.meldung("Prüfmasse von " + hoco + " bestätigt, Visum " + visum + ".", "gut");
       } catch (f) { alt.meldung("Visum der Prüfmasse ging nicht: " + fehlerText(f), "warn"); }
     }
+    // Massnahmen aus Reklamationen (seit 1.1043.0, Patrick 3. Dezember 2026): bei der
+    // Erstteilprüfung „Fehler behoben?“, bei der Endkontrolle „über die gesamte Menge wirksam?“
+    if (art === "erstteil" || (art === "endkontrolle" && !istZwischen(w.kopf))) {
+      try { await massnahmenFragen(hoco, art === "erstteil" ? "erstteil" : "end", { fa_nr: n.fa_nr || "", job_id: n.job_id || null }); }
+      catch (f) { /* Fragen sind Beiwerk, Abschluss steht */ }
+    }
     // Erstteil mit Freigabe stellt den Auftrag auf „läuft“ (seit 1.785.0,
     // Wunsch Patrick 24. November 2026), nur den Auftrag dieses Protokolls
     if (art === "erstteil" && n.entscheid === "freigabe" && n.job_id) {
@@ -1023,6 +1030,7 @@ function Protokoll({ p, zurueck }) {
       </div>
 
       {art === "erstteil" ? <ProdSelbstHinweis jobId={w.job_id} hoco={hoco} /> : null}
+      {art === "erstteil" || art === "endkontrolle" ? <ProzessHinweise hoco={hoco} art={art === "erstteil" ? "erstteil" : (istZwischen(w.kopf) ? "zwischen" : "end")} /> : null}
       <div className="pb-blatt hell-bleibt" id="pb-blatt">
         <div className="rkpdf pb-briefkopf" dangerouslySetInnerHTML={{ __html: "<style>" + STIL + "</style>" + briefkopf() }} />
         <h2 className="pb-blatt__titel">Prüfprotokoll</h2>

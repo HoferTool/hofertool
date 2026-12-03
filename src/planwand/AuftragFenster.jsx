@@ -20,6 +20,7 @@
 //  Maschine, Material, Zeichnung und Dauer aus Stammdaten und letztem
 //  Auftrag; ohne Ab kommt der Auftrag ans Ende der Maschine.
 // =================================================================
+import { AuftragHinweise } from "../teile/RkMassnahmen.jsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { alt, useVerzoegert } from "../bruecke.jsx";
 import { fensterOeffnen } from "../teile/Fenster.jsx";
@@ -997,7 +998,10 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
 
 
           {/* Die Notiz füllt, was in der linken Spalte noch frei ist */}
-          {zeig("notiz") && <label className="feld feld--wachsend auf-notiz"><span>Notiz für die Maschine</span>
+          {/* Seit 1.1043.0 zuerst die Vorschriften des Artikels mit den Massnahmen aus Reklamationen,
+              darunter die Notiz kleiner (Patrick 3. Dezember 2026: „führe die liste vor notiz für die maschine auf“) */}
+          {zeig("notiz") && auftrag && auftrag.job_number && <AuftragHinweise hoco={auftrag.job_number} />}
+          {zeig("notiz") && <label className="feld auf-notiz auf-notiz--klein"><span>Notiz für die Maschine</span>
             <textarea id="pl-notiz" ref={notizFeld} readOnly={!darf && !darfNotiz} value={w.notiz}
               onChange={(e) => notizAendern(e.target.value)} /></label>}
         </div>

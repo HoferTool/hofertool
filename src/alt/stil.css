@@ -18698,3 +18698,66 @@ body.dunkel .rk-zusatz__name small { color: #f0b46a; }
 .erp-vs-punkte__neu:hover { background: rgba(31, 78, 140, 0.08); }
 body.dunkel .erp-vs-punkte__neu { border-color: #6c86a8; color: #9cc3ff; }
 .erp-vs-punkte { margin-bottom: 10px; }
+
+/* Massnahmen aus Reklamationen (1.1043.0): Stand, Listen, Fragen, Pad-Blinken */
+.rkm-st { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.rkm-st--offen { background: #fde2e1; color: #9b1c1c; }
+.rkm-st--kenntnis { background: #fff1c2; color: #7a5400; }
+.rkm-st--behoben { background: #dbeafe; color: #1e4f99; }
+.rkm-st--wirksam { background: #dcf5e3; color: #1d6b38; }
+body.dunkel .rkm-st--offen { background: #6b1d1d; }
+body.dunkel .rkm-st--kenntnis { background: #6b5000; }
+body.dunkel .rkm-st--behoben { background: #1e3f73; }
+body.dunkel .rkm-st--wirksam { background: #1d5a33; }
+.rkm-liste { display: grid; gap: 6px; }
+.rkm-gruppe ul { margin: 2px 0 0; padding-left: 20px; }
+.rkm-gruppe li { margin: 2px 0; overflow-wrap: anywhere; }
+.rkm-bereich { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: #5b6573; }
+.rkm-herkunft { color: #6b7380; }
+.rkm-hinweis { border: 1px solid #d5dbe3; border-left: 5px solid #8a96a6; background: #f6f8fa; border-radius: 6px;
+  padding: 8px 12px; margin: 8px 0; }
+.rkm-hinweis--aktiv { border-left-color: #d9480f; background: #fff6ec; }
+body.dunkel .rkm-hinweis { background: #1f252d; border-color: #3a4450; }
+body.dunkel .rkm-hinweis--aktiv { background: #3a2716; border-left-color: #f08c4a; }
+.erp-ag-zeile { flex-wrap: wrap; }
+.rkm-hinweis--ag { flex-basis: 100%; margin: 2px 0 6px 28px; font-size: .9rem; }
+.rkm-fragen { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.rkm-fragen li { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  border: 1px solid #d5dbe3; border-radius: 6px; padding: 8px 10px; }
+body.dunkel .rkm-fragen li { border-color: #3a4450; }
+.rkm-fragen li > div:first-child { flex: 1 1 240px; overflow-wrap: anywhere; }
+.rkm-janein { display: flex; gap: 6px; }
+.rkm-fenster, .rkm-frage { max-width: min(640px, 94vw); }
+/* Pad: Knopf oben und der blinkende Kasten beim Einrichten */
+#pad .pad-rkm-knopf--aktiv { background: #d9480f; color: #fff; }
+.pad-rkm-blinken { position: fixed; inset: 0; z-index: 85; display: grid; place-items: center; padding: 16px;
+  background: rgba(10, 12, 16, .55); }
+.pad-rkm-kasten { width: min(720px, 100%); max-height: 90vh; overflow-y: auto; border-radius: 14px; padding: 22px 26px;
+  color: #1a1a1a; border: 6px solid #d90f0f; animation: rkm-blinken 1s steps(1, end) infinite; }
+.pad-rkm-kasten h2 { margin: 0 0 8px; font-size: 1.7rem; }
+.pad-rkm-kasten ul { margin: 8px 0 18px; padding-left: 24px; font-size: 1.25rem; font-weight: 600; }
+.pad-rkm-kasten li { margin: 6px 0; overflow-wrap: anywhere; }
+.pad-rkm-kasten small { font-weight: 400; color: #444; }
+.pad-rkm-ok { width: 100%; min-height: 64px; font-size: 1.3rem; }
+@keyframes rkm-blinken { 0% { background: #ffe14d; border-color: #d90f0f; } 50% { background: #ff6b6b; border-color: #ffe14d; } }
+body.dunkel .pad-rkm-kasten, body.dunkel .pad-rkm-kasten * { color: #1a1a1a !important; }
+body.dunkel .pad-rkm-kasten .pad-rkm-ok { color: #fff !important; }
+/* QMS Massnahmen (KVP) */
+.qma-kvp__zahlen, .qma-kvp__filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.qma-kvp .tabelle-rahmen { overflow-x: auto; max-width: 100%; }
+.qma-kvp__tabelle td { vertical-align: top; overflow-wrap: anywhere; }
+.pad-rkm-kasten section { background: rgba(255,255,255,.85); border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+.pad-rkm-haken { list-style: none; padding-left: 0 !important; }
+.pad-rkm-haken label { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.pad-rkm-haken input { width: 30px; height: 30px; flex: none; margin-top: 2px; }
+.pad-rkm-wer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 12px; font-weight: 600; }
+.pad-rkm-wer .rkm-person { flex: 1 1 220px; min-height: 44px; font-size: 1.05rem; max-width: 100%; }
+.pad-rkm-ok--alle { width: 100%; min-height: 56px; font-size: 1.15rem; }
+.rkm-frage .pad-rkm-wer { font-weight: 400; }
+/* Auftragsfenster: Notiz kleiner, darunter die Vorschriften des Artikels (1.1043.0) */
+.dialog--auftrag .auf-notiz--klein { flex: 0 0 auto !important; }
+.dialog--auftrag .auf-notiz--klein textarea { min-height: 64px; height: 72px; flex: none; }
+.dialog--auftrag .auf-rkm { flex: 1 1 auto; overflow-y: auto; min-height: 60px; margin: 4px 0 8px; }
+.rkm-neu { background: #ffe8d6; border-radius: 4px; padding: 1px 4px; }
+body.dunkel .rkm-neu { background: #5a3416; }
+.rkm-neu-schild { display: inline-block; background: #d9480f; color: #fff; border-radius: 4px; padding: 0 5px; margin-right: 6px; font-size: .72rem; }

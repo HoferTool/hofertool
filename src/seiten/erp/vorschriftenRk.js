@@ -12,6 +12,7 @@
 // ═══════════════════════════════════════════════════════════════════
 import { alt } from "../../bruecke.jsx";
 import { vsPunkteMitHerkunft } from "./faDaten.js";
+import { massnahmenAbgleichen } from "../../daten/rkMassnahmen.js";
 
 const BEREICHE = ["verpackung", "liefer", "pruef", "fertigung"];
 
@@ -56,6 +57,8 @@ export async function rkInVorschriften(rk, gruppen) {
   const a = (r.data || [])[0];
   if (!a) return null;
   const neu = d5Punkte(rk.achtd, gruppen);
+  // Massnahmen für die Verfolgung in der Produktion (seit 1.1043.0): neue offen anlegen, bestehende behalten ihren Stand
+  await massnahmenAbgleichen(a.nr, rk, BEREICHE.flatMap((k) => neu[k].map((text) => ({ bereich: k, text }))));
   const daten = { ...(a.daten || {}) };
   const vs = { ...(daten.vorschriften || {}) };
   const punkte = {};

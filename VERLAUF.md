@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1043.0 (3. Dezember 2026): Massnahmen aus Reklamationen in der Produktion verfolgen
+
+D5-Abstellmassnahmen im Artikel erscheinen beim nächsten FA je Arbeitsgang. Pad Mode: beim Einrichten blinkender Kasten, neue Massnahmen einzeln abhaken mit Person (auch nur HOFERTIME), bekannte Hinweise mit einem Klick; auch für Externe. Erstteilprüfung fragt „Fehler behoben?“, Endkontrolle „über die gesamte Menge wirksam?“, danach abgeschlossen. Stand in `rk_massnahmen` (`sql/rk-massnahmen.sql`), Übersicht im QMS unter „Massnahmen (KVP)“, Hinweise im FA und im Prüfprotokoll. Prüfstand `rk_massnahmen.py`.
+
 ## 1.1035.0 (3. Dezember 2026): Gewatec-Lieferscheine und -Rechnungen als echte Belege
 
 - Der Gewatec-Abgleich (alle 15 Minuten) legt neue Lieferscheine, Rechnungen und Gutschriften ab 25. November 2026 als echte Belege im HOFER-ERP an, genau wie die einmalige Übernahme bis RE 2026009597 (Wunsch Patrick: „alles was neu kommt, seit wir den automatischen abgleich gestartet haben, nicht nur rechnungen“). Funktion `gw_belege_echt()` in `sql/gewatec-abgleich.sql`, Schritt 5b; beim Einspielen holt sie gleich alles seit 25. November nach.

@@ -37,6 +37,7 @@ import { standTagWaehlen, standTagHinweis, stueckzeitText, stueckzeitSetzen, art
   laengeSetzen } from "../daten/stueckzahl.js";
 import { laengeVersuchen } from "../daten/material.js";
 import { PpQsKachel, useFreigabeWache } from "./PpQs.jsx";
+import { PadRkKnopf, PadRkBlinken, useMassnahmen, drehenAbmeldenFragen } from "../teile/RkMassnahmen.jsx";
 import { freigabeWarten, freigabeWartet } from "../daten/prodSelbst.js";
 import {
   holeWetterTage, wetterZeichen, tagesmengen, letzteTage, schnitte,
@@ -104,6 +105,8 @@ async function zustandWechseln(m, j) {
           bestaetigen: "Auftrag beenden",
         });
         if (!ok) return;
+        // Massnahmen aus Reklamationen nochmals bestätigen (seit 1.1043.0)
+        if (!(await drehenAbmeldenFragen(j))) return;
       }
       const vorher = j.plan_status || "geplant";
       // Selbst am Pad umgestellt: keine Meldung „Freigabe erhalten“ (PP QS)
@@ -600,6 +603,11 @@ export default function Maschine({ d }) {
   const mitTyp = !!(j && m.type_id);
   // Einmal je Gerät: was am Einrichtblatt neu ist (seit 1.614.0)
   useEffect(() => { neuHinweisZeigen(m); }, [m.id]);
+  // Massnahmen aus Reklamationen zum Artikel (seit 1.1043.0): Knopf „Hinweise“ oben,
+  // beim Einrichten blinkt ein Kasten bis „Zur Kenntnis genommen“ (auch für Externe,
+  // Patrick 3. Dezember 2026: „ja“)
+  const [rkmNochmal, setRkmNochmal] = useState(0);
+  const [rkm] = useMassnahmen(j ? j.job_number : "", rkmNochmal + ":" + (j ? j.plan_status : ""));
 
   // Die Zeichnung kommt vom Auftrag, sonst aus den Stammdaten der
   // HOCO Nr. — sie ist für jeden Durchlauf dieselbe. Die WBG gehört zu
@@ -700,6 +708,7 @@ export default function Maschine({ d }) {
           <button className="pad__unterlagen" data-padunterlagen="" onClick={() => unterlagenOeffnen(m)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z" />
               <path d="M4 19V5M8 7h6M8 11h6" /></svg>Unterlagen</button>}
+        {!datei && <PadRkKnopf d={rkm} hoco={j ? j.job_number : ""} />}
         {/* Macodel: direkt zu den 508 Werkzeugen (seit 1.501.0, Wunsch
             Patrick 12. November 2026), Zurück führt wieder hierher */}
         {!datei && wz508Sichtbar() && istMacodel(m) &&
@@ -731,6 +740,7 @@ export default function Maschine({ d }) {
     <>
       {kopf}
       {/* Nach einer Minute ohne Berührung das Einrichtblatt gross (Wunsch Patrick, 13. Oktober 2026) */}
+      <PadRkBlinken d={rkm} j={j} neu={() => setRkmNochmal((x) => x + 1)} />
       <Bildschirmschoner maschine={m} hoco={j ? j.job_number : null} typId={m.type_id || null} mahnt={zeitFehlt || stkFehlt} />
       {!j && <p className="pad__hinweis">Auf dieser Maschine läuft gerade kein Auftrag.</p>}
       <div className="pad-flaeche">

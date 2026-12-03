@@ -30,8 +30,9 @@ import { Schild } from "./qmAlt/Schild.jsx";
 import AuditPlan, { berichtHochladen } from "./qmAlt/AuditPlan.jsx";
 import { checklisteOeffnen } from "./qmAlt/Checkliste.jsx";
 import Notfallplan from "./qmAlt/Notfallplan.jsx";
+import KvpMassnahmen from "./qmAlt/KvpMassnahmen.jsx";
 
-const REITER = [["cockpit", "Cockpit"], ["handbuch", "Handbuch"], ["ziel", "Ziele"], ["abweichung", "Abweichungen"],
+const REITER = [["cockpit", "Cockpit"], ["handbuch", "Handbuch"], ["ziel", "Ziele"], ["abweichung", "Abweichungen"], ["kvp", "Massnahmen (KVP)"],
   ["risiko", "Kontext und Risiken"], ["pruefmittel", "Prüfmittel"], ["lieferant", "Lieferanten"], ["kompetenz", "Kompetenzen"],
   ["audit", "Audits"], ["bewertung", "Managementbewertung"]];
 
@@ -68,6 +69,7 @@ export default function QmAlternativ({ auffrischen }) {
   } else if (!d.daten) {
     inhalt = <div className="laedt">Wird geladen …</div>;
   } else if (reiter === "cockpit") inhalt = <Cockpit daten={d.daten} neu={d.neu} gehe={gehe} />;
+  else if (reiter === "kvp") inhalt = <KvpMassnahmen />;
   else if (reiter === "handbuch") inhalt = <Handbuch daten={d.daten} neu={d.neu} gehe={gehe} />;
   else if (reiter === "kompetenz") inhalt = <Kompetenz daten={d.daten} neu={d.neu} liste={<Liste art="schulung" daten={d.daten} neu={d.neu} />} />;
   else if (reiter === "bewertung") inhalt = <Bewertung daten={d.daten} neu={d.neu} eintragDialog={eintragDialog} />;
