@@ -536,7 +536,7 @@ function LieferscheinAnlegen({ d, neu }) {
   const liste = offeneLieferungen(d).filter(({ b, p, lager }) => {
     if (!alle && !(lager > 0)) return false;
     const k = d.partnerMap.get(b.partner_id) || {};
-    return passt(suche, [b.nr, k.nr, k.name, artikelText(d.artikelMap.get(p.artikel_id)), (b.daten || {}).ihre_bestellung].join(" "));
+    return passt(suche, [b.nr, k.nr, k.name, artikelText(d.artikelMap.get(p.artikel_id)), (b.daten || {}).ihre_bestellung, (b.daten || {}).ihre_nr].join(" "));
   });
   const liefern = async (b, p) => {
     const n = await allesLaden();
@@ -551,7 +551,8 @@ function LieferscheinAnlegen({ d, neu }) {
         <label className="feld-haken" data-logi-ls-alle=""><input type="checkbox" checked={alle} onChange={(e) => setAlle(e.target.checked)} /> Auch ohne Lagerbestand</label>
       </div>
       <p className="klein">Zeile antippen erstellt den Lieferschein für diese Position: Menge und Charge wählen, speichern. Die Auftragsnummer öffnet den Auftrag.</p>
-      <Tabelle kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Offen", "Am Lager"]}
+      {/* Bestellnr. Kunde als Spalte, weil die Suche sie findet (seit 1.1054.0) */}
+      <Tabelle kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Bestellnr. Kunde", "Offen", "Am Lager"]}
         leer={alle ? "Keine offenen Auftragspositionen." : "Nichts lieferbar: keine offene Position mit Teilen am Lager."}
         zeilen={liste.map(({ b, p, offen, faellig, lager }) => ({
           key: p.id, klasse: faellig && faellig < heute() ? "erp-rot" : (lager > 0 ? "" : "erp-blass"),
@@ -560,6 +561,7 @@ function LieferscheinAnlegen({ d, neu }) {
             <a href="#" data-logi-beleg={b.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, b); }}>{b.nr}</a>,
             partnerText(d.partnerMap.get(b.partner_id)),
             artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : ""),
+            (b.daten || {}).ihre_nr || (b.daten || {}).ihre_bestellung || "",
             <b>{mengeText(offen)}</b>, mengeText(lager)],
         }))} />
     </section>

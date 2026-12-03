@@ -2029,3 +2029,9 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Aufträge: neue Spalten Bezeichnung, Kunden-Art.-Nr. (Ident-Nr. Kunde) und Zeichnungsnr. aus dem ERP-Artikel; Suche auch danach und nach dem Material (Rohmaterial, Werkstoff-Nr.), auch in den Gewatec-Zeilen.
 - Artikel: Suche auch nach Kunden-Artikelnr. und Material (`artikelSuchZusatz` in `src/daten/erp.js`).
 - Rechnungen: Suche auch nach Lieferschein-, Auftragsnummer und Bestellnr. Kunde (über die Bezüge; Gewatec-Spalte `bezug`). Test in `pruefstand/erp_auftrag_suche.py`.
+
+## 1.1054.0 (3. Dezember 2026): ERP-Listen zeigen alles, wonach die Suche findet
+- Aufträge: zusätzlich Spalten Material und Bestellnr. Kunde (mit Abruf-Bemerkungen); Rechnungen/Gutschriften: Lieferschein, Auftrag, Bestellnr. Kunde; Bestellungen: AB Lieferant; Lieferscheine: Bestellnr. Kunde. Gewatec-Zeilen mit denselben Spalten.
+- Artikel: Spalten Kunden-Art.-Nr. und Material (Hofer), Werkstoff (andere); Knopf „Aus HoferTool übernehmen“ entfernt.
+- Kunden/Lieferanten: Spalten Adresse und Ansprechpartner; die Suche findet nur noch, was als Spalte steht (vorher alle Angaben).
+- Lagerbewegungen: Spalte Bezeichnung; Logistik „Lieferschein anlegen“: Spalte Bestellnr. Kunde. Test `pruefstand/erp_auftrag_suche.py`.

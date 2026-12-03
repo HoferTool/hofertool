@@ -204,7 +204,7 @@ export function gwBestellArt(d, b) {
 }
 
 // Zeilen für die Liste je Belegart
-// kundenSpalten: Bezeichnung, Kunden-Artikelnr. und Zeichnungsnr. nach „Artikel“ (Reiter Aufträge, seit 1.1053.0)
+// kundenSpalten(pos): Zusatzspalten nach „Artikel“ (Bezeichnung, Kunden-Art.-Nr., Bestellnr. … seit 1.1053.0)
 export function gwListenZeilen(d, belege, typ, kundenSpalten) {
   return belege.map((b) => {
     const art = b.pos.map((z) => gwArtikel(d, z)).filter(Boolean);

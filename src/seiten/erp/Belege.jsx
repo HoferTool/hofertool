@@ -19,7 +19,7 @@ import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
   partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
-  artikelSuchZusatz,
+  artikelSuchZusatz, artikelMaterial,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -199,7 +199,7 @@ export function useStueckzahlen(jobIds, an = true) {
 // zeichnungsnummer suchen können, diese sollen in der liste auch stehen“, „auch die teilebezeichnung“).
 // Der ERP-Artikel ist führend.
 function kundenNummern(d, pos) {
-  const ka = new Set(), zn = new Set(), bz = new Set(), mt = [];
+  const ka = new Set(), zn = new Set(), bz = new Set(), mt = [], mat = new Set();
   pos.forEach((x) => {
     const a = d.artikelMap.get(x.artikel_id);
     if (!a) return;
@@ -209,17 +209,26 @@ function kundenNummern(d, pos) {
     if (a.zeichnung) zn.add(String(a.zeichnung).trim());
     if (a.bezeichnung) bz.add(String(a.bezeichnung).trim());
     mt.push(artikelSuchZusatz(d, a));
+    const m = artikelMaterial(d, a);
+    if (m) mat.add(m);
   });
-  return { ka: [...ka], zn: [...zn], bz: [...bz], mt: mt.join(" ") };
+  return { ka: [...ka], zn: [...zn], bz: [...bz], mt: mt.join(" "), mat: [...mat] };
 }
 // Lieferschein-, Auftrags- und Bestellnummern (Kunde) einer Rechnung: aus den Positionen (daten.ls), über die
 // Bezüge zurück und aus dem Gewatec (daten.gw_ls)
-function lsNummern(d, b) {
-  const n = new Set(((b.daten || {}).gw_ls || []).map(String));
+function reBezug(d, b) {
+  const ls = new Set(((b.daten || {}).gw_ls || []).map(String)), au = new Set(), best = new Set();
+  const dazu = (vb, q) => {
+    if (vb.typ === "lieferschein") ls.add(String(vb.nr));
+    else if (vb.typ === "auftrag") au.add(String(vb.nr));
+    if ((vb.daten || {}).ihre_nr) best.add(String(vb.daten.ihre_nr));
+    if (q && (q.daten || {}).ihre_nr) best.add(String(q.daten.ihre_nr));
+  };
+  if ((b.daten || {}).ihre_nr) best.add(String(b.daten.ihre_nr));
   (d.posJe.get(b.id) || []).forEach((x) => {
     const xd = x.daten || {};
-    if (xd.ls) n.add(String(xd.ls));
-    if (xd.gw_ls) n.add(String(xd.gw_ls));
+    if (xd.ls) ls.add(String(xd.ls));
+    if (xd.gw_ls) ls.add(String(xd.gw_ls));
     // Kette Rechnung → Lieferschein → Auftrag: auch Auftragsnr. und Bestellnr. des Kunden
     // („und in rechnungen auch auftragsnummer und bestellnummer kunde“, Patrick 3. Dezember 2026)
     let q = x, tiefe = 0;
@@ -227,16 +236,18 @@ function lsNummern(d, b) {
       q = d.posMap.get(q.bezug_id);
       const vb = q && d.belegMap.get(q.beleg_id);
       if (!vb) break;
-      n.add(String(vb.nr));
-      if ((vb.daten || {}).ihre_nr) n.add(String(vb.daten.ihre_nr));
-      if ((q.daten || {}).ihre_nr) n.add(String(q.daten.ihre_nr));
+      dazu(vb, q);
     }
   });
-  for (let bz = b.bezug_id && d.belegMap.get(b.bezug_id), t = 0; bz && t < 4; bz = bz.bezug_id && d.belegMap.get(bz.bezug_id), t++) {
-    n.add(String(bz.nr));
-    if ((bz.daten || {}).ihre_nr) n.add(String(bz.daten.ihre_nr));
-  }
-  return [...n].join(" ") + " " + ((b.daten || {}).text || "");
+  for (let bz = b.bezug_id && d.belegMap.get(b.bezug_id), t = 0; bz && t < 4; bz = bz.bezug_id && d.belegMap.get(bz.bezug_id), t++) dazu(bz);
+  return { ls: [...ls], au: [...au], best: [...best] };
+}
+// Bestellnr. des Kunden (bzw. AB des Lieferanten): Kopf, dazu bei Aufträgen die Bemerkungen der Abrufe im Lieferplan
+function bestellNummern(b, pos) {
+  const n = new Set();
+  if ((b.daten || {}).ihre_nr) n.add(String(b.daten.ihre_nr).trim());
+  pos.forEach((x) => ((x.daten || {}).abrufe || []).forEach((a) => { if (a.bemerkung && String(a.bemerkung).trim()) n.add(String(a.bemerkung).trim()); }));
+  return [...n];
 }
 const kurzListe = (l) => l.slice(0, 3).join(", ") + (l.length > 3 ? " …" : "");
 
@@ -279,6 +290,33 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     }).map((a) => a.id);
   }, [d, suche, mitKunde]);
   const gw = useGewatecBelege({ an: mitGw && gwAn && !warten && !nurOffen, typen: [typ], suche, anzahl: gwAnzahl, artikelIds: kundenTreffer });
+  // Alles, wonach die Suche findet, steht auch als Spalte in der Liste (seit 1.1054.0, Patrick 3. Dezember 2026:
+  // „zeig mir in der liste alles an wonach auch gesucht werden kann … so wie du in den aufträgen 3 spalten hinzugefügt hast“)
+  const bestName = t.partner === "lieferant" ? "AB Lieferant" : "Bestellnr. Kunde";
+  const mitBest = typ !== "fertigung";
+  const zusatzKopf = (mitKunde ? ["Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Material"] : [])
+    .concat(mitLs ? ["Lieferschein", "Auftrag"] : []).concat(mitBest ? [bestName] : []);
+  const zusatzZellen = (b, pos) => {
+    const z = [];
+    if (mitKunde) {
+      const k = kundenNummern(d, pos);
+      z.push(<span data-erp-bezeichnung="">{kurzListe(k.bz)}</span>, <span data-erp-kunden-art="">{kurzListe(k.ka)}</span>,
+        <span data-erp-zeichnung="">{kurzListe(k.zn)}</span>, <span data-erp-material="">{kurzListe(k.mat)}</span>);
+    }
+    const r = mitLs ? reBezug(d, b) : null;
+    if (r) z.push(<span data-erp-re-ls="">{kurzListe(r.ls)}</span>, <span data-erp-re-auftrag="">{kurzListe(r.au)}</span>);
+    if (mitBest) z.push(<span data-erp-bestellnr="">{kurzListe(r ? [...new Set(r.best.concat(bestellNummern(b, pos)))] : bestellNummern(b, pos))}</span>);
+    return z;
+  };
+  // Gewatec-Zeilen: dieselben Spalten aus den Gewatec-Angaben
+  const gwZusatz = (pos) => {
+    const z = [];
+    if (mitKunde) { const k = kundenNummern(d, pos); z.push(kurzListe(k.bz), kurzListe(k.ka), kurzListe(k.zn), kurzListe(k.mat)); }
+    const u = (f) => [...new Set(pos.map(f).filter(Boolean).map(String))];
+    if (mitLs) z.push(kurzListe(u((x) => x.bezug)), "");
+    if (mitBest) z.push(kurzListe(u((x) => x.ihre_nr)));
+    return z;
+  };
   const kundenText = (pos) => { const k = kundenNummern(d, pos); return [k.ka.join(" "), k.zn.join(" "), k.bz.join(" "), k.mt].join(" "); };
   const gwListe = gwBelege(d, gw.zeilen).filter((b) => !mitArt || arten.has(gwBestellArt(d, b)))
     .filter((b) => passt(suche, [b.nr, b.partner, b.pos.map((z) => (z.artikelcode || "") + " " + (z.text || "") + " " + (z.charge || "") + " " + (mitLs ? z.bezug || "" : "")).join(" "),
@@ -291,7 +329,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     const vs = mitStand ? vsTexte(d, d.posJe.get(b.id) || [], "verpackung") + " " + vsTexte(d, d.posJe.get(b.id) || [], "liefer") + " " + zaTexte(b) : "";
     const kn = mitKunde ? kundenText(d.posJe.get(b.id) || []) : "";
     // Rechnungen auch nach der Lieferscheinnummer (seit 1.1053.0, Patrick 3. Dezember 2026)
-    const lsNr = mitLs ? lsNummern(d, b) : "";
+    const lsNr = mitLs ? (() => { const r = reBezug(d, b); return r.ls.concat(r.au, r.best).join(" ") + " " + ((b.daten || {}).text || ""); })() : "";
     return passt(suche, [b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, pos, vs, kn, lsNr, datumText(b.datum)].join(" "));
   }).map((b) => ({ b, stand: belegStand(d, b) }))
     .filter((x) => !nurOffen || !/^(geliefert|eingegangen|fertig|verrechnet|in Fibu|storniert|abgeschlossen)$/.test(x.stand[0]))
@@ -326,7 +364,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
           <label className="feld-haken" data-erp-fa-filter="verp" title="Ohne Gebinde HoCo und Stulpschachtel"><input type="checkbox" checked={zf.verp} onChange={(e) => zfUm("verp", e.target.checked)} /><span>Mit Spez. Verpackung</span></label></span>}
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
-      <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(mitKunde ? ["Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr."] : []).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
+      <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(zusatzKopf).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
           .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
@@ -337,12 +375,12 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
             key: b.id, klasse: stand[1], klick: () => belegOeffnen(d, neu, b),
             zellen: [<b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
               art.slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""),
-              ...(mitKunde ? (() => { const k = kundenNummern(d, pos); return [<span data-erp-bezeichnung="">{kurzListe(k.bz)}</span>, <span data-erp-kunden-art="">{kurzListe(k.ka)}</span>, <span data-erp-zeichnung="">{kurzListe(k.zn)}</span>]; })() : []),
+              ...zusatzZellen(b, pos),
               ...(stkAn ? [stkZelle(b)] : []),
               mitPreis(typ) ? chf(belegSumme(d, b).netto) : mengeText(pos.reduce((s, x) => s + zahl(x.menge), 0))]
               .concat(mitStand ? [vsZelle(d, pos, "verpackung"), vsZelle(d, pos, "liefer"), zaZelle(d, b), planwandZelle(b)] : []).concat([typ === "fertigung" ? faStandZelle(d, b, stand[0]) : stand[0]]),
           }, b.nr);
-        }).concat(gwListenZeilen(d, gwListe, typ, mitKunde ? (p) => { const k = kundenNummern(d, p); return [kurzListe(k.bz), kurzListe(k.ka), kurzListe(k.zn)]; } : null).map((z, i) => mitZert(z, gwListe[i].nr)))} />
+        }).concat(gwListenZeilen(d, gwListe, typ, zusatzKopf.length ? gwZusatz : null).map((z, i) => mitZert(z, gwListe[i].nr)))} />
       {mitGw && gwAn && !warten && !nurOffen && <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 1000)} />}
     </>
   );
