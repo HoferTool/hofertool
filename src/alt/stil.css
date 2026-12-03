@@ -18757,7 +18757,7 @@ body.dunkel .pad-rkm-kasten .pad-rkm-ok { color: #fff !important; }
 /* Auftragsfenster: Notiz kleiner, darunter die Vorschriften des Artikels (1.1045.0) */
 .dialog--auftrag .auf-notiz--klein { flex: 0 0 auto !important; }
 .dialog--auftrag .auf-notiz--klein textarea { min-height: 64px; height: 72px; flex: none; }
-.dialog--auftrag .auf-rkm { flex: 1 1 auto; overflow-y: auto; min-height: 60px; margin: 4px 0 8px; }
+.dialog--auftrag .auf-rkm { flex: 0 0 auto; overflow-y: auto; max-height: 40vh; margin: 4px 0 8px; }
 .rkm-neu { background: #ffe8d6; border-radius: 4px; padding: 1px 4px; }
 body.dunkel .rkm-neu { background: #5a3416; }
 .rkm-neu-schild { display: inline-block; background: #d9480f; color: #fff; border-radius: 4px; padding: 0 5px; margin-right: 6px; font-size: .72rem; }
