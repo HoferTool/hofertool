@@ -1,5 +1,5 @@
 // =================================================================
-//  HOCO NR. UND ERP-ARTIKEL GLEICH HALTEN (seit 1.1049.0, Wunsch Patrick
+//  HOCO NR. UND ERP-ARTIKEL GLEICH HALTEN (seit 1.1050.0, Wunsch Patrick
 //  3. Dezember 2026: „ist das seit wir das erp eingeführt haben
 //  harmonisiert, oder läuft das komplett separat?“, dann Variante A).
 //

@@ -1,4 +1,4 @@
-# HOCO Nr. und ERP-Artikel gleich halten (1.1049.0, Patrick 3. Dezember 2026, Variante A):
+# HOCO Nr. und ERP-Artikel gleich halten (1.1050.0, Patrick 3. Dezember 2026, Variante A):
 # Abweichungsliste im ERP (Stammdaten → Artikel → Abgleich mit HOCO Nr.), Wahl je Zeile,
 # Länge aus dem Text des ERP-Artikels, Fenster HOCO Nr. schreibt in den ERP-Artikel,
 # zeigt „ERP: …“ bei Abweichung und „Im ERP anlegen“. Erfundene Daten.

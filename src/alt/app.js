@@ -185,7 +185,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1049.0";
+const APP_VERSION = "1.1050.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -9822,7 +9822,7 @@ async function hocoDialog(teil, vorgabe) {
     : await db.from("hoco_parts").insert({ ...daten, hoco_nr: nummer });
 
   if (error) { meldung(fehlertext(error), "fehler"); return false; }
-  // Material auch in den ERP-Artikel, er ist führend (seit 1.1049.0)
+  // Material auch in den ERP-Artikel, er ist führend (seit 1.1050.0)
   if (teil) await hocoNachErp(nummer, "material", daten.material);
 
   // Das Material auf die Aufträge übertragen, die noch nicht laufen.

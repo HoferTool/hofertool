@@ -1,5 +1,5 @@
 -- =================================================================
---  HOCO NR. UND ERP-ARTIKEL GLEICH HALTEN (1.1049.0, Wunsch Patrick
+--  HOCO NR. UND ERP-ARTIKEL GLEICH HALTEN (1.1050.0, Wunsch Patrick
 --  3. Dezember 2026, Variante A)
 --
 --  Was es macht, einfach gesagt:

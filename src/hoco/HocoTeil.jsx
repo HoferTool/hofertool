@@ -29,7 +29,7 @@ export default function HocoTeil({ t, darf, zurueck, nachAenderung }) {
     if (QS_NEU && !alt.istExtern()) stammLaden(t.hoco_nr).then((x) => { if (!weg) setPstKopf((x && x.kopf) || {}); }, () => {});
     return () => { weg = true; };
   }, [t.hoco_nr]);
-  // Der ERP-Artikel zur HOCO Nr. (seit 1.1049.0, Patrick 3. Dezember 2026, Variante A):
+  // Der ERP-Artikel zur HOCO Nr. (seit 1.1050.0, Patrick 3. Dezember 2026, Variante A):
   // er ist führend für Artikel, Zeichnung, Index und Material. undefined = noch
   // nicht gelesen, null = keiner (oder kein Recht, das ERP zu lesen).
   const [erp, setErp] = useState(undefined);

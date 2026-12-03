@@ -250,7 +250,7 @@ export function Artikel({ d, neu }) {
       <div className="mat-kopf">
         <button className="knopf knopf--haupt" data-erp-neu="artikel" onClick={() => artikelFensterOeffnen(d, neu, null, { art })}>+ Artikel</button>
         <button className="knopf" onClick={() => tun(() => ausHoferTool(art, d, neu))}>Aus HoferTool übernehmen</button>
-        {/* Abweichungen zum Fenster HOCO Nr. (seit 1.1049.0, Patrick 3. Dezember 2026) */}
+        {/* Abweichungen zum Fenster HOCO Nr. (seit 1.1050.0, Patrick 3. Dezember 2026) */}
         {art === "hofer" && <button className="knopf" data-erp-hoco-abgleich="" onClick={() => hocoAbgleichOeffnen(neu)}>Abgleich mit HOCO Nr.</button>}
         <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Bezeichnung, Zeichnung, Kunde …" fokus />
         {listeHaken}

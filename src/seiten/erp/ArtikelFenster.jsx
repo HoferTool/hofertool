@@ -238,7 +238,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     const f = formAus(n || r, w.art, {}, d);
     setW(f); setBasis(standText(f));
     // Der ERP-Artikel ist führend: Artikel, Zeichnung, Index und Material auch
-    // ins Fenster HOCO Nr. (seit 1.1049.0, Patrick 3. Dezember 2026)
+    // ins Fenster HOCO Nr. (seit 1.1050.0, Patrick 3. Dezember 2026)
     const nachHoco = hofer ? await erpNachHoco(n || r, a) : [];
     alt.meldung("Artikel " + artikelText(r) + " gespeichert" + (nachHoco.length ? ", in der HOCO Nr. nachgeführt: " + nachHoco.map(feldName).join(", ") + "." : "."), "gut");
   };

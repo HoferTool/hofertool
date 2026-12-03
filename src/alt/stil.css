@@ -18781,7 +18781,7 @@ body.dunkel .qma-lb-kat--leer { background: #3a2a14; }
 body.dunkel .auf-rkm__teil + .auf-rkm__teil { border-color: #5a4636; }
 #pad .pad-rkm-knopf--leer { opacity: .55; }
 
-/* 1.1049.0: HOCO Nr. und ERP-Artikel gleich halten. Hinweis „ERP: …“ unter
+/* 1.1050.0: HOCO Nr. und ERP-Artikel gleich halten. Hinweis „ERP: …“ unter
    einer Angabe, die im ERP-Artikel anders steht, und die Abweichungsliste */
 .hocoteil__angabe .hocoteil__erp { display: block; color: #b45309; font-weight: 600; text-transform: none; letter-spacing: 0; margin-top: 3px; max-width: 16em; overflow-wrap: anywhere; }
 body.dunkel .hocoteil__angabe .hocoteil__erp { color: #fbbf24 !important; }

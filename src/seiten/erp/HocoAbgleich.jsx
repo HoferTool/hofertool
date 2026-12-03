@@ -1,5 +1,5 @@
 // =================================================================
-//  ABGLEICH HOCO NR. ↔ ERP-ARTIKEL (seit 1.1049.0, Patrick 3. Dezember
+//  ABGLEICH HOCO NR. ↔ ERP-ARTIKEL (seit 1.1050.0, Patrick 3. Dezember
 //  2026, Variante A: „zuerst die Liste der Abweichungen, dann ist das ERP
 //  führend“). Zeigt je HOCO Nr. die Angaben (Artikel, Zeichnung, Index,
 //  Material), die im Fenster HOCO Nr. anders stehen als im ERP-Artikel.
