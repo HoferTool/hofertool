@@ -20,7 +20,8 @@ import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { DiktatKnopf } from "../../teile/Diktat.jsx";
 import { ARTEN, textSpeichern, eintragSpeichern, heute } from "../../daten/qmAlt.js";
-import { LB_KRITERIEN, LB_STUFEN, lbAmpel, lbVorschlag, lbPunkte, lbListeLesen, lbAuswahlVorschlag } from "../../daten/lieferantenListe.js";
+import { LB_KRITERIEN, LB_STUFEN, LB_KATEGORIEN, lbAmpel, lbVorschlag, lbPunkte, lbListeLesen, lbAuswahlVorschlag, lbKat } from "../../daten/lieferantenListe.js";
+import { erpLieferanten, erpListe, kategorieSetzen, kategorienUebernehmen } from "./lieferantenErp.js";
 import { Schild } from "./Schild.jsx";
 
 const e_ = (t) => alt.esc(t == null ? "" : String(t));
@@ -71,13 +72,15 @@ export default function Lieferanten({ daten, neu }) {
   return (
     <section className="karte" id="qma-lb">
       <div className="karte__kopf">
-        <h2>Bewertung je Jahr <span className="klein">Auswahl aus dem Gewatec</span></h2>
-        <button className="knopf knopf--haupt" id="qma-lb-einlesen" onClick={() => datei.current && datei.current.click()}>Gewatec-Liste einlesen</button>
+        <h2>Bewertung je Jahr <span className="klein">Auswahl aus dem HOFER-ERP</span></h2>
+        <button className="knopf knopf--haupt" id="qma-lb-erp" onClick={() => lbAusErp(daten, neu)}>Auswahl aus dem HOFER-ERP</button>
+        <button className="knopf knopf--klein" id="qma-lb-einlesen" title="Nur noch für frühere Jahre" onClick={() => datei.current && datei.current.click()}>Gewatec-Liste einlesen</button>
         <input ref={datei} type="file" accept="application/pdf,image/*" hidden data-ablegen="direkt" id="qma-lb-datei"
           onChange={(ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if (f) lbEinlesen(f, daten, neu); }} />
       </div>
-      <p className="hinweis">Anfang Jahr Seite 1 „Auswahl Lieferanten zur periodischen Bewertung“ aus dem Gewatec als PDF oder Foto einlesen.
-        Die App schlägt die grössten Lieferanten bis 80 % der Bestellungen vor, bewertet wird hier wie auf dem Gewatec-Blatt.</p>
+      <p className="hinweis">Welche Lieferanten bewertet werden, steht im HOFER-ERP beim Lieferanten unter Parameter → Lieferantenbewertung:
+        A jedes Jahr, B wenn im Jahr bestellt, C nie. „Auswahl aus dem HOFER-ERP“ zählt die Bestellungen des Jahres und hakt A und B an;
+        bewertet wird wie bisher mit den fünf Kriterien.</p>
       {!jahre.length ? <p className="hinweis" id="qma-lb-leer">Noch keine Bewertung eingelesen.</p> : <>
         <Verlauf lief={lief} jahre={jahre} />
         <div className="qm-filter" role="group">
@@ -201,14 +204,65 @@ export async function lbEinlesen(f, daten, neu) {
   auswahlOeffnen(g, daten, neu, true);
 }
 
+// Auswahl aus dem HOFER-ERP: Kategorie je Lieferant und Bestellungen des Jahres.
+// Anfang Jahr wird das Vorjahr bewertet, ab Oktober schon das laufende.
+export async function lbAusErp(daten, neu, jahr0) {
+  const jetzt = new Date();
+  const jahr = jahr0 || (jetzt.getMonth() >= 9 ? jetzt.getFullYear() : jetzt.getFullYear() - 1);
+  alt.meldung("Lieferanten und Bestellungen werden geholt …");
+  try {
+    const partner = await erpLieferanten();
+    if (!partner.length) { alt.meldung("Keine Lieferanten im HOFER-ERP gefunden (Recht „ERP sehen“ nötig).", "warn"); return; }
+    // Erstes Mal: bisherige Einteilung aus Gewatec und letzter Bewertung übernehmen
+    if (!partner.some((p) => lbKat(p))) {
+      const jahre = Object.keys(daten.texte).filter((k) => /^lieferanten:\d{4}$/.test(k)).sort();
+      const letzte = jahre.length ? (daten.texte[jahre[jahre.length - 1]].felder || {}).auswahl || [] : [];
+      const n = await kategorienUebernehmen(partner, letzte);
+      if (n) alt.meldung(n + " Lieferanten im HOFER-ERP eingeteilt (aus Gewatec und der letzten Bewertung).", "gut");
+    }
+    const g = await erpListe(jahr, partner);
+    const vorher = listeVon(daten.texte, jahr);
+    if (vorher && vorher.quelle === "erp" && vorher.auswahl) g.auswahl = vorher.auswahl.filter((nr) => g.liste.some((x) => x.nr === nr));
+    fensterOeffnen((zu) => <Auswahl g={g} daten={daten} neu={neu} zu={zu} neuGelesen partner={partner} />, null, "qma-ck-huelle");
+  } catch (x) {
+    alt.meldung(alt.fehlertext(x), "fehler");
+  }
+}
 function auswahlOeffnen(g, daten, neu, neuGelesen) {
   fensterOeffnen((zu) => <Auswahl g={g} daten={daten} neu={neu} zu={zu} neuGelesen={neuGelesen} />, null, "qma-ck-huelle");
 }
 
-function Auswahl({ g, daten, neu, zu, neuGelesen }) {
-  const [jahr, setJahr] = useState(g.jahr);
-  const [wahl, setWahl] = useState(() => new Set(g.auswahl || []));
+function Auswahl({ g: g0, daten, neu, zu, neuGelesen, partner }) {
+  const [g, setG] = useState(g0);
+  const [jahr, setJahr] = useState(g0.jahr);
+  const [wahl, setWahl] = useState(() => new Set(g0.auswahl || []));
   const [arbeitet, setArbeitet] = useState(false);
+  const erp = g.quelle === "erp";
+  // Aus dem ERP: anderes Jahr = Bestellungen dieses Jahres neu zählen
+  useEffect(() => {
+    if (!erp || jahr === g.jahr || !(jahr > 2000 && jahr < 2100)) return;
+    let weg = false;
+    const t = setTimeout(async () => {
+      try {
+        const n = await erpListe(jahr, partner);
+        if (weg) return;
+        setG(n); setWahl(new Set(n.auswahl));
+      } catch (x) { alt.meldung(alt.fehlertext(x), "fehler"); }
+    }, 500);
+    return () => { weg = true; clearTimeout(t); };
+  }, [jahr]);
+  // Kategorie gleich im HOFER-ERP ändern; A und B mit Bestellungen anhaken, C weg
+  const katAendern = async (x, kat) => {
+    const p = (partner || []).find((y) => String(y.nr) === x.nr);
+    if (!p) return;
+    try {
+      await kategorieSetzen(p, kat);
+      setG((v) => ({ ...v, liste: v.liste.map((y) => (y.nr === x.nr ? { ...y, kat } : y)) }));
+      setWahl((s) => { const n = new Set(s); (kat === "A" || (kat === "B" && x.best > 0)) ? n.add(x.nr) : n.delete(x.nr); return n; });
+      alt.meldung(x.name + ": Kategorie " + kat + " im HOFER-ERP gespeichert.", "gut");
+    } catch (f) { alt.meldung(alt.fehlertext(f), "fehler"); }
+  };
+  const ohneKat = erp ? g.liste.filter((x) => !x.kat).length : 0;
   let summe = 0;
   for (const x of g.liste) if (wahl.has(x.nr)) summe += Number(x.anteil) || 0;
   const umschalten = (nr) => setWahl((s) => { const n = new Set(s); n.has(nr) ? n.delete(nr) : n.add(nr); return n; });
@@ -217,7 +271,7 @@ function Auswahl({ g, daten, neu, zu, neuGelesen }) {
     try {
       const auswahl = g.liste.filter((x) => wahl.has(x.nr)).map((x) => x.nr);
       await textSpeichern("lieferanten:" + jahr, { gruppe: "lieferanten", titel: "Lieferantenbewertung " + jahr, norm: "8.4",
-        felder: { jahr, von: g.von, bis: g.bis, druck: g.druck, total: g.total, liste: g.liste, auswahl, datei: g.datei || null } },
+        felder: { jahr, von: g.von, bis: g.bis, druck: g.druck || null, total: g.total, liste: g.liste, auswahl, datei: g.datei || null, quelle: g.quelle || "gewatec" } },
       "Lieferantenliste " + jahr);
       // Fehlende Lieferanten anlegen, damit sie bewertet werden können
       const alle = [...daten.eintraege];
@@ -248,12 +302,20 @@ function Auswahl({ g, daten, neu, zu, neuGelesen }) {
         <div className="qma-ck__felder">
           <label>Bewertungsjahr<input type="number" value={jahr} data-qmalbfeld="jahr" onChange={(ev) => setJahr(Number(ev.target.value) || jahr)} /></label>
         </div>
-        {neuGelesen && <p className="hinweis">{g.liste.length} Lieferanten gelesen. Vorgeschlagen sind die grössten bis 80 % der Bestellungen; Häkchen setzen oder wegnehmen.</p>}
+        {neuGelesen && !erp && <p className="hinweis">{g.liste.length} Lieferanten gelesen. Vorgeschlagen sind die grössten bis 80 % der Bestellungen; Häkchen setzen oder wegnehmen.</p>}
+        {erp && <p className="hinweis" id="qma-lb-erp-hinweis">{g.liste.length} Lieferanten mit Bestellungen {jahr} ({g.total} Bestellungen) oder Kategorie A.
+          Angehakt sind A und B mit Bestellungen. Die Kategorie lässt sich hier oder im HOFER-ERP beim Lieferanten (Parameter) ändern.
+          {ohneKat ? <b> {ohneKat} ohne Kategorie.</b> : null}</p>}
         <ul className="qma-lb-wahl">
           {g.liste.map((x) => <li key={x.nr}><label>
             <input type="checkbox" checked={wahl.has(x.nr)} data-qmalbwahl={x.nr} onChange={() => umschalten(x.nr)} />
             <span className="qma-lb-wahl__name">{x.name} <span className="klein">{x.nr}</span></span>
             <span className="klein qm-nowrap">{x.anteil != null ? x.anteil.toFixed(2) + " %" : ""}{x.best ? " · " + x.best + " Best." : ""}</span>
+            {erp && <select className={"qma-lb-kat" + (x.kat ? "" : " qma-lb-kat--leer")} value={x.kat || ""} data-qmalbkat={x.nr}
+              title="Kategorie im HOFER-ERP" onClick={(ev) => ev.stopPropagation()} onChange={(ev) => katAendern(x, ev.target.value)}>
+              {!x.kat && <option value="">– Kategorie?</option>}
+              {LB_KATEGORIEN.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+            </select>}
           </label></li>)}
         </ul>
       </div>
@@ -335,7 +397,7 @@ function Bewerten({ jahr, daten, zu }) {
       </div>
       <div className="qma-ck__rolle">
         <p className="klein">20–60 Lieferant sperren · 60–80 Massnahme erforderlich · 80–100 keine Massnahme erforderlich. Die Punktzahl schlägt die App aus den Smileys vor, überschreiben geht.</p>
-        {!lief.length && <p className="hinweis">Keine Lieferanten ausgewählt. Zuerst die Gewatec-Liste einlesen.</p>}
+        {!lief.length && <p className="hinweis">Keine Lieferanten ausgewählt. Zuerst „Auswahl aus dem HOFER-ERP“.</p>}
         {lief.map((e) => {
           const v = werte[e.id] || { k: {} };
           const vor = lbVorschlag(v.k), pk = lbPunkte(v), a = lbAmpel(pk);
@@ -378,10 +440,10 @@ function Bewerten({ jahr, daten, zu }) {
 
 // ---------- PDF für den Auditor ----------
 export function lbHtml(jahr, zeilen, liste) {
-  let h = "<div class='ck-titel'><div><h1>Lieferantenbewertung " + e_(jahr) + "</h1><div class='ck-unter'>ISO 9001:2026 Kapitel 8.4 · Auswahl nach Anzahl Bestellungen (Gewatec)</div></div>"
+  let h = "<div class='ck-titel'><div><h1>Lieferantenbewertung " + e_(jahr) + "</h1><div class='ck-unter'>ISO 9001:2026 Kapitel 8.4 · " + (liste && liste.quelle === "erp" ? "Auswahl nach Kategorie im HOFER-ERP (A jedes Jahr, B wenn bestellt)" : "Auswahl nach Anzahl Bestellungen (Gewatec)") + "</div></div>"
     + "<div class='ck-firma'>Hofer + Co<br>Präzisionsdrehteile</div></div>";
   if (liste && liste.von) h += "<p class='ck-klein'>Bestellungen vom " + e_(datum(liste.von)) + " bis " + e_(datum(liste.bis))
-    + (liste.total ? ", total " + e_(liste.total) : "") + ". Bewertet werden die grössten Lieferanten bis rund 80 % der Bestellungen.</p>";
+    + (liste.total ? ", total " + e_(liste.total) : "") + (liste.quelle === "erp" ? ". Bewertet werden die Lieferanten der Kategorie A und jene der Kategorie B mit Bestellungen im Jahr.</p>" : ". Bewertet werden die grössten Lieferanten bis rund 80 % der Bestellungen.</p>");
   h += "<p class='ck-klein'>Kriterien je 1 (sehr schlecht) bis 5 (sehr gut). Punktzahl 20–60 Lieferant sperren, 60–80 Massnahme erforderlich, 80–100 keine Massnahme erforderlich.</p>";
   h += "<table><thead><tr><th>Lieferant</th><th>Anteil</th><th>Lief.</th>" + LB_KRITERIEN.map(([, t]) => "<th>" + e_(t.slice(0, 5)) + ".</th>").join("")
     + "<th>Punkte</th><th>Beurteilung</th></tr></thead><tbody>";

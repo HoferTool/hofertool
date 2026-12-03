@@ -105,7 +105,7 @@ async function zustandWechseln(m, j) {
           bestaetigen: "Auftrag beenden",
         });
         if (!ok) return;
-        // Massnahmen aus Reklamationen nochmals bestätigen (seit 1.1043.0)
+        // Massnahmen aus Reklamationen nochmals bestätigen (seit 1.1045.0)
         if (!(await drehenAbmeldenFragen(j))) return;
       }
       const vorher = j.plan_status || "geplant";
@@ -603,7 +603,7 @@ export default function Maschine({ d }) {
   const mitTyp = !!(j && m.type_id);
   // Einmal je Gerät: was am Einrichtblatt neu ist (seit 1.614.0)
   useEffect(() => { neuHinweisZeigen(m); }, [m.id]);
-  // Massnahmen aus Reklamationen zum Artikel (seit 1.1043.0): Knopf „Hinweise“ oben,
+  // Massnahmen aus Reklamationen zum Artikel (seit 1.1045.0): Knopf „Hinweise“ oben,
   // beim Einrichten blinkt ein Kasten bis „Zur Kenntnis genommen“ (auch für Externe,
   // Patrick 3. Dezember 2026: „ja“)
   const [rkmNochmal, setRkmNochmal] = useState(0);

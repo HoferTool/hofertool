@@ -108,3 +108,59 @@ export function lbAuswahlVorschlag(liste) {
   }
   return aus;
 }
+
+// =================================================================
+//  Kategorie im HOFER-ERP (seit 1.1044.0, Patrick 3. Dezember 2026:
+//  „die lieferantenbewertung kommt dann jetzt nicht mehr aus dem gewatec.
+//  somit muss die kategorisierung der zu bewertenden lieferanten im hofer
+//  erp gemacht werden“). Je Lieferant in erp_partner.daten.lb =
+//  { kat: "A" | "B" | "C", aus, am }. Die Zahl der Bestellungen je Jahr
+//  kommt aus den Bestellungen im ERP (eigene und aus dem Gewatec
+//  übernommene), nicht mehr aus der Gewatec-Liste.
+// =================================================================
+export const LB_KATEGORIEN = [
+  ["A", "A · jedes Jahr bewerten"],
+  ["B", "B · bewerten, wenn im Jahr bestellt"],
+  ["C", "C · nicht bewerten"],
+];
+export const lbKatText = (k) => (LB_KATEGORIEN.find((x) => x[0] === k) || [null, "nicht festgelegt"])[1];
+
+// Gesetzte Kategorie am ERP-Lieferanten, sonst leer
+export const lbKat = (p) => String((((p || {}).daten || {}).lb || {}).kat || "");
+
+// Einmalige Übernahme der bisherigen Einteilung: im Gewatec „Bewertung“
+// angehakt = A, in der letzten Auswahl der Lieferantenbewertung = B, sonst C.
+export function lbKatUebernahme(p, letzteAuswahl) {
+  const gw = ((p.daten || {}).gewatec || {});
+  if (String(gw.Bewertung || "") === "1") return { kat: "A", aus: "Gewatec: Bewertung angehakt" };
+  if ((letzteAuswahl || []).includes(String(p.nr))) return { kat: "B", aus: "Lieferantenbewertung bisher" };
+  return { kat: "C", aus: "bisher nicht bewertet" };
+}
+
+// Bestellungen zählen: zeilen = [{typ?, nr, partner_id}] (Positionen, darum je
+// Beleg-Nr. nur einmal). Gibt Map partner_id → Anzahl Bestellungen.
+export function lbBestellungenZaehlen(zeilen) {
+  const je = new Map();
+  for (const z of zeilen || []) {
+    if (!z || !z.partner_id || !z.nr) continue;
+    if (!je.has(z.partner_id)) je.set(z.partner_id, new Set());
+    je.get(z.partner_id).add(String(z.nr));
+  }
+  return new Map([...je].map(([k, s]) => [k, s.size]));
+}
+
+// Liste wie bisher aus dem Gewatec, aber aus dem ERP:
+// alle Lieferanten mit Bestellungen im Jahr plus alle A, nach Bestellungen
+// sortiert; Auswahl = A immer, B mit Bestellungen, ohne Kategorie nie.
+export function lbErpListe(partner, anzahl, jahr) {
+  const lief = (partner || []).filter((p) => p.art === "lieferant");
+  const total = lief.reduce((s, p) => s + (anzahl.get(p.id) || 0), 0);
+  const liste = lief.filter((p) => (anzahl.get(p.id) || 0) > 0 || lbKat(p) === "A")
+    .map((p) => {
+      const best = anzahl.get(p.id) || 0;
+      return { nr: String(p.nr), name: p.name, best, anteil: total ? Math.round((best / total) * 10000) / 100 : 0, kat: lbKat(p) };
+    })
+    .sort((a, b) => b.best - a.best || a.name.localeCompare(b.name));
+  const auswahl = liste.filter((x) => x.kat === "A" || (x.kat === "B" && x.best > 0)).map((x) => x.nr);
+  return { jahr, von: jahr + "-01-01", bis: jahr + "-12-31", total, liste, auswahl, quelle: "erp" };
+}

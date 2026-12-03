@@ -1,5 +1,5 @@
 // =================================================================
-//  MASSNAHMEN AUS REKLAMATIONEN IN DER PRODUKTION (seit 1.1043.0)
+//  MASSNAHMEN AUS REKLAMATIONEN IN DER PRODUKTION (seit 1.1045.0)
 //  Patrick 3. Dezember 2026: „Wenn eine reklamation erstellt wird und aus
 //  D5 punkte definiert werden, sollen diese in den artikel einfliessen.
 //  wenn dieser artikel das nächste mal hergestellt wird über einen Fa, dann

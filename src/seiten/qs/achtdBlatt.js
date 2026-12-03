@@ -7,7 +7,7 @@
 //  und seit 1.749.0 für die Vorschau neben dem Formular.
 // =================================================================
 import { alt } from "../../bruecke.jsx";
-import { ACHT_D, WIRKSAM, fehlerartVon } from "./Reklamationen.jsx";
+import { ACHT_D, WIRKSAM, fehlerartVon, d6Herkunft } from "./Reklamationen.jsx";
 
 const esc = (t) => alt.esc(t == null ? "" : String(t));
 const leer = (v) => v == null || String(v).trim() === "";
@@ -131,11 +131,14 @@ function abschnitt(w, a) {
     punkte.forEach((p) => bekannt.add(p));
     const da = punkte.filter((p) => l.includes(p) && !(a.s === "d8" && p === WIRKSAM));
     // D5: Zusatztext zum Punkt dahinter (seit 1.1042.0)
-    const z = a.s === "d5" ? (((w.achtd || {}).zusatz || {}).d5 || {}) : {};
+    // D6: Zusatztext des zugehörigen D5-Punkts (seit 1.1043.0)
+    const z = a.s === "d5" ? (((w.achtd || {}).zusatz || {}).d5 || {})
+      : a.s === "d6" ? Object.fromEntries(Object.entries(d6Herkunft(w)).map(([k, v]) => [k, v.zusatz])) : {};
     if (da.length) teile.push([a.pdfGruppen ? g : "", da.map((p) => (leer(z[p]) ? p : p + ": " + String(z[p]).trim()))]);
   }
   const rest = l.filter((p) => !bekannt.has(p) && p !== WIRKSAM);
-  if (rest.length) teile.push([teile.some((t) => t[0]) ? "Weitere" : "", rest]);
+  const z6 = a.s === "d6" ? d6Herkunft(w) : {};
+  if (rest.length) teile.push([teile.some((t) => t[0]) ? "Weitere" : "", rest.map((p) => (z6[p] && z6[p].zusatz ? p + ": " + z6[p].zusatz : p))]);
   if (teile.some((t) => t[0])) {
     // Gruppen nebeneinander, je mit Überschrift
     h += '<div class="gruppen">' + teile.map(([g, da]) => "<div>" + (g ? '<p class="gruppe">' + esc(g) + "</p>" : "")

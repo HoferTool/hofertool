@@ -18699,7 +18699,7 @@ body.dunkel .rk-zusatz__name small { color: #f0b46a; }
 body.dunkel .erp-vs-punkte__neu { border-color: #6c86a8; color: #9cc3ff; }
 .erp-vs-punkte { margin-bottom: 10px; }
 
-/* Massnahmen aus Reklamationen (1.1043.0): Stand, Listen, Fragen, Pad-Blinken */
+/* Massnahmen aus Reklamationen (1.1045.0): Stand, Listen, Fragen, Pad-Blinken */
 .rkm-st { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
 .rkm-st--offen { background: #fde2e1; color: #9b1c1c; }
 .rkm-st--kenntnis { background: #fff1c2; color: #7a5400; }
@@ -18754,10 +18754,23 @@ body.dunkel .pad-rkm-kasten .pad-rkm-ok { color: #fff !important; }
 .pad-rkm-wer .rkm-person { flex: 1 1 220px; min-height: 44px; font-size: 1.05rem; max-width: 100%; }
 .pad-rkm-ok--alle { width: 100%; min-height: 56px; font-size: 1.15rem; }
 .rkm-frage .pad-rkm-wer { font-weight: 400; }
-/* Auftragsfenster: Notiz kleiner, darunter die Vorschriften des Artikels (1.1043.0) */
+/* Auftragsfenster: Notiz kleiner, darunter die Vorschriften des Artikels (1.1045.0) */
 .dialog--auftrag .auf-notiz--klein { flex: 0 0 auto !important; }
 .dialog--auftrag .auf-notiz--klein textarea { min-height: 64px; height: 72px; flex: none; }
 .dialog--auftrag .auf-rkm { flex: 1 1 auto; overflow-y: auto; min-height: 60px; margin: 4px 0 8px; }
 .rkm-neu { background: #ffe8d6; border-radius: 4px; padding: 1px 4px; }
 body.dunkel .rkm-neu { background: #5a3416; }
 .rkm-neu-schild { display: inline-block; background: #d9480f; color: #fff; border-radius: 4px; padding: 0 5px; margin-right: 6px; font-size: .72rem; }
+/* D6: Zusatztext aus D5 hinter dem Punkt (1.1043.0) */
+.rk-haken__zusatz { color: #7a4300; font-weight: 400; margin-left: 2px; }
+body.dunkel .rk-haken__zusatz { color: #f0b46a; }
+
+/* 1.1044.0 Lieferantenbewertung: Kategorie A/B/C aus dem HOFER-ERP in der Auswahl */
+.qma-lb-wahl label:has(.qma-lb-kat) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.qma-lb-kat { font-size: 13px; padding: 3px 4px; max-width: 210px; }
+.qma-lb-kat--leer { border-color: #d9822b; background: #fff6ea; }
+body.dunkel .qma-lb-kat--leer { background: #3a2a14; }
+@media (max-width: 600px) {
+  .qma-lb-wahl label:has(.qma-lb-kat) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .qma-lb-wahl label:has(.qma-lb-kat) .qma-lb-kat { grid-column: 2 / -1; max-width: none; }
+}

@@ -1,5 +1,5 @@
 -- =================================================================
---  MASSNAHMEN AUS REKLAMATIONEN IN DER PRODUKTION (1.1043.0,
+--  MASSNAHMEN AUS REKLAMATIONEN IN DER PRODUKTION (1.1045.0,
 --  Wunsch Patrick 3. Dezember 2026)
 --  Die D5-Punkte einer Reklamation stehen in den Vorschriften des
 --  Artikels. Beim nächsten FA dieses Artikels:

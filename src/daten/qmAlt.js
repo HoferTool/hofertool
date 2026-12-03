@@ -315,7 +315,7 @@ export const ARTEN = {
   },
   lieferant: {
     titel: "Lieferantenbewertung", einzeln: "Lieferant", norm: "8.4",
-    hinweis: "Einmal im Jahr wie auf dem Gewatec-Blatt: Termintreue, Preis, Beratungskompetenz, Qualität und Reklamationsmanagement je 1–5, Punktzahl 20–100. 20–60 Lieferant sperren, 60–80 Massnahme erforderlich, 80–100 keine Massnahme. Die Auswahl kommt aus der Gewatec-Liste (Seite 1) oben.",
+    hinweis: "Einmal im Jahr wie auf dem Gewatec-Blatt: Termintreue, Preis, Beratungskompetenz, Qualität und Reklamationsmanagement je 1–5, Punktzahl 20–100. 20–60 Lieferant sperren, 60–80 Massnahme erforderlich, 80–100 keine Massnahme. Welche Lieferanten bewertet werden, steht im HOFER-ERP beim Lieferanten (Parameter → Lieferantenbewertung, A / B / C).",
     felder: [
       { k: "titel", text: "Lieferant", pflicht: true, liste: "lieferanten" },
       { k: "nr", text: "Kreditor-Nr. (Gewatec)" },

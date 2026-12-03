@@ -117,7 +117,7 @@ export default function FaKontrollen() {
       await agSetzen(t.fa, t.i, { erledigt_am: new Date().toISOString(), erledigt_von: alt.meineProfilId ? alt.meineProfilId() : null, visum: w.visum,
         begonnen_am: t.ag.begonnen_am || new Date().toISOString() }, (t.ag.bez || "Kontrolle") + " für FA " + t.fa.nr + " quittiert.");
       neu();
-      // Endkontrolle: Massnahmen aus Reklamationen „über die gesamte Menge wirksam?“ (seit 1.1043.0)
+      // Endkontrolle: Massnahmen aus Reklamationen „über die gesamte Menge wirksam?“ (seit 1.1045.0)
       if (t.ag.art === "end" && t.job && t.job.job_number) {
         try { await massnahmenFragen(t.job.job_number, "end", { fa_nr: String(t.fa.nr || ""), job_id: t.job.id || null }); } catch (_) { /* Beiwerk */ }
       }

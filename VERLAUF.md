@@ -3,9 +3,18 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1043.0 (3. Dezember 2026): Massnahmen aus Reklamationen in der Produktion verfolgen
+## 1.1045.0 (3. Dezember 2026): Massnahmen aus Reklamationen in der Produktion verfolgen
 
 D5-Abstellmassnahmen im Artikel erscheinen beim nächsten FA je Arbeitsgang. Pad Mode: beim Einrichten blinkender Kasten, neue Massnahmen einzeln abhaken mit Person (auch nur HOFERTIME), bekannte Hinweise mit einem Klick; auch für Externe. Erstteilprüfung fragt „Fehler behoben?“, Endkontrolle „über die gesamte Menge wirksam?“, danach abgeschlossen. Stand in `rk_massnahmen` (`sql/rk-massnahmen.sql`), Übersicht im QMS unter „Massnahmen (KVP)“, Hinweise im FA und im Prüfprotokoll. Prüfstand `rk_massnahmen.py`.
+## 1.1044.0 (3. Dezember 2026): Lieferantenbewertung aus dem HOFER-ERP statt Gewatec
+
+Patrick: „die lieferantenbewertung kommt dann jetzt nicht mehr aus dem gewatec. somit muss die kategorisierung der zu bewertenden lieferanten im hofer erp gemacht werden.“
+
+- Neues Feld „Lieferantenbewertung“ beim ERP-Lieferanten (Reiter Parameter): A jedes Jahr bewerten, B bewerten wenn im Jahr bestellt, C nicht bewerten. Gespeichert in `erp_partner.daten.lb` = {kat, aus, am}, kein neues SQL. Spalte „Bewertung“ in Stammdaten → Lieferanten.
+- QMS → Lieferanten: Hauptknopf „Auswahl aus dem HOFER-ERP“. Zählt die Bestellungen des Jahres (eigene `erp_belege` und übernommene `erp_belege_gewatec`, je Bestell-Nr. einmal), listet alle mit Bestellungen plus alle A, hakt A und B mit Bestellungen an; Kategorie lässt sich in der Liste gleich ändern (schreibt ins ERP). Jahr: ab Oktober das laufende, sonst das Vorjahr; anderes Jahr zählt neu. Liste mit `quelle: "erp"` in `qma_texte` „lieferanten:<Jahr>“, PDF nennt die neue Auswahlregel.
+- Einmalige Übernahme beim ersten Öffnen (solange kein Lieferant eine Kategorie hat): Gewatec-Haken „Bewertung“ = A (Notz, Steeltec), in der letzten Auswahl der Bewertung = B, alle übrigen C.
+- „Gewatec-Liste einlesen“ bleibt klein für frühere Jahre.
+- Prüfstand `qm_lieferanten_erp.py`.
 
 ## 1.1035.0 (3. Dezember 2026): Gewatec-Lieferscheine und -Rechnungen als echte Belege
 
@@ -1976,3 +1985,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1042.0 (3. Dezember 2026): Reklamation D5 mit Zusatztext, Übernahme in die Artikel-Vorschriften
 - D5 „Abstellmassnahmen festlegen“: zu jedem angekreuzten Punkt ein Feld für Zusatztext (mit Hinweis, in welchen Vorschriften-Bereich er kommt), im 8D-Bericht hinter dem Punkt.
 - Speichern mit HOCO Nr. schreibt die D5-Punkte in die Vorschriften des Artikels (Prüfvorgaben, Fertigungshinweise, Verpackung; Dokumente nicht), mit Reklamations-Nr. als Herkunft; erneutes Speichern ersetzt nur die Punkte dieser Reklamation.
+
+## 1.1043.0 (3. Dezember 2026): Reklamation D6 nur mit den D5-Massnahmen
+- D6 „Abstellmassnahmen einführen“ zeigt nur noch die Gegenstücke der in D5 angekreuzten Punkte (in den Gruppen von D6), mit dem D5-Zusatztext dahinter; ohne D5-Häkchen ein Hinweis. Schon angekreuzte D6-Punkte ohne D5 stehen unter „Nicht in D5 festgelegt“ zum Abwählen.
+- Abkreuzen in D5 nimmt das Gegenstück in D6 mit weg; der 8D-Bericht zeigt den Zusatztext auch bei D6. Prüfstand `reklamationen.py` ergänzt.

@@ -998,7 +998,7 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
 
 
           {/* Die Notiz füllt, was in der linken Spalte noch frei ist */}
-          {/* Seit 1.1043.0 zuerst die Vorschriften des Artikels mit den Massnahmen aus Reklamationen,
+          {/* Seit 1.1045.0 zuerst die Vorschriften des Artikels mit den Massnahmen aus Reklamationen,
               darunter die Notiz kleiner (Patrick 3. Dezember 2026: „führe die liste vor notiz für die maschine auf“) */}
           {zeig("notiz") && auftrag && auftrag.job_number && <AuftragHinweise hoco={auftrag.job_number} />}
           {zeig("notiz") && <label className="feld auf-notiz auf-notiz--klein"><span>Notiz für die Maschine</span>

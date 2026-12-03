@@ -219,7 +219,7 @@ const gemerktHoco = (nr) => (leer(nr) ? null : rkStamm.hoco[String(nr).trim()] |
 
 // Zu einer festgelegten Massnahme (D5) das „eingeführt“ in D6: das bekannte
 // Paar, sonst der Punkt an derselben Stelle in D6, sonst derselbe Text
-function gegenstueckD6(pk) {
+export function gegenstueckD6(pk) {
   const m = MASSNAHMEN.find((x) => x[0] === pk);
   const d5 = ACHT_D.find((d) => d.s === "d5").gruppen;
   const d6 = ACHT_D.find((d) => d.s === "d6").gruppen;
@@ -230,6 +230,33 @@ function gegenstueckD6(pk) {
     if (i >= 0 && d6[gi] && d6[gi][1][i] && (!m || d6[gi][0] === d5[gi][0])) return d6[gi][1][i];
   }
   return m ? m[1] : pk;
+}
+// D6 zeigt nur, was in D5 festgelegt ist (seit 1.1043.0, Patrick 3. Dezember 2026:
+// „in d6 sollen nur punkte übernommen werden, welche in d5 behandelt wurden“):
+// je D5-Häkchen sein Gegenstück, in den Gruppen von D6; schon angekreuzte D6-Punkte
+// ohne D5 bleiben sichtbar zum Abwählen. Dazu je Punkt der D5-Zusatztext.
+export function d6Herkunft(w) {
+  const z = (w && w.achtd && w.achtd.zusatz && w.achtd.zusatz.d5) || {};
+  const l5 = (w && w.achtd && Array.isArray(w.achtd.d5)) ? w.achtd.d5 : [];
+  const m = {};
+  for (const pk of l5) { const g = gegenstueckD6(pk); if (g && !(g in m)) m[g] = { d5: pk, zusatz: String(z[pk] || "").trim() }; }
+  return m;
+}
+function d6Gruppen(w, d) {
+  const her = d6Herkunft(w);
+  const l6 = angekreuzt(w, "d6");
+  const gesehen = new Set();
+  const gruppen = [];
+  for (const [g, p] of d.gruppen) {
+    p.forEach((x) => gesehen.add(x));
+    const da = p.filter((x) => x in her);
+    if (da.length) gruppen.push([g, da]);
+  }
+  const weitere = Object.keys(her).filter((x) => !gesehen.has(x));
+  if (weitere.length) gruppen.push(["Weitere aus D5", weitere]);
+  const ohne = l6.filter((x) => !(x in her));
+  if (ohne.length) gruppen.push(["Nicht in D5 festgelegt", ohne]);
+  return gruppen;
 }
 
 // Die Schritte des Fensters, einer nach dem anderen wie ein Fragebogen
@@ -605,6 +632,12 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
     if (schritt === "d5" && !a.d5.includes(punkt) && a.zusatz && a.zusatz.d5 && punkt in a.zusatz.d5) {
       const z = { ...a.zusatz.d5 }; delete z[punkt];
       a.zusatz = { ...a.zusatz, d5: z };
+    }
+    // In D5 abgekreuzt: sein „eingeführt“ in D6 fällt auch weg (D6 zeigt nur D5-Punkte)
+    if (schritt === "d5" && !a.d5.includes(punkt) && Array.isArray(a.d6)) {
+      const g = gegenstueckD6(punkt);
+      const noch = a.d5.some((y) => gegenstueckD6(y) === g);
+      if (!noch) a.d6 = a.d6.filter((y) => y !== g);
     }
     return { ...x, achtd: a };
   });
@@ -1086,7 +1119,9 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
           {listeAuf === d.s
             ? <ListeBearbeiten d={d} fertig={(gespeichert) => { setListeAuf(null); if (gespeichert) setListeStand((x) => x + 1); }} />
             : <>
-          {d.gruppen.concat(ausserListe(w, d)).map(([g, punkte]) => (
+          {d.s === "d6" && !angekreuzt(w, "d5").length && <p className="feldhinweis" id="rk-d6-leer">
+            Zuerst in D5 Massnahmen festlegen. Hier erscheinen nur die Punkte, die dort angekreuzt sind.</p>}
+          {(d.s === "d6" ? d6Gruppen(w, d) : d.gruppen.concat(ausserListe(w, d))).map(([g, punkte]) => (
             <div key={g || "x"} className="rk-gruppe">
               {g && <span className="rk-gruppe__name">{g}</span>}
               <div className="rk-gruppe__rechts">
@@ -1095,7 +1130,8 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
                   const an = angekreuzt(w, d.s).includes(pk);
                   return <button key={pk} type="button" className={"rk-haken__punkt" + (an ? " an" : "")} disabled={!darf}
                     aria-pressed={an} data-rkhaken={pk} onClick={() => kreuzen(d.s, pk)}>
-                    <span className="rk-haken__box">{an ? "✓" : ""}</span>{pk}</button>;
+                    <span className="rk-haken__box">{an ? "✓" : ""}</span>{pk}
+                    {d.s === "d6" && (d6Herkunft(w)[pk] || {}).zusatz ? <small className="rk-haken__zusatz">: {d6Herkunft(w)[pk].zusatz}</small> : null}</button>;
                 })}
               </div>
               {d.s === "d5" && punkte.filter((pk) => angekreuzt(w, "d5").includes(pk)).map((pk) => (

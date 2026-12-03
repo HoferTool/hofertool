@@ -1093,7 +1093,7 @@ function Arbeitsgaenge({ d, b, frisch }) {
   const ap = (b.daten || {}).ap || [];
   // Was von selbst erledigt ist (Planwand, QS, Lager), zeigt der Haken mit „automatisch“
   const st = b.status === "offen" ? faStandAus(d, b) : null;
-  // Vorschriften des Artikels je Arbeitsgang, mit dem Stand der Massnahmen aus Reklamationen (seit 1.1043.0)
+  // Vorschriften des Artikels je Arbeitsgang, mit dem Stand der Massnahmen aus Reklamationen (seit 1.1045.0)
   const faPos = (d.posJe.get(b.id) || []).find((x) => x.artikel_id);
   const faArt = faPos ? d.artikelMap.get(faPos.artikel_id) : null;
   const [rkm] = useMassnahmen(faArt && faArt.art === "hofer" ? faArt.nr : "", b.id);

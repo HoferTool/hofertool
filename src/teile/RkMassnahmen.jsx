@@ -1,5 +1,5 @@
 // =================================================================
-//  MASSNAHMEN AUS REKLAMATIONEN: ANZEIGE UND FRAGEN (seit 1.1043.0)
+//  MASSNAHMEN AUS REKLAMATIONEN: ANZEIGE UND FRAGEN (seit 1.1045.0)
 //  Daten und Regeln in src/daten/rkMassnahmen.js.
 //   - RkListe: Punkte des Artikels mit Herkunft und Stand
 //   - massnahmenFragen: Erstteilprüfung „Fehler behoben?“,

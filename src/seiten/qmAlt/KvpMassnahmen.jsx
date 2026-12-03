@@ -1,5 +1,5 @@
 // =================================================================
-//  QMS → MASSNAHMEN (KVP) (seit 1.1043.0)
+//  QMS → MASSNAHMEN (KVP) (seit 1.1045.0)
 //  Patrick 3. Dezember 2026: „das ganze soll auch in den qm bereich
 //  fliessen, da es ja massnahmen sind und dem ständigen
 //  verbesserungsprozess unterliegen“. Alle Massnahmen aus den D5-Punkten

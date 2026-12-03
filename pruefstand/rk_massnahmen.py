@@ -1,4 +1,4 @@
-# Massnahmen aus Reklamationen in der Produktion (1.1043.0, Patrick 3. Dezember 2026):
+# Massnahmen aus Reklamationen in der Produktion (1.1045.0, Patrick 3. Dezember 2026):
 # D5-Punkte im Artikel erscheinen je Arbeitsgang; im Pad blinkt beim Einrichten ein
 # Kasten bis „Zur Kenntnis genommen“; Endkontrolle fragt „über die gesamte Menge
 # wirksam?“; QMS zeigt alle Massnahmen (KVP).

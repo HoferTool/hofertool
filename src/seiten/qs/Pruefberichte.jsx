@@ -955,7 +955,7 @@ function Protokoll({ p, zurueck }) {
         alt.meldung("Prüfmasse von " + hoco + " bestätigt, Visum " + visum + ".", "gut");
       } catch (f) { alt.meldung("Visum der Prüfmasse ging nicht: " + fehlerText(f), "warn"); }
     }
-    // Massnahmen aus Reklamationen (seit 1.1043.0, Patrick 3. Dezember 2026): bei der
+    // Massnahmen aus Reklamationen (seit 1.1045.0, Patrick 3. Dezember 2026): bei der
     // Erstteilprüfung „Fehler behoben?“, bei der Endkontrolle „über die gesamte Menge wirksam?“
     if (art === "erstteil" || (art === "endkontrolle" && !istZwischen(w.kopf))) {
       try { await massnahmenFragen(hoco, art === "erstteil" ? "erstteil" : "end", { fa_nr: n.fa_nr || "", job_id: n.job_id || null }); }
