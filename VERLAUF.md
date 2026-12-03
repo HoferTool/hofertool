@@ -2010,3 +2010,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1049.0 (3. Dezember 2026): QMS auch im HOFER-ERP
 - Neuer Reiter „QMS“ im HOFER-ERP nach Reklamationen (Wunsch Patrick: „nimm qms auch ins erp“). Zeigt dieselbe QMS-Seite wie der Menüpunkt (Cockpit, Handbuch, Ziele, Abweichungen, Massnahmen (KVP), Kontext und Risiken, Prüfmittel, Lieferanten, Kompetenzen, Audits, Managementbewertung), erst beim Öffnen geladen, ohne zweiten Titel. Sichtbar wie im Menü (Admins oder Vermerk qmSehen, nie Externe). Der Menüpunkt QMS bleibt. Prüfstand `erp_qms.py`.
+
+## Daten (3. Dezember 2026): Artikel-Vorschriften neu aus den Gewatec-Arbeitsgängen
+- Die Übernahme vom 30.11. hatte mehrzeilige AG-Texte abgeschnitten (vArbeitsplanPos.Beschreibung nur Zeile 1, Crystal „Arbeitsplan.rpt“ nur 3 Zeilen). Volltext steht in der Gewatec-Ansicht `vTextArbeitsplanPos` (ArbeitsplanPos, Zeile, Beschreibung).
+- Neu nach Arbeitsgang einsortiert (EINR/DREH/Fremdarbeit → Fertigung, ETP/ZWKONTR/ENDKONTR → Prüfvorgaben, Verpackung/Lieferung nach Stichwort), 203 Artikel geändert, Punkte aus Reklamationen und von Hand bleiben; alter Stand in `erp_artikel_vs_sicherung`. Skripte und Prüfliste in `/mnt/project-files/gewatec/aptexte/`.
