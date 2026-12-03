@@ -1989,3 +1989,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1043.0 (3. Dezember 2026): Reklamation D6 nur mit den D5-Massnahmen
 - D6 „Abstellmassnahmen einführen“ zeigt nur noch die Gegenstücke der in D5 angekreuzten Punkte (in den Gruppen von D6), mit dem D5-Zusatztext dahinter; ohne D5-Häkchen ein Hinweis. Schon angekreuzte D6-Punkte ohne D5 stehen unter „Nicht in D5 festgelegt“ zum Abwählen.
 - Abkreuzen in D5 nimmt das Gegenstück in D6 mit weg; der 8D-Bericht zeigt den Zusatztext auch bei D6. Prüfstand `reklamationen.py` ergänzt.
+
+## 1.1046.0 (3. Dezember 2026): FA drucken aus der Planwand
+- Im Auftragsfenster der Planwand steht mit FA Nr. statt „FA erstellen“ der Knopf „FA drucken“ (`src/planwand/faDrucken.js`): lädt nur diesen FA aus dem HOFER-ERP und druckt ihn im Aufbau des Begleitblatts, aber mit allen Arbeitsgängen (`faBlattDrucken` in `formulare.js`, `alleAg` in `faDaten.js`), Vorschau mit PDF/Drucken. Nur mit ERP-Leserecht Fertigung, nicht für Externe. FA nicht im ERP (Gewatec): Hinweis. Prüfstand `fa_drucken_planwand.py`.

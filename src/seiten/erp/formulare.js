@@ -232,12 +232,17 @@ table.fb-ag tr.ext td:first-child{border-left:2.5pt solid #e08a00}
 .fb-linien div{border-bottom:.5pt solid #aaa;height:20pt}
 `;
 export const begleitblattDrucken = sicher(begleitblattBlatt);
-function begleitblattBlatt(d, b, f) {
+// Ganzer FA mit allen Arbeitsgängen (seit 1.1046.0, Knopf „FA drucken“ im Auftragsfenster der Planwand,
+// Patrick 3. Dezember 2026: „struktur gleich wie beim begleitblatt in der logistik, nur mit allen arbeitsgängen“)
+export const faBlattDrucken = sicher((d, b, f) => begleitblattBlatt(d, b, f, true));
+function begleitblattBlatt(d, b, f, alle) {
   const z = (l, w, fett) => "<td class='fb-l'>" + esc(l) + "</td><td" + (fett ? " class='b'" : "") + ">" + (w || "–") + "</td>";
   const tage = (ag) => (ag.pauschal ? "Pauschal " + ag.pauschal + " " + (ag.pauschal_einheit || "Tage") : "");
-  const zeilen = f.nachher.map((ag) => {
+  const zeilen = (alle ? f.alleAg : f.nachher).map((ag) => {
     const best = ag.extern ? f.zaBest(ag.pos) : null;
-    const hinweis = [/WASCH/i.test(ag.ag_code || ag.code || "") && f.waschprog ? "Waschprogramm " + f.waschprog : "", ag.pruef || ""].filter(Boolean);
+    const hinweis = [/WASCH/i.test(ag.ag_code || ag.code || "") && f.waschprog ? "Waschprogramm " + f.waschprog : "",
+      alle && !ag.extern && String(ag.cnc || "").trim() && !/WASCH/i.test(ag.ag_code || ag.code || "") ? "Programm " + String(ag.cnc).trim() : "",
+      ag.pruef || ""].filter(Boolean);
     return "<tr class='pos" + (ag.extern ? " ext" : "") + "'><td>" + esc(ag.pos) + "</td><td><b>" + esc(ag.bez || ag.ag_code || "") + "</b>"
       + (ag.extern ? "<span class='fb-tag'>ZA EXTERN</span>" : "")
       + (hinweis.length ? "<div class='fb-klein'>" + esc(hinweis.join(" · ")) + "</div>" : "")
@@ -247,8 +252,8 @@ function begleitblattBlatt(d, b, f) {
   }).join("");
   const vs = f.vs || {};
   const kopf = "<style>" + FB_CSS + "</style>"
-    + "<div class='fb-titel'><div><h1>Fertigungsauftrag – Weiterbearbeitung</h1><div class='sub'>Begleitblatt nach dem Drehen"
-    + (f.hatExtern ? ", mit Zusatzarbeit extern" : "") + "</div></div>"
+    + "<div class='fb-titel'><div><h1>Fertigungsauftrag" + (alle ? "" : " – Weiterbearbeitung") + "</h1><div class='sub'>"
+    + (alle ? "Alle Arbeitsgänge" : "Begleitblatt nach dem Drehen") + (f.hatExtern ? ", mit Zusatzarbeit extern" : "") + "</div></div>"
     + "<div class='fb-nr'><span class='fb-l'>FA Nr. / Charge</span><b>" + esc(f.nr) + "</b>" + code39Svg(f.nr, 24) + "</div></div>"
     + "<table class='fb-kopf'><tr>" + z("HOCO Nr.", "<span style='font-size:12pt'>" + esc(f.hoco) + "</span>" + (f.idx ? " <span class='fb-klein'>Ind. " + esc(f.idx) + "</span>" : ""), true) + z("Kunde", esc(f.kunde), true) + "</tr>"
     + "<tr>" + z("Bezeichnung", esc(f.bezeichnung), true) + z("K-Art.-Nr.", esc(f.kArt), true) + "</tr>"
@@ -262,10 +267,10 @@ function begleitblattBlatt(d, b, f) {
     + "<div class='" + (f.waschprog ? "" : "leer") + "'>Waschprog-Nr.<b>" + esc(f.waschprog) + "</b></div></div>";
   // Punkte der Vorschriften untereinander (ein Punkt je Zeile im Artikel)
   const vsHtml = (t) => vsPunkte(t).map(esc).join("<br>") || "–";
-  const inhalt = "<h2 class='fb-h'>Externe Arbeitsgänge (ZA extern)</h2>"
+  const inhalt = "<h2 class='fb-h'>" + (alle ? "Arbeitsgänge" : "Externe Arbeitsgänge (ZA extern)") + "</h2>"
     + "<table class='fb-ag'>" + colgroup([28, 0, 115, 52, 52, 40]).replace("width:0pt", "width:auto")
     + "<thead><tr><th>AG</th><th>Arbeitsgang</th><th>Arbeitsplatz / Lieferant</th><th>Menge gut</th><th>Datum</th><th>Visum</th></tr></thead><tbody>"
-    + (zeilen || "<tr><td colspan='6'>Keine externen Arbeitsgänge im Arbeitsplan.</td></tr>") + "</tbody></table>"
+    + (zeilen || "<tr><td colspan='6'>" + (alle ? "Der FA hat keinen Arbeitsplan." : "Keine externen Arbeitsgänge im Arbeitsplan.") + "</td></tr>") + "</tbody></table>"
     + "<div class='pos'><h2 class='fb-h'>Vorschriften aus dem Artikel</h2><div class='fb-vs'>"
     + "<div><span class='fb-l'>Verpackung</span>" + vsHtml(vs.verpackung) + "</div>"
     + "<div><span class='fb-l'>Liefervorschriften</span>" + vsHtml(vs.liefer) + "</div>"
@@ -274,7 +279,7 @@ function begleitblattBlatt(d, b, f) {
     + (vs.fertigung ? "<div style='width:100%'><span class='fb-l'>Fertigungshinweise</span>" + vsHtml(vs.fertigung) + "</div>" : "")
     + "</div></div>"
     + "<div class='pos'><h2 class='fb-h'>Bemerkungen</h2><div class='fb-linien'><div></div><div></div><div></div></div></div>";
-  return blattOeffnen({ titel: "FA " + f.nr + " Weiterbearbeitung", kopf, inhalt, form: "fa" });
+  return blattOeffnen({ titel: "FA " + f.nr + (alle ? " " + f.hoco : " Weiterbearbeitung"), kopf, inhalt, form: "fa" });
 }
 
 // Druckeinstellungen auch für das Begleitblatt (nicht im Designer: es hat keine festen Texte)

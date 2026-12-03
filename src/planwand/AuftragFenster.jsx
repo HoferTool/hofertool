@@ -42,7 +42,8 @@ import { QS_NEU } from "../daten/pruefbericht.js";
 import { stueckzeitLaden, stueckzeitText } from "../daten/stueckzahl.js";
 import { faAusPlanwand } from "./faErstellen.js";
 import { Lieferpositionen } from "./Lieferpositionen.jsx";
-import { erpDarfSchreiben } from "../daten/erpRechte.js";
+import { erpDarfSchreiben, erpBereichDarf } from "../daten/erpRechte.js";
+import { faDruckenAusPlanwand } from "./faDrucken.js";
 
 // Hinweis auf erledigte Probleme dieser HOCO Nr. (seit 1.634.0, Wunsch
 // Patrick 18. November 2026); nur wenn es welche gibt, nie für Externe
@@ -830,6 +831,13 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
           {auftrag && !extern && darf && !w.faNr.trim() && erpDarfSchreiben("fertigung") && <button type="button"
             className="knopf knopf--klein knopf--vorbereiten" id="pl-fa-erstellen" disabled={faLaeuft}
             onClick={faErstellenKlick}>{faLaeuft ? "Lädt …" : "FA erstellen"}</button>}
+          {/* Besteht schon ein FA, steht an derselben Stelle „FA drucken“: das Blatt wie das
+              Begleitblatt, aber mit allen Arbeitsgängen (seit 1.1046.0, Wunsch Patrick 3. Dezember 2026);
+              braucht Leserecht Fertigung im ERP, nicht für Externe */}
+          {auftrag && !extern && w.faNr.trim() && erpBereichDarf("fertigung") && <button type="button"
+            className="knopf knopf--klein knopf--vorbereiten" id="pl-fa-drucken" disabled={faLaeuft}
+            onClick={async () => { setFaLaeuft(true); try { await faDruckenAusPlanwand(w.faNr); } finally { setFaLaeuft(false); } }}>
+            {faLaeuft ? "Lädt …" : "FA drucken"}</button>}
           {auftrag && !extern && alt.darfSchreiben() && <button type="button" className="knopf knopf--klein knopf--vorbereiten"
             id="pl-stueckzahl" title="Gemeldete Stückzahlen ändern oder zurücksetzen"
             onClick={() => stueckzahlKorrigierenOeffnen(auftrag, b)}>Stückzahl</button>}

@@ -84,6 +84,9 @@ export function faDaten(d, b) {
     fertig: pos.id ? gebucht(d, pos.id, "fertig") : 0,
     termin: pos.termin || "",
     nachher,
+    // Alle Arbeitsgänge für das ganze FA-Blatt (seit 1.1046.0, Patrick 3. Dezember 2026:
+    // „struktur gleich wie beim begleitblatt …, nur mit allen arbeitsgängen“)
+    alleAg: ap.map((x, i) => ({ ...x, pos: agPos(x, i), _i: i })),
     zaBest: (agPosNr) => zaBest.find((x) => String(x.daten.ag_pos) === String(agPosNr)) || null,
     hatExtern: ap.some((x) => x.extern),
     // Kundenauftrag (seit 1.1000.0): verknüpft beim „FA erstellen“, sonst Lager-FA
