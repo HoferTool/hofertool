@@ -2014,3 +2014,9 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## Daten (3. Dezember 2026): Artikel-Vorschriften neu aus den Gewatec-Arbeitsgängen
 - Die Übernahme vom 30.11. hatte mehrzeilige AG-Texte abgeschnitten (vArbeitsplanPos.Beschreibung nur Zeile 1, Crystal „Arbeitsplan.rpt“ nur 3 Zeilen). Volltext steht in der Gewatec-Ansicht `vTextArbeitsplanPos` (ArbeitsplanPos, Zeile, Beschreibung).
 - Neu nach Arbeitsgang einsortiert (EINR/DREH/Fremdarbeit → Fertigung, ETP/ZWKONTR/ENDKONTR → Prüfvorgaben, Verpackung/Lieferung nach Stichwort), 203 Artikel geändert, Punkte aus Reklamationen und von Hand bleiben; alter Stand in `erp_artikel_vs_sicherung`. Skripte und Prüfliste in `/mnt/project-files/gewatec/aptexte/`.
+
+## 1.1052.1 (3. Dezember 2026): Reklamation löschen räumt auf, KVP öffnet Reklamation
+- Löschen einer Reklamation nimmt ihre Punkte aus den Artikel-Vorschriften, ihre Massnahmen (rk_massnahmen, QMS → KVP) und den Fertigungshinweis (app_config.qs_massnahmen) mit (`rkAufraeumen` in `src/seiten/erp/vorschriftenRk.js`).
+- QMS → KVP blendet Massnahmen gelöschter Reklamationen aus und räumt sie (mit Schreibrecht) samt Artikel-Punkten weg; Zeile antippen öffnet die Reklamation.
+- Übernahme in den Artikel meldet, wenn die Datenbank das Ändern still verweigert oder es den Artikel nicht gibt; das Artikelfenster holt die Vorschriften beim Öffnen frisch (ERP-Fenster war oft von vorher).
+- Test: `pruefstand/rk_massnahmen.py`.

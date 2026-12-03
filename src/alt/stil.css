@@ -18788,3 +18788,7 @@ body.dunkel .hocoteil__angabe .hocoteil__erp { color: #fbbf24 !important; }
 .hoco-abgleich__knoepfe { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .hoco-abgleich__laenge { margin: 8px 0; padding: 10px 12px; }
 .hoco-abgleich__laenge p { margin: 0 0 6px; }
+
+/* QMS → KVP: Zeile öffnet die Reklamation (1.1051.0) */
+.qma-kvp__zeile { cursor: pointer; }
+.qma-kvp__zeile:hover td { background: rgba(0, 90, 160, .06); }
