@@ -1,7 +1,7 @@
 # PP QS im Pad (1.1025.0, Wunsch Patrick 2. Dezember 2026): Auftrag auf
-# Rüsten zeigt statt Art. Info die Kachel PP QS mit der Abhakliste der
-# Prüfmasse (ohne Masse nach der Produktion); Abweichung mit Wert, Visum
-# mit Kürzel; die QS sieht den Stand beim Erstteil. Geht der Auftrag
+# Rüsten zeigt statt Art. Info die Kachel PP QS; seit 1.1039.0 zeigt ein
+# Tipp gleich die Druckvorschau des leeren Protokolls (ohne Masse nach der
+# Produktion). Geht der Auftrag
 # danach auf „läuft“, kommt einmal „Freigabe erhalten“ und die Kachel ist
 # wieder Art. Info.
 import time, os
@@ -59,63 +59,23 @@ with sync_playwright() as p:
     k = pg.locator("#pad [data-padfeld='ppqs']")
     if not k.count(): fehler.append("Keine Kachel PP QS auf Rüsten")
     if pg.locator("#pad [data-padfeld='stueckzeit']").count(): fehler.append("Art. Info trotz Rüsten")
-    k.click(); pg.wait_for_selector("#ppqs-liste [data-ppqszeile]")
-    # Prüfmasse ohne Visum (seit 1.1030.0): gleich beim Öffnen bitten, die Masse zu prüfen
-    try:
-        pg.wait_for_selector(".dialog-huelle h2:has-text('Prüfmasse noch nicht bestätigt')", timeout=4000)
-        pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click(); pg.wait_for_timeout(300)
-    except Exception: fehler.append("Kein Hinweis Prüfmasse ohne Visum beim Öffnen")
-    if pg.locator("[data-ppqszeile]").count() != 3: fehler.append("Masse: %d statt 3" % pg.locator("[data-ppqszeile]").count())
-    if "Härten" in pg.inner_text("#ppqs-fenster"): fehler.append("Abschnitt nach Produktion sichtbar")
-    if not pg.locator("#ppqs-fertig[disabled]").count(): fehler.append("Fertig ohne alles abgehakt")
-    # Leer drucken (seit 1.1037.0): Protokoll für ein Teil mit Notizfeld, ohne Toleranz
+    # Seit 1.1039.0: Tipp auf PP QS zeigt gleich die Druckvorschau des leeren
+    # Protokolls für ein Teil, keine Abhakliste mehr
     pg.evaluate("""() => { window.__pdfHtml = []; new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes)
       if (n.querySelector && n.querySelector('.pbp')) window.__pdfHtml.push(n.innerHTML); }).observe(document.body, {childList: true}); }""")
-    if not pg.locator("#ppqs-drucken").count(): fehler.append("Kein Knopf Leer drucken")
-    else:
-        pg.click("#ppqs-drucken"); pg.wait_for_timeout(2500)
-        dh = pg.evaluate("() => (window.__pdfHtml || []).join('')")
-        if ">Ist</th>" not in dh or "Teil 1" in dh: fehler.append("Leer drucken: nicht eine Spalte Ist")
-        if "Toleranz</th>" in dh: fehler.append("Leer drucken: Spalte Toleranz")
-        if "pbp-notiz" not in dh: fehler.append("Leer drucken: kein Notizfeld")
-        if "Härten" in dh: fehler.append("Leer drucken: Abschnitt nach Produktion")
-        pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
-        if not pg.locator("#ppqs-fenster").count(): fehler.append("Escape schloss PP QS statt nur das PDF")
-    pg.click("[data-ppqsok='n1']"); pg.click("[data-ppqsok='n3']")
-    pg.click("[data-ppqsabw='n2']"); pg.fill("[data-ppqsist='n2']", "12.6"); pg.wait_for_timeout(300)
-    if not pg.locator("[data-ppqsist='n2'].ppqs__ist--schlecht").count(): fehler.append("Abweichung nicht rot")
-    pg.screenshot(path=os.environ.get("BILD", "/tmp/ppqs-liste.png"))
-    pg.click("#ppqs-fertig"); pg.wait_for_timeout(400)
-    # Beim Abschliessen nochmals: „Nein“ lässt PP QS offen, „Ja“ geht weiter
-    if not pg.locator(".dialog-huelle h2:has-text('Stimmen alle Masse?')").count(): fehler.append("Keine Frage Stimmen alle Masse")
-    else:
-        pg.locator(".dialog-huelle button:has-text('Nein, noch nicht')").click(); pg.wait_for_timeout(400)
-        if pg.locator(".dialog-huelle h2:has-text('PP QS abschliessen')").count(): fehler.append("Nein fragt trotzdem das Kürzel")
-        pg.click("#ppqs-fertig"); pg.wait_for_timeout(400)
-        pg.locator(".dialog-huelle button:has-text('Ja, alle Masse stimmen')").click(); pg.wait_for_timeout(400)
-    d = pg.locator(".dialog-huelle").last
-    d.locator("input").first.fill("jpf")
-    d.locator("button:has-text('Visieren')").click(); pg.wait_for_timeout(1200)
-    z = pg.evaluate("(jid) => (TEST.daten.prod_selbstpruefung || []).find(x => x.job_id === jid)", jid)
-    if not z: fehler.append("Nicht gespeichert")
-    else:
-        if z.get("visum") != "JPF" or not z.get("erledigt_am"): fehler.append("Visum fehlt: %s" % z)
-        if (z.get("werte") or {}).get("n2", {}).get("ist") != "12.6": fehler.append("Wert fehlt: %s" % z.get("werte"))
     pg.wait_for_timeout(500)
-    if "erledigt" not in pg.inner_text("#pad [data-padfeld='ppqs']"): fehler.append("Kachel nicht erledigt")
-    # QS: Hinweis beim Erstteil
+    if "3 Masse" not in k.inner_text(): fehler.append("Kachel zeigt Zahl Masse nicht: " + k.inner_text())
+    k.click(); pg.wait_for_timeout(3000)
+    if pg.locator("#ppqs-fenster").count(): fehler.append("Abhakliste geht noch auf")
+    dh = pg.evaluate("() => (window.__pdfHtml || []).join('')")
+    if ">Ist</th>" not in dh or "Teil 1" in dh: fehler.append("Druck: nicht eine Spalte Ist")
+    if "Toleranz</th>" in dh: fehler.append("Druck: Spalte Toleranz")
+    if "pbp-notiz" not in dh: fehler.append("Druck: kein Notizfeld")
+    if "Härten" in dh: fehler.append("Druck: Abschnitt nach Produktion")
+    if not pg.locator("iframe, embed, object, .betrachter, [class*=betrachter]").count(): fehler.append("Keine Druckvorschau sichtbar")
+    pg.screenshot(path=os.environ.get("BILD", "/tmp/ppqs-druck.png"))
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
     pg.click("#pad [data-padzu]"); pg.wait_for_timeout(400)
-    pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(800)
-    pg.evaluate("() => { const b = [...document.querySelectorAll('[data-qs=pruefberichte], .nav a, .nav button, .reiter button, .reiter a')].find(x => x.offsetParent && /Prüfberichte/.test(x.textContent)); b && b.click(); }")
-    pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(1500)
-    if pg.locator("[data-pbtodo='erstteil']").count():
-        t = pg.inner_text("[data-pbtodo='erstteil']")
-        if "PP QS ✓ JPF" not in t: fehler.append("Vermerk in anstehend fehlt: " + t[:200])
-        pg.locator("[data-pbtodo='erstteil'] [data-pbtodoauftrag='%s']" % jid).click(); pg.wait_for_timeout(1500)
-        if not pg.locator("#pb-prod[data-pbprod='erledigt']").count(): fehler.append("Hinweis in Checkliste fehlt")
-        elif "12.6" not in pg.inner_text("#pb-prod"): fehler.append("Abweichung fehlt im Hinweis")
-        pg.screenshot(path="/tmp/ppqs-qs.png")
-    else: fehler.append("QS-Seite ohne Spalte Erstteil")
     # QS stellt auf läuft: Meldung im Pad, Kachel wieder Art. Info
     pg.evaluate("(jid) => { TEST.daten.jobs.find(x => x.id === jid).plan_status = 'laeuft'; }", jid)
     zumPad(pg)
