@@ -183,10 +183,13 @@ with sync_playwright() as p:
     pg.click("[data-erp-reiter='rechnung']"); pg.click("[data-erp-reart='fibu']"); pg.click("text=Alle offenen wählen")
     with pg.expect_download() as dl:
         pg.click("[data-erp-aktion='fibu']")
-    text = open(dl.value.path(), encoding="utf-8-sig", newline="").read()
-    zeilen = [z for z in text.split("\r\n") if z]
-    pruefe(len(zeilen) == 3 and zeilen[0].startswith("Belegart;") and any(z.startswith("RE;") for z in zeilen)
-           and any(z.startswith("GS;") and ";-" in z for z in zeilen), "Fibu-Export RE und GS (GS negativ): %s" % zeilen)
+    # Seit 1.1032.0 TAF für Infoniqa (Windows-1252, Name JJMMTT.taf)
+    roh = open(dl.value.path(), "rb").read()
+    text = roh.decode("cp1252")
+    pruefe(dl.value.suggested_filename.endswith(".taf") and len(dl.value.suggested_filename) == 10, "Dateiname TAF: %s" % dl.value.suggested_filename)
+    pruefe(not roh.startswith(b"\xef\xbb\xbf"), "TAF ohne UTF-8-Kennung")
+    pruefe(text.count("{OPd ") == 2 and text.count("{Blg ") == 2 and text.count("TIdx=3") == 2 and "TIdx=2" not in text, "TAF: 2 OPd, 2 Belege, TIdx=3")
+    pruefe('Text="AR ' in text and 'Text="GT ' in text and "MVal=-" in text, "TAF: Rechnung und Gutschrift (GT negativ)")
     pg.wait_for_timeout(600)
     pruefe(all((b.get("daten") or {}).get("fibu_am") for b in tabelle(pg, "erp_belege") if b["typ"] in ("rechnung", "gutschrift")), "fibu_am gesetzt")
 

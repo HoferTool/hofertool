@@ -5,6 +5,7 @@
 // Warum alles über Bewegungen: Bestand, Liefermengen und Herkunft rechnet
 // die App aus erp_bewegungen. So gibt es keinen zweiten Stand, der
 // auseinanderlaufen kann, und jede Charge lässt sich zurückverfolgen.
+import { fibuTaf, ansi, tafName } from "../../daten/fibuTaf.js";
 import { useState, useRef, useEffect, lazy, Suspense } from "react";
 import { faStandAus, agArt } from "../../daten/faStand.js";
 import { alt } from "../../bruecke.jsx";
@@ -14,7 +15,7 @@ import { beilagenFragen } from "./Beilagen.jsx";
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
-  partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, belegSumme, chargeVerfolgen, fibuText,
+  partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, belegSumme, chargeVerfolgen,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
@@ -1729,11 +1730,13 @@ export function Fibu({ d, neu }) {
   const gewaehlt = liste.filter((b) => an.has(b.id));
   const exportieren = async () => {
     if (!gewaehlt.length) throw new Error("Keine Belege gewählt.");
-    const text = fibuText(d, gewaehlt);
-    const blob = new Blob(["﻿" + text], { type: "text/plain;charset=utf-8" });
+    // Seit 1.1032.0 TAF-Datei für Infoniqa ONE 50 wie bisher aus dem Gewatec (Patrick 3. Dezember 2026),
+    // als Windows-1252, damit Umlaute in Infoniqa richtig ankommen.
+    const text = fibuTaf(d, gewaehlt, (b) => belegSumme(d, b));
+    const blob = new Blob([ansi(text)], { type: "application/octet-stream" });
     const url = URL.createObjectURL(blob);
     const l = document.createElement("a");
-    l.href = url; l.download = "Fibu-Export-" + heute() + ".txt";
+    l.href = url; l.download = tafName(heute());
     document.body.appendChild(l); l.click(); l.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     const jetzt = new Date().toISOString();
@@ -1743,8 +1746,8 @@ export function Fibu({ d, neu }) {
   };
   return (
     <>
-      <div className="karte karte--hinweis"><p><b>Schnittstelle Infoniqa:</b> Die Vorlage fehlt noch. Bis sie da ist, schreibt die App eine Textdatei
-        mit einer Zeile je Rechnung oder Gutschrift (Semikolon: Belegart, Nr., Datum, fällig, Kunde, Netto, MWST, Brutto, Text).</p></div>
+      <div className="karte karte--hinweis"><p><b>Schnittstelle Infoniqa:</b> Der Export schreibt eine TAF-Datei (z.B. 261203.taf) wie bisher das Gewatec:
+        Kunden ausserhalb der Schweiz ohne MWST (Exp0), Rechnungen in Fremdwährung auf Konto 1105. Die Datei in Infoniqa einlesen.</p></div>
       <div className="mat-kopf">
         <button className="knopf" onClick={() => setAn(new Set(liste.filter((b) => !(b.daten || {}).fibu_am).map((b) => b.id)))}>Alle offenen wählen</button>
         <button className="knopf knopf--haupt" data-erp-aktion="fibu" onClick={() => tun(exportieren)}>Export erstellen ({gewaehlt.length})</button>

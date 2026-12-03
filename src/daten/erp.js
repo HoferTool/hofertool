@@ -449,21 +449,4 @@ export function chargeVerfolgen(d, charge, artikelId) {
   return { bewegungen: bew, herkunft, verwendung, material };
 }
 
-// ---------- Fibu-Export ----------
-// Die Vorlage für Infoniqa fehlt noch (Patrick hat ein Textfile): bis
-// dahin ein Satz je Rechnung/Gutschrift mit Semikolon.
-export function fibuText(d, belege) {
-  const kopf = ["Belegart", "BelegNr", "Datum", "Faellig", "KundenNr", "Kunde", "Netto", "MWST_Satz", "MWST", "Brutto", "Waehrung", "Text"];
-  const zeilen = belege.map((b) => {
-    const p = d.partnerMap.get(b.partner_id) || {};
-    const s = belegSumme(d, b);
-    const vz = b.typ === "gutschrift" ? -1 : 1;
-    const tage = zahl(((d.bedingungen.find((x) => x.id === (b.daten || {}).zahlung) || {}).tage) || 30);
-    const faellig = new Date(b.datum + "T12:00:00"); faellig.setDate(faellig.getDate() + tage);
-    const f = (n) => (vz * n).toFixed(2);
-    return [b.typ === "gutschrift" ? "GS" : "RE", b.nr, datumText(b.datum), datumText(faellig.toISOString()),
-      p.nr || "", (p.name || "").replace(/;/g, ","), f(s.netto), s.satz.toFixed(1), f(s.steuer), f(s.brutto), "CHF",
-      String((b.daten || {}).text || "").replace(/[;\r\n]+/g, " ")].join(";");
-  });
-  return [kopf.join(";")].concat(zeilen).join("\r\n") + "\r\n";
-}
+// Fibu-Export: siehe src/daten/fibuTaf.js (TAF für Infoniqa, seit 1.1032.0)
