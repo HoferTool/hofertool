@@ -18803,3 +18803,6 @@ body.dunkel .hocoteil__angabe .hocoteil__erp { color: #fbbf24 !important; }
   .rk-zusatz .rk-zusatz__name { grid-column: 1 / -1; }
   .rk-danhang--punkt .lk-dateien { justify-content: flex-start; }
 }
+/* QMS → KVP: Zeile öffnet die Reklamation (1.1051.0) */
+.qma-kvp__zeile { cursor: pointer; }
+.qma-kvp__zeile:hover td { background: rgba(0, 90, 160, .06); }

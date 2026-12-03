@@ -21,7 +21,7 @@ import { useSeitenSuche } from "../../teile/seitenSuche.js";
 import { achtdVorschau } from "./achtdBlatt.js";
 import { erpSuchen, ERP_FELDER, RK_ZIEL } from "../../daten/rkErpSuche.js";
 import { massnahmeVeroeffentlichen, quittungenFuerRk } from "../../planwand/QsMassnahmen.jsx";
-import { rkInVorschriften, d5Stand, d5Bereich } from "../erp/vorschriftenRk.js";
+import { rkInVorschriften, rkAufraeumen, d5Stand, d5Bereich } from "../erp/vorschriftenRk.js";
 
 export const ARTEN = [
   ["kunde", "Kundenreklamation"],
@@ -62,6 +62,7 @@ export const MASSNAHMEN = [
   ["Verpackung anpassen", "Verpackung wurde angepasst", "Verpackung und Information"],
   ["Mitarbeiter informieren", "Alle nötigen Mitarbeiter wurden informiert", "Verpackung und Information"],
 ];
+const d5Punkte0 = (achtd) => !!(achtd && Array.isArray(achtd.d5) && achtd.d5.length);
 const massnahmenGruppen = (i) => {
   const g = [];
   for (const m of MASSNAHMEN) {
@@ -832,6 +833,8 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
         try {
           const v = await rkInVorschriften({ id, nr, hoco_nr: d.hoco_nr, achtd: d.achtd }, ACHT_D.find((x) => x.s === "d5").gruppen);
           d5Gespeichert.current = d5Stand(d.achtd);
+          // Ohne passenden Artikel nicht still bleiben (1.1051.0)
+          if (!v && d5Punkte0(d.achtd)) alt.meldung("Abstellmassnahmen nicht übernommen: Artikel " + String(d.hoco_nr).trim() + " gibt es im ERP nicht.", "warn");
           if (v && !v.unveraendert) alt.meldung(v.anzahl ? v.anzahl + (v.anzahl === 1 ? " Abstellmassnahme" : " Abstellmassnahmen") + " in die Vorschriften von Artikel " + v.artikel + " übernommen"
             : "Abstellmassnahmen dieser Reklamation aus den Vorschriften von Artikel " + v.artikel + " entfernt", "gut");
         } catch (f) { alt.meldung("Abstellmassnahmen nicht in die Artikel-Vorschriften übernommen: " + fehlerText(f), "warn"); }
@@ -867,6 +870,8 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
     const { error } = await alt.db.from("reklamationen").delete().eq("id", r.id);
     if (error) { alt.meldung(fehlerText(error), "fehler"); return; }
     alt.merkeSchritt("Löschen der Reklamation " + r.nr, alt.rueckRein("reklamationen", vorher));
+    // Abhängiges mitnehmen: Artikel-Vorschriften, Massnahmen im QMS (KVP), Hinweis für die Fertigung
+    await rkAufraeumen(r.id, [r.hoco_nr, w && w.hoco_nr]);
     alt.meldung("Gelöscht.");
     if (nachher) nachher();
     zu();

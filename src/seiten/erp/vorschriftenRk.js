@@ -12,7 +12,8 @@
 // ═══════════════════════════════════════════════════════════════════
 import { alt } from "../../bruecke.jsx";
 import { vsPunkteMitHerkunft } from "./faDaten.js";
-import { massnahmenAbgleichen } from "../../daten/rkMassnahmen.js";
+import { massnahmenAbgleichen, tabelleFehlt } from "../../daten/rkMassnahmen.js";
+import { massnahmeVeroeffentlichen } from "../../planwand/QsMassnahmen.jsx";
 
 const BEREICHE = ["verpackung", "liefer", "pruef", "fertigung"];
 
@@ -76,8 +77,56 @@ export async function rkInVorschriften(rk, gruppen) {
   vs.punkte = { ...(vs.punkte || {}), ...punkte };
   daten.vorschriften = vs;
   const rueck = await alt.rueckSichern("erp_artikel", { id: a.id });
-  const u = await alt.zeitlimit(alt.db.from("erp_artikel").update({ daten }).eq("id", a.id), 15000, "Artikel");
+  // Mit .select(): eine Datenbank-Regel, die das Ändern verbietet, meldet keinen Fehler, sondern
+  // ändert still keine Zeile (1.1051.0, Patrick 3. Dezember 2026: „im artikel in den vorschriften
+  // auch keine punkte übernommen“). Darum prüfen, ob wirklich gespeichert wurde.
+  const u = await alt.zeitlimit(alt.db.from("erp_artikel").update({ daten }).eq("id", a.id).select("id"), 15000, "Artikel");
   if (u.error) throw u.error;
+  if (Array.isArray(u.data) && !u.data.length) throw new Error("Keine Berechtigung, den Artikel " + a.nr + " zu ändern (ERP-Recht Stammdaten).");
   alt.merkeSchritt("Vorschriften aus Reklamation " + (rk.nr || "") + " in " + a.nr, alt.rueckRein("erp_artikel", rueck));
   return { artikel: a.nr, anzahl };
+}
+
+// Reklamation gelöscht (1.1051.0, Patrick 3. Dezember 2026: „testreklamation erfasst und wieder
+// gelöscht. im qms unter KVP massnahmen ist es aber nicht gelöscht“): alles, was die Reklamation
+// angelegt hat, kommt mit weg: Punkte in den Artikel-Vorschriften, Massnahmen (rk_massnahmen,
+// QMS → KVP) und der Hinweis für die Fertigung (app_config.qs_massnahmen).
+// hocos: HOCO Nr., in deren Artikel Punkte dieser Reklamation stehen können.
+export async function rkAufraeumen(rkId, hocos) {
+  const id = String(rkId || "");
+  if (!id) return;
+  // Auch HOCO Nr. aus den Massnahmen, falls die Nummer in der Reklamation später geändert wurde
+  let ausTabelle = [];
+  try {
+    const m = await alt.zeitlimit(alt.db.from("rk_massnahmen").select("hoco_nr").eq("rk_id", id), 8000, "Massnahmen");
+    if (!m.error) ausTabelle = (m.data || []).map((z) => z.hoco_nr);
+  } catch (f) { /* ohne Tabelle */ }
+  const nrn = [...new Set((hocos || []).concat(ausTabelle).map((x) => String(x || "").trim()).filter(Boolean))];
+  for (const nr of nrn) {
+    try {
+      const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("id, nr, daten").eq("art", "hofer").eq("nr", nr), 8000, "Artikel");
+      const a = !r.error && (r.data || [])[0];
+      if (!a) continue;
+      const daten = { ...(a.daten || {}) };
+      const vs = { ...(daten.vorschriften || {}) };
+      const punkte = {};
+      let weg = 0;
+      for (const k of BEREICHE) {
+        const alt0 = vsPunkteMitHerkunft(vs, k);
+        punkte[k] = alt0.filter((p) => String(p.rk_id || "") !== id);
+        weg += alt0.length - punkte[k].length;
+        vs[k] = punkte[k].map((p) => p.text).join("\n");
+      }
+      if (!weg) continue;
+      vs.punkte = { ...(vs.punkte || {}), ...punkte };
+      daten.vorschriften = vs;
+      await alt.zeitlimit(alt.db.from("erp_artikel").update({ daten }).eq("id", a.id), 15000, "Artikel");
+    } catch (f) { alt.fehlerMerken && alt.fehlerMerken("Reklamation aufräumen (Artikel)", String((f && f.message) || f)); }
+  }
+  try {
+    const r = await alt.zeitlimit(alt.db.from("rk_massnahmen").delete().eq("rk_id", id), 8000, "Massnahmen");
+    if (r.error && !tabelleFehlt(r.error)) throw r.error;
+  } catch (f) { alt.fehlerMerken && alt.fehlerMerken("Reklamation aufräumen (Massnahmen)", String((f && f.message) || f)); }
+  try { await massnahmeVeroeffentlichen({ id: rkId }); }
+  catch (f) { alt.fehlerMerken && alt.fehlerMerken("Reklamation aufräumen (Fertigung)", String((f && f.message) || f)); }
 }

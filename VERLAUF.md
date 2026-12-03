@@ -2019,6 +2019,11 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - In allen D-Schritten erscheint unter jedem angekreuzten Punkt ein Zusatztext und „📎 Datei“ (Bild, PDF oder andere Datei). Gespeichert in `achtd.zusatz[schritt][punkt]` bzw. in `dateien` mit `d` = Schritt und `p` = Punkt.
 - 8D-Report und Vorschau zeigen „Punkt: Zusatztext“ und bei Bildern den Punkt in der Bildunterschrift; D6 zeigt zuerst den D5-Text, dann den eigenen.
 - Abgewählt: Zusatztext fällt weg, Dateien bleiben und erscheinen unten beim D-Punkt. Test in `pruefstand/reklamationen.py`.
+## 1.1052.1 (3. Dezember 2026): Reklamation löschen räumt auf, KVP öffnet Reklamation
+- Löschen einer Reklamation nimmt ihre Punkte aus den Artikel-Vorschriften, ihre Massnahmen (rk_massnahmen, QMS → KVP) und den Fertigungshinweis (app_config.qs_massnahmen) mit (`rkAufraeumen` in `src/seiten/erp/vorschriftenRk.js`).
+- QMS → KVP blendet Massnahmen gelöschter Reklamationen aus und räumt sie (mit Schreibrecht) samt Artikel-Punkten weg; Zeile antippen öffnet die Reklamation.
+- Übernahme in den Artikel meldet, wenn die Datenbank das Ändern still verweigert oder es den Artikel nicht gibt; das Artikelfenster holt die Vorschriften beim Öffnen frisch (ERP-Fenster war oft von vorher).
+- Test: `pruefstand/rk_massnahmen.py`.
 
 ## 1.1053.0 (3. Dezember 2026): ERP-Suche erweitert
 - Aufträge: neue Spalten Bezeichnung, Kunden-Art.-Nr. (Ident-Nr. Kunde) und Zeichnungsnr. aus dem ERP-Artikel; Suche auch danach und nach dem Material (Rohmaterial, Werkstoff-Nr.), auch in den Gewatec-Zeilen.

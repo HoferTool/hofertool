@@ -179,6 +179,28 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
   const rohe = [["", "—"]].concat(d.artikel.filter((x) => x.art === "rohmaterial").sort((x, y) => x.nr.localeCompare(y.nr))
     .map((x) => [x.id, x.nr + (x.bezeichnung && x.bezeichnung !== x.nr ? " · " + x.bezeichnung : "")]));
 
+  // Vorschriften frisch aus der Datenbank (1.1051.0): das ERP läuft oft lange in einem eigenen Fenster,
+  // seine Artikel sind dann von vorher. Punkte, die eine Reklamation inzwischen eingetragen hat, sollen
+  // trotzdem gleich erscheinen (Patrick 3. Dezember 2026: „im artikel in den vorschriften auch keine
+  // punkte übernommen“). Nur solange im Fenster noch nichts geändert ist.
+  useEffect(() => {
+    if (!a0 || !a0.id || was.kopie || a0.art !== "hofer") return;
+    let weg = false;
+    alt.zeitlimit(alt.db.from("erp_artikel").select("daten").eq("id", a0.id).limit(1), 8000, "Artikel").then((r) => {
+      const dn = !weg && !r.error && (r.data || [])[0] && r.data[0].daten;
+      if (!dn || JSON.stringify(dn.vorschriften || {}) === JSON.stringify(((a0.daten || {}).vorschriften) || {})) return;
+      const f = formAus({ ...a0, daten: { ...(a0.daten || {}), vorschriften: dn.vorschriften } }, was.art, was, start);
+      const vs = Object.fromEntries(Object.keys(f).filter((k) => k.startsWith("vs_")).map((k) => [k, f[k]]));
+      setW((v) => {
+        if (standText(v) !== basis) return v;
+        const n = { ...v, ...vs };
+        setBasis(standText(n));
+        return n;
+      });
+    }, () => { /* dann wie geladen */ });
+    return () => { weg = true; };
+  }, []);
+
   const frisch = async (nid) => { const n = await allesLaden(); setD(n); aussen(); return n.artikelMap.get(nid || id); };
 
   const speichern = async () => {

@@ -22,6 +22,23 @@ function letzter(z) {
     + (v.am ? " · " + new Date(v.am).toLocaleDateString("de-CH") : "");
 }
 
+// Massnahmen, deren Reklamation gelöscht ist, fallen weg (1.1051.0, Patrick 3. Dezember 2026:
+// „testreklamation erfasst und wieder gelöscht. im qms unter KVP massnahmen ist es aber nicht
+// gelöscht“). Wer schreiben darf, räumt die Reste gleich ganz weg (auch aus den Artikel-Vorschriften).
+async function ohneGeloeschte(l) {
+  const ids = [...new Set(l.map((z) => z.rk_id).filter(Boolean))];
+  if (!ids.length) return l;
+  const r = await alt.zeitlimit(alt.db.from("reklamationen").select("id").in("id", ids), 8000, "Reklamationen");
+  if (r.error) return l;
+  const da = new Set((r.data || []).map((x) => String(x.id)));
+  const weg = ids.filter((id) => !da.has(String(id)));
+  if (weg.length && alt.darfSchreiben() && !alt.istExtern()) {
+    const { rkAufraeumen } = await import("../erp/vorschriftenRk.js");
+    for (const id of weg) await rkAufraeumen(id, l.filter((z) => z.rk_id === id).map((z) => z.hoco_nr));
+  }
+  return l.filter((z) => !z.rk_id || da.has(String(z.rk_id)));
+}
+
 export default function KvpMassnahmen() {
   const [liste, setListe] = useState(null);
   const [fehler, setFehler] = useState("");
@@ -41,9 +58,21 @@ export default function KvpMassnahmen() {
     alt.meldung("Massnahme wieder aktiviert.", "gut");
     setN((x) => x + 1);
   };
+  // Zeile antippen öffnet die Reklamation (1.1051.0, Patrick 3. Dezember 2026: „ich kann die
+  // massnahmen aus reklamation im qms nicht öffnen“)
+  const oeffnen = async (z) => {
+    try {
+      const r = await alt.zeitlimit(alt.db.from("reklamationen").select("*").eq("id", z.rk_id).limit(1), 8000, "Reklamation");
+      if (r.error) throw r.error;
+      const rk = (r.data || [])[0];
+      if (!rk) { alt.meldung("Die Reklamation " + (z.rk_nr || "") + " gibt es nicht mehr.", "warn"); return; }
+      const m = await import("../qs/Reklamationen.jsx");
+      m.reklamationOeffnen(rk, () => setN((x) => x + 1), {}, [rk]);
+    } catch (f) { alt.meldung("Reklamation nicht geöffnet: " + String((f && f.message) || f), "fehler"); }
+  };
   useEffect(() => {
     let weg = false;
-    alleMassnahmen().then((l) => { if (!weg) setListe(l); }, (e) => { if (!weg) { setListe([]); setFehler(tabelleFehlt(e)
+    alleMassnahmen().then(ohneGeloeschte).then((l) => { if (!weg) setListe(l); }, (e) => { if (!weg) { setListe([]); setFehler(tabelleFehlt(e)
       ? "Es fehlt noch die Tabelle aus sql/rk-massnahmen.sql in der Datenbank." : String((e && e.message) || e)); } });
     return () => { weg = true; };
   }, [n]);
@@ -67,8 +96,9 @@ export default function KvpMassnahmen() {
         <div className="tabelle-rahmen"><table className="tabelle qma-kvp__tabelle">
           <thead><tr><th>HOCO Nr.</th><th>Reklamation</th><th>Bereich</th><th>Massnahme</th><th>Stand</th><th>Zuletzt</th><th></th></tr></thead>
           <tbody>{zeigen.map((z) => (
-            <tr key={z.id} data-kvp-zeile={z.status}>
-              <td>{z.hoco_nr}</td><td>{z.rk_nr || "–"}</td><td>{BEREICH_NAME[z.bereich] || z.bereich}</td>
+            <tr key={z.id} data-kvp-zeile={z.status} className="qma-kvp__zeile" title="Reklamation öffnen"
+              onClick={(e) => { if (!e.target.closest("button")) oeffnen(z); }}>
+              <td>{z.hoco_nr}</td><td><button type="button" className="linkknopf" data-kvp-rk={z.rk_id} onClick={() => oeffnen(z)}>{z.rk_nr || "öffnen"}</button></td><td>{BEREICH_NAME[z.bereich] || z.bereich}</td>
               <td>{z.text}</td><td><RkStatus p={{ rk_id: z.rk_id, status: z.status }} /></td><td className="klein">{letzter(z)}</td>
               <td>{z.status !== "offen" && alt.darfSchreiben() && !alt.istExtern()
                 ? <button type="button" className="knopf knopf--klein" data-kvp-aktivieren={z.id} onClick={() => aktivieren(z)}>Wieder aktivieren</button> : null}</td>

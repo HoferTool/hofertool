@@ -27,6 +27,16 @@ TEST.daten.erp_bewegungen = []; TEST.daten.erp_lager = []; TEST.daten.erp_beding
 TEST.daten.rk_massnahmen = [
   { id: 'm1', hoco_nr: j.job_number, rk_id: 'rk1', rk_nr: 'RK26-001', bereich: 'fertigung', text: 'Grat entfernen', status: 'behoben', verlauf: [], erstellt_am: '2026-12-01T08:00:00Z' },
   { id: 'm2', hoco_nr: j.job_number, rk_id: 'rk1', rk_nr: 'RK26-001', bereich: 'pruef', text: 'Ø 5 zu 100% messen', status: 'behoben', verlauf: [], erstellt_am: '2026-12-01T08:00:00Z' }];
+TEST.daten.reklamationen = (TEST.daten.reklamationen || []).filter(x => x.id !== 'rk1' && x.id !== 'rk2').concat([
+  { id: 'rk1', nr: 'RK26-001', art: 'kunde', status: 'offen', hoco_nr: j.job_number, achtd: {}, kopf: {}, dateien: [], erstellt_am: '2026-12-01T08:00:00Z' },
+  { id: 'rk2', nr: 'RK26-002', art: 'kunde', status: 'offen', hoco_nr: 'RKTEST', achtd: {}, kopf: {}, dateien: [], erstellt_am: '2026-12-02T08:00:00Z' }]);
+// Massnahme einer gelöschten Reklamation (rk9) und eine der Reklamation rk2, die im Test gelöscht wird
+TEST.daten.rk_massnahmen.push(
+  { id: 'm9', hoco_nr: 'RKTEST', rk_id: 'rk9', rk_nr: 'RK26-009', bereich: 'fertigung', text: 'Test weg', status: 'offen', verlauf: [], erstellt_am: '2026-12-02T08:00:00Z' },
+  { id: 'm8', hoco_nr: 'RKTEST', rk_id: 'rk2', rk_nr: 'RK26-002', bereich: 'liefer', text: 'Test zwei', status: 'behoben', verlauf: [], erstellt_am: '2026-12-02T08:00:00Z' });
+TEST.daten.erp_artikel.push({ id: 'aRK', art: 'hofer', nr: 'RKTEST', einheit: 'Stk', aktiv: true, arbeitsplan: [], daten: { vorschriften: {
+  fertigung: 'Bleibt\\nTest weg', liefer: 'Test zwei', punkte: { fertigung: [{ text: 'Bleibt' }, { text: 'Test weg', rk_id: 'rk9', rk_nr: 'RK26-009' }],
+  liefer: [{ text: 'Test zwei', rk_id: 'rk2', rk_nr: 'RK26-002' }] } } } });
 })();
 TEST.erpImTool = true;
 """
@@ -93,9 +103,27 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#/qmalt'"); pg.wait_for_timeout(1500)
     if pg.locator("[data-qmareiter='kvp']").count():
         pg.click("[data-qmareiter='kvp']"); pg.wait_for_selector("[data-qma-kvp]")
-        pruefe("KVP: nicht abgeschlossene", pg.locator("[data-kvp-zeile]").count() == 1)
+        pg.wait_for_timeout(800)
+        pruefe("KVP: nicht abgeschlossene", pg.locator("[data-kvp-zeile]").count() == 2)
         pg.click("[data-kvp-filter='alle']"); pg.wait_for_timeout(200)
-        pruefe("KVP: alle", pg.locator("[data-kvp-zeile]").count() == 2)
+        pruefe("KVP: alle (ohne gelöschte Reklamation)", pg.locator("[data-kvp-zeile]").count() == 3)
+        r = pg.evaluate("""() => { const a = TEST.daten.erp_artikel.find(x => x.daten.vorschriften.punkte.fertigung.length);
+          return { m: TEST.daten.rk_massnahmen.some(x => x.rk_id === 'rk9'),
+                   vs: TEST.daten.erp_artikel.some(x => JSON.stringify(x.daten.vorschriften).includes('Test weg')) }; }""")
+        pruefe("KVP: Reste gelöschter Reklamation aufgeräumt", not r["m"] and not r["vs"])
+        # Zeile öffnet die Reklamation
+        pg.click("[data-kvp-zeile]:has-text('Test zwei') td:nth-child(4)"); pg.wait_for_timeout(1500)
+        pruefe("KVP: Zeile öffnet Reklamation", pg.locator("#rk-loeschen").count() == 1)
+        # Reklamation löschen nimmt Massnahme und Vorschriften-Punkt mit
+        pg.click("#rk-loeschen"); pg.click(".dialog [data-ja]"); pg.wait_for_timeout(1500)
+        r = pg.evaluate("""() => ({ m: TEST.daten.rk_massnahmen.some(x => x.rk_id === 'rk2'), rk: TEST.daten.reklamationen.some(x => x.id === 'rk2'),
+                   vs: TEST.daten.erp_artikel.some(x => JSON.stringify(x.daten.vorschriften).includes('Test zwei')) })""")
+        pruefe("Löschen: Reklamation weg", not r["rk"])
+        pruefe("Löschen: Massnahme weg", not r["m"])
+        pruefe("Löschen: Vorschriften-Punkt weg", not r["vs"])
+        pruefe("Löschen: eigene Punkte bleiben", pg.evaluate("TEST.daten.erp_artikel.find(x => x.id === 'aRK').daten.vorschriften.fertigung") == "Bleibt")
+        pg.wait_for_timeout(800)
+        pruefe("KVP: Liste ohne gelöschte", pg.locator("[data-kvp-zeile]:has-text('Test zwei')").count() == 0)
         pg.click("[data-kvp-aktivieren='m1']"); pg.click(".dialog [data-ja]"); pg.wait_for_timeout(800)
         z = pg.evaluate("TEST.daten.rk_massnahmen.find(x => x.id === 'm1')")
         pruefe("KVP: wieder aktiviert", z["status"] == "offen" and z["verlauf"][-1]["schritt"] == "reaktiviert")
