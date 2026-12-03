@@ -16173,7 +16173,7 @@ body.pl-hell:not(.dunkel) .pl-seite { box-shadow: 0 0 0 1px #dfe5ee; }
 .rk-zahl span { font-size: .85rem; opacity: .75; }
 .rk-zahl.aktiv { border-color: var(--blau, #003884); box-shadow: 0 0 0 2px rgba(0, 56, 132, .15); }
 .rk-zahl--rot b { color: #c62828; }
-.rk-neu { margin-left: auto; align-self: center; }
+.rk-neu { align-self: center; }
 .rk-filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
 .rk-wahl, .rk-art-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
 .rk-chip { padding: 7px 14px; border: 1px solid var(--linie); border-radius: 999px; background: var(--flaeche, #fff);

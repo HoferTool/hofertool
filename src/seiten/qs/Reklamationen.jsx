@@ -396,6 +396,9 @@ export default function Reklamationen() {
   return (
     <div className="rk" id="rk">
       <div className="rk-zahlen">
+        {/* Patrick 3.12.2026: Neue Reklamation vorne am linken Rand, nicht mehr rechts aussen */}
+        {darf && <button className="knopf knopf--haupt rk-neu" id="rk-neu"
+          onClick={() => reklamationOeffnen(null, neu, personen, liste)}>+ Neue Reklamation</button>}
         <button className={"rk-zahl" + (filter.stand === "offen" ? " aktiv" : "")} data-rkzahl="offen"
           onClick={() => setze("stand", "offen")}><b>{zahl.offen}</b><span>Offen</span></button>
         <button className={"rk-zahl" + (filter.stand === "offen" ? " aktiv" : "")} data-rkzahl="bearbeitung"
@@ -404,8 +407,6 @@ export default function Reklamationen() {
           data-rkzahl="spaet" onClick={() => setze("stand", "spaet")}><b>{zahl.spaet}</b><span>Termin überschritten</span></button>
         <button className={"rk-zahl" + (filter.stand === "alle" ? " aktiv" : "")} data-rkzahl="jahr"
           onClick={() => setze("stand", "alle")}><b>{zahl.jahr}</b><span>Im Jahr {jahr}</span></button>
-        {darf && <button className="knopf knopf--haupt rk-neu" id="rk-neu"
-          onClick={() => reklamationOeffnen(null, neu, personen, liste)}>+ Neue Reklamation</button>}
       </div>
 
       <div className="rk-filter">

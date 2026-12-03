@@ -1992,3 +1992,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1046.0 (3. Dezember 2026): FA drucken aus der Planwand
 - Im Auftragsfenster der Planwand steht mit FA Nr. statt „FA erstellen“ der Knopf „FA drucken“ (`src/planwand/faDrucken.js`): lädt nur diesen FA aus dem HOFER-ERP und druckt ihn im Aufbau des Begleitblatts, aber mit allen Arbeitsgängen (`faBlattDrucken` in `formulare.js`, `alleAg` in `faDaten.js`), Vorschau mit PDF/Drucken. Nur mit ERP-Leserecht Fertigung, nicht für Externe. FA nicht im ERP (Gewatec): Hinweis. Prüfstand `fa_drucken_planwand.py`.
+
+## 1.1047.2 (3. Dezember 2026): Neue Reklamation links
+- Reiter Reklamationen: Knopf „+ Neue Reklamation“ steht jetzt vorne am linken Rand vor den Zahlen-Kacheln statt rechts aussen.
