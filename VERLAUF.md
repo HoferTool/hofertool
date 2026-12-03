@@ -1953,3 +1953,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Ist ein Fenster mit Knopf „Drucken“ offen (Betrachter mit Keyence-Bericht, PDF, Bild, Excel, Prüfprotokoll …), macht Strg + P dasselbe wie der Knopf: nur die Seiten, hochkant wie das Blatt, statt die ganze App quer mit der Leiste oben (Patrick: „bei drucken nur seite, das überall eigentlich“). Ohne solches Fenster druckt der Browser wie bisher. `src/teile/strgP.js`, Test `strg_p_drucken`.
 
 - **1.1036.0** (3. Dezember 2026) QS → Prüfberichte → Vorlage → **Drucken**: leeres Protokoll für **ein Teil** (eine breite Spalte Ist statt Teil 1–5), unten ein grosses Feld **Notizen** und Datum/Visum (Wunsch Patrick).
+
+- **1.1037.0** (3. Dezember 2026) Pad → **PP QS** (bei Rüsten statt Art. Info): Knopf **„🖨 Leer drucken“** gibt das leere Protokoll für ein Teil zum Ausfüllen von Hand (Nr., Soll, Ist, Prüfmittel, grosses Feld Notizen, Datum/Visum; ohne Masse nach der Produktion). Gemeinsam mit Vorlage → Drucken in `src/seiten/qs/leerProtokoll.js`. Test in `pad_ppqs`.

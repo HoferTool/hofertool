@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { kuerzelFeld, kuerzelGut } from "./Werkzeugwechsel.jsx";
-import { tolVon, toleranzText, istPruefen, pmAnzeige, visumHinweisStart, visumFrageEnde } from "../daten/pruefbericht.js";
+import { tolVon, toleranzText, istPruefen, pmAnzeige, visumHinweisStart, visumFrageEnde, stammMitMassen } from "../daten/pruefbericht.js";
 import { masseLaden, prodLaden, prodSpeichern, prodStand, tabelleFehlt } from "../daten/prodSelbst.js";
 
 const zeitText = (iso) => {
@@ -144,6 +144,19 @@ function PpQsFenster({ j, m, zu }) {
     if (n) setP(n);
   };
 
+  // Leeres Protokoll für ein Teil mit Notizfeld zum Ausfüllen von Hand
+  // (Wunsch Patrick 3. Dezember 2026, leerProtokoll.js)
+  const leerDrucken = async () => {
+    try {
+      const stamm = await stammMitMassen(j.job_number).catch(() => null);
+      const k = (stamm && stamm.kopf) || {};
+      const { leerProtokollDrucken } = await import("../seiten/qs/leerProtokoll.js");
+      await leerProtokollDrucken({ titel: "Erstteilprüfung" + (k.index ? " · Index " + k.index : ""), zeilen: masse || [],
+        felder: [["HOCO Nr.", j.job_number], ["Artikel", k.bezeichnung], ["FA Nr.", j.fa_nr], ["Maschine", m && m.name], ["Zeichnung", k.zeichnung], ["Allg. Toleranz", k.alltol]],
+        datei: "Erstteilprüfung " + j.job_number + ".pdf" });
+    } catch (f) { alt.meldung("Drucken ging nicht: " + alt.fehlertext(f), "fehler"); }
+  };
+
   const st = masse && p ? prodStand(p.werte, masse) : null;
   const erledigt = !!(p && p.erledigt_am);
   const darf = schreibt && !erledigt && !fehler;
@@ -191,6 +204,7 @@ function PpQsFenster({ j, m, zu }) {
             })}
           </div>)}
       <div className="ppqs__fuss">
+        {masse && masse.length ? <button type="button" className="knopf" id="ppqs-drucken" title="Leeres Protokoll für ein Teil zum Ausfüllen von Hand" onClick={leerDrucken}>🖨 Leer drucken</button> : null}
         <span className="klein" id="ppqs-stand">{st && st.gesamt ? (st.ok + st.abw) + " von " + st.gesamt + " Massen" + (st.abw ? " · " + st.abw + " Abweichung" + (st.abw > 1 ? "en" : "") : "") : ""}{stand ? " · " + stand : ""}</span>
         {erledigt
           ? <>
