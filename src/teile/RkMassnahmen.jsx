@@ -320,8 +320,8 @@ export async function drehenAbmeldenFragen(j) {
 // artikeln anzeigen, als liste. die erst zu behandelnden punkte sollen hervorgehoben sein“)
 export function AuftragHinweise({ hoco }) {
   const [d] = useMassnahmen(hoco, "");
-  // Material Infos nur hier und nicht für Externe (neue Funktion, Patrick 3. Dezember 2026)
-  const material = d && !alt.istExtern() ? d.material || [] : [];
+  // Material Infos nur hier, auch für Externe (Patrick 3. Dezember 2026: „Zurbrügg, ja“)
+  const material = d ? d.material || [] : [];
   if (!d || (!d.punkte.length && !material.length)) return null;
   // Patrick 3. Dezember 2026: „kategorisiere die angaben in neue vorgaben und schon bekannte
   // vorgaben. nenne es nicht vorschriften, sondern hinweise aus dem artikel“

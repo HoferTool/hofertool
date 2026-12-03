@@ -8,6 +8,7 @@ import os
 server_starten(); time.sleep(0.4)
 DAZU = """
 (function(){
+if (window.__EXTERN) TEST.daten.profiles.forEach(x => { x.role = 'extern'; x.parks = TEST.daten.machine_parks.map(p => p.id); }); if (window.__EXTERN) TEST.daten.machine_parks.forEach(p => { p.name = 'Extern ' + p.name; });
 (TEST.daten.profiles.find(x => x.id === 'u1') || {}).einstellungen = { erpSehen: true };
 const nrs = [...new Set(TEST.daten.jobs.map(j => j.job_number))];
 TEST.daten.erp_artikel = [];
@@ -23,9 +24,12 @@ fehler = []
 def pruefe(name, ok):
     print(("ok   " if ok else "FALSCH ") + name)
     if not ok: fehler.append(name)
-with sync_playwright() as p:
+def lauf(p, extern):
+    wer = "Extern: " if extern else ""
     br = p.chromium.launch(executable_path=os.environ.get("CHROME_PFAD") or None)
-    pg = br.new_context(viewport={"width": 1920, "height": 1080}).new_page()
+    ctx = br.new_context(viewport={"width": 1920, "height": 1080})
+    if extern: ctx.add_init_script("window.__EXTERN = true")
+    pg = ctx.new_page()
     pg.on("pageerror", lambda e: fehler.append("SEITENFEHLER: " + str(e)[:160]))
     pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=FAKE + DAZU))
     for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
@@ -38,7 +42,7 @@ with sync_playwright() as p:
       const b = [...document.querySelectorAll('.pw-balken[data-auftrag]')].find(b => ids.has(b.dataset.auftrag) && nrs.has(ids.get(b.dataset.auftrag).job_number)
         && b.getBoundingClientRect().width > 30 && b.getBoundingClientRect().left > 0 && b.getBoundingClientRect().right < innerWidth);
       return b ? b.dataset.auftrag : null; }""")
-    pruefe("Balken gefunden", bool(jid))
+    pruefe(wer + "Balken gefunden", bool(jid))
     if jid:
         el = pg.locator(f".pw-balken[data-auftrag='{jid}']").first
         el.click(); pg.wait_for_timeout(80); el.click(); pg.wait_for_timeout(1500)
@@ -46,9 +50,13 @@ with sync_playwright() as p:
         t = a.inner_text() if a.count() else ""
         m = pg.locator("[data-auf-rkm-material]")
         mt = m.inner_text() if m.count() else ""
-        pruefe("Fertigungshinweis da", "Gratfrei" in t)
-        pruefe("Material Infos mit Text", "Material Infos" in mt and "Materialattest bestellen!" in mt)
-        pruefe("Material-Text nicht bei Fertigung", t.count("Materialattest bestellen!") == 1)
-        pg.screenshot(path="/tmp/mat/auftrag.png")
+        pruefe(wer + "Fertigungshinweis da", "Gratfrei" in t)
+        pruefe(wer + "Material Infos mit Text", "Material Infos" in mt and "Materialattest bestellen!" in mt)
+        pruefe(wer + "Material-Text nicht bei Fertigung", t.count("Materialattest bestellen!") == 1)
+        pass
     br.close()
+
+with sync_playwright() as p:
+    lauf(p, False)
+    lauf(p, True)
 print("Fehler:", "keine" if not fehler else "\n  " + "\n  ".join(fehler))

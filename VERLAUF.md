@@ -2050,3 +2050,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1057.0 (3. Dezember 2026): Reklamation D5 Gruppe Material → Material Infos
 - D5-Punkte der Gruppe „Material“ kommen in die Material Infos des Artikels (ohne Verfolgung in Pad/QS); Gruppe mit drei Vorgabepunkten wird in D5/D6 ergänzt, auch in gespeicherten Listen. „Mitarbeiter informieren“ kommt nie in den Artikel. Test in `pruefstand/erp_rk_vorschriften.py`.
+
+## 1.1057.1 (3. Dezember 2026): Material Infos auch für Externe
+- Zurbrügg sieht die Material Infos im Auftragsfenster ebenfalls (Patrick: „Zurbrügg, ja“). Test `pruefstand/material_infos.py` mit Extern-Durchlauf.
