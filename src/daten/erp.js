@@ -238,6 +238,17 @@ export function artikelText(a) {
   if (!a) return "–";
   return a.nr + (a.idx ? " Ind. " + a.idx : "") + (a.bezeichnung ? " · " + a.bezeichnung : "");
 }
+// Suchtext für Kunden-Artikelnr. und Material eines Artikels (seit 1.1053.0, Patrick 3. Dezember 2026:
+// „im artikel muss ich auch nach kunden artikel nr suchen können und auch nach dem material“, „im auftrag auch
+// nach dem material“). Material wie im FA-Begleitblatt: Rohmaterial-Artikel, sonst von Hand, dazu Werkstoff-Nr.
+export function artikelSuchZusatz(d, a) {
+  if (!a) return "";
+  const ad = a.daten || {};
+  const roh = ad.rohmaterial_id ? d.artikelMap.get(ad.rohmaterial_id) : null;
+  const rd = (roh && roh.daten) || {};
+  return [ad.kunden_nr, ad.ident, ad.material, ad.wkst_nr, ad.werkstoff, roh && roh.nr, roh && roh.bezeichnung,
+    rd.werkstoff, (rd.gewatec || {}).IdentNr].filter(Boolean).join(" ");
+}
 // Artikel mit einem bestimmten Index (Position, Bestand), nicht dem aktuellen
 export function artikelIdxText(a, idx) {
   if (!a) return "–";

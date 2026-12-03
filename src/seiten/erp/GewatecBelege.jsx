@@ -33,9 +33,11 @@ const suchWort = (s) => String(s || "").trim().replace(/[,()*%]/g, " ").split(/\
 // Zeilen holen: je Artikel, je Partner oder je Belegart (Liste).
 // fehlt = Tabelle noch nicht auf dem Server (SQL nicht eingespielt).
 // offen: nur nicht Erledigtes (z. B. Lieferscheine, die im Gewatec noch nicht verrechnet sind)
-export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzahl, von, bis, offen }) {
+// artikelIds: zusätzlich Zeilen dieser Artikel (z. B. Treffer über Kunden-Artikel- oder Zeichnungsnr., seit 1.1053.0)
+export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzahl, von, bis, offen, artikelIds }) {
   const [st, setSt] = useState({ zeilen: [], mehr: false, laedt: false, fehlt: false });
   const typText = (typen || []).join(",");
+  const idText = (artikelIds || []).slice(0, 60).join(",");
   useEffect(() => {
     if (!an || (!artikelId && !partnerId && !typText)) { setSt({ zeilen: [], mehr: false, laedt: false, fehlt: false }); return; }
     let weg = false;
@@ -49,7 +51,8 @@ export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzah
       if (bis) q = q.lte("datum", bis);
       if (offen) q = q.eq("erledigt", false);
       const s = suchWort(suche);
-      if (s) q = q.or(["nr", "partner", "artikelcode", "text", "charge", "ihre_nr"].map((k) => k + ".ilike.*" + s + "*").join(","));
+      if (s) q = q.or(["nr", "partner", "artikelcode", "text", "charge", "ihre_nr", "bezug"].map((k) => k + ".ilike.*" + s + "*")
+        .concat(idText ? ["artikel_id.in.(" + idText + ")"] : []).join(","));
       return q.order("datum", { ascending: false, nullsFirst: false }).order("gw_key", { ascending: false });
     };
     // Der Server gibt höchstens 1'000 Zeilen je Anfrage: darüber seitenweise holen
@@ -68,7 +71,7 @@ export function useGewatecBelege({ an, typen, artikelId, partnerId, suche, anzah
       setSt({ zeilen: z.slice(0, anzahl), mehr: z.length > anzahl, laedt: false, fehlt: false });
     }, () => { if (!weg) setSt({ zeilen: [], mehr: false, laedt: false, fehlt: true }); });
     return () => { weg = true; };
-  }, [an, typText, artikelId, partnerId, suche, anzahl, von, bis, offen]);
+  }, [an, typText, artikelId, partnerId, suche, anzahl, von, bis, offen, idText]);
   return st;
 }
 
@@ -201,11 +204,13 @@ export function gwBestellArt(d, b) {
 }
 
 // Zeilen für die Liste je Belegart
-export function gwListenZeilen(d, belege, typ) {
+// kundenSpalten: Bezeichnung, Kunden-Artikelnr. und Zeichnungsnr. nach „Artikel“ (Reiter Aufträge, seit 1.1053.0)
+export function gwListenZeilen(d, belege, typ, kundenSpalten) {
   return belege.map((b) => {
     const art = b.pos.map((z) => gwArtikel(d, z)).filter(Boolean);
+    const ka = kundenSpalten ? kundenSpalten(b.pos) : [];
     return { key: b.key, klasse: "erp-gewatec", klick: () => gwBelegOeffnen(d, b.typ, b.nr),
-      zellen: [<b>{b.nr}</b>, datumText(b.datum), gwPartner(d, b), [...new Set(art)].slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""),
+      zellen: [<b>{b.nr}</b>, datumText(b.datum), gwPartner(d, b), [...new Set(art)].slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""), ...ka,
         mitPreisGw(typ) && typ !== "fertigung" ? chf(gwSumme(b.pos)) : mengeText(b.pos.reduce((s, z) => s + (Number(z.menge) || 0), 0)), gwStand(b)] };
   });
 }

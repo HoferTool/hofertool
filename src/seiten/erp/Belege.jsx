@@ -8,7 +8,7 @@
 import { useMassnahmen, RkListe } from "../../teile/RkMassnahmen.jsx";
 import { punkteFuerArt } from "../../daten/rkMassnahmen.js";
 import { fibuTaf, ansi, tafName } from "../../daten/fibuTaf.js";
-import { useState, useRef, useEffect, lazy, Suspense } from "react";
+import { useState, useRef, useEffect, useMemo, lazy, Suspense } from "react";
 import { faStandAus, agArt } from "../../daten/faStand.js";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
@@ -19,6 +19,7 @@ import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
   partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
+  artikelSuchZusatz,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -193,6 +194,52 @@ export function useStueckzahlen(jobIds, an = true) {
 // mitStk (FA Übersicht in der Logistik, seit 1.995.3, Patrick 1. Dezember 2026: „zeige mir die aktuelle
 // Stückzahl direkt vor der FA-Menge an“): Spalte „Stückzahl“ vor „Menge“
 // Seit 1.999.2 auch im Reiter Fertigung („zeig die aktuelle Stückzahl in der Liste der FAs im Reiter Fertigung auch an“)
+// Kunden-Artikelnr. (Ident-Nr. Kunde) und Zeichnungsnr. der Artikel einer Liste von Positionen
+// (seit 1.1053.0, Patrick 3. Dezember 2026: „im reiter auftrag auch nach kunden artikel nr und
+// zeichnungsnummer suchen können, diese sollen in der liste auch stehen“, „auch die teilebezeichnung“).
+// Der ERP-Artikel ist führend.
+function kundenNummern(d, pos) {
+  const ka = new Set(), zn = new Set(), bz = new Set(), mt = [];
+  pos.forEach((x) => {
+    const a = d.artikelMap.get(x.artikel_id);
+    if (!a) return;
+    const ad = a.daten || {};
+    const k = String(ad.kunden_nr || ad.ident || "").trim();
+    if (k) ka.add(k);
+    if (a.zeichnung) zn.add(String(a.zeichnung).trim());
+    if (a.bezeichnung) bz.add(String(a.bezeichnung).trim());
+    mt.push(artikelSuchZusatz(d, a));
+  });
+  return { ka: [...ka], zn: [...zn], bz: [...bz], mt: mt.join(" ") };
+}
+// Lieferschein-, Auftrags- und Bestellnummern (Kunde) einer Rechnung: aus den Positionen (daten.ls), über die
+// Bezüge zurück und aus dem Gewatec (daten.gw_ls)
+function lsNummern(d, b) {
+  const n = new Set(((b.daten || {}).gw_ls || []).map(String));
+  (d.posJe.get(b.id) || []).forEach((x) => {
+    const xd = x.daten || {};
+    if (xd.ls) n.add(String(xd.ls));
+    if (xd.gw_ls) n.add(String(xd.gw_ls));
+    // Kette Rechnung → Lieferschein → Auftrag: auch Auftragsnr. und Bestellnr. des Kunden
+    // („und in rechnungen auch auftragsnummer und bestellnummer kunde“, Patrick 3. Dezember 2026)
+    let q = x, tiefe = 0;
+    while (q && q.bezug_id && tiefe++ < 4) {
+      q = d.posMap.get(q.bezug_id);
+      const vb = q && d.belegMap.get(q.beleg_id);
+      if (!vb) break;
+      n.add(String(vb.nr));
+      if ((vb.daten || {}).ihre_nr) n.add(String(vb.daten.ihre_nr));
+      if ((q.daten || {}).ihre_nr) n.add(String(q.daten.ihre_nr));
+    }
+  });
+  for (let bz = b.bezug_id && d.belegMap.get(b.bezug_id), t = 0; bz && t < 4; bz = bz.bezug_id && d.belegMap.get(bz.bezug_id), t++) {
+    n.add(String(bz.nr));
+    if ((bz.daten || {}).ihre_nr) n.add(String(bz.daten.ihre_nr));
+  }
+  return [...n].join(" ") + " " + ((b.daten || {}).text || "");
+}
+const kurzListe = (l) => l.slice(0, 3).join(", ") + (l.length > 3 ? " …" : "");
+
 export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const [suche, setSuche] = useState("");
   const [nurOffen, setNurOffen] = useState(false);
@@ -219,16 +266,33 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const mitGw = !!GW_TYPEN[typ];
   const [gwAn, setGwAn] = useGwAn(typ, typ === "bestellung");
   const [gwAnzahl, setGwAnzahl] = useState(400);
-  const gw = useGewatecBelege({ an: mitGw && gwAn && !warten && !nurOffen, typen: [typ], suche, anzahl: gwAnzahl });
+  const mitKunde = typ === "auftrag";
+  const mitLs = typ === "rechnung" || typ === "gutschrift";
+  // Gewatec-Zeilen sucht der Server: Artikel, deren Kunden-Artikel- oder Zeichnungsnr. passt, mitschicken
+  const kundenTreffer = useMemo(() => {
+    const w = String(suche || "").trim().replace(/[,()*%]/g, " ").split(/\s+/)[0];
+    if (!mitKunde || !w) return [];
+    const kl = w.toLowerCase();
+    return [...d.artikelMap.values()].filter((a) => {
+      const ad = a.daten || {};
+      return [ad.kunden_nr, ad.ident, a.zeichnung, a.bezeichnung, artikelSuchZusatz(d, a)].some((v) => v && String(v).toLowerCase().includes(kl));
+    }).map((a) => a.id);
+  }, [d, suche, mitKunde]);
+  const gw = useGewatecBelege({ an: mitGw && gwAn && !warten && !nurOffen, typen: [typ], suche, anzahl: gwAnzahl, artikelIds: kundenTreffer });
+  const kundenText = (pos) => { const k = kundenNummern(d, pos); return [k.ka.join(" "), k.zn.join(" "), k.bz.join(" "), k.mt].join(" "); };
   const gwListe = gwBelege(d, gw.zeilen).filter((b) => !mitArt || arten.has(gwBestellArt(d, b)))
-    .filter((b) => passt(suche, [b.nr, b.partner, b.pos.map((z) => (z.artikelcode || "") + " " + (z.text || "") + " " + (z.charge || "")).join(" "), datumText(b.datum)].join(" ")));
+    .filter((b) => passt(suche, [b.nr, b.partner, b.pos.map((z) => (z.artikelcode || "") + " " + (z.text || "") + " " + (z.charge || "") + " " + (mitLs ? z.bezug || "" : "")).join(" "),
+      mitKunde ? kundenText(b.pos) : "", datumText(b.datum)].join(" ")));
   const liste = warten ? [] : d.belege.filter((b) => b.typ === typ).filter((b) => {
     const p = d.partnerMap.get(b.partner_id) || {};
     // Auch die Bemerkungen im Lieferplan, dort stehen z. B. bei 10007 die Bestellnummern der Abrufe (Patrick 30. November 2026)
     const pos = (d.posJe.get(b.id) || []).map((x) => artikelText(d.artikelMap.get(x.artikel_id)) + " " + (x.text || "") + " "
       + ((x.daten || {}).abrufe || []).map((a) => a.bemerkung || "").join(" ")).join(" ");
     const vs = mitStand ? vsTexte(d, d.posJe.get(b.id) || [], "verpackung") + " " + vsTexte(d, d.posJe.get(b.id) || [], "liefer") + " " + zaTexte(b) : "";
-    return passt(suche, [b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, pos, vs, datumText(b.datum)].join(" "));
+    const kn = mitKunde ? kundenText(d.posJe.get(b.id) || []) : "";
+    // Rechnungen auch nach der Lieferscheinnummer (seit 1.1053.0, Patrick 3. Dezember 2026)
+    const lsNr = mitLs ? lsNummern(d, b) : "";
+    return passt(suche, [b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, pos, vs, kn, lsNr, datumText(b.datum)].join(" "));
   }).map((b) => ({ b, stand: belegStand(d, b) }))
     .filter((x) => !nurOffen || !/^(geliefert|eingegangen|fertig|verrechnet|in Fibu|storniert|abgeschlossen)$/.test(x.stand[0]))
     .filter((x) => !mitStand || staende.has(x.stand[0]))
@@ -247,7 +311,8 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
       <div className="mat-kopf">
         {!ohneNeu && <button className="knopf knopf--haupt" data-erp-neu={typ}
           onClick={() => belegOeffnen(d, neu, null, { typ })}>+ {t.name}</button>}
-        <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Kunde, Artikel …" fokus />
+        <Suche wert={suche} setzen={setSuche} platzhalter={mitKunde ? "Nr., Kunde, Artikel, Bezeichnung, Kunden-Art.-Nr., Zeichnung, Material …"
+          : mitLs ? "Nr., Kunde, Artikel, Lieferschein, Auftrag, Bestell-Nr. Kunde …" : "Nr., Kunde, Artikel …"} fokus />
         {!mitStand && <label className="feld-haken"><input type="checkbox" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
           <span>Nur offene</span></label>}
         {!mitStand && !mitArt && listeHaken}
@@ -261,7 +326,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
           <label className="feld-haken" data-erp-fa-filter="verp" title="Ohne Gebinde HoCo und Stulpschachtel"><input type="checkbox" checked={zf.verp} onChange={(e) => zfUm("verp", e.target.checked)} /><span>Mit Spez. Verpackung</span></label></span>}
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
-      <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
+      <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(mitKunde ? ["Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr."] : []).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
           .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
@@ -272,11 +337,12 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
             key: b.id, klasse: stand[1], klick: () => belegOeffnen(d, neu, b),
             zellen: [<b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
               art.slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""),
+              ...(mitKunde ? (() => { const k = kundenNummern(d, pos); return [<span data-erp-bezeichnung="">{kurzListe(k.bz)}</span>, <span data-erp-kunden-art="">{kurzListe(k.ka)}</span>, <span data-erp-zeichnung="">{kurzListe(k.zn)}</span>]; })() : []),
               ...(stkAn ? [stkZelle(b)] : []),
               mitPreis(typ) ? chf(belegSumme(d, b).netto) : mengeText(pos.reduce((s, x) => s + zahl(x.menge), 0))]
               .concat(mitStand ? [vsZelle(d, pos, "verpackung"), vsZelle(d, pos, "liefer"), zaZelle(d, b), planwandZelle(b)] : []).concat([typ === "fertigung" ? faStandZelle(d, b, stand[0]) : stand[0]]),
           }, b.nr);
-        }).concat(gwListenZeilen(d, gwListe, typ).map((z, i) => mitZert(z, gwListe[i].nr)))} />
+        }).concat(gwListenZeilen(d, gwListe, typ, mitKunde ? (p) => { const k = kundenNummern(d, p); return [kurzListe(k.bz), kurzListe(k.ka), kurzListe(k.zn)]; } : null).map((z, i) => mitZert(z, gwListe[i].nr)))} />
       {mitGw && gwAn && !warten && !nurOffen && <GwHinweis st={gw} mehr={() => setGwAnzahl((n) => n + 1000)} />}
     </>
   );

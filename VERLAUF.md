@@ -2019,3 +2019,8 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - In allen D-Schritten erscheint unter jedem angekreuzten Punkt ein Zusatztext und „📎 Datei“ (Bild, PDF oder andere Datei). Gespeichert in `achtd.zusatz[schritt][punkt]` bzw. in `dateien` mit `d` = Schritt und `p` = Punkt.
 - 8D-Report und Vorschau zeigen „Punkt: Zusatztext“ und bei Bildern den Punkt in der Bildunterschrift; D6 zeigt zuerst den D5-Text, dann den eigenen.
 - Abgewählt: Zusatztext fällt weg, Dateien bleiben und erscheinen unten beim D-Punkt. Test in `pruefstand/reklamationen.py`.
+
+## 1.1053.0 (3. Dezember 2026): ERP-Suche erweitert
+- Aufträge: neue Spalten Bezeichnung, Kunden-Art.-Nr. (Ident-Nr. Kunde) und Zeichnungsnr. aus dem ERP-Artikel; Suche auch danach und nach dem Material (Rohmaterial, Werkstoff-Nr.), auch in den Gewatec-Zeilen.
+- Artikel: Suche auch nach Kunden-Artikelnr. und Material (`artikelSuchZusatz` in `src/daten/erp.js`).
+- Rechnungen: Suche auch nach Lieferschein-, Auftragsnummer und Bestellnr. Kunde (über die Bezüge; Gewatec-Spalte `bezug`). Test in `pruefstand/erp_auftrag_suche.py`.

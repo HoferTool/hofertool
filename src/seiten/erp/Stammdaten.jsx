@@ -9,6 +9,7 @@ import {
   einfuegen, aendern, loeschen, naechstePartnerNr, ARTIKELART, HOFER_NR, bestand, mengeText, chf,
   mapsLink, artikelText, zahl, buchen, peKurz, LAGERARTEN, lagerartText, lagerName, istHoferLager, HOFER_LAGERARTEN, lagerplatzId,
   NUMMERNKREISE, naechsteNummer, nummerText, nummernSpeichern,
+  artikelSuchZusatz,
 } from "../../daten/erp.js";
 import { stundensatz } from "../../daten/kalkulation.js";
 import { artikelFensterOeffnen, neuerIndex } from "./ArtikelFenster.jsx";
@@ -239,7 +240,7 @@ export function Artikel({ d, neu }) {
   const best = new Map();
   bestand(d).forEach((e) => best.set(e.artikel_id, (best.get(e.artikel_id) || 0) + e.menge));
   const liste = ohneSuche(suche) ? [] : d.artikel.filter((a) => a.art === art)
-    .filter((a) => passt(suche, [a.nr, a.idx, a.bezeichnung, a.zeichnung, (d.partnerMap.get(a.kunde_id) || {}).name].join(" ")))
+    .filter((a) => passt(suche, [a.nr, a.idx, a.bezeichnung, a.zeichnung, (d.partnerMap.get(a.kunde_id) || {}).name, artikelSuchZusatz(d, a)].join(" ")))
     .sort((a, b) => a.nr.localeCompare(b.nr) || a.idx.localeCompare(b.idx));
   return (
     <>
@@ -252,7 +253,7 @@ export function Artikel({ d, neu }) {
         <button className="knopf" onClick={() => tun(() => ausHoferTool(art, d, neu))}>Aus HoferTool übernehmen</button>
         {/* Abweichungen zum Fenster HOCO Nr. (seit 1.1050.0, Patrick 3. Dezember 2026) */}
         {art === "hofer" && <button className="knopf" data-erp-hoco-abgleich="" onClick={() => hocoAbgleichOeffnen(neu)}>Abgleich mit HOCO Nr.</button>}
-        <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Bezeichnung, Zeichnung, Kunde …" fokus />
+        <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Bezeichnung, Zeichnung, Kunde, Kunden-Art.-Nr., Material …" fokus />
         {listeHaken}
       </div>
       {!ohneSuche(suche) && <p className="klein">{alt.zahlText(liste.length)} Artikel</p>}
