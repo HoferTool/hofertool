@@ -74,6 +74,9 @@ with sync_playwright() as p:
     pg.click("[data-unter='qs/pruefberichte']"); pg.wait_for_selector("#pb-listen")
     pg.keyboard.press("Control+f"); pg.wait_for_timeout(400); pg.keyboard.type("4711"); pg.wait_for_timeout(600)
     pg.keyboard.press("Enter"); pg.wait_for_selector("#pb-keyence-anfuegen")
+    # Seit 1.1030.0 fragt das Öffnen ohne visierte Prüfmasse zuerst nach
+    pg.wait_for_timeout(600)
+    if pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").count(): pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").last.click(); pg.wait_for_timeout(500)
     pg.click("#pb-keyence-anfuegen"); pg.wait_for_selector("[data-pbkeyence-wahl='m2']")
     pruefe(pg.is_disabled("#pb-keyence-hinzufuegen"), "Ohne Haken kein Hinzufügen")
     pg.check("#pb-keyence-alle")

@@ -17,36 +17,46 @@ const OBEN = BRIEF_HOEHE + 8;
 // Seit 1.786.0: Stellen unter Tabellenzeilen merken sich, damit die
 // nächste Seite die Linie über der Zeile nochmals zeigt (sonst begann
 // Seite 2 mit offenen Zellen ohne obere Linie).
-let zeilenStellen = new Set();
 // Seit 1.1027.0: Tabellenköpfe (thead) mit Lage, damit eine Tabelle, die
 // über eine Seite hinausgeht, auf der nächsten Seite ihren Kopf nochmals
 // zeigt; direkt unter einem Kopf wird nie getrennt (sonst stünde er allein
 // unten auf der Seite).
-let tabellenKoepfe = [];
-function trennstellen(blatt) {
+// Seit 1.1031.1 wird alles in der Kopie gemessen, die html2canvas zum Malen
+// baut (onclone), nicht mehr im eigenen Dokument: auf manchen Geräten lag
+// die Kopie ein paar Pixel anders (Patrick 3. Dezember 2026, Prüfprotokoll
+// 10007-0414: Zeile 34 halb abgeschnitten, Tabellenkopf auf Seite 2 halb
+// weg und Zeile 35 überdeckt). Gemessen wird dort, wo auch gemalt wird.
+function vermessen(blatt) {
   const oben = blatt.getBoundingClientRect().top;
   const s = new Set();
-  zeilenStellen = new Set();
-  tabellenKoepfe = [];
+  const zeilen = new Set();
+  const koepfe = [];
   const kopfEnden = new Set();
   blatt.querySelectorAll("table").forEach((t) => {
     const k = t.tHead;
     if (!k) return;
     const a = k.getBoundingClientRect(), b = t.getBoundingClientRect();
     if (!a.height) return;
-    tabellenKoepfe.push({ von: Math.floor(a.top - oben) - 1, bis: Math.ceil(a.bottom - oben) + 1, ende: Math.ceil(b.bottom - oben) });
+    koepfe.push({ von: Math.floor(a.top - oben) - 1, bis: Math.ceil(a.bottom - oben) + 1, ende: Math.ceil(b.bottom - oben) });
     kopfEnden.add(Math.ceil(a.bottom - oben) + 1);
   });
   blatt.querySelectorAll("tr").forEach((x) => {
     const q = x.getBoundingClientRect();
-    if (q.height) zeilenStellen.add(Math.ceil(q.bottom - oben) + 1);
+    if (q.height) zeilen.add(Math.ceil(q.bottom - oben) + 1);
   });
-  blatt.querySelectorAll("p, li, ul, tr, .pbp-kf, .pbp-fuss, .zwei, .kacheln, .ablauf, .titel, .fakten > div, .karte, .wirk, .dbilder figure, .unterschrift").forEach((x) => {
+  blatt.querySelectorAll("p, li, ul, tr, .pbp-kf, .pbp-fuss, .pbp-abschluss, .zwei, .kacheln, .ablauf, .titel, .fakten > div, .karte, .wirk, .dbilder figure, .unterschrift").forEach((x) => {
     const q = x.getBoundingClientRect();
     if (q.height) s.add(Math.ceil(q.bottom - oben) + 1);
   });
   blatt.querySelectorAll(".sk").forEach((x) => s.add(Math.floor(x.getBoundingClientRect().top - oben) - 2));
-  return [...s].filter((x) => x > 0 && !kopfEnden.has(x)).sort((a, b) => a - b);
+  // Erzwungene neue Seite (.pdf-neue-seite, seit 1.978.0 vor jedem
+  // angefügten Keyence-Bericht im Prüfprotokoll)
+  const zwang = [...blatt.querySelectorAll(".pdf-neue-seite")].map((x) => Math.floor(x.getBoundingClientRect().top - oben)).filter((x) => x > 0);
+  return {
+    stellen: [...s].filter((x) => x > 0 && !kopfEnden.has(x)).sort((a, b) => a - b),
+    zeilen, koepfe, zwang,
+    gesamt: Math.max(1, Math.ceil(blatt.getBoundingClientRect().height)),
+  };
 }
 
 export async function achtdPdf(w, fuss) {
@@ -76,12 +86,23 @@ export async function blattPdf(html, fuss) {
     try { await document.fonts.ready; } catch (f) { /* dann so */ }
     await Promise.all([...blatt.querySelectorAll("img")].map((b) => b.complete ? null
       : new Promise((ok) => { b.onload = ok; b.onerror = ok; setTimeout(ok, 5000); })));
-    const gesamt = Math.max(1, blatt.offsetHeight);
-    const stellen = trennstellen(blatt);
-    // Erzwungene neue Seite (.pdf-neue-seite, seit 1.978.0 vor jedem
-    // angefügten Keyence-Bericht im Prüfprotokoll)
-    const obenB = blatt.getBoundingClientRect().top;
-    const zwang = [...blatt.querySelectorAll(".pdf-neue-seite")].map((x) => Math.floor(x.getBoundingClientRect().top - obenB)).filter((x) => x > 0);
+    const aufnahme = async (von, h, onclone) => {
+      huelle.style.height = h + "px";
+      blatt.style.marginTop = -von + "px";
+      return html2canvas(huelle, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false,
+        width: breite, height: h, windowWidth: Math.ceil(breite) + 40, onclone });
+    };
+    // Vermessen in der Kopie (ein Bild von 1 Pixel Höhe, kostet kaum Zeit);
+    // klappt das nicht, im eigenen Dokument
+    let m = null;
+    try {
+      await aufnahme(0, 1, (doc, el) => {
+        const b = (el && el.querySelector(".rkpdf")) || doc.querySelector(".rkpdf");
+        if (b) m = vermessen(b);
+      });
+    } catch (f) { m = null; }
+    if (!m || m.gesamt < 2) m = vermessen(blatt);
+    const { stellen, zeilen: zeilenStellen, koepfe: tabellenKoepfe, zwang, gesamt } = m;
     // Seite 1 beginnt ganz oben mit dem Balken, die weiteren mit Rand oben
     const enden = [];
     let ab = 0;
@@ -103,12 +124,6 @@ export async function blattPdf(html, fuss) {
       ab = !kopf && zeilenStellen.has(ende) ? ende - 3 : ende;
     }
     const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
-    const aufnahme = async (von, h) => {
-      huelle.style.height = h + "px";
-      blatt.style.marginTop = -von + "px";
-      return html2canvas(huelle, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false,
-        width: breite, height: h, windowWidth: Math.ceil(breite) + 40 });
-    };
     const kopfBilder = new Map();
     for (let n = 0; n < enden.length; n++) {
       const [von, bis, kopf] = enden[n];
