@@ -3,6 +3,13 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1035.0 (3. Dezember 2026): Gewatec-Lieferscheine und -Rechnungen als echte Belege
+
+- Der Gewatec-Abgleich (alle 15 Minuten) legt neue Lieferscheine, Rechnungen und Gutschriften ab 25. November 2026 als echte Belege im HOFER-ERP an, genau wie die einmalige Übernahme bis RE 2026009597 (Wunsch Patrick: „alles was neu kommt, seit wir den automatischen abgleich gestartet haben, nicht nur rechnungen“). Funktion `gw_belege_echt()` in `sql/gewatec-abgleich.sql`, Schritt 5b; beim Einspielen holt sie gleich alles seit 25. November nach.
+- Lieferschein: Preis aus dem Auftrag, Charge, Bezug zur Auftragsposition (bei offenem Auftrag nur `daten.auftrag_offen`, wird fest, sobald der Auftrag abgeschlossen ist); im Gewatec verrechnet = abgeschlossen, sonst offen. Rechnung/Gutschrift: abgeschlossen (storniert wie im Gewatec), Bezug zur Lieferscheinposition, Rabatt, `fibu_am`, sobald das Gewatec sie an die Fibu übergeben hat. Nummern, die im HOFER-ERP schon selbst vergeben sind, bleiben unberührt (Hinweis im Abgleich).
+- Wareneingänge bleiben im Verlauf (Bestand und offene Bestellmengen kommen schon über den Abgleich, sonst doppelt). Keine Lagerbewegungen.
+- „Letzte Aktualisierungen“ zeigt Neue Lieferscheine, Neue Rechnungen und Gutschriften, Lieferscheine verrechnet.
+
 ## 1.1030.1 (3. Dezember 2026): Pad-Kachel „Notizbücher“ nicht mehr abgeschnitten
 
 - Seit der Kachel PP QS sind die Kacheln Notizbücher und Keyence auf dem iPad nur gut 80 px breit; „Notizbücher“ lief links und rechts hinaus. Der Name wird in schmalen Kacheln jetzt etwas kleiner (`stil.css`, Prüfstand `pad_handy`).

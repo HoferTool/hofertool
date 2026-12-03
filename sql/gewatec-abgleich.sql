@@ -9,6 +9,7 @@
 --   3. offene Bestellungen (Einzel und Rahmen, Rohmaterial und Fremdleistung): neue anlegen, nachführen, erledigte abschliessen
 --   4. Lagerbestand: Unterschied zum letzten Gewatec-Stand als Korrektur buchen
 --   5. Gewatec-Verlauf (erp_belege_gewatec) mit Porto und Verpackung
+--   5b. neue Lieferscheine, Rechnungen und Gutschriften als echte Belege (ab 25. November 2026)
 --   6. neue Kalkulationen aus WinKalk
 -- Was jemand im HOFER-ERP selbst angelegt hat (ohne daten.gewatec), bleibt unberührt.
 -- Den Stand (wann, ob gut, wie viel) schreibt er in app_config „gewatec_abgleich“.
@@ -195,6 +196,130 @@ begin
     'angebot', jsonb_build_object('lieferzeit',coalesce(k->>'Lieferzeit',''),'lieferbed','','versand','','zahlung','','gueltig',''),
     'winkalk', jsonb_build_object('kopf',k,'staffeln',st,'avg',avgs,'zusatz',z));
 end $function$;
+
+-- ---------- Gewatec-Lieferscheine, -Rechnungen und -Gutschriften als echte Belege ----------
+-- Wunsch Patrick 3. Dezember 2026: „übernimm alles was vom gewatec abgleich laufend alle 15 min kommt als
+-- echte belege … alles was neu kommt, seit wir den automatischen abgleich gestartet haben, nicht nur rechnungen“.
+-- Bis 25. November 2026 kamen Lieferscheine, Rechnungen und Gutschriften mit der einmaligen Übernahme als
+-- echte Belege; danach landeten sie nur im Gewatec-Verlauf (erp_belege_gewatec). Diese Funktion legt alles
+-- ab p_ab, das es noch nicht als echten Beleg gibt, genau so an wie die einmalige Übernahme:
+--   Lieferschein: Positionen mit Preis aus dem Auftrag, Charge, Bezug zur Auftragsposition (bei noch offenem
+--                 Auftrag nur daten.auftrag_offen, damit die offene Menge nicht doppelt sinkt); im Gewatec
+--                 verrechnet = abgeschlossen, sonst offen (dann kann man ihn im HOFER-ERP verrechnen)
+--   Rechnung/Gutschrift: abgeschlossen (storniert, wenn im Gewatec storniert), Bezug zur Lieferscheinposition,
+--                 „in Fibu“ (fibu_am), sobald das Gewatec sie an die Fibu übergeben hat
+-- Aufträge und Bestellungen legt der Abgleich schon seit 29. November bzw. 2. Dezember 2026 als echte an.
+-- Wareneingänge bleiben im Verlauf: der Bestand kommt schon über die Lagerkorrektur (Schritt 4) und die
+-- offene Menge der Bestellungen über den Abgleich; eine Lagerbuchung dazu würde doppelt zählen.
+-- Lagerbewegungen legt diese Funktion keine an (wie die einmalige Übernahme). Gefahrlos mehrfach.
+create or replace function public.gw_belege_echt(p_ab date default date '2026-11-25') returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare n int; liste jsonb; z jsonb := '{}'::jsonb; det jsonb := '{}'::jsonb; hin text[] := '{}';
+begin
+  perform pg_advisory_xact_lock(870011);
+  -- Kandidaten aus dem Gewatec-Verlauf (der Abgleich hat ihn eben nachgeführt)
+  create temp table t_e on commit drop as
+    select v.typ, v.nr, min(v.datum) datum, (array_agg(v.partner_id) filter (where v.partner_id is not null))[1] partner_id,
+      bool_and(coalesce(v.erledigt, false)) erledigt, min(v.partner) partner
+    from erp_belege_gewatec v
+    where v.typ in ('lieferschein', 'rechnung', 'gutschrift') and coalesce(v.nr, '') <> '' and v.datum >= p_ab
+      and not coalesce((v.daten->>'nebenkosten')::boolean, false)
+    group by v.typ, v.nr;
+  -- Nummer schon von einem im HOFER-ERP selbst angelegten Beleg besetzt: nicht überschreiben, nur melden
+  select coalesce(jsonb_agg(e.typ || ' ' || e.nr), '[]') into liste from t_e e
+    where exists (select 1 from erp_belege b where b.typ = e.typ and b.nr = e.nr and not b.daten ? 'gewatec');
+  if jsonb_array_length(liste) > 0 then
+    hin := hin || ('Gewatec-Beleg nicht übernommen, Nummer im HOFER-ERP schon vergeben: ' || (select string_agg(x, ', ') from jsonb_array_elements_text(liste) x));
+  end if;
+  delete from t_e e where exists (select 1 from erp_belege b where b.typ = e.typ and b.nr = e.nr);
+  -- Gewatec-Kopf je Beleg
+  create temp table t_ek on commit drop as
+    select e.*, case when e.typ = 'lieferschein' then
+        (select k.daten from gewatec_roh k where k.quelle = 'vLieferscheinKopf' and k.daten->>'LieferscheinIDIntern' = e.nr order by k.id desc limit 1)
+      else (select k.daten from gewatec_roh k where k.quelle = 'vRechnungskopf' and k.daten->>'RechnungsIDIntern' = e.nr order by k.id desc limit 1) end kopf
+    from t_e e;
+
+  -- Belege anlegen
+  create temp table t_en (id uuid, typ text, nr text) on commit drop;
+  with x as (insert into erp_belege (typ, nr, partner_id, art, status, datum, daten)
+    select e.typ, e.nr, e.partner_id, 'einzel',
+      case when e.typ = 'lieferschein' then case when e.erledigt then 'abgeschlossen' else 'offen' end
+           when e.kopf->>'Storniert' = '1' then 'storniert' else 'abgeschlossen' end,
+      e.datum,
+      jsonb_strip_nulls(jsonb_build_object('gewatec', coalesce(e.kopf, '{}'::jsonb), 'aus_abgleich', current_date::text,
+        'verlauf', case when e.typ <> 'lieferschein' or e.erledigt then true end,
+        'verpackung', nullif(trim(e.kopf->>'Verpackung'), ''),
+        'gewicht', case when e.typ = 'lieferschein' then gw_n(e.kopf->>'GewichtNetto') end,
+        'faellig', case when e.typ <> 'lieferschein' then gw_d(e.kopf->>'Wertstellung')::text end,
+        'fibu_am', case when e.typ <> 'lieferschein' and e.kopf->>'FIBUUebergabe' = '1'
+                        then coalesce(gw_d(e.kopf->>'Buchungsdatum'), e.datum)::text || ' 00:00:00' end))
+    from t_ek e order by e.typ desc, e.nr
+    returning id, typ, nr)
+  insert into t_en select id, typ, nr from x;
+
+  -- Lieferschein-Positionen
+  insert into erp_positionen (beleg_id, pos, artikel_id, text, menge, einheit, preis, bezug_id, daten)
+  select b.id, coalesce((v.daten->>'pos')::int, 1), v.artikel_id, v.text, coalesce(v.menge, 0), coalesce(nullif(v.einheit, ''), 'Stk'), v.preis,
+    case when ab.status is distinct from 'offen' then ap.id end,
+    jsonb_strip_nulls(jsonb_build_object('pe', coalesce(v.preis_pro, 1), 'idx', coalesce(ap.daten->>'idx', nullif(trim(r.daten->>'Zeichnungsindex'), ''), ar.idx, ''),
+      'charge', nullif(v.charge, ''), 'gewatec', r.daten, 'auftrag_offen', case when ab.status = 'offen' then ap.id::text end))
+  from t_en b
+  join erp_belege_gewatec v on v.typ = 'lieferschein' and v.nr = b.nr
+  left join lateral (select x.daten from gewatec_roh x where x.quelle = 'vLieferscheinPosition'
+                     and 'LS' || (x.daten->>'LieferscheinPosition') = v.gw_key order by x.id desc limit 1) r on true
+  left join lateral (select q.id, q.daten, q.beleg_id from erp_positionen q join erp_belege qb on qb.id = q.beleg_id and qb.typ = 'auftrag'
+                     where q.daten->'gewatec'->>'AuftragsPosition' = r.daten->>'AuftragsPosition' limit 1) ap on true
+  left join erp_belege ab on ab.id = ap.beleg_id
+  left join erp_artikel ar on ar.id = v.artikel_id
+  where b.typ = 'lieferschein';
+
+  -- Rechnungs- und Gutschrift-Positionen (Porto und Verpackung rechnet das HOFER-ERP aus dem Gewatec-Kopf)
+  insert into erp_positionen (beleg_id, pos, artikel_id, text, menge, einheit, preis, bezug_id, daten)
+  select b.id, coalesce((v.daten->>'pos')::int, 1), v.artikel_id, v.text, coalesce(v.menge, 0), coalesce(nullif(v.einheit, ''), 'Stk'), v.preis,
+    (select lp.id from erp_positionen lp join erp_belege lb on lb.id = lp.beleg_id
+      where lb.typ = 'lieferschein' and lb.nr = r.daten->>'LSID' and lp.pos::numeric = gw_n(r.daten->>'LSPosNr') limit 1),
+    jsonb_strip_nulls(jsonb_build_object('pe', coalesce(v.preis_pro, 1), 'idx', coalesce(nullif(trim(r.daten->>'Zeichnungsindex'), ''), ar.idx, ''),
+      'rabatt', nullif(gw_n(r.daten->>'rabatt'), 0), 'tz', nullif(gw_n(r.daten->>'tz'), 0), 'gewatec', r.daten))
+  from t_en b
+  join erp_belege_gewatec v on v.typ = b.typ and v.nr = b.nr and v.gw_key like 'RE%'
+  left join lateral (select x.daten from gewatec_roh x where x.quelle = 'vRechnungsposition'
+                     and 'RE' || (x.daten->>'RechnungsPosition') = v.gw_key order by x.id desc limit 1) r on true
+  left join erp_artikel ar on ar.id = v.artikel_id
+  where b.typ in ('rechnung', 'gutschrift');
+
+  select count(*) filter (where typ = 'lieferschein'), coalesce(jsonb_agg(nr) filter (where typ = 'lieferschein'), '[]') into n, liste from t_en;
+  z := z || jsonb_build_object('lieferscheine_neu', n); if n > 0 then det := det || jsonb_build_object('lieferscheine_neu', liste); end if;
+  select count(*) filter (where typ <> 'lieferschein'), coalesce(jsonb_agg(nr) filter (where typ <> 'lieferschein'), '[]') into n, liste from t_en;
+  z := z || jsonb_build_object('rechnungen_neu', n); if n > 0 then det := det || jsonb_build_object('rechnungen_neu', liste); end if;
+
+  -- Schon übernommene nachführen (nur die von hier, nie die einmalige Übernahme oder Eigenes)
+  -- Lieferschein im Gewatec inzwischen verrechnet → abgeschlossen
+  with x as (update erp_belege b set status = 'abgeschlossen', daten = b.daten || '{"verlauf": true}'::jsonb, geaendert_am = now()
+    where b.typ = 'lieferschein' and b.status = 'offen' and b.daten ? 'gewatec' and b.daten ? 'aus_abgleich'
+      and exists (select 1 from erp_belege_gewatec v where v.typ = 'lieferschein' and v.nr = b.nr)
+      and not exists (select 1 from erp_belege_gewatec v where v.typ = 'lieferschein' and v.nr = b.nr and not coalesce(v.erledigt, false))
+    returning b.nr as e)
+  select count(*), coalesce(jsonb_agg(x.e), '[]') into n, liste from x;
+  if n > 0 then z := z || jsonb_build_object('lieferscheine_verrechnet', n); det := det || jsonb_build_object('lieferscheine_verrechnet', liste); end if;
+  -- Rechnung im Gewatec storniert bzw. an die Fibu übergeben
+  update erp_belege b set status = 'storniert', geaendert_am = now()
+    from gewatec_roh k
+    where b.typ in ('rechnung', 'gutschrift') and b.status <> 'storniert' and b.daten ? 'aus_abgleich'
+      and k.quelle = 'vRechnungskopf' and k.daten->>'RechnungsIDIntern' = b.nr and k.daten->>'Storniert' = '1';
+  update erp_belege b set daten = b.daten || jsonb_build_object('fibu_am', coalesce(gw_d(k.daten->>'Buchungsdatum'), b.datum)::text || ' 00:00:00',
+      'gewatec', k.daten), geaendert_am = now()
+    from gewatec_roh k
+    where b.typ in ('rechnung', 'gutschrift') and b.daten ? 'aus_abgleich' and not b.daten ? 'fibu_am'
+      and k.quelle = 'vRechnungskopf' and k.daten->>'RechnungsIDIntern' = b.nr and k.daten->>'FIBUUebergabe' = '1';
+  -- Auftrag inzwischen abgeschlossen: Lieferscheinposition jetzt fest mit der Auftragsposition verbinden
+  update erp_positionen p set bezug_id = (p.daten->>'auftrag_offen')::uuid, daten = p.daten - 'auftrag_offen'
+    from erp_belege b, erp_positionen ap, erp_belege ab
+    where b.id = p.beleg_id and b.typ = 'lieferschein' and b.daten ? 'aus_abgleich' and p.daten ? 'auftrag_offen' and p.bezug_id is null
+      and ap.id = (p.daten->>'auftrag_offen')::uuid and ab.id = ap.beleg_id and ab.status <> 'offen';
+
+  return jsonb_build_object('zahlen', z, 'details', det, 'hinweise', to_jsonb(hin));
+end $$;
+revoke execute on function public.gw_belege_echt(date) from public, anon, authenticated;
 
 -- ---------- Der Abgleich ----------
 create or replace function public.gewatec_abgleich() returns jsonb
@@ -574,6 +699,11 @@ begin
   where (erp_belege_gewatec.*) is distinct from (excluded.*);
   get diagnostics n = row_count; z := z || jsonb_build_object('verlauf_geaendert', n);
 
+  -- 5b. Neue Lieferscheine, Rechnungen und Gutschriften als echte Belege (seit 3. Dezember 2026, gw_belege_echt)
+  d := gw_belege_echt();
+  z := z || (d->'zahlen'); det := det || (d->'details');
+  hinweise := hinweise || array(select jsonb_array_elements_text(d->'hinweise'));
+
   -- 6. Neue Kalkulationen
   for v_nr in select distinct r.daten->>'Kalkulationsnummer' from gewatec_roh r where r.quelle = 'tblKLKKopf'
       and not exists (select 1 from kalkulationen x where x.nr = r.daten->>'Kalkulationsnummer') loop
@@ -636,10 +766,14 @@ grant execute on function public.gewatec_geprueft() to authenticated;
 -- Der Abgleich läuft nur für das Dienstkonto bzw. das HOFER-ERP; die Hilfsfunktionen braucht niemand direkt
 revoke execute on function public.gw_kalk_bauen(text) from anon, authenticated;
 
+-- Einmal gleich nachholen, was seit dem Start des Abgleichs gekommen ist (danach macht es jeder Abgleich)
+select public.gw_belege_echt() as nachgeholt;
+
 notify pgrst, 'reload schema';
 
 -- Probe
 select case when to_regclass('public.gewatec_roh') is not null and to_regclass('public.gewatec_lager_stand') is not null
   and to_regprocedure('public.gewatec_abgleich()') is not null and to_regprocedure('public.gewatec_hochladen(text,jsonb,boolean)') is not null
   and to_regclass('public.gewatec_abgleich_log') is not null and to_regprocedure('public.gewatec_geprueft()') is not null
+  and to_regprocedure('public.gw_belege_echt(date)') is not null
   then 'ok' else 'FEHLT' end as probe;

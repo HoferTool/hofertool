@@ -10,6 +10,7 @@ import { GFenster } from "./Stamm.jsx";
 const NAMEN = {
   artikel_neu: "Neue Artikel", auftraege_neu: "Neue Aufträge", auftragspositionen_nachgefuehrt: "Auftragspositionen nachgeführt",
   auftraege_abgeschlossen: "Aufträge abgeschlossen", bestellungen_neu: "Neue Bestellungen", bestellungen_abgeschlossen: "Bestellungen abgeschlossen",
+  lieferscheine_neu: "Neue Lieferscheine", rechnungen_neu: "Neue Rechnungen und Gutschriften", lieferscheine_verrechnet: "Lieferscheine verrechnet",
   lagerbuchungen: "Lagerbuchungen", kalkulationen_neu: "Neue Kalkulationen", verlauf_geaendert: "Lieferscheine, Rechnungen usw. im Verlauf",
 };
 
