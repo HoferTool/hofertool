@@ -83,6 +83,17 @@ with sync_playwright() as p:
     if not any("Dokumente wurden angepasst" in x for x in an7): fehler.append("Wie geplant: " + str(an7))
     pg.click("[data-rkschritt='artikel']"); pg.wait_for_timeout(150); pg.fill("#rk-k-lieferschein", "LS-1")
     pg.click("[data-rkschritt='d3']"); pg.click("[data-rk8d='d3'] [data-rkhaken='Ersatzlieferung']")
+    # Zusatztext und Datei je Häkchen in jedem Schritt (1.1052.0)
+    pg.fill("[data-rk8d='d3'] [data-rkzusatz='Ersatzlieferung'] input", "200 Stk. per Express")
+    png0 = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+        "1f15c4890000000d4944415478da63f8cfc0f01f0005000201e2a6f1e90000000049454e44ae426082")
+    pg.set_input_files("[data-rkdfeld='d3:Ersatzlieferung']", files=[{"name": "ersatz.png", "mimeType": "image/png", "buffer": png0}])
+    pg.wait_for_timeout(300)
+    v3 = pg.inner_text("#rk-vorschau section[data-s='d3']")
+    if "Ersatzlieferung: 200 Stk. per Express" not in v3: fehler.append("D3-Zusatz nicht in Vorschau: " + v3[:200])
+    if "Ersatzlieferung:" not in pg.inner_text("#rk-vorschau section[data-s='d3'] .dbilder"): fehler.append("Bild D3 ohne Punkt")
+    if pg.locator("[data-rkdanhang='d3'] .rk-datei--neu").count(): fehler.append("Punkt-Datei auch unten beim D-Punkt")
+    if BILDER: pg.locator("[data-rk8d='d3']").screenshot(path=BILDER + "/rk-d3-punkt.png")
     # Speichern ohne Problembeschreibung springt zum Schritt Problem
     pg.click("#rk-speichern"); pg.wait_for_timeout(300)
     if not pg.locator("#rk-f-fehler").count(): fehler.append("Kein Sprung zum Problem")
@@ -116,7 +127,7 @@ with sync_playwright() as p:
     pg.set_input_files("[data-rkdfeld='d7']", files=[{"name": "massnahme.png", "mimeType": "image/png", "buffer": png}])
     pg.wait_for_timeout(300)
     if not pg.locator("#rk-vorschau section[data-s='d7'] .dbilder img").count(): fehler.append("Bild D7 nicht in Vorschau")
-    if pg.locator("#rk-vorschau section[data-s='d3'] .dbilder img").count(): fehler.append("Bild D7 bei D3")
+    if "massnahme.png" in pg.inner_text("#rk-vorschau section[data-s='d3']"): fehler.append("Bild D7 bei D3")
     vt = pg.inner_text("#rk-vorschau")
     if not pg.locator("#rk-vorschau ul.auf li").count(): fehler.append("Angekreuztes nicht als Aufzählung")
     for x in ("D1", "D8", "Team", "Abstellmassnahmen einführen"):
@@ -131,6 +142,8 @@ with sync_playwright() as p:
     if not z: fehler.append("Neue Reklamation nicht gespeichert")
     else:
         if "Ersatzlieferung" not in (z.get("achtd") or {}).get("d3", []): fehler.append("D3 nicht gespeichert: " + str(z.get("achtd")))
+        if ((z.get("achtd") or {}).get("zusatz") or {}).get("d3", {}).get("Ersatzlieferung") != "200 Stk. per Express": fehler.append("D3-Zusatz nicht gespeichert")
+        if not [x for x in (z.get("dateien") or []) if x.get("d") == "d3" and x.get("p") == "Ersatzlieferung"]: fehler.append("D3-Datei ohne Punkt: " + str(z.get("dateien")))
         if "Gewindefehler" not in (z.get("achtd") or {}).get("d2", []): fehler.append("D2 nicht gespeichert")
         if "Qualität" not in (z.get("achtd") or {}).get("d1", []): fehler.append("D1 nicht gespeichert")
         if "Eigener Punkt Test" not in (z.get("achtd") or {}).get("d7", []): fehler.append("Eigener Punkt nicht gespeichert")

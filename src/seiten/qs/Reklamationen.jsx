@@ -390,7 +390,7 @@ export default function Reklamationen() {
     if (filter.stand === "spaet" && !ueberfaellig(r)) return false;
     if (filter.art && r.art !== filter.art) return false;
     return passtWoerter(filter.suche, [r.nr, r.partner, r.kontakt, r.ref_partner, r.hoco_nr, r.fa_nr, r.teil,
-      r.fehlerart, r.fehler, r.verantwortlich, r.ursache, r.fehlerort, r.bemerkung, Object.values(r.kopf || {}).join(" "), Object.values(r.achtd || {}).filter(Array.isArray).flat().join(" "), Object.values(((r.achtd || {}).zusatz || {}).d5 || {}).join(" "), r.sofort, r.korrektur, r.vorbeugung, STAND_KURZ[r.status], ART_KURZ[r.art]]);
+      r.fehlerart, r.fehler, r.verantwortlich, r.ursache, r.fehlerort, r.bemerkung, Object.values(r.kopf || {}).join(" "), Object.values(r.achtd || {}).filter(Array.isArray).flat().join(" "), Object.values((r.achtd || {}).zusatz || {}).flatMap((z) => Object.values(z || {})).join(" "), r.sofort, r.korrektur, r.vorbeugung, STAND_KURZ[r.status], ART_KURZ[r.art]]);
   });
 
   return (
@@ -473,14 +473,18 @@ function ausserListe(w, d) {
 // Bilder und Dateien zu einem einzelnen D-Punkt (seit 1.767.0, Wunsch Patrick
 // 24. November 2026: „bei jedem D-Punkt eigene Notiz oder Bilder anfügen“).
 // Sie liegen in derselben Liste `dateien` wie die übrigen, mit `d` = Punkt.
-function DAnhang({ s, dateien, neu, darf, weg, dazu, neuWeg }) {
+// Seit 1.1052.0 auch je Häkchen (`p` = Punkt, Patrick 3. Dezember 2026: „sobald eine checkbox aktiviert
+// wird, … einen text und auch eine datei oder ein bild anfügen“). Dateien eines wieder abgewählten
+// Häkchens bleiben erhalten und erscheinen unten beim D-Punkt (nichts wird von selbst gelöscht).
+function DAnhang({ s, p, an, dateien, neu, darf, weg, dazu, neuWeg }) {
   const feld = useRef(null);
-  const da = dateien.filter((x) => x.d === s);
-  const offen = neu.filter((x) => x._d === s);
+  const gehoert = (d, pp) => (p ? pp === p : !pp || !(an || []).includes(pp));
+  const da = dateien.filter((x) => x.d === s && gehoert(x, x.p));
+  const offen = neu.filter((x) => x._d === s && gehoert(x, x._p));
   if (!darf && !da.length) return null;
   return (
-    <div className="rk-danhang" data-rkdanhang={s}>
-      <span className="rk-gruppe__name">Bilder / Dateien zu diesem Punkt</span>
+    <div className={"rk-danhang" + (p ? " rk-danhang--punkt" : "")} data-rkdanhang={p ? s + ":" + p : s}>
+      {!p && <span className="rk-gruppe__name">Bilder / Dateien zu diesem Punkt</span>}
       <div className="lk-dateien">
         {da.map((d) => (
           <div key={d.pfad || d.url} className="lk-datei" data-rkdatei={d.name}>
@@ -499,9 +503,9 @@ function DAnhang({ s, dateien, neu, darf, weg, dazu, neuWeg }) {
             <button type="button" className="lk-datei__weg" title="Weg" onClick={() => neuWeg(d)}>✕</button>
           </div>))}
         {darf && <>
-          <button type="button" className="lk-datei lk-datei--neu" data-rkdneu={s}
-            onClick={() => feld.current && feld.current.click()}><span className="klein">+ Bild / PDF</span></button>
-          <input ref={feld} type="file" accept="application/pdf,.pdf,image/*" multiple hidden data-ablegen="direkt" data-rkdfeld={s}
+          <button type="button" className="lk-datei lk-datei--neu" data-rkdneu={p ? s + ":" + p : s} title="Bild oder Datei anfügen"
+            onClick={() => feld.current && feld.current.click()}><span className="klein">{p ? "📎 Datei" : "+ Bild / PDF"}</span></button>
+          <input ref={feld} type="file" accept={p ? undefined : "application/pdf,.pdf,image/*"} multiple hidden data-ablegen="direkt" data-rkdfeld={p ? s + ":" + p : s}
             onChange={(e) => { const l0 = Array.from(e.target.files || []); e.target.value = ""; if (l0.length) dazu(l0); }} />
         </>}
       </div>
@@ -591,7 +595,7 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
   const linksRef = useRef(null);
   const vorschauRef = useRef(null);
   // Noch nicht gespeicherte Bilder eines D-Punkts zeigt die Vorschau schon (seit 1.767.0)
-  const neuVorschau = useMemo(() => neueDateien.filter((f) => f._d).map((f) => ({ name: f.name, d: f._d,
+  const neuVorschau = useMemo(() => neueDateien.filter((f) => f._d).map((f) => ({ name: f.name, d: f._d, ...(f._p ? { p: f._p } : {}),
     typ: /^image\//.test(f.type) ? "bild" : "datei", url: /^image\//.test(f.type) ? URL.createObjectURL(f) : "" })), [neueDateien]);
   useEffect(() => () => neuVorschau.forEach((x) => x.url && URL.revokeObjectURL(x.url)), [neuVorschau]);
   // Schritt wechseln, optional mit Fokus auf ein Feld darin
@@ -629,10 +633,10 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
     const a = { ...(x.achtd || {}) };
     const l = Array.isArray(a[schritt]) ? a[schritt] : [];
     a[schritt] = l.includes(punkt) ? l.filter((y) => y !== punkt) : l.concat(punkt);
-    // Abgekreuzt: Zusatztext in D5 fällt mit weg
-    if (schritt === "d5" && !a.d5.includes(punkt) && a.zusatz && a.zusatz.d5 && punkt in a.zusatz.d5) {
-      const z = { ...a.zusatz.d5 }; delete z[punkt];
-      a.zusatz = { ...a.zusatz, d5: z };
+    // Abgekreuzt: sein Zusatztext fällt mit weg (seit 1.1052.0 in jedem Schritt)
+    if (!a[schritt].includes(punkt) && a.zusatz && a.zusatz[schritt] && punkt in a.zusatz[schritt]) {
+      const z = { ...a.zusatz[schritt] }; delete z[punkt];
+      a.zusatz = { ...a.zusatz, [schritt]: z };
     }
     // In D5 abgekreuzt: sein „eingeführt“ in D6 fällt auch weg (D6 zeigt nur D5-Punkte)
     if (schritt === "d5" && !a.d5.includes(punkt) && Array.isArray(a.d6)) {
@@ -646,11 +650,12 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
   // ein kästchen aktiviere, soll ein zusatztext dazu eingegeben werden können“), in achtd.zusatz.d5[punkt]
   // D5 wie beim Öffnen gespeichert (eigener Stand, weil r nach dem Speichern schon den neuen Inhalt tragen kann)
   const d5Gespeichert = useRef(d5Stand(r && r.achtd));
-  const zusatzSetzen = (punkt, t) => setW((x) => {
+  // Seit 1.1052.0 in jedem Schritt: achtd.zusatz[schritt][punkt]
+  const zusatzSetzen = (schritt, punkt, t) => setW((x) => {
     const a = { ...(x.achtd || {}) };
-    const z = { ...((a.zusatz && a.zusatz.d5) || {}) };
+    const z = { ...((a.zusatz && a.zusatz[schritt]) || {}) };
     if (t) z[punkt] = t; else delete z[punkt];
-    a.zusatz = { ...(a.zusatz || {}), d5: z };
+    a.zusatz = { ...(a.zusatz || {}), [schritt]: z };
     return { ...x, achtd: a };
   });
   const dateien = Array.isArray(w.dateien) ? w.dateien : [];
@@ -766,7 +771,7 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
         { contentType: d.type || (pdf ? "application/pdf" : "application/octet-stream"), upsert: false });
       if (up.error) throw up.error;
       raus.push({ name: d.name || ("Datei." + endung), url: alt.db.storage.from("zeichnungen").getPublicUrl(pfad).data.publicUrl,
-        pfad, typ: pdf ? "pdf" : /^image\//.test(d.type) ? "bild" : "datei", ...(d._d ? { d: d._d } : {}) });
+        pfad, typ: pdf ? "pdf" : /^image\//.test(d.type) ? "bild" : "datei", ...(d._d ? { d: d._d } : {}), ...(d._p ? { p: d._p } : {}) });
     }
     return raus;
   };
@@ -1135,12 +1140,19 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
                     {d.s === "d6" && (d6Herkunft(w)[pk] || {}).zusatz ? <small className="rk-haken__zusatz">: {d6Herkunft(w)[pk].zusatz}</small> : null}</button>;
                 })}
               </div>
-              {d.s === "d5" && punkte.filter((pk) => angekreuzt(w, "d5").includes(pk)).map((pk) => (
-                <label key={"z" + pk} className="rk-zusatz" data-rkzusatz={pk}>
-                  <span className="rk-zusatz__name">{pk}{d5Bereich(g) ? <small> → {VS_NAME[d5Bereich(g)]}</small> : null}</span>
-                  <input type="text" value={((w.achtd && w.achtd.zusatz && w.achtd.zusatz.d5) || {})[pk] || ""} disabled={!darf}
-                    placeholder="Zusatztext, z.B. was genau, welches Mass …" onChange={(e) => zusatzSetzen(pk, e.target.value)} />
-                </label>))}
+              {punkte.filter((pk) => angekreuzt(w, d.s).includes(pk)).map((pk) => {
+                const zt = ((w.achtd && w.achtd.zusatz && w.achtd.zusatz[d.s]) || {})[pk] || "";
+                const mitDatei = dateien.some((x) => x.d === d.s && x.p === pk) || neueDateien.some((x) => x._d === d.s && x._p === pk);
+                if (!darf && !zt && !mitDatei) return null;
+                return <div key={"z" + pk} className="rk-zusatz" data-rkzusatz={pk}>
+                  <label className="rk-zusatz__name" htmlFor={"rkz-" + d.s + "-" + pk}>{pk}{d.s === "d5" && d5Bereich(g) ? <small> → {VS_NAME[d5Bereich(g)]}</small> : null}</label>
+                  <input type="text" id={"rkz-" + d.s + "-" + pk} value={zt} disabled={!darf}
+                    placeholder="Zusatztext, z.B. was genau, welches Mass …" onChange={(e) => zusatzSetzen(d.s, pk, e.target.value)} />
+                  <DAnhang s={d.s} p={pk} dateien={dateien} neu={neueDateien} darf={darf} weg={dateiWeg}
+                    dazu={(l0) => setNeue((l) => l.concat(l0.map((f) => { f._d = d.s; f._p = pk; return f; })))}
+                    neuWeg={(f) => setNeue((l) => l.filter((x) => x !== f))} />
+                </div>;
+              })}
               </div>
             </div>))}
           {darf && <button type="button" className="knopf knopf--klein rk-liste-knopf" data-rkliste={d.s}
@@ -1148,8 +1160,8 @@ function RkFenster({ r, zu, nachher, personen, alle }) {
             </>}
           {d.text && T(d.text, "Eigene Notiz", { zeilen: 2, breit: true, ph: "Was nicht in der Liste steht …" })}
           {d.kopfText && K(d.kopfText, d.s === "d1" ? "Namen / eigene Notiz" : "Eigene Notiz", { zeilen: 2, breit: true })}
-          <DAnhang s={d.s} dateien={dateien} neu={neueDateien} darf={darf} weg={dateiWeg}
-            dazu={(l0) => setNeue((l) => l.concat(l0.map((f) => { f._d = d.s; return f; })))}
+          <DAnhang s={d.s} an={angekreuzt(w, d.s)} dateien={dateien} neu={neueDateien} darf={darf} weg={dateiWeg}
+            dazu={(l0) => setNeue((l) => l.concat(l0.map((f) => { f._d = d.s; delete f._p; return f; })))}
             neuWeg={(f) => setNeue((l) => l.filter((x) => x !== f))} />
           {d.s === "d7" && <div className="rk-fertigung" id="rk-fertigung">
             <button type="button" className={"rk-haken__punkt" + (w.kopf?.fertigung === "ja" ? " an" : "")} disabled={!darf || !w.hoco_nr}
