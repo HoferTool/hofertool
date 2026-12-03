@@ -9,14 +9,13 @@ import {
   einfuegen, aendern, loeschen, naechstePartnerNr, ARTIKELART, HOFER_NR, bestand, mengeText, chf,
   mapsLink, artikelText, zahl, buchen, peKurz, LAGERARTEN, lagerartText, lagerName, istHoferLager, HOFER_LAGERARTEN, lagerplatzId,
   NUMMERNKREISE, naechsteNummer, nummerText, nummernSpeichern,
-  artikelSuchZusatz,
+  artikelSuchZusatz, artikelMaterial,
 } from "../../daten/erp.js";
 import { stundensatz } from "../../daten/kalkulation.js";
 import { artikelFensterOeffnen, neuerIndex } from "./ArtikelFenster.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { umbuchenOeffnen, BewegungListe } from "./Bewegungen.jsx";
 import FormularDesigner from "./FormularDesigner.jsx";
-import { schreibenPruefen } from "../../daten/erpRechte.js";
 import { hocoAbgleichOeffnen } from "./HocoAbgleich.jsx";
 
 export const STAMM_REITER = [
@@ -118,25 +117,27 @@ function Partner({ d, neu, art }) {
   const [listeAn, listeHaken] = useListeAnzeigen("partner-" + art);
   const ohneSuche = (s) => ohneSuche0(s) && !listeAn;
   const liste = ohneSuche(suche) ? [] : d.partner.filter((p) => p.art === art).sort((a, b) => a.nr.localeCompare(b.nr))
-    .filter((p) => passt(suche, [p.nr, p.name, p.gruppe, JSON.stringify(p.daten)].join(" ")));
+    // Gesucht wird genau in dem, was als Spalte steht (seit 1.1054.0, Patrick 3. Dezember 2026: „zeig mir in der
+    // liste alles an wonach auch gesucht werden kann“); vorher in allen Angaben, auch unsichtbaren
+    .filter((p) => passt(suche, partnerSpalten(p).join(" ")));
   return (
     <>
       <div className="mat-kopf">
         <button className="knopf knopf--haupt" data-erp-neu={art} onClick={() => partnerFensterOeffnen(d, neu, null, art)}>
           + {art === "kunde" ? "Kunde" : "Lieferant"}</button>
-        <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Name, Ort, Ansprechpartner …" fokus />
+        <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Name, Adresse, Telefon, Ansprechpartner …" fokus />
         {listeHaken}
       </div>
-      <Tabelle kopf={["Nr.", "Name", art === "kunde" ? "Kundenart" : "Lieferantenart", ...(art === "kunde" ? [] : ["Bewertung"]), "Ort", "Telefon", "E-Mail", "Links"]}
+      <Tabelle kopf={["Nr.", "Name", art === "kunde" ? "Kundenart" : "Lieferantenart", ...(art === "kunde" ? [] : ["Bewertung"]), "Adresse", "Telefon", "E-Mail", "Ansprechpartner", "Links"]}
         leer={ohneSuche(suche) ? sucheLeer(art === "kunde" ? "Kunden" : "Lieferanten") : "Keine " + (art === "kunde" ? "Kunden" : "Lieferanten") + " gefunden."}
         zeilen={liste.map((p) => {
           const pd = p.daten || {}, ad = pd.adresse || {};
           const karte = mapsLink(ad);
           return { key: p.id, klasse: p.aktiv ? "" : "erp-blass", klick: () => partnerFensterOeffnen(d, neu, p),
-            zellen: [<b>{p.nr}</b>, p.name, p.gruppe || "",
+            zellen: [<b>{p.nr}</b>, p.name + [ad.name1, ad.name2].filter((x) => x && x !== p.name).map((x) => " · " + x).join(""), p.gruppe || "",
               // Kategorie der Lieferantenbewertung (seit 1.1044.0)
               ...(art === "kunde" ? [] : [<span title={lbKatText((pd.lb || {}).kat)} data-erp-lbkat={p.nr}>{(pd.lb || {}).kat || "–"}</span>]),
-              [ad.plz, ad.ort].filter(Boolean).join(" "), pd.telefon || "", pd.mail || "",
+              adresseText(ad), pd.telefon || "", pd.mail || "", <span data-erp-kontakte="">{kontakteText(pd)}</span>,
               <span className="erp-links" onClick={(e) => e.stopPropagation()}>
                 {pd.webseite && <a href={/^https?:/.test(pd.webseite) ? pd.webseite : "https://" + pd.webseite} target="_blank" rel="noreferrer">Web</a>}
                 {karte && <a href={karte} target="_blank" rel="noreferrer">Karte</a>}</span>] };
@@ -193,41 +194,13 @@ export function artikelBearbeiten(d, neu, art, a, neuerIndex) {
   });
 }
 
-async function ausHoferTool(art, d, neu) {
-  // Hofer + Co: pro HOCO Nr. nur ein Artikel, der Index zählt dafür nicht
-  const schl = (x) => art === "hofer" ? x.nr : x.nr + "|" + (x.idx || "");
-  const da = new Set(d.artikel.filter((a) => a.art === art).map(schl));
-  let neue = [];
-  if (art === "werkzeug") {
-    const r = await alt.db.from("articles").select("article_number, name, description").limit(5000);
-    if (r.error) throw r.error;
-    neue = (r.data || []).filter((x) => x.article_number).map((x) => ({ art, nr: x.article_number, idx: "",
-      bezeichnung: [x.name, x.description].filter(Boolean).join(" · ") || null, einheit: "Stk" }));
-  } else {
-    const r = await alt.db.from("hoco_parts").select("hoco_nr, bezeichnung, material").limit(10000);
-    if (r.error) throw r.error;
-    if (art === "rohmaterial") {
-      const mat = [...new Set((r.data || []).map((x) => (x.material || "").trim()).filter(Boolean))];
-      neue = mat.map((m) => ({ art, nr: m, idx: "", bezeichnung: m, einheit: "kg" }));
-    } else {
-      neue = (r.data || []).filter((x) => HOFER_NR.test(x.hoco_nr || "")).map((x) => ({ art, nr: x.hoco_nr, idx: "",
-        bezeichnung: x.bezeichnung || null, einheit: "Stk", daten: { material: x.material || "" } }));
-    }
-  }
-  const sicht = new Set();
-  neue = neue.filter((x) => { const k = schl(x); if (da.has(k) || sicht.has(k)) return false; sicht.add(k); return true; });
-  if (!neue.length) { alt.meldung("Nichts Neues im HoferTool gefunden.", "gut"); return; }
-  const ok = await alt.nachfragen({ titel: "Aus HoferTool übernehmen",
-    text: alt.zahlText(neue.length) + " " + ARTIKELART[art] + " übernehmen?" + (art === "hofer" ? " Index bleibt leer, bitte bei Bedarf ergänzen." : ""),
-    bestaetigen: "Übernehmen" });
-  if (!ok) return;
-  await schreibenPruefen(["artikel", "stamm"]);
-  for (let i = 0; i < neue.length; i += 500) {
-    const r = await alt.db.from("erp_artikel").insert(neue.slice(i, i + 500));
-    if (r.error) throw r.error;
-  }
-  alt.meldung(alt.zahlText(neue.length) + " übernommen.", "gut");
-  neu();
+// „Aus HoferTool übernehmen“ ist seit 1.1054.0 weg (Patrick 3. Dezember 2026: „brauchen wir nicht mehr“)
+
+const adresseText = (ad) => [ad.strasse, [ad.plz, ad.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+const kontakteText = (pd) => (pd.kontakte || []).map((k) => [k.name, k.funktion && "(" + k.funktion + ")"].filter(Boolean).join(" ")).filter(Boolean).join(", ");
+function partnerSpalten(p) {
+  const pd = p.daten || {}, ad = pd.adresse || {};
+  return [p.nr, p.name, ad.name1, ad.name2, p.gruppe, (pd.lb || {}).kat, adresseText(ad), pd.telefon, pd.mail, kontakteText(pd)].filter(Boolean);
 }
 
 export function Artikel({ d, neu }) {
@@ -250,24 +223,25 @@ export function Artikel({ d, neu }) {
       </div>
       <div className="mat-kopf">
         <button className="knopf knopf--haupt" data-erp-neu="artikel" onClick={() => artikelFensterOeffnen(d, neu, null, { art })}>+ Artikel</button>
-        <button className="knopf" onClick={() => tun(() => ausHoferTool(art, d, neu))}>Aus HoferTool übernehmen</button>
         {/* Abweichungen zum Fenster HOCO Nr. (seit 1.1050.0, Patrick 3. Dezember 2026) */}
         {art === "hofer" && <button className="knopf" data-erp-hoco-abgleich="" onClick={() => hocoAbgleichOeffnen(neu)}>Abgleich mit HOCO Nr.</button>}
         <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Bezeichnung, Zeichnung, Kunde, Kunden-Art.-Nr., Material …" fokus />
         {listeHaken}
       </div>
       {!ohneSuche(suche) && <p className="klein">{alt.zahlText(liste.length)} Artikel</p>}
-      <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunde", "Preis", "Bestand", "AP", ""]
-        : ["Artikel-Nr.", "Bezeichnung", "Einheit", "Preis", "Bestand"]}
+      <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunden-Art.-Nr.", "Material", "Kunde", "Preis", "Bestand", "AP", ""]
+        : ["Artikel-Nr.", "Bezeichnung", "Werkstoff", "Einheit", "Preis", "Bestand"]}
         zeilen={liste.slice(0, anzahl).map((a) => ({ key: a.id, klasse: a.aktiv ? "" : "erp-blass",
           klick: () => artikelFensterOeffnen(d, neu, a),
           zellen: art === "hofer"
-            ? [<b>{a.nr}</b>, a.idx || "–", a.bezeichnung || "", a.zeichnung || "", (d.partnerMap.get(a.kunde_id) || {}).name || "",
+            // Kunden-Art.-Nr. und Material als Spalte, weil die Suche sie findet (seit 1.1054.0, Patrick 3. Dezember 2026)
+            ? [<b>{a.nr}</b>, a.idx || "–", a.bezeichnung || "", a.zeichnung || "",
+              <span data-erp-art-kundennr="">{(a.daten || {}).kunden_nr || (a.daten || {}).ident || ""}</span>, <span data-erp-art-material="">{artikelMaterial(d, a)}</span>, (d.partnerMap.get(a.kunde_id) || {}).name || "",
               a.preis != null ? <>{chf(a.preis)} <small>{peKurz((a.daten || {}).pe)}</small>{((a.daten || {}).preisliste || {}).kalkulation_nr ? <small> · {a.daten.preisliste.kalkulation_nr}</small> : null}</> : "",
               mengeText(best.get(a.id) || 0), (a.arbeitsplan || []).length || "",
               <button className="knopf knopf--klein" title="Neuen Index setzen, der Artikel bleibt derselbe"
                 onClick={(e) => { e.stopPropagation(); neuerIndex(d, a, neu); }}>Neuer Index</button>]
-            : [<b>{a.nr}</b>, a.bezeichnung || "", a.einheit, a.preis != null ? chf(a.preis) : "", mengeText(best.get(a.id) || 0)] }))} />
+            : [<b>{a.nr}</b>, a.bezeichnung || "", [...new Set([(a.daten || {}).material, (a.daten || {}).werkstoff, (a.daten || {}).wkst_nr].filter(Boolean))].join(" · "), a.einheit, a.preis != null ? chf(a.preis) : "", mengeText(best.get(a.id) || 0)] }))} />
       {liste.length > anzahl && <button className="knopf" onClick={() => setAnzahl(anzahl + 200)}>Mehr zeigen</button>}
     </>
   );

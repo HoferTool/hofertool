@@ -229,7 +229,8 @@ export function BewegungListe({ d, artikelId, aussen, journal }) {
   // Lagerbewegungen zeigen immer gleich die neusten (Patrick 26. November 2026:
   // „ich sehe die lagerbewegungen immer noch nicht“), die Liste ist schnell genug.
   const zeit = (iso) => (iso ? datumText(String(iso).slice(0, 10)) + " " + String(new Date(iso).toTimeString()).slice(0, 5) : "");
-  const kopf = ["Datum", "Art"].concat(artikelId ? [] : ["Artikel"], ["Index", "Charge", "Menge", "Woher", "Wohin", "Referenz", "Vermerk", "Wer"]);
+  // Bezeichnung als Spalte, weil die Suche sie findet (seit 1.1054.0)
+  const kopf = ["Datum", "Art"].concat(artikelId ? [] : ["Artikel", "Bezeichnung"], ["Index", "Charge", "Menge", "Woher", "Wohin", "Referenz", "Vermerk", "Wer"]);
   return (
     <div data-erp-bewegungen="">
       <div className="mat-kopf">
@@ -250,11 +251,11 @@ export function BewegungListe({ d, artikelId, aussen, journal }) {
         </>}
       </div>
       {journal && <JournalSummen alle={alle} />}
-      <GTabelle kopf={kopf} rechts={[artikelId ? 4 : 5]} leer="Keine Lagerbewegungen."
+      <GTabelle kopf={kopf} rechts={[artikelId ? 4 : 6]} leer="Keine Lagerbewegungen."
         zeilen={alle.slice(0, zahlZeigen).map((z) => ({ key: z.b.id, klasse: (z.zu ? "" : "erp-minus") + (z.gw ? " erp-gewatec" : ""),
           klick: z.beleg ? () => belegOeffnen(d, aussen, z.beleg) : undefined,
           zellen: [zeit(z.b.am), (z.gw ? "Gewatec" : ART_TEXT[z.b.art] || z.b.art) + (z.b.art === "umbuchung" ? "" : z.zu ? " · Zugang" : " · Abgang")]
-            .concat(artikelId ? [] : [<b>{z.a.nr}</b>],
+            .concat(artikelId ? [] : [<b>{z.a.nr}</b>, z.a.bezeichnung || ""],
               [bewIdx(d, z.b) || "", z.b.charge, (z.zu ? "+" : "") + mengeText(z.b.menge) + " " + (z.a.einheit || ""),
                 z.woher, z.wohin, z.ref ? <b>{z.ref}</b> : "", z.b.notiz || "", z.wer]) }))} />
       {(alle.length > zahlZeigen || gw.mehr) && <p><button className="knopf knopf--klein" data-erp-bew-mehr="" onClick={() => setZahl(zahlZeigen + 200)}>

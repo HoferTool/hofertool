@@ -1,5 +1,5 @@
 -- =================================================================
---  HINWEISE AUS DEM ARTIKEL: AKTUELLER INDEX UND RESTE GELÖSCHTER REKLAMATIONEN (1.1053.1)
+--  HINWEISE AUS DEM ARTIKEL: AKTUELLER INDEX UND RESTE GELÖSCHTER REKLAMATIONEN (1.1054.1)
 --
 --  Einfach gesagt: Gibt es eine HOCO Nr. mehrmals im ERP (z. B. Index A und B),
 --  nahm das Auftragsfenster irgendeinen Eintrag. Jetzt immer den aktuellen

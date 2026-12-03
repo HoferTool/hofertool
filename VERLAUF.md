@@ -2030,7 +2030,12 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Artikel: Suche auch nach Kunden-Artikelnr. und Material (`artikelSuchZusatz` in `src/daten/erp.js`).
 - Rechnungen: Suche auch nach Lieferschein-, Auftragsnummer und Bestellnr. Kunde (über die Bezüge; Gewatec-Spalte `bezug`). Test in `pruefstand/erp_auftrag_suche.py`.
 
-## 1.1053.1 (3. Dezember 2026): Hinweise aus dem Artikel ohne Reste gelöschter Reklamationen
+## 1.1054.0 (3. Dezember 2026): ERP-Listen zeigen alles, wonach die Suche findet
+- Aufträge: zusätzlich Spalten Material und Bestellnr. Kunde (mit Abruf-Bemerkungen); Rechnungen/Gutschriften: Lieferschein, Auftrag, Bestellnr. Kunde; Bestellungen: AB Lieferant; Lieferscheine: Bestellnr. Kunde. Gewatec-Zeilen mit denselben Spalten.
+- Artikel: Spalten Kunden-Art.-Nr. und Material (Hofer), Werkstoff (andere); Knopf „Aus HoferTool übernehmen“ entfernt.
+- Kunden/Lieferanten: Spalten Adresse und Ansprechpartner; die Suche findet nur noch, was als Spalte steht (vorher alle Angaben).
+- Lagerbewegungen: Spalte Bezeichnung; Logistik „Lieferschein anlegen“: Spalte Bestellnr. Kunde. Test `pruefstand/erp_auftrag_suche.py`.
+## 1.1054.1 (3. Dezember 2026): Hinweise aus dem Artikel ohne Reste gelöschter Reklamationen
 - Auftragsfenster, Pad und Prüfprotokoll nehmen bei mehrfach geführter HOCO Nr. den aktuellen ERP-Eintrag (aktiv, höchster Index, zuletzt geändert) statt des ersten Treffers (`aktuellerArtikel` in `src/daten/rkMassnahmen.js`); Reklamation übernimmt ihre D5-Punkte in denselben Eintrag.
 - Reklamation löschen räumt die Punkte in allen Einträgen der HOCO Nr. weg und meldet, wenn das Ändern nicht erlaubt war.
 - `sql/artikel-hinweise-aufraeumen.sql`: Funktion `artikel_vorschriften` wählt den aktuellen Eintrag und zeigt Punkte gelöschter Reklamationen nie mehr; entfernt sie einmalig aus allen Artikeln (Sicherung in `erp_artikel_vs_sicherung`), aus `rk_massnahmen` und `app_config.qs_massnahmen`. Prüfstand `artikel_hinweise_index.py`.

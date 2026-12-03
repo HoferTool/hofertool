@@ -53,6 +53,9 @@ with sync_playwright() as p:
     pruefe("2026AU902" in t and "2026AU901" not in t, "Suche nach Bezeichnung")
     t = zeilen("CW614N")
     pruefe("2026AU901" in t and "2026AU902" not in t, "Suche nach Material")
+    pruefe("Messing Probestab CW614N" in t and "Material" in pg.inner_text("table thead"), "Spalte Material")
+    t = zeilen("BEST-K-3344")
+    pruefe("2026AU901" in t and "Bestellnr. Kunde" in pg.inner_text("table thead"), "Spalte Bestellnr. Kunde")
     pg.screenshot(path="/tmp/auftrag.png")
     # Reiter Artikel: Suche nach Kunden-Artikelnr. und Material
     pg.click("[data-erp-reiter='artikel']") if pg.locator("[data-erp-reiter='artikel']").count() else None
@@ -60,8 +63,10 @@ with sync_playwright() as p:
     such = pg.locator(".mat-kopf input").first
     t = zeilen("KID-66602")
     pruefe("10099-0412" in t and "10099-0411" not in t, "Artikel: Suche nach Kunden-Artikelnr.")
+    pruefe("KID-66602" in t, "Artikel: Spalte Kunden-Art.-Nr.")
+    pruefe(pg.locator("text=Aus HoferTool übernehmen").count() == 0, "Knopf Aus HoferTool übernehmen weg")
     t = zeilen("CW614N")
-    pruefe("10099-0411" in t and "10099-0412" not in t, "Artikel: Suche nach Material")
+    pruefe("10099-0411" in t and "10099-0412" not in t and "Messing Probestab" in t, "Artikel: Suche und Spalte Material")
     pg.click("[data-erp-reiter='rechnung']"); pg.wait_for_timeout(500)
     such = pg.locator(".mat-kopf input").first
     t = zeilen("LS4711")
@@ -70,6 +75,7 @@ with sync_playwright() as p:
     pruefe("2026RE901" in t and "2026RE902" not in t, "Rechnungen: Suche nach Auftragsnummer")
     t = zeilen("BEST-K-3344")
     pruefe("2026RE901" in t and "2026RE902" not in t, "Rechnungen: Suche nach Bestellnr. Kunde")
+    pruefe("2026LS4711" in t and "2026AU901" in t and "BEST-K-3344" in t, "Rechnungen: Spalten Lieferschein, Auftrag, Bestellnr.")
     pruefe(not PFL, "keine Seitenfehler %s" % PFL[:2])
     br.close()
 print("Fehler: " + (", ".join(fehler) if fehler else "keine"))

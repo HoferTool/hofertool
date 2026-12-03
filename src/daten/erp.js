@@ -249,6 +249,17 @@ export function artikelSuchZusatz(d, a) {
   return [ad.kunden_nr, ad.ident, ad.material, ad.wkst_nr, ad.werkstoff, roh && roh.nr, roh && roh.bezeichnung,
     rd.werkstoff, (rd.gewatec || {}).IdentNr].filter(Boolean).join(" ");
 }
+// Material eines Artikels zum Anzeigen: Rohmaterial (Bezeichnung) bzw. von Hand, dazu die Werkstoff-Nr.
+// (Spalte „Material“ in Aufträgen und Artikeln, seit 1.1054.0)
+export function artikelMaterial(d, a) {
+  if (!a) return "";
+  const ad = a.daten || {};
+  const roh = ad.rohmaterial_id ? d.artikelMap.get(ad.rohmaterial_id) : null;
+  const rd = (roh && roh.daten) || {};
+  const teile = [(roh && (roh.bezeichnung || roh.nr)) || ad.material || ad.werkstoff || "",
+    ad.wkst_nr || rd.werkstoff || (rd.gewatec || {}).IdentNr || ""].map((x) => String(x).trim()).filter(Boolean);
+  return [...new Set(teile)].filter((x, i, l) => !l.some((y, j) => j !== i && y.includes(x) && y !== x)).join(" · ");
+}
 // Artikel mit einem bestimmten Index (Position, Bestand), nicht dem aktuellen
 export function artikelIdxText(a, idx) {
   if (!a) return "–";
