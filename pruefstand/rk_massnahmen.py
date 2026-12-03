@@ -123,6 +123,7 @@ with sync_playwright() as p:
     pruefe("Pad: Kenntnis mit Person gespeichert", len(r) == 1 and r[0]["status"] == "kenntnis" and r[0]["verlauf"][-1]["wer"] == w)
     # Danach: bekannte Hinweise gesamthaft
     pruefe("Pad: bekannte Liste mit einem Klick", pg.locator("[data-padrkm-bekannt]").count() == 1 and pg.locator("[data-padrkm-neu]").count() == 0)
+    pruefe("Pad: keine Kontrollpunkte an der Maschine", "AQL" not in pg.inner_text("[data-padrkm-bekannt]"))
     pg.screenshot(path="/tmp/rkm-pad2.png")
     pg.click("[data-padrkm-alle]"); pg.wait_for_timeout(500)
     pruefe("Pad: Kasten weg", pg.locator("[data-padrkm-blinken]").count() == 0)
@@ -142,7 +143,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(800)
     if pg.locator("[data-padrkm-blinken]").count(): pg.click("[data-padrkm-alle]") if pg.locator("[data-padrkm-alle]").count() else None
     pg.click("#pad [data-padrkm]"); pg.wait_for_selector("[data-rkm-fenster]")
-    pruefe("Pad: Hinweise-Fenster mit Stand", "zur Kenntnis genommen" in pg.inner_text("[data-rkm-fenster]") and "AQL 1.0" in pg.inner_text("[data-rkm-fenster]"))
+    pruefe("Pad: Hinweise-Fenster mit Stand, nur Fertigung", "zur Kenntnis genommen" in pg.inner_text("[data-rkm-fenster]") and "AQL 1.0" not in pg.inner_text("[data-rkm-fenster]"))
     pruefe("Pad: kein seitliches Rollen", pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
     pg.context.close()
     # ---------- Planwand: Auftragsfenster zeigt die Vorschriften, neue markiert ----------

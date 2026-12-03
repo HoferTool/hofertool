@@ -127,10 +127,12 @@ export function hinweiseFensterOeffnen(d, hoco) {
 
 // Pad Mode: Knopf in der Kopfzeile (nur wenn der Artikel Hinweise hat)
 export function PadRkKnopf({ d, hoco }) {
-  if (!d || !d.punkte.length) return null;
-  const aktiv = d.punkte.some((p) => p.rk_id && p.status !== "wirksam");
+  // An der Maschine nur die Fertigungshinweise
+  const l = d ? d.punkte.filter((p) => p.bereich === "fertigung") : [];
+  if (!l.length) return null;
+  const aktiv = l.some((p) => p.rk_id && p.status !== "wirksam");
   return <button className={"pad__unterlagen pad-rkm-knopf" + (aktiv ? " pad-rkm-knopf--aktiv" : "")}
-    data-padrkm="" onClick={() => hinweiseFensterOeffnen(d, hoco)}>⚠ Hinweise ({d.punkte.length})</button>;
+    data-padrkm="" onClick={() => hinweiseFensterOeffnen({ ...d, punkte: l }, hoco)}>⚠ Hinweise ({l.length})</button>;
 }
 
 // Personen zur Auswahl: alle aktiven, auch die nur in HOFERTIME erfasst sind (Patrick
@@ -184,8 +186,10 @@ export function PadRkBlinken({ d, j, neu }) {
   // Alle schon bestehenden Vorschriften des Artikels (auch aus dem Gewatec), Prüfpunkte aus
   // Reklamationen aber erst ab Erstteilprüfung (Patrick 3. Dezember 2026: „für alle schon
   // bestehenden artikelinformationen sollen jetzt schon die hinweise kommen, als liste gesamt“)
-  const bekannt = d && ruesten && !bekanntOk(j) ? d.punkte.filter((p) => !neue.includes(p)
-    && (p.bereich === "fertigung" || !p.rk_id || p.status === "wirksam")) : [];
+  // Nur Fertigung: Verpackung, Lieferung und reine Kontrollpunkte gehören nicht an die Maschine
+  // (Patrick 3. Dezember 2026: „im padmode an der maschine müssen hinweise zur verpackung und
+  // hinweise nur für die kontrolle nicht kommen“)
+  const bekannt = d && ruesten && !bekanntOk(j) ? d.punkte.filter((p) => !neue.includes(p) && p.bereich === "fertigung") : [];
   const zeigen = neue.length > 0 || bekannt.length > 0;
   // Penetrant: Escape schliesst weder den Kasten noch das Pad
   useEffect(() => {
