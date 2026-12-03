@@ -161,6 +161,8 @@ with sync_playwright() as p:
         a = pg.locator("[data-auf-rkm]")
         pruefe(f"{bw}: Auftragsfenster zeigt Vorschriften", a.count() == 1 and "AQL 1.0" in a.inner_text())
         pruefe(f"{bw}: neue Punkte markiert", pg.locator("[data-auf-rkm] [data-rkm-neu]").count() == 2)
+        pruefe(f"{bw}: Neue und bekannte Vorgaben getrennt", pg.locator("[data-auf-rkm-neu] [data-rkm-punkt]").count() == 2
+          and pg.locator("[data-auf-rkm-bekannt] [data-rkm-punkt]").count() == 1 and "Hinweise aus dem Artikel" in a.inner_text())
         pruefe(f"{bw}: Fenster ohne seitliches Rollen", pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
         pg.screenshot(path=f"/tmp/rkm-auftrag-{bw}.png")
         pg.context.close()

@@ -117,8 +117,8 @@ export function useMassnahmen(hoco, nochmal) {
 export function hinweiseFensterOeffnen(d, hoco) {
   fensterOeffnen((zu) => (
     <div className="dialog rkm-fenster" role="dialog" aria-modal="true" data-rkm-fenster="">
-      <h2>Hinweise zum Artikel {hoco}</h2>
-      <p className="klein">Vorschriften des Artikels je Bereich. Punkte aus Reklamationen zeigen ihren Stand.</p>
+      <h2>Hinweise aus dem Artikel {hoco}</h2>
+      <p className="klein">Je Bereich. Punkte aus Reklamationen zeigen ihren Stand.</p>
       <RkListe punkte={d.punkte} leer="Keine Hinweise." />
       <div className="dialog__knoepfe"><button className="knopf knopf--haupt" data-fokus="" onClick={zu}>Schliessen</button></div>
     </div>
@@ -245,7 +245,7 @@ export function ProzessHinweise({ hoco, art, titel }) {
   const aktiv = l.some((p) => p.rk_id && p.status !== "wirksam");
   return (
     <div className={"rkm-hinweis hell-bleibt" + (aktiv ? " rkm-hinweis--aktiv" : "")} data-rkm-hinweis={art}>
-      <b>{titel || "Zu beachten (Vorschriften des Artikels)"}</b>
+      <b>{titel || "Zu beachten: Hinweise aus dem Artikel"}</b>
       <RkListe punkte={l} />
     </div>
   );
@@ -304,11 +304,17 @@ export async function drehenAbmeldenFragen(j) {
 export function AuftragHinweise({ hoco }) {
   const [d] = useMassnahmen(hoco, "");
   if (!d || !d.punkte.length) return null;
-  const neu = d.punkte.filter((p) => p.rk_id && p.status === "offen").length;
+  // Patrick 3. Dezember 2026: „kategorisiere die angaben in neue vorgaben und schon bekannte
+  // vorgaben. nenne es nicht vorschriften, sondern hinweise aus dem artikel“
+  const neu = d.punkte.filter((p) => p.rk_id && p.status !== "wirksam");
+  const bekannt = d.punkte.filter((p) => !neu.includes(p));
   return (
-    <div className={"rkm-hinweis auf-rkm" + (neu ? " rkm-hinweis--aktiv" : "")} data-auf-rkm="">
-      <b>Vorschriften des Artikels{neu ? " · " + neu + " neu zu behandeln" : ""}</b>
-      <RkListe punkte={d.punkte} />
+    <div className={"rkm-hinweis auf-rkm" + (neu.length ? " rkm-hinweis--aktiv" : "")} data-auf-rkm="">
+      <b>Hinweise aus dem Artikel</b>
+      {neu.length ? <div className="auf-rkm__teil" data-auf-rkm-neu=""><b className="auf-rkm__titel auf-rkm__titel--neu">Neue Vorgaben</b>
+        <RkListe punkte={neu} /></div> : null}
+      {bekannt.length ? <div className="auf-rkm__teil" data-auf-rkm-bekannt=""><b className="auf-rkm__titel">Schon bekannte Vorgaben</b>
+        <RkListe punkte={bekannt} /></div> : null}
     </div>
   );
 }
