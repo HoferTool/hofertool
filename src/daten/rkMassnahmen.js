@@ -37,6 +37,24 @@ const TABELLE = "rk_massnahmen";
 export const tabelleFehlt = (e) =>
   /rk_massnahmen|does not exist|schema cache|PGRST205|PGRST202/i.test(String((e && (e.message || e.code)) || e || ""));
 
+// Mehrere Einträge mit derselben HOCO Nr. (z. B. Index A und B, 1.1050.1): massgebend ist der
+// aktuelle Artikel, also aktiv, dann höchster Index, dann zuletzt geändert. Vorher nahm die App
+// einfach den ersten Treffer, darum zeigte das Auftragsfenster Hinweise aus einem anderen Eintrag
+// als das ERP (1.1053.1, Patrick 3. Dezember 2026: „obwohl ich die reklamation gelöscht habe,
+// steht das drinn ???? im artikel ist es weg“).
+export function aktuellerArtikel(zeilen) {
+  const l = (zeilen || []).filter(Boolean);
+  if (l.length < 2) return l[0] || null;
+  const rang = (a) => [a.aktiv === false ? 0 : 1, String(a.idx || ""), String(a.geaendert_am || "")];
+  return l.slice().sort((x, y) => {
+    const a = rang(x), b = rang(y);
+    if (a[0] !== b[0]) return b[0] - a[0];
+    if (a[1].length !== b[1].length) return b[1].length - a[1].length;
+    if (a[1] !== b[1]) return a[1] < b[1] ? 1 : -1;
+    return a[2] < b[2] ? 1 : a[2] > b[2] ? -1 : 0;
+  })[0];
+}
+
 const schluessel = (rk, text) => String(rk || "") + "|" + String(text || "").trim();
 
 // Punkte der Vorschriften (gleich wie vsPunkteMitHerkunft in faDaten.js, hier ohne ERP-Abhängigkeit)
@@ -73,8 +91,8 @@ export async function massnahmenLaden(hoco) {
   // … sonst direkt (mit ERP-Recht, oder solange das SQL fehlt)
   if (!vs) {
     try {
-      const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("id, nr, daten").eq("art", "hofer").eq("nr", nr), 8000, "Artikel");
-      const a = !r.error && (r.data || [])[0];
+      const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("id, nr, idx, aktiv, geaendert_am, daten").eq("art", "hofer").eq("nr", nr), 8000, "Artikel");
+      const a = !r.error && aktuellerArtikel(r.data);
       vs = (a && a.daten && a.daten.vorschriften) || null;
     } catch (f) { /* keine Vorschriften */ }
   }

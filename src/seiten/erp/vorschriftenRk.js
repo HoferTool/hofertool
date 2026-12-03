@@ -12,7 +12,7 @@
 // ═══════════════════════════════════════════════════════════════════
 import { alt } from "../../bruecke.jsx";
 import { vsPunkteMitHerkunft } from "./faDaten.js";
-import { massnahmenAbgleichen, tabelleFehlt } from "../../daten/rkMassnahmen.js";
+import { massnahmenAbgleichen, tabelleFehlt, aktuellerArtikel } from "../../daten/rkMassnahmen.js";
 import { massnahmeVeroeffentlichen } from "../../planwand/QsMassnahmen.jsx";
 
 const BEREICHE = ["verpackung", "liefer", "pruef", "fertigung"];
@@ -53,9 +53,10 @@ export const d5Stand = (achtd) => JSON.stringify([(achtd && achtd.d5) || [], d5Z
 export async function rkInVorschriften(rk, gruppen) {
   const nr = String(rk.hoco_nr || "").trim();
   if (!nr || !rk.id) return null;
-  const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("id, nr, daten").eq("art", "hofer").eq("nr", nr), 8000, "Artikel");
+  const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("id, nr, idx, aktiv, geaendert_am, daten").eq("art", "hofer").eq("nr", nr), 8000, "Artikel");
   if (r.error) throw r.error;
-  const a = (r.data || [])[0];
+  // gleicher Eintrag wie im Auftragsfenster und Pad (aktueller Index)
+  const a = aktuellerArtikel(r.data);
   if (!a) return null;
   const neu = d5Punkte(rk.achtd, gruppen);
   // Massnahmen für die Verfolgung in der Produktion (seit 1.1045.0): neue offen anlegen, bestehende behalten ihren Stand
@@ -104,24 +105,31 @@ export async function rkAufraeumen(rkId, hocos) {
   const nrn = [...new Set((hocos || []).concat(ausTabelle).map((x) => String(x || "").trim()).filter(Boolean))];
   for (const nr of nrn) {
     try {
+      // alle Einträge der HOCO Nr. (jeder Index), nicht nur den ersten
       const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("id, nr, daten").eq("art", "hofer").eq("nr", nr), 8000, "Artikel");
-      const a = !r.error && (r.data || [])[0];
-      if (!a) continue;
-      const daten = { ...(a.daten || {}) };
-      const vs = { ...(daten.vorschriften || {}) };
-      const punkte = {};
-      let weg = 0;
-      for (const k of BEREICHE) {
-        const alt0 = vsPunkteMitHerkunft(vs, k);
-        punkte[k] = alt0.filter((p) => String(p.rk_id || "") !== id);
-        weg += alt0.length - punkte[k].length;
-        vs[k] = punkte[k].map((p) => p.text).join("\n");
+      for (const a of (!r.error && r.data) || []) {
+        const daten = { ...(a.daten || {}) };
+        const vs = { ...(daten.vorschriften || {}) };
+        const punkte = {};
+        let weg = 0;
+        for (const k of BEREICHE) {
+          const alt0 = vsPunkteMitHerkunft(vs, k);
+          punkte[k] = alt0.filter((p) => String(p.rk_id || "") !== id);
+          weg += alt0.length - punkte[k].length;
+          vs[k] = punkte[k].map((p) => p.text).join("\n");
+        }
+        if (!weg) continue;
+        vs.punkte = { ...(vs.punkte || {}), ...punkte };
+        daten.vorschriften = vs;
+        // mit .select(): eine Regel, die das Ändern verbietet, meldet sonst keinen Fehler
+        const u = await alt.zeitlimit(alt.db.from("erp_artikel").update({ daten }).eq("id", a.id).select("id"), 15000, "Artikel");
+        if (u.error) throw u.error;
+        if (Array.isArray(u.data) && !u.data.length) throw new Error("Artikel " + a.nr + " nicht geändert (keine Berechtigung)");
       }
-      if (!weg) continue;
-      vs.punkte = { ...(vs.punkte || {}), ...punkte };
-      daten.vorschriften = vs;
-      await alt.zeitlimit(alt.db.from("erp_artikel").update({ daten }).eq("id", a.id), 15000, "Artikel");
-    } catch (f) { alt.fehlerMerken && alt.fehlerMerken("Reklamation aufräumen (Artikel)", String((f && f.message) || f)); }
+    } catch (f) {
+      alt.fehlerMerken && alt.fehlerMerken("Reklamation aufräumen (Artikel)", String((f && f.message) || f));
+      alt.meldung("Punkte der Reklamation im Artikel " + nr + " nicht entfernt: " + ((f && f.message) || f), "warn");
+    }
   }
   try {
     const r = await alt.zeitlimit(alt.db.from("rk_massnahmen").delete().eq("rk_id", id), 8000, "Massnahmen");
