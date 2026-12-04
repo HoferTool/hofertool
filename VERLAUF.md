@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1074.0 (4. Dezember 2026)
+
+- Gridfinity: Option „Fingerloch vorne“ bei der Box, Schätzung Filament und Druckzeit, ganze Schublade als ein Bambu-Studio-Projekt, Inhalt je Teil im Reiter Schublade.
+
 ## 1.1073.1 (4. Dezember 2026)
 
 - Gridfinity: Knopf „Klammer STL“ heisst nur noch „STL“ (Patrick).

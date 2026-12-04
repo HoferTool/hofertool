@@ -186,6 +186,7 @@ export function boxPruefen(b) {
     wand: z(b.wand, 0.8, 3, 1.2), boden: z(b.boden, 0.6, 5, 1.2),
     fx: Math.round(z(b.fx, 1, 20, 1)), fy: Math.round(z(b.fy, 1, 20, 1)),
     rand: !!b.rand, magnete: !!b.magnete, magD: z(b.magD, 3, 7, 6.5), magH: z(b.magH, 1, 4, 2.4),
+    griff: !!b.griff,
     einlage: b.einlage && b.einlage.id ? { id: String(b.einlage.id), name: String(b.einlage.name || "Einlage") } : null,
     elemente: elementePruefen(b.elemente, Math.round(z(b.fx, 1, 20, 1)), Math.round(z(b.fy, 1, 20, 1))),
   };
@@ -204,6 +205,56 @@ export const EINLAGE_Z = GF.fussH + 0.02;
 // aus dem Einlagen Generator ({tris, W, H, T}), werden mittig in die Box
 // gesetzt, die Taschen sind so im Boden der Box. Fächer-Elemente fallen
 // dann weg, der Boxboden ist nur 0.6 mm, damit er die Taschen nicht füllt.
+// =================================================================
+//  FINGERLOCH VORNE (seit 1.1074.0, Patrick: „Boxen mit Griff oder
+//  Fingerloch als Option“): oben in der Vorderwand eine runde Aussparung
+//  (U-Form), damit man kleine Boxen leichter heraushebt. Weil das Netz nur
+//  aus sich überlappenden Körpern besteht (nichts wird abgezogen), wird der
+//  Rand oberhalb der Aussparung als offener Ring („C“) gebaut: die Wand
+//  läuft rundum, nur vorne in der Mitte fehlt ein Stück; unten wird die
+//  Lücke in Stufen schmaler, so entsteht der runde Grund.
+// =================================================================
+// Umlauf eines gerundeten Rechtecks im Gegenuhrzeigersinn, beginnt vorne
+// bei x = +g und endet vorne bei x = −g (vorne = −y), die Mitte fehlt
+function cPfad(W, D, R, g, st = 6) {
+  const p = [], hx = W / 2 - R, hy = D / 2 - R;
+  const bogen = (cx, cy, a0) => { for (let i = 0; i <= st; i++) { const a = a0 + (i / st) * Math.PI / 2; p.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); } };
+  p.push([g, -D / 2]);
+  bogen(hx, -hy, -Math.PI / 2); bogen(hx, hy, 0); bogen(-hx, hy, Math.PI / 2); bogen(-hx, -hy, Math.PI);
+  p.push([-g, -D / 2]);
+  return p;
+}
+// Querschnitt (Liste {W, D, R, z}, im (aussen, z)-Sinn gegen den Uhrzeiger)
+// als offener Ring ziehen, beide Enden mit dem Querschnitt schliessen
+function ringOffen(n, ebenen, g) {
+  const boegen = ebenen.map((e) => cPfad(e.W, e.D, e.R, g).map(([x, y]) => [x, y, e.z]));
+  const K = boegen.length, m = boegen[0].length;
+  for (let k = 0; k < K; k++) {
+    const a = boegen[k], b = boegen[(k + 1) % K];
+    for (let i = 0; i < m - 1; i++) { dreieck(n, a[i], a[i + 1], b[i + 1]); dreieck(n, a[i], b[i + 1], b[i]); }
+  }
+  // Stirnflächen: Anfang (x = +g) zeigt nach −x, Ende (x = −g) nach +x
+  for (const [idx, nach] of [[0, -1], [m - 1, 1]]) {
+    const pk = boegen.map((b) => b[idx]);
+    let zz = 777;
+    const zit = () => { zz = (zz * 16807) % 2147483647; return (zz / 2147483647 - 0.5) * 2e-5; };
+    const faces = ShapeUtils.triangulateShape(pk.map((q) => new Vector2(q[1] + zit(), q[2] + zit())), []);
+    for (const [a, b, c] of faces) {
+      const A = pk[a], B = pk[b], C = pk[c];
+      const nx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]);
+      if ((nx > 0) === (nach > 0)) dreieck(n, A, B, C); else dreieck(n, A, C, B);
+    }
+  }
+}
+// Masse des Fingerlochs: Breite, Tiefe ab Oberkante, Radius unten
+export function griffMasse(b) {
+  const { W, H } = boxMasse(b);
+  const boden = Math.min(GF.fussH + b.boden, H - 1);
+  const w = Math.max(0, Math.min(30, W - 2 * GF.boxR - 4));
+  const tief = Math.max(0, Math.min(15, (H - boden) * 0.55));
+  return { w, tief, r: Math.min(w / 2, tief), moeglich: w >= 10 && tief >= 4 };
+}
+
 export function boxNetz(eingabe, einlage = null) {
   const b = boxPruefen(eingabe);
   if (einlage) { b.elemente = []; b.boden = Math.min(b.boden, 0.6); }
@@ -232,10 +283,25 @@ export function boxNetz(eingabe, einlage = null) {
   const innen = (z) => rring(0, 0, W - 2 * t, D - 2 * t, R - t, z);
   const aussen = (z) => rring(0, 0, W, D, R, z);
   // 0.05 mm unter der Fussoberkante, damit Fuss und Körper keine Kante teilen
-  const becher = [aussen(GF.fussH - 0.05), aussen(H), innen(H), innen(boden)];
+  const gm = b.griff ? griffMasse(b) : null, griff = gm && gm.moeglich;
+  // mit Fingerloch: Becher nur bis zum Grund der Aussparung, darüber offener Ring
+  const Hb = griff ? H - gm.tief : H;
+  const becher = [aussen(GF.fussH - 0.05), aussen(Hb), innen(Hb), innen(boden)];
   verbinden(n, becher);
   deckel(n, becher[0], [], false);
   deckel(n, becher[3], [], true);
+  if (griff) {
+    const band = (z0, z1, g) => ringOffen(n, [
+      { W, D, R, z: z0 }, { W, D, R, z: z1 },
+      { W: W - 2 * t, D: D - 2 * t, R: R - t, z: z1 }, { W: W - 2 * t, D: D - 2 * t, R: R - t, z: z0 }], g);
+    // runder Grund in Stufen, darüber volle Breite; je Stufe 0.02 mm Überlappung
+    const st = 16, g0 = gm.w / 2 - gm.r;
+    for (let k = 0; k < st; k++) {
+      const za = Hb + (k / st) * gm.r, ze = Hb + ((k + 1) / st) * gm.r, dz = (za + ze) / 2 - Hb;
+      band(za - 0.02, Math.min(H, ze + 0.02), Math.max(0.3, g0 + Math.sqrt(Math.max(0, gm.r * gm.r - (gm.r - dz) ** 2))));
+    }
+    if (Hb + gm.r < H - 0.01) band(Hb + gm.r - 0.02, H, gm.w / 2);
+  }
 
   // Elemente in örtlichen Koordinaten (u längs, v quer zur Linie, z):
   // a "y": x = u, y = v; a "x": x = v, y = u (spiegelt, darum Dreiecke
@@ -325,7 +391,14 @@ export function boxNetz(eingabe, einlage = null) {
     const profil = [ring(0, z0), ring(0, H + 3.9), ring(0.5, H + 3.9), ring(1.9, H + 2.5), ring(1.9, H + 0.7)];
     if (t < 2.6) profil.push(ring(2.6, H), ring(t, H - stuetze));
     profil.push(ring(t, z0));
-    verbinden(n, profil, true);
+    if (griff) {
+      // Stapelrand mit derselben Lücke wie oben in der Wand
+      const e = (o, z) => ({ W: W - 2 * o, D: D - 2 * o, R: R - o, z });
+      const q = [e(0, z0), e(0, H + 3.9), e(0.5, H + 3.9), e(1.9, H + 2.5), e(1.9, H + 0.7)];
+      if (t < 2.6) q.push(e(2.6, H), e(t, H - stuetze));
+      q.push(e(t, z0));
+      ringOffen(n, q, gm.w / 2);
+    } else verbinden(n, profil, true);
   }
   return fertig(n, b);
 }

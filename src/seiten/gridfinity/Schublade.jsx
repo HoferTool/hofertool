@@ -30,6 +30,9 @@ export function schubladePruefen(s) {
       x: Math.round(z(t.x, 0, 60, 0)), y: Math.round(z(t.y, 0, 60, 0)),
       box: t.box && typeof t.box === "object" ? t.box : null,
       einlage: t.einlage && t.einlage.id ? { id: String(t.einlage.id), name: String(t.einlage.name || "") } : null,
+      // was hineinkommt (seit 1.1074.0, Patrick: „die Boxen beschreiben, was
+      // reinkommt, dass man weiss, was man im Layout alles schon hat“)
+      inhalt: String(t.inhalt || "").slice(0, 80),
     })),
   };
 }
@@ -38,7 +41,7 @@ export function schubladePruefen(s) {
 const teilHoehe = (t) => t.u * GF.einheit + ((t.box ? t.box.rand !== false : true) ? 4.4 : 0);
 const ueberlappt = (a, b) => a.x < b.x + b.nx && b.x < a.x + a.nx && a.y < b.y + b.ny && b.y < a.y + a.ny;
 
-export default function Schublade({ sch: roh, setSch, oeffnen, Vorschau, Zahl, kopf }) {
+export default function Schublade({ sch: roh, setSch, oeffnen, Vorschau, Zahl, kopf, bambu, bambuLaeuft, schaetz }) {
   const sch = schubladePruefen(roh);
   const pm = platteMasse({ art: "schublade", breite: sch.breite, tiefe: sch.tiefe, distanz: true, magnete: false });
   const [gewaehlt, setGewaehlt] = useState(null);
@@ -191,13 +194,17 @@ export default function Schublade({ sch: roh, setSch, oeffnen, Vorschau, Zahl, k
           <ul className="gfn-liste">
             {teile.map((t) => (
               <li key={t.id}><button type="button" data-gf-steil={t.name} className={t.id === gewaehlt ? "aktiv" : ""} onClick={() => setGewaehlt(t.id === gewaehlt ? null : t.id)}>
-                <b>{t.name}</b>
-                <span>{t.nx} × {t.ny} × {t.u}{raus(t) ? " · ragt hinaus" : stoss(t) ? " · überlappt" : zuHoch(t) ? " · zu hoch" : ""}</span>
+                <b>{t.inhalt || t.name}</b>
+                <span>{t.inhalt ? t.name + " · " : ""}{t.nx} × {t.ny} × {t.u}{raus(t) ? " · ragt hinaus" : stoss(t) ? " · überlappt" : zuHoch(t) ? " · zu hoch" : ""}</span>
               </button></li>
             ))}
             {!teile.length && <li className="gfn-text">Noch leer. Mit „Hinzufügen“ Boxen und Einlagen hineinlegen.</li>}
           </ul>
           {sel && <div data-gf-sgewaehlt>
+            <label className="gfn-feld">
+              <span>Inhalt</span>
+              <input value={sel.inhalt} data-gf-sinhalt maxLength={80} placeholder="z. B. Schrauben M6 × 20" onChange={(e) => teilAendern({ inhalt: e.target.value })} />
+            </label>
             {sel.typ === "box" && !sel.box && <>
               <Zahl titel="Breite" name="snx" wert={sel.nx} setzen={(v) => teilAendern({ nx: v })} min={1} max={10} einheit="Felder" />
               <Zahl titel="Tiefe" name="sny" wert={sel.ny} setzen={(v) => teilAendern({ ny: v })} min={1} max={10} einheit="Felder" />
@@ -237,15 +244,20 @@ export default function Schublade({ sch: roh, setSch, oeffnen, Vorschau, Zahl, k
                   <rect width={w} height={h} rx={3.75} fill={FARBE[t.typ]} fillOpacity={0.85}
                     stroke={fehler ? "#d2453a" : t.id === gewaehlt ? "#e8b04a" : "#1e3c5a"} strokeWidth={fehler || t.id === gewaehlt ? 3 : 1} />
                   <text x={w / 2} y={h / 2} textAnchor="middle" dominantBaseline="middle" className="gfn-oben__text"
-                    style={{ fontSize: Math.min(12, w / Math.max(4, t.name.length) * 1.6) }}>{t.name}</text>
-                  <text x={w / 2} y={h / 2 + 13} textAnchor="middle" className="gfn-oben__klein">{t.nx}×{t.ny}×{t.u}</text>
+                    style={{ fontSize: Math.min(12, w / Math.max(4, (t.inhalt || t.name).length) * 1.6) }}>{t.inhalt || t.name}</text>
+                  <text x={w / 2} y={h / 2 + 13} textAnchor="middle" className="gfn-oben__klein">{t.inhalt ? (t.name.length > 14 ? t.name.slice(0, 13) + "…" : t.name) + " · " : ""}{t.nx}×{t.ny}×{t.u}</text>
                 </g>
               );
             })}
           </svg>}
         <div className="gfn-fuss">
           <div className="gfn-masse"><b>Schublade {mm(sch.breite)} × {mm(sch.tiefe)} × {mm(sch.hoehe)} mm</b>
-            <span className="gfn-text">{teile.length} Teile, {pm.nx * pm.ny - belegt} Felder frei</span></div>
+            <span className="gfn-text">{teile.length} Teile, {pm.nx * pm.ny - belegt} Felder frei</span>
+            {schaetz && <span className="gfn-text" data-gf-schaetzung title="Grundplatte, Distanzstücke, Klammern und alle Teile; grobe Schätzung">Alles zusammen {schaetz}</span>}</div>
+          <div className="gfn-export">
+            <button type="button" className="knopf knopf--haupt" data-gf-export="sbambu" disabled={bambuLaeuft} onClick={bambu}
+              title="Grundplatte, Distanzstücke, Klammern und alle Boxen und Einlagen als ein Projekt für Bambu Studio">{bambuLaeuft ? "Wird erstellt …" : "Ganze Schublade: Bambu Studio"}</button>
+          </div>
         </div>
       </div>
     </div>

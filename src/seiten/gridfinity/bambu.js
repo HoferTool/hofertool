@@ -151,3 +151,102 @@ ${objekte.map((o, i) => ` <Relationship Target="/3D/Objects/object_${o.oid}.mode
   };
   return { daten: zipSync(Object.fromEntries(Object.entries(alle).map(([k, v]) => [k, strToU8(v)]))), platten: platten.length, teile: objekte.length };
 }
+
+// =================================================================
+//  SCHÄTZUNG FILAMENT UND DRUCKZEIT (seit 1.1074.0, Patrick wählte den
+//  Vorschlag „Filamentverbrauch und Druckzeit“)
+//  Das Netz besteht aus sich überlappenden Körpern; darum wird das Volumen
+//  nicht einfach aufsummiert, sondern senkrecht abgetastet: je Rasterpunkt
+//  ein Strahl nach oben, jede Fläche zählt beim Eintreten +1, beim Austreten
+//  −1, Material ist, wo die Summe über 0 liegt (Vereinigung der Körper).
+//  Grob: Wände und Böden der Gridfinity-Teile sind fast voll, Lightning-
+//  Infill füllt kaum. Bambu Studio zeigt nach dem Slicen den genauen Wert.
+// =================================================================
+export function volumenVereinigt(m, schritt = 0.5) {
+  const { pos, tri } = m;
+  const x0 = m.min[0], y0 = m.min[1];
+  const nx = Math.ceil((m.max[0] - x0) / schritt) + 1;
+  const spalten = new Map();
+  for (let f = 0; f < tri.length; f += 3) {
+    const a = tri[f] * 3, b = tri[f + 1] * 3, c = tri[f + 2] * 3;
+    const ax = pos[a], ay = pos[a + 1], az = pos[a + 2], bx = pos[b], by = pos[b + 1], bz = pos[b + 2], cx = pos[c], cy = pos[c + 1], cz = pos[c + 2];
+    const flaeche = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(flaeche) < 1e-12) continue;
+    const zeichen = flaeche > 0 ? -1 : 1;   // nach oben zeigend = Austritt
+    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - x0) / schritt - 0.5)), i1 = Math.floor((Math.max(ax, bx, cx) - x0) / schritt - 0.5);
+    const j0 = Math.max(0, Math.ceil((Math.min(ay, by, cy) - y0) / schritt - 0.5)), j1 = Math.floor((Math.max(ay, by, cy) - y0) / schritt - 0.5);
+    for (let j = j0; j <= j1; j++) {
+      const py = y0 + (j + 0.5) * schritt + 1.3e-4;
+      for (let i = i0; i <= i1; i++) {
+        const px = x0 + (i + 0.5) * schritt + 1.7e-4;
+        const w1 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / flaeche;
+        const w2 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / flaeche;
+        const w3 = 1 - w1 - w2;
+        if (w1 < 0 || w2 < 0 || w3 < 0) continue;
+        const k = j * nx + i;
+        let l = spalten.get(k); if (!l) { l = []; spalten.set(k, l); }
+        l.push(w1 * az + w2 * bz + w3 * cz, zeichen);
+      }
+    }
+  }
+  // Spalten zu Würfelchen (schritt³): innen ja/nein
+  const ny = Math.ceil((m.max[1] - y0) / schritt) + 1, nz = Math.ceil((m.max[2] - m.min[2]) / schritt) + 1, z0 = m.min[2];
+  const voll = new Uint8Array(nx * ny * nz);
+  let innen = 0;
+  for (const [k, l] of spalten) {
+    const p = [];
+    for (let q = 0; q < l.length; q += 2) p.push([l[q], l[q + 1]]);
+    p.sort((u, v) => u[0] - v[0]);
+    let w = 0, ab = 0;
+    for (const [z, s] of p) {
+      if (w <= 0 && w + s > 0) ab = z;
+      else if (w > 0 && w + s <= 0) {
+        for (let c = Math.max(0, Math.ceil((ab - z0) / schritt - 0.5)); c < nz && z0 + (c + 0.5) * schritt < z; c++) { if (!voll[c * nx * ny + k]) { voll[c * nx * ny + k] = 1; innen++; } }
+      }
+      w += s;
+    }
+  }
+  // Hülle: innen und höchstens RAND Würfelchen von aussen (Wände, Decke,
+  // Boden werden voll gedruckt), der Rest ist Infill
+  const RAND = 2, ebene = nx * ny;
+  let huelle = 0;
+  const leer = (i, j, c) => i < 0 || j < 0 || c < 0 || i >= nx || j >= ny || c >= nz || !voll[c * ebene + j * nx + i];
+  for (let c = 0; c < nz; c++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!voll[c * ebene + j * nx + i]) continue;
+    let rand = false;
+    for (let d = 1; d <= RAND && !rand; d++) rand = leer(i - d, j, c) || leer(i + d, j, c) || leer(i, j - d, c) || leer(i, j + d, c) || leer(i, j, c - d) || leer(i, j, c + d);
+    if (rand) huelle++;
+  }
+  const w3 = schritt * schritt * schritt;
+  return { innen: innen * w3, huelle: huelle * w3 };   // mm³
+}
+
+// Erfahrungswerte: mittlerer Durchsatz kleiner Teile (Beschleunigen,
+// kurze Wege), Zeit je Schicht (Wechsel, Wischen), Vorbereitung je Platte
+const DRUCK = {
+  x1c: { schicht: 0.28, fluss: 9, proSchicht: 2.5, start: 300 },
+  h2d: { schicht: 0.24, fluss: 11, proSchicht: 2.5, start: 360 },
+};
+const DICHTE = 1.32;
+const INFILL = 0.1;   // Lightning 10 %   // Bambu PLA Matte, g/cm³ (aus dem Profil)
+export function schaetzung(teile, drucker) {
+  const d = DRUCK[drucker] || DRUCK.x1c, bett = BAMBU_BETT[drucker] || BAMBU_BETT.x1c;
+  let vol = 0;
+  const cache = new Map();
+  for (const t of teile) {
+    if (!cache.has(t.netz)) { const v = volumenVereinigt(t.netz); cache.set(t.netz, v.huelle + INFILL * (v.innen - v.huelle)); }
+    vol += cache.get(t.netz);
+  }
+  const platten = aufPlatten(teile, bett);
+  let sek = vol / d.fluss;
+  for (const p of platten) {
+    const h = Math.max(...p.map((x) => x.teil.netz.max[2] - x.teil.netz.min[2]));
+    sek += d.start + Math.ceil(h / d.schicht) * d.proSchicht;
+  }
+  return { gramm: vol / 1000 * DICHTE, sekunden: sek, platten: platten.length, volumen: vol };
+}
+export function schaetzungText(s) {
+  const g = s.gramm < 10 ? Math.round(s.gramm * 10) / 10 : Math.round(s.gramm);
+  const min = Math.max(1, Math.round(s.sekunden / 60)), h = Math.floor(min / 60), m = min % 60;
+  return `ca. ${String(g).replace(".", ",")} g PLA, ca. ${h ? h + " h " : ""}${m} min`;
+}

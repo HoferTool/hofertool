@@ -13,7 +13,7 @@ import Schublade, { SCHUBLADE_VORGABE, schubladePruefen } from "./Schublade.jsx"
 import {
   BOX_VORGABE, PLATTE_VORGABE, boxPruefen, plattePruefen, boxMasse, platteMasse,
   boxNetz, platteNetz, verbinderNetz, distanzNetz, distanzPlan, distanzDruck, stlBinaer, netzeVereinen, GF,
-  DRUCKER, aufteilen, stueckArten, stueckeVorschau, elementeLage, EINLAGE_Z,
+  DRUCKER, aufteilen, stueckArten, stueckeVorschau, elementeLage, EINLAGE_Z, griffMasse,
 } from "./geometrie.js";
 
 const SPEICHER = "hofer.gridfinity";
@@ -355,33 +355,95 @@ export default function Werkzeug() {
   // Bambu-Studio-Projekt (seit 1.1071.0): alles für diesen Druck in einer
   // Datei, mit Profil; geteilte Platten mit Distanzstücken und Klammern
   const [bambuLaeuft, setBambuLaeuft] = useState(false);
-  async function bambuSpeichern() {
-    let teile;
-    if (stand.art === "box") teile = netz ? [{ name: dateiName.replace("gridfinity-", ""), netz }] : [];
-    else {
-      teile = geteilt
-        ? teilung.stuecke.map((st, i) => ({ name: `Platte ${st.nx}x${st.ny} Stück ${i + 1}`, netz: platteNetz({ ...platte, art: "felder", nx: st.nx, ny: st.ny, anschluss: true }) }))
-        : [{ name: `Platte ${pm.nx}x${pm.ny}`, netz: platteNetz(platte) }];
-      if (platte.art === "schublade" && platte.distanz) distanzDruck(platte, drucker).forEach((n, i) => teile.push({ name: "Distanzstück " + (i + 1), netz: n }));
-      if (klammern) { const k = verbinderNetz(platte); for (let i = 0; i < klammern; i++) teile.push({ name: "Klammer " + (i + 1), netz: k }); }
+  // Teile für Bambu Studio und die Schätzung (Box bzw. Grundplatte mit allem)
+  function plattenTeile(pl, tl, kl) {
+    const p = pl, m = platteMasse(p);
+    const teile = tl && tl.geteilt
+      ? tl.stuecke.map((st, i) => ({ name: `Platte ${st.nx}x${st.ny} Stück ${i + 1}`, netz: platteNetz({ ...p, art: "felder", nx: st.nx, ny: st.ny, anschluss: true }) }))
+      : [{ name: `Platte ${m.nx}x${m.ny}`, netz: platteNetz(p) }];
+    if (p.art === "schublade" && p.distanz) distanzDruck(p, drucker).forEach((n, i) => teile.push({ name: "Distanzstück " + (i + 1), netz: n }));
+    if (kl) { const k = verbinderNetz(); for (let i = 0; i < kl; i++) teile.push({ name: "Klammer " + (i + 1), netz: k }); }
+    return teile;
+  }
+  function bambuTeile() {
+    if (stand.art === "box") return netz ? [{ name: dateiName.replace("gridfinity-", ""), netz }] : [];
+    return plattenTeile(platte, geteilt ? teilung : null, klammern);
+  }
+  // Einlage einer Box rechnen (für die Schublade, ausserhalb des Reiters Box)
+  async function einlageGeoHolen(einl, bmx) {
+    const { data, error } = await alt.db.from("einlagen").select("id, name, daten").eq("id", einl.id).maybeSingle();
+    if (error || !data || !data.daten || !data.daten.base) throw new Error("Einlage „" + (einl.name || "") + "“ gibt es nicht mehr");
+    const w = await einlageRechner();
+    const B = data.daten.base;
+    const g = w.einlageDreiecke(data.daten, Math.min(B.W, bmx.W - 0.2), Math.min(B.H, bmx.D - 0.2));
+    return { id: data.id, tris: g.tris, W: g.W, H: g.H, T: g.T };
+  }
+  // Ganze Schublade (seit 1.1074.0): Grundplatte, Distanzstücke, Klammern
+  // und jede Box bzw. Einlage aus dem Layout
+  async function schubladeTeile(roh) {
+    const sch = schubladePruefen(roh);
+    const p = plattePruefen({ ...stand.platte, art: "schublade", breite: sch.breite, tiefe: sch.tiefe, distanz: true });
+    const m = platteMasse(p), tl = aufteilen(m.nx, m.ny, drucker);
+    const kl = tl.geteilt ? (tl.xs.length - 1) * m.ny + (tl.ys.length - 1) * m.nx : 0;
+    const teile = plattenTeile(p, tl.geteilt ? tl : null, kl);
+    const geo = new Map();
+    for (const t of sch.teile) {
+      const bx = boxPruefen(t.box ? { ...BOX_VORGABE, ...t.box, nx: t.nx, ny: t.ny }
+        : { ...BOX_VORGABE, nx: t.nx, ny: t.ny, u: t.u, einlage: t.einlage, elemente: [] });
+      let e = null;
+      if (bx.einlage) {
+        const k = bx.einlage.id + "|" + bx.nx + "x" + bx.ny;
+        if (!geo.has(k)) geo.set(k, await einlageGeoHolen(bx.einlage, boxMasse(bx)));
+        e = geo.get(k);
+      }
+      teile.push({ name: t.name + (t.inhalt ? ": " + t.inhalt : ""), netz: boxNetz(bx, e) });
     }
+    return teile;
+  }
+  async function bambuAusgeben(teile, titel) {
     if (!teile.length) return;
     setBambuLaeuft(true);
     try {
-      const { bambuProjekt } = await import("./bambu.js");
-      const e = await bambuProjekt({ teile, drucker, titel: dateiName });
-      const name = dateiName + "-" + drucker + ".3mf";
+      const { bambuProjekt, schaetzung, schaetzungText } = await import("./bambu.js");
+      const e = await bambuProjekt({ teile, drucker, titel });
+      const name = titel + "-" + drucker + ".3mf";
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([e.daten], { type: "model/3mf" }));
       a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      alt.meldung(`${name} gespeichert: ${e.teile} ${e.teile === 1 ? "Teil" : "Teile"} auf ${e.platten} ${e.platten === 1 ? "Druckplatte" : "Druckplatten"}. In Bambu Studio öffnen, „Platte slicen“, „Drucken“.`, "gut");
+      alt.meldung(`${name} gespeichert: ${e.teile} ${e.teile === 1 ? "Teil" : "Teile"} auf ${e.platten} ${e.platten === 1 ? "Druckplatte" : "Druckplatten"}, ${schaetzungText(schaetzung(teile, drucker))}. In Bambu Studio öffnen, „Platte slicen“, „Drucken“.`, "gut");
     } catch (f) {
       alt.fehlerMerken && alt.fehlerMerken("Gridfinity Bambu", String(f));
       alt.meldung("Bambu-Studio-Datei ging nicht: " + (f && f.message ? f.message : f), "fehler");
     } finally { setBambuLaeuft(false); }
   }
+  const bambuSpeichern = () => bambuAusgeben(bambuTeile(), dateiName);
+  async function schubladeBambu() {
+    setBambuLaeuft(true);
+    let teile;
+    try { teile = await schubladeTeile(stand.schublade); }
+    catch (f) { setBambuLaeuft(false); alt.meldung("Schublade nicht gerechnet: " + (f.message || f), "fehler"); return; }
+    const sch = schubladePruefen(stand.schublade);
+    await bambuAusgeben(teile, `gridfinity-schublade-${Math.round(sch.breite)}x${Math.round(sch.tiefe)}mm`);
+  }
+
+  // Schätzung Filament und Zeit, kurz nach der letzten Änderung gerechnet
+  const [schaetz, setSchaetz] = useState("");
+  const schaetzSchluessel = JSON.stringify([stand.art, drucker, stand.art === "box" ? box : stand.art === "platte" ? platte : stand.schublade, stand.art === "schublade" ? stand.platte : null]);
+  useEffect(() => {
+    let weg = false;
+    setSchaetz("");
+    const uhr = setTimeout(async () => {
+      try {
+        const { schaetzung, schaetzungText } = await import("./bambu.js");
+        const teile = stand.art === "schublade" ? await schubladeTeile(stand.schublade) : bambuTeile();
+        if (!weg && teile.length) setSchaetz(schaetzungText(schaetzung(teile, drucker)));
+      } catch { /* ohne Schätzung */ }
+    }, stand.art === "schublade" ? 900 : 500);
+    return () => { weg = true; clearTimeout(uhr); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schaetzSchluessel, !!netz]);
 
   function speichern(verbinder = false, stueck = null) {
     const format = "stl";
@@ -486,7 +548,7 @@ export default function Werkzeug() {
         ))}
       </div>
 
-      {stand.art === "schublade" ? <Schublade sch={stand.schublade} kopf={kopfTeil} oeffnen={ausSchublade} Vorschau={Vorschau} Zahl={Zahl}
+      {stand.art === "schublade" ? <Schublade sch={stand.schublade} kopf={kopfTeil} bambu={schubladeBambu} bambuLaeuft={bambuLaeuft} schaetz={schaetz} oeffnen={ausSchublade} Vorschau={Vorschau} Zahl={Zahl}
         setSch={(v) => setStand((s) => ({ ...s, schublade: v }))} /> :
       <div className="gfn-raster">
         <div className="gfn-einstellungen"><div className="gfn-spalten">
@@ -570,6 +632,8 @@ export default function Werkzeug() {
               <h3>Ausführung</h3>
               <Schalter titel="Stapelrand" name="rand" an={box.rand} setzen={b("rand")} text="Boxen lassen sich aufeinander stellen" />
               <Schalter titel="Magnetlöcher" name="magnete" an={box.magnete} setzen={b("magnete")} text="Vier je Feld unten in den Füssen" />
+              {(() => { const g = griffMasse(box); return <Schalter titel="Fingerloch vorne" name="griff" an={!!box.griff} setzen={b("griff")}
+                text={g.moeglich ? `Runde Aussparung oben in der Vorderwand, ${mm(g.w)} mm breit, ${mm(g.tief)} mm tief, zum Herausheben` : "Box zu niedrig dafür"} />; })()}
               {box.magnete && <MagnetMasse d={box.magD} h={box.magH} setD={b("magD")} setH={b("magH")} />}
               <Zahl titel="Wand" name="wand" wert={box.wand} setzen={b("wand")} min={0.8} max={3} schritt={0.2} einheit="mm" />
               <Zahl titel="Boden" name="boden" wert={box.boden} setzen={b("boden")} min={0.6} max={5} schritt={0.2} einheit="mm" />
@@ -655,6 +719,7 @@ export default function Werkzeug() {
           <div className="gfn-fuss">
             <div className="gfn-masse" data-gf-masse>
               <b>{mm(breit)} × {mm(tief)} × {mm(netz ? netz.max[2] - netz.min[2] : 0)} mm</b>
+              {schaetz && <span className="gfn-text" data-gf-schaetzung title="Grobe Schätzung, Bambu Studio zeigt nach dem Slicen den genauen Wert">{schaetz}</span>}
               {zuGross && <span className="gfn-warnung" data-gf-warnung>Grösser als {bett.a} × {bett.b} mm: passt nicht auf den {bett.name}.</span>}
               {geteilt && <span className="gfn-text" data-gf-geteilt>Vorschau zeigt die {teilung.stuecke.length} Stücke auseinander gezogen.</span>}
             </div>
