@@ -91,7 +91,7 @@ async function beilagenSuchen(d, ls) {
 async function seitenVon(x) {
   if (x.protokoll) {
     const { protokollPdf } = await import("../qs/Pruefberichte.jsx");
-    const blob = await protokollPdf(x.protokoll);
+    const blob = await protokollPdf(x.protokoll, { kunde: true }); // dem Kunden nur Tabelle 1, ohne Messdaten
     return pdfZuBildern(new Uint8Array(await blob.arrayBuffer()));
   }
   const a = await fetch(x.url);

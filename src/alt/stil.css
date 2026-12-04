@@ -18975,3 +18975,23 @@ body.dunkel .pb-fertige__eintrag small, body.dunkel .pb-fertige .klein { color: 
 /* Produktion: freie Maschine */
 .auftrag__frei { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .auftrag__nr--frei { color: #7d8ca3; }
+
+/* AQL (1.1077.0): Start mit Prüfart, Tabelle 1 gerechnet, Tabelle 2 Messdaten */
+.pb-aqlstart { margin-bottom: 8px; }
+.pb-aqlstart__felder { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; }
+.pb-aqlstart__felder label { display: flex; flex-direction: column; gap: 2px; }
+.pb-aqlstart__erp b { color: #003884; }
+.pb-aqlstart__plan { margin: 8px 0; }
+.pb-tabtitel { margin: 10px 0 4px; font-size: 1rem; }
+.pb-auto { text-align: center; }
+.pb-messdaten { margin-top: 16px; }
+.pb-messdaten h3 { font-size: 1rem; margin: 0 0 4px; }
+.pb-messdaten__rollen { max-width: 100%; max-height: 70vh; overflow: auto; border: 1px solid #ccd; }
+.pb-messdaten__tabelle { width: auto; min-width: 100%; }
+.pb-messdaten__tabelle th { position: sticky; top: 0; z-index: 1; background: #e8eef6; min-width: 78px; text-align: center; font-weight: 400; }
+.pb-messdaten__tabelle td { padding: 1px 2px; }
+.pb-messdaten__tabelle .pb-ist { width: 100%; min-width: 70px; }
+.pb-messdaten__teil { position: sticky; left: 0; background: #f3f5f9; text-align: right; width: 42px; font-weight: 700; }
+th.pb-messdaten__teil { z-index: 2; }
+.pb-io { width: 100%; min-width: 70px; min-height: 28px; border: 1px solid #bbc; border-radius: 4px; background: #fff; cursor: pointer; }
+.pb-felder select[data-pbpruefart] { min-height: 0; height: 26px; padding: 0 6px; font-size: inherit; }

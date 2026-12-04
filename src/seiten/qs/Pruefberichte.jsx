@@ -39,7 +39,7 @@ import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { dokZeigen } from "../../teile/DokAbruf.jsx";
 import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere, messZeit } from "../../daten/messberichte.js";
 import {
-  ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
+  ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
   bestaetigungVon, stammBestaetigen, eigenesVisum, visumHinweisStart, visumFrageEnde,
 } from "../../daten/pruefbericht.js";
@@ -125,7 +125,7 @@ export function auswerten(p) {
 // AQL nach ISO 2859-1: je gewähltes Merkmal annehmen bis Ac, zurückweisen ab Re.
 // Ergebnis für das ganze Los: „an“ (annehmen), „zurueck“ (zurückweisen) oder „offen“.
 function aqlStand(k, w) {
-  const plan = aqlPlan(k.los, k.aql, k.niveau);
+  const plan = aqlPlan(k.los, k.aql, k.niveau, k.pruefart);
   if (!plan) return { plan: null, ueber: [], wenig: [], offen: 0, stand: "offen" };
   const aus = gewaehlt(k);
   const liste = masse(k.zeilen).filter((z) => aus.has(z.id));
@@ -332,7 +332,14 @@ async function protokollAnlegen(hoco, art, j, protokolle, zwischen) {
   const mat = materialText(j);
   if (mat) kopf.material = mat;
   if (art === "aql") {
-    kopf.los = j.target_quantity || ""; kopf.aql = st.aql ?? 1.0; kopf.niveau = st.niveau || "II";
+    kopf.los = j.target_quantity || ""; kopf.aql = st.aql ?? 1.0; kopf.niveau = st.niveau || "II"; kopf.pruefart = "normal";
+    // Steht in den Vorschriften des ERP-Artikels ein AQL, gilt das als Vorschlag
+    // (seit 1.1077.0, Patrick 4. Dezember 2026); gewählt wird beim Start trotzdem jedes Mal.
+    const erp = await aqlAusErp(hoco);
+    if (erp) {
+      kopf.aql = erp.aql; if (erp.niveau) kopf.niveau = erp.niveau; if (erp.art) kopf.pruefart = erp.art;
+      kopf.erp = erp.text;
+    }
     // Vorgewählt sind die Masse mit Häkchen AQL in den Stammdaten (seit 1.943.0),
     // sonst die Wahl vom letzten AQL, sonst alle. Im Protokoll lässt sich die
     // Wahl ändern (seit 1.979.0); alle Masse bleiben dafür im Kopf.
@@ -1062,18 +1069,19 @@ function Protokoll({ p, zurueck }) {
     if (await protokollLoeschen(w)) zurueck();
   };
   const dateiName = () => ("Prüfprotokoll " + hoco + " " + artName(w.kopf).kurz + (w.fa_nr ? " FA " + w.fa_nr : "") + " " + (w.datum || "") + ".pdf").replace(/[\\/:*?"<>|]/g, "");
-  const pdfMachen = async () => {
+  const pdfMachen = async (kunde) => {
     const { blattPdf } = await import("./achtdPdf.js");
     await unterschriftSchrift();
-    return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w), await geschwisterLaden(w)), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name);
+    return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name);
   };
-  // Drucken: PDF im Betrachter der App, dort mit seinem Knopf Drucken
-  const drucken = async () => {
+  // Drucken: PDF im Betrachter der App, dort mit seinem Knopf Drucken.
+  // AQL: „Drucken“ mit Tabelle 2 (intern), „PDF Kunde“ nur Tabelle 1 (seit 1.1077.0)
+  const drucken = async (kunde = false) => {
     try {
       setStand("Wird zum Drucken vorbereitet …");
-      const blob = await pdfMachen();
+      const blob = await pdfMachen(kunde === true);
       setStand("");
-      alt.betrachter(URL.createObjectURL(blob), dateiName(), true);
+      alt.betrachter(URL.createObjectURL(blob), (kunde === true ? "Kunde " : "") + dateiName(), true);
     } catch (f) { setStand(""); alt.meldung("Drucken ging nicht: " + fehlerText(f), "fehler"); }
   };
 
@@ -1099,7 +1107,8 @@ function Protokoll({ p, zurueck }) {
         <span className="pst-platz" />
         <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Stammdaten</button>
         <ZeichnungKnopf hoco={hoco} />
-        <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={drucken}>🖨 Drucken</button>
+        <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
+        {art === "aql" ? <button type="button" className="knopf knopf--klein" id="pb-pdf-kunde" title="Nur Tabelle 1, ohne die Messdaten" onClick={() => drucken(true)}>PDF Kunde</button> : null}
         {darf() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
       </div>
 
@@ -1566,9 +1575,10 @@ function AqlKopf({ hoco, k, schreibt, setzen, werte, entscheid, entscheidSetzen 
       <label>Losgrösse<input inputMode="numeric" value={k.los || ""} disabled={!schreibt} onChange={(x) => setzen("los", x.target.value.replace(/\D/g, ""))} /></label>
       {/* Eintippen; beim Verlassen des Feldes auch in die Stammdaten (seit 1.981.0) */}
       <AqlFelder aql={k.aql} niveau={k.niveau} schreibt={schreibt} setzen={setzen} onBlur={inStamm} />
+      <PruefartFeld wert={k.pruefart} schreibt={schreibt} setzen={setzen} />
       <div className="pb-aql" id="pb-aql" data-pbaqlstand={stand}>
         {plan ? <>
-          <b>Stichprobe {alt.zahlText(plan.n)} Stück</b>{plan.hundert ? " (ganzes Los)" : ""} · Kennbuchstabe {plan.buchstabe} ·
+          <b>Stichprobe {alt.zahlText(plan.n)} Stück</b>{plan.hundert ? " (ganzes Los)" : ""} · Kennbuchstabe {plan.buchstabe} · Prüfung {pruefartText(k.pruefart)} ·
           annehmen bis {plan.ac}, zurückweisen ab {plan.re} n.i.O. je Merkmal
           <div className={"pb-aql__ergebnis pb-aql__ergebnis--" + stand} id="pb-aql-ergebnis">
             {stand === "an" ? "✓ Los annehmen" : stand === "zurueck" ? "✗ Los zurückweisen: Nr. " + ueber.map((z) => z.nr).join(", ")
@@ -1594,7 +1604,8 @@ function MasseWahl({ art, zeilen, w, schreibt, aendern, fertig }) {
   const ll = art === "ll";
   return (
     <section className="pb-karte" id={"pb-" + art + "-wahl"}>
-      <h3>{ll ? "Masse für die Langläufer-Liste wählen" : "Masse für die AQL-Stichprobe wählen"}</h3>
+      <h3>{ll ? "Masse für die Langläufer-Liste wählen" : "AQL-Stichprobe einrichten"}</h3>
+      {!ll ? <AqlStart w={w} schreibt={schreibt} aendern={aendern} /> : null}
       <p className="klein">{ll
         ? "Nur die angehakten Masse kommen auf die Liste. Die QS misst sie jeden Morgen und Nachmittag, bis der Auftrag fertig ist."
         : "Nur die angehakten Masse kommen auf die Liste. An jedem Teil der Stichprobe werden diese Masse geprüft."}</p>
@@ -1617,6 +1628,120 @@ function MasseWahl({ art, zeilen, w, schreibt, aendern, fertig }) {
   );
 }
 
+// Prüfart (Stichprobenart) als Auswahl: normal, verschärft, reduziert (seit 1.1077.0)
+function PruefartFeld({ wert, schreibt, setzen }) {
+  return <label>Prüfart
+    <select data-pbpruefart value={wert || "normal"} disabled={!schreibt} onChange={(x) => setzen("pruefart", x.target.value)}>
+      {PRUEFARTEN.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+    </select></label>;
+}
+
+// Beim Start jedes AQL wählen: Losgrösse, AQL, Prüfniveau, Prüfart und Masse,
+// vorgeschlagen aus ERP-Vorschrift bzw. Stammdaten (seit 1.1077.0, Patrick
+// 4. Dezember 2026: „soll jedes mal fragen welche man will und die die
+// angewählt sind sind angewählt und man kann es noch anpassen bei bedarf“)
+function AqlStart({ w, schreibt, aendern }) {
+  const k = w.kopf;
+  const setzen = (n, v) => aendern((x) => ({ ...x, kopf: { ...x.kopf, [n]: v } }));
+  const plan = aqlPlan(k.los, k.aql, k.niveau, k.pruefart);
+  return (
+    <div className="pb-aqlstart" id="pb-aql-start">
+      {k.erp ? <p className="klein pb-aqlstart__erp" id="pb-aql-erp">Vorschlag aus der ERP-Vorschrift: <b>{k.erp}</b></p>
+        : <p className="klein">Vorschlag aus den Stammdaten. Bei Bedarf hier anpassen.</p>}
+      <div className="pb-felder pb-aqlstart__felder">
+        <label>Losgrösse<input inputMode="numeric" data-pblos value={k.los || ""} disabled={!schreibt} onChange={(x) => setzen("los", x.target.value.replace(/\D/g, ""))} /></label>
+        <AqlFelder aql={k.aql} niveau={k.niveau} schreibt={schreibt} setzen={setzen} />
+        <PruefartFeld wert={k.pruefart} schreibt={schreibt} setzen={setzen} />
+      </div>
+      <p className="pb-aqlstart__plan" id="pb-aql-startplan">{plan
+        ? <><b>Stichprobe {alt.zahlText(plan.n)} Stück</b>{plan.hundert ? " (ganzes Los)" : ""}, annehmen bis {plan.ac}, zurückweisen ab {plan.re} n.i.O. je Mass</>
+        : "Losgrösse und AQL eintragen"}</p>
+      <h4>Masse</h4>
+    </div>
+  );
+}
+
+// ---------- AQL Tabelle 2: alle Einzelmessungen (seit 1.1077.0) ----------
+// Patrick 4. Dezember 2026: „man soll jede mass dort haben (also alle
+// stichproben messungen), aber effektiv wird nur tabelle 1 dem kunde gegeben,
+// tabelle 2 ist dokumentation für uns“. Die Werte stehen in werte[id].m,
+// Tabelle 1 (geprüft, n.i.O., Min, Max, Mittelwert) rechnet sich daraus.
+const messZahl = (v) => { const m = /-?\d+(?:[.,]\d+)?/.exec(String(v ?? "")); return m ? Number(m[0].replace(",", ".")) : null; };
+const stellen = (v) => { const m = /[.,](\d+)/.exec(String(v ?? "")); return m ? m[1].length : 0; };
+export function aqlZusammen(m, t) {
+  const voll = (m || []).filter((v) => String(v ?? "").trim() !== "");
+  if (!voll.length) return { geprueft: "", nio: "", min: "", max: "", mw: "" };
+  const nio = voll.filter((v) => istPruefen(v, t) === "schlecht").length;
+  const z = voll.map((v) => ({ v: String(v).trim(), x: messZahl(v) })).filter((e) => e.x !== null && !/^(n\.?\s*i|i\.?\s*o|ok|nok)/i.test(e.v));
+  let min = "", max = "", mw = "";
+  if (z.length) {
+    const lo = z.reduce((a, b) => (b.x < a.x ? b : a)), hi = z.reduce((a, b) => (b.x > a.x ? b : a));
+    min = lo.v; max = hi.v;
+    const st = Math.min(4, Math.max(...z.map((e) => stellen(e.v))) + 1);
+    mw = (z.reduce((a, e) => a + e.x, 0) / z.length).toFixed(st);
+  }
+  return { geprueft: String(voll.length), nio: String(nio), min, max, mw };
+}
+const hatMess = (v) => Array.isArray(v && v.m) && v.m.some((x) => String(x ?? "").trim() !== "");
+
+function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
+  const masseL = liste.filter((z) => !z.abschnitt);
+  const n = plan ? plan.n : 0;
+  const setze = (z, i, v) => aendern((x) => {
+    const alt0 = x.werte[z.id] || {};
+    const m = [...(alt0.m || [])]; m[i] = v;
+    while (m.length && String(m[m.length - 1] ?? "") === "") m.pop();
+    return { ...x, werte: { ...x.werte, [z.id]: { ...alt0, m, ...aqlZusammen(m, tolVon(z)) } } };
+  });
+  const alleIo = (z) => aendern((x) => {
+    const alt0 = x.werte[z.id] || {};
+    const m = [...Array(n)].map((_, i) => ((alt0.m || [])[i] ?? "") !== "" ? alt0.m[i] : "i.O.");
+    return { ...x, werte: { ...x.werte, [z.id]: { ...alt0, m, ...aqlZusammen(m, tolVon(z)) } } };
+  });
+  // Enter springt zum nächsten Teil im selben Mass (so wird meist gemessen: ein Mass an allen Teilen)
+  const weiter = (e, zi, i) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const el = document.querySelector('[data-pbm="' + zi + "-" + (i + 1) + '"]') || document.querySelector('[data-pbm="' + (zi + 1) + '-0"]');
+    if (el) el.focus();
+  };
+  const knopf = (v) => (istPruefen(v, null) === "schlecht" ? "" : istPruefen(v, null) === "gut" ? "n.i.O." : "i.O.");
+  if (!masseL.length) return null;
+  return (
+    <section className="pb-messdaten" id="pb-aql-messdaten">
+      <h3>Tabelle 2 · Messdaten <small className="klein">(nur intern, geht nicht an den Kunden)</small></h3>
+      {!plan ? <p className="klein">Losgrösse und AQL eintragen, dann stehen hier die {"Teile"} der Stichprobe.</p> : (
+        <div className="pb-messdaten__rollen">
+          <table className="pb-tabelle pb-messdaten__tabelle">
+            <thead>
+              <tr><th className="pb-messdaten__teil">Teil</th>{masseL.map((z) => {
+                const ohneTol = !tolVon(z);
+                return <th key={z.id} title={pmAnzeige(z)}><b>{z.nr}</b><br /><small><Gdt t={z.soll} /></small>
+                  {ohneTol && schreibt ? <><br /><button type="button" className="knopf knopf--klein" data-pballeio={z.id} onClick={() => alleIo(z)}>alle i.O.</button></> : null}</th>;
+              })}</tr>
+            </thead>
+            <tbody>
+              {[...Array(n)].map((_, i) => (
+                <tr key={i}>
+                  <td className="pb-messdaten__teil">{i + 1}</td>
+                  {masseL.map((z, zi) => {
+                    const v = ((w.werte[z.id] || {}).m || [])[i] ?? "", t = tolVon(z), e = istPruefen(v, t);
+                    if (!t) return <td key={z.id}><button type="button" className={"pb-io" + (e ? " pb-ist--" + e : "")} data-pbm={zi + "-" + i} disabled={!schreibt}
+                      onClick={() => setze(z, i, knopf(v))}>{v || "–"}</button></td>;
+                    return <td key={z.id}><input className={"pb-ist" + (e ? " pb-ist--" + e : "")} data-pbm={zi + "-" + i} value={v} disabled={!schreibt}
+                      inputMode="decimal" onKeyDown={(x) => weiter(x, zi, i)} onChange={(x) => setze(z, i, x.target.value)} /></td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="klein">Zahlen eintippen (Enter = nächstes Teil). Masse ohne Toleranz (Lehre, visuell) antippen: i.O. → n.i.O. → leer.</p>
+    </section>
+  );
+}
+
 // Zuerst wählen, solange noch keine Liste steht und nichts eingetragen ist
 function useWahl(w, hatWerte, aendern) {
   const [waehlt, setWaehlt] = useState(() => !w.kopf.liste && !hatWerte);
@@ -1625,7 +1750,7 @@ function useWahl(w, hatWerte, aendern) {
 }
 
 function AqlTabelle({ zeilen, w, schreibt, aendern }) {
-  const plan = aqlPlan(w.kopf.los, w.kopf.aql, w.kopf.niveau);
+  const plan = aqlPlan(w.kopf.los, w.kopf.aql, w.kopf.niveau, w.kopf.pruefart);
   const hatWerte = masse(zeilen).some((z) => Object.values(w.werte[z.id] || {}).some((v) => String(v ?? "") !== ""));
   const [waehlt, setWaehlt, fertig] = useWahl(w, hatWerte, aendern);
   if (waehlt) return <MasseWahl art="aql" zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} fertig={fertig} />;
@@ -1647,27 +1772,42 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
         <span className="pst-platz" />
         {schreibt ? <button type="button" className="knopf knopf--klein" id="pb-aql-masse" onClick={() => setWaehlt(true)}>Masse wählen ({aus.size})</button> : null}
       </div>
+      <h3 className="pb-tabtitel">Tabelle 1 · Ergebnis <small className="klein">(geht an den Kunden)</small></h3>
       <table className="pb-tabelle pb-tabelle--fest" id="pb-tabelle">
-        <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col className="pb-c-pm" /></colgroup>
-        <thead><tr><th>Nr.</th><th>Soll</th><th>Geprüft</th><th>davon n.i.O.</th><th>Min. gemessen</th><th>Max. gemessen</th><th>Prüfmittel</th></tr></thead>
+        <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col /><col /><col className="pb-c-pm" /></colgroup>
+        <thead><tr><th>Nr.</th><th>Soll</th><th>Geprüft</th><th>davon n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th><th>Prüfmittel</th></tr></thead>
         <tbody>
           {liste.map((z) => {
-            if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={7}>{z.abschnitt}</td></tr>;
+            if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={9}>{z.abschnitt}</td></tr>;
             const v = w.werte[z.id] || {}, t = tolVon(z);
             const nio = Number(v.nio) || 0;
+            const erg = v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? "NOK" : "OK";
+            // Mit Messdaten (Tabelle 2) rechnet sich die Zeile, sonst wie früher von Hand
+            const auto = hatMess(v);
             return (
-              <tr key={z.id} className={plan && nio >= plan.re ? "pb-zeile--rot" : ""}>
+              <tr key={z.id} className={plan && nio >= plan.re ? "pb-zeile--rot" : ""} data-pbt1={z.id}>
                 <SollZelle z={z} />
-                <td><input className="pb-ist" inputMode="numeric" disabled={!schreibt} value={v.geprueft ?? ""} placeholder={plan ? String(plan.n) : ""} onChange={(x) => setze(z.id, "geprueft", x.target.value.replace(/\D/g, ""))} /></td>
-                <td><input className={"pb-ist" + (v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id} inputMode="numeric" disabled={!schreibt} value={v.nio ?? ""} onChange={(x) => setze(z.id, "nio", x.target.value.replace(/\D/g, ""))} /></td>
-                <td><IstFeld wert={v.min} t={t} an={schreibt} name={z.id + "-min"} setzen={(x) => setze(z.id, "min", x)} /></td>
-                <td><IstFeld wert={v.max} t={t} an={schreibt} name={z.id + "-max"} setzen={(x) => setze(z.id, "max", x)} /></td>
+                {auto ? <>
+                  <td className="pb-auto" data-pbgeprueft={z.id}>{v.geprueft}{plan && Number(v.geprueft) < plan.n ? <small className="pb-rot"> / {plan.n}</small> : null}</td>
+                  <td className={"pb-auto" + (nio ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id}>{v.nio}</td>
+                  <td className={"pb-auto" + (istPruefen(v.min, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{v.min}</td>
+                  <td className={"pb-auto" + (istPruefen(v.max, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{v.max}</td>
+                  <td className="pb-auto" data-pbmw={z.id}>{v.mw}</td>
+                </> : <>
+                  <td><input className="pb-ist" inputMode="numeric" disabled={!schreibt} value={v.geprueft ?? ""} placeholder={plan ? String(plan.n) : ""} onChange={(x) => setze(z.id, "geprueft", x.target.value.replace(/\D/g, ""))} /></td>
+                  <td><input className={"pb-ist" + (v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id} inputMode="numeric" disabled={!schreibt} value={v.nio ?? ""} onChange={(x) => setze(z.id, "nio", x.target.value.replace(/\D/g, ""))} /></td>
+                  <td><IstFeld wert={v.min} t={t} an={schreibt} name={z.id + "-min"} setzen={(x) => setze(z.id, "min", x)} /></td>
+                  <td><IstFeld wert={v.max} t={t} an={schreibt} name={z.id + "-max"} setzen={(x) => setze(z.id, "max", x)} /></td>
+                  <td className="pb-auto">{v.mw || ""}</td>
+                </>}
+                <td className={"pb-auto pb-erg" + (erg === "NOK" ? " pb-ist--schlecht" : erg ? " pb-ist--gut" : "")} data-pberg={z.id}>{erg}</td>
                 <td className="pb-pm">{pmAnzeige(z)}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      <MessdatenTabelle liste={liste} plan={plan} w={w} schreibt={schreibt} aendern={aendern} />
     </div>
   );
 }
@@ -1751,31 +1891,34 @@ async function maschineDesAuftrags(jobId) {
     return maschineVoll(m);
   } catch (_) { return ""; }
 }
-export async function protokollPdf(w) {
+export async function protokollPdf(w, { kunde = false } = {}) {
   const { blattPdf } = await import("./achtdPdf.js");
   const k0 = w.kopf || {};
   const voll = maschineMitNr(k0.maschine, await maschineDesAuftrags(w.job_id));
   if (voll && voll !== k0.maschine) w = { ...w, kopf: { ...k0, maschine: voll } };
   await unterschriftSchrift();
-  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w), await geschwisterLaden(w)), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
+  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
 }
 // Angefügte Keyence-Berichte (seit 1.978.0); fehlt etwas, druckt das Protokoll trotzdem
 async function keyenceFuer(w) {
   try { return await messberichteNachIds((w.kopf || {}).keyence || []); } catch (f) { return []; }
 }
-function protokollHtml(w, hoco, keyence = [], geschw = []) {
+// kunde: nur Tabelle 1 (AQL), ohne Tabelle 2 Messdaten (seit 1.1077.0)
+function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   const k = w.kopf || {}, art = k.art || "erstteil", v = k.vorlage || {};
   const zeilen = k.zeilen || [];
   const farbe = (wert, t) => { const e = istPruefen(wert, t); return e === "schlecht" ? " style='color:#c00;font-weight:700'" : ""; };
   let kopfZ, koerper;
   if (art === "aql") {
-    const plan = aqlPlan(k.los, k.aql, k.niveau);
-    kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th>";
+    const plan = aqlPlan(k.los, k.aql, k.niveau, k.pruefart);
+    kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
     koerper = arbeitsliste(zeilen, gewaehlt(k)).map((z) => {
-      if (z.abschnitt) return "<tr class='ab'><td colspan='7'>" + h(z.abschnitt) + "</td></tr>";
+      if (z.abschnitt) return "<tr class='ab'><td colspan='9'>" + h(z.abschnitt) + "</td></tr>";
       const x = w.werte[z.id] || {}, t = tolVon(z);
+      const erg = x.nio === undefined || x.nio === "" ? "" : plan && Number(x.nio) >= plan.re ? "NOK" : "OK";
       return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"
-        + (Number(x.nio) > 0 ? " style='color:#c00;font-weight:700'" : "") + ">" + h(x.nio) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(pmAnzeige(z)) + "</td></tr>";
+        + (Number(x.nio) > 0 ? " style='color:#c00;font-weight:700'" : "") + ">" + h(x.nio) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(x.mw) + "</td><td"
+        + (erg === "NOK" ? " style='color:#c00;font-weight:700'" : "") + ">" + erg + "</td><td>" + h(pmAnzeige(z)) + "</td></tr>";
     }).join("");
   } else if (art === "ll") {
     const aus = gewaehlt(k), proben = (w.werte || {}).proben || [];
@@ -1794,10 +1937,10 @@ function protokollHtml(w, hoco, keyence = [], geschw = []) {
         + [...Array(TEILE)].map((_, i) => "<td" + farbe(a[i], t) + ">" + h(a[i]) + "</td>").join("") + "<td>" + h(pmAnzeige(z)) + "</td></tr>";
     }).join("");
   }
-  const plan = art === "aql" ? aqlPlan(k.los, k.aql, k.niveau) : null;
+  const plan = art === "aql" ? aqlPlan(k.los, k.aql, k.niveau, k.pruefart) : null;
   const felder = [["HOCO Nr.", hoco], ["FA Nr.", w.fa_nr], ["Artikel", v.bezeichnung], ["Zeichnung", v.zeichnung], ["Index", v.index], ["Material", k.material],
     ["Allg. Toleranz", v.alltol], ["Automat", v.typ], ["Maschine", k.maschine || v.maschine]]
-    .concat(plan ? [["Losgrösse", alt.zahlText(Number(k.los))], ["AQL / Niveau", k.aql + " / " + (k.niveau || "II")], ["Stichprobe", plan.n + " Stk, Ac " + plan.ac + " / Re " + plan.re]] : []);
+    .concat(plan ? [["Losgrösse", alt.zahlText(Number(k.los))], ["AQL / Niveau", k.aql + " / " + (k.niveau || "II")], ["Prüfart", pruefartText(k.pruefart)], ["Stichprobe", plan.n + " Stk, Ac " + plan.ac + " / Re " + plan.re]] : []);
   return "<style>"
     + ".pbp{font-family:Arial,sans-serif;color:#111;font-size:10pt}"
     + ".pbp h1{font-size:15pt;margin:0 0 6px;color:#003884}.pbp .pbp-kf{display:grid;grid-template-columns:repeat(4,1fr);gap:3px 12px;margin-bottom:8px}.pbp .pbp-kf small{color:#666;display:block;font-size:8pt}"
@@ -1810,8 +1953,29 @@ function protokollHtml(w, hoco, keyence = [], geschw = []) {
     + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(w.visum) + "</div></div>"
     + (art === "aql" && plan ? (() => { const a = aqlStand(k, w.werte || {}); return "<p><b>AQL-Ergebnis:</b> " + (a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen") + "</p>"; })() : "")
     + (w.bemerkung ? "<p><b>Bemerkung:</b> " + h(w.bemerkung) + "</p>" : "") + abschlussHtml(w, geschw) + "</div>"
+    // AQL Tabelle 2: alle Einzelmessungen, nur für uns (nicht im PDF für den Kunden)
+    + (art === "aql" && !kunde ? messdatenHtml(w, plan) : "")
     // Jeder angefügte Keyence-Bericht auf einer eigenen Seite (seit 1.978.0)
     + keyence.map((m) => "<div class='pdf-neue-seite'></div>" + keyenceHtml(m)).join("");
+}
+
+// Tabelle 2 im PDF: je Block höchstens 10 Masse nebeneinander, eine Zeile je Teil
+function messdatenHtml(w, plan) {
+  const k = w.kopf || {};
+  const liste = arbeitsliste(k.zeilen || [], gewaehlt(k)).filter((z) => !z.abschnitt && Array.isArray((w.werte[z.id] || {}).m) && w.werte[z.id].m.some((x) => String(x ?? "").trim()));
+  if (!liste.length) return "";
+  const n = Math.max(plan ? plan.n : 0, ...liste.map((z) => w.werte[z.id].m.length));
+  const bloecke = [];
+  for (let i = 0; i < liste.length; i += 10) bloecke.push(liste.slice(i, i + 10));
+  const rot = (v, t) => (istPruefen(v, t) === "schlecht" ? " style='color:#c00;font-weight:700'" : "");
+  return "<div class='pdf-neue-seite'></div>" + briefkopf() + "<div class='inhalt pbp'><h1>Messdaten (Tabelle 2, intern)</h1>"
+    + "<div class='pbp-kf'><div><small>HOCO Nr.</small>" + h(w.hoco_nr) + "</div><div><small>FA Nr.</small>" + h(w.fa_nr) + "</div><div><small>Datum</small>" + h(datumText(w.datum)) + "</div><div><small>Visum</small>" + h(w.visum) + "</div></div>"
+    + bloecke.map((b) => "<table style='margin-bottom:8px'><thead><tr><th>Teil</th>" + b.map((z) => "<th>" + h(z.nr) + "<br><small>" + gdtHtml(h(z.soll)) + "</small></th>").join("") + "</tr></thead><tbody>"
+      + [...Array(n)].map((_, i) => "<tr><td>" + (i + 1) + "</td>" + b.map((z) => { const v = w.werte[z.id].m[i]; return "<td" + rot(v, tolVon(z)) + ">" + h(v) + "</td>"; }).join("") + "</tr>").join("")
+      + "<tr><td><b>Min.</b></td>" + b.map((z) => "<td>" + h(w.werte[z.id].min) + "</td>").join("") + "</tr>"
+      + "<tr><td><b>Max.</b></td>" + b.map((z) => "<td>" + h(w.werte[z.id].max) + "</td>").join("") + "</tr>"
+      + "<tr><td><b>x̄</b></td>" + b.map((z) => "<td>" + h(w.werte[z.id].mw) + "</td>").join("") + "</tr>"
+      + "</tbody></table>").join("") + "</div>";
 }
 
 // Frischer Start der QS (2. Dezember 2026, 23:00 Schweizer Zeit): ältere Protokolle löscht „Alte löschen“

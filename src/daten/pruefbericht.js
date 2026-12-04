@@ -817,22 +817,84 @@ export function niveauNorm(v) {
   return { "1": "I", I: "I", "2": "II", II: "II", "3": "III", III: "III" }[t] || null;
 }
 
-// { buchstabe, n, ac, re, hundert } für Losgrösse, AQL und Niveau
-export function aqlPlan(los, aql, niveau = "II") {
+// Prüfart (Stichprobenart) nach ISO 2859-1 (seit 1.1077.0, Wunsch Patrick
+// 4. Dezember 2026: „AQL, Stichprobenart und so immer auswählen können“):
+// normal (Tabelle 2-A), verschärft (2-B) oder reduziert (2-C).
+export const PRUEFARTEN = [["normal", "normal"], ["verschaerft", "verschärft"], ["reduziert", "reduziert"]];
+export function pruefartNorm(v) {
+  const t = String(v ?? "").trim().toLowerCase();
+  if (!t) return null;
+  if (/^(n|norm)/.test(t)) return "normal";
+  if (/^(v|versch|tight)/.test(t)) return "verschaerft";
+  if (/^(r|red)/.test(t)) return "reduziert";
+  return null;
+}
+export const pruefartText = (v) => (PRUEFARTEN.find((x) => x[0] === (pruefartNorm(v) || "normal")) || PRUEFARTEN[0])[1];
+// Verschärft: Ac/Re der Tabelle 2-B (0/1, 1/2, 2/3, 3/4, 5/6, 8/9, 12/13, 18/19)
+const FOLGE_V = [1, 2, 3, 5, 8, 12, 18, 27];
+
+// { buchstabe, n, ac, re, hundert, art } für Losgrösse, AQL, Niveau und Prüfart.
+// Verschärft: gleiche Stichprobe wie normal, aber eine AQL-Stufe strenger
+// (Tabelle 2-B ist Tabelle 2-A um eine Spalte verschoben, mit eigener Ac-Folge).
+// Reduziert: Stichprobe zwei Kennbuchstaben kleiner (2-C, A/B/C = 2 Stück);
+// seit ISO 2859-1:1999 ohne Lücke zwischen Ac und Re, also die Pläne der
+// Tabelle 2-A mit dieser kleineren Stichprobe.
+export function aqlPlan(los, aql, niveau = "II", art = "normal") {
   los = Math.floor(Number(los) || 0);
   niveau = niveauNorm(niveau) || "II";
+  art = pruefartNorm(art) || "normal";
   const spalte = AQL_WERTE.indexOf(aqlStufe(aql));
   if (los < 2 || spalte < 0) return null;
   const nv = NIVEAU[niveau] || NIVEAU.II;
   const start = BUCHST.indexOf(nv[LOSE.findIndex((g) => los <= g)]);
-  let r = start;
+  const vers = art === "verschaerft";
+  let r = art === "reduziert" ? Math.max(0, start - 2) : start;
   for (let i = 0; i < 40; i++) {
-    const f = feld(r, spalte);
-    if (f === "d") { if (r < BUCHST.length - 1) { r++; continue; } return null; }
+    let f = feld(r, vers ? spalte - 1 : spalte);
+    if (vers && typeof f === "number" && f > 0) f = FOLGE_V[FOLGE.indexOf(f)];
+    if (f === "d") {
+      if (r < BUCHST.length - 1) { r++; continue; }
+      // Verschärft gibt es unter R noch S mit 3'150 Stück
+      if (vers) return { buchstabe: BUCHST[start], n: Math.min(3150, los), ac: 1, re: 2, hundert: 3150 >= los, art };
+      return null;
+    }
     if (f === "u") { if (r > 0) { r--; continue; } return null; }
     const n = UMFANG[r];
-    return { buchstabe: BUCHST[start], n: Math.min(n, los), ac: f, re: f + 1, hundert: n >= los };
+    return { buchstabe: BUCHST[start], n: Math.min(n, los), ac: f, re: f + 1, hundert: n >= los, art };
   }
+  return null;
+}
+
+// AQL-Vorgabe aus einem Text der ERP-Vorschriften lesen (seit 1.1077.0, Patrick
+// 4. Dezember 2026: „es soll eins vorschlagen, wenn bei Vorschrift bei ERP was
+// steht mit AQL“), z. B. „AQL 0.65 Red.“, „AQL 1,0 Niveau II verschärft“.
+// { aql, niveau, art, text } oder null, wenn kein AQL darin steht.
+export function aqlAusText(text) {
+  for (const zeile of String(text || "").split(/\n/)) {
+    const m = /\bAQL\b\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i.exec(zeile);
+    if (!m) continue;
+    const rest = zeile.slice(m.index);
+    const nv = /(?:prüf)?(?:niveau|level|stufe|pn)\s*[:=]?\s*(III|II|I|[123])\b/i.exec(rest)
+      || /\bAQL\s*[:=]?\s*[\d.,]+\s*[\/,;]?\s*(III|II|I)\b/i.exec(rest);
+    const art = /\b(red(?:\.|uziert|uced)?)(?![a-z])/i.test(rest) ? "reduziert"
+      : /\b(versch(?:\.|ärft|aerft)?|tightened)(?![a-z])/i.test(rest) ? "verschaerft" : null;
+    return { aql: aqlZahl(m[1]), niveau: nv ? niveauNorm(nv[1]) : null, art, text: zeile.trim() };
+  }
+  return null;
+}
+// Vorschlag aus den Vorschriften des ERP-Artikels: zuerst die Prüfvorgaben, dann die übrigen Bereiche
+export async function aqlAusErp(hoco) {
+  if (!hoco) return null;
+  try {
+    const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("daten").eq("art", "hofer").eq("nr", hoco).limit(1), 8000, "Artikel");
+    const vs = (!r.error && (r.data || [])[0] && ((r.data[0].daten || {}).vorschriften)) || {};
+    const reihe = ["pruef", ...Object.keys(vs).filter((k) => k !== "pruef" && k !== "punkte")];
+    for (const k of reihe) {
+      const t = typeof vs[k] === "string" ? vs[k] : Array.isArray(vs[k]) ? vs[k].join("\n") : "";
+      const a = aqlAusText(t);
+      if (a && a.aql != null) return a;
+    }
+  } catch (f) { /* ohne ERP einfach kein Vorschlag */ }
   return null;
 }
 
