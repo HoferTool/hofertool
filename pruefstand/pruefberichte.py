@@ -471,8 +471,8 @@ with sync_playwright() as p:
     pruefe(any(x.startswith("66666-0001:rot") for x in reihe) and any(x.startswith("66666-0002:orange") for x in reihe) and any(x.startswith("66666-0003::") for x in reihe), "Farben rot / orange / keine")
     bg = pg.eval_on_selector("[data-pbohne='66666-0001'] td", "e => getComputedStyle(e).backgroundColor")
     pruefe(bg == "rgb(253, 236, 234)", "rot nur leicht: " + bg)
-    # Zeichnung überall (1.1079.0): in „Nächste Berichte“, den Vorlagen und den Spalten anstehend
-    pruefe(pg.locator("#pb-ohne-liste [data-pbzeichnung]").count() > 0 and pg.locator("#pb-letzte-liste [data-pbzeichnung]").count() > 0 and pg.locator("#pb-todo [data-pbzeichnung]").count() > 0, "Knopf Zeichnung in allen Listen")
+    # Zeichnung nur oben in einem Bericht, nicht auf der Startseite (1.1079.1)
+    pruefe(pg.locator("#pb-listen [data-pbzeichnung], #pb-todo [data-pbzeichnung]").count() == 0, "Startseite ohne Knopf Zeichnung (1.1079.1)")
     # Knöpfe am Zeilenende nie abgeschnitten (Patrick 4. Dezember 2026: „die Hälfte ist ja abgeschnitten“)
     for b, hh in [(1440, 900), (1280, 800), (820, 1180), (390, 844)]:
         pg.set_viewport_size({"width": b, "height": hh}); pg.wait_for_timeout(500)
@@ -480,6 +480,7 @@ with sync_playwright() as p:
     pg.set_viewport_size({"width": 1440, "height": 900}); pg.wait_for_timeout(400)
     pg.click("[data-pbohne='88888-0001']"); pg.wait_for_timeout(1000)
     pruefe("88888-0001" in pg.inner_text("[data-pstblatt] .betrachter__titel") if pg.locator("[data-pstblatt]").count() else False, "Tippen öffnet gleich das Masse-Blatt")
+    pruefe(pg.locator("[data-pstblatt] [data-pbzeichnung]").count() == 1, "Masse-Blatt hat oben den Knopf Zeichnung")
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
     br.close()
 print("Fehler:", "keine" if not fehler else fehler)

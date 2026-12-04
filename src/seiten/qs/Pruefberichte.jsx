@@ -60,7 +60,9 @@ const zeitText = (d) => { if (!d) return ""; const x = new Date(d); return datum
 // (Wunsch Patrick 25. November 2026: „dafür brauchts keine Rechte, jeder darf das ausfüllen und Freigabe erteilen“)
 const darf = () => !alt.istExtern() && alt.meineRolle() !== "dienst";
 
-// Zeichnung: ZeichnungKnopf aus zeichnungKnopf.jsx (seit 1.1079.0 auch in den Listen)
+// Zeichnung: ZeichnungKnopf aus zeichnungKnopf.jsx, in jeder Ansicht eines Berichts oben (Protokoll,
+// Checkliste, Vorlage, Masse-Blatt), nicht auf der Startseite der Prüfberichte (seit 1.1079.1,
+// Patrick 4. Dezember 2026: „auf der Startseite von Berichte soll es nicht da sein“)
 
 
 const ENTSCHEIDE = [["freigabe", "Freigabe"], ["nacharbeit", "Nacharbeit / Sortieren"], ["neu", "Neuanfertigung"]];
@@ -628,7 +630,6 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                       <b>{t.j.job_number}</b>
                       <small>{t.j.maschine || "?"} · {t.zwischen ? "Zwischenkontrolle" : (STAND[t.j.plan_status] || "")}{t.runde ? " · " + rundeText(t.runde) + " fehlt" : t.p ? " · in Arbeit" : ""}{id === "erstteil" ? prodKurz(prod.get(t.j.id)) : ""}</small>
                     </button>
-                    <ZeichnungKnopf hoco={t.j.job_number} klein />
                     {darf() ? <button type="button" className="pb-todo__alt" data-pbalt={t.j.id} title="Von Hand ohne System geprüft: überspringen, der Ablauf geht weiter"
                       onClick={async () => { if (await altGeprueft(t)) neu(); }}>Skip</button> : null}
                   </li>
@@ -683,7 +684,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                     <td className="klein nowrap" data-pbletzteseiten="" title={x.dateien.map((d) => d.name).join(", ")}>{x.dateien.length || ""}</td>
                     <td className="klein nowrap" data-pbletzteprot="">{x.fertig || ""}</td>
                     <td className="klein nowrap">{zeitText(x.zeit)}</td>
-                    <td className="nowrap"><ZeichnungKnopf hoco={x.hoco} klein /> <button type="button" className="knopf knopf--klein" data-pbletzteansehen={x.d.id}
+                    <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbletzteansehen={x.d.id}
                       title="Vorlage bearbeiten, links die abgeschlossenen Protokolle als PDF"
                       onClick={(e) => { e.stopPropagation(); vorlageAnsehen(x); }}>Bericht</button></td>
                   </tr>
@@ -2081,7 +2082,7 @@ export function ArtOhneBericht({ oeffnen }) {
                 <td className="klein nowrap">{x.idx}</td>
                 <td className="klein">{x.maschine || "?"}</td>
                 <td className="klein nowrap" title={STAND[x.plan_status] || x.plan_status}>{x.planned_from ? datumText(x.planned_from) : STAND[x.plan_status] || x.plan_status}</td>
-                <td className="nowrap"><ZeichnungKnopf hoco={x.job_number} klein /> <button type="button" className="knopf knopf--klein" data-pbohneknopf={was(x)}
+                <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbohneknopf={was(x)}
                   onClick={(e) => { e.stopPropagation(); oeffnen(x.job_number, x.idx, x.hatMasse); }}>{was(x)}</button></td>
               </tr>
             ))}
