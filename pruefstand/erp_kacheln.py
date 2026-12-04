@@ -36,7 +36,8 @@ with sync_playwright() as p:
         pg.mouse.move(q["x"] + q["width"]/2 + (z["x"] + 5 - q["x"] - q["width"]/2) * i / 15, q["y"] + q["height"]/2 + (z["y"] - q["y"]) * i / 15); pg.wait_for_timeout(20)
     pg.mouse.up(); pg.wait_for_timeout(400)
     nachher = ids()
-    pruefe(nachher[0] == "statistik", "Ziehen setzt Statistik nach vorne: %s" % nachher[:3])
+    erwartet = vorher[:]; i = erwartet.index("statistik"); erwartet[0], erwartet[i] = "statistik", vorher[0]
+    pruefe(nachher == erwartet, "Ziehen tauscht nur die zwei Kacheln: %s" % nachher)
     pruefe(pg.locator("[data-erp-reiter='auftrag'].aktiv").count() == 1, "Ziehen wechselt den Reiter nicht")
     gesp = pg.evaluate("(window.TEST && TEST.daten.profiles.find(x => x.id === 'u1') || {}).einstellungen") or {}
     pruefe(str(gesp.get("erpReiterReihe", "")).startswith("statistik,"), "Reihenfolge je Person gespeichert: %s" % gesp.get("erpReiterReihe"))

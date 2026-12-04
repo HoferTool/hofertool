@@ -176,7 +176,7 @@ function ErpKacheln({ liste, reiter, waehlen, reihe, setReihe }) {
   const zug = useRef(null);
   const runter = (e, id) => {
     if (e.button > 0) return;
-    zug.current = { id, x: e.clientX, y: e.clientY, aktiv: false, reihe: reihe.slice() };
+    zug.current = { id, x: e.clientX, y: e.clientY, aktiv: false, start: reihe.slice(), reihe: reihe.slice() };
     const bewegen = (ev) => {
       const z = zug.current; if (!z) return;
       if (!z.aktiv && Math.hypot(ev.clientX - z.x, ev.clientY - z.y) < 8) return;
@@ -184,11 +184,16 @@ function ErpKacheln({ liste, reiter, waehlen, reihe, setReihe }) {
       const ziel = document.elementFromPoint(ev.clientX, ev.clientY);
       const k = ziel && ziel.closest("[data-erp-reiter]");
       const zid = k && k.getAttribute("data-erp-reiter");
-      if (zid && zid !== z.id) {
-        const r = z.reihe.filter((x) => x !== z.id);
-        r.splice(z.reihe.indexOf(zid), 0, z.id);
-        z.reihe = r; setReihe(r);
+      // Seit 1.1064.2 tauschen nur die zwei Kacheln den Platz, die anderen bleiben stehen
+      // (Patrick 4. Dezember 2026: „sollen sich nur die positionen dieser 2 kacheln austauschen“).
+      // Immer von der Reihenfolge beim Anfassen aus, damit Überfahren anderer Kacheln nichts mischt.
+      // Über der eigenen Lücke: zurück auf den Anfang.
+      const r = z.start.slice();
+      if (zid) {
+        const a = r.indexOf(z.id), b = r.indexOf(zid);
+        if (a >= 0 && b >= 0 && a !== b) { r[a] = zid; r[b] = z.id; }
       }
+      if (zid && r.join() !== z.reihe.join()) { z.reihe = r; setReihe(r); }
     };
     const los = () => {
       const z = zug.current;

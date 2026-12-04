@@ -2093,3 +2093,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1063.0 (4. Dezember 2026): HOCO Nr. im Auftragsfenster: HOCO Nr. oder ERP-Artikel
 - Tipp auf die HOCO Nr. oben links im Auftragsfenster der Planwand öffnet eine kleine Auswahl „📇 HOCO Nr. öffnen“ / „🔩 ERP-Artikel öffnen“ (`HocoNrWahl` in `AuftragFenster.jsx`, Wunsch Patrick: „wählen, ob ich in hoco Nr. springe, oder direkt in den erp artikel“). Escape oder Klick daneben schliesst nur die Auswahl. Ohne Recht auf ERP-Artikel (`erpBereichDarf("artikel")`) wie bisher gleich die HOCO Nummern; Externe sehen keinen Verweis.
 - ERP-Artikel: `erpArtikelOeffnen(nr)` in `erpFenster.js` öffnet die ERP-App mit `#/erp/artikel/<HOCO Nr.>` (am Computer im ERP-Fenster, sonst neuer Tab); `ErpInhalt.jsx` wechselt in den Reiter Artikel und öffnet das Artikelfenster (aktiver Artikel mit neustem Index), ohne Artikel eine Meldung. Prüfstand `auftrag_hoco_stamm.py`, neu `erp_artikel_aus_planwand.py`.
+
+## 1.1064.2 (4. Dezember 2026): ERP-Kacheln tauschen beim Ziehen nur den Platz
+- Eine Kachel auf eine andere ziehen tauscht nur diese zwei, die übrigen bleiben stehen (Patrick: „sollen sich nur die positionen dieser 2 kacheln austauschen“). Test `erp_kacheln.py`.
