@@ -58,7 +58,7 @@ async function verlassenOk() {
 }
 export function kalkulationZurueck() { return zurueckFn ? zurueckFn() : false; }
 
-// Eine Kalkulation von aussen öffnen (seit 1.1062.0, Rechtsklick auf die Artikel-Nr.
+// Eine Kalkulation von aussen öffnen (seit 1.1063.0, Rechtsklick auf die Artikel-Nr.
 // im ERP-Artikel, Wunsch Patrick 4. Dezember 2026). Ist die Seite noch nicht offen,
 // nimmt sie die gemerkte Nummer beim Aufgehen; ist sie offen, hört sie auf das Ereignis.
 export function kalkulationVonAussen(id) {
