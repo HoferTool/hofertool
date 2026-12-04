@@ -8,10 +8,11 @@
 //  (src/teile/seitenSuche.js); die HOCO Nummern bleiben auf Start,
 //  Planwand und Infoboard und hinter dem Knopf „HOCO Nr. suchen“.
 // =================================================================
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { seitenSuche, seitenTreffer } from "../teile/seitenSuche.js";
+import { erpSucheMoeglich, erpSucheAn, erpSucheSetzen, erpTrefferOeffnen, useErpSuche } from "../daten/erpSuche.js";
 
 const ARTEN = {
   auftrag:   { name: "Aufträge",    zeichen: "▤" },
@@ -41,6 +42,12 @@ function SucheAlles({ zu }) {
   const [eintraege, setEintraege] = useState(null);
   const [text, setText] = useState("");
   const [markiert, setMarkiert] = useState(null);
+  // Haken „auch im HOFER-ERP“ (seit 1.1082.0): nur wer das ERP sieht, nie Externe
+  const [erpMoeglich] = useState(erpSucheMoeglich);
+  const [mitErp, setMitErp] = useState(erpSucheAn);
+  const erp = useErpSuche(text, erpMoeglich && mitErp);
+  // Enter, während das ERP noch sucht: gibt es danach genau einen Treffer, geht er gleich auf
+  const enterWartet = useRef(0);
 
   useEffect(() => {
     let weg = false;
@@ -54,30 +61,45 @@ function SucheAlles({ zu }) {
   }, [hoco]);
 
   const bereit = hoco ? !!daten : !!eintraege;
-  const treffer = !bereit ? [] : hoco ? alt.sucheTreffer(daten, text) : seitenTreffer(eintraege, text);
+  const lokal = !bereit ? [] : hoco ? alt.sucheTreffer(daten, text) : seitenTreffer(eintraege, text);
+  const erpTreffer = mitErp && erp.text === text.trim() ? erp.treffer : [];
+  const erpSucht = mitErp && text.trim().length >= 2 && (erp.laedt || erp.text !== text.trim());
+  const treffer = lokal.concat(erpTreffer);
   // Ist eine HOCO Nr. (oder ein Name) vollständig eingetippt, steht ihr
   // Treffer schon bereit: Enter öffnet ihn direkt (Wunsch 5. Oktober 2026).
   // Mit den Pfeiltasten wählt man wie bisher.
   const genau = treffer.findIndex((x) => String(x.titel).toLowerCase() === text.trim().toLowerCase());
   const stelle = markiert === null ? Math.max(0, genau)
     : Math.min(markiert, Math.max(0, treffer.length - 1));
-  const springen = (x) => { zu(); if (hoco) alt.sucheSpringen(x); else seite.springen(x); };
+  const springen = (x) => { zu(); if (x.erp) erpTrefferOeffnen(x); else if (hoco) alt.sucheSpringen(x); else seite.springen(x); };
+  useEffect(() => {
+    if (!enterWartet.current || erpSucht) return;
+    const frisch = Date.now() - enterWartet.current < 4000;
+    enterWartet.current = 0;
+    if (frisch && treffer.length === 1) springen(treffer[0]);
+  }, [erpSucht, treffer.length]);
+  const erpUmschalten = (an) => {
+    setMitErp(an); erpSucheSetzen(an); setMarkiert(null);
+    requestAnimationFrame(() => { const f = document.getElementById("suche-alles-feld"); if (f) f.focus(); });
+  };
   const umschalten = () => {
     setHoco(!hoco); setMarkiert(null);
     requestAnimationFrame(() => { const f = document.getElementById("suche-alles-feld"); if (f) f.focus(); });
   };
-  const gruppeVon = (x) => (hoco ? ARTEN[x.art].name : x.gruppe);
+  const gruppeVon = (x) => (x.erp ? x.gruppe : hoco ? ARTEN[x.art].name : x.gruppe);
 
   const taste = (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setMarkiert(Math.min(treffer.length - 1, stelle + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setMarkiert(Math.max(0, stelle - 1)); }
+    else if (e.key === "Enter" && erpSucht && !lokal.length) { e.preventDefault(); enterWartet.current = Date.now(); }
     else if (e.key === "Enter" && treffer[stelle]) { e.preventDefault(); springen(treffer[stelle]); }
   };
 
   let inhalt;
   if (!bereit) inhalt = <div className="laedt">Wird geladen …</div>;
   else if (text.trim().length < 2) inhalt = <p className="hinweis">Mindestens zwei Zeichen eingeben.</p>;
-  else if (!treffer.length) inhalt = <p className="hinweis">Nichts gefunden zu „{text.trim()}".</p>;
+  else if (!treffer.length && erpSucht) inhalt = <div className="laedt">Sucht im HOFER-ERP …</div>;
+  else if (!treffer.length) inhalt = <p className="hinweis">Nichts gefunden zu „{text.trim()}"{mitErp ? " (auch nicht im HOFER-ERP)" : ""}.</p>;
   else {
     inhalt = treffer.map((x, i) => (
       <Fragment key={i}>
@@ -85,12 +107,14 @@ function SucheAlles({ zu }) {
           && <div className="suche-alles__gruppe">{gruppeVon(x)}</div>}
         <button type="button" className={"suche-alles__treffer" + (i === stelle ? " aktiv" : "")}
           data-treffer={i} onClick={() => springen(x)}>
-          <span className="suche-alles__zeichen">{hoco ? ARTEN[x.art].zeichen : x.zeichen || "•"}</span>
+          <span className="suche-alles__zeichen">{x.erp ? x.zeichen : hoco ? ARTEN[x.art].zeichen : x.zeichen || "•"}</span>
           <span className="suche-alles__text"><b>{x.titel}</b>{x.zeile && <span>{x.zeile}</span>}</span>
         </button>
       </Fragment>
     ));
+    if (erpSucht) inhalt = inhalt.concat(<div key="erp-laedt" className="suche-alles__erp-laedt">Sucht im HOFER-ERP …</div>);
   }
+  if (bereit && mitErp && erp.fehler && !erpSucht) inhalt = [<p key="erp-f" className="hinweis" data-erp-suche-fehler="">{erp.fehler}</p>].concat(inhalt);
 
   return (
     <div className="dialog suche-alles">
@@ -106,6 +130,10 @@ function SucheAlles({ zu }) {
         <button type="button" className="linkknopf" id="suche-alles-umschalten" onClick={umschalten}>
           {hoco ? "Zurück zu " + seite.name : "HOCO Nr. suchen"}</button>
       </div>}
+      {erpMoeglich && <label className="suche-alles__erp" id="suche-alles-erp">
+        <input type="checkbox" checked={mitErp} onChange={(e) => erpUmschalten(e.target.checked)} />
+        <span>Auch im HOFER-ERP suchen <small>(Artikel, Kunden, Lieferanten, Aufträge und andere Belege)</small></span>
+      </label>}
       <div className="suche-alles__liste" id="suche-alles-liste">{inhalt}</div>
     </div>
   );

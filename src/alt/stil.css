@@ -19034,3 +19034,19 @@ body.dunkel .pb-nd-knopf:hover { background: rgba(255,255,255,.12); }
 .hoco-fenster > section.karte > .karte__kopf .karte__aktionen { margin-left: auto; }
 .hoco-fenster > section.karte > .suchleiste { margin-bottom: 12px; }
 .hoco-fenster > section.karte > .suchleiste input { width: 100%; box-sizing: border-box; }
+/* Suche oben: Haken „Auch im HOFER-ERP suchen“ (seit 1.1082.0) */
+.suche-alles__erp { display: flex; align-items: center; gap: 8px; padding: 7px 16px; font-size: .85rem;
+                    border-bottom: 1px solid var(--linie); cursor: pointer; user-select: none; }
+.suche-alles__erp input { width: 18px; height: 18px; margin: 0; flex: none; cursor: pointer; }
+.suche-alles__erp small { color: var(--gedaempft); }
+.suche-alles__erp-laedt { padding: 8px 16px; font-size: .8rem; color: var(--gedaempft); }
+@media (max-width: 640px) { .suche-alles__erp small { display: block; } }
+/* Planwand-Suche: Treffer im HOFER-ERP gleich unter dem Feld (seit 1.1082.0) */
+.su-erp__haken { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: .9rem; }
+.su-erp__haken input { width: 18px; height: 18px; margin: 0; }
+.su-erp__liste { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 40vh; overflow-y: auto; }
+.su-erp__treffer { display: flex; gap: 8px; align-items: flex-start; text-align: left; width: 100%;
+                   padding: 6px 8px; border: 1px solid var(--linie); border-radius: 8px; background: transparent;
+                   cursor: pointer; font: inherit; color: inherit; }
+.su-erp__treffer:hover { border-color: var(--akzent, #2f6fdf); }
+.su-erp__treffer small { display: block; color: var(--gedaempft); font-size: .78rem; }

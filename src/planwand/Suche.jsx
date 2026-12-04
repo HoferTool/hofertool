@@ -10,6 +10,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "../teile/Fenster.jsx";
+import { erpSucheMoeglich, erpSucheAn, erpSucheSetzen, erpTrefferOeffnen, useErpSuche } from "../daten/erpSuche.js";
 
 const ZEITRAUM = [["alle", "Ganze Planung"], ["abheute", "Ab heute"],
                   ["vorher", "Vor heute"], ["datum", "Ab Datum"]];
@@ -25,6 +26,12 @@ function SucheFenster({ b, zu }) {
   const [zeit, setZeit] = useState("alle");
   const [datum, setDatum] = useState("");
   const [reihe, setReihe] = useState(plan.sucheReihe || "neu");
+  // Auch im HOFER-ERP suchen (seit 1.1082.0): die Treffer stehen gleich unter dem Feld,
+  // ein Klick öffnet sie in der ERP-App; „Suchen“ sucht wie bisher auf der Planwand
+  const [erpMoeglich] = useState(erpSucheMoeglich);
+  const [mitErp, setMitErp] = useState(erpSucheAn);
+  const erp = useErpSuche(text, erpMoeglich && mitErp);
+  const erpSucht = mitErp && text.trim().length >= 2 && (erp.laedt || erp.text !== text.trim());
 
   const zeitWaehlen = (w) => {
     setZeit(w);
@@ -50,6 +57,23 @@ function SucheFenster({ b, zu }) {
         <input type="text" id="su-text" data-fokus="" value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); suchen(); } }} /></label>
+
+      {erpMoeglich && <div className="feld su-erp">
+        <label className="su-erp__haken" id="su-erp">
+          <input type="checkbox" checked={mitErp} onChange={(e) => { setMitErp(e.target.checked); erpSucheSetzen(e.target.checked); }} />
+          <span>Auch im HOFER-ERP suchen</span>
+        </label>
+        {mitErp && text.trim().length >= 2 && <div className="su-erp__liste" id="su-erp-liste">
+          {erpSucht ? <div className="klein">Sucht im HOFER-ERP …</div>
+            : erp.fehler ? <div className="klein">{erp.fehler}</div>
+            : !erp.treffer.length ? <div className="klein">Im HOFER-ERP nichts gefunden.</div>
+            : erp.treffer.map((x, i) => (
+              <button key={i} type="button" className="su-erp__treffer" data-erp-treffer={i}
+                onClick={() => { zu(); erpTrefferOeffnen(x); }}>
+                <span>{x.zeichen}</span><span><b>{x.titel}</b>{x.zeile && <small>{x.zeile}</small>}</span>
+              </button>))}
+        </div>}
+      </div>}
 
       <div className="feld"><span className="feldlabel">Zeitraum</span>
         <div className="su-zeitgitter" id="su-zeitwahl">

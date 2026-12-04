@@ -87,6 +87,15 @@ export function erpArtikelOeffnen(nr, fenster) {
     ziel, fenster, ohneApp: !!(window.TEST && window.TEST.erpOhneApp) });
 }
 
+// Einen Kunden oder Lieferanten bzw. einen Artikel über seine id in der ERP-App öffnen (seit 1.1082.0,
+// aus der Suche oben „auch im HOFER-ERP“). Gleicher Weg wie erpArtikelOeffnen; über die id, weil
+// Werkzeug- und Rohmaterialnummern Schrägstriche und Leerzeichen haben können.
+export function erpZielOeffnen(art, id) {
+  const ziel = art + "/" + encodeURIComponent(String(id || ""));
+  return appStarten({ merk: APP_MERK, protokoll: "web+hofererp", adresse: erpAdresse(ziel), name: NAME, titel: "das ERP",
+    ziel, ohneApp: !!(window.TEST && window.TEST.erpOhneApp) });
+}
+
 // In der ERP-App: Start über web+hofererp:<ziel> (?start=…) in die Adresse #/erp/<ziel> übersetzen,
 // beim ersten Start und wenn das schon offene App-Fenster einen neuen Aufruf bekommt
 function startZiel(url) {
@@ -95,7 +104,7 @@ function startZiel(url) {
     const m = decodeURIComponent(s).match(/^web\+hofererp:(.+)$/i);
     if (!m) return null;
     const z = decodeURIComponent(m[1]);
-    return /^(artikel|beleg)\/[^?#]+$/.test(z) ? z : null;
+    return /^(artikel|artikelid|partner|beleg)\/[^?#]+$/.test(z) ? z : null;
   } catch (f) { return null; }
 }
 if (erpApp) {
