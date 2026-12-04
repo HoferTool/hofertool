@@ -185,7 +185,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1060.1";
+const APP_VERSION = "1.1061.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -266,10 +266,11 @@ function escapeZurueck() {
     const inhalt = document.getElementById("inhalt");
     if (!ARCHIV && profil && !istExtern() && inhalt && !document.querySelector("#pad")) {
       // Innerste Reiterleiste zuerst (Spezialwerkzeuge in Bestellungen)
-      const leisten = [...inhalt.querySelectorAll(".reiter")].reverse();
+      // .erp-kacheln: Hauptreiter im HOFER-ERP als Kacheln (seit 1.1061.0)
+      const leisten = [...inhalt.querySelectorAll(".reiter, .erp-kacheln")].reverse();
       for (const l of leisten) {
-        const knoepfe = l.querySelectorAll(".reiter__knopf");
-        if (knoepfe.length > 1 && !knoepfe[0].classList.contains("aktiv") && l.querySelector(".reiter__knopf.aktiv")) {
+        const knoepfe = l.querySelectorAll(".reiter__knopf, .erp-kachel");
+        if (knoepfe.length > 1 && !knoepfe[0].classList.contains("aktiv") && l.querySelector(".reiter__knopf.aktiv, .erp-kachel.aktiv")) {
           e.preventDefault();
           knoepfe[0].click();
           return;

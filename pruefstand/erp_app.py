@@ -27,9 +27,9 @@ with sync_playwright() as p:
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
     pruefe(pg.url.endswith("/erp/#/erp"), "Escape bleibt im ERP: " + pg.url)
-    pruefe(pg.locator(".erp > .reiter .reiter__knopf.aktiv").first.get_attribute("data-erp-reiter") != "auftrag", "Escape geht einen Reiter zurück")
+    pruefe(pg.locator(".erp-kacheln .erp-kachel.aktiv").first.get_attribute("data-erp-reiter") != "auftrag", "Escape geht einen Reiter zurück")
     for _ in range(5):
-        if "aktiv" in pg.locator(".erp > .reiter .reiter__knopf").first.get_attribute("class"): break
+        if "aktiv" in pg.locator(".erp-kacheln .erp-kachel").first.get_attribute("class"): break
         pg.evaluate("document.activeElement && document.activeElement.blur()")
         pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     pg.evaluate("document.activeElement && document.activeElement.blur()")

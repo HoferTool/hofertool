@@ -2077,3 +2077,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1058.0 (3. Dezember 2026): Von Hand ergänzte Artikel-Vorgaben werden verfolgt
 - Neue Punkte in den Vorschriften eines bestehenden ERP-Artikels (ausser Material Infos) gelten als „neue Vorgaben“ wie D5-Massnahmen aus Reklamationen: Pad beim Einrichten, Erstteil, Endkontrolle, Auftragsfenster, QMS KVP. Herkunft „im Artikel ergänzt“. Test `pruefstand/erp_hand_vorgaben.py`.
+
+## 1.1061.0 (4. Dezember 2026): HOFER-ERP-Hauptreiter als Kacheln mit Zeichen
+- Die Hauptreiter im HOFER-ERP sind kleine blaue Kacheln wie in Logistik, je mit Zeichen, alle in einer Linie (Spalten = Anzahl Kacheln). iPad hoch und Handy nur Zeichen, der Name des offenen Reiters steht darunter. Ziehen verschiebt, Reihenfolge je Person in `erpReiterReihe` (`ErpKacheln` in `ErpInhalt.jsx`). Escape geht auf die erste Kachel (`.erp-kacheln` in der Escape-Regel von `app.js`). Test `pruefstand/erp_kacheln.py`.

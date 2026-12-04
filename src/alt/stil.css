@@ -18857,3 +18857,38 @@ body.dunkel .erp-vs-punkt__herkunft--hand { background: #123e66; }
   #pad .pad-karte2--hoco .pad-hocotext { flex: none; }
   #pad .pad-rkm-feld { flex: none; max-height: none; overflow: visible; }
 }
+
+/* 1.1061.0: Hauptreiter im HOFER-ERP als kleine Kacheln wie in Logistik, alle in einer Linie
+   (Patrick 4. Dezember 2026). Spalten = Anzahl Kacheln, darum immer eine Linie. */
+.erp-kacheln { display: grid; grid-template-columns: repeat(var(--erp-kacheln, 12), minmax(0, 1fr)); gap: 6px; margin: 0 0 12px; }
+.erp-kachel { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-width: 0; padding: 7px 4px 6px; border: 1px solid #1d4f8f; border-radius: 10px; color: #fff; cursor: pointer; font: inherit;
+  background: linear-gradient(135deg, #0b2a55 0%, #12407e 55%, #1b5fae 100%);
+  box-shadow: 0 3px 10px rgba(11,42,85,.22); transition: transform .15s ease, box-shadow .15s ease;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.erp-kachel::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 100% 0%, rgba(140,210,255,.28), transparent 55%); }
+.erp-kachel:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(11,42,85,.32); }
+.erp-kachel.aktiv { outline: 3px solid #7cc4ff; outline-offset: 1px;
+  background: linear-gradient(135deg, #12407e 0%, #1b5fae 55%, #2f7fd6 100%); }
+.erp-kachel__zeichen { font-size: 22px; line-height: 1; filter: drop-shadow(0 0 6px rgba(140,210,255,.6)); }
+.erp-kachel__titel { max-width: 100%; font-size: 12.5px; font-weight: 700; line-height: 1.15; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.erp-kacheln__name { display: none; }
+body.zieh-laeuft .erp-kachel { touch-action: none; cursor: grabbing; }
+body.dunkel .erp-kachel { border-color: #2d5f9f; }
+@media (max-width: 1200px) { .erp-kacheln { gap: 4px; } .erp-kachel { padding: 6px 2px 5px; } .erp-kachel__titel { font-size: 10.5px; } .erp-kachel__zeichen { font-size: 19px; } }
+/* iPad hoch und Handy: nur die Zeichen (Namen würden abgeschnitten), der Name des offenen Reiters steht darunter */
+@media (max-width: 1000px) {
+  .erp-kacheln { margin-bottom: 4px; }
+  .erp-kachel { padding: 8px 0; }
+  .erp-kachel__titel { display: none; }
+  .erp-kachel__zeichen { font-size: 24px; }
+  .erp-kacheln__name { display: block; margin: 0 0 10px; font-weight: 700; font-size: 14px; }
+}
+@media (max-width: 700px) {
+  .erp-kacheln { gap: 3px; }
+  .erp-kachel { padding: 6px 0; border-radius: 7px; }
+  .erp-kachel__zeichen { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .erp-kachel { transition: none; } .erp-kachel:hover { transform: none; } }

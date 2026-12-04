@@ -1,7 +1,7 @@
 // Test ERP: Hauptseite mit Reitern. Lädt alle ERP-Tabellen auf einmal,
 // für die Testversion sind es wenige Zeilen.
 import { teilMerken } from "../../teile/wiederherstellen.js";
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useDaten, useGemerkt } from "../../bruecke.jsx";
 import { allesLaden } from "../../daten/erp.js";
 import Stammdaten, { Artikel } from "./Stammdaten.jsx";
@@ -26,11 +26,22 @@ const Qms = lazy(() => import("../QmAlternativ.jsx"));
 // (Wunsch Patrick 21. November 2026; 27. November 2026: Artikel nach Kalkulation,
 // Stammdaten nach Rechnungen, kein Lagerjournal mehr; 28. November 2026: Fibu unter
 // Rechnungen, neu Statistik mit Auftrags- und Bestelljournal)
+// Seit 1.1061.0 als kleine Kacheln mit Zeichen wie in Logistik, alle in einer Linie,
+// Reihenfolge je Person ziehbar (Patrick 4. Dezember 2026: „mach mir für die hauptreiter
+// im erp auch kacheln wie bei logistik. aber nicht so gross. es müssen alle auf einer
+// linie platz haben … diese sollen auch benutzer definiert angeordnet werden können“)
 const REITER = [
-  ["kalk", "Kalkulation"], ["artikel", "Artikel"],
-  ["auftrag", "Aufträge"], ["fertigung", "Fertigung"], ["bestellung", "Bestellungen"], ["logistik", "Logistik"], ["lieferschein", "Lieferscheine"],
-  ["rechnung", "Rechnungen"], ["reklamation", "Reklamationen"], ["qms", "QMS"], ["stamm", "Stammdaten"], ["statistik", "Statistik"],
+  ["kalk", "Kalkulation", "🧮"], ["artikel", "Artikel", "🔩"],
+  ["auftrag", "Aufträge", "📝"], ["fertigung", "Fertigung", "⚙️"], ["bestellung", "Bestellungen", "🛒"], ["logistik", "Logistik", "🚚"], ["lieferschein", "Lieferscheine", "📄"],
+  ["rechnung", "Rechnungen", "💰"], ["reklamation", "Reklamationen", "⚠️"], ["qms", "QMS", "✅"], ["stamm", "Stammdaten", "🗂️"], ["statistik", "Statistik", "📊"],
 ];
+// Eigene Reihenfolge je Person in den Einstellungen (wie erpLogistikReihe);
+// unbekannte fallen weg, neue Reiter kommen hinten dazu
+const REIHE = "erpReiterReihe";
+function reiheLesen() {
+  const r = String((alt.einstellungWert && alt.einstellungWert(REIHE, "")) || "").split(",").filter(Boolean);
+  return r.filter((id) => REITER.some(([w]) => w === id)).concat(REITER.map(([w]) => w).filter((id) => !r.includes(id)));
+}
 // Reklamationen sehen wie bisher nur Admins (die Datenbank lässt nur sie
 // lesen, bin_admin()); darum kein Gruppenrecht, Externe nie
 // QMS sieht, wer es auch im Menü sieht (Admins oder Vermerk qmSehen, nie Externe,
@@ -69,7 +80,8 @@ export default function ErpInhalt({ auffrischen }) {
   // Nur die Reiter, die die Gruppe der Person sehen darf (seit 1.969.0, Einstellungen → Benutzer)
   const [gruppenDa, setGruppenDa] = useState(false);
   useEffect(() => { gruppenLaden().then(() => setGruppenDa(true)); }, [auffrischen]);
-  const reiterFrei = REITER.filter(([w]) => reiterDarf(w));
+  const [reihe, setReihe] = useState(reiheLesen);
+  const reiterFrei = reihe.map((id) => REITER.find(([w]) => w === id)).filter((r) => r && reiterDarf(r[0]));
   const [reiterWahl, setReiter] = useState(() => reiterAusAdresse() || gemerkt.reiter);
   // „Zur Kalkulation“ in den Stammdaten wechselt den Reiter (seit 1.995.0 ist das ERP eine eigene App)
   useEffect(() => { const f = (e) => setReiter(e.detail); window.addEventListener("hofer-erp-reiter", f); return () => window.removeEventListener("hofer-erp-reiter", f); }, []);
@@ -97,10 +109,7 @@ export default function ErpInhalt({ auffrischen }) {
   return (
     <div className="erp">
       <ErpHeld />
-      <div className="reiter">
-        {reiterFrei.map(([w, t]) => <button key={w} className={"reiter__knopf" + (reiter === w ? " aktiv" : "")} data-erp-reiter={w}
-          onClick={() => setReiter(w)}>{t}</button>)}
-      </div>
+      <ErpKacheln liste={reiterFrei} reiter={reiter} waehlen={setReiter} reihe={reihe} setReihe={setReihe} />
       {gruppenDa && !reiterFrei.length && <div className="karte" data-erp-nichts=""><p>Für dich ist im HOFER-ERP noch kein Bereich freigegeben. Bitte beim Admin melden.</p></div>}
       {reiter && reiter !== "reklamation" && reiter !== "qms" && !erpDarfSchreiben(reiter) && erpBereichDarf(reiter) && <div className="erp-nurlesen" data-erp-nurlesen="">👁 Nur lesen: hier kannst du nichts ändern.</div>}
       {fehler && <div className="karte karte--fehler"><p>{String(fehler.message || fehler)}</p></div>}
@@ -129,6 +138,54 @@ export default function ErpInhalt({ auffrischen }) {
       </>}
     </div>
   );
+}
+
+// Hauptreiter als Kacheln. Ziehen mit Maus, Finger oder Stift erst ab 8 Punkten
+// Bewegung, sonst bleibt es ein Antippen (gleich wie die Kacheln in Logistik).
+function ErpKacheln({ liste, reiter, waehlen, reihe, setReihe }) {
+  const zug = useRef(null);
+  const runter = (e, id) => {
+    if (e.button > 0) return;
+    zug.current = { id, x: e.clientX, y: e.clientY, aktiv: false, reihe: reihe.slice() };
+    const bewegen = (ev) => {
+      const z = zug.current; if (!z) return;
+      if (!z.aktiv && Math.hypot(ev.clientX - z.x, ev.clientY - z.y) < 8) return;
+      z.aktiv = true; document.body.classList.add("zieh-laeuft");
+      const ziel = document.elementFromPoint(ev.clientX, ev.clientY);
+      const k = ziel && ziel.closest("[data-erp-reiter]");
+      const zid = k && k.getAttribute("data-erp-reiter");
+      if (zid && zid !== z.id) {
+        const r = z.reihe.filter((x) => x !== z.id);
+        r.splice(z.reihe.indexOf(zid), 0, z.id);
+        z.reihe = r; setReihe(r);
+      }
+    };
+    const los = () => {
+      const z = zug.current;
+      window.removeEventListener("pointermove", bewegen); window.removeEventListener("pointerup", los); window.removeEventListener("pointercancel", los);
+      document.body.classList.remove("zieh-laeuft");
+      if (z && z.aktiv) {
+        z.nachZug = true;
+        try { alt.einstellungAblegen && alt.einstellungAblegen(REIHE, z.reihe.join(",")); } catch (_) { /* nur Komfort */ }
+      }
+      setTimeout(() => { zug.current = null; }, 0);
+    };
+    window.addEventListener("pointermove", bewegen); window.addEventListener("pointerup", los); window.addEventListener("pointercancel", los);
+  };
+  const aktiv = liste.find(([w]) => w === reiter);
+  return (<>
+    <div className="erp-kacheln" data-erp-kacheln="" style={{ "--erp-kacheln": liste.length || 1 }}>
+      {liste.map(([w, t, z]) => (
+        <button key={w} type="button" className={"erp-kachel" + (reiter === w ? " aktiv" : "")} data-erp-reiter={w}
+          onPointerDown={(e) => runter(e, w)} onClick={() => { if (!(zug.current && zug.current.nachZug)) waehlen(w); }}
+          onDragStart={(e) => e.preventDefault()} title={t + " (antippen öffnet, ziehen verschiebt)"} aria-pressed={reiter === w}>
+          <span className="erp-kachel__zeichen" aria-hidden="true">{z}</span>
+          <span className="erp-kachel__titel">{t}</span>
+        </button>))}
+    </div>
+    {/* Auf dem Handy reicht der Platz nur für die Zeichen: der Name des offenen Reiters steht darunter */}
+    {aktiv && <div className="erp-kacheln__name" aria-hidden="true">{aktiv[2]} {aktiv[1]}</div>}
+  </>);
 }
 
 // Kopf der Seite: dunkles Hofer-Blau mit Raster, Lichtlinie und leuchtendem
