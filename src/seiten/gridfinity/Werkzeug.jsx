@@ -663,7 +663,7 @@ export default function Werkzeug() {
                 <button className="knopf" data-gf-export="haupt" disabled={!netz} onClick={() => speichern()}>STL speichern</button>
               </>}
               {stand.art === "platte" && (pm.anschluss || geteilt) &&
-                <button className="knopf" data-gf-export="verbinder" onClick={() => speichern(true)}>Klammer STL</button>}
+                <button className="knopf" data-gf-export="verbinder" title="Klammer als STL" onClick={() => speichern(true)}>STL</button>}
               <button className="knopf knopf--haupt" data-gf-export="bambu" disabled={!netz || bambuLaeuft} onClick={bambuSpeichern}
                 title={"Projekt für Bambu Studio mit Profil " + bett.name.replace("Bambu Lab ", "") + ", PLA Matt" + (stand.art === "platte" && (geteilt || platte.distanz || klammern) ? ", alle Stücke, Distanzstücke und Klammern" : "")}>
                 {bambuLaeuft ? "Wird erstellt …" : "Bambu Studio"}</button>
