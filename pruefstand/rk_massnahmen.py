@@ -176,6 +176,14 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     pg.wait_for_timeout(800)
     if pg.locator("[data-padrkm-blinken]").count(): pg.click("[data-padrkm-alle]") if pg.locator("[data-padrkm-alle]").count() else None
+    # Seit 1.1059.0 fest in der Auftragskachel unter der Info, kein Knopf oben
+    pg.wait_for_selector(".pad-karte2--hoco .pad-rkm-feld [data-rkm-punkt]", timeout=8000)
+    f = pg.locator(".pad-karte2--hoco .pad-rkm-feld")
+    pruefe("Pad: Hinweise fest unter der Info", f.count() == 1 and "Grat entfernen" in f.inner_text() and "AQL" not in f.inner_text()
+           and pg.locator(".pad__kopf [data-padrkm]").count() == 0)
+    pruefe("Pad: Info kleiner als Kachel", pg.evaluate("""() => { const i = document.querySelector('#pad .pad-info'), f = document.querySelector('#pad .pad-rkm-feld');
+      if (!i || !f) return true; return f.getBoundingClientRect().top >= i.getBoundingClientRect().bottom - 1; }"""))
+    pg.screenshot(path="/tmp/rkm-pad-feld.png")
     pg.click("#pad [data-padrkm]"); pg.wait_for_selector("[data-rkm-fenster]")
     pruefe("Pad: Hinweise-Fenster mit Stand, nur Fertigung", "zur Kenntnis genommen" in pg.inner_text("[data-rkm-fenster]") and "AQL 1.0" not in pg.inner_text("[data-rkm-fenster]"))
     pruefe("Pad: kein seitliches Rollen", pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))

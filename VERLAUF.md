@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1059.0 (4. Dezember 2026): Hinweise im Pad Mode fest angezeigt
+
+- Pad Mode: Statt des Knopfs „Hinweise“ oben stehen die Fertigungshinweise des Artikels fest in der Auftragskachel unter „Info an der Maschine“, die dafür kleiner wird (Wunsch Patrick). Neue Vorgaben mit NEU und Stand, antippen öffnet das Fenster gross. Geprüft an PC, iPad hoch und quer und Handy (`rk_massnahmen.py`).
+
 ## 1.1058.1 (4. Dezember 2026): Kopfzeile und Auftragsfenster mit breiterer Schrift
 
 - Kopfzeile: Mit breiterer Schrift (Windows) lagen ERP und TIME bei gut 1'100 Punkten Breite einige Punkte über dem mittigen Pad Mode; zwischen 1'101 und 1'200 Punkten sind sie jetzt etwas schmaler (`stil.css`, Prüfstand `erp_knopf`).

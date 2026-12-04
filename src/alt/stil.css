@@ -18831,3 +18831,29 @@ body.dunkel .erp-vs-punkt__herkunft--hand { background: #123e66; }
 @media (min-width: 641px) and (max-width: 1100px) {
   .auf-kopf__knoepfe { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
 }
+
+/* 1.1059.0: Hinweise im Pad fest unter „Info an der Maschine“ statt Knopf oben
+   (Wunsch Patrick 4. Dezember 2026). Die Info gibt dafür Platz ab: Info-Teil
+   den Rest, die Hinweise so viel sie brauchen, höchstens knapp die Hälfte der
+   Auftragskachel; lange Listen rollen. */
+.pad-karte2--hoco .pad-hocotext { flex: 1 1 auto; }
+.pad-rkm-feld { flex: 0 0 auto; max-height: 48%; min-height: 64px; margin-top: 8px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: rgba(255,196,120,.08); border: 1px solid rgba(255,196,120,.35); border-radius: 13px;
+  padding: 8px 12px; cursor: pointer; }
+.pad-rkm-feld:active { background: rgba(255,196,120,.16); }
+.pad-rkm-feld--aktiv { border: 2px solid #f08c4a; background: rgba(217,72,15,.16); }
+.pad-rkm-feld .pad-name { color: #ffd9b0 !important; }
+.pad-rkm-feld--leer { flex: none; min-height: 0; padding: 6px 12px; background: transparent;
+  border-style: dashed; border-color: rgba(255,255,255,.18); opacity: .7; }
+.pad-rkm-feld--leer .pad-name { color: #c4d5ec !important; }
+.pad-rkm-feld__leer { font-size: .9rem; font-weight: 600; color: #9fb3ce; }
+.pad-rkm-feld__liste { margin: 4px 0 0; padding-left: 20px; font-size: 1.05rem; line-height: 1.35;
+  font-weight: 600; color: #f2f6fc; }
+.pad-rkm-feld__liste li { margin: 3px 0; overflow-wrap: anywhere; }
+.pad-rkm-feld__neu { color: #ffd0a8; }
+.pad-rkm-feld .rkm-st { font-size: .72rem; vertical-align: middle; }
+/* Handy: alles untereinander in natürlicher Höhe */
+@media (max-width: 640px), (max-height: 500px) {
+  #pad .pad-karte2--hoco .pad-hocotext { flex: none; }
+  #pad .pad-rkm-feld { flex: none; max-height: none; overflow: visible; }
+}

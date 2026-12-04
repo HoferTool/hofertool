@@ -4,7 +4,7 @@
 //   - RkListe: Punkte des Artikels mit Herkunft und Stand
 //   - massnahmenFragen: Erstteilprüfung „Fehler behoben?“,
 //     Endkontrolle „über die gesamte Menge wirksam?“, alle Punkte in einem Fenster
-//   - PadRkKnopf / PadRkBlinken: Pad Mode, beim Einrichten blinkt ein Kasten,
+//   - PadRkFeld / PadRkBlinken: Pad Mode, Hinweise fest in der Auftragskachel; beim Einrichten blinkt ein Kasten,
 //     bis „Zur Kenntnis genommen“ (Patrick 3. Dezember 2026: „penetrant
 //     blinken, bis man auf zur kenntnis genommen klickt“; ohne Pablo)
 // =================================================================
@@ -129,23 +129,38 @@ export function hinweiseFensterOeffnen(d, hoco, nochmals) {
   ));
 }
 
-// Pad Mode: Knopf in der Kopfzeile (nur wenn der Artikel Hinweise hat)
-export function PadRkKnopf({ d, hoco, j, neu }) {
+// Pad Mode: Hinweise fest in der Auftragskachel unter „Info an der Maschine“ (seit 1.1059.0,
+// Wunsch Patrick 4. Dezember 2026: „nicht als button sondern als permanente anzeige … darunter“).
+// Vorher ein Knopf „Hinweise“ oben. Antippen öffnet das Fenster gross, beim Rüsten mit
+// „Bekannte Hinweise nochmals bestätigen lassen“.
+export function PadRkFeld({ d, hoco, j, neu }) {
   // An der Maschine nur die Fertigungshinweise
   const l = d ? d.punkte.filter((p) => p.bereich === "fertigung") : [];
-  // Immer sichtbar, sobald ein Auftrag da ist, ohne Hinweise grau (Patrick 3. Dezember 2026: „ja einbauen“)
   if (!j) return null;
   if (!l.length) {
-    return <button className="pad__unterlagen pad-rkm-knopf pad-rkm-knopf--leer" data-padrkm="" data-padrkm-leer=""
-      onClick={() => hinweiseFensterOeffnen({ ...(d || {}), punkte: [] }, hoco)}>Keine Hinweise</button>;
+    return <div className="pad-rkm-feld pad-rkm-feld--leer" data-padrkm="" data-padrkm-leer=""
+      onClick={() => hinweiseFensterOeffnen({ ...(d || {}), punkte: [] }, hoco)}>
+      <span className="pad-name">Hinweise</span> <span className="pad-rkm-feld__leer">{d ? "keine" : "…"}</span></div>;
   }
   const aktiv = l.some((p) => p.rk_id && p.status !== "wirksam");
-  return <button className={"pad__unterlagen pad-rkm-knopf" + (aktiv ? " pad-rkm-knopf--aktiv" : "")}
-    data-padrkm="" onClick={() => hinweiseFensterOeffnen({ ...d, punkte: l }, hoco,
-      j && j.plan_status === "ruesten" && bekanntOk(j) ? () => {
-        try { localStorage.removeItem(bekanntKey(j)); } catch (f) { /* egal */ }
-        if (neu) neu();
-      } : null)}>⚠ Hinweise ({l.length})</button>;
+  const oeffnen = () => hinweiseFensterOeffnen({ ...d, punkte: l }, hoco,
+    j.plan_status === "ruesten" && bekanntOk(j) ? () => {
+      try { localStorage.removeItem(bekanntKey(j)); } catch (f) { /* egal */ }
+      if (neu) neu();
+    } : null);
+  return (
+    <div className={"pad-rkm-feld" + (aktiv ? " pad-rkm-feld--aktiv" : "")} data-padrkm="" onClick={oeffnen}>
+      <span className="pad-name">⚠ Hinweise ({l.length}) · antippen</span>
+      <ul className="pad-rkm-feld__liste">{l.map((p, i) => {
+        const istNeu = p.rk_id && p.status === "offen";
+        return (
+          <li key={i} data-rkm-punkt="" className={istNeu ? "pad-rkm-feld__neu" : p.rk_id && p.status !== "wirksam" ? "pad-rkm-feld__offen" : ""}>
+            {istNeu ? <b className="rkm-neu-schild">NEU</b> : null}{istNeu ? " " : null}
+            <span>{p.text}</span>{p.rk_id && p.status !== "wirksam" ? <>{" "}<RkStatus p={p} /></> : null}
+          </li>);
+      })}</ul>
+    </div>
+  );
 }
 
 // Personen zur Auswahl: alle aktiven, auch die nur in HOFERTIME erfasst sind (Patrick
