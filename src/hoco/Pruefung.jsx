@@ -21,6 +21,7 @@ import { masseInQsOeffnen } from "../seiten/qs/qsSprung.js";
 import { pmWaehlen, pmAutomatisch } from "./PmWahl.jsx";
 import { useEntwurfZurueck } from "../teile/lokalZurueck.js";
 import AqlFelder from "./AqlFelder.jsx";
+import { ZeichnungKnopf } from "../seiten/qs/zeichnungKnopf.jsx";
 
 const KOPF = [["bezeichnung", "Artikel"], ["zeichnung", "Zeichnung"], ["index", "Index"], ["alltol", "Allg. Toleranz"]];
 
@@ -173,7 +174,7 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
     <section className="pst" id="pst">
       {createPortal(<MasseBlatt w={w} hoco={hoco} schreibt={schreibt} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren} zeilenWeg={zeilenWeg} zeileDazu={zeileDazu}
         schieben={schieben} ordnen={ordnen} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft} speichern={speichern} standSetzen={setW}
-        zusatz={zusatz} zuText="Die Änderungen gehen verloren, wenn du jetzt schliesst." zu={() => (zurueck ? zurueck() : null)} />, document.body)}
+        extra={<ZeichnungKnopf hoco={hoco} />} zusatz={zusatz} zuText="Die Änderungen gehen verloren, wenn du jetzt schliesst." zu={() => (zurueck ? zurueck() : null)} />, document.body)}
     </section>
   );
 }

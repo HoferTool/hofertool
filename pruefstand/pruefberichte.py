@@ -2,7 +2,7 @@
 # und die Masse stehen in den Stammdaten der HOCO Nr. (pruef_stamm); im Reiter
 # Todos Erstteil / AQL / LL, Liste der zuletzt bearbeiteten, „+ Protokoll“ mit
 # Wahl der Art, Protokoll als A4-Blatt, drucken, löschen. Nur erfundene Daten.
-import time, json
+import json, time
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
 server_starten(); time.sleep(0.4)
@@ -137,6 +137,16 @@ with sync_playwright() as p:
     ab = [((x.get("kopf") or {}).get("abschluss") or {}) for x in pp if x.get("abgeschlossen_am")]
     pruefe(ab and ab[0].get("name") == "Ramona" and ab[0].get("sig") == "Ramona" and ab[0].get("visum") == "Ramona", "Visum, Name und Unterschrift gespeichert: %s" % ab[:1])
     pruefe(pg.locator("[data-pbabschluss='Erstteilprüfung'] .pb-sigschrift").count() == 1 and pg.locator("[data-pbabschluss='Endkontrolle'] .pb-sigschrift").count() == 0, "Block unten: Erstteil unterschrieben, Endkontrolle leer")
+    # Rückgängig öffnet das Protokoll wieder, die Einträge bleiben (1.1079.0)
+    pid = pg.evaluate("() => (TEST.daten.pruefprotokolle.find(x => x.abgeschlossen_am && x.id !== 'etjpb2') || {}).id")
+    werte0 = pg.evaluate("id => JSON.stringify((TEST.daten.pruefprotokolle.find(x => x.id === id) || {}).werte || {})", pid)
+    pg.evaluate("() => document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+    pg.click("#rueck-knopf"); pg.wait_for_timeout(1500)
+    if pg.locator(".dialog [data-ja]").count(): pg.click(".dialog [data-ja]"); pg.wait_for_timeout(1000)
+    x = pg.evaluate("id => TEST.daten.pruefprotokolle.find(x => x.id === id)", pid)
+    pruefe(x and not x.get("abgeschlossen_am") and json.dumps(x.get("werte") or {}, separators=(",", ":")) != "{}" and werte0 != "{}", "Rückgängig: wieder offen, Einträge behalten")
+    pruefe(pg.locator("#pb-abschliessen").count() == 1, "Knopf Abschliessen wieder da")
+    pg.click("#pb-abschliessen"); unterschreiben(pg)
     opts = pg.locator("[data-pbvisum]").last.locator("option").all_inner_texts()
     pruefe(all(n in " ".join(opts) for n in ("Ramona", "Flavia", "Nadia", "Patricia", "Rita")) and "T.E" not in " ".join(opts), "Visum nur die QS-Leute: %s" % opts)
     pruefe(pp and pp[0].get("abgeschlossen_am"), "abgeschlossen")
@@ -461,6 +471,8 @@ with sync_playwright() as p:
     pruefe(any(x.startswith("66666-0001:rot") for x in reihe) and any(x.startswith("66666-0002:orange") for x in reihe) and any(x.startswith("66666-0003::") for x in reihe), "Farben rot / orange / keine")
     bg = pg.eval_on_selector("[data-pbohne='66666-0001'] td", "e => getComputedStyle(e).backgroundColor")
     pruefe(bg == "rgb(253, 236, 234)", "rot nur leicht: " + bg)
+    # Zeichnung überall (1.1079.0): in „Nächste Berichte“, den Vorlagen und den Spalten anstehend
+    pruefe(pg.locator("#pb-ohne-liste [data-pbzeichnung]").count() > 0 and pg.locator("#pb-letzte-liste [data-pbzeichnung]").count() > 0 and pg.locator("#pb-todo [data-pbzeichnung]").count() > 0, "Knopf Zeichnung in allen Listen")
     # Knöpfe am Zeilenende nie abgeschnitten (Patrick 4. Dezember 2026: „die Hälfte ist ja abgeschnitten“)
     for b, hh in [(1440, 900), (1280, 800), (820, 1180), (390, 844)]:
         pg.set_viewport_size({"width": b, "height": hh}); pg.wait_for_timeout(500)

@@ -19012,3 +19012,7 @@ th.pb-messdaten__teil { z-index: 2; }
 #pb-ohne-liste tr.pb-eile-orange > td { background: #fff3e0; }
 body.dunkel #pb-ohne-liste tr.pb-eile-rot > td { background: rgba(229, 83, 75, .16); }
 body.dunkel #pb-ohne-liste tr.pb-eile-orange > td { background: rgba(245, 159, 0, .14); }
+
+/* 1.1079.0: Zeichnung als kleiner Knopf 📄 in den Listen der Prüfberichte */
+.pb-zeichnung-klein { min-width: 0; padding: 2px 6px; line-height: 1.2; }
+.pb-todo__kompakt li > .pb-zeichnung-klein { align-self: center; }

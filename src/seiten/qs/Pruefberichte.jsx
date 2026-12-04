@@ -30,13 +30,13 @@ import { passtWoerter } from "../../teile/Suchfeld.jsx";
 import { useSeitenSuche } from "../../teile/seitenSuche.js";
 import { STIL, briefkopf, unterschriftSchrift } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
+import { ZeichnungKnopf } from "./zeichnungKnopf.jsx";
 import FaKontrollen, { visaLaden } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
 import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
-import { dokZeigen } from "../../teile/DokAbruf.jsx";
 import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere, messZeit } from "../../daten/messberichte.js";
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
@@ -60,18 +60,7 @@ const zeitText = (d) => { if (!d) return ""; const x = new Date(d); return datum
 // (Wunsch Patrick 25. November 2026: „dafür brauchts keine Rechte, jeder darf das ausfüllen und Freigabe erteilen“)
 const darf = () => !alt.istExtern() && alt.meineRolle() !== "dienst";
 
-// Zeichnung zur HOCO Nr. ansehen, jederzeit aus Protokoll, Checkliste und
-// Vorlage (Wunsch Patrick 27. November 2026: „zum Ansehen und Nachschauen“).
-async function zeichnungZeigen(hoco) {
-  try {
-    const { data } = await alt.db.from("hoco_parts").select("zeichnung_url").eq("hoco_nr", hoco).maybeSingle();
-    dokZeigen({ art: "zeichnung", titel: "Zeichnung " + hoco, adresse: (data && data.zeichnung_url) || null, hoco });
-  } catch (f) { alt.meldung("Zeichnung ging nicht: " + fehlerText(f), "fehler"); }
-}
-function ZeichnungKnopf({ hoco }) {
-  if (!hoco || alt.istExtern()) return null;
-  return <button type="button" className="knopf knopf--klein" data-pbzeichnung={hoco} onClick={() => zeichnungZeigen(hoco)}>📄 Zeichnung</button>;
-}
+// Zeichnung: ZeichnungKnopf aus zeichnungKnopf.jsx (seit 1.1079.0 auch in den Listen)
 
 
 const ENTSCHEIDE = [["freigabe", "Freigabe"], ["nacharbeit", "Nacharbeit / Sortieren"], ["neu", "Neuanfertigung"]];
@@ -639,6 +628,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                       <b>{t.j.job_number}</b>
                       <small>{t.j.maschine || "?"} · {t.zwischen ? "Zwischenkontrolle" : (STAND[t.j.plan_status] || "")}{t.runde ? " · " + rundeText(t.runde) + " fehlt" : t.p ? " · in Arbeit" : ""}{id === "erstteil" ? prodKurz(prod.get(t.j.id)) : ""}</small>
                     </button>
+                    <ZeichnungKnopf hoco={t.j.job_number} klein />
                     {darf() ? <button type="button" className="pb-todo__alt" data-pbalt={t.j.id} title="Von Hand ohne System geprüft: überspringen, der Ablauf geht weiter"
                       onClick={async () => { if (await altGeprueft(t)) neu(); }}>Skip</button> : null}
                   </li>
@@ -693,7 +683,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                     <td className="klein nowrap" data-pbletzteseiten="" title={x.dateien.map((d) => d.name).join(", ")}>{x.dateien.length || ""}</td>
                     <td className="klein nowrap" data-pbletzteprot="">{x.fertig || ""}</td>
                     <td className="klein nowrap">{zeitText(x.zeit)}</td>
-                    <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbletzteansehen={x.d.id}
+                    <td className="nowrap"><ZeichnungKnopf hoco={x.hoco} klein /> <button type="button" className="knopf knopf--klein" data-pbletzteansehen={x.d.id}
                       title="Vorlage bearbeiten, links die abgeschlossenen Protokolle als PDF"
                       onClick={(e) => { e.stopPropagation(); vorlageAnsehen(x); }}>Bericht</button></td>
                   </tr>
@@ -855,6 +845,20 @@ function VorlageLeer({ v, zurueck }) {
   // „Prüfmasse OK“ wie „EB OK“ beim Einrichtblatt: speichert, was noch offen ist,
   // und hält fest, wer bestätigt hat (Visum = Initialen, z. B. Ramona Jordi = RJ)
   const bestaetigt = !geaendert ? masseBestaetigt(stamm, idx) : null;
+  // Bestätigte Prüfmasse sind gesperrt (seit 1.1079.0, Patrick 4. Dezember 2026: „die Vorlage auch
+  // nicht [bearbeiten], ausser man drückt oben den Knopf Bearbeiten, dann soll stehen: wurde von …
+  // am … geprüft und freigegeben, und dann trotzdem anpassen oder abbrechen“). Unbestätigte (rot)
+  // bleiben gleich bearbeitbar, damit man sie bereinigen und bestätigen kann.
+  const [frei, setFrei] = useState(false);
+  const gesperrt = !!bestaetigt && !frei;
+  const schreibtHier = darf() && !gesperrt;
+  const bearbeitenFragen = async () => {
+    const ok = await alt.nachfragen({ titel: "Prüfmasse bearbeiten?",
+      text: "Die Prüfmasse von " + v.hoco + (idx ? " Index " + idx : "") + " wurden von " + (bestaetigt.name || bestaetigt.visum) + " (Visum " + bestaetigt.visum + ") am "
+        + zeitText(bestaetigt.am) + " geprüft und freigegeben. Nach einer Änderung braucht es wieder ein Visum.",
+      bestaetigen: "Trotzdem anpassen", abbrechen: "Abbrechen" });
+    if (ok) setFrei(true);
+  };
   const okDruecken = async () => {
     if (!w || laeuft) return;
     // Visum ohne Punkte („R.J“ → „RJ“, Wunsch Patrick: „Ramona Jordi RJ“)
@@ -914,12 +918,13 @@ function VorlageLeer({ v, zurueck }) {
       {bestaetigt
         ? <span className="pb-visum-ok" id="pb-vorlage-visum" title={bestaetigtTitel(bestaetigt)}>✓ Prüfmasse OK · Visum <b>{bestaetigt.visum}</b> · {zeitText(bestaetigt.am)}</span>
         : <span className="pb-visum-offen" id="pb-vorlage-visum">Prüfmasse noch nicht bestätigt</span>}
+      {darf() && gesperrt ? <button type="button" className="knopf knopf--klein" id="pb-vorlage-bearbeiten" onClick={bearbeitenFragen}>✎ Bearbeiten</button> : null}
       {darf() && !bestaetigt ? <button type="button" className="knopf knopf--klein" id="pb-vorlage-ok" disabled={laeuft} onClick={okDruecken}>Prüfmasse OK</button> : null}
     </>
   );
   return (
     <div className="pb" data-pbvorlage={v.hoco}>
-      {createPortal(<MasseBlatt w={w} hoco={v.hoco} schreibt={darf()} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren}
+      {createPortal(<MasseBlatt w={w} hoco={v.hoco} schreibt={schreibtHier} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren}
         zeilenWeg={zeilenWeg} zeileDazu={zeileDazu} schieben={schieben} ordnen={(ids, vor) => setW((x) => ({ ...x, zeilen: zeilenOrdnen(x.zeilen, ids, vor) }))} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft}
         speichern={speichern} zu={zurueck} titel={titel} label={"Prüfbericht " + v.hoco} weiterText={"Prüfbericht " + v.hoco + " · Fortsetzung"}
         standSetzen={setW} extra={extra} zusatz={<AbgeschlosseneProtokolle hoco={v.hoco} />} zuText="Die Änderungen an der Vorlage sind noch nicht in den Stammdaten gespeichert." />, document.body)}
@@ -941,6 +946,16 @@ function Protokoll({ p, zurueck }) {
   const [geschw, setGeschw] = useState([]);
   const [sig, setSig] = useState(null);   // offenes Unterschrift-Fenster: resolve
   useEffect(() => { let weg = false; unterschriftSchrift(); geschwisterLaden(p).then((l) => { if (!weg) setGeschw(l); }); return () => { weg = true; }; }, [p.id]);
+  // Nach Rückgängig (z. B. „abgeschlossen“ zurückgenommen) den Stand aus der Datenbank holen (seit 1.1079.0)
+  useEffect(() => {
+    const frisch = async () => {
+      const r = await alt.db.from("pruefprotokolle").select("abgeschlossen_am").eq("id", p.id).maybeSingle();
+      if (r && r.data && !r.error) setW((x) => ((x.abgeschlossen_am || null) === (r.data.abgeschlossen_am || null) ? x : { ...x, abgeschlossen_am: r.data.abgeschlossen_am || null }));
+    };
+    const h = () => { frisch().catch(() => {}); };
+    window.addEventListener("hofer-rueckgaengig", h);
+    return () => window.removeEventListener("hofer-rueckgaengig", h);
+  }, [p.id]);
   // Prüfmasse ohne Visum (seit 1.1030.0): gleich beim Öffnen, bevor man
   // ausfüllt, bitten, die Masse zu prüfen; „Zurück“ schliesst das Protokoll
   const vorlageIndex = ((w.kopf || {}).vorlage || {}).index || "";
@@ -1026,6 +1041,12 @@ function Protokoll({ p, zurueck }) {
     const n = { ...x0, datum: a.datum || x0.datum, visum: a.visum || x0.visum, kopf: { ...x0.kopf, abschluss: a }, abgeschlossen_am: new Date().toISOString() };
     if (!(await speichern(n))) return;
     setW(n);
+    // Rückgängig / Strg + Z öffnet das Protokoll wieder, alle Einträge bleiben (seit 1.1079.0,
+    // Patrick 4. Dezember 2026: „wenn man noch was vergessen hat … per Rückgängig oder Ctrl Z
+    // wieder öffnen, aber nicht alles löschen, die Einträge behalten“)
+    // Als letzter Schritt gemerkt (nach Ausbuchen und „läuft“), damit das erste Strg + Z genau das tut.
+    const offenMerken = () => { if (alt.merkeSchritt && alt.rueckSetz) alt.merkeSchritt("Prüfprotokoll " + hoco + " abgeschlossen",
+      [alt.rueckSetz("pruefprotokolle", { abgeschlossen_am: null }, { id: n.id })]); };
     if (masseOk) {
       try {
         // Visum als Initialen wie bei „Prüfmasse OK“ (Ramona Jordi = RJ); ist nur ein Vorname bekannt, dieser
@@ -1054,10 +1075,12 @@ function Protokoll({ p, zurueck }) {
         if (j && j.plan_status !== "laeuft" && j.plan_status !== "fertig" && !j.ended_at) {
           const r = await alt.zustandSetzen(j, "laeuft");
           alt.meldung("Erstteil freigegeben, " + j.job_number + " läuft." + (r && r.hinweis ? " " + r.hinweis : ""), "gut");
+          offenMerken();
           return;
         }
-      } catch (f) { alt.meldung("Protokoll abgeschlossen, aber „läuft“ ging nicht: " + fehlerText(f), "warn"); return; }
+      } catch (f) { alt.meldung("Protokoll abgeschlossen, aber „läuft“ ging nicht: " + fehlerText(f), "warn"); offenMerken(); return; }
     }
+    offenMerken();
     alt.meldung("Protokoll abgeschlossen", "gut");
   };
   const wiederOeffnen = async () => {
@@ -2058,7 +2081,7 @@ export function ArtOhneBericht({ oeffnen }) {
                 <td className="klein nowrap">{x.idx}</td>
                 <td className="klein">{x.maschine || "?"}</td>
                 <td className="klein nowrap" title={STAND[x.plan_status] || x.plan_status}>{x.planned_from ? datumText(x.planned_from) : STAND[x.plan_status] || x.plan_status}</td>
-                <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbohneknopf={was(x)}
+                <td className="nowrap"><ZeichnungKnopf hoco={x.job_number} klein /> <button type="button" className="knopf knopf--klein" data-pbohneknopf={was(x)}
                   onClick={(e) => { e.stopPropagation(); oeffnen(x.job_number, x.idx, x.hatMasse); }}>{was(x)}</button></td>
               </tr>
             ))}

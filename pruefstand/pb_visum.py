@@ -72,6 +72,9 @@ with sync_playwright() as p:
 
     # Gleich speichern ohne Änderung behält, Änderung an den Massen nimmt das Visum weg
     pg.click("[data-pbletzteansehen]"); pg.wait_for_timeout(1200)
+    # Seit 1.1079.0 gesperrt: erst „Bearbeiten“ → „Trotzdem anpassen“
+    if pg.locator("#pb-vorlage-bearbeiten").count():
+        pg.click("#pb-vorlage-bearbeiten"); pg.wait_for_timeout(400); pg.click(".dialog [data-ja]"); pg.wait_for_timeout(400)
     feld = pg.locator(".pb-blatt input[value='5.5 ±0.05'], .pst-blatt input[value='5.5 ±0.05'], input[value='5.5 ±0.05']").first
     if feld.count():
         feld.fill("5.6 ±0.05"); pg.wait_for_timeout(200)

@@ -4,6 +4,11 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+
+## 1.1079.0 (4. Dezember 2026): Prüfberichte gesperrt nach Visum, Rückgängig, Zeichnung überall
+- Vorlage mit bestätigten Prüfmassen nur zum Ansehen; Knopf „✎ Bearbeiten“ fragt „wurde von … am … geprüft und freigegeben“ mit „Trotzdem anpassen“ / „Abbrechen“ (Test `pb_gesperrt.py`).
+- Abgeschlossenes Protokoll: Rückgängig / Strg + Z öffnet es wieder, alle Einträge bleiben (letzter Schritt nach Ausbuchen und „läuft“; Protokoll holt seinen Stand nach `hofer-rueckgaengig`).
+- Zeichnung (📄) in allen Listen der Prüfberichte, in den Spalten anstehend und im Masse-Blatt (`src/seiten/qs/zeichnungKnopf.jsx`), nicht für Externe.
 ## 1.1078.0 (4. Dezember 2026): „Nächste Berichte“ nach Planwand und mit Farben
 - QS → Prüfberichte, „Nächste Berichte“: zuoberst alle zum Anlegen, dann nach Termin der Planwand (laufende und rüstende zuerst); ganze Zeile leicht rot bei weniger als 7 Tagen (oder schon dran), leicht orange bei 7 bis 13 Tagen (Wunsch Patrick). Test in `pruefberichte.py`.
 ## 1.1077.1 (4. Dezember 2026)
