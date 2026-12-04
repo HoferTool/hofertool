@@ -74,7 +74,7 @@ with sync_playwright() as p:
     pg.evaluate("() => { const b = [...document.querySelectorAll('[data-qs=pruefberichte], .nav a, .nav button, .reiter button, .reiter a')].find(x => x.offsetParent && /Prüfberichte/.test(x.textContent)); b && b.click(); }")
     pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(500)
     suche(pg)
-    pg.click("[data-pbtodo=aql] [data-pbtodoauftrag=jpb1]"); pg.wait_for_timeout(1200)
+    pg.click("[data-pbtodo=aqlll] [data-pbtodoart=aql][data-pbtodoauftrag=jpb1]"); pg.wait_for_timeout(1200)
     if pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").count(): pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click(); pg.wait_for_timeout(300)
     pg.wait_for_selector("#pb-aql-wahl")
     pruefe("AQL 0.65 Red." in pg.inner_text("#pb-aql-erp") if pg.locator("#pb-aql-erp").count() else False, "Vorschlag aus der ERP-Vorschrift angezeigt")

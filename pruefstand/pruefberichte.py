@@ -71,7 +71,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 1, "auch ohne Suche sichtbar (1.871.0)")
     suche(pg)
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 1, "Erstteil steht an")
-    pruefe(pg.locator("[data-pbtodo=aql] [data-pbtodoauftrag=jpb1]").count() == 0, "AQL erst bei läuft")
+    pruefe(pg.locator("[data-pbtodo=aqlll] [data-pbtodoart=aql][data-pbtodoauftrag=jpb1]").count() == 0, "AQL erst bei läuft")
     pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb1]").count() == 0, "Endkontrolle nicht beim Rüsten")
     pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]").count() == 0, "ohne Erstteilprüfung keine Endkontrolle (1.1020.0)")
     # Mit abgeschlossener Erstteilprüfung erscheint er (alt, damit „Zuletzt bearbeitet“ leer bleibt)
@@ -94,7 +94,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 1, "andere Spalte unberührt")
     pg.fill("[data-pbtodosuche=endkontrolle]", "99999-0001"); pg.wait_for_timeout(200)
     hoehen = pg.eval_on_selector_all("[data-pbtodosuche]", "els => els.map(e => e.offsetHeight)")
-    pruefe(len(hoehen) == 4 and max(hoehen) < 50, f"Suchfeld in allen Spalten, klein {hoehen}")
+    pruefe(len(hoehen) == 3 and max(hoehen) < 50, f"Suchfeld in allen Spalten, klein {hoehen}")
     # Erstteil aus dem Todo
     pg.click("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]"); pg.wait_for_selector("[data-pbcheckliste]"); pg.wait_for_timeout(300)
     pruefe(pg.locator("[data-pbcheck]").count() >= 3, "Checkliste mit Zeichnung, Lehren, sauber: %d" % pg.locator("[data-pbcheck]").count())
@@ -157,7 +157,7 @@ with sync_playwright() as p:
     pmx = pg.evaluate("() => TEST.daten.pruefmittel.find(p => p.id === 'pmx')")
     pruefe(pmx.get("ort_art") == "maschine" and pmx.get("job_id") == "jpb1", "nach Freigabe ausgebucht: %s %s" % (pmx.get("ort_art"), pmx.get("job_id")))
     tt = " | ".join(pg.evaluate("() => window.__toasts || []")); pruefe("bald zur Kontrolle" in tt, "Meldung bei fälligem Prüfmittel: %s" % tt[:200])
-    pruefe(pg.locator("[data-pbtodo=aql] [data-pbtodoauftrag=jpb1]").count() == 1, "AQL steht an bei läuft")
+    pruefe(pg.locator("[data-pbtodo=aqlll] [data-pbtodoart=aql][data-pbtodoauftrag=jpb1]").count() == 1, "AQL steht an bei läuft")
     # Endkontrolle als Zwischenkontrolle: nichts muss ausgefüllt sein, Auftrag bleibt bei Endkontrolle
     pg.click("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]"); pg.wait_for_selector("#pb-kontrolle")
     pg.click("[data-pbkontrolle=zwischen]"); pg.wait_for_timeout(300)
@@ -174,7 +174,7 @@ with sync_playwright() as p:
     pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600); suche(pg)
     pruefe(pg.locator("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]").count() == 1, "nach Zwischenkontrolle weiter bei Endkontrolle")
     # LL aus dem Todo
-    pg.click("[data-pbtodo=ll] [data-pbtodoauftrag=jpb1]")
+    pg.click("[data-pbtodo=aqlll] [data-pbtodoart=ll][data-pbtodoauftrag=jpb1]")
     # Seit 1.978.0 zuerst die Masse wählen, vorgewählt die mit Häkchen LL
     pg.wait_for_selector("#pb-ll-wahl"); pg.wait_for_timeout(300)
     pruefe(pg.locator("#pb-ll-wahl input:checked").count() == 2, "LL-Wahl: zwei Masse vorgewählt")
@@ -370,7 +370,7 @@ with sync_playwright() as p:
         if pg.locator("#pb-todo").count() or not pg.locator("button:has-text('← Prüfberichte')").count(): break
         pg.locator("button:has-text('← Prüfberichte')").first.click(); pg.wait_for_timeout(600)
     pg.wait_for_selector("#pb-todo", timeout=8000); pg.wait_for_timeout(600); suche(pg)
-    pg.click("[data-pbtodo=aql] [data-pbtodoauftrag=jpb1]"); pg.wait_for_timeout(1000)
+    pg.click("[data-pbtodo=aqlll] [data-pbtodoart=aql][data-pbtodoauftrag=jpb1]"); pg.wait_for_timeout(1000)
     # Masse geändert, Visum der Prüfmasse weg: Hinweis beim Öffnen (seit 1.1030.0)
     pruefe(pg.locator(".dialog-huelle h2:has-text('Prüfmasse noch nicht bestätigt')").count() == 1, "Hinweis Prüfmasse ohne Visum beim Öffnen")
     if pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").count(): pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click(); pg.wait_for_timeout(300)

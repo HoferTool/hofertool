@@ -514,7 +514,9 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   // Suchtext versteckte sonst still Aufträge (Patrick 25. November 2026).
   const [sp, setSp] = useState({});
   const spSetzen = (id, t) => setSp((v) => ({ ...v, [id]: t }));
-  const todo = useMemo(() => anstehend(daten.jobs, daten.stamm, daten.protokolle), [daten]);
+  // AQL und LL in einer Spalte (seit 1.1081.0, Patrick 4. Dezember 2026: „LL und AQL zusammen nehmen
+  // wie End- und Zwischenkontrolle“); jeder Eintrag sagt, ob AQL oder LL
+  const todo = useMemo(() => { const t = anstehend(daten.jobs, daten.stamm, daten.protokolle); return { ...t, aqlll: [...t.aql, ...t.ll] }; }, [daten]);
   // Stand der PP QS (Prod-Selbstprüfung im Pad) je Auftrag der Spalte Erstteil (seit 1.1025.0)
   const [prod, setProd] = useState(() => new Map());
   useEffect(() => {
@@ -605,8 +607,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const SPALTEN = [
     ["erstteil", "Erstteilprüfung", "Aufträge auf Rüsten ohne freigegebene Erstteilprüfung"],
     ["endkontrolle", "End- / Zwischenkontrolle", "Nur Aufträge mit Erstteilprüfung: laufende als Zwischenkontrolle, fertige (60 Tage) als Endkontrolle"],
-    ["aql", "AQL", "Laufende Aufträge ohne abgeschlossene AQL-Stichprobe"],
-    ["ll", "LL Langläufer", "Laufende Aufträge: je eine Messung am Morgen und am Nachmittag, bis der Auftrag fertig ist"],
+    ["aqlll", "AQL / LL Langläufer", "Laufende Aufträge: AQL-Stichprobe, bei LL je eine Messung am Morgen und am Nachmittag, bis der Auftrag fertig ist"],
   ];
   return (
     <div className="pb">
@@ -625,10 +626,10 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
             {!todo[id].length ? <p className="klein">Nichts offen.</p> : !gefiltert(id).length ? <p className="klein">Nichts gefunden.</p> : (
               <ul className="pb-todo__kompakt">
                 {gefiltert(id).slice(0, 300).map((t) => (
-                  <li key={t.j.id}>
-                    <button type="button" className="pb-todo__eintrag" data-pbtodoauftrag={t.j.id} disabled={!darf() && !t.p} onClick={() => todoTippen(t)}>
+                  <li key={t.art + t.j.id}>
+                    <button type="button" className="pb-todo__eintrag" data-pbtodoauftrag={t.j.id} data-pbtodoart={t.art} disabled={!darf() && !t.p} onClick={() => todoTippen(t)}>
                       <b>{t.j.job_number}</b>
-                      <small>{t.j.maschine || "?"} · {t.zwischen ? "Zwischenkontrolle" : (STAND[t.j.plan_status] || "")}{t.runde ? " · " + rundeText(t.runde) + " fehlt" : t.p ? " · in Arbeit" : ""}{id === "erstteil" ? prodKurz(prod.get(t.j.id)) : ""}</small>
+                      <small>{id === "aqlll" ? (t.art === "ll" ? "LL" : "AQL") + " · " : ""}{t.j.maschine || "?"} · {t.zwischen ? "Zwischenkontrolle" : (STAND[t.j.plan_status] || "")}{t.runde ? " · " + rundeText(t.runde) + " fehlt" : t.p ? " · in Arbeit" : ""}{id === "erstteil" ? prodKurz(prod.get(t.j.id)) : ""}</small>
                     </button>
                     {darf() ? <button type="button" className="pb-todo__alt" data-pbalt={t.j.id} title="Von Hand ohne System geprüft: überspringen, der Ablauf geht weiter"
                       onClick={async () => { if (await altGeprueft(t)) neu(); }}>Skip</button> : null}

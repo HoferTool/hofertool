@@ -19026,3 +19026,11 @@ body.dunkel #pb-ohne-liste tr.pb-eile-orange > td { background: rgba(245, 159, 0
 body.dunkel .pb-nd-knopf:hover { background: rgba(255,255,255,.12); }
 #pb-ohne-liste tr.pb-nd > td { opacity: .6; }
 #pb-ohne-liste tr.pb-nd-titel > td { padding: 10px 6px 4px; font-size: .8rem; font-weight: 600; color: #6b7684; text-transform: uppercase; letter-spacing: .04em; cursor: default; }
+
+/* 1.1081.0: HOCO-Fenster (Ordner oben) aufgeräumt (Patrick 4. Dezember 2026: „passt mir auch nicht“):
+   keine Karte in der Karte, Zahl und „+ HOCO Nr.“ in einer Zeile mit Abstand zum Suchfeld */
+.hoco-fenster > section.karte { border: 0; box-shadow: none; background: transparent; padding: 0; }
+.hoco-fenster > section.karte > .karte__kopf { align-items: center; gap: 10px; margin-bottom: 10px; min-height: 36px; }
+.hoco-fenster > section.karte > .karte__kopf .karte__aktionen { margin-left: auto; }
+.hoco-fenster > section.karte > .suchleiste { margin-bottom: 12px; }
+.hoco-fenster > section.karte > .suchleiste input { width: 100%; box-sizing: border-box; }
