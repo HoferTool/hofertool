@@ -185,7 +185,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1083.0";
+const APP_VERSION = "1.1084.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -1029,6 +1029,29 @@ function geraetKontoMerken(email) {
 
 function geraetKonten() {
   try { return JSON.parse(localStorage.getItem(GERAET_KONTEN) || "[]"); } catch (f) { return []; }
+}
+
+// Vergisst der Browser die Anmeldung? (1.1084.0, Patrick 4. Dezember 2026:
+// „warum muss ich bei manchen PC mich immer anmelden … Brave bsp immer“)
+// Die App merkt sich Anmeldung und Kacheln im localStorage. Brave löscht
+// ihn je nach Einstellung beim Schliessen der Seite oder des Browsers
+// („Vergiss mich“, „Beim Schliessen löschen“), und mit „Alle Cookies
+// blockieren“ ist er ganz gesperrt. Dagegen hilft kein Code, nur die
+// Einstellung im Browser. Darum zeigt die Anmeldung dann einen Hinweis:
+// "gesperrt", wenn sich nichts ablegen lässt, "brave", wenn Brave sich an
+// kein einziges Konto erinnert (geraetKontoMerken läuft bei jeder
+// Anmeldung, auch ohne Häkchen; leer ist die Liste sonst nur beim ersten
+// Besuch). Sonst "".
+function speicherVergisst() {
+  try {
+    const k = "hofer.speicherprobe";
+    localStorage.setItem(k, "1");
+    localStorage.removeItem(k);
+  } catch (f) { return "gesperrt"; }
+  try {
+    if (navigator.brave && geraetKonten().length === 0) return "brave";
+  } catch (f) { /* egal */ }
+  return "";
 }
 
 // ---------- Gerät merkt sich die Anmeldung ----------
@@ -11584,7 +11607,7 @@ Object.assign(alt, {
   FEHLER_SCHLUESSEL, SUPABASE_URL, SUPABASE_KEY, serverLage, themaJetzt, themaSetzen, fensterleisteFaerben, einstellungSetzen,
   bestellmailText, bestellmailSetzen, BESTELLMAIL_VORGABE, bestellmailVorschau,
   APP_UNTERTITEL, LOGIN_ENDUNG, pinAnmelden, pinMeldung, geraetKontoMerken, geraetKonten,
-  sitzungGemerkt, sitzungMerken, gemerktAnmelden, sitzung, istAndererNutzer,
+  sitzungGemerkt, sitzungMerken, speicherVergisst, gemerktAnmelden, sitzung, istAndererNutzer,
   istExternGeraet, profilLaden, zeichneGeruest, fassungPruefen,
 });
 // Datenbank und angemeldete Person ändern sich zur Laufzeit

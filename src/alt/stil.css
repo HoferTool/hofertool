@@ -19050,3 +19050,19 @@ body.dunkel .pb-nd-knopf:hover { background: rgba(255,255,255,.12); }
                    cursor: pointer; font: inherit; color: inherit; }
 .su-erp__treffer:hover { border-color: var(--akzent, #2f6fdf); }
 .su-erp__treffer small { display: block; color: var(--gedaempft); font-size: .78rem; }
+
+/* Hinweis in der Anmeldung, wenn der Browser die Anmeldung vergisst
+   (1.1084.0, Brave). Klein und ruhig, damit er die Kacheln nicht stört. */
+.login__speicher {
+  margin: 14px 4px 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff6e0;
+  border: 1px solid #f0d48a;
+  color: #5a4300;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  text-align: left;
+}
+.login__speicher b { display: block; margin-bottom: 2px; }
+body.dunkel .login__speicher { background: #3a3220; border-color: #6b5a2a; }

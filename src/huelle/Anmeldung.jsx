@@ -476,6 +476,7 @@ function Anmeldung() {
               onClick={zurueck}>anderes Konto</button>
           </div>
         )}
+        <SpeicherHinweis />
       </div>
       {flieger && flieger.laedt && (
         // Bühne hinter der wartenden Kachel: dunkler Rand, Licht in der
@@ -513,6 +514,25 @@ function Anmeldung() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Hinweis, wenn der Browser die Anmeldung vergisst (1.1084.0): In Brave
+// hilft nur die Einstellung, siehe speicherVergisst in app.js. Einmal beim
+// Öffnen geprüft, damit der Hinweis nicht während der Anmeldung springt.
+function SpeicherHinweis() {
+  const [art] = useState(() => { try { return alt.speicherVergisst(); } catch (f) { return ""; } });
+  if (!art) return null;
+  return (
+    <div className="login__speicher" id="lg-speicher" role="note">
+      {art === "brave"
+        ? <><b>Musst du dich in Brave jedes Mal neu anmelden?</b> Dann löscht Brave die Daten dieser Seite.
+            Rechts in der Adresszeile auf den Löwen klicken und „Vergiss mich, wenn ich diese Website schliesse“
+            ausschalten. Unter Einstellungen → Datenschutz und Sicherheit darf „Cookies und Websitedaten beim
+            Schliessen aller Fenster löschen“ nicht eingeschaltet sein.</>
+        : <><b>Dieser Browser speichert nichts.</b> Darum bleibt hier niemand angemeldet. In den
+            Browser-Einstellungen Cookies und Websitedaten für diese Seite erlauben.</>}
     </div>
   );
 }
