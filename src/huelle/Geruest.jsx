@@ -412,7 +412,7 @@ function Geruest() {
             onClick={() => erpAppOeffnen()}>ERP</button>}
         {alt.zeitKnopfSehen && alt.zeitKnopfSehen() &&
           <button type="button" className="kopf__erp kopf__time" id="kopf-time" title="HOFERTIME öffnen"
-            onClick={() => { if (alt.zeitUebergabeGeben) alt.zeitUebergabeGeben(); zeitAppOeffnen(); }}>TIME</button>}
+            onClick={() => zeitAppOeffnen()}>TIME</button>}
         <button className="kopf__suche" id="kopf-suche" title="Suchen (Strg + F)"
           onClick={() => alt.sucheOeffnen()} onMouseEnter={vorladen} onFocus={vorladen}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

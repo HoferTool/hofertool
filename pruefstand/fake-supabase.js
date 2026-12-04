@@ -654,11 +654,8 @@ export function createClient(_url, _key, optionen) {
       signInWithPassword: () => Promise.resolve({ data: {}, error: null }),
       verifyOtp: (a) => {
         TEST.protokoll.push({ art: "verifyOtp", a });
-        try { sessionStorage.setItem("test.otp", (a && a.token_hash) || ""); } catch (f) { /* egal */ }
         window.OHNE_SITZUNG = false;
-        // Wie supabase-js: die neue Sitzung kommt mit (HOFERTIME-Übergabe prüft sie, 1.1084.0)
-        const user = { id: "u1", email: window.SITZUNG_MAIL || "saheesan.hudson@hoferco.ch" };
-        return Promise.resolve({ data: { user, session: { refresh_token: "r-otp", user } }, error: null });
+        return Promise.resolve({ data: {}, error: null });
       },
       signOut: (o) => { const sc = (o && o.scope) || "global"; TEST.protokoll.push({ art: "signOut", scope: sc }); try { sessionStorage.setItem("test.signOut", (sessionStorage.getItem("test.signOut") || "") + sc + ","); } catch (f) { /* egal */ } return Promise.resolve({ error: null }); },
       // Gemerkte Anmeldung: gültig sind nur Schlüssel in TEST.schluessel

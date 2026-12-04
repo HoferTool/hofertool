@@ -7,9 +7,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1085.0 (4. Dezember 2026): TIME aus dem HoferTool gleich angemeldet
 
-Patrick: „wenn man per hofertool auf time geht soll man gleich auch angemeldet sein wie bei erp“, Entscheid: überall ausser am Stempel-Terminal. Der Knopf TIME holt über `rpc zeit_uebergabe` (`sql/zeit-uebergabe.sql`) einen einmaligen Anmelde-Schlüssel für die angemeldete Person und legt ihn bis 60 s in `hofer.zeit.uebergabe` ab; HOFERTIME tauscht ihn beim Start (wartet bis 5 s) oder, wenn das Fenster offen auf der Anmeldung steht, sofort mit `verifyOtp` gegen eine eigene Sitzung (getrennt wie seit 1.635.0). Am Terminal nie. Ohne SQL wie vorher. `zeitUebergabeGeben`/`zeitUebergabeNehmen` in `app.js`, Prüfstand `zeit_uebergabe.py`.
+## 1.1085.1 (5. Dezember 2026): TIME-Übergabe wieder weg
+
+Die Anmeldung von 1.1085.0 (TIME aus dem HoferTool gleich angemeldet, `sql/zeit-uebergabe.sql`) ist wieder entfernt. Patrick: „kann es nicht machen und will es auch nicht machen, wenn ich es will komme ich nochmal, mach es weg“ (das SQL hätte er auf dem eigenen Server einspielen müssen). Im Git-Verlauf (Commit 19cd479).
 
 ## 1.1083.0 (4. Dezember 2026): QS AQL / LL nach ERP-Vorschriften
 
