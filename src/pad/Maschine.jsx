@@ -39,6 +39,8 @@ import { laengeVersuchen } from "../daten/material.js";
 import { PpQsKachel, useFreigabeWache } from "./PpQs.jsx";
 import { PadRkFeld, PadRkBlinken, useMassnahmen, drehenAbmeldenFragen } from "../teile/RkMassnahmen.jsx";
 import { freigabeWarten, freigabeWartet } from "../daten/prodSelbst.js";
+import { faDruckenAusPlanwand } from "../planwand/faDrucken.js";
+import { erpBereichDarf } from "../daten/erpRechte.js";
 import {
   holeWetterTage, wetterZeichen, tagesmengen, letzteTage, schnitte,
   schnittTage, schnittLang, prognose,
@@ -608,6 +610,19 @@ export default function Maschine({ d }) {
   // beim Einrichten blinkt ein Kasten bis „Zur Kenntnis genommen“ (auch für Externe,
   // Patrick 3. Dezember 2026: „ja“)
   const [rkmNochmal, setRkmNochmal] = useState(0);
+  // FA anzeigen und drucken (seit 1.1066.0, Wunsch Patrick 4. Dezember 2026: „im pad mode muss
+  // ein button hin fa druck/anzeigen“): dasselbe Blatt wie „FA drucken“ im Auftragsfenster
+  const [faLaeuft, setFaLaeuft] = useState(false);
+  const faNr = j && String(j.fa_nr || "").trim();
+  const faKlick = async () => {
+    if (faLaeuft) return;
+    // Ohne Leserecht Fertigung im HOFER-ERP liefert die Datenbank nichts: lieber klar sagen
+    if (!erpBereichDarf("fertigung")) {
+      alt.meldung("Zum FA anzeigen braucht dieser Benutzer Leserecht im HOFER-ERP (Fertigung).", "warn"); return;
+    }
+    setFaLaeuft(true);
+    try { await faDruckenAusPlanwand(faNr); } finally { setFaLaeuft(false); }
+  };
   const [rkm] = useMassnahmen(j ? j.job_number : "", rkmNochmal + ":" + (j ? j.plan_status : ""));
   // Die Hinweise kommen später als der Rest: dann die Schrift der Info neu einpassen
   useEffect(() => { alt.padTextEinpassen && alt.padTextEinpassen(); }, [rkm]);
@@ -711,6 +726,11 @@ export default function Maschine({ d }) {
           <button className="pad__unterlagen" data-padunterlagen="" onClick={() => unterlagenOeffnen(m)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z" />
               <path d="M4 19V5M8 7h6M8 11h6" /></svg>Unterlagen</button>}
+        {/* FA des laufenden Auftrags als Blatt anzeigen und drucken (seit 1.1066.0); nicht für Externe */}
+        {!datei && faNr && !alt.istExtern() &&
+          <button className="pad__unterlagen" data-padfa="" disabled={faLaeuft} onClick={faKlick}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2" /><path d="M6 14h12v7H6z" /></svg>
+            {faLaeuft ? "Lädt …" : "FA"}</button>}
         {/* Macodel: direkt zu den 508 Werkzeugen (seit 1.501.0, Wunsch
             Patrick 12. November 2026), Zurück führt wieder hierher */}
         {!datei && wz508Sichtbar() && istMacodel(m) &&

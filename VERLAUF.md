@@ -3,6 +3,9 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1066.0 (4. Dezember 2026): FA im Pad Mode anzeigen und drucken
+Knopf „FA“ oben an der Maschine (neben Unterlagen), sobald der Auftrag eine FA Nr. hat. Öffnet dieselbe Vorschau wie „FA drucken“ im Auftragsfenster der Planwand (`faDruckenAusPlanwand`); nicht für Externe; ohne ERP-Leserecht Fertigung eine klare Meldung. Test `pruefstand/fa_pad.py`.
+
 ## 1.1064.1 (4. Dezember 2026): Umsatz je Maschine auch für Gewatec-Belege
 
 - Filter Maschine zeigte bei Patrick fast überall 0: die Gewatec-Rechnungen und -Lieferscheine haben keine FA-Nr. als Charge. Jetzt zweiter Weg über den Artikel: der FA dieses Artikels, der zuletzt vor dem Belegdatum begann (sonst der nächste), sonst die Maschine im Arbeitsplan des Artikels (auf den Planwand-Namen gebracht). Gewatec-Zeilen ohne `artikel_id` über die HOCO Nr. (`artikelcode`).
