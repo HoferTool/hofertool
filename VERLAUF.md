@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1071.0 (4. Dezember 2026)
+
+- Gridfinity: Knopf „Bambu Studio“ speichert ein fertiges Bambu-Studio-Projekt mit Druckprofil (PLA Matt, X1 Carbon 0,28 mm bzw. H2D Pro 0,24 mm, Lightning-Infill, ohne Stützen), Grundplatte mit allen Stücken, Distanzstücken und Klammern.
+
 ## 1.1069.1 (4. Dezember 2026)
 
 - Gridfinity: Projektliste zeigt die Namen wieder ganz (Löschknopf war zu breit).

@@ -4,7 +4,7 @@
 # Gridfinity-Generator (Schienen am Rand, Λ-Klammer). 1.901.0: Distanzstücke.
 # Prüft: Externe sehen nichts, Masse nach Norm, Netz geschlossen,
 # 3MF und STL lesbar, Handy ohne seitliches Rollen.
-import time, os, io, zipfile, struct, re
+import time, os, io, zipfile, struct, re, json
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
 server_starten(); time.sleep(0.4)
@@ -255,6 +255,23 @@ with sync_playwright() as p:
     v, tri = lies_stl(d.value.path())
     pruefe(masse(v)[:2] == [210.0, 168.0] and kanten_geschlossen(tri) == 0 and d.value.suggested_filename == "gridfinity-platte-5x4-stueck.stl", "Stück 5×4 %s %s" % (masse(v), d.value.suggested_filename))
     pg.screenshot(path=BILD + "/gf-geteilt.png")
+    # Bambu-Studio-Projekt (1.1071.0): alle Stücke, Distanzstücke, Klammern, mit Profil
+    def bambu():
+        with pg.expect_download(timeout=60000) as d: pg.click("[data-gf-export='bambu']")
+        zf = zipfile.ZipFile(d.value.path())
+        pr = json.loads(zf.read("Metadata/project_settings.config"))
+        ms = zf.read("Metadata/model_settings.config").decode()
+        return d.value.suggested_filename, pr, ms, zf.namelist()
+    n, pr, ms, liste = bambu()
+    teile = len([x for x in liste if x.startswith("3D/Objects/")])
+    pruefe(n.endswith("-x1c.3mf") and pr["layer_height"] == "0.28" and pr["printer_settings_id"] == "Bambu Lab X1 Carbon 0.4 nozzle"
+           and pr["filament_settings_id"] == ["Bambu PLA Matte @BBL X1C"] and pr["sparse_infill_pattern"] == "lightning" and pr["enable_support"] == "0",
+           "Bambu X1C: Profil %s %s" % (n, pr.get("print_settings_id")))
+    pruefe(teile == 4 + 4 + 17 and ms.count("<plate>") == 4, "Bambu X1C: %d Teile auf %d Platten" % (teile, ms.count("<plate>")))
+    pg.click("[data-gf-drucker='h2d']"); pg.wait_for_timeout(400)
+    n, pr, ms, liste = bambu()
+    pruefe(n.endswith("-h2d.3mf") and pr["layer_height"] == "0.24" and pr["printer_model"] == "Bambu Lab H2D Pro", "Bambu H2D Pro: %s %s" % (n, pr.get("print_settings_id")))
+    pg.click("[data-gf-drucker='x1c']"); pg.wait_for_timeout(300)
     pg.click("[data-gf-drucker='h2d']"); pg.wait_for_timeout(400)
     t = pg.inner_text("[data-gf-stuecke]")
     pruefe("2 Stücke" in t and "2 × 5 × 7 Felder" in t and "7 Klammern" in t, "Aufteilung H2D: " + t)

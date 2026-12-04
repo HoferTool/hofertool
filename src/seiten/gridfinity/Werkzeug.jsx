@@ -352,6 +352,37 @@ export default function Werkzeug() {
   // Klammern: je Schnitt eine je Feld entlang des Stosses
   const klammern = geteilt ? (teilung.xs.length - 1) * pm.ny + (teilung.ys.length - 1) * pm.nx : 0;
 
+  // Bambu-Studio-Projekt (seit 1.1071.0): alles für diesen Druck in einer
+  // Datei, mit Profil; geteilte Platten mit Distanzstücken und Klammern
+  const [bambuLaeuft, setBambuLaeuft] = useState(false);
+  async function bambuSpeichern() {
+    let teile;
+    if (stand.art === "box") teile = netz ? [{ name: dateiName.replace("gridfinity-", ""), netz }] : [];
+    else {
+      teile = geteilt
+        ? teilung.stuecke.map((st, i) => ({ name: `Platte ${st.nx}x${st.ny} Stück ${i + 1}`, netz: platteNetz({ ...platte, art: "felder", nx: st.nx, ny: st.ny, anschluss: true }) }))
+        : [{ name: `Platte ${pm.nx}x${pm.ny}`, netz: platteNetz(platte) }];
+      if (platte.art === "schublade" && platte.distanz) distanzDruck(platte, drucker).forEach((n, i) => teile.push({ name: "Distanzstück " + (i + 1), netz: n }));
+      if (klammern) { const k = verbinderNetz(platte); for (let i = 0; i < klammern; i++) teile.push({ name: "Klammer " + (i + 1), netz: k }); }
+    }
+    if (!teile.length) return;
+    setBambuLaeuft(true);
+    try {
+      const { bambuProjekt } = await import("./bambu.js");
+      const e = await bambuProjekt({ teile, drucker, titel: dateiName });
+      const name = dateiName + "-" + drucker + ".3mf";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([e.daten], { type: "model/3mf" }));
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      alt.meldung(`${name} gespeichert: ${e.teile} ${e.teile === 1 ? "Teil" : "Teile"} auf ${e.platten} ${e.platten === 1 ? "Druckplatte" : "Druckplatten"}. In Bambu Studio öffnen, „Platte slicen“, „Drucken“.`, "gut");
+    } catch (f) {
+      alt.fehlerMerken && alt.fehlerMerken("Gridfinity Bambu", String(f));
+      alt.meldung("Bambu-Studio-Datei ging nicht: " + (f && f.message ? f.message : f), "fehler");
+    } finally { setBambuLaeuft(false); }
+  }
+
   function speichern(verbinder = false, stueck = null) {
     const format = "stl";
     let nz, name;
@@ -629,10 +660,13 @@ export default function Werkzeug() {
             </div>
             <div className="gfn-export">
               {!geteilt && <>
-                <button className="knopf knopf--haupt" data-gf-export="haupt" disabled={!netz} onClick={() => speichern()}>STL speichern</button>
+                <button className="knopf" data-gf-export="haupt" disabled={!netz} onClick={() => speichern()}>STL speichern</button>
               </>}
               {stand.art === "platte" && (pm.anschluss || geteilt) &&
                 <button className="knopf" data-gf-export="verbinder" onClick={() => speichern(true)}>Klammer STL</button>}
+              <button className="knopf knopf--haupt" data-gf-export="bambu" disabled={!netz || bambuLaeuft} onClick={bambuSpeichern}
+                title={"Projekt für Bambu Studio mit Profil " + bett.name.replace("Bambu Lab ", "") + ", PLA Matt" + (stand.art === "platte" && (geteilt || platte.distanz || klammern) ? ", alle Stücke, Distanzstücke und Klammern" : "")}>
+                {bambuLaeuft ? "Wird erstellt …" : "Bambu Studio"}</button>
             </div>
           </div>
         </div>
