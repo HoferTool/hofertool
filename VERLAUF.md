@@ -3,6 +3,9 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1067.0 (4. Dezember 2026): Lagerbestand im Hauptreiter des Artikels
+- ERP-Artikelfenster, Reiter „Artikel“: neue Gruppe „Lagerbestand“ rechts oben mit Total und Menge je Lagerplatz (Chargen und Indexe zusammengezählt). Antippen führt in den Reiter Lager. Test `pruefstand/erp_bestand_hauptreiter.py`.
+
 ## 1.1066.0 (4. Dezember 2026): FA im Pad Mode anzeigen und drucken
 Knopf „FA“ oben an der Maschine (neben Unterlagen), sobald der Auftrag eine FA Nr. hat. Öffnet dieselbe Vorschau wie „FA drucken“ im Auftragsfenster der Planwand (`faDruckenAusPlanwand`); nicht für Externe; ohne ERP-Leserecht Fertigung eine klare Meldung. Test `pruefstand/fa_pad.py`.
 

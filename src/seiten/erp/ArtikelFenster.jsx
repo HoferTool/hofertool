@@ -406,6 +406,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
           {!hofer && a && <GewatecAngaben a={a} />}
         </div>
         <div>
+          {a && <BestandKurz d={d} a={a} zumLager={() => setReiter("lager")} />}
           <NotizMitBildern w={w} setW={setW} set={set} />
           {a && <p className="klein">Zuletzt geändert {a.geaendert_am ? datumText(a.geaendert_am.slice(0, 10)) : "–"}
             {pl.kalkulation_nr ? " · aus Kalkulation " + pl.kalkulation_nr : ""}</p>}
@@ -792,6 +793,31 @@ function Verkauf({ d, a, w, setW }) {
         onClick={() => setW((v) => ({ ...v, staffeln: v.staffeln.concat([{ ab: "", preis: "" }]) }))}>+ Staffel</button>
     </div>
   );
+}
+
+// Wunsch Patrick 4. Dezember 2026: „zeig mir im artikel den lagerbestand schon im
+// hauptreiter an, nicht erst unter lager“. Kurz: Total und je Lagerplatz (Chargen
+// und Indexe zusammengezählt); antippen führt in den Reiter Lager mit allen Einzelheiten.
+function BestandKurz({ d, a, zumLager }) {
+  const liste = bestand(d, a.id);
+  const jePlatz = new Map();
+  for (const e of liste) jePlatz.set(e.lager_id, (jePlatz.get(e.lager_id) || 0) + e.menge);
+  const zeilen = [...jePlatz].filter(([, m]) => m !== 0);
+  const summe = liste.reduce((s, e) => s + e.menge, 0);
+  const eh = a.einheit || "";
+  return <Gruppe titel="Lagerbestand" klasse="erp-bestand-kurz">
+    <div data-erp-bestand-kurz="" role="button" tabIndex={0} title="Zum Reiter Lager" onClick={zumLager}
+      onKeyDown={(e) => { if (e.key === "Enter") zumLager(); }}>
+      <p className={"erp-bestand-kurz__total" + (summe < 0 ? " erp-minus" : "")}>
+        Total <b>{mengeText(summe)} {eh}</b></p>
+      {zeilen.length > 1 || (zeilen.length === 1 && zeilen[0][0]) ? zeilen.map(([lid, m]) => {
+        const l = d.lagerMap.get(lid);
+        return <p key={lid || "ohne"} className={"klein" + (m < 0 ? " erp-minus" : "")}>
+          {l ? [l.lagerart, l.platz].filter(Boolean).join(" · ") || "–" : "ohne Lagerplatz"}: <b>{mengeText(m)} {eh}</b></p>;
+      }) : null}
+      {!liste.length && <p className="klein">Kein Bestand.</p>}
+    </div>
+  </Gruppe>;
 }
 
 function LagerReiter({ d, a, neu, aussen }) {

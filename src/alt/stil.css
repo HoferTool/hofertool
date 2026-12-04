@@ -18923,3 +18923,8 @@ body.dunkel .erp-kachel { border-color: #2d5f9f; }
   display: flex; align-items: center; gap: 10px; border-radius: 7px; white-space: nowrap; color: inherit; }
 .auf-hocowahl__menue button:hover, .auf-hocowahl__menue button:focus-visible { background: rgba(0, 90, 170, .1); }
 body.dunkel .auf-hocowahl__menue { background: #1e2633; border-color: #3a4558; }
+
+/* Lagerbestand kurz im Hauptreiter des Artikels (1.1067.0): antippbar, führt zum Reiter Lager */
+.erp-bestand-kurz [data-erp-bestand-kurz] { cursor: pointer; }
+.erp-bestand-kurz [data-erp-bestand-kurz] p { margin: 2px 0; }
+.erp-bestand-kurz__total { font-size: 1.1em; }
