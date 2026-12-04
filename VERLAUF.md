@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+
+## 1.1075.0 (4. Dezember 2026): QS → Prüfberichte, „Nächste Berichte“
+- Die Liste „Artikel ohne Bericht“ heisst „Nächste Berichte“ und zeigt je HOCO Nr. den nächsten geplanten, rüstenden oder laufenden Auftrag (ohne externe Maschinen), dessen Prüfmasse für den Index des Auftrags noch kein Visum haben (rot), auch wenn Masse oder Excel schon da sind. Bestätigte fallen weg. Knopf „Bestätigen“ (öffnet die Vorlage mit „Prüfmasse OK“) bzw. „Anlegen“ (leeres Masse-Blatt). Test `pruefberichte.py` angepasst.
+
 ## 1.1074.0 (4. Dezember 2026)
 
 - Gridfinity: Option „Fingerloch vorne“ bei der Box, Schätzung Filament und Druckzeit, ganze Schublade als ein Bambu-Studio-Projekt, Inhalt je Teil im Reiter Schublade.

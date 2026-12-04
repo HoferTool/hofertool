@@ -601,9 +601,6 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)) || String(a.hoco).localeCompare(String(b.hoco)));
   const letzteZeigen = vSuche ? letzte.slice(0, 200) : letzte.slice(0, letzteAnzahl);
   // Das Excel selbst zeigt die App nie: daraus wird eine leere Vorlage (seit 1.823.0)
-  // HOCO Nummern mit Vorlage rechts: die gehören nicht mehr zu „Artikel ohne Bericht“
-  // (Patrick 2. Dezember 2026: „fast alle haben ein Excel mit Massen, die gleich genutzt werden können“)
-  const mitVorlage = new Set([...jeIndex.values()].map((x) => x.hoco));
   const vorlageAnsehen = (x) => { pbZustand.vorlage = { hoco: x.hoco, idx: x.idx, dateien: x.dateien }; zeichnen(); };
 
   const gefiltert = (id) => todo[id].filter((t) => passtWoerter(sp[id], [t.j.job_number]));
@@ -658,7 +655,14 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
           ohne „Zuletzt bearbeitet“ seit 1.1024.0) */}
       <div className="pb-listen" id="pb-listen">
       {!alt.istExtern() && alt.meineRolle() !== "dienst"
-        ? <ArtOhneBericht mitVorlage={mitVorlage} oeffnen={(hoco) => { pbZustand.masse = hoco; zeichnen(); }} /> : null}
+        ? <ArtOhneBericht oeffnen={(hoco, idx, hatMasse) => {
+          // Mit Vorlage (Excel oder Stammdaten) gleich die Vorlage mit „Prüfmasse OK“, sonst das leere Masse-Blatt
+          const l = [...jeIndex.values()].filter((x) => x.hoco === hoco);
+          const v = l.find((x) => gleicherIndex(x.idx, idx)) || l[0];
+          if (v) vorlageAnsehen(v);
+          else if (hatMasse) vorlageAnsehen({ hoco, idx: "", dateien: [] }); // Index kommt aus den Stammdaten
+          else { pbZustand.masse = hoco; zeichnen(); }
+        }} /> : null}
       {jeIndex.size ? (
         <section className="pb-karte" id="pb-letzte">
           <div className="pb-kopfzeile">
@@ -1813,72 +1817,74 @@ function protokollHtml(w, hoco, keyence = [], geschw = []) {
 // Frischer Start der QS (2. Dezember 2026, 23:00 Schweizer Zeit): ältere Protokolle löscht „Alte löschen“
 const PB_FRISCH_AB = "2026-12-02T22:00:00";
 
-// ---------- Liste „Artikel ohne Bericht“ (seit 1.983.0, als Liste seit 1.1012.0) ----------
-// Wunsch Patrick 30. November 2026: „neben dran einen Button für Art. ohne
-// Bericht, um neue Berichte zu erstellen, da diese schon existieren müssen,
-// bevor man rüsten tut (keine Regel, ist meistens so und der Optimalfall)“.
-// 2. Dezember 2026: der Knopf „soll weg und wie zuletzt bearbeitet und
-// vorgeschlagen auch aufgelistet werden“, die drei Listen nebeneinander.
-// Zeigt die HOCO Nummern der geplanten, rüstenden und laufenden Aufträge, für
-// die in den Stammdaten noch keine Prüfmasse stehen; Tippen öffnet die Masse.
-// Seit 1.1024.0 ohne die HOCO Nummern, die rechts schon als Vorlage aus dem Excel stehen
-// (mitVorlage): dort sind die Masse schon da und werden gleich übernommen.
-export function ArtOhneBericht({ oeffnen, mitVorlage }) {
+// ---------- Liste „Nächste Berichte“ (seit 1.1075.0, vorher „Artikel ohne Bericht“) ----------
+// Wunsch Patrick 4. Dezember 2026: „soll so sein, dass man dort die nächsten Protokolle sieht,
+// welche noch rot sind und bestätigt werden müssen, da es ja benötigt wird, bevor man fertig ist
+// mit Rüsten … für alle Maschinen ausser extern … wenn sie rot sind, sonst ist es ja nicht nötig“.
+// Zeigt je HOCO Nr. den nächsten geplanten, rüstenden oder laufenden Auftrag auf einer eigenen
+// Maschine, solange die Prüfmasse (für den Index des Auftrags) kein Visum haben; ob schon Masse
+// oder ein Excel da sind, spielt keine Rolle. Tippen öffnet die Vorlage bzw. das Masse-Blatt.
+// Vorher (1.983.0 bis 1.1074.x) nur Aufträge ganz ohne Masse und ohne Excel.
+const indexDesAuftrags = (j) => { const x = String(j.wbg_index || "").trim(); return x && x !== "-" && x !== "?" ? x : ""; };
+export function ArtOhneBericht({ oeffnen }) {
   const [liste, setListe] = useState(null);
   const [suche, setSuche] = useState("");
   const laden = async () => {
     setListe(null);
     const [jr, stamm, dateien] = await Promise.all([
-      alt.db.from("jobs").select("id, job_number, fa_nr, plan_status, planned_from, machine_id").in("plan_status", ["geplant", "ruesten", "laeuft"]),
+      alt.db.from("jobs").select("id, job_number, fa_nr, plan_status, planned_from, machine_id, wbg_index").in("plan_status", ["geplant", "ruesten", "laeuft"]),
       stammLaden().catch(() => []),
       dateienLaden().catch(() => []),
     ]);
-    const mitMassen = new Set((stamm || []).filter((s) => masse(s.zeilen).length).map((s) => s.hoco_nr));
+    const stammJe = new Map((stamm || []).map((s) => [s.hoco_nr, s]));
     const mitExcel = new Set((dateien || []).map((d) => d.hoco_nr));
-    const jobs = (jr.data || []).filter((j) => j.job_number && !mitMassen.has(j.job_number));
+    const jobs = (jr.data || []).filter((j) => j.job_number);
     const ids = [...new Set(jobs.map((j) => j.machine_id).filter(Boolean))];
     const m = ids.length ? (await alt.db.from("machines").select("id, name, machine_number, park_id").in("id", ids)).data || [] : [];
     try { await alt.ladeParks(false); } catch (_) { /* ohne Parks alle */ }
     const extern = new Set(m.filter((x) => alt.parkIstExtern(x.park_id)).map((x) => x.id));
     const name = new Map(m.map((x) => [x.id, maschineVoll(x)]));
-    // Je HOCO Nr. der früheste Auftrag zählt
+    // Je HOCO Nr. der früheste Auftrag zählt, aber nur, wenn seine Prüfmasse noch rot sind
     const je = new Map();
     for (const j of jobs) {
       if (extern.has(j.machine_id)) continue;
+      const st = stammJe.get(j.job_number);
+      const idx = indexDesAuftrags(j) || String(((st && st.kopf) || {}).index || "");
+      if (masseBestaetigt(st, idx)) continue;
       const v = je.get(j.job_number);
-      if (!v || String(j.planned_from || "9") < String(v.planned_from || "9")) je.set(j.job_number, { ...j, maschine: name.get(j.machine_id) || "", excel: mitExcel.has(j.job_number) });
+      if (!v || String(j.planned_from || "9") < String(v.planned_from || "9")) je.set(j.job_number, { ...j, idx, maschine: name.get(j.machine_id) || "",
+        hatMasse: !!(st && masse(st.zeilen).length), excel: mitExcel.has(j.job_number) });
     }
     // Was zuerst gerüstet wird, steht oben
     const rang = { laeuft: 0, ruesten: 1, geplant: 2 };
     setListe([...je.values()].sort((a, b) => (rang[a.plan_status] - rang[b.plan_status]) || String(a.planned_from || "9").localeCompare(String(b.planned_from || "9"))));
   };
-  useEffect(() => { laden().catch((f) => { alt.meldung("Liste „Artikel ohne Bericht“ nicht ladbar: " + fehlerText(f), "fehler"); setListe([]); }); }, []);
-  // Alles mit Excel gehört zu den Vorlagen rechts (Patrick 2. Dezember 2026: „fast alle haben ein Excel“)
-  const ohneVorlage = (liste || []).filter((x) => !x.excel && !(mitVorlage && mitVorlage.has(x.job_number)));
-  const zeigen = ohneVorlage.filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine]));
+  useEffect(() => { laden().catch((f) => { alt.meldung("Liste „Nächste Berichte“ nicht ladbar: " + fehlerText(f), "fehler"); setListe([]); }); }, []);
+  const alle = liste || [];
+  const zeigen = alle.filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine, x.idx]));
+  const was = (x) => (x.hatMasse || x.excel ? "Bestätigen" : "Anlegen");
   return (
     <section className="pb-karte pb-ohne" id="pb-ohne">
       <div className="pb-kopfzeile">
-        <h3 className="pb-titel">Artikel ohne Bericht {liste ? <span className={"marke" + (ohneVorlage.length ? " pb-todo__zahl" : "")}>{ohneVorlage.length}</span> : null}</h3>
+        <h3 className="pb-titel">Nächste Berichte {liste ? <span className={"marke" + (alle.length ? " pb-todo__zahl" : "")}>{alle.length}</span> : null}</h3>
         <input type="search" className="pb-suche" id="pb-ohne-suche" placeholder="HOCO Nr., FA Nr., Maschine" value={suche}
           onChange={(e) => setSuche(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape" && suche) { e.preventDefault(); e.stopPropagation(); setSuche(""); } }} />
       </div>
-      <p className="klein">Geplante, rüstende und laufende Aufträge ohne erfasste Prüfmasse und ohne Vorlage aus einem Excel. Am besten vor dem Rüsten anlegen.</p>
-      {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{ohneVorlage.length ? "Nichts gefunden." : "Alle Artikel haben einen Bericht oder eine Vorlage."}</p> : (
-        // Gleiche Tabelle wie die Vorlagen rechts (seit 1.1029.0, Patrick 3. Dezember 2026:
-        // „das sollte gleiches Format haben wie Vorlagen“)
+      <p className="klein">Geplante, rüstende und laufende Aufträge (ohne externe Maschinen), deren Prüfmasse noch nicht bestätigt sind. Vor dem Ende des Rüstens mit „Prüfmasse OK“ bestätigen.</p>
+      {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{alle.length ? "Nichts gefunden." : "Alle nächsten Berichte sind bestätigt."}</p> : (
+        // Gleiche Tabelle wie die Vorlagen rechts (seit 1.1029.0)
         <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-ohne-liste">
-          <thead><tr><th>HOCO Nr.</th><th>Maschine</th><th>Stand</th><th /></tr></thead>
+          <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Maschine</th><th>Stand</th><th /></tr></thead>
           <tbody>
             {zeigen.slice(0, 300).map((x) => (
-              <tr key={x.job_number} data-pbohne={x.job_number} onClick={() => oeffnen(x.job_number)}>
-                {/* Rot wie ungeprüfte Vorlagen (seit 1.1031.0, Patrick: „die sollten logischerweise auch rot sein“) */}
-                <td className="nowrap"><b className="pb-hoco-offen" title="Noch kein Bericht und keine Vorlage">{x.job_number}</b></td>
+              <tr key={x.job_number} data-pbohne={x.job_number} onClick={() => oeffnen(x.job_number, x.idx, x.hatMasse)}>
+                <td className="nowrap"><b className="pb-hoco-offen" title="Prüfmasse noch nicht bestätigt">{x.job_number}</b></td>
+                <td className="klein nowrap">{x.idx}</td>
                 <td className="klein">{x.maschine || "?"}</td>
                 <td className="klein nowrap" title={STAND[x.plan_status] || x.plan_status}>{x.planned_from ? datumText(x.planned_from) : STAND[x.plan_status] || x.plan_status}</td>
-                <td className="nowrap"><button type="button" className="knopf knopf--klein"
-                  onClick={(e) => { e.stopPropagation(); oeffnen(x.job_number); }}>Anlegen</button></td>
+                <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbohneknopf={was(x)}
+                  onClick={(e) => { e.stopPropagation(); oeffnen(x.job_number, x.idx, x.hatMasse); }}>{was(x)}</button></td>
               </tr>
             ))}
           </tbody>
