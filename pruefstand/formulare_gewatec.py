@@ -98,7 +98,8 @@ with sync_playwright() as p:
 
     def beleg(reiter, bid):
         pg.click("[data-erp-reiter='%s']" % reiter); pg.wait_for_timeout(300)
-        pg.locator("[data-erp-zeile='%s']" % bid).click(); oben().wait_for()
+        # Seit 1.1055.0 steht im Auftrag je Position eine Zeile („ab1:Position“)
+        pg.locator("[data-erp-zeile='%s'], [data-erp-zeile^='%s:']" % (bid, bid)).first.click(); oben().wait_for()
 
     def zu():
         while pg.locator("[data-erp-beleg]").count(): pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(200)

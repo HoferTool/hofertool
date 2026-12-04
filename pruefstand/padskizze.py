@@ -113,7 +113,9 @@ with sync_playwright() as p:
     pg.set_viewport_size({"width": 820, "height": 1180}); pg.wait_for_timeout(600)
     fl = pg.locator("#pad .pad-skizze__flaeche").bounding_box()
     print("  hochkant", round(fl["width"]), "x", round(fl["height"]))
-    pruefe(fl["height"] > 200, "hochkant gross genug")
+    # Seit dem Knopf „Hinweise“ im Kopf (1.1047.0) ist der Kopf hochkant zweizeilig,
+    # die Fläche gut 190 Punkte hoch; zum Zeichnen reicht das, darum 180
+    pruefe(fl["height"] > 180, "hochkant gross genug")
     pg.screenshot(path="s_padskizze_hochkant.png", full_page=True)
     br.close()
 fehler += f

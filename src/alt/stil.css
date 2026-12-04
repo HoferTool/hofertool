@@ -18820,3 +18820,14 @@ body.dunkel .erp-tabelle tr.erp-pos-folge td:nth-child(-n+4):not(:nth-child(2)) 
 /* Von Hand ergänzte Vorgabe im ERP-Artikel (1.1058.0): blaues „neu“ statt Reklamations-Nr. */
 .erp-vs-punkt__herkunft--hand { background: #d6e8fb; color: #0b4a8a; }
 body.dunkel .erp-vs-punkt__herkunft--hand { background: #123e66; }
+/* 1.1058.1: Mit breiterer Schrift (Windows) lagen ERP und TIME bei gut 1'100 Punkten
+   wenige Punkte über dem mittigen Pad Mode; knapp darüber etwas schmaler */
+@media (min-width: 1101px) and (max-width: 1200px) {
+  .kopf__erp { padding: 0 7px; margin-right: 3px; font-size: .8rem; letter-spacing: 0; }
+}
+/* 1.1058.1: Auf dem iPad hochkant (768 Punkte) passten die Knöpfe im Kopf des
+   Auftragsfensters seit „FA drucken“ nicht mehr in eine Reihe, das X lag rechts
+   ausserhalb; jetzt brechen sie in eine zweite Reihe um, das X bleibt rechts */
+@media (min-width: 641px) and (max-width: 1100px) {
+  .auf-kopf__knoepfe { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+}

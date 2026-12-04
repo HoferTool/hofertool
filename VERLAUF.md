@@ -3,6 +3,12 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1058.1 (4. Dezember 2026): Kopfzeile und Auftragsfenster mit breiterer Schrift
+
+- Kopfzeile: Mit breiterer Schrift (Windows) lagen ERP und TIME bei gut 1'100 Punkten Breite einige Punkte über dem mittigen Pad Mode; zwischen 1'101 und 1'200 Punkten sind sie jetzt etwas schmaler (`stil.css`, Prüfstand `erp_knopf`).
+- Auftragsfenster der Planwand auf dem iPad hochkant: seit „FA drucken“ passten die Knöpfe im Kopf nicht mehr in eine Reihe, das X lag ausserhalb. Zwischen 641 und 1'100 Punkten brechen sie jetzt in eine zweite Reihe um (`stil.css`, Prüfstand `auftrag_layout`).
+- Prüfstand nachgeführt: `formulare_gewatec` (Aufträge seit 1.1055.0 eine Zeile je Position), `padskizze` (Kopf im Pad hochkant seit 1.1047.0 zweizeilig, Fläche gut 190 Punkte hoch).
+
 ## 1.1050.1 (3. Dezember 2026): Abgleich zeigt HOCO Nr., die im ERP mehrfach stehen
 
 Patrick: „du hast die artikel als hoco nr mehrfach geführt“ (10000-0086 mit Index – und 001). Auf dem eigenen Server fehlt `sql/erp-artikel-je-hoco.sql` (eindeutiger Index je HOCO Nr.). Der Abgleich zeigt solche Nummern oben als Hinweis und lässt sie aus der Liste, bis sie mit dem SQL zusammengelegt sind.
