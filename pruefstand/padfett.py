@@ -34,7 +34,11 @@ with sync_playwright() as p:
     pruefe("**" not in pg.locator("#pad .pad-info").inner_text(), "keine Sternchen sichtbar")
     hk = karte.bounding_box(); ik = pg.locator("#pad .pad-info").bounding_box()
     print("  Kachel", round(hk["height"]), "Info", round(ik["height"]))
-    pruefe(ik["y"] + ik["height"] > hk["y"] + hk["height"] - 30, "Info füllt die Kachel bis unten")
+    # Seit 1.1059.0 steht das Feld „Hinweise“ fest unter der Info (Wunsch Patrick);
+    # die Info reicht dann bis zu diesem Feld statt bis zum Kachelrand
+    hw = pg.locator("#pad .pad-karte2--hoco .pad-rkm-feld")
+    unten = hw.bounding_box()["y"] if hw.count() else hk["y"] + hk["height"]
+    pruefe(ik["y"] + ik["height"] > unten - 30, "Info füllt die Kachel bis unten")
     pg.screenshot(path="s_padfett_kachel.png")
     # Fenster öffnen: alter Text mit ** erscheint fett im Feld
     pg.locator("#pad .pad-info").tap(); pg.wait_for_timeout(600)

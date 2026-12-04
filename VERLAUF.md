@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1087.1 (5. Dezember 2026): Prüfstand padfett nachgeführt
+
+- `padfett` misst die Info an der Maschine bis zum Feld „Hinweise“, das seit 1.1059.0 fest darunter steht, statt bis zum Kachelrand. In der App ändert sich nichts.
+
 ## 1.1087.0 (5. Dezember 2026): EB bearbeiten voller
 
 Patrick: „sieht so leer aus, was könnte man machen … mach mal alles“. In Produktion → EB bearbeiten stehen ohne Suche jetzt oben vier Zahlen (bearbeitet und noch nicht bestätigt, diese Woche bearbeitet, laufen ohne bestätigtes Blatt, kommen bald ohne bestätigtes Blatt; Tipp schaltet den Filter bzw. springt zur Liste), darunter „Läuft jetzt“ (je eigene Maschine der laufende Auftrag) und „Kommt bald“ (geplante Aufträge der nächsten 3 Wochen, nicht älter als 14 Tage, höchstens 12), je mit Stand des Blatts und höchstens 8 Zeilen mit „Alle zeigen“. Jede Zeile hat ein kleines Bild der Zeichnung (pdf.js, erst wenn sichtbar, zwei gleichzeitig, Tipp öffnet sie), die Bezeichnung und bei „Zuletzt bearbeitet“ wer zuletzt bearbeitet hat. Neuer Filterknopf „Nur nicht bestätigt“. Heisst der einzige Typ eines Parks gleich wie der Park, steht der Name nur einmal. `src/seiten/produktion/RichtenUebersicht.jsx`; Prüfstand `eb_uebersicht.py`. Externe sehen den Reiter nicht.
