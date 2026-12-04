@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1072.0 (4. Dezember 2026): QS → Prüfberichte, „Bericht“ mit abgeschlossenen Protokollen
+- Liste „Vorlagen von den letzten Artikeln“: Knopf heisst „Bericht“; HOCO Nummern mit Protokoll bleiben stehen (Vorlage aus den Stammdaten, Spalte „Prot.“ = Zahl der abgeschlossenen).
+- „Bericht“ öffnet die Vorlage wie bisher, links neben dem Blatt (Handy: Streifen oben) die abgeschlossenen Protokolle der HOCO Nr. mit FA Nr., Art, Datum, Visum; Antippen zeigt nur das PDF (`AbgeschlosseneProtokolle`, `protokollPdf`). ERP unverändert (Patrick: „noch nichts im ERP ändern“). Test `pb_fertige.py`, `pb_letzte.py` angepasst.
+
 ## 1.1071.0 (4. Dezember 2026)
 
 - Gridfinity: Knopf „Bambu Studio“ speichert ein fertiges Bambu-Studio-Projekt mit Druckprofil (PLA Matt, X1 Carbon 0,28 mm bzw. H2D Pro 0,24 mm, Lightning-Infill, ohne Stützen), Grundplatte mit allen Stücken, Distanzstücken und Klammern.
