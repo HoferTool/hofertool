@@ -41,7 +41,7 @@ import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
-  bestaetigungVon, stammBestaetigen, eigenesVisum, visumHinweisStart, visumFrageEnde,
+  bestaetigungVon, stammBestaetigen, aqlLlAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -187,14 +187,18 @@ const gehoertZu = (p, j) => (p.job_id && p.job_id === j.id)
 // Wunsch Patrick 25. November 2026): Erstteil, sobald der Auftrag eine FA Nr.
 // hat und auf Rüsten steht; Endkontrolle, sobald er fertig ist; AQL und LL
 // während er läuft.
-export function anstehend(jobs, stamm, protokolle) {
+export function anstehend(jobs, stamm, protokolle, erpVerlangt) {
   const st = new Map((stamm || []).map((s) => [s.hoco_nr, s]));
+  // AQL / LL auch, wenn die Vorschriften im ERP-Artikel sie verlangen (seit 1.1083.0)
+  const erp = (h) => (erpVerlangt && erpVerlangt.get(h)) || {};
   const t = heute();
   const aus = { erstteil: [], endkontrolle: [], aql: [], ll: [] };
   for (const j of jobs || []) {
     // Ohne Stamm gelten Erstteil und Endkontrolle wie bei allen HOCO Nr. (seit 1.869.0)
     const s = st.get(j.job_number);
-    const arten = s ? (s.arten || []) : ["erstteil", "endkontrolle"];
+    const arten0 = s ? (s.arten || []) : ["erstteil", "endkontrolle"];
+    const e = erp(j.job_number);
+    const arten = [...arten0, ...(e.aql && !arten0.includes("aql") ? ["aql"] : []), ...(e.ll && !arten0.includes("ll") ? ["ll"] : [])];
     const meine = (protokolle || []).filter((p) => gehoertZu(p, j));
     const von = (art) => meine.filter((p) => (p.kopf || {}).art === art);
     const offenes = (art) => von(art).find((p) => !p.abgeschlossen_am) || null;
@@ -469,7 +473,8 @@ export default function Pruefberichte() {
       const r = await alt.db.from("hoco_parts").select("hoco_nr, index_nr").in("hoco_nr", ohne.slice(i, i + 200));
       for (const x of r.data || []) if (x.index_nr) stammIndex.set(x.hoco_nr, String(x.index_nr));
     }
-    return { protokolle, stamm, jobs, dateien, stammIndex };
+    const erpVerlangt = await aqlLlAusErp(jobs.filter((j) => j.plan_status === "laeuft").map((j) => j.job_number)).catch(() => new Map());
+    return { protokolle, stamm, jobs, dateien, stammIndex, erpVerlangt };
   };
   const { daten, fehler, neu } = useDaten(laden, []);
 
@@ -516,7 +521,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const spSetzen = (id, t) => setSp((v) => ({ ...v, [id]: t }));
   // AQL und LL in einer Spalte (seit 1.1081.0, Patrick 4. Dezember 2026: „LL und AQL zusammen nehmen
   // wie End- und Zwischenkontrolle“); jeder Eintrag sagt, ob AQL oder LL
-  const todo = useMemo(() => { const t = anstehend(daten.jobs, daten.stamm, daten.protokolle); return { ...t, aqlll: [...t.aql, ...t.ll] }; }, [daten]);
+  const todo = useMemo(() => { const t = anstehend(daten.jobs, daten.stamm, daten.protokolle, daten.erpVerlangt); return { ...t, aqlll: [...t.aql, ...t.ll] }; }, [daten]);
   // Stand der PP QS (Prod-Selbstprüfung im Pad) je Auftrag der Spalte Erstteil (seit 1.1025.0)
   const [prod, setProd] = useState(() => new Map());
   useEffect(() => {
@@ -2021,7 +2026,7 @@ export function ArtOhneBericht({ oeffnen }) {
   const laden = async () => {
     setListe(null);
     const [jr, stamm, dateien] = await Promise.all([
-      alt.db.from("jobs").select("id, job_number, fa_nr, plan_status, planned_from, machine_id, wbg_index").in("plan_status", ["geplant", "ruesten"]),
+      alt.db.from("jobs").select("id, job_number, fa_nr, plan_status, planned_from, machine_id, wbg_index").in("plan_status", ["geplant", "ruesten", "laeuft"]),
       stammLaden().catch(() => []),
       dateienLaden().catch(() => []),
     ]);
@@ -2038,6 +2043,7 @@ export function ArtOhneBericht({ oeffnen }) {
     });
     const ids = [...new Set(jobs.map((j) => j.machine_id).filter(Boolean))];
     const m = ids.length ? (await alt.db.from("machines").select("id, name, machine_number, park_id").in("id", ids)).data || [] : [];
+    const erpJe = await aqlLlAusErp(jobs.filter((j) => j.plan_status === "laeuft").map((j) => j.job_number)).catch(() => new Map());
     try { await alt.ladeParks(false); } catch (_) { /* ohne Parks alle */ }
     const extern = new Set(m.filter((x) => alt.parkIstExtern(x.park_id)).map((x) => x.id));
     const name = new Map(m.map((x) => [x.id, maschineVoll(x)]));
@@ -2046,10 +2052,15 @@ export function ArtOhneBericht({ oeffnen }) {
     for (const j of jobs) {
       if (extern.has(j.machine_id)) continue;
       const st = stammJe.get(j.job_number);
+      // Laufende nur, wenn die Stammdaten AQL oder LL verlangen (seit 1.1082.0, Patrick 4. Dezember
+      // 2026: „AQL, LL wenn verlangt soll schon gelistet werden“): dort wird während des Laufens gemessen
+      const ev = erpJe.get(j.job_number) || {};
+      const imLauf = ["aql", "ll"].filter((a) => ((st && st.arten) || []).includes(a) || ev[a]);
+      if (j.plan_status === "laeuft" && !imLauf.length) continue;
       const idx = indexDesAuftrags(j) || String(((st && st.kopf) || {}).index || "");
       if (masseBestaetigt(st, idx)) continue;
       const v = je.get(j.job_number);
-      if (!v || String(j.planned_from || "9") < String(v.planned_from || "9")) je.set(j.job_number, { ...j, idx, maschine: name.get(j.machine_id) || "",
+      if (!v || String(j.planned_from || "9") < String(v.planned_from || "9")) je.set(j.job_number, { ...j, idx, maschine: name.get(j.machine_id) || "", imLauf: j.plan_status === "laeuft" ? imLauf : [],
         hatMasse: !!(st && masse(st.zeilen).length), excel: mitExcel.has(j.job_number) });
     }
     // Was zuerst gerüstet wird, steht oben
@@ -2090,7 +2101,7 @@ export function ArtOhneBericht({ oeffnen }) {
           onChange={(e) => setSuche(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape" && suche) { e.preventDefault(); e.stopPropagation(); setSuche(""); } }} />
       </div>
-      <p className="klein">Geplante und rüstende Aufträge (ohne externe Maschinen), deren Prüfmasse noch nicht bestätigt sind. Vor dem Ende des Rüstens mit „Prüfmasse OK“ bestätigen.</p>
+      <p className="klein">Geplante und rüstende Aufträge (ohne externe Maschinen), dazu laufende mit AQL oder LL, deren Prüfmasse noch nicht bestätigt sind. Vor dem Ende des Rüstens mit „Prüfmasse OK“ bestätigen.</p>
       {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{alle.length ? "Nichts gefunden." : "Alle nächsten Berichte sind bestätigt."}</p> : (
         // Gleiche Tabelle wie die Vorlagen rechts (seit 1.1029.0)
         <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-ohne-liste">
@@ -2102,7 +2113,7 @@ export function ArtOhneBericht({ oeffnen }) {
                 className={(weg ? "pb-nd" : eile(x) ? "pb-eile-" + eile(x) : "") || undefined} onClick={() => oeffnen(x.job_number, x.idx, x.hatMasse)}>
                 <td className="nowrap"><b className="pb-hoco-offen" title={x.text ? "Auf der Planwand: " + x.text : "Prüfmasse noch nicht bestätigt"}>{x.job_number}</b></td>
                 <td className="klein nowrap">{x.idx}</td>
-                <td className="klein">{x.maschine || "?"}</td>
+                <td className="klein">{x.maschine || "?"}{x.imLauf && x.imLauf.length ? <span className="pb-imlauf" data-pbimlauf="" title="Läuft schon, die Stammdaten verlangen Messungen während des Laufens"> · läuft, {x.imLauf.map((a) => a.toUpperCase()).join(" / ")}</span> : null}</td>
                 <td className="klein nowrap" title={STAND[x.plan_status] || x.plan_status}>{x.planned_from ? datumText(x.planned_from) : STAND[x.plan_status] || x.plan_status}</td>
                 <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbohneknopf={was(x)}
                   onClick={(e) => { e.stopPropagation(); oeffnen(x.job_number, x.idx, x.hatMasse); }}>{was(x)}</button>

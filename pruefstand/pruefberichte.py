@@ -476,11 +476,19 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pb-listen [data-pbzeichnung], #pb-todo [data-pbzeichnung]").count() == 0, "Startseite ohne Knopf Zeichnung (1.1079.1)")
     # 1.1080.0: laufende nicht, HOCO Nr. aus Text, ✕ nach unten zu „Nicht dringend“, ↩ zurück
     pg.evaluate("""() => { const t = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+      TEST.daten.pruef_stamm.push({ hoco_nr: '44444-0001', arten: ['erstteil', 'll'], zeilen: [{ id: 'a', nr: '1', soll: '5' }], kopf: {} });
+      TEST.daten.jobs.push({ id: 'jl2', job_number: '44444-0001', plan_status: 'laeuft', planned_from: t(-5) });
+      TEST.daten.pruef_stamm.push({ hoco_nr: '33333-0001', arten: ['erstteil'], zeilen: [{ id: 'a', nr: '1', soll: '5' }], kopf: {} });
+      TEST.daten.jobs.push({ id: 'jl3', job_number: '33333-0001', plan_status: 'laeuft', planned_from: t(-3) });
+      TEST.daten.erp_artikel = TEST.daten.erp_artikel || [];
+      TEST.daten.erp_artikel.push({ id: 'ea1', art: 'hofer', nr: '33333-0001', daten: { vorschriften: { pruef: 'Prüfung nach AQL 1.0 II' } } });
       TEST.daten.jobs.push({ id: 'jl1', job_number: '55555-0001', plan_status: 'laeuft', planned_from: t(-20) },
                            { id: 'jt1', job_number: '66666-0003 NEUTEIL TESTSERIE ?', plan_status: 'geplant', planned_from: t(1) }); }""")
     pg.evaluate("() => { location.hash = '#/start'; }"); pg.wait_for_timeout(500); pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
     pg.wait_for_selector("[data-pbohne='66666-0003']", timeout=8000)
     pruefe(pg.locator("[data-pbohne='55555-0001']").count() == 0, "laufender Auftrag nicht in der Liste")
+    pruefe(pg.locator("[data-pbohne='44444-0001'] [data-pbimlauf]").count() == 1 and "LL" in pg.inner_text("[data-pbohne='44444-0001'] [data-pbimlauf]"), "laufend mit LL in den Stammdaten steht drin (1.1083.0)")
+    pruefe(pg.locator("[data-pbohne='33333-0001'] [data-pbimlauf]").count() == 1 and "AQL" in pg.inner_text("[data-pbohne='33333-0001'] [data-pbimlauf]"), "laufend mit AQL in den ERP-Vorschriften steht drin (1.1083.0)")
     pruefe(pg.locator("[data-pbohne*='NEUTEIL']").count() == 0 and pg.locator("[data-pbohne='66666-0003'] [data-pbohneknopf='Bestätigen']").count() == 1, "HOCO Nr. aus Text erkannt, Masse gefunden")
     pruefe(pg.get_attribute("[data-pbohne='66666-0003']", "data-pbeile") == "rot", "nächster Termin aus dem Text-Auftrag (rot)")
     pg.click("[data-pbndknopf='66666-0001']"); pg.wait_for_timeout(400)

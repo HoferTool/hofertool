@@ -7,6 +7,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1083.0 (4. Dezember 2026): QS AQL / LL nach ERP-Vorschriften
+
+Nächste Berichte und Spalte AQL / LL zeigen laufende Aufträge, wenn Stammdaten oder ERP-Vorschriften AQL oder LL verlangen (`aqlLlAusErp` in `src/daten/pruefbericht.js`). Test in `pruefberichte.py`.
+
 ## 1.1081.1 (4. Dezember 2026): Knopf TIME startet die installierte HOFERTIME zuverlässiger
 - Patrick: „wenn man auf time drückt soll es wie bei erp die installierte app brauchen“. TIME und ERP nutzten schon dieselbe Logik (`appStarten`), aber ein einziger Fehlstart (langsamer Kaltstart, erste Rückfrage „Öffnen?“) löschte den Vermerk „App installiert“; HOFERTIME wird selten direkt gestartet, darum kam er kaum je wieder und TIME öffnete nur noch Tabs. Jetzt fällt der Vermerk erst nach drei Fehlstarts in Folge weg, die Wartezeit ist 2,5 s statt 1,5 s, und die installierte App setzt den Vermerk jedes Mal neu, wenn ihr Fenster nach vorne kommt. Test `erp_knopf.py` angepasst.
 

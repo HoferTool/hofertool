@@ -892,6 +892,31 @@ export function aqlAusText(text) {
   }
   return null;
 }
+// Verlangen die Vorschriften des ERP-Artikels AQL oder LL? (seit 1.1083.0, Patrick 4. Dezember 2026:
+// „AQL, LL wenn verlangt soll schon gelistet werden … nach ERP Vorschriften anzeigen“). Gesucht wird
+// in allen Bereichen (zuerst Prüfvorgaben) nach „AQL“ bzw. „LL“ / „Langläufer“.
+// → Map HOCO Nr. → { aql, ll }; ohne ERP-Recht oder Tabelle leer.
+export function aqlLlAusVorschriften(vs) {
+  const t = Object.entries(vs || {}).filter(([k]) => k !== "punkte")
+    .map(([, v]) => (typeof v === "string" ? v : Array.isArray(v) ? v.join("\n") : "")).join("\n");
+  return { aql: /\bAQL\b/i.test(t), ll: /\bLL\b|langl[äa]ufer/i.test(t) };
+}
+export async function aqlLlAusErp(hocos) {
+  const aus = new Map();
+  const liste = [...new Set((hocos || []).filter(Boolean))];
+  for (let i = 0; i < liste.length; i += 150) {
+    try {
+      const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("nr, daten").eq("art", "hofer").in("nr", liste.slice(i, i + 150)), 10000, "Vorschriften");
+      for (const a of (!r.error && r.data) || []) {
+        const v = aqlLlAusVorschriften((a.daten || {}).vorschriften);
+        const x = aus.get(a.nr) || { aql: false, ll: false };
+        aus.set(a.nr, { aql: x.aql || v.aql, ll: x.ll || v.ll });
+      }
+    } catch (f) { /* ohne ERP: nur die Stammdaten zählen */ }
+  }
+  return aus;
+}
+
 // Vorschlag aus den Vorschriften des ERP-Artikels: zuerst die Prüfvorgaben, dann die übrigen Bereiche
 export async function aqlAusErp(hoco) {
   if (!hoco) return null;
