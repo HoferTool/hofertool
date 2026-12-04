@@ -31,7 +31,8 @@ with sync_playwright() as p:
     # 1.797.0: eine Seite, Zahlen oben und Liste darunter
     pruefe(pg.locator("#pm-neu").count() == 1 and pg.locator("#pm-kurz-kiste").count() == 1 and pg.locator("#pm-filter").count() == 1, "Zahlen, Knöpfe und Filter auf einer Seite")
     pruefe("#/qs" in pg.url, "#/pruefmittel führt zur Qualitätssicherung " + pg.url)
-    pruefe("Prüfmittel" in pg.inner_text(".reiter") and "Ausschussmeldungen" in pg.inner_text(".reiter"), "Reiter Ausschussmeldungen und Prüfmittel")
+    # Ausschussmeldungen seit 1.1086.0 nicht mehr in der QS (nur Pad Mode)
+    pruefe("Prüfmittel" in pg.inner_text(".reiter") and "Ausschussmeldungen" not in pg.inner_text(".reiter"), "Reiter Prüfmittel ohne Ausschussmeldungen")
     # Einzeln erfassen
     pg.click("#pm-neu"); pg.wait_for_selector(".dialog-huelle input")
     ins = pg.locator(".dialog-huelle input")

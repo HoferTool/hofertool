@@ -185,7 +185,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1085.1";
+const APP_VERSION = "1.1086.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -4001,7 +4001,8 @@ let FARBZUTEILUNG = {};
 
 // Zustand eines Auftrags auf der Planwand. „QS Check“ gibt es seit
 // 1.77.0 nicht mehr (Wunsch Patrick 16. Oktober 2026: „braucht man
-// nicht“); Ausschuss meldet man stattdessen auf der Seite QS.
+// nicht“); Ausschuss meldet man stattdessen im Pad Mode (seit 1.1086.0
+// nicht mehr auf der Seite QS).
 const PLANSTATUS = {
   geplant: { name: "Geplant",  zeichen: "○" },
   ruesten: { name: "Rüsten",   zeichen: "🔧" },
@@ -11485,7 +11486,7 @@ const SEITEN = [
   { pfad: "bestellungen", titel: "Bestellungen", zeichen: SYM.bestellungen, zeige: seiteBestellungen },
   // Material: Lager, Bestellungen und Bedarf der Aufträge (seit 1.67.0)
   { pfad: "material",     titel: "Material",     zeichen: SYM.material, zeige: reactSeite(Material) },
-  // Qualitätssicherung mit dem Reiter Ausschussmeldungen (seit 1.607.0,
+  // Qualitätssicherung (seit 1.607.0; Reiter Ausschussmeldungen bis 1.1085.x,
   // Wunsch Patrick 17. November 2026; Prüfmittel 1.558.0 bis 1.701.x, seit
   // 1.702.0 entfernt, #/pruefmittel führt hierher)
   { pfad: "qs",           titel: "Qualitätssicherung", zeichen: SYM.pruefmittel, zeige: reactSeite(Qs) },
@@ -11703,7 +11704,8 @@ function syncTabellen(pfad) {
   if (pfad === "dashboard") return ["jobs", "todos", "shopping_items", "order_items", "materialausgabe", "kalender"];
   if (pfad === "produktion") return ["production_records", "jobs", "machines"];
   if (pfad === "bestellungen") return ["order_items", "articles", "suppliers", "designations"];
-  if (pfad === "qs") return ["qs_meldungen", "jobs"];
+  // Ausschussmeldungen sind seit 1.1086.0 nur noch im Pad Mode
+  if (pfad === "qs") return ["jobs"];
   if (pfad === "einkauf") return ["shopping_items"];
   if (pfad === "einstellungen") return ["profiles", "people"];
   return [];

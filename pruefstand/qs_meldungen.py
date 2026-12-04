@@ -70,10 +70,12 @@ with sync_playwright() as p:
     pg.wait_for_timeout(400)
     pg.click("#pad [data-padzu]"); pg.wait_for_timeout(700)
 
-    # Seit 1.607.0 wieder Seite Qualitätssicherung mit Reiter Ausschussmeldungen
+    # Seit 1.1086.0 kein Reiter Ausschussmeldungen mehr in der QS (Wunsch
+    # Patrick 4. Dezember 2026), melden nur noch im Pad Mode
     if not pg.locator("a[href='#/qs']").count(): fehler.append("Qualitätssicherung fehlt in der Navigation")
     pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(1500)
-    if not pg.locator("#qs-keine").count(): fehler.append("Seite Ausschussmeldungen ohne „Keine offenen Meldungen“")
+    if "Ausschussmeldungen" in pg.inner_text("#inhalt"): fehler.append("Reiter Ausschussmeldungen noch in der QS")
+    if pg.locator("#qs-keine").count(): fehler.append("Ausschussliste noch auf der Seite QS")
     zuQsCheck(pg)
     if pg.inner_text("#pad [data-padmeldungenzahl]") != "0": fehler.append("Zahl am Knopf ohne Meldung nicht 0")
     pg.click("#pad [data-padmeldungen]"); pg.wait_for_selector("#qs-offen-fenster #qs-keine")
