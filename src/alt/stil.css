@@ -18914,3 +18914,12 @@ body.dunkel .erp-kachel { border-color: #2d5f9f; }
   .erp-kachel__zeichen { font-size: 24px; }
   .erp-kacheln__name { display: block; margin: 0 0 10px; font-weight: 700; font-size: 14px; }
 }
+/* Auswahl HOCO Nr. oder ERP-Artikel beim Tipp auf die HOCO Nr. im Auftragsfenster (1.1063.0) */
+.auf-hocowahl { position: relative; display: inline-block; }
+.auf-hocowahl__menue { position: absolute; left: 0; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column;
+  min-width: 210px; max-width: calc(100vw - 24px); padding: 6px; gap: 4px; background: var(--flaeche, #fff); border: 1px solid #c8d2e0;
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); font-size: 15px; font-weight: 600; }
+.auf-hocowahl__menue button { all: unset; box-sizing: border-box; cursor: pointer; padding: 10px 12px; min-height: 44px;
+  display: flex; align-items: center; gap: 10px; border-radius: 7px; white-space: nowrap; color: inherit; }
+.auf-hocowahl__menue button:hover, .auf-hocowahl__menue button:focus-visible { background: rgba(0, 90, 170, .1); }
+body.dunkel .auf-hocowahl__menue { background: #1e2633; border-color: #3a4558; }

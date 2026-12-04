@@ -2083,3 +2083,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1062.0 (4. Dezember 2026): ERP-Kacheln in zwei Reihen, grösser
 - Hauptreiter-Kacheln im HOFER-ERP in zwei Reihen (Spalten = halbe Anzahl), Zeichen und Namen grösser; Namen jetzt auch auf dem iPad hoch, nur das Handy zeigt nur Zeichen (Patrick: „doch 2 reihen und die kacheln etwas grösser“).
+## 1.1063.0 (4. Dezember 2026): HOCO Nr. im Auftragsfenster: HOCO Nr. oder ERP-Artikel
+- Tipp auf die HOCO Nr. oben links im Auftragsfenster der Planwand öffnet eine kleine Auswahl „📇 HOCO Nr. öffnen“ / „🔩 ERP-Artikel öffnen“ (`HocoNrWahl` in `AuftragFenster.jsx`, Wunsch Patrick: „wählen, ob ich in hoco Nr. springe, oder direkt in den erp artikel“). Escape oder Klick daneben schliesst nur die Auswahl. Ohne Recht auf ERP-Artikel (`erpBereichDarf("artikel")`) wie bisher gleich die HOCO Nummern; Externe sehen keinen Verweis.
+- ERP-Artikel: `erpArtikelOeffnen(nr)` in `erpFenster.js` öffnet die ERP-App mit `#/erp/artikel/<HOCO Nr.>` (am Computer im ERP-Fenster, sonst neuer Tab); `ErpInhalt.jsx` wechselt in den Reiter Artikel und öffnet das Artikelfenster (aktiver Artikel mit neustem Index), ohne Artikel eine Meldung. Prüfstand `auftrag_hoco_stamm.py`, neu `erp_artikel_aus_planwand.py`.
