@@ -9,19 +9,80 @@
 # =================================================================
 
 # Laufwerksbuchstaben wie G: gibt es nur in der eigenen Anmeldung. Im
-# Administrator-Fenster und in der Aufgabenplanung fehlen sie oft. Dann
-# den Netzpfad nehmen, den Windows sich für dieses Laufwerk merkt
-# (HKCU:\Network\G → \\Server\Freigabe).
+# Administrator-Fenster und in der Aufgabenplanung fehlen sie oft, und ein
+# Netzlaufwerk aus einem Anmeldeskript ist nach einem Neustart manchmal
+# (noch) nicht verbunden. Am 4. Dezember 2026 meldete der Pool-Rechner
+# darum „Ein Laufwerk mit dem Namen "G" ist nicht vorhanden“. Fehlt das
+# Laufwerk, nimmt das Programm den Netzpfad (\\Server\Freigabe) aus:
+#   1. "laufwerke" in abgleich-einstellungen.json, z. B. { "G": "\\\\srv\\daten" }
+#   2. was Windows sich für das Laufwerk merkt (HKCU:\Network\G)
+#   3. was dieses Programm sich gemerkt hat, als das Laufwerk da war
+#      (laufwerke.json neben den Skripten, lernt bei jedem Durchlauf)
+$script:laufwerkeDatei = Join-Path $ordnerHier "laufwerke.json"
+function LaufwerkeGemerkt {
+  $h = @{}
+  try {
+    if (Test-Path -LiteralPath $script:laufwerkeDatei) {
+      $g = Get-Content -Raw -LiteralPath $script:laufwerkeDatei -Encoding UTF8 | ConvertFrom-Json
+      $g.PSObject.Properties | ForEach-Object { $h[$_.Name.ToUpper()] = [string]$_.Value }
+    }
+  } catch { }
+  return $h
+}
+function LaufwerkMerken([string]$b, [string]$netz) {
+  try {
+    $h = LaufwerkeGemerkt
+    if ($h[$b] -eq $netz) { return }
+    $h[$b] = $netz
+    $h | ConvertTo-Json | Set-Content -LiteralPath $script:laufwerkeDatei -Encoding UTF8
+  } catch { }
+}
+function LaufwerkNetzpfad([string]$b) {
+  try {
+    $d = Get-PSDrive -Name $b -PSProvider FileSystem -ErrorAction Stop
+    if ([string]$d.DisplayRoot -like "\\*") { return ([string]$d.DisplayRoot).TrimEnd("\") }
+  } catch { }
+  try {
+    $w = Get-WmiObject Win32_LogicalDisk -Filter ("DeviceID='" + $b + ":'") -ErrorAction Stop
+    if ([string]$w.ProviderName -like "\\*") { return ([string]$w.ProviderName).TrimEnd("\") }
+  } catch { }
+  return $null
+}
 function PfadAufloesen([string]$p) {
   $p = ([string]$p).Trim()
   $m = [regex]::Match($p, '^([A-Za-z]):(.*)$')
   if (-not $m.Success) { return $p }
-  if (Test-Path -LiteralPath ($m.Groups[1].Value + ":\")) { return $p }
-  try {
-    $netz = (Get-ItemProperty -Path ("HKCU:\Network\" + $m.Groups[1].Value.ToUpper()) -ErrorAction Stop).RemotePath
-    if ($netz) { return ($netz.TrimEnd("\") + $m.Groups[2].Value) }
-  } catch { }
+  $b = $m.Groups[1].Value.ToUpper()
+  if (Test-Path -LiteralPath ($b + ":\")) {
+    # Laufwerk ist da: Netzpfad lernen (einmal je Durchlauf), falls es eines ist
+    if (-not $script:gelernt) { $script:gelernt = @{} }
+    if (-not $script:gelernt[$b]) {
+      $script:gelernt[$b] = $true
+      $netz = LaufwerkNetzpfad $b
+      if ($netz) { LaufwerkMerken $b $netz }
+    }
+    return $p
+  }
+  $kandidaten = @()
+  try { if ($E -and $E.laufwerke -and $E.laufwerke.$b) { $kandidaten += [string]$E.laufwerke.$b } } catch { }
+  try { $kandidaten += [string](Get-ItemProperty -Path ("HKCU:\Network\" + $b) -ErrorAction Stop).RemotePath } catch { }
+  $kandidaten += [string]((LaufwerkeGemerkt)[$b])
+  foreach ($k in $kandidaten) {
+    if (-not $k) { continue }
+    $voll = $k.TrimEnd("\") + $m.Groups[2].Value
+    if (Test-Path -LiteralPath $voll) { return $voll }
+  }
+  foreach ($k in $kandidaten) { if ($k) { return ($k.TrimEnd("\") + $m.Groups[2].Value) } }
   return $p
+}
+
+# Verständlicher Text, wenn ein Laufwerk fehlt und kein Netzpfad bekannt ist
+function LaufwerkFehltText([string]$pfad) {
+  if ($pfad -match '^([A-Za-z]):' -and -not (Test-Path -LiteralPath ($Matches[1] + ":\"))) {
+    return ("Laufwerk " + $Matches[1].ToUpper() + ": ist am Pool-Rechner nicht verbunden. In der App unter Einstellungen → Dokumente " +
+      "den Ordner als \\Server\Freigabe\... eintragen oder am Pool-Rechner das Laufwerk im Explorer einmal öffnen.")
+  }
+  return $null
 }
 
 # HOCO Nr. im Namen, gleich wie die App sie erkennt: 10844-0049, 10844 - 0049

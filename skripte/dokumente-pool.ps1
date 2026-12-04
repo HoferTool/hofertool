@@ -121,6 +121,9 @@ try {
   if (-not $pfad) { $pfad = "C:\Hofer\Pool" }
   $pfad = PfadAufloesen $pfad
   if (-not (Test-Path -LiteralPath $pfad)) {
+    # Fehlt das Laufwerk, keinen Ordner anlegen wollen (gab „Laufwerk G nicht vorhanden“)
+    $lw = LaufwerkFehltText $pfad
+    if ($lw) { throw $lw }
     if ($Probe) { throw "Den Ordner $pfad gibt es nicht." }
     New-Item -ItemType Directory -Path $pfad | Out-Null
     Schreibe ("Ordner angelegt: " + $pfad)

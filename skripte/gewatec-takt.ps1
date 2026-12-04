@@ -510,10 +510,30 @@ function Pruefsumme([string]$text) {
 # FA-Scans auch im HOFER-ERP (Artikel → Dokumente). Alle 8'199 (rund 6 GB, auf
 # LNX01 genug Platz). Pro Lauf höchstens 8 Minuten, der Rest kommt beim nächsten
 # Mal; danach nur noch die neuen. Ablage „zeichnungen“, Ordner gewatec-fa.
-$FA_WURZEL = "G:\Dokumente"
+# G: fehlt manchmal in der Aufgabe (4. Dezember 2026, „Laufwerk G nicht
+# vorhanden“). Dann den Netzpfad nehmen: "fa_ordner" oder "laufwerke"."G" in
+# abgleich-einstellungen.json, HKCU:\Network\G oder laufwerke.json (lernt
+# dokumente-teile.ps1, solange G: da ist). Join-Path stürzt bei fehlendem
+# Laufwerk ab, darum unten [IO.Path]::Combine.
+function FaWurzel {
+  if ($E.fa_ordner) { return [string]$E.fa_ordner }
+  $p = "G:\Dokumente"
+  if (Test-Path -LiteralPath "G:\") { return $p }
+  $kand = @()
+  try { if ($E.laufwerke -and $E.laufwerke.G) { $kand += [string]$E.laufwerke.G } } catch { }
+  try { $kand += [string](Get-ItemProperty -Path "HKCU:\Network\G" -ErrorAction Stop).RemotePath } catch { }
+  try {
+    $lw = Join-Path $ordnerHier "laufwerke.json"
+    if (Test-Path -LiteralPath $lw) { $kand += [string]((Get-Content -Raw -LiteralPath $lw -Encoding UTF8 | ConvertFrom-Json).G) }
+  } catch { }
+  foreach ($k in $kand) { if ($k -and (Test-Path -LiteralPath ($k.TrimEnd("\") + "\Dokumente"))) { return ($k.TrimEnd("\") + "\Dokumente") } }
+  return $p
+}
+$FA_WURZEL = FaWurzel
 $faStandDatei = Join-Path $ordnerHier "gewatec-fa-stand.txt"
 function FasHochladen([string]$liste) {
   if (-not (Test-Path $liste)) { return }
+  if (-not (Test-Path -LiteralPath $FA_WURZEL)) { Schreibe ("FAs: Ordner $FA_WURZEL nicht erreichbar, nächstes Mal wieder"); return }
   $fertig = New-Object 'System.Collections.Generic.HashSet[string]'
   if (Test-Path $faStandDatei) {
     foreach ($l in [IO.File]::ReadAllLines($faStandDatei)) { if ($l) { [void]$fertig.Add($l) } }
@@ -538,7 +558,7 @@ function FasHochladen([string]$liste) {
     $endung = $f[5].ToLower(); if (-not $endung) { $endung = ".pdf" }
     $datei = $null
     foreach ($o in @($endung.TrimStart("."), "pdf", "jpg", "jpeg")) {
-      $k = Join-Path (Join-Path $FA_WURZEL $o) $f[4]
+      $k = [IO.Path]::Combine($FA_WURZEL, $o, $f[4])
       if (Test-Path -LiteralPath $k) { $datei = $k; break }
     }
     if (-not $datei) { $fehlt++; continue }
@@ -589,6 +609,7 @@ function ZertifikateHochladen([string]$liste, [string]$moduleDatei) {
     }
     return
   }
+  if (-not (Test-Path -LiteralPath $FA_WURZEL)) { Schreibe ("Zertifikate: Ordner $FA_WURZEL nicht erreichbar, nächstes Mal wieder"); return }
   $fertig = New-Object 'System.Collections.Generic.HashSet[string]'
   if (Test-Path $zertStandDatei) {
     foreach ($l in [IO.File]::ReadAllLines($zertStandDatei)) { if ($l) { [void]$fertig.Add($l) } }
@@ -610,7 +631,7 @@ function ZertifikateHochladen([string]$liste, [string]$moduleDatei) {
     $endung = $f[5].ToLower(); if (-not $endung) { $endung = ".pdf" }
     $datei = $null
     foreach ($o in @($endung.TrimStart("."), "pdf", "jpg", "jpeg")) {
-      $k = Join-Path (Join-Path $FA_WURZEL $o) $f[4]
+      $k = [IO.Path]::Combine($FA_WURZEL, $o, $f[4])
       if (Test-Path -LiteralPath $k) { $datei = $k; break }
     }
     if (-not $datei) { $fehlt++; continue }
