@@ -27,6 +27,9 @@ import { ZiehListe } from "../../teile/ZiehListe.jsx";
 import { ArtikelZertifikate } from "./Zertifikate.jsx";
 import { erpNachHoco, feldName } from "../../daten/hocoErp.js";
 import { istHand, neueHandKennung, handAbgleichen, herkunftText } from "../../daten/rkMassnahmen.js";
+import { kalkulationVonAussen } from "../Kalkulation.jsx";
+import { erpBereichDarf } from "../../daten/erpRechte.js";
+import { auswahlDialog } from "../../teile/Dialoge.jsx";
 
 let agZaehler = 0;
 const agKey = () => "ag" + Date.now().toString(36) + "-" + (++agZaehler);
@@ -187,6 +190,23 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
   const rohe = [["", "—"]].concat(d.artikel.filter((x) => x.art === "rohmaterial").sort((x, y) => x.nr.localeCompare(y.nr))
     .map((x) => [x.id, x.nr + (x.bezeichnung && x.bezeichnung !== x.nr ? " · " + x.bezeichnung : "")]));
 
+  // Kalkulationen zu diesem Artikel für das Menü an der Artikel-Nr. (seit 1.1062.0, Wunsch
+  // Patrick 4. Dezember 2026: „im artikel will ich mit rechtsklick auf die artikel nr
+  // kalkulationen anzeigen, wählen können“). Nur Kopf und Vorschau, wie die Liste der Kalkulation.
+  const kalkNr = hofer && a ? String(a.nr || "").trim() : "";
+  const kalkDarf = erpBereichDarf("kalk");
+  const [kalks, setKalks] = useState(null);
+  useEffect(() => {
+    if (!kalkNr || !kalkDarf) { setKalks(null); return undefined; }
+    let weg = false;
+    setKalks(null);
+    alt.zeitlimit(alt.db.from("kalkulationen").select("id, nr, kunde, artikel, geaendert_am, vorschau")
+      .ilike("artikel", "%" + kalkNr + "%").order("geaendert_am", { ascending: false }).limit(100), 10000, "Kalkulationen")
+      .then((r) => { if (!weg) setKalks(r.error ? { fehler: r.error } : r.data || []); },
+        (f) => { if (!weg) setKalks({ fehler: f }); });
+    return () => { weg = true; };
+  }, [kalkNr, kalkDarf]);
+
   // Vorschriften frisch aus der Datenbank (1.1051.0): das ERP läuft oft lange in einem eigenen Fenster,
   // seine Artikel sind dann von vorher. Punkte, die eine Reklamation inzwischen eingetragen hat, sollen
   // trotzdem gleich erscheinen (Patrick 3. Dezember 2026: „im artikel in den vorschriften auch keine
@@ -306,7 +326,27 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
   };
 
   const titel = (ARTIKELART[w.art] || "Artikel") + (id ? " " + artikelText(a) : " neu");
-  const codeMenue = a && [["Artikel-Cockpit", () => cockpitOeffnen(d, aussen, a)], hofer && ["Preisliste drucken", () => preislisteDrucken(d, a)],
+  // Die Kalkulation geht im Reiter Kalkulation des ERP als eigenes Fenster auf; die
+  // übernommene (Herkunft der Preisliste) trägt ein Häkchen.
+  const kalkAus = a && (a.kalkulation_id || pl.kalkulation_id);
+  const kalkText = (k) => "🧮 " + (k.nr || "ohne Nr.") + " · " + (k.kunde || "ohne Kunde")
+    + (k.geaendert_am ? " · " + datumText(k.geaendert_am.slice(0, 10)) : "") + (k.id === kalkAus ? " ✓" : "");
+  const kalkOeffnen = (k) => {
+    window.dispatchEvent(new CustomEvent("hofer-erp-reiter", { detail: "kalk" }));
+    kalkulationVonAussen(k.id);
+  };
+  const kalkListe = Array.isArray(kalks) ? kalks : [];
+  const KALK_MAX = 8;
+  const kalkMenue = !kalkNr || !kalkDarf ? [] : !kalks ? [["🧮 Kalkulationen laden …", () => {}]]
+    : kalks.fehler ? [["🧮 Kalkulationen nicht ladbar", () => alt.meldung(alt.fehlertext ? alt.fehlertext(kalks.fehler) : String(kalks.fehler.message || kalks.fehler), "fehler")]]
+    : !kalkListe.length ? [["🧮 Keine Kalkulation zu " + kalkNr, () => {}]]
+    : kalkListe.slice(0, KALK_MAX).map((k) => [kalkText(k), () => kalkOeffnen(k)]).concat(kalkListe.length > KALK_MAX
+      ? [["🧮 Alle " + kalkListe.length + " Kalkulationen …", async () => {
+        const wahl = await auswahlDialog("Kalkulationen zu " + kalkNr, kalkListe.map((k) => ({ wert: k.id, text: kalkText(k) })), "Welche Kalkulation öffnen?", true);
+        const k = wahl && kalkListe.find((x) => String(x.id) === wahl);
+        if (k) kalkOeffnen(k);
+      }]] : []);
+  const codeMenue = a && [...kalkMenue, ["Artikel-Cockpit", () => cockpitOeffnen(d, aussen, a)], hofer && ["Preisliste drucken", () => preislisteDrucken(d, a)],
     ["Belege mit diesem Artikel", () => setReiter("belege")], ["Lagerbestand", () => setReiter("lager")]];
   const kundeMenue = kunde && [["Kunde öffnen", () => partnerFensterOeffnen(d, aussen, kunde)],
     ["Artikel-Cockpit", () => cockpitOeffnen(d, aussen, a || null)]];
@@ -314,7 +354,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     ["Cockpit Rohmaterial", () => cockpitOeffnen(d, aussen, roh)]];
 
   const kopf = <>
-    <KF label="Artikel Code" name="nr" wert={w.nr} setzen={set("nr")} menue={codeMenue} platzhalter={hofer ? "xxxxx-xxxx" : ""} />
+    <KF label="Artikel Code" name="nr" wert={w.nr} setzen={set("nr")} menue={codeMenue} feldMenue platzhalter={hofer ? "xxxxx-xxxx" : ""} />
     {hofer ? <KF label="Index" name="idx" wert={w.idx} setzen={set("idx")} /> : <KF label="Artikelart" wert={ARTIKELART[w.art]} nurLesen />}
     <KF label="Matchcode" name="bezeichnung" wert={w.bezeichnung} setzen={set("bezeichnung")} breit />
     {hofer && <KF label="Zeichnungsnr." name="zeichnung" wert={w.zeichnung} setzen={set("zeichnung")} />}

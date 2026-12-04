@@ -58,6 +58,14 @@ async function verlassenOk() {
 }
 export function kalkulationZurueck() { return zurueckFn ? zurueckFn() : false; }
 
+// Eine Kalkulation von aussen öffnen (seit 1.1062.0, Rechtsklick auf die Artikel-Nr.
+// im ERP-Artikel, Wunsch Patrick 4. Dezember 2026). Ist die Seite noch nicht offen,
+// nimmt sie die gemerkte Nummer beim Aufgehen; ist sie offen, hört sie auf das Ereignis.
+export function kalkulationVonAussen(id) {
+  gemerkt.offen = id; gemerkt.saetze = false;
+  window.dispatchEvent(new CustomEvent("hofer-kalk-oeffnen", { detail: id }));
+}
+
 export default function Kalkulation({ auffrischen }) {
   const [offen, setOffen] = useState(gemerkt.offen);
   const [saetze, setSaetze] = useState(gemerkt.saetze);
@@ -114,6 +122,19 @@ export default function Kalkulation({ auffrischen }) {
       if (!fertig) { fertig = true; zu(); }
     };
   }, [offen, !!masch.daten && !stelleFehlt]);
+
+  const offenRef = useRef(offen);
+  offenRef.current = offen;
+  useEffect(() => {
+    const f = async (e) => {
+      const id = e.detail;
+      if (!id || offenRef.current === id) return;
+      if (offenRef.current && !(await verlassenOk())) return;
+      setSaetze(false); setOffen(id);
+    };
+    window.addEventListener("hofer-kalk-oeffnen", f);
+    return () => window.removeEventListener("hofer-kalk-oeffnen", f);
+  }, []);
 
   zurueckFn = () => {
     if (saetze) { setSaetze(false); return true; }

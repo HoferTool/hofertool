@@ -82,8 +82,21 @@ export function Verweis({ text, menue, children }) {
 
 // Feld mit Beschriftung links. typ: text|zahl|datum|textarea|haken; auswahl [[w, t]];
 // nurLesen zeigt den Wert als graues Feld; rechts: Wert rechtsbündig
-export function KF({ label, wert, setzen, typ, auswahl, menue, nurLesen, breit, name, platzhalter, rechts, zeilen, liste, klasse }) {
+// feldMenue: Rechtsklick (oder langes Drücken) aufs Feld selbst öffnet dasselbe Menü wie die Beschriftung
+export function KF({ label, wert, setzen, typ, auswahl, menue, nurLesen, breit, name, platzhalter, rechts, zeilen, liste, klasse, feldMenue }) {
   const v = wert ?? "";
+  const menueAuf = useContext(MenueKontext);
+  const uhr = useRef(null);
+  const mitMenue = feldMenue && menue && menue.filter(Boolean).length && menueAuf;
+  const feldEreignisse = mitMenue ? {
+    onContextMenu: (e) => menueAuf(e, menue),
+    onPointerDown: (e) => {
+      if (e.pointerType !== "touch") return;
+      const x = e.clientX, y = e.clientY;
+      uhr.current = setTimeout(() => menueAuf({ preventDefault() {}, clientX: x, clientY: y }, menue), 550);
+    },
+    onPointerUp: () => clearTimeout(uhr.current), onPointerLeave: () => clearTimeout(uhr.current),
+  } : {};
   let eingabe;
   if (typ === "haken") {
     return <label className={"gf-f gf-f--haken" + (klasse ? " " + klasse : "")}>
@@ -99,7 +112,7 @@ export function KF({ label, wert, setzen, typ, auswahl, menue, nurLesen, breit, 
   } else if (typ === "textarea") {
     eingabe = <textarea rows={zeilen || 4} value={v} data-erp-feld={name} placeholder={platzhalter || ""} onChange={(e) => setzen(e.target.value)} />;
   } else {
-    eingabe = <input type={typ === "datum" ? "date" : "text"} value={v} data-erp-feld={name} placeholder={platzhalter || ""} list={liste}
+    eingabe = <input type={typ === "datum" ? "date" : "text"} value={v} data-erp-feld={name} {...feldEreignisse} placeholder={platzhalter || ""} list={liste}
       inputMode={typ === "zahl" ? "decimal" : undefined} className={rechts ? "gf-rechts" : ""} onChange={(e) => setzen(e.target.value)} />;
   }
   return (
