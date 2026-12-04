@@ -2098,3 +2098,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Eine Kachel auf eine andere ziehen tauscht nur diese zwei, die übrigen bleiben stehen (Patrick: „sollen sich nur die positionen dieser 2 kacheln austauschen“). Test `erp_kacheln.py`.
 ## 1.1065.0 (4. Dezember 2026): Fehlendes Teilegewicht abfragen
 - Fehlt im ERP-Artikel das Teilegewicht, fragt ein Fenster (g/Stk, „Speichern“ / „Später“) bei Erstteilprüfung, Zwischen- und Endkontrolle, Lieferschein-Erstellung und ZA extern danach und speichert es am Artikel (`src/daten/teilegewicht.js`). Server-Funktion `artikel_gewicht_setzen` (`sql/teilegewicht-setzen.sql`) für Leute ohne ERP-Recht Artikel. Prüfstand `teilegewicht.py`; `TEST.teilegewichtAus` hält die Frage aus den älteren Tests.
+
+## Vargus-Platten mit Sorte (4. Dezember 2026)
+
+- Daten: Die Vargus-Gewindeplatten hatten beim Anlegen (29. Oktober 2026) die Sorte verloren („2ER 0.5 ISO“ statt „2ER 0.5 ISO VM7“). `sql/vargus-sorte.sql` hängt VM7, VTX bzw. VK2 an Artikelnummer und Beschreibung (Sorten aus der Werkzeugliste der Einrichtblätter) und legt „2ER 0.5 ISO VTX“ neu an; der bestehende 2ER 0.5 wird VM7. Einspielen mit `vargus-sorte.cmd` (ZIP in `/mnt/project-files/sql/vargus-sorte/`). Kein neuer App-Stand.
