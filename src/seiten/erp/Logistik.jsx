@@ -144,7 +144,7 @@ function lieferplanDrucken(d, liste, von, bis) {
       + zeilen.map(({ b, p, termin, offen }) => {
         const a = d.artikelMap.get(p.artikel_id);
         const l = lagerVon(d, p);
-        return "<tr><td>" + datumText(termin) + "</td><td>" + esc(b.nr + "-" + Math.round(p.pos / 10)) + "</td><td>" + esc(a ? (a.bezeichnung || a.nr) : p.text || "")
+        return "<tr><td>" + datumText(termin) + "</td><td>" + esc(b.nr + "-" + p.pos) + "</td><td>" + esc(a ? (a.bezeichnung || a.nr) : p.text || "")
           + "</td><td>" + esc(a ? a.nr : "") + "</td><td class='lo'>" + esc(l.plaetze) + "</td><td class='r'>" + mengeText(l.menge) + "</td><td class='r'>" + mengeText(offen)
           + "</td><td><span class='linie'></span></td><td><span class='linie'></span></td></tr>";
       }).join("") + "</tbody>";
@@ -644,7 +644,7 @@ function LieferplanListe({ d, neu }) {
           const a = d.artikelMap.get(p.artikel_id);
           const l = lagerVon(d, p);
           return { key: p.id + "|" + termin + "|" + i, klick: () => belegOeffnen(d, neu, b), sort: [null, termin],
-            zellen: [partnerText(d.partnerMap.get(b.partner_id)), datumText(termin), b.nr + "-" + Math.round(p.pos / 10),
+            zellen: [partnerText(d.partnerMap.get(b.partner_id)), datumText(termin), b.nr + "-" + p.pos,
               a ? (a.bezeichnung || a.nr) : p.text || "", a ? a.nr : "", l.plaetze, mengeText(l.menge), <b>{mengeText(offen)}</b>] };
         })} />
     </section>

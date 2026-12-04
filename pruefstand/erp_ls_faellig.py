@@ -94,7 +94,7 @@ with sync_playwright() as p:
     dlg.locator("[data-erp-ja]").click(); pg.wait_for_timeout(1500)
     lsid = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).id")
     lp = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.beleg_id === '%s').map(p => [p.pos, p.menge]).sort((a, b) => a[0] - b[0])" % lsid)
-    pruefe(len(lp) == 3 and lp[2] == [30, 100], "Position 30 mit 100 Stk. angehängt: %s" % lp)
+    pruefe(len(lp) == 3 and lp[2] == [3, 100], "Position 3 mit 100 Stk. angehängt (Gewatec-Zählweise 1, 2, 3): %s" % lp)
     nbl = pg.evaluate("TEST.daten.erp_belege.filter(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2').length")
     pruefe(nbl == 1, "kein zweiter Lieferschein")
     while pg.locator(".gf [data-nein]").count(): pg.locator(".gf [data-nein]").last.click(); pg.wait_for_timeout(200)

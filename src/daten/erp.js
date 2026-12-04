@@ -231,6 +231,19 @@ export const zahl = (w) => {
   const n = Number(String(w ?? "").replace(/['’\s]/g, "").replace(",", "."));
   return Number.isFinite(n) ? n : 0;
 };
+// Positionsnummern wie in Gewatec: Aufträge, Lieferscheine und Rechnungen zählen 1, 2, 3,
+// Bestellungen und Fertigungsaufträge 10, 20, 30. Ein Beleg, der schon 10er-Nummern hat
+// (frühere App-Belege), zählt in 10er-Schritten weiter (Patrick 4.12.2026: „warum pos 10,
+// der auftrag hat nur 1 position“).
+export const posSchritt = (typ, vorhandene = []) => {
+  const n = vorhandene.map(zahl).filter((x) => x > 0);
+  if (n.length) return n.every((x) => x % 10 === 0) ? 10 : 1;
+  return typ === "bestellung" || typ === "fertigung" ? 10 : 1;
+};
+export const naechstePos = (typ, vorhandene = []) => {
+  const n = vorhandene.map(zahl).filter((x) => x > 0);
+  return (n.length ? Math.max(...n) : 0) + posSchritt(typ, n);
+};
 export const chf = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, "'");
 export const mengeText = (n) => alt.zahlText(Math.round((Number(n) || 0) * 1000) / 1000);
 

@@ -19,7 +19,7 @@ import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
   partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
-  artikelSuchZusatz, artikelMaterial,
+  artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -503,6 +503,14 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
     const bel = b ? (await aendern("erp_belege", b.id, zeile)) || { ...b, ...zeile }
       : await einfuegen("erp_belege", { ...zeile, nr: naechsteBelegNr(d, typ) });
     for (const p of alte.filter((x) => !echte.some((y) => y.id === x.id))) await loeschen("erp_positionen", p.id);
+    // Bestehende Positionen behalten ihre Nummer (früher 10, 20 … neu vergeben, das machte aus
+    // Gewatec-Pos. 1 eine Pos. 10); Gewatec-Aufträge bekommen ihre Gewatec-Nummer zurück.
+    const nummer = new Map(echte.map((p) => {
+      const vorher = p.id ? alte.find((x) => x.id === p.id) : null;
+      const gw = vorher && typ === "auftrag" ? zahl(((vorher.daten || {}).gewatec || {}).AuftragsPosNr) : 0;
+      return [p, gw > 0 ? gw : vorher ? zahl(vorher.pos) : 0];
+    }));
+    for (const p of echte) if (!(nummer.get(p) > 0)) nummer.set(p, naechstePos(typ, [...nummer.values()]));
     for (let i = 0; i < echte.length; i++) {
       const p = echte[i];
       // Index der Position festhalten: bekommt der Artikel später einen neuen Index,
@@ -512,7 +520,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       if (art && (!vorher || vorher.artikel_id !== p.artikel_id || !p.daten || p.daten.idx == null)) {
         p.daten = { ...(p.daten || {}), idx: art.idx || "" };
       }
-      const w = { beleg_id: bel.id, pos: (i + 1) * 10, artikel_id: p.artikel_id || null, text: p.text || null,
+      const w = { beleg_id: bel.id, pos: nummer.get(p), artikel_id: p.artikel_id || null, text: p.text || null,
         menge: zahl(p.menge), einheit: p.einheit || "Stk", preis: p.preis === "" || p.preis == null ? null : zahl(p.preis),
         termin: p.termin || null, termin_kw: p.termin_kw || null, bezug_id: p.bezug_id || null, daten: (p.daten || {}).abrufe ? { ...p.daten, abrufe: lpAbrufe(p.daten.abrufe) } : (p.daten || {}) };
       if (p.id) await aendern("erp_positionen", p.id, w); else await einfuegen("erp_positionen", w);
@@ -858,7 +866,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
         <div><button type="button" className="knopf knopf--klein" data-erp-ansicht-neupos=""
           onClick={() => {
             const alle = d.posJe.get(b.id) || [];
-            const naechste = alle.reduce((m, x) => Math.max(m, zahl(x.pos)), 0) + 10;
+            const naechste = naechstePos(b.typ, alle.map((x) => x.pos));
             positionOeffnen(d, aussen, b, { neu: true, pos: naechste, artikel_id: "", menge: "", einheit: "Stk", preis: null, text: "", daten: {} }, frisch);
           }}>+ Position</button></div>
       </>
@@ -1507,7 +1515,9 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       datum: heute(), bezug_id: b.id, daten: { anschrift: b.daten.anschrift, rechnung_an: b.daten.rechnung_an, ihre_nr: b.daten.ihre_nr,
         ihre_datum: b.daten.ihre_datum, zeichen: b.daten.zeichen, liefer: b.daten.liefer, versand: b.daten.versand,
         ...Object.fromEntries(Object.entries(vs).map(([k, v]) => [k, String(v || "").trim()]).filter(([, v]) => v)) } });
-    let n = zuLs ? (d.posJe.get(zuLs.id) || []).reduce((m, x) => Math.max(m, zahl(x.pos)), 0) + 10 : 10;
+    const lsPos = zuLs ? (d.posJe.get(zuLs.id) || []).map((x) => x.pos) : [];
+    const lsSchritt = posSchritt("lieferschein", lsPos);
+    let n = naechstePos("lieferschein", lsPos);
     for (const x of wahl) {
       const abr = (x.p.daten || {}).abrufe || [];
       const fi = x.faellig !== "" ? Number(x.faellig) : -1;
@@ -1519,7 +1529,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
           einheit: x.p.einheit, bezug_id: x.p.id, daten: { charge, idx: posIdx(d, x.p), ...(faelligkeit ? { faelligkeit } : {}), ...((t.schmelze || "").trim() ? { schmelze: t.schmelze.trim() } : {}) } });
         await buchen({ artikel_id: x.p.artikel_id, idx: posIdx(d, x.p), lager_id: lager || null, charge, menge: -zahl(t.menge), art: "lieferung",
           beleg_id: ls.id, position_id: lp.id, herkunft: "LS " + ls.nr });
-        n += 10;
+        n += lsSchritt;
       }
     }
     alt.meldung(zuLs ? "Positionen zu Lieferschein " + ls.nr + " hinzugefügt." : "Lieferschein " + ls.nr + " erstellt.", "gut");
@@ -1791,7 +1801,7 @@ function AusLsFenster({ d, zu, neu }) {
           text: "Lieferschein " + teil.map((x) => (x.ls || x.g).nr + " vom " + datumText((x.ls || x.g).datum)).join(", ") } });
       // Damit die nächste Nummer weiterzählt, ohne neu zu laden
       d2 = { ...d2, belege: d2.belege.concat([re]) };
-      let i = 10;
+      let i = 1;
       for (const ls of hof) {
         for (const lp of (d.posJe.get(ls.id) || []).filter((x) => !folgePositionen(d, x.id, "rechnung").length)) {
           const auf = d.posMap.get(lp.bezug_id);
@@ -1801,7 +1811,7 @@ function AusLsFenster({ d, zu, neu }) {
             ...(auf && auf.preis != null ? { preis: auf.preis, daten: { charge: lp.daten.charge, ls: ls.nr, pe: posPe(auf) } }
               : (() => { const vp = preisFuerMenge(a, lp.menge); return { preis: vp ? vp.preis : null, daten: { charge: lp.daten.charge, ls: ls.nr, pe: vp ? vp.pe : 1 } }; })()),
             bezug_id: lp.id });
-          i += 10;
+          i += 1;
         }
       }
       // Gewatec-Lieferscheine: Preis aus der Gewatec-Auftragsposition, sonst aus der Preisliste
@@ -1813,7 +1823,7 @@ function AusLsFenster({ d, zu, neu }) {
             menge: Number(z.menge) || 0, einheit: z.einheit || "Stk",
             preis: z.preis != null ? Number(z.preis) : vp ? vp.preis : null,
             daten: { charge: z.charge || "", ls: g.nr, gw_ls: g.nr, pe: z.preis != null ? Number(z.preis_pro) || 1 : vp ? vp.pe : 1, ...(a ? { idx: a.idx || "" } : {}) } });
-          i += 10;
+          i += 1;
         }
       }
       n++;

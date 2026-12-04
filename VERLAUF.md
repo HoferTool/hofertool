@@ -3,6 +3,9 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1059.1 (4. Dezember 2026): Positionsnummern bleiben beim Speichern
+- Speichern eines Belegs nummerierte alle Positionen neu als 10, 20 …; so stand Auftrag 2026007073 (Gewatec-Pos. 1) auf Pos. 10. Jetzt behalten bestehende Positionen ihre Nummer, Gewatec-Aufträge bekommen die Gewatec-Nummer zurück, neue Positionen zählen wie in Gewatec (Aufträge, LS, RE 1, 2, 3; Bestellungen, FA 10, 20; Belege mit 10er-Nummern in 10ern weiter). Lieferplan in Logistik zeigt «Nr-Pos» ohne /10. Daten: `sql/erp-auftrag-posnr.sql`. Test `pruefstand/erp_posnr.py`.
+
 ## 1.1059.0 (4. Dezember 2026): Hinweise im Pad Mode fest angezeigt
 
 - Pad Mode: Statt des Knopfs „Hinweise“ oben stehen die Fertigungshinweise des Artikels fest in der Auftragskachel unter „Info an der Maschine“, die dafür kleiner wird (Wunsch Patrick). Neue Vorgaben mit NEU und Stand, antippen öffnet das Fenster gross. Geprüft an PC, iPad hoch und quer und Handy (`rk_massnahmen.py`).
