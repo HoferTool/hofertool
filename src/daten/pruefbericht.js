@@ -509,11 +509,21 @@ export async function dateiHochladen(datei) {
 // je HOCO Nr. die nötigen Arten, AQL-Vorgabe, Masse und Kopf. Das Excel
 // zeigt die App nie, es füllt nur einmal die Masse. ----------
 export async function stammLaden(hoco) {
-  let q = alt.db.from("pruef_stamm").select("*");
-  if (hoco) q = q.eq("hoco_nr", hoco);
-  const { data, error } = await alt.zeitlimit(q, 15000, "Prüfung Stammdaten");
-  if (error) throw error;
-  return hoco ? (data || [])[0] || null : data || [];
+  if (hoco) {
+    const { data, error } = await alt.zeitlimit(alt.db.from("pruef_stamm").select("*").eq("hoco_nr", hoco), 15000, "Prüfung Stammdaten");
+    if (error) throw error;
+    return (data || [])[0] || null;
+  }
+  // Alle seitenweise je 1'000 (seit 1.1080.0): der Server gibt höchstens 1'000 Zeilen je
+  // Abfrage, darüber fehlten HOCO Nummern und standen fälschlich als „Anlegen“ da
+  const alle = [];
+  for (let ab = 0; ab < 50000; ab += 1000) {
+    const { data, error } = await alt.zeitlimit(alt.db.from("pruef_stamm").select("*").order("hoco_nr").range(ab, ab + 999), 15000, "Prüfung Stammdaten");
+    if (error) throw error;
+    alle.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return alle;
 }
 
 // Kopf des Prüfberichts und Stammdaten der HOCO Nr. hängen zusammen (seit 1.938.0,

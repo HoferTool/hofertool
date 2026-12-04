@@ -375,9 +375,19 @@ try {
   # 24. November 2026: „sobald eine neuere dazu kommt, soll das Original weg“):
   # dort gilt nur noch die App, das Excel aus dem Ordner kommt aus der App weg
   # und wird nie mehr hochgeladen. Der Ordner selbst wird nie angefasst.
+  # Seit 1.1080.0 nur, wenn die HOCO Nr. auch Prüfmasse in den Stammdaten hat (wie die App
+  # seit 1.1025.1): sonst nahm ein „Skip“- oder altes Protokoll das Excel weg, und der Artikel
+  # stand ohne Masse als „Anlegen“ da (Patrick 4. Dezember 2026, z. B. 10007-0489).
+  $mitMassen = @{}
+  $stammOk = $true
+  try {
+    foreach ($r in (LesenAlle "pruef_stamm?select=hoco_nr,erste:zeilen->0&order=hoco_nr")) {
+      if ($r.hoco_nr -and $null -ne $r.erste) { $mitMassen[[string]$r.hoco_nr] = $true }
+    }
+  } catch { $stammOk = $false; Schreibe ("Stammdaten der Prüfmasse nicht lesbar, wie früher jedes Protokoll: " + $_.Exception.Message) }
   $mitApp = @{}
   foreach ($r in (Lesen "pruefprotokolle?select=hoco_nr")) {
-    if ($r.hoco_nr) { $mitApp[[string]$r.hoco_nr] = $true }
+    if ($r.hoco_nr -and (-not $stammOk -or $mitMassen.ContainsKey([string]$r.hoco_nr))) { $mitApp[[string]$r.hoco_nr] = $true }
   }
 
   # HOCO Nummern, die es im Tool gibt

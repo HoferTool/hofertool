@@ -2020,13 +2020,21 @@ export function ArtOhneBericht({ oeffnen }) {
   const laden = async () => {
     setListe(null);
     const [jr, stamm, dateien] = await Promise.all([
-      alt.db.from("jobs").select("id, job_number, fa_nr, plan_status, planned_from, machine_id, wbg_index").in("plan_status", ["geplant", "ruesten", "laeuft"]),
+      alt.db.from("jobs").select("id, job_number, fa_nr, plan_status, planned_from, machine_id, wbg_index").in("plan_status", ["geplant", "ruesten"]),
       stammLaden().catch(() => []),
       dateienLaden().catch(() => []),
     ]);
     const stammJe = new Map((stamm || []).map((s) => [s.hoco_nr, s]));
     const mitExcel = new Set((dateien || []).map((d) => d.hoco_nr));
-    const jobs = (jr.data || []).filter((j) => j.job_number);
+    // Laufende Aufträge nicht mehr (seit 1.1080.0, Patrick 4. Dezember 2026: „die schon laufen, müssen
+    // nicht jetzt gleich erledigt werden … erst wieder nötig, wenn man sie wieder einrichtet“);
+    // hat dieselbe HOCO Nr. später wieder einen geplanten Auftrag, steht sie mit diesem da.
+    // HOCO Nr. aus dem Feld des Auftrags: auf der Planwand steht dort manchmal mehr, z. B.
+    // „10317-0010 NEUTEIL TESTSERIE ?“ (seit 1.1080.0); sonst passen Stammdaten und Excel nicht
+    const jobs = (jr.data || []).filter((j) => j.job_number).map((j) => {
+      const h = String(j.job_number).match(/\d{5}-\d{4}/);
+      return h && h[0] !== j.job_number ? { ...j, job_number: h[0], text: j.job_number } : j;
+    });
     const ids = [...new Set(jobs.map((j) => j.machine_id).filter(Boolean))];
     const m = ids.length ? (await alt.db.from("machines").select("id, name, machine_number, park_id").in("id", ids)).data || [] : [];
     try { await alt.ladeParks(false); } catch (_) { /* ohne Parks alle */ }
@@ -2054,8 +2062,19 @@ export function ArtOhneBericht({ oeffnen }) {
       || (rang[a.plan_status] - rang[b.plan_status]) || String(a.planned_from || "9").localeCompare(String(b.planned_from || "9"))));
   };
   useEffect(() => { laden().catch((f) => { alt.meldung("Liste „Nächste Berichte“ nicht ladbar: " + fehlerText(f), "fehler"); setListe([]); }); }, []);
-  const alle = liste || [];
-  const zeigen = alle.filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine, x.idx]));
+  // „Nicht dringend“ (seit 1.1080.0, Patrick 4. Dezember 2026: „oben rechts von einer Zeile so ein X,
+  // welches dafür sorgt, dass es ganz nach unten geht zu nicht dringend, welche dann gemacht werden,
+  // wenn man sie machen muss“). Je Person gemerkt (Einstellung qsNichtDringend), ↩ holt sie zurück.
+  const [nd, setNd] = useState(() => new Set(String((alt.einstellungWert && alt.einstellungWert("qsNichtDringend", "")) || "").split(",").filter(Boolean)));
+  const ndSetzen = (hoco, an) => setNd((alt0) => {
+    const n = new Set(alt0); if (an) n.add(hoco); else n.delete(hoco);
+    if (alt.einstellungAblegen) alt.einstellungAblegen("qsNichtDringend", [...n].join(","));
+    return n;
+  });
+  const alle0 = liste || [];
+  const alle = [...alle0.filter((x) => !nd.has(x.job_number)), ...alle0.filter((x) => nd.has(x.job_number))];
+  const zeigen = alle.filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine, x.idx, x.text || ""]));
+  const erstesNd = zeigen.findIndex((x) => nd.has(x.job_number));
   const was = (x) => (x.hatMasse || x.excel ? "Bestätigen" : "Anlegen");
   // Farbe je Zeile (seit 1.1078.0, Patrick: „orange wenn bald dran ist, noch eine Woche Zeit; die in
   // weniger als einer Woche rot; die Farben nur leicht, nicht knallig“): rot = läuft, rüstet oder
@@ -2070,22 +2089,26 @@ export function ArtOhneBericht({ oeffnen }) {
           onChange={(e) => setSuche(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape" && suche) { e.preventDefault(); e.stopPropagation(); setSuche(""); } }} />
       </div>
-      <p className="klein">Geplante, rüstende und laufende Aufträge (ohne externe Maschinen), deren Prüfmasse noch nicht bestätigt sind. Vor dem Ende des Rüstens mit „Prüfmasse OK“ bestätigen.</p>
+      <p className="klein">Geplante und rüstende Aufträge (ohne externe Maschinen), deren Prüfmasse noch nicht bestätigt sind. Vor dem Ende des Rüstens mit „Prüfmasse OK“ bestätigen.</p>
       {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{alle.length ? "Nichts gefunden." : "Alle nächsten Berichte sind bestätigt."}</p> : (
         // Gleiche Tabelle wie die Vorlagen rechts (seit 1.1029.0)
         <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-ohne-liste">
           <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Maschine</th><th>Stand</th><th /></tr></thead>
           <tbody>
-            {zeigen.slice(0, 300).map((x) => (
-              <tr key={x.job_number} data-pbohne={x.job_number} data-pbeile={eile(x)} className={eile(x) ? "pb-eile-" + eile(x) : undefined} onClick={() => oeffnen(x.job_number, x.idx, x.hatMasse)}>
-                <td className="nowrap"><b className="pb-hoco-offen" title="Prüfmasse noch nicht bestätigt">{x.job_number}</b></td>
+            {zeigen.slice(0, 300).map((x, i) => { const weg = nd.has(x.job_number); return [
+              i === erstesNd ? <tr key="nd-titel" className="pb-nd-titel"><td colSpan={5}>Nicht dringend</td></tr> : null,
+              <tr key={x.job_number} data-pbohne={x.job_number} data-pbeile={weg ? "" : eile(x)} data-pbnd={weg ? "1" : undefined}
+                className={(weg ? "pb-nd" : eile(x) ? "pb-eile-" + eile(x) : "") || undefined} onClick={() => oeffnen(x.job_number, x.idx, x.hatMasse)}>
+                <td className="nowrap"><b className="pb-hoco-offen" title={x.text ? "Auf der Planwand: " + x.text : "Prüfmasse noch nicht bestätigt"}>{x.job_number}</b></td>
                 <td className="klein nowrap">{x.idx}</td>
                 <td className="klein">{x.maschine || "?"}</td>
                 <td className="klein nowrap" title={STAND[x.plan_status] || x.plan_status}>{x.planned_from ? datumText(x.planned_from) : STAND[x.plan_status] || x.plan_status}</td>
                 <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbohneknopf={was(x)}
-                  onClick={(e) => { e.stopPropagation(); oeffnen(x.job_number, x.idx, x.hatMasse); }}>{was(x)}</button></td>
-              </tr>
-            ))}
+                  onClick={(e) => { e.stopPropagation(); oeffnen(x.job_number, x.idx, x.hatMasse); }}>{was(x)}</button>
+                  <button type="button" className="pb-nd-knopf" data-pbndknopf={x.job_number}
+                    title={weg ? "Wieder nach oben (dringend)" : "Nach unten zu „Nicht dringend“"} aria-label={weg ? "Wieder dringend" : "Nicht dringend"}
+                    onClick={(e) => { e.stopPropagation(); ndSetzen(x.job_number, !weg); }}>{weg ? "↩" : "✕"}</button></td>
+              </tr>]; })}
           </tbody>
         </table></div>
       )}

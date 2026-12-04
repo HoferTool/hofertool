@@ -6,6 +6,12 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+
+## 1.1080.0 (4. Dezember 2026): „Nächste Berichte“ ohne Laufende, „Nicht dringend“
+- Laufende Aufträge stehen nicht mehr drin (erst wieder beim nächsten Einrichten). HOCO Nr. wird aus dem Auftragsfeld gelesen („10317-0010 NEUTEIL TESTSERIE ?“ → 10317-0010).
+- ✕ oben rechts je Zeile schiebt sie nach unten unter „Nicht dringend“ (je Person, Einstellung `qsNichtDringend`), ↩ holt sie zurück.
+- `stammLaden()` liest seitenweise je 1'000 (sonst fehlten HOCO Nummern, „Anlegen“ obwohl Masse da).
+- `pruefberichte.ps1`: Excel wird nur abgelöst, wenn die HOCO Nr. auch Prüfmasse in den Stammdaten hat (vorher nahm jedes Protokoll, auch „Skip“, das Excel weg).
 ## 1.1079.1 (4. Dezember 2026)
 - QS → Prüfberichte: kleiner Knopf 📄 Zeichnung auf der Startseite (Listen, Spalten) wieder weg; „📄 Zeichnung“ steht oben in jeder Ansicht eines Berichts (Protokoll, Checkliste, Vorlage, Masse-Blatt). Patrick: „auf der Startseite von Berichte soll es nicht da sein“.
 ## 1.1079.0 (4. Dezember 2026): Prüfberichte gesperrt nach Visum, Rückgängig, Zeichnung überall

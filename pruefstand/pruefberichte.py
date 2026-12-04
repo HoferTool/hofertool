@@ -407,6 +407,7 @@ with sync_playwright() as p:
     pruefe(ll and ll[0].get("abgeschlossen_am") and (ll[0].get("kopf") or {}).get("autoZu"), "LL nach fertig von selbst abgeschlossen: %s" % json.dumps([{k: x.get(k) for k in ("job_id", "fa_nr", "abgeschlossen_am")} for x in ll]))
     # Liste „Artikel ohne Bericht“ (seit 1.983.0, als Liste neben den anderen seit 1.1012.0)
     pg.evaluate("() => TEST.daten.jobs.push({ id: 'jpb9', job_number: '88888-0001', fa_nr: '2026000999', plan_status: 'geplant', planned_from: '2026-12-03', target_quantity: 100 })")
+    pg.evaluate("() => TEST.daten.jobs.push({ id: 'jpb11', job_number: '99999-0001', fa_nr: '2026000997', plan_status: 'geplant', planned_from: '2026-12-05', target_quantity: 100 })")
     pg.evaluate("() => TEST.daten.jobs.push({ id: 'jpb10', job_number: '77777-0002', fa_nr: '2026000998', plan_status: 'geplant', planned_from: '2026-12-04', target_quantity: 100 })")
     # Protokoll ohne Masse in den Stammdaten: die Vorlage bleibt trotzdem (1.1025.1)
     pg.evaluate("() => TEST.daten.pruefprotokolle.push({ id: 'pv1', hoco_nr: '77777-0002', kopf: { art: 'erstteil' }, werte: {}, erstellt_am: new Date().toISOString() })")
@@ -473,6 +474,23 @@ with sync_playwright() as p:
     pruefe(bg == "rgb(253, 236, 234)", "rot nur leicht: " + bg)
     # Zeichnung nur oben in einem Bericht, nicht auf der Startseite (1.1079.1)
     pruefe(pg.locator("#pb-listen [data-pbzeichnung], #pb-todo [data-pbzeichnung]").count() == 0, "Startseite ohne Knopf Zeichnung (1.1079.1)")
+    # 1.1080.0: laufende nicht, HOCO Nr. aus Text, ✕ nach unten zu „Nicht dringend“, ↩ zurück
+    pg.evaluate("""() => { const t = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+      TEST.daten.jobs.push({ id: 'jl1', job_number: '55555-0001', plan_status: 'laeuft', planned_from: t(-20) },
+                           { id: 'jt1', job_number: '66666-0003 NEUTEIL TESTSERIE ?', plan_status: 'geplant', planned_from: t(1) }); }""")
+    pg.evaluate("() => { location.hash = '#/start'; }"); pg.wait_for_timeout(500); pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
+    pg.wait_for_selector("[data-pbohne='66666-0003']", timeout=8000)
+    pruefe(pg.locator("[data-pbohne='55555-0001']").count() == 0, "laufender Auftrag nicht in der Liste")
+    pruefe(pg.locator("[data-pbohne*='NEUTEIL']").count() == 0 and pg.locator("[data-pbohne='66666-0003'] [data-pbohneknopf='Bestätigen']").count() == 1, "HOCO Nr. aus Text erkannt, Masse gefunden")
+    pruefe(pg.get_attribute("[data-pbohne='66666-0003']", "data-pbeile") == "rot", "nächster Termin aus dem Text-Auftrag (rot)")
+    pg.click("[data-pbndknopf='66666-0001']"); pg.wait_for_timeout(400)
+    reihe = pg.evaluate("() => [...document.querySelectorAll('#pb-ohne-liste tr[data-pbohne]')].map(r => r.dataset.pbohne)")
+    pruefe(reihe and reihe[-1] == "66666-0001" and pg.locator("#pb-ohne-liste .pb-nd-titel").count() == 1, "✕: ganz nach unten unter „Nicht dringend“")
+    pruefe(pg.evaluate("() => (localStorage.getItem(Object.keys(localStorage).find(k => /qsNichtDringend/.test(k))) || '')") == "66666-0001", "je Person gemerkt")
+    xb = pg.locator("[data-pbndknopf='66666-0002']").bounding_box(); zb = pg.locator("[data-pbohne='66666-0002'] td").last.bounding_box()
+    pruefe(xb and zb and xb["y"] - zb["y"] < 8 and (zb["x"] + zb["width"]) - (xb["x"] + xb["width"]) < 8, "✕ oben rechts in der Zeile")
+    pg.click("[data-pbndknopf='66666-0001']"); pg.wait_for_timeout(400)
+    pruefe(pg.locator("#pb-ohne-liste .pb-nd-titel").count() == 0 and pg.get_attribute("[data-pbohne='66666-0001']", "data-pbnd") is None, "↩ holt sie zurück")
     # Knöpfe am Zeilenende nie abgeschnitten (Patrick 4. Dezember 2026: „die Hälfte ist ja abgeschnitten“)
     for b, hh in [(1440, 900), (1280, 800), (820, 1180), (390, 844)]:
         pg.set_viewport_size({"width": b, "height": hh}); pg.wait_for_timeout(500)
