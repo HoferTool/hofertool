@@ -44,6 +44,7 @@ import { faAusPlanwand } from "./faErstellen.js";
 import { Lieferpositionen } from "./Lieferpositionen.jsx";
 import { erpDarfSchreiben, erpBereichDarf } from "../daten/erpRechte.js";
 import { faDruckenAusPlanwand } from "./faDrucken.js";
+import { erpArtikelOeffnen } from "../seiten/erp/erpFenster.js";
 
 // Hinweis auf erledigte Probleme dieser HOCO Nr. (seit 1.634.0, Wunsch
 // Patrick 18. November 2026); nur wenn es welche gibt, nie für Externe
@@ -68,6 +69,45 @@ function stammdatenOeffnen(nr) {
   alt.prod.hocoOffen = nr;
   alt.prod.hocoSuche = nr;
   alt.hocoFenster();
+}
+
+// Tipp auf die HOCO Nr. oben links (seit 1.1063.0, Wunsch Patrick 4. Dezember
+// 2026: „ich will, dass ich dort wählen kann, ob ich in hoco Nr. springe, oder
+// direkt in den erp artikel“). Wer das ERP (Bereich Artikel) nicht sehen darf,
+// z. B. Externe, bekommt wie bisher gleich die HOCO Nummern. Die Auswahl steht
+// im Auftragsfenster selbst, damit sie auch im eigenen Browserfenster aufgeht.
+function HocoNrWahl({ nr }) {
+  const [offen, setOffen] = useState(false);
+  const ref = useRef(null);
+  const mitErp = erpBereichDarf("artikel");
+  useEffect(() => {
+    if (!offen || !ref.current) return undefined;
+    const doc = ref.current.ownerDocument;
+    const weg = (e) => { if (ref.current && !ref.current.contains(e.target)) setOffen(false); };
+    // Escape schliesst nur die Auswahl, nicht das ganze Auftragsfenster: am Fenster
+    // (window) abgefangen, das kommt vor der zentralen Escape-Behandlung am Dokument
+    const win = doc.defaultView || window;
+    const taste = (e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); setOffen(false); } };
+    doc.addEventListener("pointerdown", weg, true);
+    win.addEventListener("keydown", taste, true);
+    return () => { doc.removeEventListener("pointerdown", weg, true); win.removeEventListener("keydown", taste, true); };
+  }, [offen]);
+  const tun = (fn) => { setOffen(false); fn(); };
+  return (
+    // Die Auswahl steht ausserhalb der Überschrift: sonst landet ihr Text im
+    // Fenstertitel der Leiste oben, und das Ziehen am Titel greift
+    <span className="auf-hocowahl" ref={ref}><h2>
+      <button type="button" className="auf-kopf__hoco" id="pl-hoco-stamm" aria-haspopup={mitErp ? "menu" : undefined}
+        aria-expanded={mitErp ? offen : undefined}
+        title={mitErp ? nr + ": HOCO Nr. oder ERP-Artikel öffnen" : "Stammdaten von " + nr + " öffnen"}
+        onClick={() => (mitErp ? setOffen((x) => !x) : stammdatenOeffnen(nr))}>{nr}</button></h2>
+      {offen && <span className="auf-hocowahl__menue" role="menu" data-hoco-wahl="">
+        <button type="button" role="menuitem" data-hoco-wahl-hoco="" onClick={() => tun(() => stammdatenOeffnen(nr))}>
+          <span aria-hidden="true">📇</span> HOCO Nr. öffnen</button>
+        <button type="button" role="menuitem" data-hoco-wahl-erp="" onClick={() => tun(() => erpArtikelOeffnen(nr))}>
+          <span aria-hidden="true">🔩</span> ERP-Artikel öffnen</button>
+      </span>}
+    </span>);
 }
 
 export function planAuftragDialog(auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage, leer) {
@@ -789,9 +829,7 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
                     Auftragsfenster (Wunsch Patrick 30. Oktober 2026); nicht
                     für Externe und nicht im Archiv */}
                 <div className="auf-kopf__nr">{hocoLink
-                  ? <h2><button type="button" className="auf-kopf__hoco" id="pl-hoco-stamm"
-                      title={"Stammdaten von " + auftrag.job_number + " öffnen"}
-                      onClick={() => stammdatenOeffnen(auftrag.job_number)}>{auftrag.job_number}</button></h2>
+                  ? <HocoNrWahl nr={auftrag.job_number} />
                   : <h2>{auftrag.job_number}</h2>}
                   {w.planer.length > 0 && <span className="siegel-reihe" id="pl-siegel">
                     {w.planer.map((k) => <span key={k} className="siegel"

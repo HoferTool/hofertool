@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useDaten, useGemerkt } from "../../bruecke.jsx";
 import { allesLaden } from "../../daten/erp.js";
 import Stammdaten, { Artikel } from "./Stammdaten.jsx";
+import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
 import Kalkulation from "../Kalkulation.jsx";
 import { BelegListe, Rechnungen, kreditorenVorwaehlen, belegOeffnen } from "./Belege.jsx";
 import Statistik from "./Statistik.jsx";
@@ -64,8 +65,17 @@ function belegAusAdresse() {
   return { id: decodeURIComponent(m[1]), pos: m[2] ? decodeURIComponent(m[2]) : null };
 }
 
+// Artikel aus der Adresse (#/erp/artikel/<HOCO Nr.>, aus dem Auftragsfenster seit 1.1063.0)
+function artikelAusAdresse() {
+  const m = location.hash.match(/^#\/?erp\/artikel\/([^/?]+)/);
+  if (!m) return null;
+  try { history.replaceState(history.state, "", location.pathname + location.search + "#/erp"); } catch (f) { /* egal */ }
+  return decodeURIComponent(m[1]);
+}
+
 function reiterAusAdresse() {
   if (/^#\/?erp\/beleg\//.test(location.hash)) return null;
+  if (/^#\/?erp\/artikel\/./.test(location.hash)) return null;
   const m = location.hash.match(/^#\/?erp\/([a-z]+)/);
   // Kreditorenrechnungen liegen unter Rechnungen → Fibu (seit 1.999.0)
   if (m && m[1] === "kreditoren") { kreditorenVorwaehlen(); m[1] = "rechnung"; }
@@ -91,8 +101,12 @@ export default function ErpInhalt({ auffrischen }) {
   const { daten: d, fehler, neu } = useDaten(allesLaden, [auffrischen]);
   // Beleg aus der Adresse öffnen, sobald die Daten da sind; auch wenn das ERP-Fenster schon offen war
   const [belegWahl, setBelegWahl] = useState(() => belegAusAdresse());
+  const [artikelWahl, setArtikelWahl] = useState(() => artikelAusAdresse());
   useEffect(() => {
-    const f = () => { const w = belegAusAdresse(); if (w) setBelegWahl(w); };
+    const f = () => {
+      const w = belegAusAdresse(); if (w) setBelegWahl(w);
+      const a = artikelAusAdresse(); if (a) setArtikelWahl(a);
+    };
     window.addEventListener("hashchange", f);
     return () => window.removeEventListener("hashchange", f);
   }, []);
@@ -104,6 +118,21 @@ export default function ErpInhalt({ auffrischen }) {
     if (BELEG_REITER[b.typ] && erpBereichDarf(BELEG_REITER[b.typ])) setReiter(BELEG_REITER[b.typ]);
     belegOeffnen(d, neu, b, null, belegWahl.pos);
   }, [belegWahl, d, gruppenDa]);
+  // Artikel aus der Adresse: Reiter Artikel dahinter, dann das Artikelfenster
+  useEffect(() => {
+    if (!artikelWahl || !d || !gruppenDa) return;
+    const nr = artikelWahl;
+    setArtikelWahl(null);
+    if (!erpBereichDarf("artikel")) { alt.meldung("Den Bereich Artikel im HOFER-ERP darfst du nicht sehen.", "warn"); return; }
+    // Pro HOCO Nr. gibt es eigentlich nur einen Artikel; sonst der aktive mit dem neusten Index
+    const gleich = (x) => String(x.nr || "").trim().toLowerCase() === nr.trim().toLowerCase();
+    const a = d.artikel.filter((x) => x.art === "hofer" && gleich(x))
+      .sort((x, y) => (y.aktiv !== false) - (x.aktiv !== false) || String(y.idx || "").localeCompare(String(x.idx || "")))[0]
+      || d.artikel.find(gleich);
+    setReiter("artikel");
+    if (!a) { alt.meldung("Zu " + nr + " gibt es im HOFER-ERP noch keinen Artikel. Anlegen geht in den HOCO Nummern mit „Im ERP anlegen“.", "warn"); return; }
+    artikelFensterOeffnen(d, neu, a);
+  }, [artikelWahl, d, gruppenDa]);
   // Übernimmt die offene Kalkulation Artikel und Arbeitsplan, laden die Stammdaten frisch
   useEffect(() => { const f = () => neu(); window.addEventListener("hofer-erp-neu", f); return () => window.removeEventListener("hofer-erp-neu", f); }, [neu]);
   return (

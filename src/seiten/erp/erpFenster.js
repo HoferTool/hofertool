@@ -76,6 +76,16 @@ export function erpBelegOeffnen(belegId, posId) {
   location.href = url;
 }
 
+// Einen Hofer-Artikel (HOCO Nr.) in der ERP-App öffnen (seit 1.1063.0, aus dem Auftragsfenster der
+// Planwand). Gleich wie ein Beleg: am Computer im Fenster der ERP-App, sonst in einem neuen Tab.
+export function erpArtikelOeffnen(nr) {
+  const url = erpAdresse("artikel/" + encodeURIComponent(String(nr || "").trim()));
+  let w = null;
+  try { w = mitMaus() ? window.open(url, NAME) : window.open(url, "_blank"); } catch (f) { w = null; }
+  if (w) { try { w.focus(); } catch (f) { /* egal */ } return; }
+  location.href = url;
+}
+
 export function erpFensterOeffnen() {
 
   // Fenster so gross wie der Bildschirm (maximiert), kein Vollbildmodus

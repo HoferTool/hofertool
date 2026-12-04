@@ -34,7 +34,22 @@ with sync_playwright() as p:
     pruefe("Auftragsfenster offen", pg.locator(".dialog--auftrag").count() == 1)
     pruefe("HOCO Nr. ist ein Knopf", pg.locator("#pl-hoco-stamm").count() == 1
            and pg.inner_text("#pl-hoco-stamm").strip() == nr)
-    pg.click("#pl-hoco-stamm"); pg.wait_for_timeout(900)
+    # Seit 1.1063.0 zuerst die Auswahl HOCO Nr. oder ERP-Artikel
+    pg.click("#pl-hoco-stamm"); pg.wait_for_timeout(300)
+    pruefe("Auswahl HOCO / ERP offen", pg.locator("[data-hoco-wahl]").count() == 1)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    pruefe("Escape schliesst nur die Auswahl", pg.locator("[data-hoco-wahl]").count() == 0
+           and pg.locator(".dialog--auftrag").count() == 1)
+    pg.click("#pl-hoco-stamm"); pg.wait_for_timeout(300)
+    # ERP-Artikel: öffnet die ERP-App mit #/erp/artikel/<nr>
+    with pg.context.expect_page() as neu:
+        pg.click("[data-hoco-wahl-erp]")
+    erp = neu.value
+    pruefe("ERP-Adresse mit Artikel", ("/erp/#/erp/artikel/" + nr) in erp.url)
+    erp.close(); pg.wait_for_timeout(200)
+    pruefe("Auswahl nach Wahl zu", pg.locator("[data-hoco-wahl]").count() == 0)
+    pg.click("#pl-hoco-stamm"); pg.wait_for_timeout(300)
+    pg.click("[data-hoco-wahl-hoco]"); pg.wait_for_timeout(900)
     pruefe("HOCO-Fenster offen", pg.locator("#hoco-fensterinhalt").count() == 1)
     txt = pg.inner_text("#hoco-fensterinhalt") if pg.locator("#hoco-fensterinhalt").count() else ""
     pruefe("zeigt das Teil " + nr, nr in txt and "Alle Bereiche" not in txt)
