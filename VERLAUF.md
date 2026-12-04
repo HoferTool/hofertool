@@ -2080,3 +2080,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1061.0 (4. Dezember 2026): HOFER-ERP-Hauptreiter als Kacheln mit Zeichen
 - Die Hauptreiter im HOFER-ERP sind kleine blaue Kacheln wie in Logistik, je mit Zeichen, alle in einer Linie (Spalten = Anzahl Kacheln). iPad hoch und Handy nur Zeichen, der Name des offenen Reiters steht darunter. Ziehen verschiebt, Reihenfolge je Person in `erpReiterReihe` (`ErpKacheln` in `ErpInhalt.jsx`). Escape geht auf die erste Kachel (`.erp-kacheln` in der Escape-Regel von `app.js`). Test `pruefstand/erp_kacheln.py`.
+
+## 1.1062.0 (4. Dezember 2026): ERP-Kacheln in zwei Reihen, grösser
+- Hauptreiter-Kacheln im HOFER-ERP in zwei Reihen (Spalten = halbe Anzahl), Zeichen und Namen grösser; Namen jetzt auch auf dem iPad hoch, nur das Handy zeigt nur Zeichen (Patrick: „doch 2 reihen und die kacheln etwas grösser“).

@@ -140,7 +140,8 @@ export default function ErpInhalt({ auffrischen }) {
   );
 }
 
-// Hauptreiter als Kacheln. Ziehen mit Maus, Finger oder Stift erst ab 8 Punkten
+// Hauptreiter als Kacheln, seit 1.1062.0 in zwei Reihen (Patrick 4. Dezember 2026:
+// „mach mir bei erp kacheln doch 2 reihen und die kacheln etwas grösser“). Ziehen mit Maus, Finger oder Stift erst ab 8 Punkten
 // Bewegung, sonst bleibt es ein Antippen (gleich wie die Kacheln in Logistik).
 function ErpKacheln({ liste, reiter, waehlen, reihe, setReihe }) {
   const zug = useRef(null);
@@ -174,7 +175,7 @@ function ErpKacheln({ liste, reiter, waehlen, reihe, setReihe }) {
   };
   const aktiv = liste.find(([w]) => w === reiter);
   return (<>
-    <div className="erp-kacheln" data-erp-kacheln="" style={{ "--erp-kacheln": liste.length || 1 }}>
+    <div className="erp-kacheln" data-erp-kacheln="" style={{ "--erp-kacheln": Math.ceil(liste.length / 2) || 1 }}>
       {liste.map(([w, t, z]) => (
         <button key={w} type="button" className={"erp-kachel" + (reiter === w ? " aktiv" : "")} data-erp-reiter={w}
           onPointerDown={(e) => runter(e, w)} onClick={() => { if (!(zug.current && zug.current.nachZug)) waehlen(w); }}

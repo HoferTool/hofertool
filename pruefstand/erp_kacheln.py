@@ -1,13 +1,15 @@
-# HOFER-ERP: Hauptreiter als Kacheln mit Zeichen, alle in einer Linie, je Person ziehbar (1.1061.0)
+# HOFER-ERP: Hauptreiter als Kacheln mit Zeichen, alle in einer Linie, je Person ziehbar (1.1061.0, seit 1.1062.0 zwei Reihen)
 import os; os.chdir(os.path.dirname(os.path.abspath(__file__)))
 exec(open("erp_test.py").read().split("def oben(pg)")[0])
 
 def eine_linie(pg, name):
     r = pg.evaluate("""() => { const k = [...document.querySelectorAll('.erp-kachel')];
+      k.forEach(e => { const t = e.querySelector('.erp-kachel__titel'); if (t && t.offsetParent && t.scrollWidth > t.clientWidth + 1) window.__abgeschnitten = (window.__abgeschnitten || 0) + 1; });
       const ys = new Set(k.map(e => Math.round(e.getBoundingClientRect().top)));
       return { n: k.length, linien: ys.size, breit: document.documentElement.scrollWidth - innerWidth,
         rechts: Math.max(...k.map(e => e.getBoundingClientRect().right)) - innerWidth }; }""")
-    pruefe(r["n"] >= 10 and r["linien"] == 1, "%s: %d Kacheln in %d Linie(n)" % (name, r["n"], r["linien"]))
+    pruefe(r["n"] >= 10 and r["linien"] == 2, "%s: %d Kacheln in %d Reihen" % (name, r["n"], r["linien"]))
+    pruefe(not pg.evaluate("window.__abgeschnitten"), "%s: keine Namen abgeschnitten" % name)
     pruefe(r["breit"] <= 1 and r["rechts"] <= 1, "%s: kein seitliches Rollen (%s)" % (name, r))
 
 with sync_playwright() as p:
@@ -31,7 +33,7 @@ with sync_playwright() as p:
     q = pg.locator("[data-erp-reiter='statistik']").bounding_box(); z = pg.locator(".erp-kachel").first.bounding_box()
     pg.mouse.move(q["x"] + q["width"]/2, q["y"] + q["height"]/2); pg.mouse.down()
     for i in range(1, 16):
-        pg.mouse.move(q["x"] + q["width"]/2 + (z["x"] + 5 - q["x"] - q["width"]/2) * i / 15, q["y"] + q["height"]/2); pg.wait_for_timeout(20)
+        pg.mouse.move(q["x"] + q["width"]/2 + (z["x"] + 5 - q["x"] - q["width"]/2) * i / 15, q["y"] + q["height"]/2 + (z["y"] - q["y"]) * i / 15); pg.wait_for_timeout(20)
     pg.mouse.up(); pg.wait_for_timeout(400)
     nachher = ids()
     pruefe(nachher[0] == "statistik", "Ziehen setzt Statistik nach vorne: %s" % nachher[:3])

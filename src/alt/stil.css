@@ -18892,3 +18892,25 @@ body.dunkel .erp-kachel { border-color: #2d5f9f; }
   .erp-kachel__zeichen { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { .erp-kachel { transition: none; } .erp-kachel:hover { transform: none; } }
+
+/* 1.1062.0: ERP-Kacheln in zwei Reihen und grösser (Patrick 4. Dezember 2026); Spalten = halbe Anzahl.
+   Mit der halben Spaltenzahl passen die Namen bis zum iPad hoch, nur auf dem Handy bleiben es Zeichen. */
+.erp-kacheln { gap: 8px; margin: 0 0 14px; }
+.erp-kachel { gap: 5px; padding: 12px 6px 10px; border-radius: 12px; }
+.erp-kachel__zeichen { font-size: 30px; }
+.erp-kachel__titel { font-size: 15px; }
+.erp-kacheln__name { display: none; }
+@media (max-width: 1000px) {
+  .erp-kacheln { gap: 6px; }
+  .erp-kachel { padding: 10px 4px 8px; }
+  .erp-kachel__titel { display: block; font-size: 12.5px; }
+  .erp-kachel__zeichen { font-size: 26px; }
+  .erp-kacheln__name { display: none; }
+}
+@media (max-width: 700px) {
+  .erp-kacheln { gap: 5px; margin-bottom: 4px; }
+  .erp-kachel { padding: 9px 0; border-radius: 9px; }
+  .erp-kachel__titel { display: none; }
+  .erp-kachel__zeichen { font-size: 24px; }
+  .erp-kacheln__name { display: block; margin: 0 0 10px; font-weight: 700; font-size: 14px; }
+}
