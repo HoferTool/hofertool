@@ -3,15 +3,15 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1064.1 (4. Dezember 2026): Umsatz je Maschine auch für Gewatec-Belege
+
+- Filter Maschine zeigte bei Patrick fast überall 0: die Gewatec-Rechnungen und -Lieferscheine haben keine FA-Nr. als Charge. Jetzt zweiter Weg über den Artikel: der FA dieses Artikels, der zuletzt vor dem Belegdatum begann (sonst der nächste), sonst die Maschine im Arbeitsplan des Artikels (auf den Planwand-Namen gebracht). Gewatec-Zeilen ohne `artikel_id` über die HOCO Nr. (`artikelcode`).
+
 ## 1.1064.0 (4. Dezember 2026): Kalkulationen per Rechtsklick auf die Artikel-Nr.
 - HOFER-ERP → Artikel: Rechtsklick auf das Feld „Artikel Code“ (oder Antippen/langes Drücken der Beschriftung, langes Drücken des Feldes am iPad) zeigt oben im Menü die Kalkulationen zu diesem Artikel (neueste zuerst, höchstens 8, sonst „Alle … Kalkulationen“ als Auswahl; die übernommene mit ✓). Wahl wechselt in den Reiter Kalkulation und öffnet sie im Fenster (`kalkulationVonAussen` in `Kalkulation.jsx`, `feldMenue` an `KF` in `Stamm.jsx`). Nur wer den Bereich Kalkulation sieht. Prüfstand `erp_artikel_kalk_menue.py`.
 
 ## 1.1060.1 (4. Dezember 2026): Spaltenkopf sortiert die ganze Liste
 - HOFER-ERP → Stammdaten → Artikel: Absteigend nach Artikel-Nr. zeigte 10007-0006 als höchste Nr., weil der Spaltenkopf nur die ersten 200 gezeigten Zeilen sortierte. `Tabelle`/`GTabelle` haben jetzt `max`: erst sortieren, dann kürzen; „Mehr zeigen“ geht in der Sortierung weiter. Gleich auch bei HOCO-Abgleich (500) und Lagerbewegungen. Test `pruefstand/erp_sortieren_alle.py`.
-
-## 1.1060.1 (4. Dezember 2026): Umsatz je Maschine auch für Gewatec-Belege
-
-- Filter Maschine zeigte bei Patrick fast überall 0: die Gewatec-Rechnungen und -Lieferscheine haben keine FA-Nr. als Charge. Jetzt zweiter Weg über den Artikel: der FA dieses Artikels, der zuletzt vor dem Belegdatum begann (sonst der nächste), sonst die Maschine im Arbeitsplan des Artikels (auf den Planwand-Namen gebracht). Gewatec-Zeilen ohne `artikel_id` über die HOCO Nr. (`artikelcode`).
 
 ## 1.1060.0 (4. Dezember 2026): Umsatzentwicklung nach Kunde, Artikel und Maschine filtern
 
