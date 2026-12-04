@@ -104,7 +104,7 @@ function HocoNrWahl({ nr }) {
       {offen && <span className="auf-hocowahl__menue" role="menu" data-hoco-wahl="">
         <button type="button" role="menuitem" data-hoco-wahl-hoco="" onClick={() => tun(() => stammdatenOeffnen(nr))}>
           <span aria-hidden="true">📇</span> HOCO Nr. öffnen</button>
-        <button type="button" role="menuitem" data-hoco-wahl-erp="" onClick={() => tun(() => erpArtikelOeffnen(nr))}>
+        <button type="button" role="menuitem" data-hoco-wahl-erp="" onClick={(e) => tun(() => erpArtikelOeffnen(nr, e.currentTarget.ownerDocument.defaultView))}>
           <span aria-hidden="true">🔩</span> ERP-Artikel öffnen</button>
       </span>}
     </span>);

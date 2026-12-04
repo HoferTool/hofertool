@@ -2105,3 +2105,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## Vargus-Platten mit Sorte (4. Dezember 2026)
 
 - Daten: Die Vargus-Gewindeplatten hatten beim Anlegen (29. Oktober 2026) die Sorte verloren („2ER 0.5 ISO“ statt „2ER 0.5 ISO VM7“). `sql/vargus-sorte.sql` hängt VM7, VTX bzw. VK2 an Artikelnummer und Beschreibung (Sorten aus der Werkzeugliste der Einrichtblätter) und legt „2ER 0.5 ISO VTX“ neu an; der bestehende 2ER 0.5 wird VM7. Einspielen mit `vargus-sorte.cmd` (ZIP in `/mnt/project-files/sql/vargus-sorte/`). Kein neuer App-Stand.
+
+## 1.1063.1 (4. Dezember 2026): ERP-Artikel aus dem Auftragsfenster in der ERP-App
+- „ERP-Artikel öffnen“ geht wie der Knopf ERP über die installierte ERP-App (`web+hofererp:artikel/<nr>`, `appStarten` mit `ziel` und `fenster`), statt jedes Mal ein neues Browserfenster aufzumachen (Patrick: „wird jedes mal ein separates erp fenster im browser geöffnet“). Die App liest das Ziel aus `?start=` bzw. bei schon offenem Fenster aus der `launchQueue` (`erpFenster.js`). Ohne installierte App wie bisher ein Tab.

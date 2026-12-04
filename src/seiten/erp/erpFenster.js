@@ -77,13 +77,42 @@ export function erpBelegOeffnen(belegId, posId) {
 }
 
 // Einen Hofer-Artikel (HOCO Nr.) in der ERP-App öffnen (seit 1.1063.0, aus dem Auftragsfenster der
-// Planwand). Gleich wie ein Beleg: am Computer im Fenster der ERP-App, sonst in einem neuen Tab.
-export function erpArtikelOeffnen(nr) {
-  const url = erpAdresse("artikel/" + encodeURIComponent(String(nr || "").trim()));
-  let w = null;
-  try { w = mitMaus() ? window.open(url, NAME) : window.open(url, "_blank"); } catch (f) { w = null; }
-  if (w) { try { w.focus(); } catch (f) { /* egal */ } return; }
-  location.href = url;
+// Planwand). Seit 1.1063.1 wie der Knopf ERP über die installierte App (Patrick 4. Dezember 2026: „der erp
+// artikel wird jetzt im browser geöffnet und nicht über das erp app. so wird jedes mal ein separates erp
+// fenster im browser geöffnet“): die Adressart web+hofererp:artikel/<nr> holt das schon offene App-Fenster
+// nach vorne (launch_handler focus-existing) und gibt ihm den Artikel über die launchQueue. Ohne App ein Tab.
+export function erpArtikelOeffnen(nr, fenster) {
+  const ziel = "artikel/" + encodeURIComponent(String(nr || "").trim());
+  return appStarten({ merk: APP_MERK, protokoll: "web+hofererp", adresse: erpAdresse(ziel), name: NAME, titel: "das ERP",
+    ziel, fenster, ohneApp: !!(window.TEST && window.TEST.erpOhneApp) });
+}
+
+// In der ERP-App: Start über web+hofererp:<ziel> (?start=…) in die Adresse #/erp/<ziel> übersetzen,
+// beim ersten Start und wenn das schon offene App-Fenster einen neuen Aufruf bekommt
+function startZiel(url) {
+  try {
+    const s = new URL(url).searchParams.get("start") || "";
+    const m = decodeURIComponent(s).match(/^web\+hofererp:(.+)$/i);
+    if (!m) return null;
+    const z = decodeURIComponent(m[1]);
+    return /^(artikel|beleg)\/[^?#]+$/.test(z) ? z : null;
+  } catch (f) { return null; }
+}
+if (erpApp) {
+  const ersteAdresse = location.href;
+  const z = startZiel(ersteAdresse);
+  if (z) {
+    try { history.replaceState(history.state, "", location.pathname + "#/erp/" + z); } catch (f) { /* egal */ }
+  }
+  try {
+    if (window.launchQueue && window.launchQueue.setConsumer) {
+      window.launchQueue.setConsumer((p) => {
+        if (!p || !p.targetURL || p.targetURL === ersteAdresse) return;
+        const n = startZiel(p.targetURL);
+        if (n) location.hash = "#/erp/" + n;
+      });
+    }
+  } catch (f) { /* ältere Browser */ }
 }
 
 export function erpFensterOeffnen() {

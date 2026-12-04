@@ -37,21 +37,25 @@ function tabOeffnen(adresse, name, titel) {
   import("../bruecke.jsx").then((m) => m.alt.meldung("Der Browser hat den neuen Tab für " + titel + " blockiert. Oben rechts in der Adresszeile Pop-ups für das HoferTool erlauben.", "warn"));
 }
 
-// { merk, protokoll, adresse, name, titel, ohneApp }
+// { merk, protokoll, adresse, name, titel, ohneApp, ziel, fenster }; ziel (z. B. "artikel/10007-0322") geht
+// hinter die Adressart, die App liest es aus ?start= bzw. der launchQueue
 export function appStarten(o) {
   let merk = null;
   try { merk = localStorage.getItem(o.merk); } catch (f) { merk = null; }
   if (!merk || !appStartMoeglich() || o.ohneApp) { tabOeffnen(o.adresse, o.name, o.titel); return "tab"; }
   // Geht die App auf, verliert dieses Fenster den Fokus. Sonst nach 1,5 s doch der Tab,
   // und der Vermerk fällt weg (App deinstalliert oder Browser ohne Unterstützung).
+  // fenster: das Browserfenster, in dem geklickt wurde (z. B. das eigene Fenster des Auftrags);
+  // nur dort verliert sich der Fokus, wenn die App aufgeht
+  const win = o.fenster || window;
   let weg = false;
   const fort = () => { weg = true; };
-  window.addEventListener("blur", fort);
-  document.addEventListener("visibilitychange", fort);
-  try { location.href = o.protokoll + ":start"; } catch (f) { /* Tab unten */ }
+  win.addEventListener("blur", fort);
+  win.document.addEventListener("visibilitychange", fort);
+  try { win.location.href = o.protokoll + ":" + (o.ziel ? encodeURIComponent(o.ziel) : "start"); } catch (f) { /* Tab unten */ }
   setTimeout(() => {
-    window.removeEventListener("blur", fort);
-    document.removeEventListener("visibilitychange", fort);
+    win.removeEventListener("blur", fort);
+    win.document.removeEventListener("visibilitychange", fort);
     if (weg) return;
     try { localStorage.removeItem(o.merk); } catch (f) { /* egal */ }
     tabOeffnen(o.adresse, o.name, o.titel);
