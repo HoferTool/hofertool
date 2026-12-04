@@ -127,7 +127,10 @@ const magnetPunkte = (cx, cy) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b
 // =================================================================
 //  BOX
 // =================================================================
-export const BOX_VORGABE = { nx: 2, ny: 1, u: 3, wand: 1.2, boden: 1.2, fx: 2, fy: 1, rand: true, magnete: false, magD: 6.5, magH: 2.4 };
+// Neue Box leer, ohne Fächer und Scoop (seit 1.1072.0, Patrick: „wenn man
+// eine neue Box macht, sind zum Teil ein Scoop und Fächer drin, nimm das
+// heraus“); Fächer kommen nur noch über „Fächer als Vorlage“ oder „Hinzufügen“
+export const BOX_VORGABE = { nx: 2, ny: 1, u: 3, wand: 1.2, boden: 1.2, fx: 1, fy: 1, rand: true, magnete: false, magD: 6.5, magH: 2.4, elemente: [] };
 
 // Fächer-Elemente frei (seit 1.911.0, Patrick: „Wände für die Fächer wie
 // bei Gridfinity mit Drag and Drop“, Bild mit „Hinzufügen: Wand, Leiste,

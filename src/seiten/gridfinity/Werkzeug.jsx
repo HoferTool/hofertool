@@ -193,7 +193,7 @@ export default function Werkzeug() {
     }
     const t = w.teil;
     const neu = t.box ? { ...BOX_VORGABE, ...t.box, nx: t.nx, ny: t.ny }
-      : { ...BOX_VORGABE, nx: t.nx, ny: t.ny, u: t.u, einlage: t.einlage || null, elemente: t.einlage ? [] : null };
+      : { ...BOX_VORGABE, nx: t.nx, ny: t.ny, u: t.u, einlage: t.einlage || null, elemente: [] };
     setStand((s) => ({ ...s, art: "box", box: neu }));
   }
 
