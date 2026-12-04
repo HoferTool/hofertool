@@ -19005,3 +19005,10 @@ th.pb-messdaten__teil { z-index: 2; }
 #pb-ohne-liste td:nth-child(3) { white-space: normal; }
 #pb-ohne-liste td, #pb-ohne-liste th, #pb-letzte-liste td, #pb-letzte-liste th { padding-left: 6px; padding-right: 6px; }
 #pb-ohne-liste td:last-child, #pb-letzte-liste td:last-child { width: 1%; padding-right: 2px; }
+
+/* 1.1078.0: QS → Prüfberichte, „Nächste Berichte“: ganze Zeile leicht gefärbt nach Termin
+   (rot = in weniger als einer Woche oder schon dran, orange = in ein bis zwei Wochen) */
+#pb-ohne-liste tr.pb-eile-rot > td { background: #fdecea; }
+#pb-ohne-liste tr.pb-eile-orange > td { background: #fff3e0; }
+body.dunkel #pb-ohne-liste tr.pb-eile-rot > td { background: rgba(229, 83, 75, .16); }
+body.dunkel #pb-ohne-liste tr.pb-eile-orange > td { background: rgba(245, 159, 0, .14); }

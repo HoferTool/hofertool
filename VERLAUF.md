@@ -3,6 +3,9 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+
+## 1.1078.0 (4. Dezember 2026): „Nächste Berichte“ nach Planwand und mit Farben
+- QS → Prüfberichte, „Nächste Berichte“: zuoberst alle zum Anlegen, dann nach Termin der Planwand (laufende und rüstende zuerst); ganze Zeile leicht rot bei weniger als 7 Tagen (oder schon dran), leicht orange bei 7 bis 13 Tagen (Wunsch Patrick). Test in `pruefberichte.py`.
 ## 1.1077.1 (4. Dezember 2026)
 - QS → Prüfberichte: Knöpfe am Ende der Zeilen in „Nächste Berichte“ und den Vorlagen nicht mehr abgeschnitten (Maschine bricht um, Listen stehen bei wenig Platz untereinander; Patrick: „die Hälfte ist ja abgeschnitten“). Prüfstand `pruefberichte.py` prüft bei 1440, 1280, 820, 390.
 ## 1.1076.0 (4. Dezember 2026): Gridfinity Vorlagen

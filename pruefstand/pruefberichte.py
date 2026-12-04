@@ -443,6 +443,24 @@ with sync_playwright() as p:
     # Die Test-Datei ist nicht lesbar: zurück über den Knopf „← Prüfberichte“
     pg.click("[data-pbvorlage='77777-0002'] [data-esc-zurueck]"); pg.wait_for_timeout(800)
     pg.wait_for_selector("[data-pbohne='88888-0001']", timeout=8000)
+    # Reihenfolge und Farben (1.1078.0): Anlegen zuoberst, dann nach Termin; rot < 7 Tage, orange < 14 Tage
+    pg.evaluate("""() => { const t = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+      TEST.daten.pruef_stamm.push({ hoco_nr: '66666-0001', arten: ['erstteil'], zeilen: [{ id: 'a', nr: '1', soll: '5' }], kopf: {} },
+                                  { hoco_nr: '66666-0002', arten: ['erstteil'], zeilen: [{ id: 'a', nr: '1', soll: '5' }], kopf: {} },
+                                  { hoco_nr: '66666-0003', arten: ['erstteil'], zeilen: [{ id: 'a', nr: '1', soll: '5' }], kopf: {} });
+      TEST.daten.jobs.push({ id: 'je1', job_number: '66666-0003', plan_status: 'geplant', planned_from: t(30) },
+                           { id: 'je2', job_number: '66666-0002', plan_status: 'geplant', planned_from: t(10) },
+                           { id: 'je3', job_number: '66666-0001', plan_status: 'geplant', planned_from: t(3) }); }""")
+    pg.evaluate("() => { location.hash = '#/start'; }"); pg.wait_for_timeout(500); pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
+    pg.wait_for_selector("[data-pbohne='66666-0003']", timeout=8000)
+    reihe = pg.evaluate("() => [...document.querySelectorAll('#pb-ohne-liste tr[data-pbohne]')].map(r => r.dataset.pbohne + ':' + r.dataset.pbeile + ':' + (r.querySelector('[data-pbohneknopf]') || {}).dataset.pbohneknopf)")
+    erste_bestaetigen = next(i for i, x in enumerate(reihe) if x.endswith("Bestätigen"))
+    pruefe(all(x.endswith("Anlegen") for x in reihe[:erste_bestaetigen]) and all(x.endswith("Bestätigen") for x in reihe[erste_bestaetigen:]), "Anlegen zuoberst: %s" % reihe)
+    pos = [next(i for i, x in enumerate(reihe) if x.startswith(h)) for h in ["66666-0001", "66666-0002", "66666-0003"]]
+    pruefe(pos == sorted(pos), "nach Termin sortiert")
+    pruefe(any(x.startswith("66666-0001:rot") for x in reihe) and any(x.startswith("66666-0002:orange") for x in reihe) and any(x.startswith("66666-0003::") for x in reihe), "Farben rot / orange / keine")
+    bg = pg.eval_on_selector("[data-pbohne='66666-0001'] td", "e => getComputedStyle(e).backgroundColor")
+    pruefe(bg == "rgb(253, 236, 234)", "rot nur leicht: " + bg)
     # Knöpfe am Zeilenende nie abgeschnitten (Patrick 4. Dezember 2026: „die Hälfte ist ja abgeschnitten“)
     for b, hh in [(1440, 900), (1280, 800), (820, 1180), (390, 844)]:
         pg.set_viewport_size({"width": b, "height": hh}); pg.wait_for_timeout(500)

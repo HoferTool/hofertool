@@ -2020,13 +2020,24 @@ export function ArtOhneBericht({ oeffnen }) {
         hatMasse: !!(st && masse(st.zeilen).length), excel: mitExcel.has(j.job_number) });
     }
     // Was zuerst gerüstet wird, steht oben
+    // Seit 1.1078.0 (Patrick 4. Dezember 2026: „die zum Anlegen ganz oben, und es soll nach Planwand
+    // gehen, die jetzt gleich dran sind oben, die noch Zeit haben weiter unten“): zuerst alle ohne
+    // Masse und Excel, dann je nach Termin auf der Planwand; Laufende und Rüstende sind schon dran.
     const rang = { laeuft: 0, ruesten: 1, geplant: 2 };
-    setListe([...je.values()].sort((a, b) => (rang[a.plan_status] - rang[b.plan_status]) || String(a.planned_from || "9").localeCompare(String(b.planned_from || "9"))));
+    const termin = (x) => (x.plan_status === "geplant" ? String(x.planned_from || "9") : "0");
+    const ohne = (x) => (x.hatMasse || x.excel ? 1 : 0);
+    setListe([...je.values()].sort((a, b) => (ohne(a) - ohne(b)) || termin(a).localeCompare(termin(b))
+      || (rang[a.plan_status] - rang[b.plan_status]) || String(a.planned_from || "9").localeCompare(String(b.planned_from || "9"))));
   };
   useEffect(() => { laden().catch((f) => { alt.meldung("Liste „Nächste Berichte“ nicht ladbar: " + fehlerText(f), "fehler"); setListe([]); }); }, []);
   const alle = liste || [];
   const zeigen = alle.filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine, x.idx]));
   const was = (x) => (x.hatMasse || x.excel ? "Bestätigen" : "Anlegen");
+  // Farbe je Zeile (seit 1.1078.0, Patrick: „orange wenn bald dran ist, noch eine Woche Zeit; die in
+  // weniger als einer Woche rot; die Farben nur leicht, nicht knallig“): rot = läuft, rüstet oder
+  // Termin in weniger als 7 Tagen (auch vorbei), orange = 7 bis 13 Tage
+  const tageBis = (x) => (x.planned_from ? Math.floor((new Date(String(x.planned_from).slice(0, 10) + "T00:00:00") - new Date(alt.isoDatum(new Date()) + "T00:00:00")) / 864e5) : null);
+  const eile = (x) => { if (x.plan_status !== "geplant") return "rot"; const t = tageBis(x); return t == null ? "" : t < 7 ? "rot" : t < 14 ? "orange" : ""; };
   return (
     <section className="pb-karte pb-ohne" id="pb-ohne">
       <div className="pb-kopfzeile">
@@ -2042,7 +2053,7 @@ export function ArtOhneBericht({ oeffnen }) {
           <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Maschine</th><th>Stand</th><th /></tr></thead>
           <tbody>
             {zeigen.slice(0, 300).map((x) => (
-              <tr key={x.job_number} data-pbohne={x.job_number} onClick={() => oeffnen(x.job_number, x.idx, x.hatMasse)}>
+              <tr key={x.job_number} data-pbohne={x.job_number} data-pbeile={eile(x)} className={eile(x) ? "pb-eile-" + eile(x) : undefined} onClick={() => oeffnen(x.job_number, x.idx, x.hatMasse)}>
                 <td className="nowrap"><b className="pb-hoco-offen" title="Prüfmasse noch nicht bestätigt">{x.job_number}</b></td>
                 <td className="klein nowrap">{x.idx}</td>
                 <td className="klein">{x.maschine || "?"}</td>
