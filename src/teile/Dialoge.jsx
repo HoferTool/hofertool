@@ -5,7 +5,7 @@
 //    nachfragen({ titel, text, bestaetigen, abbrechen, gefahr })
 //      → true oder false
 //    auswahlDialog(titel, [{ wert, text }], text?) → wert oder null
-//    dialogFelder({ titel, text, felder, bestaetigen, gefahr })
+//    dialogFelder({ titel, text, felder, bestaetigen, abbrechen, gefahr })
 //      felder: [{ name, label, typ, wert, platzhalter, pflicht,
 //                 hinweis, auswahl: [[wert, text]], ziffern, dezimal, fett }]
 //      dezimal: true zeigt die Zahlentastatur mit Komma, etwa für Millimeter
@@ -193,7 +193,7 @@ export function dialogFelder(o) {
           {felder.map((f) => <Feld key={f.name} f={f} id={nr + f.name} erstes={f === erstesFeld} />)}
         </form>
         <div className="dialog__knoepfe">
-          <button className="knopf knopf--still" data-nein="" onClick={() => fertig(null)}>Abbrechen</button>
+          <button className="knopf knopf--still" data-nein="" onClick={() => fertig(null)}>{o.abbrechen || "Abbrechen"}</button>
           <button className={knopfArt(o.gefahr)} data-ja="" onClick={() => absenden()}>
             {o.bestaetigen || "Speichern"}</button>
         </div>

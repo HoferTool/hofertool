@@ -13,6 +13,7 @@ import { Tabelle, Suche, passt, useListeAnzeigen, ohneSuche, sucheLeer } from ".
 import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
+import { teilegewichtFragen } from "../../daten/teilegewicht.js";
 import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung } from "./Belege.jsx";
 import { allesLaden, gebucht, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
 
@@ -195,6 +196,14 @@ export function zaVorlage(d, x) {
       daten: { fremdleistung: true, idx: x.p && x.p.daten ? x.p.daten.idx : undefined, fa_nr: x.fa.nr, ag_pos: x.pos } }] };
 }
 
+// Neue Bestellung ZA extern: fehlt das Teilegewicht im Artikel, zuerst danach fragen
+// (seit 1.1065.0, Wunsch Patrick 4. Dezember 2026); „Später“ öffnet die Bestellung trotzdem.
+async function zaNeu(d, neu, x) {
+  const a = x && x.ohneFa ? x.a : (x && x.p ? d.artikelMap.get(x.p.artikel_id) : null);
+  if (a) await teilegewichtFragen([a], "die Bestellung ZA extern");
+  belegOeffnen(d, neu, null, zaVorlage(d, x));
+}
+
 const KACHELN = [
   { id: "we-za", titel: "Wareneingang ZA extern", text: "Teile von der Zusatzarbeit beim Lieferanten zurück einbuchen",
     zeichen: "📦", zahl: (d) => offeneZaPositionen(d).length, einheit: "offen",
@@ -353,7 +362,7 @@ function ZaAnlegen({ d, neu }) {
       <Tabelle kopf={["FA", "Artikel", "Menge", "Arbeitsgang", "Lieferant", "Pauschal", "Termin"]}
         leer="Keine offenen externen Arbeitsgänge."
         zeilen={liste.map((x) => ({
-          key: x.fa.id + "|" + x.pos, klick: () => belegOeffnen(d, neu, null, zaVorlage(d, x)),
+          key: x.fa.id + "|" + x.pos, klick: () => zaNeu(d, neu, x),
           zellen: [<a href="#" data-logi-fa={x.fa.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, x.fa); }}>{x.fa.nr}</a>,
             x.p ? artikelText(d.artikelMap.get(x.p.artikel_id)) + (posIdx(d, x.p) ? " · Index " + posIdx(d, x.p) : "") : "–",
             x.p ? mengeText(x.p.menge) : "–",
@@ -390,7 +399,7 @@ function ZaAusArbeitsplan({ d, neu, zu }) {
       {listeHaken}
       <Tabelle kopf={["Artikel", "Arbeitsgang", "Lieferant", "Pauschal"]}
         leer={suche.trim().length >= 2 || listeAn ? "Kein Artikel mit externem Arbeitsgang gefunden." : "Suchbegriff eingeben oder „Liste anzeigen“ anhaken."}
-        zeilen={z.map((x) => ({ key: x.a.id + "|" + x.pos, klick: () => { zu(); belegOeffnen(d, neu, null, zaVorlage(d, x)); },
+        zeilen={z.map((x) => ({ key: x.a.id + "|" + x.pos, klick: () => { zu(); zaNeu(d, neu, x); },
           zellen: [artikelText(x.a), x.pos + " " + [x.ag.code || x.ag.ag_code, x.ag.bez].filter(Boolean).join(" "),
             x.lief ? partnerText(x.lief) : (x.ag.maschine || "–"), x.ag.pauschal ? x.ag.pauschal + " " + (x.ag.pauschal_einheit || "") : "–"] }))} />
       <div className="dialog-knoepfe"><button type="button" className="knopf knopf--still" onClick={zu}>Schliessen</button></div>

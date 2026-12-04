@@ -10,6 +10,7 @@
 //  den nächsten Arbeitsgang (ZA extern oder Versand/Einlagern).
 // =================================================================
 import { massnahmenFragen } from "../../teile/RkMassnahmen.jsx";
+import { teilegewichtFuerHoco } from "../../daten/teilegewicht.js";
 import { useEffect, useState } from "react";
 import { alt } from "../../bruecke.jsx";
 import { aendern } from "../../daten/erp.js";
@@ -98,6 +99,8 @@ export default function FaKontrollen() {
   const darf = !alt.istExtern() && alt.meineRolle() !== "dienst";
 
   const starten = async (t) => {
+    // Teilegewicht fehlt im Artikel: zuerst nachfragen (seit 1.1065.0)
+    if (t.job && t.job.job_number) await teilegewichtFuerHoco(t.job.job_number, t.ag.art === "end" ? "die Endkontrolle" : "die Zwischenkontrolle");
     try {
       await agSetzen(t.fa, t.i, { begonnen_am: new Date().toISOString(), begonnen_von: alt.meineProfilId ? alt.meineProfilId() : null },
         (t.ag.bez || "Kontrolle") + " für FA " + t.fa.nr + " gestartet.");

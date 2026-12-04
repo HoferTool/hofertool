@@ -20,6 +20,7 @@
 //  nie wieder hoch. Die Protokolle der App bleiben alle.
 // =================================================================
 import { massnahmenFragen, ProzessHinweise } from "../../teile/RkMassnahmen.jsx";
+import { teilegewichtFuerHoco } from "../../daten/teilegewicht.js";
 import { ProdSelbstHinweis, prodKurz } from "./ProdSelbstHinweis.jsx";
 import { prodFuerAuftraege } from "../../daten/prodSelbst.js";
 import { teilMerken } from "../../teile/wiederherstellen.js";
@@ -536,7 +537,14 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
 
   // Seit 1.784.0 kein „+ Protokoll“ mehr: Protokolle entstehen nur aus dem, was
   // die Stammdaten verlangen und hier ansteht (Wunsch Patrick 24. November 2026).
-  const todoTippen = (t) => { if (t.p) oeffnen(t.p); else anlegen(t.j.job_number, t.art, t.j, t.zwischen); };
+  // Fehlt im ERP-Artikel das Teilegewicht, zuerst danach fragen (seit 1.1065.0, Wunsch Patrick
+  // 4. Dezember 2026); „Später“ lässt die Prüfung trotzdem beginnen.
+  const todoTippen = async (t) => {
+    if (t.art === "erstteil" || t.art === "endkontrolle") {
+      await teilegewichtFuerHoco(t.j.job_number, t.art === "erstteil" ? "die Erstteilprüfung" : t.zwischen ? "die Zwischenkontrolle" : "die Endkontrolle");
+    }
+    if (t.p) oeffnen(t.p); else anlegen(t.j.job_number, t.art, t.j, t.zwischen);
+  };
 
   // Ältere Protokolle als der frische Start der QS (2. Dezember 2026); Admins können sie löschen
   const alte = daten.protokolle.filter((p) => p.erstellt_am && String(p.erstellt_am) < PB_FRISCH_AB).length;

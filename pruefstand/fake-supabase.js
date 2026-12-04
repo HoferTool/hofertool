@@ -257,6 +257,8 @@ daten.solar_werte = (() => {
 })();
 
 daten.login_kacheln = [];
+// Die Frage nach dem fehlenden Teilegewicht (1.1065.0) stört die älteren Abläufe; teilegewicht.py schaltet sie ein
+TEST.teilegewichtAus = true;
 TEST.rpc = {
   // Wie sql/hofertime-5.sql: der Testnutzer ist Admin in HOFERTIME
   zeit_admin: () => true,

@@ -29,6 +29,7 @@ import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, ZertLink
 import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN,
   gwPartner, gwBetrag, gwStand, gwBelegOeffnen } from "./GewatecBelege.jsx";
 import { vsZeile } from "./faDaten.js";
+import { teilegewichtFragen } from "../../daten/teilegewicht.js";
 
 const heute = () => new Date().toISOString().slice(0, 10);
 const mitPreis = (typ) => typ !== "lieferschein" && typ !== "fertigung";
@@ -485,6 +486,11 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
     const echte = pos.filter((p) => p.artikel_id || p.text.trim());
     if (!echte.length) throw new Error("Mindestens eine Position.");
     echte.forEach((p, i) => { if (!(zahl(p.menge) > 0) && typ !== "proforma") throw new Error("Position " + (i + 1) + ": Menge fehlt."); });
+    // Neue Bestellung ZA extern von Hand (Hofer-Artikel zum Lieferanten): fehlendes Teilegewicht nachfragen
+    // (seit 1.1065.0); aus „ZA extern anlegen“ (daten.fremdleistung) wurde schon vor dem Öffnen gefragt
+    if (!b && typ === "bestellung" && !(kopf.daten || {}).fremdleistung) {
+      await teilegewichtFragen(echte.map((p) => d.artikelMap.get(p.artikel_id)).filter((a) => a && a.art === "hofer"), "die Bestellung ZA extern");
+    }
     const alte = b ? d.posJe.get(b.id) || [] : [];
     // Index durchgängig: eine Position mit Buchungen behält ihren Artikel
     for (const p of echte.filter((x) => x.id)) {
@@ -1479,6 +1485,21 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
     return { id: p.id, an: !zuLs && offen > 0 && ch.length > 0, faellig: fw.length ? fw[0][0] : "", teile: chargenVorschlag(ch, Math.min(vor, lager)) };
   }));
   const [laeuft, setLaeuft] = useState(false);
+  // Teilegewicht fehlt im Artikel (seit 1.1065.0, Wunsch Patrick 4. Dezember 2026): beim Öffnen für die
+  // angehakten Positionen nachfragen, damit das Nettogewicht gleich stimmt; beim Erstellen für später
+  // angehakte. Jeder Artikel wird in diesem Fenster nur einmal gefragt („Später“ hält nichts auf).
+  const gewichtGefragt = useRef(new Set());
+  const gewichtFragen = async (liste) => {
+    const neu = liste.map((p) => d.artikelMap.get(p.artikel_id)).filter((a) => a && !gewichtGefragt.current.has(a.id));
+    neu.forEach((a) => gewichtGefragt.current.add(a.id));
+    if (neu.length && await teilegewichtFragen(neu, "den Lieferschein")) setW((l) => l.slice());
+  };
+  // Kurz warten: das Lieferschein-Fenster kommt erst nach dem ersten Zeichnen in die Seite, sonst läge
+  // die Frage darunter
+  useEffect(() => {
+    const t = setTimeout(() => gewichtFragen(pos.filter((p, i) => w[i] && w[i].an)), 60);
+    return () => clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Versanddaten gleich beim Erstellen, vor dem Drucken (Patrick 1. Dezember 2026: „ich muss diese informationen
   // im lieferschein anlegen können, vor dem drucken“). Verpackung vorgeschlagen aus den Vorschriften der Artikel.
   const [vs, setVs] = useState(() => ({
@@ -1511,6 +1532,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       }
     }
     setLaeuft(true);
+    await gewichtFragen(wahl.map((x) => x.p));
     const ls = zuLs || await einfuegen("erp_belege", { typ: "lieferschein", nr: naechsteBelegNr(d, "lieferschein"), partner_id: b.partner_id,
       datum: heute(), bezug_id: b.id, daten: { anschrift: b.daten.anschrift, rechnung_an: b.daten.rechnung_an, ihre_nr: b.daten.ihre_nr,
         ihre_datum: b.daten.ihre_datum, zeichen: b.daten.zeichen, liefer: b.daten.liefer, versand: b.daten.versand,

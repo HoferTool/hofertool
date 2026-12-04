@@ -2096,3 +2096,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1064.2 (4. Dezember 2026): ERP-Kacheln tauschen beim Ziehen nur den Platz
 - Eine Kachel auf eine andere ziehen tauscht nur diese zwei, die übrigen bleiben stehen (Patrick: „sollen sich nur die positionen dieser 2 kacheln austauschen“). Test `erp_kacheln.py`.
+## 1.1065.0 (4. Dezember 2026): Fehlendes Teilegewicht abfragen
+- Fehlt im ERP-Artikel das Teilegewicht, fragt ein Fenster (g/Stk, „Speichern“ / „Später“) bei Erstteilprüfung, Zwischen- und Endkontrolle, Lieferschein-Erstellung und ZA extern danach und speichert es am Artikel (`src/daten/teilegewicht.js`). Server-Funktion `artikel_gewicht_setzen` (`sql/teilegewicht-setzen.sql`) für Leute ohne ERP-Recht Artikel. Prüfstand `teilegewicht.py`; `TEST.teilegewichtAus` hält die Frage aus den älteren Tests.
