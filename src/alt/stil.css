@@ -18941,3 +18941,11 @@ body.dunkel .auf-hocowahl__menue { background: #1e2633; border-color: #3a4558; }
 .kalk-enger .kalk-einheit, .kalk-enger td small, .kalk-enger th small { font-size: 0.85em; line-height: 1; }
 .kalk-preis-karte .kalk-enger td, .kalk-preis-karte .kalk-enger th { padding-top: 0; padding-bottom: 0; vertical-align: middle; }
 .kalk-preis-karte .kalk-enger input.kalk-zelle { vertical-align: middle; }
+
+/* 1.1069.1: Gridfinity-Projektliste: der Löschknopf bekam über
+   „.gfn-liste button“ die volle Breite und quetschte den Namen (Patrick:
+   „dass man die Namen der Projekte lesen kann“). Knopf schmal, Name ganz,
+   Datum darunter */
+.gfn-liste .gfn-projektzeile > .gfn-weg { width: 36px; flex: none; justify-content: center; align-items: center; padding: 0; }
+.gfn-liste .gfn-projektzeile > button:first-child { flex-direction: column; align-items: flex-start; gap: 1px; }
+.gfn-liste .gfn-projektzeile > button:first-child b { overflow-wrap: anywhere; }

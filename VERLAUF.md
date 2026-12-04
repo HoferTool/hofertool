@@ -3,6 +3,10 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1069.1 (4. Dezember 2026)
+
+- Gridfinity: Projektliste zeigt die Namen wieder ganz (Löschknopf war zu breit).
+
 ## 1.1067.0 (4. Dezember 2026): Lagerbestand im Hauptreiter des Artikels
 - ERP-Artikelfenster, Reiter „Artikel“: neue Gruppe „Lagerbestand“ rechts oben mit Total und Menge je Lagerplatz (Chargen und Indexe zusammengezählt). Antippen führt in den Reiter Lager. Test `pruefstand/erp_bestand_hauptreiter.py`.
 
