@@ -84,7 +84,7 @@ with sync_playwright() as p:
     pruefe("83,5 × 41,5 × 24,9" in pg.inner_text("[data-gf-masse]"), "Vorgabe-Box 2×1×3: " + pg.inner_text("[data-gf-masse]").split("\n")[0])
     name, v, tri = lade_stl(pg)
     pruefe(name == "gridfinity-box-2x1x3.stl", "Dateiname " + name)
-    # Neue Box leer (1.1072.0): keine Fächer, kein Scoop
+    # Neue Box leer (1.1073.0): keine Fächer, kein Scoop
     pruefe(pg.locator("[data-gf-element]").count() == 0, "neue Box ohne Fächer und Scoop")
     pruefe(masse(v) == [83.5, 41.5, 24.9], "STL Masse %s" % masse(v))
     pruefe(kanten_geschlossen(tri) == 0 and volumen(v, tri) > 0, "Box geschlossen, Flächen nach aussen (Volumen %.0f mm³)" % volumen(v, tri))

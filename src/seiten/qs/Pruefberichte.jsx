@@ -580,6 +580,22 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     else { v.dateien.push(d); if (String(z) > String(v.zeit)) { v.zeit = z; v.d = d; } }
   }
   const stammJe = new Map((daten.stamm || []).map((x) => [x.hoco_nr, x]));
+  // HOCO Nummern mit Protokoll in der App bleiben in der Liste (seit 1.1072.0, Wunsch Patrick
+  // 4. Dezember 2026): ihr Excel nimmt pruefberichte.ps1 weg, die Vorlage kommt dann aus den
+  // Stammdaten, und im Bericht stehen links die abgeschlossenen Protokolle.
+  const fertigJe = new Map();
+  for (const p of daten.protokolle) if (mitProtokoll.has(p.hoco_nr)) {
+    const v = fertigJe.get(p.hoco_nr) || { n: 0, zeit: "" };
+    if (p.abgeschlossen_am) v.n++;
+    const z = p.abgeschlossen_am || p.erstellt_am || "";
+    if (String(z) > String(v.zeit)) v.zeit = z;
+    fertigJe.set(p.hoco_nr, v);
+  }
+  for (const [hoco, f] of fertigJe) {
+    const st = stammJe.get(hoco);
+    const idx = String(((st && st.kopf) || {}).index || "");
+    jeIndex.set(hoco + "|" + idx.toUpperCase(), { hoco, idx, d: { id: "p-" + hoco, name: "" }, zeit: f.zeit, dateien: [], fertig: f.n });
+  }
   const letzte = [...jeIndex.values()]
     .filter((x) => passtWoerter(vSuche, [x.hoco, x.idx, x.d.name, (masseBestaetigt(stammJe.get(x.hoco), x.idx) || {}).visum]))
     .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)) || String(a.hoco).localeCompare(String(b.hoco)));
@@ -643,17 +659,17 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
       <div className="pb-listen" id="pb-listen">
       {!alt.istExtern() && alt.meineRolle() !== "dienst"
         ? <ArtOhneBericht mitVorlage={mitVorlage} oeffnen={(hoco) => { pbZustand.masse = hoco; zeichnen(); }} /> : null}
-      {(daten.dateien || []).length ? (
+      {jeIndex.size ? (
         <section className="pb-karte" id="pb-letzte">
           <div className="pb-kopfzeile">
             <h3 className="pb-titel">Vorlagen von den letzten Artikeln</h3>
             <input type="search" className="pb-suche" id="pb-letzte-suche" placeholder="HOCO Nr., Index suchen" value={vSuche}
               onChange={(e) => setVSuche(e.target.value)} />
           </div>
-          <p className="klein">Aus dem Prüfbericht der letzten Produktion wird eine leere Vorlage (je Index, alle Seiten zusammen), solange es für die HOCO Nr. noch kein Protokoll in der App gibt. Mit dem ersten Protokoll in der App fällt sie weg, danach bleiben alle Protokolle gespeichert.</p>
-          {!letzteZeigen.length ? <p className="klein">{letzte.length ? "Nichts gefunden." : "Alle HOCO Nummern haben schon ein Protokoll in der App."}</p> : (
+          <p className="klein">Aus dem Prüfbericht der letzten Produktion wird eine Vorlage (je Index, alle Seiten zusammen). „Bericht“ öffnet sie; links stehen die abgeschlossenen Protokolle mit FA Nr. als PDF, die nicht mehr geändert werden.</p>
+          {!letzteZeigen.length ? <p className="klein">{letzte.length ? "Nichts gefunden." : "Noch keine Vorlagen."}</p> : (
             <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-letzte-liste">
-              <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Visum</th><th>Seiten</th><th>Stand</th><th /></tr></thead>
+              <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Visum</th><th>Seiten</th><th title="Abgeschlossene Protokolle in der App">Prot.</th><th>Stand</th><th /></tr></thead>
               <tbody>
                 {letzteZeigen.map((x) => { const b = masseBestaetigt(stammJe.get(x.hoco), x.idx); return (
                   <tr key={x.d.id} data-pbletzte={x.hoco} onClick={() => vorlageAnsehen(x)}>
@@ -663,10 +679,12 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                     <td className="nowrap" data-pbletztevisum="">{b ? <b title={bestaetigtTitel(b)}>{b.visum}</b> : null}</td>
                     {/* Ohne Dateinamen (seit 1.1029.0, Patrick: „Bericht soll weg, die Info ist useless,
                         Anz. Seiten aber gut“); der Name bleibt als Hinweis beim Darüberfahren */}
-                    <td className="klein nowrap" data-pbletzteseiten="" title={x.dateien.map((d) => d.name).join(", ")}>{x.dateien.length}</td>
+                    <td className="klein nowrap" data-pbletzteseiten="" title={x.dateien.map((d) => d.name).join(", ")}>{x.dateien.length || ""}</td>
+                    <td className="klein nowrap" data-pbletzteprot="">{x.fertig || ""}</td>
                     <td className="klein nowrap">{zeitText(x.zeit)}</td>
                     <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbletzteansehen={x.d.id}
-                      onClick={(e) => { e.stopPropagation(); vorlageAnsehen(x); }}>Vorlage</button></td>
+                      title="Vorlage bearbeiten, links die abgeschlossenen Protokolle als PDF"
+                      onClick={(e) => { e.stopPropagation(); vorlageAnsehen(x); }}>Bericht</button></td>
                   </tr>
                 ); })}
               </tbody>
@@ -699,6 +717,50 @@ export function masseBestaetigt(stamm, idx) {
   return b && gleicherIndex(b.index, idx) ? b : null;
 }
 const bestaetigtTitel = (b) => "Prüfmasse bestätigt von " + (b.name || b.visum) + " am " + zeitText(b.am);
+
+// ---------- Abgeschlossene Protokolle einer HOCO Nr. (seit 1.1072.0, Wunsch Patrick
+// 4. Dezember 2026: „links eine Liste von allen abgeschlossenen Aufträgen mit FA Nr.,
+// aber diese darf man nicht mehr abändern, sollen als PDF dort anzusehen sein“).
+// Steht links neben der Vorlage im Masse-Blatt; Antippen zeigt nur das PDF. ----------
+export function AbgeschlosseneProtokolle({ hoco }) {
+  const [liste, setListe] = useState(null);
+  const [laeuft, setLaeuft] = useState(null);
+  useEffect(() => {
+    let weg = false;
+    protokolleLaden(hoco).then((l) => { if (!weg) setListe(l.filter((p) => p.abgeschlossen_am)); }, () => { if (!weg) setListe([]); });
+    return () => { weg = true; };
+  }, [hoco]);
+  const zeigen = async (p) => {
+    if (laeuft) return;
+    setLaeuft(p.id);
+    try {
+      const blob = await protokollPdf(p);
+      const name = ("Prüfprotokoll " + hoco + " " + artName(p.kopf).kurz + (p.fa_nr ? " FA " + p.fa_nr : "") + " " + (p.datum || "") + ".pdf").replace(/[\\/:*?"<>|]/g, "");
+      alt.betrachter(URL.createObjectURL(blob), name, true);
+    } catch (f) { alt.meldung("PDF ging nicht: " + fehlerText(f), "fehler"); }
+    setLaeuft(null);
+  };
+  const sortiert = (liste || []).slice().sort((a, b) => String(b.abgeschlossen_am).localeCompare(String(a.abgeschlossen_am)));
+  return (
+    <div className="pb-fertige" id="pb-fertige" data-pbfertige={hoco}>
+      <b className="pb-fertige__titel">Abgeschlossene Protokolle</b>
+      {liste === null ? <p className="klein">Wird geladen …</p>
+        : !sortiert.length ? <p className="klein" id="pb-fertige-leer">Noch keine abgeschlossenen Protokolle.</p> : (
+        <ul className="pb-fertige__liste">
+          {sortiert.map((p) => (
+            <li key={p.id}>
+              <button type="button" className="pb-fertige__eintrag" data-pbfertig={p.id} disabled={!!laeuft}
+                title="Als PDF ansehen (nicht mehr änderbar)" onClick={() => zeigen(p)}>
+                <b>{p.fa_nr ? "FA " + p.fa_nr : "ohne FA Nr."}</b>
+                <small>{artName(p.kopf).name} · {datumText(p.abgeschlossen_am)}{p.visum ? " · " + p.visum : ""}{laeuft === p.id ? " · PDF wird erstellt …" : ""}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 // ---------- Vorlage aus dem Excel der letzten Produktion (seit 1.823.0, seit
 // 1.872.0 gleich bearbeitbar, Wunsch Patrick 26. November 2026: „will nicht auf
@@ -849,7 +911,7 @@ function VorlageLeer({ v, zurueck }) {
       {createPortal(<MasseBlatt w={w} hoco={v.hoco} schreibt={darf()} kopfSetzen={(k, x) => setW((y) => ({ ...y, kopf: { ...y.kopf, [k]: x } }))} zeileSetzen={zeileSetzen} zeileWeg={zeileWeg} zeilenLeeren={zeilenLeeren}
         zeilenWeg={zeilenWeg} zeileDazu={zeileDazu} schieben={schieben} ordnen={(ids, vor) => setW((x) => ({ ...x, zeilen: zeilenOrdnen(x.zeilen, ids, vor) }))} neuFokus={neuFokus} geaendert={geaendert} laeuft={laeuft}
         speichern={speichern} zu={zurueck} titel={titel} label={"Prüfbericht " + v.hoco} weiterText={"Prüfbericht " + v.hoco + " · Fortsetzung"}
-        standSetzen={setW} extra={extra} zuText="Die Änderungen an der Vorlage sind noch nicht in den Stammdaten gespeichert." />, document.body)}
+        standSetzen={setW} extra={extra} zusatz={<AbgeschlosseneProtokolle hoco={v.hoco} />} zuText="Die Änderungen an der Vorlage sind noch nicht in den Stammdaten gespeichert." />, document.body)}
     </div>
   );
 }

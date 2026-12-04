@@ -3,9 +3,13 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1072.0 (4. Dezember 2026)
+## 1.1073.0 (4. Dezember 2026)
 
 - Gridfinity: neue Box ist leer, ohne Fächer und Scoop.
+
+## 1.1072.0 (4. Dezember 2026): QS → Prüfberichte, „Bericht“ mit abgeschlossenen Protokollen
+- Liste „Vorlagen von den letzten Artikeln“: Knopf heisst „Bericht“; HOCO Nummern mit Protokoll bleiben stehen (Vorlage aus den Stammdaten, Spalte „Prot.“ = Zahl der abgeschlossenen).
+- „Bericht“ öffnet die Vorlage wie bisher, links neben dem Blatt (Handy: Streifen oben) die abgeschlossenen Protokolle der HOCO Nr. mit FA Nr., Art, Datum, Visum; Antippen zeigt nur das PDF (`AbgeschlosseneProtokolle`, `protokollPdf`). ERP unverändert (Patrick: „noch nichts im ERP ändern“). Test `pb_fertige.py`, `pb_letzte.py` angepasst.
 
 ## 1.1071.0 (4. Dezember 2026)
 

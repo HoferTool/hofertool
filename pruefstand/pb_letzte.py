@@ -38,8 +38,12 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pb-letzte").count() == 1, "Abschnitt Letzte Produktion da")
     t = pg.inner_text("#pb-letzte") if pg.locator("#pb-letzte").count() else ""
     pruefe("88888-0001" in t, "Excel ohne Protokoll steht da")
-    pruefe("99999-0001" not in t, "Excel mit Protokoll ist weg")
-    pruefe(pg.locator("[data-pbletzteansehen]").count() == 1, "ein Knopf Ansehen")
+    # Seit 1.1072.0 bleibt eine HOCO Nr. mit Protokoll in der Liste (Vorlage aus den Stammdaten),
+    # ihr Excel zählt aber nicht mehr (keine Seiten)
+    pruefe(pg.locator("[data-pbletzte='99999-0001']").count() == 1, "HOCO Nr. mit Protokoll bleibt")
+    pruefe(pg.inner_text("[data-pbletzte='99999-0001'] [data-pbletzteseiten]").strip() == "", "ohne Excel-Seiten")
+    pruefe(pg.locator("[data-pbletzteansehen]").count() == 2, "zwei Knöpfe Bericht")
+    pruefe(pg.inner_text("[data-pbletzteansehen] >> nth=0").strip() == "Bericht", "Knopf heisst Bericht")
     # Eigenes Suchfeld der Vorlagen (1.1020.0)
     pg.fill("#pb-letzte-suche", "gibtsnicht"); pg.wait_for_timeout(200)
     pruefe(pg.locator("[data-pbletzte]").count() == 0, "Vorlagen-Suche blendet aus")
