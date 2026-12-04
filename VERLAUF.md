@@ -3,6 +3,11 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
+## 1.1060.0 (4. Dezember 2026): Umsatzentwicklung nach Kunde, Artikel und Maschine filtern
+
+- Test ERP → Statistik → Umsatzentwicklung: neue Filter Kunde (Nr. oder Name, Vorschläge), Artikel (Nr., Bezeichnung, Zeichnung, Ident-Nr.) und Maschine (Auswahl plus „(ohne Maschine)“), Knopf „Filter weg“ (Wunsch Patrick). Mit Filter wird je Position gerechnet, auch die Vorjahre; Budget und Differenz fallen dann weg (gelten fürs Ganze), der Druck nennt den Filter.
+- Maschine: Rechnung → Lieferschein-Position → gelieferte Charge (= FA-Nr.) → FA im HOFER-ERP → Maschine von der Planwand (`daten.planwand`); Auftragsbestand über den mit der Position verknüpften FA (`daten.kunde_auftrag.position_id`); Gewatec-Verlauf über seine Charge (ganz oder die ersten 6 Ziffern). Nicht zuordenbar = „(ohne Maschine)“. `maschinenIndex` in `Statistik.jsx`. Prüfstand `erp_umsatz_filter.py`.
+
 ## 1.1059.1 (4. Dezember 2026): Positionsnummern bleiben beim Speichern
 - Speichern eines Belegs nummerierte alle Positionen neu als 10, 20 …; so stand Auftrag 2026007073 (Gewatec-Pos. 1) auf Pos. 10. Jetzt behalten bestehende Positionen ihre Nummer, Gewatec-Aufträge bekommen die Gewatec-Nummer zurück, neue Positionen zählen wie in Gewatec (Aufträge, LS, RE 1, 2, 3; Bestellungen, FA 10, 20; Belege mit 10er-Nummern in 10ern weiter). Lieferplan in Logistik zeigt «Nr-Pos» ohne /10. Daten: `sql/erp-auftrag-posnr.sql`. Test `pruefstand/erp_posnr.py`.
 

@@ -1,0 +1,52 @@
+# Test ERP → Statistik → Umsatzentwicklung: Filter Kunde, Artikel, Maschine (1.1060.0, Wunsch Patrick
+# 4. Dezember 2026). Maschine über Charge = FA-Nr. der Lieferung bzw. den mit der Auftragsposition verknüpften FA.
+import os; os.chdir(os.path.dirname(os.path.abspath(__file__)))
+exec(open("erp_statistik.py").read().split("with sync_playwright()")[0])
+SAAT = SAAT + """
+TEST.daten.erp_belege.push({ id:'fa1', typ:'fertigung', nr:'123456', partner_id:null, art:'einzel', status:'offen', datum:'2026-01-05',
+  daten:{ planwand:{ job_id:'j1', maschine_nr:'124', maschine:'Star SR-32' }, kunde_auftrag:{ id:'au2', nr:'2026007002', pos:1, position_id:'p2' } } });
+TEST.daten.erp_bewegungen = (TEST.daten.erp_bewegungen || []).concat([{ id:'bwl', artikel_id:'a1', charge:'123456', lager_id:'lg1', menge:-1000, art:'lieferung',
+  beleg_id:'ls1', position_id:'p3', am:'2026-02-05T08:00:00Z' }]);
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE8', typ:'rechnung', nr:'2026008777', datum:'2026-03-10', partner_id:null, partner:'Andere GmbH', artikel_id:null,
+  artikelcode:'99999-0001', text:'Fremdteil', menge:10, einheit:'Stk', preis:40, preis_pro:1, betrag:400, erledigt:null, charge:'123456-1', bezug:'', ihre_nr:'', daten:{} });
+"""
+with sync_playwright() as p:
+    br, pg, pf = start(p, True)
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp"); pg.wait_for_timeout(1500)
+    pg.evaluate("location.hash='#/erp'"); pg.wait_for_selector("[data-erp-reiter='statistik']")
+    pg.click("[data-erp-reiter='statistik']")
+    pg.click("[data-erp-statistik='umsatz']"); pg.wait_for_selector("[data-umsatz]"); pg.select_option("[data-umsatz-jahr]", "2026"); pg.wait_for_timeout(800)
+    def zeile(n): return [zahl(x) for x in pg.locator("[data-umsatz-zeile='%s'] td" % n).all_inner_texts()]
+    def leer(x): return x in ("", "0")
+    f = zeile("Umsatz (fakt.)")
+    pruefe(f[2] == "2000" and f[3] == "400", "ohne Filter: Feb 2'000, Mär 400: %s" % f[:4])
+    opt = pg.locator("[data-umsatz-filter='maschine'] option").all_inner_texts()
+    pruefe("124 Star SR-32" in opt and "(ohne Maschine)" in opt, "Maschinen zur Wahl: %s" % opt)
+    pg.select_option("[data-umsatz-filter='maschine']", "124 Star SR-32"); pg.wait_for_timeout(300)
+    f = zeile("Umsatz (fakt.)"); l = zeile("Umsatz (geliefert)"); b = zeile("Umsatz Auftr. Best.")
+    pruefe(f[2] == "2000" and f[3] == "400", "Maschine 124: Rechnung über LS-Charge und Gewatec-Charge 123456-1: %s" % f[:4])
+    pruefe(b[11] == "600" and leer(b[12]) and leer(l[11]), "Maschine 124: Bestand nur verknüpfte Position (Nov 600): %s %s %s" % (b[11], b[12], l[11]))
+    pruefe(pg.locator("[data-umsatz-zeile='differenz']").count() == 0, "mit Filter ohne Budget und Differenz")
+    pruefe(pg.locator("[data-umsatz-maschine-hinweis]").count() == 1, "Hinweis, woher die Maschine kommt")
+    pg.select_option("[data-umsatz-filter='maschine']", "(ohne Maschine)"); pg.wait_for_timeout(300)
+    f = zeile("Umsatz (fakt.)"); l = zeile("Umsatz (geliefert)"); b = zeile("Umsatz Auftr. Best.")
+    pruefe(leer(f[2]) and leer(f[3]) and b[12] == "2200" and l[11] == "150" and l[10] == "200", "ohne Maschine: der Rest: %s %s %s" % (f[:4], b[12], l[10:12]))
+    pg.click("[data-umsatz-filter-weg]"); pg.wait_for_timeout(300)
+    pg.fill("[data-umsatz-filter='kunde']", "andere"); pg.wait_for_timeout(300)
+    f = zeile("Umsatz (fakt.)"); b = zeile("Umsatz Auftr. Best.")
+    pruefe(leer(f[2]) and f[3] == "400" and leer(b[12]), "Kunde Andere: nur Mär 400: %s" % f[:4])
+    pg.fill("[data-umsatz-filter='kunde']", "10001"); pg.wait_for_timeout(300)
+    f = zeile("Umsatz (fakt.)")
+    pruefe(f[2] == "2000" and leer(f[3]), "Kunde 10001: Feb 2'000: %s" % f[:4])
+    pg.fill("[data-umsatz-filter='kunde']", ""); pg.fill("[data-umsatz-filter='artikel']", "fremd"); pg.wait_for_timeout(300)
+    f = zeile("Umsatz (fakt.)")
+    pruefe(leer(f[2]) and f[3] == "400", "Artikel Fremdteil: Mär 400: %s" % f[:4])
+    pg.fill("[data-umsatz-filter='artikel']", "10007-0589"); pg.select_option("[data-umsatz-vergleich]", "1"); pg.wait_for_timeout(800)
+    v = zeile("vorjahr-2025")
+    pruefe(v[5] == "5000", "Vorjahr mit Artikelfilter: Mai 5'000: %s" % v[:6])
+    pg.fill("[data-umsatz-filter='artikel']", "gibtsnicht"); pg.wait_for_timeout(300)
+    v = zeile("vorjahr-2025")
+    pruefe(leer(v[5]), "Vorjahr mit fremdem Artikel leer: %s" % v[5])
+    pruefe(not pf, "keine Seitenfehler: %s" % pf[:3])
+    br.close()
+print("Fehler: " + ("; ".join(fehler) if fehler else "keine"))
