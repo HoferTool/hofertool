@@ -190,7 +190,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
   const rohe = [["", "—"]].concat(d.artikel.filter((x) => x.art === "rohmaterial").sort((x, y) => x.nr.localeCompare(y.nr))
     .map((x) => [x.id, x.nr + (x.bezeichnung && x.bezeichnung !== x.nr ? " · " + x.bezeichnung : "")]));
 
-  // Kalkulationen zu diesem Artikel für das Menü an der Artikel-Nr. (seit 1.1063.0, Wunsch
+  // Kalkulationen zu diesem Artikel für das Menü an der Artikel-Nr. (seit 1.1064.0, Wunsch
   // Patrick 4. Dezember 2026: „im artikel will ich mit rechtsklick auf die artikel nr
   // kalkulationen anzeigen, wählen können“). Nur Kopf und Vorschau, wie die Liste der Kalkulation.
   const kalkNr = hofer && a ? String(a.nr || "").trim() : "";

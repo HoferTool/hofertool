@@ -1,4 +1,4 @@
-# Kalkulationen per Rechtsklick auf die Artikel-Nr. im ERP-Artikel (1.1063.0, Wunsch
+# Kalkulationen per Rechtsklick auf die Artikel-Nr. im ERP-Artikel (1.1064.0, Wunsch
 # Patrick 4. Dezember 2026). Menü zeigt die Kalkulationen zum Artikel, Wahl öffnet sie
 # im Reiter Kalkulation. Langes Drücken (iPad) öffnet dasselbe Menü. Erfundene Daten.
 import time

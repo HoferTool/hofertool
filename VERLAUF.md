@@ -3,7 +3,7 @@
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
 
-## 1.1063.0 (4. Dezember 2026): Kalkulationen per Rechtsklick auf die Artikel-Nr.
+## 1.1064.0 (4. Dezember 2026): Kalkulationen per Rechtsklick auf die Artikel-Nr.
 - HOFER-ERP → Artikel: Rechtsklick auf das Feld „Artikel Code“ (oder Antippen/langes Drücken der Beschriftung, langes Drücken des Feldes am iPad) zeigt oben im Menü die Kalkulationen zu diesem Artikel (neueste zuerst, höchstens 8, sonst „Alle … Kalkulationen“ als Auswahl; die übernommene mit ✓). Wahl wechselt in den Reiter Kalkulation und öffnet sie im Fenster (`kalkulationVonAussen` in `Kalkulation.jsx`, `feldMenue` an `KF` in `Stamm.jsx`). Nur wer den Bereich Kalkulation sieht. Prüfstand `erp_artikel_kalk_menue.py`.
 
 ## 1.1060.1 (4. Dezember 2026): Spaltenkopf sortiert die ganze Liste
