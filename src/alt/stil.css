@@ -19066,3 +19066,19 @@ body.dunkel .pb-nd-knopf:hover { background: rgba(255,255,255,.12); }
 }
 .login__speicher b { display: block; margin-bottom: 2px; }
 body.dunkel .login__speicher { background: #3a3220; border-color: #6b5a2a; }
+
+/* ---------- Warndreieck mittig im Balken (1.1084.1) ----------
+   Patrick 4. Dezember 2026: „die position ist komisch, nicht mittig, und
+   die andern sachen dan auch so komisch“. Das Dreieck stand in der ersten
+   Zeile und machte sie so hoch wie den Balken: Nummer und Stückzahl
+   rutschten nach oben, das Dreieck ragte oben hinaus. Jetzt hält das
+   Dreieck in der Zeile nur seinen Platz in der Breite frei und schwebt
+   selbst senkrecht mittig im Balken (der Balken ist mit contain der
+   Bezugsrahmen). Nummer, PDF, WBG und zweite Zeile stehen dadurch genau
+   wie bei Balken ohne Problem. */
+body .pw-tafel .pw-balken .pw-balken__inhalt { position: static; }
+body .pw-tafel .pw-balken .pw-balken__warnung {
+  position: static; align-self: center; height: 1em;
+  width: calc(clamp(14px, calc(100cqh - 8px), 64px) * 24 / 22); }
+body .pw-tafel .pw-balken .pw-warnsymbol {
+  position: absolute; top: 50%; transform: translateY(-50%); }
