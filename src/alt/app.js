@@ -185,7 +185,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1084.1";
+const APP_VERSION = "1.1085.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -1134,6 +1134,78 @@ const sitzungSpeicher = {
 };
 
 const ZEIT_SPEICHER = "sb-hofertime-auth-token";
+
+// -----------------------------------------------------------------
+//  HOFERTIME aus dem HoferTool gleich angemeldet (seit 1.1085.0, Wunsch
+//  Patrick 4. Dezember 2026: „wenn man per hofertool auf time geht soll man
+//  gleich auch angemeldet sein wie bei erp“; überall ausser am Stempel-
+//  Terminal). Das ERP teilt die Sitzung des HoferTools; HOFERTIME hat seit
+//  1.635.0 bewusst eine eigene. Darum holt der Knopf TIME beim Server einen
+//  einmaligen Anmelde-Schlüssel für die angemeldete Person (sql/zeit-uebergabe.sql,
+//  gleiche Art wie die PIN-Anmeldung) und legt ihn kurz im localStorage ab
+//  (gleicher Ursprung). HOFERTIME tauscht ihn gegen eine eigene Sitzung, beim
+//  Start oder, wenn das Fenster schon offen auf der Anmeldung steht, sofort.
+//  Ohne das SQL bleibt alles wie vorher.
+// -----------------------------------------------------------------
+const ZEIT_UEBERGABE = "hofer.zeit.uebergabe";
+const ZEIT_UEBERGABE_MS = 60000;
+
+function zeitUebergabeLesen() {
+  try {
+    const u = JSON.parse(localStorage.getItem(ZEIT_UEBERGABE) || "null");
+    return u && Date.now() - (+u.zeit || 0) < ZEIT_UEBERGABE_MS ? u : null;
+  } catch (f) { return null; }
+}
+function zeitUebergabeWeg() {
+  try { localStorage.removeItem(ZEIT_UEBERGABE); } catch (f) { /* egal */ }
+}
+
+// Im HoferTool, beim Druck auf TIME (vor dem Öffnen aufrufen): „wartet“ sofort,
+// den Schlüssel, sobald der Server ihn gibt
+function zeitUebergabeGeben() {
+  if (zeitApp || erpApp || ARCHIV || !db || !profil || istExtern()) return;
+  try { if (istTerminal()) return; } catch (f) { /* weiter */ }
+  const zeit = Date.now();
+  const ablegen = (w) => { try { localStorage.setItem(ZEIT_UEBERGABE, JSON.stringify({ zeit, ...w })); } catch (f) { /* egal */ } };
+  ablegen({ wartet: true });
+  Promise.resolve(zeitlimit(db.rpc("zeit_uebergabe"), 8000, "HOFERTIME-Anmeldung")).then((r) => {
+    if (r && !r.error && typeof r.data === "string" && r.data) ablegen({ schluessel: r.data, email: profil && profil.email });
+    else zeitUebergabeWeg();
+  }).catch(() => zeitUebergabeWeg());
+}
+
+// In HOFERTIME: den Schlüssel eintauschen. warten: beim Start bis 5 s auf einen
+// Schlüssel warten, der gerade unterwegs ist. true = jetzt angemeldet
+async function zeitUebergabeNehmen(warten) {
+  if (!zeitApp || !db) return false;
+  if (istTerminal()) { zeitUebergabeWeg(); return false; }
+  let u = zeitUebergabeLesen();
+  const bis = Date.now() + 5000;
+  while (warten && u && u.wartet && !u.schluessel && Date.now() < bis) {
+    await new Promise((r) => setTimeout(r, 150));
+    u = zeitUebergabeLesen();
+  }
+  if (!u || !u.schluessel) return false;
+  zeitUebergabeWeg();
+  try {
+    const r = await zeitlimit(db.auth.verifyOtp({ token_hash: u.schluessel, type: "magiclink" }), 15000, "Anmeldung");
+    return !!(r && !r.error && r.data && r.data.session);
+  } catch (f) {
+    console.warn("HOFERTIME-Übergabe:", f.message);
+    return false;
+  }
+}
+
+// Steht ein schon offenes HOFERTIME-Fenster auf der Anmeldung, nimmt es einen
+// neuen Schlüssel gleich an und lädt neu (die Anmeldung ist dann da)
+if (zeitApp) {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== ZEIT_UEBERGABE || !e.newValue || profil || !db) return;
+    const u = zeitUebergabeLesen();
+    if (!u || !u.schluessel) return;
+    zeitUebergabeNehmen(false).then((ok) => { if (ok) location.reload(); });
+  });
+}
 const SITZUNG_MUSTER = zeitApp ? /^sb-hofertime-auth-token/ : /^sb-(?!hofertime-).*-auth-token/;
 
 function sitzungSchluessel() {
@@ -11588,7 +11660,7 @@ Object.assign(alt, {
   betriebsferienKw: () => BETRIEBSFERIEN_KW.slice(), notizZusammen, dialogSchliessen, leerlaufAktiv,
   problemMelden, zwischenablageSetzen, werkstoffText, planAktualisieren,
   planKonflikteLoesen, planAufruecken, zeichnungErsetzen, zeichnungEntfernen, wbgEntfernen, einrichtblattEntfernen, ablageLoeschen,
-  sucheVorladen, schrittZurueck, sucheOeffnen, erpKnopfSehen, zeitKnopfSehen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
+  sucheVorladen, schrittZurueck, sucheOeffnen, erpKnopfSehen, zeitKnopfSehen, zeitUebergabeGeben, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
   PLAN_INFO_FELDER, planInfoWahl, AUFTRAG_FENSTER_FELDER, auftragFensterAus,
   meineRolle, zeichneSeite,
   masseBerechnen, isMobil, istTippgeraet, zuHeute, hocoFenster, sucheDialog, serverStempel,
@@ -12356,6 +12428,12 @@ try {
     await abmelden();
     profil = null;
     p = null;
+  }
+  // HOFERTIME, aus dem HoferTool über TIME geöffnet: gleich mit derselben Person
+  // angemeldet (1.1085.0), nie am Stempel-Terminal
+  if (!p && zeitApp && await zeitUebergabeNehmen(true)) {
+    zuLange = false;
+    p = await profilLaden(true);
   }
 
   BOOT.hidden = true;
