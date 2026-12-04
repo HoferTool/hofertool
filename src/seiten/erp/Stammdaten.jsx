@@ -203,6 +203,13 @@ function partnerSpalten(p) {
   return [p.nr, p.name, ad.name1, ad.name2, p.gruppe, (pd.lb || {}).kat, adresseText(ad), pd.telefon, pd.mail, kontakteText(pd)].filter(Boolean);
 }
 
+// Artikelnummern der Form 12345-6789 über 10900-9999 fallen ohne Suche weg;
+// Nummern in anderer Form bleiben, damit nichts unerwartet verschwindet
+export const bisGrenze = (nr) => {
+  const m = /^(\d{5})-?(\d{4})/.exec(String(nr || "").trim());
+  return !m || Number(m[1]) <= 10900;
+};
+
 export function Artikel({ d, neu }) {
   const [art, setArt] = useState(gemerkt.artArt);
   const [suche, setSuche] = useState("");
@@ -212,7 +219,10 @@ export function Artikel({ d, neu }) {
   const ohneSuche = (s) => ohneSuche0(s) && !listeAn;
   const best = new Map();
   bestand(d).forEach((e) => best.set(e.artikel_id, (best.get(e.artikel_id) || 0) + e.menge));
+  const ohneBegriff = !String(suche || "").trim();
   const liste = ohneSuche(suche) ? [] : d.artikel.filter((a) => a.art === art)
+    // Ohne Suchbegriff nur Nummern bis 10900-9999, mit Suche alle (Wunsch Patrick 4. Dezember 2026)
+    .filter((a) => !ohneBegriff || bisGrenze(a.nr))
     .filter((a) => passt(suche, [a.nr, a.idx, a.bezeichnung, a.zeichnung, (d.partnerMap.get(a.kunde_id) || {}).name, artikelSuchZusatz(d, a)].join(" ")))
     .sort((a, b) => a.nr.localeCompare(b.nr) || a.idx.localeCompare(b.idx));
   return (
@@ -228,7 +238,7 @@ export function Artikel({ d, neu }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Bezeichnung, Zeichnung, Kunde, Kunden-Art.-Nr., Material …" fokus />
         {listeHaken}
       </div>
-      {!ohneSuche(suche) && <p className="klein">{alt.zahlText(liste.length)} Artikel</p>}
+      {!ohneSuche(suche) && <p className="klein" data-erp-art-anzahl="">{alt.zahlText(liste.length)} Artikel{ohneBegriff ? " (Nr. bis 10900-9999, Suche zeigt alle)" : ""}</p>}
       <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunden-Art.-Nr.", "Material", "Kunde", "Preis", "Bestand", "AP", ""]
         : ["Artikel-Nr.", "Bezeichnung", "Werkstoff", "Einheit", "Preis", "Bestand"]}
         max={anzahl} zeilen={liste.map((a) => ({ key: a.id, klasse: a.aktiv ? "" : "erp-blass",

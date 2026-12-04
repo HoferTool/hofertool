@@ -10,14 +10,14 @@ def pruefe(ok, text):
     print(("ok   " if ok else "FEHLT") + " " + text)
     if not ok: fehler.append(text)
 
-# 450 Artikel: 10007-0001 … 10007-0300 und 10912-0001 … 10912-0150
+# 450 Artikel: 10007-0001 … 10007-0300 und 10099-0001 … 10099-0150
 SAAT = """
 TEST.daten.erp_partner = []; TEST.daten.erp_bedingungen = []; TEST.daten.erp_lager = [];
 TEST.daten.erp_belege = []; TEST.daten.erp_positionen = []; TEST.daten.erp_bewegungen = [];
 TEST.daten.kalkulationen = []; TEST.daten.kalk_maschinen = [];
 TEST.daten.erp_artikel = [];
 for (let i = 1; i <= 300; i++) TEST.daten.erp_artikel.push({ id: 'a' + i, art: 'hofer', nr: '10007-' + String(i).padStart(4, '0'), idx: 'A', bezeichnung: 'Teil ' + i, einheit: 'Stk', aktiv: true, arbeitsplan: [], daten: {} });
-for (let i = 1; i <= 150; i++) TEST.daten.erp_artikel.push({ id: 'b' + i, art: 'hofer', nr: '10912-' + String(i).padStart(4, '0'), idx: 'A', bezeichnung: 'Teil ' + i, einheit: 'Stk', aktiv: true, arbeitsplan: [], daten: {} });
+for (let i = 1; i <= 150; i++) TEST.daten.erp_artikel.push({ id: 'b' + i, art: 'hofer', nr: '10099-' + String(i).padStart(4, '0'), idx: 'A', bezeichnung: 'Teil ' + i, einheit: 'Stk', aktiv: true, arbeitsplan: [], daten: {} });
 TEST.erpAlle = true;
 """
 
@@ -41,11 +41,11 @@ with sync_playwright() as p:
     kopf = pg.locator(".erp-tabelle th[data-erp-sort='0']").first
     kopf.click(); pg.wait_for_timeout(200); kopf.click(); pg.wait_for_timeout(300)
     z = nr()
-    pruefe(len(z) == 200 and z[0] == "10912-0150" and z[1] == "10912-0149", "absteigend: höchste Nr. zuoberst: %s" % z[:3])
+    pruefe(len(z) == 200 and z[0] == "10099-0150" and z[1] == "10099-0149", "absteigend: höchste Nr. zuoberst: %s" % z[:3])
     pruefe(z == sorted(z, reverse=True), "absteigend durchgehend sortiert")
     pg.get_by_text("Mehr zeigen").click(); pg.wait_for_timeout(300)
     z = nr()
-    pruefe(len(z) == 400 and z[0] == "10912-0150" and z[-1] == "10007-0051", "Mehr zeigen setzt die Sortierung fort: %d … %s" % (len(z), z[-1:]))
+    pruefe(len(z) == 400 and z[0] == "10099-0150" and z[-1] == "10007-0051", "Mehr zeigen setzt die Sortierung fort: %d … %s" % (len(z), z[-1:]))
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
     br.close()
 

@@ -2114,3 +2114,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1066.2 (4. Dezember 2026): ERP-Artikel aus dem eigenen Auftragsfenster startet wieder
 - Der Start der ERP-App (und der Ersatz-Tab) geht jetzt vom Fenster aus, in dem geklickt wurde (Verweis im Dokument des eigenen Auftragsfensters, `win.open`). Vorher kam beides aus dem Hauptfenster ohne Klick und Chrome blockierte es still (Patrick: „es passiert nichts und öffnet erp nicht“).
+- **1.1068.0** (4. Dezember 2026): ERP Stammdaten → Artikel: Ohne Suchbegriff (Häkchen „Liste anzeigen“) nur Artikel-Nr. bis 10900-9999, mit Suchbegriff alle (Wunsch Patrick). Nummern in anderer Form bleiben sichtbar. Test `pruefstand/erp_artikel_grenze.py`.
