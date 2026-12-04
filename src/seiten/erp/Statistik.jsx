@@ -249,23 +249,54 @@ export const OHNE_MASCHINE = "(ohne Maschine)";
 const maschineText = (pw) => (pw ? [pw.maschine_nr, pw.maschine].filter(Boolean).join(" ") : "");
 // FA-Nr. aus einer Charge: ganz, sonst die ersten 6 Ziffern (FA-Nummernkreis 6-stellig, Charge „123456-1“ o. ä.)
 const faNrAus = (ch) => { const t = String(ch || "").trim(); const m = t.match(/^\d{6}/); return [t, m ? m[0] : ""]; };
+// Seit 1.1060.1 (Patrick 4. Dezember 2026 mit Bildschirmfoto: Maschine 128 überall 0): die Gewatec-Rechnungen
+// und -Lieferscheine tragen keine FA-Nr. als Charge. Darum zweiter Weg über den Artikel: der FA dieses Artikels,
+// der zuletzt vor dem Belegdatum begann (sonst der nächste danach), sonst die Maschine im Arbeitsplan des Artikels.
 export function maschinenIndex(d) {
-  const jeFa = new Map(), jeAuftragPos = new Map();
+  const jeFa = new Map(), jeAuftragPos = new Map(), jeArtikel = new Map();
   d.belege.forEach((b) => {
     if (b.typ !== "fertigung" || b.status === "storniert") return;
     const m = maschineText((b.daten || {}).planwand);
     if (!m) return;
     jeFa.set(String(b.nr), m);
+    const pw = (b.daten || {}).planwand || {};
+    const aid = pw.artikel_id || ((d.posJe.get(b.id) || [])[0] || {}).artikel_id;
+    if (aid) { if (!jeArtikel.has(aid)) jeArtikel.set(aid, []); jeArtikel.get(aid).push({ datum: b.datum || "", m }); }
     const ka = (b.daten || {}).kunde_auftrag;
     if (ka && ka.position_id && !jeAuftragPos.has(ka.position_id)) jeAuftragPos.set(ka.position_id, m);
   });
   // Charge je Lieferschein-Position aus den Lieferbuchungen
   const chargeJePos = new Map();
   (d.bewegungen || []).forEach((w) => { if (w.art === "lieferung" && w.position_id && w.charge && !chargeJePos.has(w.position_id)) chargeJePos.set(w.position_id, w.charge); });
+  jeArtikel.forEach((l) => l.sort((x, y) => String(x.datum).localeCompare(String(y.datum))));
+  const liste = [...new Set(jeFa.values())].sort((x, y) => x.localeCompare(y, "de", { numeric: true }));
+  // Arbeitsplan-Maschine („128“) auf den vollen Namen von der Planwand („128 Star SW-20“) bringen
+  const vollName = (t) => { const k = String(t || "").trim(); if (!k) return ""; return liste.find((x) => x === k || x.startsWith(k + " ")) || k; };
+  const artikelNr = new Map();
+  // Gleiche HOCO Nr. mehrfach (alte Indexe): der Artikel mit FA bzw. Arbeitsplan gewinnt
+  const gewicht = (a) => (jeArtikel.has(a.id) ? 2 : 0) + (((a.arbeitsplan || []).length) ? 1 : 0);
+  d.artikel.forEach((a) => {
+    if (a.art !== "hofer" || !a.nr) return;
+    const alt2 = artikelNr.get(a.nr);
+    if (!alt2 || gewicht(a) > gewicht(d.artikelMap.get(alt2))) artikelNr.set(a.nr, a.id);
+  });
+  const ausArtikel = (artikelId, code, datum) => {
+    const aid = artikelId || (code && artikelNr.get(String(code).trim().split(/\s+/)[0])) || null;
+    if (!aid) return "";
+    const l = jeArtikel.get(aid);
+    if (l && l.length) {
+      const vor = datum ? l.filter((x) => x.datum && x.datum <= datum) : [];
+      return (vor.length ? vor[vor.length - 1] : l[0]).m;
+    }
+    const a = d.artikelMap.get(aid);
+    const ag = ((a && a.arbeitsplan) || []).find((x) => !x.extern && String(x.maschine || "").trim());
+    return ag ? vollName(ag.maschine) : "";
+  };
   const ausCharge = (ch) => { const [a, b] = faNrAus(ch); return jeFa.get(a) || (b && jeFa.get(b)) || ""; };
-  const lsPos = (p) => (p ? ausCharge(chargeJePos.get(p.id) || (p.daten || {}).charge) : "");
-  return { ausCharge, lsPos, auftragPos: (id) => jeAuftragPos.get(id) || "",
-    liste: [...new Set(jeFa.values())].sort((x, y) => x.localeCompare(y, "de", { numeric: true })) };
+  const lsPos = (p, datum) => (p ? ausCharge(chargeJePos.get(p.id) || (p.daten || {}).charge) || ausArtikel(p.artikel_id, "", datum) : "");
+  return { ausCharge, lsPos, ausArtikel, liste,
+    gw: (g) => ausCharge(g.charge) || ausArtikel(g.artikel_id, g.artikelcode, g.datum),
+    auftragPos: (p, datum) => jeAuftragPos.get(p.id) || ausArtikel(p.artikel_id, "", datum) };
 }
 const UMSATZ_FILTER_LEER = { kunde: "", artikel: "", maschine: "" };
 const filterAktiv = (f) => !!(f && (f.kunde.trim() || f.artikel.trim() || f.maschine));
@@ -296,7 +327,7 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
       // Je Position; Nebenkosten des Kopfes (Porto, Verpackung …) gehören zu keinem Artikel und keiner Maschine
       const mitPos = (d.posJe.get(b.id) || []).filter((p) => {
         const ls = p.bezug_id && d.posMap.get(p.bezug_id);
-        return passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, maschine: mi ? mi.lsPos(ls) : "" });
+        return passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, maschine: mi ? mi.lsPos(ls, b.datum) || mi.ausArtikel(p.artikel_id, "", b.datum) : "" });
       });
       n = mitPos.reduce((s2, p) => s2 + posBetrag(p), 0);
       if (!filt.artikel.trim() && (!filt.maschine || filt.maschine === OHNE_MASCHINE) && passt({ partner_id: b.partner_id }))
@@ -307,7 +338,7 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
   gwZeilen.forEach((g) => {
     if ((g.typ !== "rechnung" && g.typ !== "gutschrift") || echteRe.has(g.typ + ":" + g.nr) || !imJahr(g.datum) || (g.daten && g.daten.storniert)) return;
     if (filt && !passt({ partner_id: g.partner_id, partner: g.partner, artikel_id: g.artikel_id, artikel: [g.artikelcode, g.text].filter(Boolean).join(" "),
-      maschine: mi ? mi.ausCharge(g.charge) : "" })) return;
+      maschine: mi ? mi.gw(g) : "" })) return;
     const w = zahl(g.betrag);
     fakt[monat(g.datum)] += g.typ === "gutschrift" ? -Math.abs(w) : w;
   });
@@ -322,7 +353,7 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
   d.belege.filter((b) => b.typ === "lieferschein" && !ausGw(b) && b.status !== "storniert" && b.status !== "abgeschlossen" && imJahr(b.datum)).forEach((b) => {
     (d.posJe.get(b.id) || []).forEach((p) => {
       if (verrechnet.has(p.id)) return;
-      if (filt && !passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, maschine: mi ? mi.lsPos(p) : "" })) return;
+      if (filt && !passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, maschine: mi ? mi.lsPos(p, b.datum) : "" })) return;
       const ap = p.bezug_id && posMap.get(p.bezug_id);
       const quelle = p.preis != null ? p : ap;
       if (!quelle || quelle.preis == null) return;
@@ -336,12 +367,12 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
   (gwLs || []).forEach((g) => {
     if (g.typ !== "lieferschein" || g.erledigt !== false || echteLs.has(g.nr) || !imJahr(g.datum)) return;
     if (filt && !passt({ partner_id: g.partner_id, partner: g.partner, artikel_id: g.artikel_id, artikel: [g.artikelcode, g.text].filter(Boolean).join(" "),
-      maschine: mi ? mi.ausCharge(g.charge) : "" })) return;
+      maschine: mi ? mi.gw(g) : "" })) return;
     lief[monat(g.datum)] += zahl(g.betrag);
   });
   // Auftragsbestand
   journalZeilen(d, "auftrag").filter((z) => z.offen > 0 && z.b.status !== "abgeschlossen"
-    && (!filt || passt({ partner_id: z.b.partner_id, artikel_id: z.p.artikel_id, artikel: z.p.text, maschine: mi ? mi.auftragPos(z.p.id) : "" }))).forEach((z) => {
+    && (!filt || passt({ partner_id: z.b.partner_id, artikel_id: z.p.artikel_id, artikel: z.p.text, maschine: mi ? mi.auftragPos(z.p, z.termin || z.datum) : "" }))).forEach((z) => {
     // Wie das Gewatec (Abgleich mit Patricks Blatt 28. November 2026): Termine anderer Jahre zählen
     // nicht, Abrufe gar nicht (Patrick: „die abrufe dürfen nicht zählen“), ohne Datum im Dezember
     // Seit 1.968.1: ein Abruf mit Datum im gewählten Jahr zählt in seinem Monat wie im Gewatec (Abruf bis
@@ -426,7 +457,7 @@ function Umsatz({ d }) {
       {gw.laedt && <span className="klein">Gewatec lädt …</span>}
       {gw.fehlt && <span className="klein">Gewatec-Verlauf auf dem Server noch nicht eingerichtet, frühere Jahre fehlen.</span>}
     </div>
-    {uf.maschine && <div className="klein" data-umsatz-maschine-hinweis="">Maschine über die Charge (FA-Nr.) der Lieferung bzw. den verknüpften FA im HOFER-ERP; Umsätze ohne zuordenbaren FA stehen unter „{OHNE_MASCHINE}“.</div>}
+    {uf.maschine && <div className="klein" data-umsatz-maschine-hinweis="">Maschine über die Charge (FA-Nr.) der Lieferung bzw. den verknüpften FA, sonst über den letzten FA des Artikels bzw. seinen Arbeitsplan; Umsätze ohne Zuordnung stehen unter „{OHNE_MASCHINE}“.</div>}
     {mitFilter && <div className="klein">Gefiltert: Budget und Differenz gelten nur für den ganzen Umsatz und fehlen darum.</div>}
     {vorjahre.length > 0 && <UmsatzGrafik jahr={jahr} fakt={fakt} vorjahre={vorjahre} monate={monate} bud={bud} />}
     <div className="gf-tab-huelle">

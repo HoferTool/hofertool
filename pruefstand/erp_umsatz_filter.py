@@ -9,6 +9,10 @@ TEST.daten.erp_bewegungen = (TEST.daten.erp_bewegungen || []).concat([{ id:'bwl'
   beleg_id:'ls1', position_id:'p3', am:'2026-02-05T08:00:00Z' }]);
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE8', typ:'rechnung', nr:'2026008777', datum:'2026-03-10', partner_id:null, partner:'Andere GmbH', artikel_id:null,
   artikelcode:'99999-0001', text:'Fremdteil', menge:10, einheit:'Stk', preis:40, preis_pro:1, betrag:400, erledigt:null, charge:'123456-1', bezug:'', ihre_nr:'', daten:{} });
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE9', typ:'rechnung', nr:'2026008778', datum:'2026-04-10', partner_id:'k1', partner:'Muster AG', artikel_id:null,
+  artikelcode:'55555-0001', text:'Unbekannt', menge:1, einheit:'Stk', preis:300, preis_pro:1, betrag:300, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE10', typ:'rechnung', nr:'2026008779', datum:'2026-05-10', partner_id:'k1', partner:'Muster AG', artikel_id:null,
+  artikelcode:'10007-0589', text:'Bolzen', menge:1, einheit:'Stk', preis:500, preis_pro:1, betrag:500, erledigt:null, charge:'GW-77', bezug:'', ihre_nr:'', daten:{} });
 """
 with sync_playwright() as p:
     br, pg, pf = start(p, True)
@@ -19,25 +23,26 @@ with sync_playwright() as p:
     def zeile(n): return [zahl(x) for x in pg.locator("[data-umsatz-zeile='%s'] td" % n).all_inner_texts()]
     def leer(x): return x in ("", "0")
     f = zeile("Umsatz (fakt.)")
-    pruefe(f[2] == "2000" and f[3] == "400", "ohne Filter: Feb 2'000, Mär 400: %s" % f[:4])
+    pruefe(f[2] == "2000" and f[3] == "400" and f[4] == "300" and f[5] == "500", "ohne Filter: Feb 2'000, Mär 400, Apr 300, Mai 500: %s" % f[:6])
     opt = pg.locator("[data-umsatz-filter='maschine'] option").all_inner_texts()
     pruefe("124 Star SR-32" in opt and "(ohne Maschine)" in opt, "Maschinen zur Wahl: %s" % opt)
     pg.select_option("[data-umsatz-filter='maschine']", "124 Star SR-32"); pg.wait_for_timeout(300)
     f = zeile("Umsatz (fakt.)"); l = zeile("Umsatz (geliefert)"); b = zeile("Umsatz Auftr. Best.")
     pruefe(f[2] == "2000" and f[3] == "400", "Maschine 124: Rechnung über LS-Charge und Gewatec-Charge 123456-1: %s" % f[:4])
-    pruefe(b[11] == "600" and leer(b[12]) and leer(l[11]), "Maschine 124: Bestand nur verknüpfte Position (Nov 600): %s %s %s" % (b[11], b[12], l[11]))
+    pruefe(f[5] == "500" and leer(f[4]), "Maschine 124: Gewatec-Rechnung ohne FA-Charge über den Artikel (Arbeitsplan 124): %s" % f[:6])
+    pruefe(b[11] == "600" and b[12] == "2200" and l[11] == "150" and l[10] == "200", "Maschine 124: Bestand und geliefert über den Artikel: %s %s %s" % (b[11], b[12], l[10:12]))
     pruefe(pg.locator("[data-umsatz-zeile='differenz']").count() == 0, "mit Filter ohne Budget und Differenz")
     pruefe(pg.locator("[data-umsatz-maschine-hinweis]").count() == 1, "Hinweis, woher die Maschine kommt")
     pg.select_option("[data-umsatz-filter='maschine']", "(ohne Maschine)"); pg.wait_for_timeout(300)
     f = zeile("Umsatz (fakt.)"); l = zeile("Umsatz (geliefert)"); b = zeile("Umsatz Auftr. Best.")
-    pruefe(leer(f[2]) and leer(f[3]) and b[12] == "2200" and l[11] == "150" and l[10] == "200", "ohne Maschine: der Rest: %s %s %s" % (f[:4], b[12], l[10:12]))
+    pruefe(leer(f[2]) and leer(f[3]) and f[4] == "300" and leer(f[5]) and leer(b[12]) and leer(l[11]), "ohne Maschine: nur der unbekannte Artikel (Apr 300): %s %s %s" % (f[:6], b[12], l[10:12]))
     pg.click("[data-umsatz-filter-weg]"); pg.wait_for_timeout(300)
     pg.fill("[data-umsatz-filter='kunde']", "andere"); pg.wait_for_timeout(300)
     f = zeile("Umsatz (fakt.)"); b = zeile("Umsatz Auftr. Best.")
     pruefe(leer(f[2]) and f[3] == "400" and leer(b[12]), "Kunde Andere: nur Mär 400: %s" % f[:4])
     pg.fill("[data-umsatz-filter='kunde']", "10001"); pg.wait_for_timeout(300)
     f = zeile("Umsatz (fakt.)")
-    pruefe(f[2] == "2000" and leer(f[3]), "Kunde 10001: Feb 2'000: %s" % f[:4])
+    pruefe(f[2] == "2000" and leer(f[3]) and f[5] == "500", "Kunde 10001: Feb 2'000: %s" % f[:4])
     pg.fill("[data-umsatz-filter='kunde']", ""); pg.fill("[data-umsatz-filter='artikel']", "fremd"); pg.wait_for_timeout(300)
     f = zeile("Umsatz (fakt.)")
     pruefe(leer(f[2]) and f[3] == "400", "Artikel Fremdteil: Mär 400: %s" % f[:4])

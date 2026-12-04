@@ -9,6 +9,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 ## 1.1060.1 (4. Dezember 2026): Spaltenkopf sortiert die ganze Liste
 - HOFER-ERP → Stammdaten → Artikel: Absteigend nach Artikel-Nr. zeigte 10007-0006 als höchste Nr., weil der Spaltenkopf nur die ersten 200 gezeigten Zeilen sortierte. `Tabelle`/`GTabelle` haben jetzt `max`: erst sortieren, dann kürzen; „Mehr zeigen“ geht in der Sortierung weiter. Gleich auch bei HOCO-Abgleich (500) und Lagerbewegungen. Test `pruefstand/erp_sortieren_alle.py`.
 
+## 1.1060.1 (4. Dezember 2026): Umsatz je Maschine auch für Gewatec-Belege
+
+- Filter Maschine zeigte bei Patrick fast überall 0: die Gewatec-Rechnungen und -Lieferscheine haben keine FA-Nr. als Charge. Jetzt zweiter Weg über den Artikel: der FA dieses Artikels, der zuletzt vor dem Belegdatum begann (sonst der nächste), sonst die Maschine im Arbeitsplan des Artikels (auf den Planwand-Namen gebracht). Gewatec-Zeilen ohne `artikel_id` über die HOCO Nr. (`artikelcode`).
+
 ## 1.1060.0 (4. Dezember 2026): Umsatzentwicklung nach Kunde, Artikel und Maschine filtern
 
 - Test ERP → Statistik → Umsatzentwicklung: neue Filter Kunde (Nr. oder Name, Vorschläge), Artikel (Nr., Bezeichnung, Zeichnung, Ident-Nr.) und Maschine (Auswahl plus „(ohne Maschine)“), Knopf „Filter weg“ (Wunsch Patrick). Mit Filter wird je Position gerechnet, auch die Vorjahre; Budget und Differenz fallen dann weg (gelten fürs Ganze), der Druck nennt den Filter.
