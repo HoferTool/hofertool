@@ -2108,3 +2108,6 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1066.1 (4. Dezember 2026): ERP-Artikel aus dem Auftragsfenster in der ERP-App
 - „ERP-Artikel öffnen“ geht wie der Knopf ERP über die installierte ERP-App (`web+hofererp:artikel/<nr>`, `appStarten` mit `ziel` und `fenster`), statt jedes Mal ein neues Browserfenster aufzumachen (Patrick: „wird jedes mal ein separates erp fenster im browser geöffnet“). Die App liest das Ziel aus `?start=` bzw. bei schon offenem Fenster aus der `launchQueue` (`erpFenster.js`). Ohne installierte App wie bisher ein Tab.
+
+## 1.1066.2 (4. Dezember 2026): ERP-Artikel aus dem eigenen Auftragsfenster startet wieder
+- Der Start der ERP-App (und der Ersatz-Tab) geht jetzt vom Fenster aus, in dem geklickt wurde (Verweis im Dokument des eigenen Auftragsfensters, `win.open`). Vorher kam beides aus dem Hauptfenster ohne Klick und Chrome blockierte es still (Patrick: „es passiert nichts und öffnet erp nicht“).

@@ -30,9 +30,13 @@ export function appVermerken(merk) {
   } catch (f) { /* egal */ }
 }
 
-function tabOeffnen(adresse, name, titel) {
+// win: das Fenster, in dem geklickt wurde. Nur dort gilt der Klick als Erlaubnis für ein neues
+// Fenster bzw. den App-Start (Chrome prüft das je Fenster); aus dem Hauptfenster heraus blockiert
+// der Browser beides still, wenn im eigenen Auftragsfenster geklickt wurde (Patrick 4. Dezember 2026:
+// „es passiert nichts und öffnet erp nicht“)
+function tabOeffnen(adresse, name, titel, win = window) {
   let w = null;
-  try { w = window.open(adresse, name); } catch (f) { w = null; }
+  try { w = win.open(adresse, name); } catch (f) { w = null; }
   if (w) { try { w.focus(); } catch (f) { /* egal */ } return; }
   import("../bruecke.jsx").then((m) => m.alt.meldung("Der Browser hat den neuen Tab für " + titel + " blockiert. Oben rechts in der Adresszeile Pop-ups für das HoferTool erlauben.", "warn"));
 }
@@ -42,23 +46,31 @@ function tabOeffnen(adresse, name, titel) {
 export function appStarten(o) {
   let merk = null;
   try { merk = localStorage.getItem(o.merk); } catch (f) { merk = null; }
-  if (!merk || !appStartMoeglich() || o.ohneApp) { tabOeffnen(o.adresse, o.name, o.titel); return "tab"; }
+  const win = o.fenster || window;
+  if (!merk || !appStartMoeglich() || o.ohneApp) { tabOeffnen(o.adresse, o.name, o.titel, win); return "tab"; }
   // Geht die App auf, verliert dieses Fenster den Fokus. Sonst nach 1,5 s doch der Tab,
   // und der Vermerk fällt weg (App deinstalliert oder Browser ohne Unterstützung).
   // fenster: das Browserfenster, in dem geklickt wurde (z. B. das eigene Fenster des Auftrags);
   // nur dort verliert sich der Fokus, wenn die App aufgeht
-  const win = o.fenster || window;
   let weg = false;
   const fort = () => { weg = true; };
   win.addEventListener("blur", fort);
   win.document.addEventListener("visibilitychange", fort);
-  try { win.location.href = o.protokoll + ":" + (o.ziel ? encodeURIComponent(o.ziel) : "start"); } catch (f) { /* Tab unten */ }
+  // Über einen Verweis im Dokument des geklickten Fensters, damit der Start von dort ausgeht
+  try {
+    const a = win.document.createElement("a");
+    a.href = o.protokoll + ":" + (o.ziel ? encodeURIComponent(o.ziel) : "start");
+    a.style.display = "none";
+    win.document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (f) { /* Tab unten */ }
   setTimeout(() => {
     win.removeEventListener("blur", fort);
     win.document.removeEventListener("visibilitychange", fort);
     if (weg) return;
     try { localStorage.removeItem(o.merk); } catch (f) { /* egal */ }
-    tabOeffnen(o.adresse, o.name, o.titel);
+    tabOeffnen(o.adresse, o.name, o.titel, win);
   }, 1500);
   return "app";
 }
