@@ -7,10 +7,13 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1081.1 (4. Dezember 2026): Knopf TIME startet die installierte HOFERTIME zuverlässiger
+- Patrick: „wenn man auf time drückt soll es wie bei erp die installierte app brauchen“. TIME und ERP nutzten schon dieselbe Logik (`appStarten`), aber ein einziger Fehlstart (langsamer Kaltstart, erste Rückfrage „Öffnen?“) löschte den Vermerk „App installiert“; HOFERTIME wird selten direkt gestartet, darum kam er kaum je wieder und TIME öffnete nur noch Tabs. Jetzt fällt der Vermerk erst nach drei Fehlstarts in Folge weg, die Wartezeit ist 2,5 s statt 1,5 s, und die installierte App setzt den Vermerk jedes Mal neu, wenn ihr Fenster nach vorne kommt. Test `erp_knopf.py` angepasst.
 
 ## 1.1081.0 (4. Dezember 2026)
 - QS → Prüfberichte: AQL und LL in einer Spalte „AQL / LL Langläufer“, je Eintrag „AQL“ oder „LL“ (wie End- / Zwischenkontrolle; `data-pbtodo=aqlll`, `data-pbtodoart`).
 - HOCO-Fenster (Ordner oben): keine Karte in der Karte, Zahl und „+ HOCO Nr.“ in einer Zeile mit Abstand zum Suchfeld (Patrick: „passt mir auch nicht“).
+
 ## 1.1080.0 (4. Dezember 2026): „Nächste Berichte“ ohne Laufende, „Nicht dringend“
 - Laufende Aufträge stehen nicht mehr drin (erst wieder beim nächsten Einrichten). HOCO Nr. wird aus dem Auftragsfeld gelesen („10317-0010 NEUTEIL TESTSERIE ?“ → 10317-0010).
 - ✕ oben rechts je Zeile schiebt sie nach unten unter „Nicht dringend“ (je Person, Einstellung `qsNichtDringend`), ↩ holt sie zurück.

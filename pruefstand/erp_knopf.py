@@ -48,8 +48,8 @@ with sync_playwright() as p:
     pruef("/hofertime/" in t.url and "#/zeit" in t.url, "TIME öffnet HOFERTIME im Tab: " + t.url)
     t.close()
     # Mit Vermerk „App installiert“ versucht der Knopf die App; geht sie nicht auf,
-    # kommt nach 1,5 s doch der Tab und der Vermerk fällt weg
-    pg.evaluate("localStorage.setItem('hofer_erp_app', '1')")
+    # kommt nach 2,5 s doch der Tab; der Vermerk fällt erst nach drei Fehlstarts in Folge weg (seit 1.1081.1)
+    pg.evaluate("localStorage.setItem('hofer_erp_app', '1'); localStorage.setItem('hofer_erp_app_fehl', '2')")
     with pg.context.expect_page(timeout=5000) as neu:
         pg.click("#kopf-erp")
     t = neu.value; t.wait_for_load_state("domcontentloaded")
@@ -58,6 +58,14 @@ with sync_playwright() as p:
     pg.context.close()
     pg = seite(br)
     pg.evaluate("localStorage.setItem('hofer_zeit_app', '1')")
+    with pg.context.expect_page(timeout=5000) as neu:
+        pg.click("#kopf-time")
+    t = neu.value; t.wait_for_load_state("domcontentloaded")
+    pruef(pg.evaluate("localStorage.getItem('hofer_zeit_app')") == "1" and pg.evaluate("localStorage.getItem('hofer_zeit_app_fehl')") == "1",
+          "Ein Fehlstart: Tab, Vermerk bleibt")
+    pg.context.close()
+    pg = seite(br)
+    pg.evaluate("localStorage.setItem('hofer_zeit_app', '1'); localStorage.setItem('hofer_zeit_app_fehl', '2')")
     with pg.context.expect_page(timeout=5000) as neu:
         pg.click("#kopf-time")
     t = neu.value; t.wait_for_load_state("domcontentloaded")

@@ -23,10 +23,18 @@ const appStartMoeglich = () => mitMaus() && !/iPad|iPhone|Android/i.test(navigat
   && !(navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ""));
 
 // In der App selbst aufrufen: merkt sich, dass sie hier installiert läuft
+// Seit 1.1080.1 auch jedes Mal, wenn das App-Fenster nach vorne kommt (Patrick 4. Dezember 2026: „wenn man
+// auf time drückt soll es wie bei erp die installierte app brauchen“): HOFERTIME wird selten direkt gestartet,
+// ein einmal verlorener Vermerk kam darum kaum je wieder und der Knopf öffnete immer nur einen Tab.
 export function appVermerken(merk) {
+  const setzen = () => { try { localStorage.setItem(merk, String(Date.now())); localStorage.removeItem(merk + "_fehl"); } catch (f) { /* egal */ } };
   try {
-    if (alsApp()) localStorage.setItem(merk, String(Date.now()));
-    window.addEventListener("appinstalled", () => { try { localStorage.setItem(merk, String(Date.now())); } catch (f) { /* egal */ } });
+    if (alsApp()) {
+      setzen();
+      window.addEventListener("focus", setzen);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setzen(); });
+    }
+    window.addEventListener("appinstalled", setzen);
   } catch (f) { /* egal */ }
 }
 
@@ -48,8 +56,9 @@ export function appStarten(o) {
   try { merk = localStorage.getItem(o.merk); } catch (f) { merk = null; }
   const win = o.fenster || window;
   if (!merk || !appStartMoeglich() || o.ohneApp) { tabOeffnen(o.adresse, o.name, o.titel, win); return "tab"; }
-  // Geht die App auf, verliert dieses Fenster den Fokus. Sonst nach 1,5 s doch der Tab,
-  // und der Vermerk fällt weg (App deinstalliert oder Browser ohne Unterstützung).
+  // Geht die App auf, verliert dieses Fenster den Fokus. Sonst nach 2,5 s doch der Tab. Der Vermerk fällt
+  // erst nach drei Fehlstarts in Folge weg (App deinstalliert oder Browser ohne Unterstützung); vorher
+  // genügte einer, z. B. ein langsamer Kaltstart oder die erste Rückfrage „Öffnen?“ des Browsers.
   // fenster: das Browserfenster, in dem geklickt wurde (z. B. das eigene Fenster des Auftrags);
   // nur dort verliert sich der Fokus, wenn die App aufgeht
   let weg = false;
@@ -68,9 +77,13 @@ export function appStarten(o) {
   setTimeout(() => {
     win.removeEventListener("blur", fort);
     win.document.removeEventListener("visibilitychange", fort);
-    if (weg) return;
-    try { localStorage.removeItem(o.merk); } catch (f) { /* egal */ }
+    if (weg) { try { localStorage.removeItem(o.merk + "_fehl"); } catch (f) { /* egal */ } return; }
+    try {
+      const n = (parseInt(localStorage.getItem(o.merk + "_fehl"), 10) || 0) + 1;
+      if (n >= 3) { localStorage.removeItem(o.merk); localStorage.removeItem(o.merk + "_fehl"); }
+      else localStorage.setItem(o.merk + "_fehl", String(n));
+    } catch (f) { /* egal */ }
     tabOeffnen(o.adresse, o.name, o.titel, win);
-  }, 1500);
+  }, 2500);
   return "app";
 }
