@@ -223,7 +223,7 @@ export function Artikel({ d, neu }) {
   bestand(d).forEach((e) => best.set(e.artikel_id, (best.get(e.artikel_id) || 0) + e.menge));
   const ohneBegriff = !String(suche || "").trim();
   const liste = ohneSuche(suche) ? [] : d.artikel.filter((a) => a.art === art)
-    // Ohne Suchbegriff nur Nummern bis 10900-9999, mit Suche alle (Wunsch Patrick 4. Dezember 2026)
+    // Ohne Suchbegriff bei Hofer-Artikeln nur 10000-0001 bis 10900-9999, mit Suche alle (Wunsch Patrick 4. Dezember 2026)
     .filter((a) => !ohneBegriff || art !== "hofer" || bisGrenze(a.nr))
     .filter((a) => passt(suche, [a.nr, a.idx, a.bezeichnung, a.zeichnung, (d.partnerMap.get(a.kunde_id) || {}).name, artikelSuchZusatz(d, a)].join(" ")))
     .sort((a, b) => a.nr.localeCompare(b.nr) || a.idx.localeCompare(b.idx));
@@ -240,7 +240,7 @@ export function Artikel({ d, neu }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Bezeichnung, Zeichnung, Kunde, Kunden-Art.-Nr., Material …" fokus />
         {listeHaken}
       </div>
-      {!ohneSuche(suche) && <p className="klein" data-erp-art-anzahl="">{alt.zahlText(liste.length)} Artikel{ohneBegriff ? " (Nr. 10000-0001 bis 10900-9999, Suche zeigt alle)" : ""}</p>}
+      {!ohneSuche(suche) && <p className="klein" data-erp-art-anzahl="">{alt.zahlText(liste.length)} Artikel{ohneBegriff && art === "hofer" ? " (Nr. 10000-0001 bis 10900-9999, Suche zeigt alle)" : ""}</p>}
       <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunden-Art.-Nr.", "Material", "Kunde", "Preis", "Bestand", "AP", ""]
         : ["Artikel-Nr.", "Bezeichnung", "Werkstoff", "Einheit", "Preis", "Bestand"]}
         max={anzahl} zeilen={liste.map((a) => ({ key: a.id, klasse: a.aktiv ? "" : "erp-blass",
