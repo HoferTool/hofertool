@@ -18,7 +18,7 @@ with sync_playwright() as p:
     # Bereits offene ERP-App: neue Adresse per hashchange; unbekannte Nummer meldet sich
     pg.evaluate("location.hash = '#/erp/artikel/99999-0000'"); pg.wait_for_timeout(800)
     pruefe("99999-0000" in pg.inner_text("body"), "Meldung ohne ERP-Artikel")
-    # Start der installierten App über web+hofererp:artikel/<nr> (1.1063.1): kommt als ?start=…
+    # Start der installierten App über web+hofererp:artikel/<nr> (1.1066.1): kommt als ?start=…
     pg.goto(f"http://127.0.0.1:{PORT}/erp/?start=web%2Bhofererp%3Aartikel%252F10007-0589", wait_until="domcontentloaded")
     pg.wait_for_selector("[data-erp-held]", timeout=15000); pg.wait_for_timeout(1500)
     txt = pg.locator(".dialog-huelle").last.inner_text() if pg.locator(".dialog-huelle").count() else ""

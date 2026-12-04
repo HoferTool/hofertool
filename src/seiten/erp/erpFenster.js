@@ -77,7 +77,7 @@ export function erpBelegOeffnen(belegId, posId) {
 }
 
 // Einen Hofer-Artikel (HOCO Nr.) in der ERP-App öffnen (seit 1.1063.0, aus dem Auftragsfenster der
-// Planwand). Seit 1.1063.1 wie der Knopf ERP über die installierte App (Patrick 4. Dezember 2026: „der erp
+// Planwand). Seit 1.1066.1 wie der Knopf ERP über die installierte App (Patrick 4. Dezember 2026: „der erp
 // artikel wird jetzt im browser geöffnet und nicht über das erp app. so wird jedes mal ein separates erp
 // fenster im browser geöffnet“): die Adressart web+hofererp:artikel/<nr> holt das schon offene App-Fenster
 // nach vorne (launch_handler focus-existing) und gibt ihm den Artikel über die launchQueue. Ohne App ein Tab.
