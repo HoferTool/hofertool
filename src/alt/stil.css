@@ -18949,3 +18949,6 @@ body.dunkel .auf-hocowahl__menue { background: #1e2633; border-color: #3a4558; }
 .gfn-liste .gfn-projektzeile > .gfn-weg { width: 36px; flex: none; justify-content: center; align-items: center; padding: 0; }
 .gfn-liste .gfn-projektzeile > button:first-child { flex-direction: column; align-items: flex-start; gap: 1px; }
 .gfn-liste .gfn-projektzeile > button:first-child b { overflow-wrap: anywhere; }
+
+/* Planwand, Lieferpositionen: im Gewatec erledigte Fälligkeiten grau (1.1070.0) */
+.auf-liefer__erledigt td { opacity: .55; }

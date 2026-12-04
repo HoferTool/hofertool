@@ -398,6 +398,18 @@ export function folgePositionen(d, positionId, typ) {
   return d.positionen.filter((p) => p.bezug_id === positionId && (!typ || (d.belegMap.get(p.beleg_id) || {}).typ === typ));
 }
 
+// Lieferungen einer Gewatec-Auftragsposition aus dem Gewatec (daten.lieferungen_gw: nr, pos, datum, menge,
+// seit 1.1070.0; Patrick 4. Dezember 2026: „es müssen alle daten drin sein inkl. lieferungen“), ohne die,
+// die schon als verknüpfte Lieferschein-Position im HOFER-ERP stehen (gleiche Lieferschein-Nr. und Position)
+export function gwLieferungen(d, p, erp) {
+  const gw = ((p && p.daten) || {}).lieferungen_gw || [];
+  if (!gw.length) return [];
+  const schon = new Set((erp || (p.id ? folgePositionen(d, p.id, "lieferschein") : []))
+    .map((x) => ((d.belegMap.get(x.beleg_id) || {}).nr || "") + "/" + Number(x.pos)));
+  return gw.filter((g) => !schon.has((g.nr || "") + "/" + Number(g.pos)));
+}
+export const gwGeliefert = (d, p, erp) => gwLieferungen(d, p, erp).reduce((s, g) => s + zahl(g.menge), 0);
+
 // ---------- Preise mit Preiseinheit und Preisliste ----------
 // Ein Preis gilt pro 1, 100 oder 1000 Stk (Wunsch Patrick 21. November 2026).
 // Am Artikel steht die Preisliste in daten.preisliste = { pe, waehrung,

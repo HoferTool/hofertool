@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { GFenster, KF, GTabelle } from "./Stamm.jsx";
-import { zahl, mengeText, datumText, artikelText, partnerText, bestand, folgePositionen, gebucht, BELEGTYP } from "../../daten/erp.js";
+import { zahl, mengeText, datumText, artikelText, partnerText, bestand, folgePositionen, gwGeliefert, gebucht, BELEGTYP } from "../../daten/erp.js";
 import { belegOeffnen } from "./Belege.jsx";
 import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
 
@@ -17,7 +17,7 @@ export function cockpitOeffnen(d, aussen, a) {
 
 // Erledigte Menge je Belegart: geliefert, eingegangen, fertig gemeldet
 function erledigt(d, typ, p) {
-  if (typ === "auftrag") return folgePositionen(d, p.id, "lieferschein").reduce((s, x) => s + zahl(x.menge), 0);
+  if (typ === "auftrag") return folgePositionen(d, p.id, "lieferschein").reduce((s, x) => s + zahl(x.menge), 0) + gwGeliefert(d, p);
   if (typ === "bestellung") return gebucht(d, p.id, "eingang");
   if (typ === "fertigung") return gebucht(d, p.id, "fertig");
   return 0;

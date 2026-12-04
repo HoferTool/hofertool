@@ -43,7 +43,7 @@ async function offeneAuftraege(artikelId) {
       const b = belege.get(p.beleg_id);
       const k = kunden.get(b.partner_id);
       // Nächste Fälligkeit aus dem Lieferplan, sonst der Termin der Position
-      const naechst = ((p.daten || {}).abrufe || []).map((x) => x.termin).filter(Boolean).sort()[0] || p.termin || "";
+      const naechst = ((p.daten || {}).abrufe || []).filter((x) => !x.erledigt).map((x) => x.termin).filter(Boolean).sort()[0] || p.termin || "";
       return { b, p, termin: naechst,
         text: "Auftrag " + b.nr + " · Pos " + p.pos + (k ? " · " + k.name : "") + " · " + alt.zahlText(Number(p.menge) || 0) + " Stk"
           + (naechst ? " · fällig " + datum(naechst) : "") + ((b.daten || {}).ihre_nr ? " · Best. " + b.daten.ihre_nr : "") };

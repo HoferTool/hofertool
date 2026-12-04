@@ -42,10 +42,10 @@ export function Lieferpositionen({ auftrag, faNr }) {
     const einheit = p.einheit || "Stk";
     inhalt = <table className="auf-liefer__tabelle" data-lieferpos={b.nr + "/" + p.pos}>
       <thead><tr><th>Menge</th><th>Datum</th><th>Bemerkung</th></tr></thead>
-      <tbody>{zeilen.map((z, i) => <tr key={i}>
+      <tbody>{zeilen.map((z, i) => <tr key={i} className={z.erledigt ? "auf-liefer__erledigt" : undefined} title={z.erledigt ? "Im Gewatec erledigt" : undefined}>
         <td className="zahl">{alt.zahlText(z.menge)} {einheit}</td>
         <td>{datum(z.termin)}{z.kw ? <span className="auf-liefer__kw"> KW {z.kw}</span> : null}</td>
-        <td>{z.bemerkung}</td></tr>)}</tbody>
+        <td>{z.erledigt ? "✓ geliefert" + (z.bemerkung ? " · " : "") : ""}{z.bemerkung}</td></tr>)}</tbody>
     </table>;
   }
   return <div className={"feld auf-liefer" + (oeffnen ? " auf-liefer--klick" : "")} id="pl-lieferpos"

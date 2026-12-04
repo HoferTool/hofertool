@@ -14,7 +14,7 @@ import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
 import { teilegewichtFragen } from "../../daten/teilegewicht.js";
-import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung } from "./Belege.jsx";
+import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung, auftragOffen } from "./Belege.jsx";
 import { allesLaden, gebucht, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
 
 // Beim Wechsel in den Reiter ist unten nichts offen (Wunsch Patrick 27. November 2026); nur nach
@@ -89,8 +89,8 @@ export function offeneLieferungen(d) {
   d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((b) => {
     // Im Gewatec erledigte Positionen (erledigt_gewatec, seit 1.989.2) sind nicht mehr offen
     (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && !(p.daten || {}).erledigt_gewatec).forEach((p) => {
-      const g = geliefert(d, p);
-      const offen = Math.max(0, zahl(p.menge) - g);
+      // offen wie im Gewatec: erledigte Fälligkeiten zählen nicht mehr (auftragOffen, seit 1.1070.0)
+      const offen = auftragOffen(d, p);
       if (!(offen > 0)) return;
       let faellig = p.termin || "";
       const abr = (p.daten || {}).abrufe || [], ver = abrufVerteilung(d, p);

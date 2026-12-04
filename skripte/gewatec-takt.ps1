@@ -137,8 +137,25 @@ function LesenPPS {
   try {
     # Gleiche Auswahl wie im Test vom 29. November 2026 (offenes, dazu die letzten Wochen)
     $F = @(Holen $verb $tr "vFaelligkeitsposition" "Aktuell = 1 AND Erledigt = 0" | Where-Object { (Feld $_ "Aktuell") -eq "1" -and (Feld $_ "Erledigt") -eq "0" })
-    $erg["vFaelligkeitsposition"] = $F
     $offAP = Menge $F "Auftragsposition"
+    # Seit 4.12.2026 (Patrick: „es müssen alle daten drin sein inkl. lieferungen“) zu jeder Auftragsposition
+    # mit offenen Fälligkeiten auch die schon erledigten und alle Lieferungen (jedes Alter), damit der
+    # Lieferplan im HOFER-ERP gleich aussieht wie im Gewatec (2026006819: 3 Fälligkeiten, 2 Lieferungen)
+    $woFA = 'Aktuell = 1 AND Auftragsposition IN (' + $offen + ')'
+    $FA = @(Holen $verb $tr "vFaelligkeitsposition" $woFA | Where-Object { (Feld $_ "Aktuell") -eq "1" -and $offAP.Contains((Feld $_ "Auftragsposition")) })
+    $erg["vFaelligkeitsposition"] = $FA
+    $woLA = 'AuftragsPosition IN (' + $offen + ')'
+    $LA = @(Holen $verb $tr "vLieferscheinPosition" $woLA | Where-Object { $offAP.Contains((Feld $_ "AuftragsPosition")) })
+    $lkA = Menge $LA "Lieferscheinkopf"
+    $kopfA = @{}
+    foreach ($z in (Holen $verb $tr "vLieferscheinKopf" ('Lieferscheinkopf IN (SELECT p.Lieferscheinkopf FROM "DBA"."vLieferscheinPosition" p WHERE p.' + $woLA + ')'))) {
+      $id = Feld $z "Lieferscheinkopf"; if ($lkA.Contains($id)) { $kopfA[$id] = $z }
+    }
+    foreach ($z in $LA) {
+      $k = $kopfA[(Feld $z "Lieferscheinkopf")]
+      if ($k) { $z["LieferscheinIDIntern"] = (Feld $k "LieferscheinIDIntern"); $z["Lieferscheindatum"] = (Feld $k "Lieferscheindatum") }
+    }
+    $erg["lieferplan_lieferungen"] = $LA
     $AP = @(Holen $verb $tr "vAuftragsPosition" ("Auftrag IN (" + $offenAU + ") OR Auftragsdatum >= " + (Tag 60)))
     $offAU = New-Object 'System.Collections.Generic.HashSet[string]'
     foreach ($z in $AP) { if ($offAP.Contains((Feld $z "AuftragsPosition"))) { [void]$offAU.Add((Feld $z "Auftrag")) } }
@@ -172,7 +189,7 @@ function LesenPPS {
     $erg["vKundenRechnungsanschrift"] = @(Holen $verb $tr "vKundenRechnungsanschrift")
     $erg["vArtikel"] = @(Holen $verb $tr "vArtikel" ("ErstellungsDatum >= " + (Tag 60)) | Where-Object { AbTag $_ "ErstellungsDatum" 60 })
     $d60 = Tag 60
-    Pruefen $verb $tr "vFaelligkeitsposition" $F "Aktuell = 1 AND Erledigt = 0" "Auftragsposition"
+    Pruefen $verb $tr "vFaelligkeitsposition" $FA $woFA "Auftragsposition"
     PruefenBezug "Auftragspositionen zu offenen Fälligkeiten" $F "Auftragsposition" $erg["vAuftragsPosition"] "AuftragsPosition"
     PruefenBezug "Aufträge zu Auftragspositionen" $erg["vAuftragsPosition"] "Auftrag" $erg["vAuftrag"] "Auftrag"
     Pruefen $verb $tr "vLieferscheinKopf" $LK $woLK "Lieferscheinkopf"

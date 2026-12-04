@@ -112,7 +112,8 @@ export async function lieferpositionenLaden(auftrag) {
 // Lieferplan einer Position: die Abrufe, sonst die Position selbst als eine Lieferung
 export function lieferZeilen(p) {
   const ab = ((p && p.daten) || {}).abrufe || [];
-  const zeilen = ab.length ? ab.map((x) => ({ menge: Number(x.menge) || 0, termin: x.termin || "", kw: x.kw || "", bemerkung: x.bemerkung || "" }))
+  // erledigt: im Gewatec schon geliefert (seit 1.1070.0 kommen auch diese mit)
+  const zeilen = ab.length ? ab.map((x) => ({ menge: Number(x.menge) || 0, termin: x.termin || "", kw: x.kw || "", bemerkung: x.bemerkung || "", erledigt: !!x.erledigt }))
     : [{ menge: Number(p && p.menge) || 0, termin: (p && p.termin) || "", kw: "", bemerkung: "" }];
   return zeilen.sort((a, b) => String(a.termin || "9").localeCompare(String(b.termin || "9")));
 }

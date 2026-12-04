@@ -17,7 +17,7 @@ import { beilagenFragen } from "./Beilagen.jsx";
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
-  partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, belegSumme, chargeVerfolgen, hauptAdresse,
+  partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt,
 } from "../../daten/erp.js";
@@ -923,7 +923,20 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
 }
 
 export function geliefert(d, p) {
-  return folgePositionen(d, p.id, "lieferschein").reduce((s, x) => s + zahl(x.menge), 0);
+  const erp = p.id ? folgePositionen(d, p.id, "lieferschein") : [];
+  return erp.reduce((s, x) => s + zahl(x.menge), 0) + gwGeliefert(d, p, erp);
+}
+
+// Offene Menge einer Auftragsposition: mit Lieferplan die Summe der noch offenen Fälligkeiten wie im
+// Gewatec (dort zählt eine erledigte Fälligkeit nicht mehr, Mehrlieferung bleibt Überlieferung: 2026006819
+// mit 2 × 260 auf 2 × 250 erledigt hat offen 500, nicht 480), dazu was noch nicht eingeplant ist
+export function auftragOffen(d, p) {
+  const abr = (p.daten || {}).abrufe || [];
+  if (!abr.length) return Math.max(0, zahl(p.menge) - geliefert(d, p));
+  const da = abrufVerteilung(d, p);
+  const offen = abr.reduce((s, z, i) => s + Math.max(0, zahl(z.menge) - da[i]), 0);
+  const ungeplant = zahl(p.menge) - abr.reduce((s, z) => s + zahl(z.menge), 0);
+  return offen + Math.max(0, ungeplant - da.frei);
 }
 
 // Abrufe eines Rahmenauftrags, abgehakt nach der gelieferten Menge
@@ -935,7 +948,7 @@ function Lieferplan({ d, p }) {
       const da = ver[i];
       // Bemerkung mit anzeigen: dort stehen z. B. die Bestellnummern der Abrufe (Patrick 30. November 2026)
       return <li key={i} className={da >= m ? "erp-gut" : ""}>{lpText(x)}: {mengeText(m)}
-        {da > 0 && da < m ? " (" + mengeText(da) + " geliefert)" : da >= m ? " ✓" : ""}
+        {da > 0 && da < m ? " (" + mengeText(da) + " geliefert)" : da >= m ? " ✓" + (x.erledigt ? " erledigt" : "") : ""}
         {x.bemerkung ? <span className="erp-abrufe__bem" data-erp-abruf-bem=""> · {x.bemerkung}</span> : null}</li>;
     })}</ul>
   );
@@ -1063,7 +1076,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
         </div>
         <div>
           {istText && <KF label={istText} nurLesen rechts wert={mengeText(ist) + " " + (p.einheit || "")} />}
-          {istText && <KF label="Offene Menge" nurLesen rechts wert={mengeText(Math.max(0, zahl(p.menge) - ist)) + " " + (p.einheit || "")} />}
+          {istText && <KF label="Offene Menge" nurLesen rechts wert={mengeText(b.typ === "auftrag" ? auftragOffen(d, p) : Math.max(0, zahl(p.menge) - ist)) + " " + (p.einheit || "")} />}
           {(p.daten.abrufe || []).length > 0 && <KF label="Lieferplan" nurLesen wert={(p.daten.abrufe || []).length + " Fälligkeiten"}
             menue={[["Lieferplan öffnen", () => lieferplanOeffnen(d, aussen, b, p, frisch)]]} />}
           <KF label="Text" name="text" typ="textarea" zeilen={4} wert={w.text} setzen={set("text")} breit />
@@ -1104,9 +1117,17 @@ function lpZeileSetzen(z, name, x) {
 
 function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen }) {
   const setZ = (i, name, x) => setZeilen(zeilen.map((z, j) => (j === i ? lpZeileSetzen(z, name, x) : z)));
-  const lieferungen = p.id ? folgePositionen(d, p.id, "lieferschein").map((x) => ({ x, ls: d.belegMap.get(x.beleg_id) })).filter((z) => z.ls)
-    .sort((u, v) => (u.ls.datum || "").localeCompare(v.ls.datum || "")) : [];
-  const gesamt = lieferungen.reduce((s, z) => s + zahl(z.x.menge), 0);
+  // Verknüpfte Lieferscheine im HOFER-ERP und dazu die Lieferungen aus dem Gewatec (seit 1.1070.0); ein
+  // Gewatec-Lieferschein, den es im HOFER-ERP gibt, lässt sich auch öffnen
+  const erp = p.id ? folgePositionen(d, p.id, "lieferschein") : [];
+  const lsNr = new Map();
+  const gwL = gwLieferungen(d, p, erp);
+  if (gwL.length) d.belege.forEach((x) => { if (x.typ === "lieferschein") lsNr.set(x.nr, x); });
+  const lieferungen = erp.map((x) => ({ key: x.id, menge: zahl(x.menge), ls: d.belegMap.get(x.beleg_id) })).filter((z) => z.ls)
+    .map((z) => ({ ...z, nr: z.ls.nr, datum: z.ls.datum || "" }))
+    .concat(gwL.map((g, i) => ({ key: "gw" + i, menge: zahl(g.menge), nr: g.nr || "", datum: g.datum || "", ls: lsNr.get(g.nr) || null, gw: true })))
+    .sort((u, v) => u.datum.localeCompare(v.datum) || String(u.nr).localeCompare(String(v.nr)));
+  const gesamt = lieferungen.reduce((s, z) => s + z.menge, 0);
   const heute0 = heute();
   let rueck = 0, kum = 0, faelligBis = 0;
   const ver = abrufVerteilung(d, p, zeilen);
@@ -1120,6 +1141,8 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen }) {
   });
   const summe = zeilen.reduce((s, z) => s + zahl(z.menge), 0);
   const menge = zahl(p.menge);
+  // Offen wie im Gewatec: Summe der offenen Fälligkeiten (erledigte zählen nicht mehr)
+  const offenSumme = verteilt.reduce((s, v) => s + Math.max(0, v.m - v.da), 0);
   const zeichen = (v) => (v.m && v.da >= v.m ? <span className="lp-z lp-z--gut" title="geliefert">✓</span>
     : v.faellig ? <span className="lp-z lp-z--rot" title="im Rückstand">●</span> : <span className="lp-z lp-z--offen" title="offen">●</span>);
   return (
@@ -1161,11 +1184,13 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen }) {
             <thead><tr><th /><th className="rechts">Pos.</th><th>Datum</th><th>KW</th><th className="rechts">Menge</th><th>Lieferschein</th></tr></thead>
             <tbody>
               {!lieferungen.length && <tr><td colSpan={6} className="gf-tab__leer">Noch nichts geliefert.</td></tr>}
-              {lieferungen.map(({ x, ls }, i) => <tr key={x.id} className="lp-gut lp-klick" onClick={() => belegOeffnen(d, aussen, ls)}>
+              {lieferungen.map((z, i) => <tr key={z.key} className={"lp-gut" + (z.ls ? " lp-klick" : "")} data-erp-lp-lief={z.gw ? "gewatec" : "erp"}
+                onClick={z.ls ? () => belegOeffnen(d, aussen, z.ls) : undefined}>
                 <td><span className="lp-z lp-z--gut">●</span></td>
-                <td className="rechts">{i + 1}</td><td>{datumText(ls.datum)}</td><td>{ls.datum ? kwText(ls.datum) : ""}</td>
-                <td className="rechts">{mengeText(x.menge)}</td><td><button type="button" className="gf-verweis lp-ls-link" data-erp-lp-ls={ls.nr}
-                  title="Lieferschein öffnen" onClick={(e) => { e.stopPropagation(); belegOeffnen(d, aussen, ls); }}>{ls.nr} öffnen</button></td>
+                <td className="rechts">{i + 1}</td><td>{datumText(z.datum)}</td><td>{z.datum ? kwText(z.datum) : ""}</td>
+                <td className="rechts">{mengeText(z.menge)}</td><td>{z.ls ? <button type="button" className="gf-verweis lp-ls-link" data-erp-lp-ls={z.nr}
+                  title="Lieferschein öffnen" onClick={(e) => { e.stopPropagation(); belegOeffnen(d, aussen, z.ls); }}>{z.nr} öffnen</button>
+                  : <span data-erp-lp-ls={z.nr} title="Lieferschein im Gewatec">{z.nr}</span>}</td>
               </tr>)}
             </tbody>
           </table></div>
@@ -1173,9 +1198,9 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen }) {
       </div>
       <div className="lp-summen">
         <div><span>Rückstände</span><b className={rueck > 0 ? "erp-rot" : ""} data-erp-lp-rueck="">{mengeText(rueck)}</b></div>
-        <div><span>Lieferungen</span><b>{mengeText(gesamt)}</b></div>
-        <div><span>Offen</span><b>{mengeText(Math.max(0, summe - gesamt))}</b></div>
-        <div><span>Unter-/Überlieferung</span><b title="Geliefert minus fällig bis heute">{mengeText(gesamt - faelligBis)}</b></div>
+        <div><span>Lieferungen</span><b data-erp-lp-lieferungen="">{mengeText(gesamt)}</b></div>
+        <div><span>Offen</span><b data-erp-lp-offen="">{mengeText(offenSumme)}</b></div>
+        <div><span>Unter-/Überlieferung</span><b title="Geliefert minus fällig bis heute" data-erp-lp-ueber="">{mengeText(gesamt - faelligBis)}</b></div>
         <div><span>Fälligkeiten</span><b>{mengeText(summe)}</b></div>
       </div>
     </div>
@@ -1443,7 +1468,18 @@ export function abrufVerteilung(d, p, liste) {
     }
     frei += m;
   }
-  abr.forEach((z, i) => { const n = Math.min(frei, Math.max(0, zahl(z.menge) - da[i])); da[i] += n; frei -= n; });
+  // Lieferungen aus dem Gewatec ohne Gegenstück im HOFER-ERP (seit 1.1070.0)
+  frei += gwGeliefert(d, p);
+  // Im Gewatec erledigte Fälligkeiten (erledigt, seit 1.1070.0) zuerst: sie gelten als ganz geliefert und
+  // nehmen, was im Gewatec darauf geliefert wurde (geliefert); Mehrlieferung bleibt Überlieferung wie im
+  // Gewatec und deckt keine offene Fälligkeit (2026006819: 2 × 260 auf 2 × 250, die 500 bleiben offen)
+  abr.forEach((z, i) => {
+    if (!z.erledigt) return;
+    const n = Math.min(frei, Math.max(0, zahl(z.geliefert ?? z.menge) - da[i]));
+    frei -= n; da[i] = Math.max(zahl(z.menge), da[i]);
+  });
+  abr.forEach((z, i) => { if (z.erledigt) return; const n = Math.min(frei, Math.max(0, zahl(z.menge) - da[i])); da[i] += n; frei -= n; });
+  da.frei = frei;
   return da;
 }
 
@@ -1467,7 +1503,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
   const pos = zuLs
     ? d.belege.filter((x) => x.typ === "auftrag" && x.partner_id === zuLs.partner_id && x.status !== "storniert" && x.status !== "abgeschlossen")
       .flatMap((x) => (d.posJe.get(x.id) || []).filter((p) => p.artikel_id && !(p.daten || {}).erledigt_gewatec
-        && zahl(p.menge) - geliefert(d, p) > 1e-9).map((p) => { auftragJe.set(p.id, x); return p; }))
+        && auftragOffen(d, p) > 1e-9).map((p) => { auftragJe.set(p.id, x); return p; }))
     : (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && (!nurPos || p.id === nurPos));
   // Offene Fälligkeiten je Position als Auswahl [index, Text, offen]
   const faelligWahl = (p) => {
@@ -1477,7 +1513,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       .filter((x) => x[2] > 1e-9);
   };
   const [w, setW] = useState(() => pos.map((p) => {
-    const offen = Math.max(0, zahl(p.menge) - geliefert(d, p));
+    const offen = auftragOffen(d, p);
     const ch = chargenWahl(d, p.artikel_id, posIdx(d, p));
     const fw = faelligWahl(p);
     const vor = fw.length ? Math.min(offen, fw[0][2]) : offen;
@@ -1514,7 +1550,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
     const f = faelligWahl(p).find((x) => x[0] === v);
     const ch = chargenWahl(d, p.artikel_id, posIdx(d, p));
     const lager = ch.reduce((s2, c) => s2 + c[2].menge, 0);
-    const offen = Math.max(0, zahl(p.menge) - geliefert(d, p));
+    const offen = auftragOffen(d, p);
     setW((l) => l.map((x, j) => (j === i ? { ...x, faellig: v, teile: chargenVorschlag(ch, Math.min(f ? f[2] : offen, offen, lager)) } : x)));
   };
   const summe = (x) => x.teile.reduce((s2, t) => s2 + zahl(t.menge), 0);

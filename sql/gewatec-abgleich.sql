@@ -326,7 +326,7 @@ create or replace function public.gewatec_abgleich() returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   z jsonb := '{}'::jsonb; n int; hinweise text[] := '{}'; v_nr text; d jsonb; k jsonb; dt timestamptz;
-  liste jsonb; det jsonb := '{}'::jsonb; kalk_neu jsonb := '[]'::jsonb;
+  liste jsonb; det jsonb := '{}'::jsonb; kalk_neu jsonb := '[]'::jsonb; mit_lf boolean;
 begin
   if not (select gw_darf()) then raise exception 'keine Berechtigung'; end if;
   -- nie gleichzeitig mit dem Zurücksetzen des Teststands (sql/erp-teststand.sql)
@@ -364,19 +364,49 @@ begin
   select count(*), coalesce(jsonb_agg(x.e), '[]') into n, liste from x;
   z := z || jsonb_build_object('artikel_neu', n); if n > 0 then det := det || jsonb_build_object('artikel_neu', liste); end if;
 
-  -- 2. Kundenaufträge: offene Fälligkeiten je Auftragsposition
+  -- 2. Kundenaufträge: Fälligkeiten je Auftragsposition, die noch offene Fälligkeiten hat.
+  -- Seit 1.1070.0 (Patrick 4. Dezember 2026 beim Vergleich von 2026006819: „es müssen alle daten drin sein
+  -- inkl. lieferungen“, „ich denke das ist über all so“) mit den im Gewatec schon erledigten Fälligkeiten
+  -- (erledigt, geliefert = Faelligkeitsmenge, die Gewatec-Menge darauf) und den Lieferungen (daten.lieferungen_gw).
+  -- Menge der Position = alle Fälligkeiten wie im Gewatec („Fälligkeiten 1'000“), nicht mehr nur die offenen.
+  -- Die erledigten kommen erst, seit gewatec-takt.ps1 sie mitschickt; vorher blieb alles wie bisher.
   create temp table t_f on commit drop as
     select daten->>'Auftragsposition' ap, gw_d(daten->>'Faelligkeitsdatum') t,
       trim_scale(coalesce(gw_n(daten->>'AngezeigteMenge'), gw_n(daten->>'Faelligkeitsmenge'), 0)) m,
       coalesce(daten->>'Bemerkung', '') bem,
-      (daten->>'Abruf' = '1' or to_char(gw_d(daten->>'Faelligkeitsdatum'), 'MM-DD') = '12-31') ab
-    from gewatec_roh where quelle = 'vFaelligkeitsposition' and daten->>'Aktuell' = '1' and daten->>'Erledigt' = '0';
+      coalesce(daten->>'Erledigt', '0') = '1' erl,
+      trim_scale(coalesce(gw_n(daten->>'Faelligkeitsmenge'), gw_n(daten->>'AngezeigteMenge'), 0)) gm,
+      gw_n(daten->>'FaelligkeitsNr') fnr,
+      (coalesce(daten->>'Erledigt', '0') <> '1'
+       and (daten->>'Abruf' = '1' or to_char(gw_d(daten->>'Faelligkeitsdatum'), 'MM-DD') = '12-31')) ab
+    from (select distinct on (daten->>'Faelligkeitsposition') daten from gewatec_roh
+          where quelle = 'vFaelligkeitsposition' and daten->>'Aktuell' = '1'
+          order by daten->>'Faelligkeitsposition', id desc) x;
+  -- nur Positionen mit mindestens einer offenen Fälligkeit (ganz erledigte: unten erledigt_gewatec)
+  delete from t_f f where not exists (select 1 from t_f o where o.ap = f.ap and not o.erl);
+  -- Lieferungen je Auftragsposition (gewatec-takt.ps1 schickt sie als „lieferplan_lieferungen“ mit
+  -- Lieferschein-Nr. aus dem Kopf). Die Ansicht wiederholt Positionen je Lieferplan: nur einmal.
+  mit_lf := exists (select 1 from gewatec_roh where quelle = 'lieferplan_lieferungen');
+  create temp table t_lf on commit drop as
+    select ap, jsonb_agg(jsonb_strip_nulls(jsonb_build_object('nr', nr, 'pos', pos, 'datum', datum::text,
+        'menge', case when rueck then -abs(menge) else menge end, 'rueck', case when rueck then true end)) order by datum, nr, pos) lieferungen
+    from (select distinct on (daten->>'LieferscheinPosition') daten->>'AuftragsPosition' ap,
+            nullif(trim(daten->>'LieferscheinIDIntern'), '') nr, gw_n(daten->>'LieferscheinPosNr')::int pos,
+            coalesce(gw_d(daten->>'Lieferdatum'), gw_d(daten->>'Lieferscheindatum')) datum,
+            trim_scale(coalesce(gw_n(daten->>'Liefermenge'), gw_n(daten->>'Menge'), 0)) menge,
+            coalesce(daten->>'Ruecklieferung', '0') = '1' rueck
+          from gewatec_roh where quelle = 'lieferplan_lieferungen'
+          order by daten->>'LieferscheinPosition', id desc) x
+    group by ap;
   create temp table t_ap on commit drop as
-    select ap,
-      jsonb_agg(case when ab then jsonb_build_object('kw', '', 'bis', t::text, 'abruf', true, 'menge', m, 'termin', '', 'bemerkung', bem)
-        else jsonb_build_object('kw', to_char(t, 'IW/IY'), 'menge', m, 'termin', t::text, 'bemerkung', bem) end order by ab, t) abrufe,
-      sum(m) menge, coalesce(min(t) filter (where not ab), min(t)) termin, bool_or(ab) rahmen
-    from t_f group by ap;
+    select f.ap,
+      jsonb_agg(case when f.ab then jsonb_build_object('kw', '', 'bis', f.t::text, 'abruf', true, 'menge', f.m, 'termin', '', 'bemerkung', f.bem)
+        else jsonb_build_object('kw', to_char(f.t, 'IW/IY'), 'menge', f.m, 'termin', f.t::text, 'bemerkung', f.bem)
+             || case when f.erl then jsonb_build_object('erledigt', true, 'geliefert', f.gm) else '{}'::jsonb end
+        end order by f.ab, f.t, f.fnr) abrufe,
+      sum(f.m) menge, coalesce(min(f.t) filter (where not f.ab and not f.erl), min(f.t) filter (where not f.erl)) termin, bool_or(f.ab) rahmen,
+      case when mit_lf then coalesce((select l.lieferungen from t_lf l where l.ap = f.ap), '[]'::jsonb) end lieferungen
+    from t_f f group by f.ap;
 
   if (select count(*) from t_ap) < 50 then
     hinweise := hinweise || 'Aufträge übersprungen: zu wenige offene Fälligkeiten geliefert'::text;
@@ -384,10 +414,12 @@ begin
     -- offene Positionen nachführen (nicht, wenn im HOFER-ERP schon selbst geliefert wurde)
     with x as (update erp_positionen p set menge = a.menge, termin = a.termin, termin_kw = to_char(a.termin, 'IW/IY'),
       daten = (p.daten - 'erledigt_gewatec') || jsonb_build_object('abrufe', a.abrufe)
+              || case when a.lieferungen is not null then jsonb_build_object('lieferungen_gw', a.lieferungen) else '{}'::jsonb end
     from t_ap a, erp_belege b
     where b.id = p.beleg_id and b.typ = 'auftrag' and b.daten ? 'gewatec' and p.daten->'gewatec'->>'AuftragsPosition' = a.ap
       and not exists (select 1 from erp_positionen q join erp_belege qb on qb.id = q.beleg_id where q.bezug_id = p.id and not qb.daten ? 'gewatec')
       and (p.menge is distinct from a.menge or p.termin is distinct from a.termin or p.daten->'abrufe' is distinct from a.abrufe
+           or (a.lieferungen is not null and p.daten->'lieferungen_gw' is distinct from a.lieferungen)
            or p.daten ? 'erledigt_gewatec')
       returning b.nr || ' Pos. ' || p.pos as e)
     select count(*), coalesce(jsonb_agg(x.e), '[]') into n, liste from x;
@@ -445,7 +477,7 @@ begin
       p.daten->>'Beschreibung', coalesce(o.menge, trim_scale(gw_n(p.daten->>'Menge'))), coalesce(nullif(p.daten->>'kuerzel', ''), 'Stk'),
       gw_n(p.daten->>'Preis'), o.termin, to_char(o.termin, 'IW/IY'),
       jsonb_strip_nulls(jsonb_build_object('pe', gw_pe(p.daten->>'PreisPro'), 'idx', coalesce(p.daten->>'Zeichnungsindex', ''),
-        'abrufe', o.abrufe, 'gewatec', p.daten))
+        'abrufe', o.abrufe, 'lieferungen_gw', o.lieferungen, 'gewatec', p.daten))
     from gewatec_roh p
     join t_au t on t.nr = p.daten->>'AuftragsIDIntern'
     join erp_belege b on b.typ = 'auftrag' and b.nr = t.nr
