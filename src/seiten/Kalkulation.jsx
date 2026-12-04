@@ -502,34 +502,63 @@ function enterWeiter(e) {
   if (ziel.select && ziel.tagName === "INPUT") ziel.select();
 }
 
-// Eine Tabelle, die genau den Bildschirm füllt: die Zeilen teilen sich die
-// Höhe unter der Tabelle bis zum unteren Rand, so ist auf kleinen
-// Bildschirmen nichts zu rollen und auf grossen wird es grösser
-// (Patrick 27. Oktober 2026: „ich will nicht scrollen“, „kann grösser werden nach unten“)
+// Eine Tabelle, die genau den verfügbaren Platz füllt: die Zeilen teilen sich
+// die Höhe bis zum unteren Rand, Schrift und Felder wachsen mit, so ist auf
+// kleinen Bildschirmen nichts zu rollen und auf grossen wird es grösser
+// (Patrick 27. Oktober 2026: „ich will nicht scrollen“, „kann grösser werden nach unten“).
+// Seit die Kalkulation als Fenster aufgeht (1.886.0), rollt nicht mehr die Seite,
+// sondern .kalk-fenster; darum wird dort gemessen. Und die Tabelle nutzt auch die
+// Breite, bleibt aber immer ganz sichtbar (Patrick 4. Dezember 2026: „passe es ans
+// fenster an, man muss aber immer alles sehen ohne scrollen“).
 function useBildschirmHoch() {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const t = ref.current;
     if (!t) return undefined;
+    const fenster = t.closest(".kalk-fenster");
+    const roll = fenster || document.scrollingElement;
+    const huelle = t.parentElement;
+    let laeuft = false;
     const passen = () => {
+      if (laeuft || !t.isConnected) return;
+      laeuft = true;
       const zeilen = t.querySelectorAll("tr").length || 1;
-      const seite = document.scrollingElement;
       const setzen = (kz) => t.style.setProperty("--kz", kz + "px");
-      // Zuerst gross schätzen, dann messen und verkleinern, bis die Seite
-      // nicht mehr rollt: Schrift und Felder machen Zeilen oft höher als --kz
-      const oben = t.getBoundingClientRect().top + window.scrollY;
-      let kz = Math.max(12, Math.min(34, Math.floor((window.innerHeight - oben - 40) / zeilen)));
+      // Höchste erlaubte Höhe: beim Fenster seine Grenze (max-height), sonst der Bildschirm
+      let grenze = window.innerHeight, oben = t.getBoundingClientRect().top;
+      if (fenster) {
+        const cs = getComputedStyle(fenster);
+        const mh = parseFloat(cs.maxHeight);
+        grenze = Math.min(window.innerHeight, Number.isFinite(mh) ? mh : fenster.clientHeight) - parseFloat(cs.paddingBottom || 0);
+        oben = t.getBoundingClientRect().top - fenster.getBoundingClientRect().top + fenster.scrollTop;
+      } else oben += window.scrollY;
+      const zuHoch = () => roll.scrollHeight - roll.clientHeight;
+      const zuBreit = () => (huelle ? huelle.scrollWidth - huelle.clientWidth : 0);
+      // Zuerst gross schätzen, dann messen und verkleinern, bis nichts mehr rollt:
+      // Schrift und Felder machen Zeilen oft höher als --kz
+      let kz = Math.max(9, Math.min(48, Math.floor((grenze - oben - 24) / zeilen)));
       setzen(kz);
-      for (let i = 0; i < 25 && kz > 12; i++) {
-        const zuViel = seite.scrollHeight - window.innerHeight;
-        if (zuViel <= 0) break;
-        kz = Math.max(12, kz - Math.max(1, Math.floor(zuViel / zeilen)));
+      for (let i = 0; i < 40 && kz > 9; i++) {
+        const hoch = zuHoch(), breit = zuBreit();
+        if (hoch <= 0 && breit <= 0) break;
+        const weg = Math.max(hoch > 0 ? Math.ceil(hoch / zeilen) : 0, breit > 0 ? Math.ceil(kz * breit / Math.max(1, t.scrollWidth)) : 0, 1);
+        kz = Math.max(9, kz - weg);
         setzen(kz);
       }
+      // Bleibt unten noch Platz, Zeile um Zeile wieder grösser, solange nichts rollt
+      for (let i = 0; i < 20 && kz < 48 && zuHoch() <= 0 && zuBreit() <= 0; i++) {
+        setzen(kz + 1);
+        if (zuHoch() > 0 || zuBreit() > 0) { setzen(kz); break; }
+        kz += 1;
+      }
+      laeuft = false;
     };
     passen();
+    // Fenster verschieben, grösser ziehen oder als eigenes Browserfenster öffnen
+    const ro = typeof ResizeObserver !== "undefined" && fenster ? new ResizeObserver(() => requestAnimationFrame(passen)) : null;
+    if (ro) ro.observe(fenster);
     window.addEventListener("resize", passen);
-    return () => window.removeEventListener("resize", passen);
+    return () => { window.removeEventListener("resize", passen); if (ro) ro.disconnect(); };
   });
   return ref;
 }

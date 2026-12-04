@@ -18928,3 +18928,16 @@ body.dunkel .auf-hocowahl__menue { background: #1e2633; border-color: #3a4558; }
 .erp-bestand-kurz [data-erp-bestand-kurz] { cursor: pointer; }
 .erp-bestand-kurz [data-erp-bestand-kurz] p { margin: 2px 0; }
 .erp-bestand-kurz__total { font-size: 1.1em; }
+
+/* 1.1069.0: Kalkulation, Reiter Preis und Ergebnis füllen das Fenster auch in der Breite,
+   Schrift wächst mit der Zeilenhöhe --kz (Patrick 4. Dezember 2026: „das ist zu klein
+   dargestellt. passe es ans fenster an, man muss aber immer alles sehen ohne scrollen“). */
+.kalk-preis-karte .kalk-enger { width: 100%; min-width: 0; }
+.kalk-enger td, .kalk-enger th { font-size: clamp(9px, calc(var(--kz) * 0.75), 24px); padding-left: calc(var(--kz) * 0.4); padding-right: calc(var(--kz) * 0.4); }
+.kalk-enger td.rechts, .kalk-enger th.rechts { min-width: 6em; }
+.kalk-kompakt .kalk-enger input.kalk-zelle { width: 7em; height: calc(var(--kz) - 2px); padding-top: 0; padding-bottom: 0; }
+.kalk-enger tr.kalk-eingabe td:first-child { padding-left: calc(var(--kz) * 1.1); }
+.kalk-enger small { font-size: 0.8em; }
+.kalk-enger .kalk-einheit, .kalk-enger td small, .kalk-enger th small { font-size: 0.85em; line-height: 1; }
+.kalk-preis-karte .kalk-enger td, .kalk-preis-karte .kalk-enger th { padding-top: 0; padding-bottom: 0; vertical-align: middle; }
+.kalk-preis-karte .kalk-enger input.kalk-zelle { vertical-align: middle; }
