@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1087.0 (5. Dezember 2026): EB bearbeiten voller
+
+Patrick: „sieht so leer aus, was könnte man machen … mach mal alles“. In Produktion → EB bearbeiten stehen ohne Suche jetzt oben vier Zahlen (bearbeitet und noch nicht bestätigt, diese Woche bearbeitet, laufen ohne bestätigtes Blatt, kommen bald ohne bestätigtes Blatt; Tipp schaltet den Filter bzw. springt zur Liste), darunter „Läuft jetzt“ (je eigene Maschine der laufende Auftrag) und „Kommt bald“ (geplante Aufträge der nächsten 3 Wochen, nicht älter als 14 Tage, höchstens 12), je mit Stand des Blatts und höchstens 8 Zeilen mit „Alle zeigen“. Jede Zeile hat ein kleines Bild der Zeichnung (pdf.js, erst wenn sichtbar, zwei gleichzeitig, Tipp öffnet sie), die Bezeichnung und bei „Zuletzt bearbeitet“ wer zuletzt bearbeitet hat. Neuer Filterknopf „Nur nicht bestätigt“. Heisst der einzige Typ eines Parks gleich wie der Park, steht der Name nur einmal. `src/seiten/produktion/RichtenUebersicht.jsx`; Prüfstand `eb_uebersicht.py`. Externe sehen den Reiter nicht.
+
 ## 1.1085.1 (5. Dezember 2026): TIME-Übergabe wieder weg
 
 Die Anmeldung von 1.1085.0 (TIME aus dem HoferTool gleich angemeldet, `sql/zeit-uebergabe.sql`) ist wieder entfernt. Patrick: „kann es nicht machen und will es auch nicht machen, wenn ich es will komme ich nochmal, mach es weg“ (das SQL hätte er auf dem eigenen Server einspielen müssen). Im Git-Verlauf (Commit 19cd479).

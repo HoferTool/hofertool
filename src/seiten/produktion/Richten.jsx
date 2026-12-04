@@ -25,8 +25,9 @@ import { einrichtblattAppOeffnen } from "../../einrichtblatt/Blatt.jsx";
 import { dokZeigen } from "../../teile/DokAbruf.jsx";
 import { protokollWwZeigen } from "../../pad/Werkzeugwechsel.jsx";
 import { stueckzeitText, laengeText } from "../../daten/stueckzahl.js";
+import { Zahlen, Lage, Vorschau, lageBerechnen, zusatzLaden } from "./RichtenUebersicht.jsx";
 
-const gemerkt = { suche: "", typ: null };
+const gemerkt = { suche: "", typ: null, nurOffen: false };
 
 // Was an der Maschine dran ist
 function auftragDran(m) {
@@ -119,7 +120,7 @@ function RustInfo({ hoco, zeit }) {
 // „EB OK“ macht daraus ein bearbeitetes.
 async function letzteLaden(typIds) {
   if (!typIds.length) return [];
-  const r = await alt.db.from("einrichtblatt_app").select("hoco_nr,type_id,gut_am,erstellt_am,geaendert_am")
+  const r = await alt.db.from("einrichtblatt_app").select("hoco_nr,type_id,gut_am,gut_von,erstellt_am,geaendert_am,geaendert_von")
     .in("type_id", typIds).order("geaendert_am", { ascending: false }).range(0, 999);
   if (r.error) throw r.error;
   const bearbeitet = (b) => b.gut_am || !b.erstellt_am
@@ -184,9 +185,11 @@ export default function Richten() {
   const [suche, setSuche] = useState(gemerkt.suche);
   // Filter nach Typ (seit 1.183.0, Wunsch Patrick 25. Oktober 2026)
   const [typWahl, setTypWahl] = useState(gemerkt.typ);
+  // Nur Blätter, die noch nicht bestätigt sind (seit 1.1087.0)
+  const [nurOffen, setNurOffen] = useState(gemerkt.nurOffen);
   const frage = useVerzoegert(suche, 250);
   const feld = useRef(null);
-  useEffect(() => { Object.assign(gemerkt, { suche, typ: typWahl }); }, [suche, typWahl]);
+  useEffect(() => { Object.assign(gemerkt, { suche, typ: typWahl, nurOffen }); }, [suche, typWahl, nurOffen]);
   // Am Computer gleich ins Suchfeld tippen; am Tablet nicht, sonst
   // springt die Tastatur auf
   useEffect(() => { if (feld.current && matchMedia("(pointer: fine)").matches) feld.current.focus(); }, []);
@@ -200,6 +203,15 @@ export default function Richten() {
   const filter = typIds.includes(typWahl) ? typWahl : null;
   const passt = (t) => !filter || t === filter;
   const { daten: letzte, neu } = useDaten(() => letzteLaden(typIds), [typIds.join(",")]);
+  // Was an den eigenen Maschinen läuft und bald kommt (seit 1.1087.0)
+  const parkIds = new Set(gruppen.map((p) => p.id));
+  const lage = lageBerechnen(maschinen.filter((m) => parkIds.has(m.park_id) && m.type_id));
+  // Die sichtbaren zuletzt bearbeiteten je Typ
+  const letzteJe = (t) => (letzte || []).filter((b) => b.type_id === t && (!nurOffen || !b.gut_am)).slice(0, filter ? 30 : JE_TYP);
+  const sichtbar = typIds.filter(passt).flatMap(letzteJe);
+  const hocos = [...new Set([...sichtbar.map((b) => b.hoco_nr), ...lage.laeuft.map((x) => x.j.job_number), ...lage.bald.map((x) => x.j.job_number)])].sort();
+  const personen = [...new Set(sichtbar.map((b) => b.geaendert_von || b.gut_von))].sort();
+  const { daten: zusatz, neu: zusatzNeu } = useDaten(() => zusatzLaden(hocos, personen), [hocos.join(","), personen.join(",")]);
   const q = roh(frage);
   const { daten: treffer, neu: sucheNeu, laedt: sucheLaedt } = useDaten(() => sucheLaden(frage), [frage]);
 
@@ -207,7 +219,7 @@ export default function Richten() {
   const bearbeiten = async (h, t) => {
     await oeffnen(h, t);
     const takt = setInterval(() => {
-      if (!document.querySelector(".eba-huelle")) { clearInterval(takt); neu(); sucheNeu(); }
+      if (!document.querySelector(".eba-huelle")) { clearInterval(takt); neu(); sucheNeu(); zusatzNeu(); }
     }, 800);
   };
   // Wo läuft eine HOCO Nr. gerade? Steht bei Treffern und Letzten dabei
@@ -229,6 +241,8 @@ export default function Richten() {
         {[...typIds].sort((a, b) => typName(a).localeCompare(typName(b), "de", { numeric: true })).map((t) => (
           <button key={t} className={"typwahl__knopf" + (filter === t ? " aktiv" : "")} data-richten-typfilter={t}
             aria-pressed={filter === t} onClick={() => setTypWahl(filter === t ? null : t)}>{typName(t)}</button>))}
+        <button className={"typwahl__knopf ri-nuroffen" + (nurOffen ? " aktiv" : "")} data-richten-nuroffen=""
+          aria-pressed={nurOffen} onClick={() => setNurOffen(!nurOffen)}>Nur nicht bestätigt</button>
       </div>}
 
       {q.length >= 2 ? (
@@ -244,27 +258,39 @@ export default function Richten() {
             {!treffer && <p className="ri-leer">Wird gesucht …</p>}
           </div>
         </div>
-      ) : (
+      ) : (<>
+        <Zahlen letzte={(letzte || []).filter((b) => typIds.includes(b.type_id) && passt(b.type_id))}
+          lage={{ laeuft: lage.laeuft.filter((x) => passt(x.m.type_id)), bald: lage.bald.filter((x) => passt(x.m.type_id)) }}
+          zusatz={zusatz} nurOffen={nurOffen} setNurOffen={setNurOffen} />
+        <Lage lage={lage} zusatz={zusatz} typName={typName} darf={darf} bearbeiten={bearbeiten} nurOffen={nurOffen} passt={passt} />
         <div className="karte ri-karte" data-richten-letzte="">
           <h2>Zuletzt bearbeitet</h2>
           {!letzte && <p className="ri-leer">Wird geladen …</p>}
           {letzte && gruppen.map((p) => {
-            const typenMit = p.typen.filter(passt).map((t) => ({ t, liste: letzte.filter((b) => b.type_id === t).slice(0, filter ? 30 : JE_TYP) }))
+            const typenMit = p.typen.filter(passt).map((t) => ({ t, liste: letzteJe(t) }))
               .filter((x) => x.liste.length);
             if (!typenMit.length) return null;
+            // Heisst der einzige Typ gleich wie der Park, nur einmal (vorher
+            // „INDEX“ und darunter „Index“)
+            const gleich = (t) => typName(t).trim().toLowerCase() === String(p.name || "").trim().toLowerCase();
             return (
               <div key={p.id} className="ri-park" data-richten-park={p.id}>
                 <h3 className="ri-park__name">{p.name}</h3>
                 {typenMit.map(({ t, liste }) => (
                   <div key={t} className="ri-typ" data-richten-typ-gruppe={t}>
-                    <h4 className="ri-typ__name">{typName(t)}</h4>
+                    {!(typenMit.length === 1 && gleich(t)) && <h4 className="ri-typ__name">{typName(t)}</h4>}
                     <div className="ri-liste">{liste.map((b) => {
                       const wo = anMaschine(b.hoco_nr, t);
+                      const teil = zusatz && zusatz.teil.get(b.hoco_nr);
+                      const wer = zusatz && zusatz.person.get(b.geaendert_von || b.gut_von);
                       return (
                         <div key={b.hoco_nr} className="ri-zeile ri-zeile--letzte" data-richten-letzt={b.hoco_nr}>
-                          <span className="ri-auftrag"><b>{b.hoco_nr}</b>{wo && <small>läuft auf {wo}</small>}</span>
+                          <Vorschau hoco={b.hoco_nr} url={teil && teil.zeichnung_url} />
+                          <span className="ri-auftrag"><b>{b.hoco_nr}</b>{wo && <small>läuft auf {wo}</small>}
+                            {teil && teil.bezeichnung && <small className="ri-bez">{teil.bezeichnung}</small>}</span>
                           <span><Stand app={b} /></span>
-                          <span><small>{alt.datumZeitKurz(b.geaendert_am)}</small></span>
+                          <span><small>{alt.datumZeitKurz(b.geaendert_am)}</small>
+                            {wer && <small data-richten-wer={b.hoco_nr}>{wer}</small>}</span>
                           <span className="ri-knopf"><button className="knopf knopf--klein" data-richten-bearbeiten={b.hoco_nr}
                             onClick={() => bearbeiten(b.hoco_nr, t)}>{darf ? "Bearbeiten" : "Ansehen"}</button></span>
                         </div>
@@ -275,10 +301,10 @@ export default function Richten() {
               </div>
             );
           })}
-          {letzte && !letzte.some((b) => typIds.includes(b.type_id) && passt(b.type_id)) &&
-            <p className="ri-leer">Noch kein Blatt bearbeitet. Such oben nach der HOCO Nr.</p>}
+          {letzte && !sichtbar.length &&
+            <p className="ri-leer">{nurOffen ? "Alle bearbeiteten Blätter sind bestätigt." : "Noch kein Blatt bearbeitet. Such oben nach der HOCO Nr."}</p>}
         </div>
-      )}
+      </>)}
 
       <p className="ri-erklaerung">Hier änderst du die Einrichtblätter in der App. Im Pad Mode sind sie nur zum Lesen
         und erscheinen dort erst, wenn jemand „EB OK“ gedrückt hat.</p>
