@@ -96,9 +96,13 @@ with sync_playwright() as p:
     if z.locator("[data-qszustand='qs']").count(): fehler.append("Zustand QS Check noch da")
     z.locator("[data-qszustand='geplant']").click(); pg.wait_for_timeout(1200)
     if zustand(pg, "qA") != "geplant": fehler.append("Geplant nicht gesetzt: " + zustand(pg, "qA"))
+    # Geplant heisst seit 1.1074.0: Maschine frei, Knopf „Nächster Auftrag richten“
     z = pg.locator("#pad [data-qsmaschine='m-k1']")
-    if "pad-zustand--geplant" not in (z.locator("[data-qszustand='geplant']").get_attribute("class") or ""):
-        fehler.append("Liste nach Wechsel nicht neu")
+    if not z.locator("[data-qsrichten]").count(): fehler.append("Liste nach Wechsel nicht neu (kein Richten-Knopf)")
+    z.locator("[data-qsrichten]").click()
+    pg.wait_for_selector(".dialog-huelle [data-ja]"); pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(1500)
+    if pg.locator(".dialog-huelle [data-nein]").count(): pg.click(".dialog-huelle [data-nein]"); pg.wait_for_timeout(500)
+    if zustand(pg, "qA") != "ruesten": fehler.append("Richten: nicht auf Rüsten " + zustand(pg, "qA"))
     z.locator("[data-qszustand='laeuft']").click(); pg.wait_for_timeout(1200)
     if zustand(pg, "qA") != "laeuft": fehler.append("Läuft nicht gesetzt")
 
@@ -111,9 +115,20 @@ with sync_playwright() as p:
         pg.click(".zifferblock [data-zbnein]")
     art_info(pg, 3, 7); kein_rest(pg); pg.wait_for_timeout(1500)
     if zustand(pg, "qA") != "fertig": fehler.append("nicht beendet: " + zustand(pg, "qA"))
-    if zustand(pg, "qB") != "ruesten": fehler.append("Nächster nicht auf Rüsten: " + zustand(pg, "qB"))
+    # Seit 1.1074.0 bleibt der nächste geplant, die Maschine ist frei
+    if zustand(pg, "qB") != "geplant": fehler.append("Nächster nicht mehr geplant: " + zustand(pg, "qB"))
+    z = pg.locator("#pad [data-qsmaschine='m-k1']")
+    if z.locator("[data-qszustand]").count(): fehler.append("Freie Maschine zeigt noch Zustände")
+    if "frei" not in z.inner_text() or "10444-0002" not in z.inner_text():
+        fehler.append("Frei / als Nächstes fehlt: " + z.inner_text())
+    if BILDER: pg.screenshot(path=BILDER + "/qs-frei.png")
+    z.locator("[data-qsrichten]").click()
+    pg.wait_for_selector(".dialog-huelle [data-ja]"); pg.click(".dialog-huelle [data-ja]")
+    pg.wait_for_timeout(1500)
+    if pg.locator(".dialog-huelle [data-nein]").count(): pg.click(".dialog-huelle [data-nein]"); pg.wait_for_timeout(500)
+    if zustand(pg, "qB") != "ruesten": fehler.append("Richten setzt nicht auf Rüsten: " + zustand(pg, "qB"))
     if "10444-0002" not in pg.locator("#pad [data-qsmaschine='m-k1']").inner_text():
-        fehler.append("Nächster steht nicht in der Zeile")
+        fehler.append("Nächster steht nach Richten nicht in der Zeile")
 
     # Neu laden oben: danach wieder dieselbe Liste
     with pg.expect_navigation():

@@ -2,7 +2,10 @@
 //  STAND EINES FERTIGUNGSAUFTRAGS JE ARBEITSGANG
 //  Seit 1.987.0 (Patrick 30. November 2026): Der FA steht immer im
 //  aktuellen Arbeitsgang seines Arbeitsplans und rückt von selbst weiter:
-//    Material bereitstellen   vorerst nur Platzhalter, gilt als erledigt
+//    Material bereitstellen   seit 1.1074.0, solange die Maschine nach dem Ende des
+//                             vorigen Auftrags frei ist und dieser als Nächstes
+//                             wartet (job.bereit), bis „Nächster Auftrag richten“;
+//                             sonst gilt er als erledigt
 //    Maschine einrichten      sobald der Auftrag auf der Planwand startet (Rüsten)
 //    Erstteilprüfung          sobald die QS den Prüfbericht startet
 //    Drehen komplett          ab der Produktionsfreigabe bis an der Maschine abgemeldet
@@ -48,6 +51,8 @@ export function faStandRechnen(fa, info) {
   const job = info.job || null;
   const ps = job ? job.plan_status : (((fa && fa.daten) || {}).planwand || {}).stand;
   const nachRuesten = ps === "laeuft" || ps === "fertig";
+  // Nächster auf einer freien Maschine, noch nicht gerichtet (seit 1.1074.0)
+  const wartet = !!(job && job.bereit && (ps || "geplant") === "geplant");
   const erst = info.erstteil || {};
   const menge = Number(info.menge) || 0;
   const eingelagert = Number(info.eingelagert) || 0;
@@ -64,7 +69,7 @@ export function faStandRechnen(fa, info) {
     const art = agArt(ag);
     let fertig = !!ag.erledigt_am, auto = false, laeuft = false;
     if (!fertig) {
-      if (art === "material") { fertig = true; auto = true; }
+      if (art === "material") { fertig = !wartet; auto = fertig; laeuft = wartet; }
       else if (art === "einrichten") { fertig = nachRuesten || !!erst.begonnen || !!erst.freigabe; auto = fertig; }
       else if (art === "erstteil") { fertig = !!erst.freigabe || nachRuesten; auto = fertig; laeuft = !fertig && !!erst.begonnen; }
       else if (art === "drehen") { fertig = langlaeufer ? endGestartet : ps === "fertig"; auto = fertig; }
@@ -90,7 +95,7 @@ export function faStandRechnen(fa, info) {
     const e = liste.findIndex((x) => x.art === "end" && (x.begonnen_am || x.erledigt_am));
     liste.forEach((x, n) => { if (n < e && !x.fertig) { x.fertig = true; x.auto = true; } });
   }
-  const started = !!(ps === "ruesten" || nachRuesten || erst.begonnen || liste.some((x) => x.erledigt_am || x.begonnen_am) || eingelagert > 0);
+  const started = !!(wartet || ps === "ruesten" || nachRuesten || erst.begonnen || liste.some((x) => x.erledigt_am || x.begonnen_am) || eingelagert > 0);
   const i = started ? liste.findIndex((x) => !x.fertig) : -1;
   const fertig = liste.length > 0 ? liste.every((x) => x.fertig) : zu;
   const text = fertig ? "fertig" : !started ? "offen" : i >= 0 ? (liste[i].bez || "Arbeitsgang " + (liste[i].pos || i + 1)) : "in Arbeit";
@@ -150,5 +155,27 @@ export async function faPlanwandLaden(db, nrn) {
       });
     } catch (_) { /* ohne QS-Stand */ }
   }
+  await bereitMarkieren(db, [...jobJeFa.values()]);
   return { jobJeFa, erstteilJeFa };
+}
+
+// Ist ein geplanter Auftrag der nächste auf einer freien Maschine (dort läuft
+// und rüstet nichts)? Dann steht sein FA bei „Material bereitstellen“
+// (seit 1.1074.0, Patrick 4. Dezember 2026). Setzt job.bereit.
+export async function bereitMarkieren(db, jobs) {
+  const geplant = (jobs || []).filter((j) => j && j.machine_id && (j.plan_status || "geplant") === "geplant");
+  const ids = [...new Set(geplant.map((j) => j.machine_id))];
+  if (!ids.length) return;
+  try {
+    const r = await db.from("jobs").select("id, machine_id, plan_status, planned_from").in("machine_id", ids).is("ended_at", null);
+    const je = new Map();
+    (r.data || []).forEach((x) => { if (!je.has(x.machine_id)) je.set(x.machine_id, []); je.get(x.machine_id).push(x); });
+    geplant.forEach((j) => {
+      const liste = je.get(j.machine_id) || [];
+      if (liste.some((x) => x.plan_status === "laeuft" || x.plan_status === "ruesten")) return;
+      const erster = liste.filter((x) => x.planned_from && x.plan_status !== "fertig")
+        .sort((a, b) => String(a.planned_from).localeCompare(String(b.planned_from)))[0];
+      if (erster && erster.id === j.id) j.bereit = true;
+    });
+  } catch (_) { /* ohne „bereit“ */ }
 }

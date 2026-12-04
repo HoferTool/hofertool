@@ -11,7 +11,13 @@
 //  nächste geplante Auftrag — der kommt als Nächstes an die Reihe und
 //  lässt sich so gleich auf Rüsten setzen. Gewechselt wird über
 //  zustandSetzen, also mit denselben Regeln wie überall: Beenden
-//  fragt nach und nach der Stückzeit, der nächste rückt auf Rüsten.
+//  fragt nach und nach der Stückzeit.
+//
+//  Seit 1.1074.0 (Patrick 4. Dezember 2026): nach dem Beenden ist die
+//  Maschine frei und die Karte leer, nur mit dem Knopf „Nächster Auftrag
+//  richten“ (setzt den nächsten erst dann auf Rüsten). Vorher stand hier
+//  der nächste geplante Auftrag, und das Beenden setzte ihn von selbst
+//  auf Rüsten.
 // =================================================================
 //
 //  Seit 1.62.0 alle Maschinen zusammen, ohne Parkwahl, über die ganze
@@ -54,7 +60,7 @@ export async function qsLaden() {
   });
   // Nach Nummer, wie man beim Rundgang an den Maschinen vorbeikommt
   const zeilen = maschinen
-    .map((m) => ({ m, j: laufend[m.id] || naechster[m.id] || null }))
+    .map((m) => ({ m, j: laufend[m.id] || null, naechster: laufend[m.id] ? null : naechster[m.id] || null }))
     .sort((a, b) => String(a.m.machine_number || "").localeCompare(
       String(b.m.machine_number || ""), "de", { numeric: true }));
 
@@ -90,7 +96,7 @@ async function wechseln(j, wahl) {
       const ok = await alt.nachfragen({
         titel: "Auftrag beenden",
         text: "Auftrag " + j.job_number + " wird abgeschlossen. "
-          + "Der nächste Auftrag auf dieser Maschine rückt nach und steht auf Rüsten.",
+          + "Die Maschine ist danach frei, bis jemand „Nächster Auftrag richten“ drückt.",
         bestaetigen: "Auftrag beenden",
       });
       if (!ok) return;
@@ -99,8 +105,18 @@ async function wechseln(j, wahl) {
     const r = await alt.zustandSetzen(j, wahl);
     alt.meldung(j.job_number + ": " + (wahl === "fertig" ? "beendet." : alt.PLANSTATUS[wahl].name + ".")
       + (r.hinweis ? " " + r.hinweis : ""), "gut");
-    if (wahl === "fertig") { if (r.naechster && r.hinweis) await einrichtblattHinweis(r.naechster, r.naechster.plan_status); }
-    else if (vorher === "geplant") await einrichtblattHinweis(j, wahl);
+    if (wahl !== "fertig" && vorher === "geplant") await einrichtblattHinweis(j, wahl);
+    try { alt.prod.auftraege = await alt.ladeLaufendeAuftraege(); } catch (g) { /* egal */ }
+    padZeichnen();
+  } catch (f) { alt.meldung(alt.fehlertext(f), "fehler"); }
+}
+
+// Freie Maschine: nächsten Auftrag erst jetzt auf Rüsten (seit 1.1074.0)
+async function richten(m) {
+  try {
+    const n = await alt.naechstenRichten(m);
+    if (!n) return;
+    await einrichtblattHinweis(n, "ruesten");
     try { alt.prod.auftraege = await alt.ladeLaufendeAuftraege(); } catch (g) { /* egal */ }
     padZeichnen();
   } catch (f) { alt.meldung(alt.fehlertext(f), "fehler"); }
@@ -190,7 +206,7 @@ export default function QsCheck({ zeilen, teile }) {
       <PadKopf titel="QS Check" zurueck meldungen />
       <div ref={ref} className={klasse} style={{ "--ak-spalten": raster ? raster.spalten : 1 }}>
         {!zeilen.length && <p className="pad__leer">Keine Maschinen.</p>}
-        {raster && zeilen.map(({ m, j }) => {
+        {raster && zeilen.map(({ m, j, naechster }) => {
           const st = j ? (j.plan_status || "geplant") : null;
           const teil = (j && teile[j.job_number]) || {};
           const zeichnung = j ? (j.drawing_url || teil.zeichnung_url || "") : "";
@@ -230,7 +246,15 @@ export default function QsCheck({ zeilen, teile }) {
                       ))}
                     </div>
                   </>
-                ) : <div className="pad-ak__leer">kein Auftrag</div>}
+                ) : (
+                  <div className="pad-ak__leer pad-ak__frei">
+                    <span>{naechster ? "frei" : "kein Auftrag"}</span>
+                    {naechster && <span className="pad-ak__als">als Nächstes {naechster.job_number}</span>}
+                    {naechster && darf &&
+                      <button type="button" className="pad-ak__richten" data-qsrichten={m.id}
+                        onClick={() => richten(m)}>Nächster Auftrag richten</button>}
+                  </div>
+                )}
               </div>
             </div>
           );
