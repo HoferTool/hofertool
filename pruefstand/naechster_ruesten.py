@@ -1,5 +1,6 @@
-# Beim Beenden rückt der nächste Auftrag auf derselben Maschine auf
-# Rüsten, nicht mehr gleich auf „läuft“ (111.106.0, Wunsch 8. Oktober 2026).
+# Seit 1.1074.0 (Patrick 4. Dezember 2026) rückt beim Beenden nichts mehr
+# von selbst nach: die Maschine ist frei, erst „Nächster Auftrag richten“
+# setzt den nächsten auf Rüsten (vorher seit 111.106.0 von selbst).
 # Geprüft im Pad Mode; Produktion, Planwand und Auftragsfenster laufen
 # durch dieselbe Stelle (zustandSetzen). Ein Nächster, der schon auf QS
 # steht, bleibt dort.
@@ -50,9 +51,9 @@ with sync_playwright() as p:
         pg.wait_for_selector("#pad [data-padstatus]"); pg.wait_for_timeout(500)
         pg.click("#pad [data-padstatus]"); pg.wait_for_selector(".dialog-huelle [data-w='fertig']")
         t = pg.inner_text(".dialog-huelle [data-w='fertig']")
-        if "Rüsten" not in t: fehler.append("Auswahl ohne Hinweis auf Rüsten: " + t)
+        if "frei" not in t: fehler.append("Auswahl ohne Hinweis auf frei: " + t)
         pg.click(".dialog-huelle [data-w='fertig']"); pg.wait_for_selector(".dialog-huelle [data-ja]")
-        if "steht auf Rüsten" not in pg.inner_text(".dialog-huelle"): fehler.append("Rückfrage nennt Rüsten nicht")
+        if "Nächster Auftrag richten" not in pg.inner_text(".dialog-huelle"): fehler.append("Rückfrage nennt Richten nicht")
         pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(700)
         # Letzte Stückzahl (seit 1.25.0) überspringen, dann Art. Info
         if pg.locator(".zifferblock h2:has-text('Letzte Stückzahl')").count():
@@ -65,14 +66,23 @@ with sync_playwright() as p:
     aufbauen("geplant")
     beendenImPad()
     if zustand("tA") != "fertig": fehler.append("A nicht beendet: " + zustand("tA"))
-    if zustand("tB") != "ruesten": fehler.append("Nächster nicht auf Rüsten: " + zustand("tB"))
+    if zustand("tB") != "geplant": fehler.append("Nächster nicht mehr geplant: " + zustand("tB"))
+    if zustand("tC") != "geplant": fehler.append("Übernächster verändert: " + zustand("tC"))
+    if "Maschine frei" not in pg.inner_text("body"): fehler.append("Meldung „Maschine frei“ fehlt")
+    pg.wait_for_timeout(800)
+    k = pg.locator("#pad [data-padstatus='start']")
+    if not k.count() or "Nächster Auftrag richten" not in k.inner_text(): fehler.append("Knopf „Nächster Auftrag richten“ fehlt")
+    if "10333-0002" not in pg.inner_text("#pad [data-padfrei]"): fehler.append("Hinweis nennt den Nächsten nicht")
+    pg.screenshot(path="naechster-ruesten.png")
+    k.click(); pg.wait_for_selector(".dialog-huelle [data-ja]")
+    if "10333-0002" not in pg.inner_text(".dialog-huelle"): fehler.append("Rückfrage nennt den Nächsten nicht")
+    pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(1500)
+    while pg.locator(".dialog-huelle [data-nein]").count():
+        pg.locator(".dialog-huelle [data-nein]").last.click(); pg.wait_for_timeout(400)
+    if zustand("tB") != "ruesten": fehler.append("Richten setzt nicht auf Rüsten: " + zustand("tB"))
     if zustand("tC") != "geplant": fehler.append("Übernächster verändert: " + zustand("tC"))
     if pg.evaluate("TEST.daten.jobs.find(j => j.id === 'tB').started_at") != "2026-09-01T04:00:00Z":
         fehler.append("Startzeit des Nächsten verändert")
     if "steht jetzt auf Rüsten" not in pg.inner_text("body"): fehler.append("Meldung fehlt")
-    pg.screenshot(path="naechster-ruesten.png")
-    # Im Pad steht jetzt der gerüstete Auftrag an der Maschine
-    pg.click("#pad [data-padzu]"); pg.wait_for_timeout(600)
-
     br.close()
 print("Nächster auf Rüsten | Fehler:", "; ".join(fehler) if fehler else "keine")

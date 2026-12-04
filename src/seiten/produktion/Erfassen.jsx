@@ -518,9 +518,14 @@ function AltFeld({ maschine, datum, eintrag, auftragId, bisher, neu }) {
 function AuftragFehlt({ maschine, aktionen }) {
   return (
     <div className="auftrag auftrag--leer">
-      <span className="auftrag__nr auftrag__nr--fehlt">Auftrag fehlt</span>
-      {alt.darfSchreiben() && <button className="linkknopf" data-auftrag-start={maschine.id}
-        onClick={() => aktionen.starten(maschine)}>Auftrag wählen</button>}
+      <span className="auftrag__nr auftrag__nr--frei">Maschine frei</span>
+      {/* Nach dem Beenden rückt nichts mehr von selbst nach (seit 1.1074.0,
+          Patrick 4. Dezember 2026): erst dieser Knopf setzt den nächsten auf Rüsten */}
+      {alt.darfSchreiben() && <span className="auftrag__frei">
+        <button className="aw-knopf" data-auftrag-richten={maschine.id}
+          onClick={() => aktionen.richten(maschine)}>Nächster Auftrag richten</button>
+        <button className="linkknopf" data-auftrag-start={maschine.id}
+          onClick={() => aktionen.starten(maschine)}>Auftrag wählen</button></span>}
     </div>
   );
 }
@@ -563,7 +568,7 @@ function AuftragsBlock({ maschine, aktionen, stand, mitte, letzter }) {
             title="Zustand ändern" onClick={() => aktionen.zustand(j)}>{zustand.zeichen} {zustand.name}</button>
           {/* Beenden steht direkt neben dem Zustand (Wunsch Patrick
               12. Oktober 2026), mit denselben Fragen wie überall:
-              letzte Stückzahl, Stückzeit, nächster Auftrag auf Rüsten */}
+              letzte Stückzahl, Stückzeit; danach ist die Maschine frei */}
           {/* Auch Externe beenden ihre Aufträge (Wunsch Patrick 5. November 2026) */}
           {(schreiben || alt.istExtern()) &&
             <button className="aw-knopf aw-knopf--ende" data-auftrag-ende={j.id} data-maschine={maschine.id}
@@ -666,6 +671,11 @@ function auftragsAktionen(neuLaden) {
       if (!wahl) return;
       const auftrag = geplant.find((j) => j.id === wahl);
       try { fertig("Auftrag " + auftrag.job_number + " gestartet.", await alt.zustandSetzen(auftrag, "laeuft")); }
+      catch (f) { alt.meldung(alt.fehlertext(f), "fehler"); }
+    },
+
+    async richten(maschine) {
+      try { if (await alt.naechstenRichten(maschine)) neuLaden(); }
       catch (f) { alt.meldung(alt.fehlertext(f), "fehler"); }
     },
 

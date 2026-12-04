@@ -18965,3 +18965,13 @@ body.dunkel .auf-hocowahl__menue { background: #1e2633; border-color: #3a4558; }
 .pb-fertige__eintrag small { color: #c9d3de; font-size: .78rem; }
 body.dunkel .pb-fertige__eintrag small, body.dunkel .pb-fertige .klein { color: #c9d3de !important; }
 @media (max-width: 1359px) { .pb-fertige { flex-basis: 100%; } .pb-fertige__liste { flex-direction: row; flex-wrap: wrap; max-height: 30vh; } .pb-fertige__eintrag { width: auto; } }
+/* 1.1074.0: freie Maschine im Anlagen Check mit „Nächster Auftrag richten“ */
+#pad .pad-ak__frei { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-style: normal; }
+#pad .pad-ak__frei > span:first-child { font-style: italic; }
+#pad .pad-ak__als { font-size: .85em; }
+#pad .pad-ak__richten { margin-left: auto; padding: 6px 14px; border: 0; border-radius: 8px; cursor: pointer;
+  font: inherit; font-size: .85em; font-weight: 600; color: #fff; background: linear-gradient(140deg, #1d4f8c, #12365f); }
+#pad .pad-ak__richten:active { transform: scale(.95); }
+/* Produktion: freie Maschine */
+.auftrag__frei { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.auftrag__nr--frei { color: #7d8ca3; }

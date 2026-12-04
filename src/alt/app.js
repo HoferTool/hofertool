@@ -7708,9 +7708,11 @@ function wischVerhalten(b) {
 // Produktion, der Planwand oder dem Pad Mode. Zwei Regeln:
 //  - Auf einer Maschine läuft höchstens ein Auftrag. Wird einer auf
 //    "läuft" gesetzt, gehen andere laufende dort zurück auf geplant.
-//  - Wird ein Auftrag beendet, rückt der nächste auf derselben
-//    Maschine nach und steht auf Rüsten (Wunsch 8. Oktober 2026,
-//    vorher gleich auf "läuft" — gerüstet wird aber immer zuerst).
+//  - Wird ein Auftrag beendet, ist die Maschine frei. Der nächste
+//    bleibt geplant, bis jemand „Nächster Auftrag richten“ drückt
+//    (seit 1.1074.0, Patrick 4. Dezember 2026: „gibt Fälle, dass man
+//    mit Richten erst paar Tage später anfängt“; 8. Oktober 2026 bis
+//    1.1073.x rückte er von selbst auf Rüsten).
 // Wird ein beendeter Auftrag wieder geöffnet, verschwindet sein
 // Endzeitpunkt. Genau daran hing es bisher: der Zustand stand auf
 // "läuft", aber der Endzeitpunkt blieb, und damit galt er weiter als
@@ -7812,25 +7814,47 @@ async function zustandSetzen(j, neu) {
   if (r.error) throw r.error;
 
   if (neu === "fertig" && j.machine_id) {
-    // Der nächste Auftrag auf derselben Maschine rückt nach
+    // Der nächste Auftrag auf derselben Maschine, nur für den Hinweis
     const n = await db.from("jobs").select("*")
       .eq("machine_id", j.machine_id).is("ended_at", null).neq("id", j.id)
       .not("planned_from", "is", null).order("planned_from").limit(1);
     naechster = n && n.data && n.data[0];
-    // Nur ein geplanter rückt auf Rüsten. Steht er schon auf Rüsten,
-    // QS oder läuft, ist er weiter, und das bleibt so. started_at
-    // bleibt, bis er wirklich läuft.
+    // Er rückt nicht mehr von selbst auf Rüsten (seit 1.1074.0): die
+    // Maschine ist frei, bis jemand „Nächster Auftrag richten“ drückt.
+    // In der Zwischenzeit steht sein FA bei „Material bereitstellen“.
     if (naechster && (naechster.plan_status || "geplant") === "geplant") {
-      const r2 = await db.from("jobs").update({ plan_status: "ruesten" })
-        .eq("id", naechster.id);
-      if (r2.error) throw r2.error;
-      naechster.plan_status = "ruesten";
-      hinweis = naechster.job_number + " steht jetzt auf Rüsten.";
-      // Rückt der nächste von selbst auf Rüsten: gleich fragen, sperrt aber nicht
-      await qsQuittierenFragen(naechster, "ruesten", false).catch(() => {});
+      hinweis = "Maschine frei. Als Nächstes: " + naechster.job_number + ".";
     }
   }
   return { ok: true, hinweis: hinweis, naechster: naechster };
+}
+
+// Nächster Auftrag einer freien Maschine (seit 1.1074.0): der früheste
+// offene, eingeplante Auftrag, der noch nicht fertig ist
+async function naechsterAuftrag(maschineId) {
+  const n = await zeitlimit(db.from("jobs").select("*")
+    .eq("machine_id", maschineId).is("ended_at", null)
+    .not("planned_from", "is", null).order("planned_from").limit(5), 10000, "Planung");
+  if (n.error) throw n.error;
+  return ((n.data || []).filter((j) => j.plan_status !== "fertig"))[0] || null;
+}
+
+// „Nächster Auftrag richten“ (seit 1.1074.0, Patrick 4. Dezember 2026):
+// erst jetzt beginnt das Rüsten, der Wechsel auf Rüsten steht mit
+// Zeitpunkt im Verlauf. Gibt den Auftrag zurück oder null.
+async function naechstenRichten(maschine) {
+  const j = await naechsterAuftrag(maschine.id);
+  if (!j) { meldung("Für " + maschine.name + " ist nichts eingeplant.", "warn"); return null; }
+  const ok = await nachfragen({
+    titel: "Nächster Auftrag richten",
+    text: j.job_number + " auf " + maschine.name + " richten? Ab jetzt steht er auf Rüsten.",
+    bestaetigen: "Richten",
+  });
+  if (!ok) return null;
+  const r = await zustandSetzen(j, "ruesten");
+  j.plan_status = "ruesten";
+  meldung(j.job_number + " steht jetzt auf Rüsten." + (r.hinweis ? " " + r.hinweis : ""), "gut");
+  return j;
 }
 
 // Zieht Werkzeugplätze eines Maschinentyps an eine andere Stelle,
@@ -11522,7 +11546,7 @@ Object.assign(alt, {
   darfPlanen, darfMaterialplatz, darfNotiz, istAdmin, zeitAdmin, darfDokumenteUndSicherung, balkenZeigen, problemQuittieren, darfProblemErledigen, vorbereitungFenster,
   arbeitstagePlus, ausIso, ladeTodos, loeschen, feiertage, istWochenende, arbeitstage, ferienTage, ferienStart, istBetriebsferien, abmelden,
   planArchivDaten, istArchiv, bildVerkleinern,
-  prod, plan, ladeParks, ladeMaschinen, ladeLaufendeAuftraege, maschineRuestet, ladePlanAuftraege,
+  prod, plan, ladeParks, ladeMaschinen, ladeLaufendeAuftraege, maschineRuestet, naechsterAuftrag, naechstenRichten, ladePlanAuftraege,
   istExtern, meineTypen, einstellung, rollenMerken, produktionAlteAnsicht, seiteProduktion,
   ladeZaehlerstaende, speichereStand, wochenStart, plusTage, wochentagName, WT_KURZ,
   PLANSTATUS, zustandSetzen, einrichtblattPdfOeffnen, blattPdfSuchen, BESTELLSTATUS,

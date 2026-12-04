@@ -56,6 +56,9 @@ export async function maschineLaden(p) {
   if (!m) return null;
 
   const j = laufend[m.id] || null;
+  // Maschine frei: welcher kommt als Nächstes? (für den Knopf „Nächster Auftrag richten“)
+  let naechster = null;
+  if (!j) { try { naechster = await alt.naechsterAuftrag(m.id); } catch (f) { /* Beiwerk */ } }
   let teil = null;
   if (j && j.job_number) {
     try { teil = await alt.ladeHocoEins(j.job_number); } catch (f) { /* Beiwerk */ }
@@ -84,7 +87,7 @@ export async function maschineLaden(p) {
     holeWetterTage().catch(() => null),
   ]);
   if (!p.reiter) p.reiter = "uebersicht";
-  return { art: "maschine", m, j, teil, blattDaten, programm, programmGrund, jeTag, wetter };
+  return { art: "maschine", m, j, naechster, teil, blattDaten, programm, programmGrund, jeTag, wetter };
 }
 
 // ---------- Aktionen ----------
@@ -97,13 +100,13 @@ async function zustandWechseln(m, j) {
         Object.keys(PLANSTATUS).filter((k) => k !== j.plan_status)
           .map((k) => ({ wert: k,
             text: PLANSTATUS[k].zeichen + "  " + PLANSTATUS[k].name
-              + (k === "fertig" ? "  · nächster auf Rüsten" : "") })));
+              + (k === "fertig" ? "  · Maschine danach frei" : "") })));
       if (!wahl) return;
       if (wahl === "fertig") {
         const ok = await alt.nachfragen({
           titel: "Auftrag beenden",
           text: "Auftrag " + j.job_number + " wird abgeschlossen. "
-            + "Der nächste Auftrag auf dieser Maschine rückt nach und steht auf Rüsten.",
+            + "Die Maschine ist danach frei, bis jemand „Nächster Auftrag richten“ drückt.",
           bestaetigen: "Auftrag beenden",
         });
         if (!ok) return;
@@ -116,27 +119,12 @@ async function zustandWechseln(m, j) {
       const r = await alt.zustandSetzen(j, wahl);
       alt.meldung((wahl === "fertig" ? "Auftrag beendet." : "Zustand geändert.")
         + (r.hinweis ? " " + r.hinweis : ""));
-      if (wahl === "fertig") { if (r.naechster && r.hinweis) await einrichtblattHinweis(r.naechster, r.naechster.plan_status); }
-      else if (vorher === "geplant") await einrichtblattHinweis(j, wahl);
+      if (wahl !== "fertig" && vorher === "geplant") await einrichtblattHinweis(j, wahl);
     } else {
-      const n = await alt.db.from("jobs").select("*").eq("machine_id", m.id)
-        .is("ended_at", null).not("planned_from", "is", null)
-        .order("planned_from").limit(1);
-      const naechster = n && n.data && n.data[0];
-      if (!naechster) {
-        alt.meldung("Für diese Maschine ist nichts eingeplant.", "warn");
-        return;
-      }
-      const ok = await alt.nachfragen({
-        titel: "Auftrag starten",
-        text: naechster.job_number + " auf " + m.name + " starten?",
-        bestaetigen: "Starten",
-      });
-      if (!ok) return;
-      const vorher = naechster.plan_status || "geplant";
-      const r = await alt.zustandSetzen(naechster, "laeuft");
-      alt.meldung(naechster.job_number + " läuft." + (r.hinweis ? " " + r.hinweis : ""));
-      if (vorher === "geplant") await einrichtblattHinweis(naechster, "laeuft");
+      // Maschine frei: „Nächster Auftrag richten“ setzt den nächsten erst
+      // jetzt auf Rüsten (seit 1.1074.0, Patrick 4. Dezember 2026)
+      const n = await alt.naechstenRichten(m);
+      if (n) await einrichtblattHinweis(n, "ruesten");
     }
     try { alt.prod.auftraege = await alt.ladeLaufendeAuftraege(); } catch (g) { /* egal */ }
     padZeichnen();
@@ -598,7 +586,7 @@ const TAGNAME = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 // ---------- Dashboard ----------
 
 export default function Maschine({ d }) {
-  const { m, j, teil, blattDaten, programm, programmGrund, jeTag, wetter } = d;
+  const { m, j, naechster, teil, blattDaten, programm, programmGrund, jeTag, wetter } = d;
   const pad = alt.pad;
   const zahlText = alt.zahlText;
   const [stkAnsicht, setStkAnsicht] = useState(pad.stkAnsicht || "tag");
@@ -764,7 +752,8 @@ export default function Maschine({ d }) {
       {/* Nach einer Minute ohne Berührung das Einrichtblatt gross (Wunsch Patrick, 13. Oktober 2026) */}
       <PadRkBlinken d={rkm} j={j} neu={() => setRkmNochmal((x) => x + 1)} />
       <Bildschirmschoner maschine={m} hoco={j ? j.job_number : null} typId={m.type_id || null} mahnt={zeitFehlt || stkFehlt} />
-      {!j && <p className="pad__hinweis">Auf dieser Maschine läuft gerade kein Auftrag.</p>}
+      {!j && <p className="pad__hinweis" data-padfrei="">Maschine frei.
+        {naechster ? " Als Nächstes: " + naechster.job_number + "." : " Nichts eingeplant."}</p>}
       <div className="pad-flaeche">
 
         {/* ----- linke Spalte ----- */}
@@ -901,7 +890,7 @@ export default function Maschine({ d }) {
               data-padstatus="wechseln" onClick={() => zustandWechseln(m, j)}>
               {status.zeichen} {status.name}</button>
           : <button className="pad-knopf pad-knopf--start" data-padstatus="start"
-              onClick={() => zustandWechseln(m, null)}>Auftrag starten</button>}
+              onClick={() => zustandWechseln(m, null)}>Nächster Auftrag richten</button>}
       </div>
 
       {!!(j && j.target_quantity) &&

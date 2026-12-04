@@ -362,10 +362,10 @@ with sync_playwright() as p:
         pg.locator("#pad [data-padtyp='t1']").first.click(); pg.wait_for_timeout(800)
     pg.locator("#pad [data-maschine='m-k1']").first.click()
     pg.wait_for_selector("#pad [data-padstatus]"); pg.wait_for_timeout(500)
-    # Ohne laufenden Auftrag heisst der Knopf „Auftrag starten“
+    # Ohne laufenden Auftrag heisst der Knopf „Nächster Auftrag richten“ (seit 1.1074.0)
     pg.click("#pad [data-padstatus]"); pg.wait_for_selector(".dialog-huelle [data-w='ruesten'], .dialog-huelle [data-ja]")
     if pg.locator(".dialog-huelle [data-w='ruesten']").count(): pg.click(".dialog-huelle [data-w='ruesten']"); ziel = "ruesten"
-    else: pg.locator(".dialog-huelle [data-ja]").last.click(); ziel = "laeuft"
+    else: pg.locator(".dialog-huelle [data-ja]").last.click(); ziel = "ruesten"   # seit 1.1074.0 „Nächster Auftrag richten“
     pg.wait_for_timeout(1200)
     h = pg.locator("[data-eba-padhinweis]")
     pruefe("Hinweis im Pad", h.count() == 1 and "am PC" in h.inner_text() and "EB OK" in h.inner_text()
