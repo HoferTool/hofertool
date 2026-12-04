@@ -2,6 +2,9 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+
+## 1.1077.1 (4. Dezember 2026)
+- QS → Prüfberichte: Knöpfe am Ende der Zeilen in „Nächste Berichte“ und den Vorlagen nicht mehr abgeschnitten (Maschine bricht um, Listen stehen bei wenig Platz untereinander; Patrick: „die Hälfte ist ja abgeschnitten“). Prüfstand `pruefberichte.py` prüft bei 1440, 1280, 820, 390.
 ## 1.1076.0 (4. Dezember 2026): Gridfinity Vorlagen
 - Reiter Box „Meine Vorlagen“: eine fertige Box (Grösse, Fächer, Einlage, Fingerloch) unter einem Namen ablegen und mit einem Klick übernehmen; im Reiter Schublade „Hinzufügen → Vorlage“ (Name wird Inhalt). Gespeichert in `gridfinity_projekte` mit `daten.vorlage = true`, kein neues SQL.
 

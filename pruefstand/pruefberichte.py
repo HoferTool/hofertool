@@ -443,6 +443,11 @@ with sync_playwright() as p:
     # Die Test-Datei ist nicht lesbar: zurück über den Knopf „← Prüfberichte“
     pg.click("[data-pbvorlage='77777-0002'] [data-esc-zurueck]"); pg.wait_for_timeout(800)
     pg.wait_for_selector("[data-pbohne='88888-0001']", timeout=8000)
+    # Knöpfe am Zeilenende nie abgeschnitten (Patrick 4. Dezember 2026: „die Hälfte ist ja abgeschnitten“)
+    for b, hh in [(1440, 900), (1280, 800), (820, 1180), (390, 844)]:
+        pg.set_viewport_size({"width": b, "height": hh}); pg.wait_for_timeout(500)
+        pruefe(pg.evaluate("() => { const l = [...document.querySelectorAll('#pb-ohne-liste button, #pb-letzte-liste button')]; return l.length > 0 && l.every(b => { const r = b.getBoundingClientRect(), k = b.closest('.pb-listen__rollen').getBoundingClientRect(); return r.right <= k.right + 1; }); }"), "Knöpfe nicht abgeschnitten bei %d" % b)
+    pg.set_viewport_size({"width": 1440, "height": 900}); pg.wait_for_timeout(400)
     pg.click("[data-pbohne='88888-0001']"); pg.wait_for_timeout(1000)
     pruefe("88888-0001" in pg.inner_text("[data-pstblatt] .betrachter__titel") if pg.locator("[data-pstblatt]").count() else False, "Tippen öffnet gleich das Masse-Blatt")
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
