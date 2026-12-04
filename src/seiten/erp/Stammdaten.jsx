@@ -231,7 +231,7 @@ export function Artikel({ d, neu }) {
       {!ohneSuche(suche) && <p className="klein">{alt.zahlText(liste.length)} Artikel</p>}
       <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunden-Art.-Nr.", "Material", "Kunde", "Preis", "Bestand", "AP", ""]
         : ["Artikel-Nr.", "Bezeichnung", "Werkstoff", "Einheit", "Preis", "Bestand"]}
-        zeilen={liste.slice(0, anzahl).map((a) => ({ key: a.id, klasse: a.aktiv ? "" : "erp-blass",
+        max={anzahl} zeilen={liste.map((a) => ({ key: a.id, klasse: a.aktiv ? "" : "erp-blass",
           klick: () => artikelFensterOeffnen(d, neu, a),
           zellen: art === "hofer"
             // Kunden-Art.-Nr. und Material als Spalte, weil die Suche sie findet (seit 1.1054.0, Patrick 3. Dezember 2026)

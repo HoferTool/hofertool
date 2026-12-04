@@ -117,9 +117,10 @@ export function Gruppe({ titel, children, klasse }) {
 
 // Kleine Tabelle in einem Reiter, Zeilen anwählbar
 // Spaltenkopf antippen sortiert (seit 1.898.0)
-export function GTabelle({ kopf, zeilen, leer, wahl, setWahl, rechts }) {
+// max: erst sortieren, dann kürzen (sonst sortiert der Kopf nur die gezeigten Zeilen)
+export function GTabelle({ kopf, zeilen, leer, wahl, setWahl, rechts, max }) {
   const [sort, sortKlick] = useSortierung();
-  const reihe = sortiert(zeilen, sort, sortText);
+  const reihe = max != null ? sortiert(zeilen, sort, sortText).slice(0, max) : sortiert(zeilen, sort, sortText);
   return (
     <div className="gf-tab-huelle">
       <table className="gf-tab">

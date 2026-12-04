@@ -142,10 +142,13 @@ function Formular({ titel, felder, wert, speichern, loeschen, zu, breit, gross }
 // Tabelle mit Kopf; zeilen: [{ key, zellen: [...], klick }]
 // Ein Tipp auf den Spaltenkopf sortiert (seit 1.898.0, src/teile/sortieren.js);
 // z.sort[i] gibt bei Bedarf einen eigenen Sortierwert für Spalte i.
-export function Tabelle({ kopf, zeilen, leer }) {
+// max: zeigt nur so viele Zeilen, aber erst NACH dem Sortieren; sonst sortiert
+// der Spaltenkopf nur die ersten 200 (Artikel absteigend zeigte 10007-0006 als
+// höchste Nr., Patrick 4. Dezember 2026).
+export function Tabelle({ kopf, zeilen, leer, max }) {
   const [sort, sortKlick] = useSortierung();
   if (!zeilen.length) return <div className="karte karte--hinweis"><p>{leer || "Noch keine Einträge."}</p></div>;
-  const reihe = sortiert(zeilen, sort, sortText);
+  const reihe = max != null ? sortiert(zeilen, sort, sortText).slice(0, max) : sortiert(zeilen, sort, sortText);
   return (
     <div className="erp-tabelle-huelle">
       <table className="erp-tabelle">

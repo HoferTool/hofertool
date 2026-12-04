@@ -252,7 +252,7 @@ export function BewegungListe({ d, artikelId, aussen, journal }) {
       </div>
       {journal && <JournalSummen alle={alle} />}
       <GTabelle kopf={kopf} rechts={[artikelId ? 4 : 6]} leer="Keine Lagerbewegungen."
-        zeilen={alle.slice(0, zahlZeigen).map((z) => ({ key: z.b.id, klasse: (z.zu ? "" : "erp-minus") + (z.gw ? " erp-gewatec" : ""),
+        max={zahlZeigen} zeilen={alle.map((z) => ({ key: z.b.id, klasse: (z.zu ? "" : "erp-minus") + (z.gw ? " erp-gewatec" : ""),
           klick: z.beleg ? () => belegOeffnen(d, aussen, z.beleg) : undefined,
           zellen: [zeit(z.b.am), (z.gw ? "Gewatec" : ART_TEXT[z.b.art] || z.b.art) + (z.b.art === "umbuchung" ? "" : z.zu ? " · Zugang" : " · Abgang")]
             .concat(artikelId ? [] : [<b>{z.a.nr}</b>, z.a.bezeichnung || ""],

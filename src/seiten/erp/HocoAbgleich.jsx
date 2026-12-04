@@ -159,7 +159,7 @@ function HocoAbgleich({ neu, zu }) {
             onClick={() => loesen(sichtbar, "erp")}>Alle sichtbaren: ERP gilt</button>
         </div>
         <Tabelle leer="Keine Abweichungen, alles gleich." kopf={["HOCO Nr.", "Angabe", "Art", "Im HoferTool", "Im ERP", ""]}
-          zeilen={sichtbar.slice(0, 500).map((x) => ({ key: x.nr + x.feld,
+          max={500} zeilen={sichtbar.map((x) => ({ key: x.nr + x.feld,
             zellen: [<b>{x.nr}</b>, feldName(x.feld), ART_TEXT[x.art], x.hoco || <span className="gedaempft">leer</span>,
               x.erp || <span className="gedaempft">leer</span>,
               <span className="hoco-abgleich__knoepfe">
