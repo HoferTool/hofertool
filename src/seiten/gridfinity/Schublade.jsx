@@ -75,12 +75,14 @@ export default function Schublade({ sch: roh, setSch, oeffnen, Vorschau, Zahl, k
   }
   async function listeOeffnen(art) {
     if (liste && liste.art === art) { setListe(null); return; }
-    const q = art === "projekt"
+    const q = art !== "einlage"
       ? alt.db.from("gridfinity_projekte").select("id, name, daten").order("geaendert_am", { ascending: false }).limit(300)
       : alt.db.from("einlagen").select("id, name, geaendert_am").order("geaendert_am", { ascending: false }).limit(300);
     const { data, error } = await q;
     let e = error ? [] : data || [];
-    if (art === "projekt") e = e.filter((x) => x.daten && x.daten.art === "box" && x.daten.box);
+    // Vorlagen (seit 1.1076.0) liegen bei den Projekten mit daten.vorlage
+    if (art !== "einlage") e = e.filter((x) => x.daten && x.daten.box && (art === "vorlage" ? !!x.daten.vorlage : !x.daten.vorlage && x.daten.art === "box"));
+    if (art === "vorlage") e.sort((a, c) => a.name.localeCompare(c.name, "de"));
     setListe({ art, eintraege: e });
   }
   async function einlageNehmen(x) {
@@ -93,7 +95,9 @@ export default function Schublade({ sch: roh, setSch, oeffnen, Vorschau, Zahl, k
   }
   function projektNehmen(x) {
     const b = { ...BOX_VORGABE, ...x.daten.box };
-    neuesTeil({ typ: b.einlage ? "einlage" : "box", name: x.name, nx: b.nx, ny: b.ny, u: b.u, box: b, einlage: b.einlage || null });
+    // Bei einer Vorlage ist ihr Name meist schon der Inhalt („Wendeplatten CNMG“)
+    neuesTeil({ typ: b.einlage ? "einlage" : "box", name: x.name, nx: b.nx, ny: b.ny, u: b.u, box: b, einlage: b.einlage || null,
+      ...(x.daten.vorlage ? { inhalt: x.name.slice(0, 80) } : {}) });
   }
   function teilAendern(a) { teileSetzen(sch.teile.map((t) => (t.id === gewaehlt ? { ...t, ...a } : t))); }
   async function teilLoeschen() {
@@ -178,17 +182,18 @@ export default function Schublade({ sch: roh, setSch, oeffnen, Vorschau, Zahl, k
               {liste && liste.art === "menue" && <div className="gfn-menue" role="menu">
                 <button type="button" role="menuitem" data-gf-sneu="box" onClick={() => neuesTeil({ typ: "box", name: "Box", nx: 1, ny: 1, u: 3, box: null, einlage: null })}>▯ Neue Box</button>
                 <button type="button" role="menuitem" data-gf-sneu="projekt" onClick={() => listeOeffnen("projekt")}>▤ Gespeicherte Box</button>
+                <button type="button" role="menuitem" data-gf-sneu="vorlage" onClick={() => listeOeffnen("vorlage")}>☆ Vorlage</button>
                 <button type="button" role="menuitem" data-gf-sneu="einlage" onClick={() => listeOeffnen("einlage")}>◫ Einlage</button>
               </div>}
             </div>
           </div>
           {liste && liste.art !== "menue" && <ul className="gfn-liste" data-gf-swahl>
             {liste.eintraege.map((x) => (
-              <li key={x.id}><button type="button" data-gf-swahl-name={x.name} onClick={() => (liste.art === "projekt" ? projektNehmen(x) : einlageNehmen(x))}>
-                <b>{x.name}</b><span>{liste.art === "projekt" ? x.daten.box.nx + " × " + x.daten.box.ny + " × " + x.daten.box.u : "Einlage"}</span>
+              <li key={x.id}><button type="button" data-gf-swahl-name={x.name} onClick={() => (liste.art !== "einlage" ? projektNehmen(x) : einlageNehmen(x))}>
+                <b>{x.name}</b><span>{liste.art !== "einlage" ? x.daten.box.nx + " × " + x.daten.box.ny + " × " + x.daten.box.u : "Einlage"}</span>
               </button></li>
             ))}
-            {!liste.eintraege.length && <li className="gfn-text">{liste.art === "projekt" ? "Noch keine Box als Projekt gespeichert." : "Noch keine Einlagen gespeichert."}</li>}
+            {!liste.eintraege.length && <li className="gfn-text">{liste.art === "vorlage" ? "Noch keine Vorlagen. Im Reiter Box unter „Meine Vorlagen“ anlegen." : liste.art === "projekt" ? "Noch keine Box als Projekt gespeichert." : "Noch keine Einlagen gespeichert."}</li>}
           </ul>}
           <p className="gfn-text">In der Draufsicht ziehen, rastet je Feld ein.</p>
           <ul className="gfn-liste">

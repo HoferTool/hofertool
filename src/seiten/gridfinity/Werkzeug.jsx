@@ -137,11 +137,56 @@ export default function Werkzeug() {
   const [liste, setListe] = useState(false);
   const projekt = stand.projekt && stand.projekt.id ? stand.projekt : null;
   const [projektName, setProjektName] = useState(projekt ? projekt.name : "");
+  const istVorlage = (x) => !!(x.vorlage || (x.daten && x.daten.vorlage));
   const tabFehlt = (e) => /gridfinity_projekte/.test(e.message || "") && /exist|schema cache/i.test(e.message || "");
   async function projekteLaden() {
-    const { data, error } = await alt.db.from("gridfinity_projekte").select("id, name, geaendert_am").order("geaendert_am", { ascending: false }).limit(300);
-    if (error) { setProjekte([]); if (!tabFehlt(error)) alt.meldung("Projekte nicht geladen: " + alt.fehlertext(error), "fehler"); return; }
-    setProjekte(data || []);
+    const { data, error } = await alt.db.from("gridfinity_projekte").select("id, name, geaendert_am, vorlage:daten->vorlage").order("geaendert_am", { ascending: false }).limit(300);
+    if (error) { setProjekte([]); setVorlagen([]); if (!tabFehlt(error)) alt.meldung("Projekte nicht geladen: " + alt.fehlertext(error), "fehler"); return; }
+    setProjekte((data || []).filter((x) => !istVorlage(x)));
+    setVorlagen((data || []).filter(istVorlage).sort((a, c) => a.name.localeCompare(c.name, "de")));
+  }
+  // ---------- Vorlagen (seit 1.1076.0, Patrick: „mache die 8 noch“): eine
+  // fertige Box (Grösse, Fächer, Einlage, Fingerloch) unter einem Namen
+  // ablegen und mit einem Klick wieder nehmen. Sie liegen in derselben
+  // Tabelle wie die Projekte, mit daten.vorlage = true, damit kein neues SQL
+  // nötig ist; in der Projektliste erscheinen sie nicht. ----------
+  const [vorlagen, setVorlagen] = useState([]);
+  const [vorlagenOffen, setVorlagenOffen] = useState(false);
+  const [vorlageName, setVorlageName] = useState("");
+  async function vorlageSpeichern() {
+    const name = vorlageName.trim();
+    if (!name) { alt.meldung("Bitte einen Namen für die Vorlage eingeben.", "warn"); return; }
+    const daten = { vorlage: true, art: "box", drucker: stand.drucker, box: stand.box };
+    const gleich = vorlagen.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (gleich) {
+      const ok = await alt.nachfragen({ titel: "Vorlage ersetzen", text: "Die Vorlage „" + gleich.name + "“ gibt es schon. Mit dieser Box ersetzen?", bestaetigen: "Ersetzen" });
+      if (!ok) return;
+    }
+    const antwort = gleich
+      ? await alt.db.from("gridfinity_projekte").update({ name, daten }).eq("id", gleich.id).select("id, name").maybeSingle()
+      : await alt.db.from("gridfinity_projekte").insert({ name, daten }).select("id, name").single();
+    if (antwort.error) {
+      alt.meldung(tabFehlt(antwort.error) ? "Vorlagen gehen noch nicht: die Tabelle fehlt (sql/gridfinity-projekte.sql)." : "Vorlage nicht gespeichert: " + alt.fehlertext(antwort.error), "fehler");
+      return;
+    }
+    setVorlageName("");
+    alt.meldung("Vorlage „" + name + "“ gespeichert.", "gut");
+    projekteLaden();
+  }
+  async function vorlageNehmen(x) {
+    const { data, error } = await alt.db.from("gridfinity_projekte").select("id, name, daten").eq("id", x.id).maybeSingle();
+    if (error || !data || !data.daten || !data.daten.box) { alt.meldung("Vorlage nicht gefunden.", "fehler"); return; }
+    // Nur die Box wird ersetzt; ein offenes Projekt bleibt offen (Strg + Z holt die alte Box zurück)
+    setGewaehlt(-1); setZug(null);
+    setStand((s) => ({ ...s, art: "box", box: { ...BOX_VORGABE, ...data.daten.box } }));
+    alt.meldung("Vorlage „" + data.name + "“ übernommen.", "gut");
+  }
+  async function vorlageLoeschen(x) {
+    const ok = await alt.nachfragen({ titel: "Löschen", text: "Vorlage „" + x.name + "“ wird gelöscht.", bestaetigen: "Löschen", gefahr: true });
+    if (!ok) return;
+    const { error } = await alt.db.from("gridfinity_projekte").delete().eq("id", x.id);
+    if (error) { alt.meldung("Nicht gelöscht: " + alt.fehlertext(error), "fehler"); return; }
+    projekteLaden();
   }
   useEffect(() => { projekteLaden(); }, []);
   async function projektSpeichern(alsNeu = false) {
@@ -586,6 +631,34 @@ export default function Werkzeug() {
                 ))}
                 {!einlagen.length && <li className="gfn-text">Noch keine Einlagen im Einlagen Generator gespeichert.</li>}
               </ul>}
+            </section>
+            <section className="gfn-gruppe" data-gf-vorlagen>
+              <div className="gfn-kopf">
+                <h3>Meine Vorlagen</h3>
+                <button type="button" className="gfn-hinzu__knopf" data-gf-vorlagen-knopf aria-expanded={vorlagenOffen}
+                  onClick={() => { setVorlagenOffen((o) => !o); projekteLaden(); }}>Vorlagen{vorlagen.length ? " (" + vorlagen.length + ")" : ""}</button>
+              </div>
+              {vorlagenOffen && <>
+                <ul className="gfn-liste" data-gf-vorlagenliste>
+                  {vorlagen.map((x) => (
+                    <li key={x.id} className="gfn-projektzeile">
+                      <button type="button" data-gf-vorlage-nehmen={x.name} title="Diese Box übernehmen" onClick={() => vorlageNehmen(x)}>
+                        <b>{x.name}</b><span>{x.geaendert_am ? alt.datumZeitKurz(x.geaendert_am) : ""}</span>
+                      </button>
+                      <button type="button" className="gfn-weg" aria-label={"Vorlage " + x.name + " löschen"} data-gf-vorlage-loeschen={x.name} onClick={() => vorlageLoeschen(x)}>✕</button>
+                    </li>
+                  ))}
+                  {!vorlagen.length && <li className="gfn-text">Noch keine Vorlagen. Box einrichten, Namen eingeben, „Als Vorlage“.</li>}
+                </ul>
+                <label className="gfn-feld">
+                  <span>Diese Box als Vorlage</span>
+                  <input value={vorlageName} data-gf-vorlagename maxLength={60} placeholder="z. B. Wendeplatten CNMG" onChange={(e) => setVorlageName(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); vorlageSpeichern(); } }} />
+                </label>
+                <div className="gfn-elementknoepfe">
+                  <button type="button" className="knopf" data-gf-vorlage-speichern onClick={vorlageSpeichern}>Als Vorlage speichern</button>
+                </div>
+              </>}
             </section>
             {!boxFest.einlage && <>
             <section className="gfn-gruppe">

@@ -2,7 +2,8 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
-
+## 1.1076.0 (4. Dezember 2026): Gridfinity Vorlagen
+- Reiter Box „Meine Vorlagen“: eine fertige Box (Grösse, Fächer, Einlage, Fingerloch) unter einem Namen ablegen und mit einem Klick übernehmen; im Reiter Schublade „Hinzufügen → Vorlage“ (Name wird Inhalt). Gespeichert in `gridfinity_projekte` mit `daten.vorlage = true`, kein neues SQL.
 
 ## 1.1075.0 (4. Dezember 2026): QS → Prüfberichte, „Nächste Berichte“
 - Die Liste „Artikel ohne Bericht“ heisst „Nächste Berichte“ und zeigt je HOCO Nr. den nächsten geplanten, rüstenden oder laufenden Auftrag (ohne externe Maschinen), dessen Prüfmasse für den Index des Auftrags noch kein Visum haben (rot), auch wenn Masse oder Excel schon da sind. Bestätigte fallen weg. Knopf „Bestätigen“ (öffnet die Vorlage mit „Prüfmasse OK“) bzw. „Anlegen“ (leeres Masse-Blatt). Test `pruefberichte.py` angepasst.
