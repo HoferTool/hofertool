@@ -17,7 +17,7 @@ import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "./Fenster.jsx";
 import { wiederOeffner } from "./wiederherstellen.js";
 import { Suchfeld, passtWoerter } from "./Suchfeld.jsx";
-import { messberichteLaden, fehltMessTabelle, urteil, nachHoco, keyencePdf, keyencePdfMehrere, protokolleFuerHoco, keyenceZuweisenMehrere } from "../daten/messberichte.js";
+import { messberichteLaden, keyenceStatusLaden, fehltMessTabelle, urteil, nachHoco, keyencePdf, keyencePdfMehrere, protokolleFuerHoco, keyenceZuweisenMehrere } from "../daten/messberichte.js";
 import { artName } from "../daten/pruefbericht.js";
 
 // Mit hoco (Kachel an der Maschine im Pad, seit 1.444.0) zeigt das
@@ -79,6 +79,15 @@ export function KeyenceBerichte({ nur = "" }) {
     .catch((f) => { setFehler(fehltMessTabelle(f) ? "Die Datenbank kennt die Keyence Berichte noch nicht." : alt.fehlertext(f)); setListe((x) => x || []); });
   // Jede Minute frisch, so oft wie der Pool-Rechner nachschaut
   useEffect(() => { laden(); const t = setInterval(laden, 60000); return () => clearInterval(t); }, []);
+  // Stand des Keyence-Programms am Pool-Rechner (seit 1.1088.0, Patrick
+  // 5. Dezember 2026: „wann kam der letzte Keyence-Bericht rein … zeigt aber
+  // 04.12“). So sieht man ohne Rechner selbst, ob das Programm läuft, ob es
+  // den Ordner erreicht und welche Datei dort die neuste ist.
+  const [stand, setStand] = useState(null);
+  useEffect(() => {
+    const holen = () => keyenceStatusLaden().then(setStand).catch(() => {});
+    holen(); const t = setInterval(holen, 60000); return () => clearInterval(t);
+  }, []);
 
   const gruppen = nachHoco(liste || []).filter((g) => nurHoco
     ? g.hoco === nurHoco
@@ -98,6 +107,7 @@ export function KeyenceBerichte({ nur = "" }) {
       {/* Patrick 3. Dezember 2026: „soll oben stehen, wie lange die Berichte
           gespeichert werden“. Seit 1.814.0 wird nichts mehr von selbst gelöscht. */}
       <p className="klein keyence__dauer" id="keyence-dauer">Die Berichte bleiben dauerhaft gespeichert, es wird nichts von selbst gelöscht.</p>
+      {stand ? <KeyenceStand st={stand} /> : null}
       {fehler && <p className="fehlertext">{fehler}</p>}
       {wahl.length > 0 && liste ? <WahlLeiste gewaehlt={(liste || []).filter((m) => wahl.includes(m.id))} leeren={() => setWahl([])} /> : null}
       {liste === null
@@ -196,5 +206,21 @@ function WahlLeiste({ gewaehlt, leeren }) {
             })}</ul>
           : <span className="klein">Noch kein Prüfprotokoll zu {eineHoco}.</span>) : null}
     </div>
+  );
+}
+
+// Eine Zeile zum Programm am Pool-Rechner: wann zuletzt nachgesehen, Fehler,
+// neuste Datei im Ordner. Rot, wenn es länger als 10 Minuten still ist.
+function KeyenceStand({ st }) {
+  const zeit = st.zeit ? new Date(st.zeit) : null;
+  const still = !zeit || Date.now() - zeit.getTime() > 10 * 60000;
+  const neuste = Array.isArray(st.alle) && st.alle.length ? String(st.alle[0]).split(" | ").slice(0, 2).join(" · ") : "";
+  return (
+    <p className={"klein keyence__stand" + (still || st.fehler ? " keyence__stand--rot" : "")} id="keyence-stand">
+      Keyence-Programm{st.rechner ? " (" + st.rechner + ")" : ""}: zuletzt nachgesehen {zeit ? alt.datumZeitKurz(st.zeit) : "nie"}
+      {still ? " – läuft nicht mehr" : ""}
+      {st.fehler ? " · Fehler: " + st.fehler : ""}
+      {neuste ? " · neuste Datei im Ordner: " + neuste : ""}
+    </p>
   );
 }

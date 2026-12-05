@@ -19,6 +19,17 @@ export async function messberichteLaden() {
   return r.data || [];
 }
 
+// Stand, den keyence.ps1 nach jedem Durchlauf meldet (app_config.keyence_status)
+export async function keyenceStatusLaden() {
+  const r = await alt.zeitlimit(alt.db.from("app_config").select("wert").eq("schluessel", "keyence_status").maybeSingle(),
+    15000, "Keyence-Stand");
+  if (r.error) throw r.error;
+  if (!r.data || !r.data.wert) return null;
+  const w = r.data.wert;
+  if (typeof w === "object") return w;
+  try { return JSON.parse(w); } catch { return null; }
+}
+
 // Wie viele Berichte es zu einer HOCO Nr. gibt (Kachel im Pad, 1.444.0)
 export async function messberichteZahl(hoco) {
   if (!hoco) return 0;

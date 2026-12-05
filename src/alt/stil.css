@@ -19125,3 +19125,8 @@ body.dunkel .ri-vorschau--keine { background: transparent; }
 body.dunkel .ri-zahl--gut b, body.dunkel .ri-stand--gut { color: #5fd17d !important; }
 body.dunkel .ri-zahl--offen b, body.dunkel .ri-stand--offen { color: #ffa94d !important; }
 body.dunkel .ri-zahl--warn b, body.dunkel .ri-stand--fehlt { color: #ff6b6b !important; }
+
+/* Keyence: Stand des Programms am Pool-Rechner (1.1088.0) */
+.keyence__stand { margin: 0 0 6px; opacity: .85; }
+.keyence__stand--rot { color: #b42318; opacity: 1; font-weight: 600; }
+body.dunkel .keyence__stand--rot { color: #ff8a80 !important; }
