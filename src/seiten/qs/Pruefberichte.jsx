@@ -309,7 +309,7 @@ function materialText(j) {
 
 // ---------- Neues Protokoll ----------
 // Masse und Vorgaben kommen aus den Stammdaten der HOCO Nr.
-async function protokollAnlegen(hoco, art, j, protokolle, zwischen) {
+async function protokollAnlegen(hoco, art, j, protokolle, zwischen, ohneFa) {
   const st = await stammMitMassen(hoco);
   if (!st || !(st.zeilen || []).length) {
     const ok = await alt.nachfragen({ titel: "Noch keine Masse", text: "Für " + hoco + " sind noch keine Prüfmasse erfasst. Bitte zuerst im Prüfbericht eintragen.", bestaetigen: "Stammdaten öffnen" });
@@ -323,6 +323,7 @@ async function protokollAnlegen(hoco, art, j, protokolle, zwischen) {
   }
   const kopf = { art, zeilen: st.zeilen, vorlage: st.kopf || {}, menge: j.target_quantity || "" };
   if (zwischen) kopf.kontrolle = "zwischen";
+  if (ohneFa) kopf.ohne_fa = true;
   if (j.maschine) kopf.maschine = j.maschine;
   const mat = materialText(j);
   if (mat) kopf.material = mat;
@@ -399,6 +400,91 @@ async function protokollLoeschen(p) {
 }
 
 // =================================================================
+// ---------- Berichte ohne FA (seit 1.1089.0) ----------
+// Wunsch Patrick 6. Dezember 2026: „man soll auch ohne FA Berichte ausfüllen können und
+// später zu einem FA zuweisen können (möglich, dass auch nie zugewiesen wird, spielt keine
+// Rolle, wird man anders dokumentieren oder eine Info bei Bemerkungen dazuschreiben)“.
+// Ein solches Protokoll hat weder job_id noch fa_nr und kopf.ohne_fa = true.
+const OHNE_FA_ARTEN = [["erstteil", "Erstteilprüfung"], ["zwischen", "Zwischenkontrolle"], ["endkontrolle", "Endkontrolle"], ["aql", "AQL"], ["ll", "LL Langläufer"]];
+
+export const istOhneFa = (p) => !p.job_id && !String(p.fa_nr || "").trim();
+
+// Knopf „Bericht ausfüllen“ oben rechts (Patrick 6. Dezember 2026: „man kann dort die wählen,
+// welche man machen muss, oder eben unabhängig davon einen heraussuchen und machen … dort halt
+// auch die Art von Bericht“): oben was ansteht, sonst frei HOCO Nr. und Art, dann ohne FA.
+const TODO_NAME = { erstteil: "Erstteilprüfung", endkontrolle: "Endkontrolle", aql: "AQL", ll: "LL Langläufer" };
+async function berichtWaehlen(liste) {
+  const wahl = [["frei", liste.length ? "– Keiner davon: HOCO Nr. und Art unten –" : "– Nichts offen: HOCO Nr. und Art unten –"]];
+  liste.forEach((t, i) => wahl.push([String(i), [t.zwischen ? "Zwischenkontrolle" : TODO_NAME[t.art] || t.art, t.j.job_number,
+    t.j.fa_nr ? "FA " + t.j.fa_nr : "", t.j.maschine || "", STAND[t.j.plan_status] || "", t.p ? "in Arbeit" : ""].filter(Boolean).join(" · ")]));
+  const e = await alt.dialogFelder({ titel: "Bericht ausfüllen",
+    text: "Einen anstehenden Bericht wählen oder unabhängig davon HOCO Nr. und Art angeben. Ein freier Bericht hat zuerst keinen FA; zuweisen kann man ihn später (Knopf „FA zuweisen“), muss aber nicht.",
+    felder: [{ name: "was", label: "Steht an", auswahl: wahl, wert: "frei" },
+      { name: "art", label: "Art", auswahl: OHNE_FA_ARTEN, wert: "erstteil" },
+      { name: "hoco", label: "HOCO Nr." }],
+    bestaetigen: "Bericht öffnen" });
+  if (!e) return null;
+  if (e.was && e.was !== "frei") return { todo: liste[Number(e.was)] };
+  if (!String(e.hoco || "").trim()) { alt.meldung("Bitte die HOCO Nr. eintippen oder oben einen anstehenden Bericht wählen.", "warn"); return null; }
+  return { hoco: String(e.hoco).trim(), art: e.art };
+}
+
+async function ohneFaAnlegen(protokolle, hoco, artWahl) {
+  const zwischen = artWahl === "zwischen";
+  const art = zwischen ? "endkontrolle" : artWahl;
+  if (art === "erstteil" || art === "endkontrolle") {
+    await teilegewichtFuerHoco(hoco, art === "erstteil" ? "die Erstteilprüfung" : zwischen ? "die Zwischenkontrolle" : "die Endkontrolle");
+  }
+  return protokollAnlegen(hoco, art, {}, protokolle, zwischen, true);
+}
+
+// Protokoll (offen oder abgeschlossen) einem Auftrag zuweisen, die Zuweisung ändern
+// oder lösen. Gibt die neuen Felder zurück, null bei Abbruch.
+export async function faZuweisen(p) {
+  const r = await alt.db.from("jobs").select(JOB_SPALTEN).eq("job_number", p.hoco_nr)
+    .order("planned_from", { ascending: false }).limit(60);
+  if (r.error) { alt.meldung(fehlerText(r.error), "fehler"); return null; }
+  const jobs = r.data || [];
+  const ids = [...new Set(jobs.map((j) => j.machine_id).filter(Boolean))];
+  const m = ids.length ? (await alt.db.from("machines").select("id, name, machine_number").in("id", ids)).data || [] : [];
+  const name = new Map(m.map((x) => [x.id, maschineVoll(x)]));
+  const wahl = [["", jobs.length ? "– Auftrag wählen –" : "Keine Aufträge mit " + p.hoco_nr + " auf der Planwand"]];
+  for (const j of jobs) {
+    wahl.push([j.id, [j.fa_nr ? "FA " + j.fa_nr : "ohne FA Nr.", name.get(j.machine_id) || "", STAND[j.plan_status] || j.plan_status || "",
+      datumText(j.ended_at || j.planned_from)].filter(Boolean).join(" · ")]);
+  }
+  const hat = !istOhneFa(p);
+  if (hat) wahl.push(["-", "Keinem FA zuweisen (Zuweisung lösen)"]);
+  const e = await alt.dialogFelder({ titel: "FA zuweisen",
+    text: artName(p.kopf).name + " " + p.hoco_nr + (hat ? ", jetzt " + (p.fa_nr ? "FA " + p.fa_nr : "einem Auftrag ohne FA Nr.") + " zugewiesen" : "") + ". Auftrag wählen oder die FA Nr. von Hand eintippen.",
+    felder: [{ name: "job", label: "Auftrag", auswahl: wahl, wert: p.job_id || "" },
+      { name: "fa", label: "oder FA Nr. von Hand", wert: p.job_id ? "" : p.fa_nr || "" }],
+    bestaetigen: "Zuweisen" });
+  if (!e) return null;
+  let neu;
+  let j = null;
+  if (e.job === "-") neu = { job_id: null, fa_nr: null };
+  else if (e.job) { j = jobs.find((x) => x.id === e.job); neu = { job_id: j.id, fa_nr: j.fa_nr || null }; }
+  else if (e.fa) {
+    // Steht die FA Nr. auf der Planwand, gleich den Auftrag dazu nehmen
+    j = jobs.find((x) => String(x.fa_nr || "").trim() === e.fa) || null;
+    neu = { job_id: j ? j.id : null, fa_nr: e.fa };
+  } else { alt.meldung("Bitte einen Auftrag wählen oder eine FA Nr. eintippen.", "warn"); return null; }
+  // Leere Kopffelder aus dem Auftrag füllen, Eingetragenes bleibt
+  const kopf = { ...(p.kopf || {}) };
+  if (j) {
+    if (!kopf.maschine && name.get(j.machine_id)) kopf.maschine = name.get(j.machine_id);
+    if (!kopf.material && materialText(j)) kopf.material = materialText(j);
+    if (!kopf.menge && j.target_quantity) kopf.menge = j.target_quantity;
+    if (kopf.art === "aql" && !kopf.los && j.target_quantity) kopf.los = j.target_quantity;
+  }
+  const { error } = await alt.db.from("pruefprotokolle").update({ ...neu, kopf }).eq("id", p.id);
+  if (error) { alt.meldung(fehlerText(error), "fehler"); return null; }
+  alt.merkeSchritt("FA zuweisen " + p.hoco_nr, [alt.rueckSetz("pruefprotokolle", { job_id: p.job_id || null, fa_nr: p.fa_nr || null, kopf: p.kopf || {} }, { id: p.id })]);
+  alt.meldung(neu.fa_nr ? "Protokoll FA " + neu.fa_nr + " zugewiesen." : neu.job_id ? "Protokoll dem Auftrag zugewiesen." : "Zuweisung gelöst.", "gut");
+  return { ...neu, kopf };
+}
+
 const JOB_SPALTEN = "id, fa_nr, job_number, plan_status, target_quantity, machine_id, planned_from, ended_at, material_bez, material_dm";
 // Maschine als Auswahlliste statt Freitext (Wunsch Patrick 27. November 2026:
 // „maschine soll dropdown menu sein“). Die Liste wird einmal je Sitzung geladen;
@@ -551,6 +637,27 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     if (t.p) oeffnen(t.p); else anlegen(t.j.job_number, t.art, t.j, t.zwischen);
   };
 
+  // Berichte ohne FA (seit 1.1089.0): eigene Liste, damit man sie später einem FA zuweisen kann
+  const ohneFa = daten.protokolle.filter((p) => istOhneFa(p) && ((p.kopf || {}).ohne_fa || String(p.erstellt_am || "") >= PB_FRISCH_AB));
+  const [ofSuche, setOfSuche] = useState("");
+  const [ofAnzahl, setOfAnzahl] = useState(20);
+  const ofGefiltert = ohneFa.filter((p) => passtWoerter(ofSuche, [p.hoco_nr, artName(p.kopf).name, p.bemerkung || "", p.visum || ""]));
+  const ofZeigen = ofSuche ? ofGefiltert.slice(0, 200) : ofGefiltert.slice(0, ofAnzahl);
+  const ausfuellen = async () => {
+    if (!darf() || legt) return;
+    const liste = [...todo.erstteil, ...todo.endkontrolle, ...todo.aql, ...todo.ll];
+    const x = await berichtWaehlen(liste);
+    if (!x) return;
+    if (x.todo) { await todoTippen(x.todo); return; }
+    setLegt(true);
+    try { const p = await ohneFaAnlegen(daten.protokolle, x.hoco, x.art); if (p) oeffnen(p); }
+    catch (f) { alt.meldung(fehlerText(f), "fehler"); }
+    finally { setLegt(false); }
+  };
+  // Der Knopf steht oben rechts neben dem Titel Qualitätssicherung (Platz #qs-titel-rechts in Qs.jsx)
+  const [titelPlatz, setTitelPlatz] = useState(null);
+  useEffect(() => { setTitelPlatz(document.getElementById("qs-titel-rechts")); }, []);
+
   // Ältere Protokolle als der frische Start der QS (2. Dezember 2026); Admins können sie löschen
   const alte = daten.protokolle.filter((p) => p.erstellt_am && String(p.erstellt_am) < PB_FRISCH_AB).length;
 
@@ -646,6 +753,37 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
           </section>
         ))}
       </div>
+
+      {darf() && titelPlatz ? createPortal(<button type="button" className="knopf knopf--haupt" id="pb-ausfuellen" disabled={legt} onClick={ausfuellen}
+        title="Anstehenden Bericht wählen oder frei HOCO Nr. und Art angeben">📝 Bericht ausfüllen</button>, titelPlatz) : null}
+      {/* Berichte ohne FA (seit 1.1089.0), nur wenn es welche gibt */}
+      {ohneFa.length ? <section className="pb-karte pb-ohnefa" id="pb-ohnefa">
+        <div className="pb-kopfzeile">
+          <h3 className="pb-titel">Berichte ohne FA {ohneFa.length ? <span className="marke">{ohneFa.length}</span> : null}</h3>
+          {ohneFa.length > 5 ? <input type="search" className="pb-suche" id="pb-ohnefa-suche" placeholder="HOCO Nr., Art, Bemerkung" value={ofSuche}
+            onChange={(e) => setOfSuche(e.target.value)} /> : null}
+        </div>
+        {!ofZeigen.length ? <p className="klein">Nichts gefunden.</p> : (
+          <div className="pb-listen__rollen"><table className="tabelle pb-ohnefa__liste" id="pb-ohnefa-liste">
+            <thead><tr><th>HOCO Nr.</th><th>Art</th><th>Datum</th><th>Stand</th><th>Bemerkung</th><th /></tr></thead>
+            <tbody>
+              {ofZeigen.map((p) => (
+                <tr key={p.id} data-pbohnefa={p.id} onClick={() => oeffnen(p)}>
+                  <td className="nowrap"><b>{p.hoco_nr}</b></td>
+                  <td className="nowrap">{artName(p.kopf).name}</td>
+                  <td className="klein nowrap">{datumText(p.datum || p.erstellt_am)}</td>
+                  <td className="klein nowrap">{p.abgeschlossen_am ? "abgeschlossen" : "in Arbeit"}</td>
+                  <td className="klein pb-ohnefa__bem">{p.bemerkung || ""}</td>
+                  <td className="nowrap">{darf() ? <button type="button" className="knopf knopf--klein" data-pbohnefazuweisen={p.id}
+                    onClick={async (e) => { e.stopPropagation(); if (await faZuweisen(p)) neu(); }}>FA zuweisen</button> : null}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+        {!ofSuche && ofGefiltert.length > ofZeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">Die neusten {ofZeigen.length} von {alt.zahlText(ofGefiltert.length)}.</span>
+          <button type="button" className="knopf" onClick={() => setOfAnzahl((n) => n + 20)}>Weitere anzeigen</button></div> : null}
+      </section> : null}
 
       {/* Leiste über den Listen (seit 1.1024.0): für Admins „Alte löschen“;
           „Prüfmasse bearbeiten“ ist seit 1.1026.0 weg */}
@@ -956,8 +1094,10 @@ function Protokoll({ p, zurueck }) {
   // Nach Rückgängig (z. B. „abgeschlossen“ zurückgenommen) den Stand aus der Datenbank holen (seit 1.1079.0)
   useEffect(() => {
     const frisch = async () => {
-      const r = await alt.db.from("pruefprotokolle").select("abgeschlossen_am").eq("id", p.id).maybeSingle();
-      if (r && r.data && !r.error) setW((x) => ((x.abgeschlossen_am || null) === (r.data.abgeschlossen_am || null) ? x : { ...x, abgeschlossen_am: r.data.abgeschlossen_am || null }));
+      // Auch die FA-Zuweisung (seit 1.1089.0), sonst schriebe das nächste Speichern die alte zurück
+      const r = await alt.db.from("pruefprotokolle").select("abgeschlossen_am, job_id, fa_nr").eq("id", p.id).maybeSingle();
+      if (r && r.data && !r.error) setW((x) => ((x.abgeschlossen_am || null) === (r.data.abgeschlossen_am || null) && (x.job_id || null) === (r.data.job_id || null) && (x.fa_nr || null) === (r.data.fa_nr || null) ? x
+        : { ...x, abgeschlossen_am: r.data.abgeschlossen_am || null, job_id: r.data.job_id || null, fa_nr: r.data.fa_nr || null }));
     };
     const h = () => { frisch().catch(() => {}); };
     window.addEventListener("hofer-rueckgaengig", h);
@@ -1098,6 +1238,12 @@ function Protokoll({ p, zurueck }) {
     clearTimeout(timer.current); timer.current = null;
     if (await protokollLoeschen(w)) zurueck();
   };
+  // Einem FA zuweisen, auch abgeschlossen (seit 1.1089.0); vorher Ungespeichertes sichern
+  const zuweisen = async () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; await speichern(letzt.current); }
+    const n = await faZuweisen(letzt.current);
+    if (n) setW((x) => ({ ...x, ...n }));
+  };
   const dateiName = () => ("Prüfprotokoll " + hoco + " " + artName(w.kopf).kurz + (w.fa_nr ? " FA " + w.fa_nr : "") + " " + (w.datum || "") + ".pdf").replace(/[\\/:*?"<>|]/g, "");
   const pdfMachen = async (kunde) => {
     const { blattPdf } = await import("./achtdPdf.js");
@@ -1139,6 +1285,7 @@ function Protokoll({ p, zurueck }) {
         <ZeichnungKnopf hoco={hoco} />
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
         {art === "aql" ? <button type="button" className="knopf knopf--klein" id="pb-pdf-kunde" title="Nur Tabelle 1, ohne die Messdaten" onClick={() => drucken(true)}>PDF Kunde</button> : null}
+        {darf() ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
         {darf() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
       </div>
 
@@ -1159,7 +1306,7 @@ function Protokoll({ p, zurueck }) {
           </div>) : null}
         <KopfRaster kopf={w.kopf.vorlage || {}} w={w} hoco={hoco} />
         <div className="pb-felder">
-          <label className={!String(w.fa_nr || "").trim() ? "pb-pflicht" : ""}>FA Nr.<input value={w.fa_nr || ""} disabled={!schreibt} onChange={(x) => setzen("fa_nr", x.target.value)} /></label>
+          <label className={!String(w.fa_nr || "").trim() && !w.kopf.ohne_fa ? "pb-pflicht" : ""}>FA Nr.<input value={w.fa_nr || ""} placeholder={w.kopf.ohne_fa ? "ohne FA" : ""} disabled={!schreibt} onChange={(x) => setzen("fa_nr", x.target.value)} /></label>
           {art === "aql" ? <AqlKopf hoco={hoco} k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} werte={w.werte} entscheid={w.entscheid} entscheidSetzen={(v) => setzen("entscheid", v)} /> : null}
           <label className="pb-felder__rechts">Maschine<MaschineWahl wert={w.kopf.maschine || ""} schreibt={schreibt} setzen={(v) => kopfSetzen("maschine", v)} /></label>
         </div>

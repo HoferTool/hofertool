@@ -58,10 +58,8 @@ with sync_playwright() as p:
     pg.click("#keyence-wahl-drucken"); pg.wait_for_function(f"window.__blobs.length > {n0}", timeout=20000); pg.wait_for_timeout(800)
     pruefe(seiten() == 2, "Zusammen drucken: beide Berichte je eine Seite (%s)" % seiten())
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
-    pg.click("#keyence-wahl-zuweisen"); pg.wait_for_selector("[data-keyence-wahl-protokoll='p1']")
-    pg.click("[data-keyence-wahl-protokoll='p1']"); pg.wait_for_timeout(600)
-    k = pg.evaluate("TEST.daten.pruefprotokolle[0].kopf.keyence")
-    pruefe(sorted(k or []) == ["m1", "m2"], "Beide auf einmal angefügt: %s" % k)
+    # Seit 1.1089.0 kein „Zu Prüfprotokoll hinzufügen …“ mehr hier, nur im Protokoll (Wunsch Patrick)
+    pruefe(pg.locator("#keyence-wahl-zuweisen").count() == 0, "Kein Hinzufügen in der Keyence-Liste")
     pg.click("#keyence-wahl-leeren"); pg.wait_for_timeout(300)
     pruefe(pg.locator("#keyence-wahl").count() == 0, "Auswahl aufheben")
     # HOCO-Häkchen wählt alle der Gruppe

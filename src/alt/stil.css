@@ -19130,3 +19130,12 @@ body.dunkel .ri-zahl--warn b, body.dunkel .ri-stand--fehlt { color: #ff6b6b !imp
 .keyence__stand { margin: 0 0 6px; opacity: .85; }
 .keyence__stand--rot { color: #b42318; opacity: 1; font-weight: 600; }
 body.dunkel .keyence__stand--rot { color: #ff8a80 !important; }
+
+/* 1.1089.0 QS → Prüfberichte: Liste „Berichte ohne FA“ mit „+ Bericht ohne FA“ und „FA zuweisen“ */
+.pb-ohnefa { margin: 0 0 12px; }
+.pb-ohnefa .pb-kopfzeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pb-ohnefa .pb-kopfzeile .pb-suche { flex: 1 1 180px; max-width: 320px; }
+
+.pb-ohnefa__liste tbody tr { cursor: pointer; }
+.pb-ohnefa__bem { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-titel-rechts { margin-left: auto; display: flex; gap: 8px; align-items: center; }

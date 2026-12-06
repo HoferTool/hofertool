@@ -17,8 +17,7 @@ import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "./Fenster.jsx";
 import { wiederOeffner } from "./wiederherstellen.js";
 import { Suchfeld, passtWoerter } from "./Suchfeld.jsx";
-import { messberichteLaden, keyenceStatusLaden, fehltMessTabelle, urteil, nachHoco, keyencePdf, keyencePdfMehrere, protokolleFuerHoco, keyenceZuweisenMehrere } from "../daten/messberichte.js";
-import { artName } from "../daten/pruefbericht.js";
+import { messberichteLaden, keyenceStatusLaden, fehltMessTabelle, urteil, nachHoco, keyencePdf, keyencePdfMehrere } from "../daten/messberichte.js";
 
 // Mit hoco (Kachel an der Maschine im Pad, seit 1.444.0) zeigt das
 // Fenster nur die Berichte dieser HOCO Nr., „Alle Berichte“ holt die
@@ -158,53 +157,23 @@ export function KeyenceBerichte({ nur = "" }) {
 }
 
 // Leiste über der Liste, sobald Berichte angehakt sind: alle gewählten
-// zusammen als ein PDF (jeder auf eigener Seite) oder alle auf einmal einem
-// Prüfprotokoll anfügen (nur wenn alle dieselbe HOCO Nr. haben).
+// zusammen als ein PDF (jeder auf eigener Seite). „Zu Prüfprotokoll hinzufügen …“
+// ist seit 1.1089.0 weg (Patrick 6. Dezember 2026: „will zu Prüfbericht hinzufügen hier
+// selber nicht … bei Bericht dann klickt anfügen und den passenden anfügt“): angefügt wird
+// nur noch im Prüfprotokoll mit „+ Keyence-Bericht anfügen“.
 function WahlLeiste({ gewaehlt, leeren }) {
-  const [liste, setListe] = useState(null);
-  const darf = !alt.istExtern() && alt.meineRolle() !== "dienst";
   const hocos = [...new Set(gewaehlt.map((m) => m.hoco_nr || ""))];
-  const eineHoco = hocos.length === 1 && hocos[0] ? hocos[0] : "";
-  const ids = gewaehlt.map((m) => m.id);
-  const schluessel = ids.join(",");
-  // Andere Auswahl: Protokollliste neu holen lassen
-  useEffect(() => { setListe(null); }, [schluessel]);
   const drucken = async () => {
     try {
       const blob = await keyencePdfMehrere(gewaehlt);
       alt.betrachter(URL.createObjectURL(blob), ("Messberichte Keyence " + hocos.filter(Boolean).join(" ") + ".pdf").replace(/[\\/:*?"<>|]/g, ""), true);
     } catch (f) { alt.meldung("Drucken ging nicht: " + alt.fehlertext(f), "fehler"); }
   };
-  const auf = async () => {
-    if (liste) { setListe(null); return; }
-    setListe("laedt");
-    try { setListe(await protokolleFuerHoco(eineHoco)); } catch (f) { setListe([]); alt.meldung("Prüfprotokolle nicht geladen: " + alt.fehlertext(f), "fehler"); }
-  };
-  const anfuegen = async (p) => {
-    try {
-      const kopf = await keyenceZuweisenMehrere(p, ids);
-      setListe((l) => l.map((x) => x.id === p.id ? { ...x, kopf } : x));
-      alt.meldung(ids.length === 1 ? "Dem Prüfprotokoll angefügt" : ids.length + " Berichte dem Prüfprotokoll angefügt", "gut");
-    } catch (f) { alt.meldung("Ging nicht: " + alt.fehlertext(f), "fehler"); }
-  };
   return (
     <div className="mess__wahlleiste" id="keyence-wahl">
       <b>{gewaehlt.length} {gewaehlt.length === 1 ? "Bericht" : "Berichte"} gewählt</b>
       <button type="button" className="knopf knopf--klein knopf--haupt" id="keyence-wahl-drucken" onClick={drucken}>🖨 Zusammen drucken</button>
-      {darf && eineHoco ? <button type="button" className="knopf knopf--klein" id="keyence-wahl-zuweisen" onClick={auf}>
-        {liste ? "Schliessen" : "Zu Prüfprotokoll hinzufügen …"}</button> : null}
-      {darf && !eineHoco && hocos.length > 1 ? <span className="klein">Hinzufügen geht nur mit Berichten derselben HOCO Nr.</span> : null}
       <button type="button" className="knopf knopf--klein knopf--still" id="keyence-wahl-leeren" onClick={leeren}>Auswahl aufheben</button>
-      {liste === "laedt" ? <span className="klein">Lädt …</span>
-        : Array.isArray(liste) ? (liste.length
-          ? <ul className="mess__protokolle">{liste.map((p) => {
-              const drin = ids.every((x) => ((p.kopf || {}).keyence || []).includes(x));
-              return <li key={p.id}><button type="button" className={"knopf knopf--klein" + (drin ? " knopf--haupt" : "")} data-keyence-wahl-protokoll={p.id}
-                disabled={drin} onClick={() => anfuegen(p)}>
-                {drin ? "✓ " : "+ "}{artName(p.kopf || {}).name}{p.fa_nr ? " · FA " + p.fa_nr : ""}{p.datum ? " · " + String(p.datum).split("-").reverse().join(".") : ""}{p.abgeschlossen_am ? " · abgeschlossen" : ""}
-              </button></li>;
-            })}</ul>
-          : <span className="klein">Noch kein Prüfprotokoll zu {eineHoco}.</span>) : null}
     </div>
   );
 }
