@@ -77,8 +77,10 @@ with sync_playwright() as p:
     if pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").count(): pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").last.click(); pg.wait_for_timeout(500)
     pg.click("#pb-keyence-anfuegen"); pg.wait_for_selector("[data-pbkeyence-wahl='m2']")
     pruefe(pg.is_disabled("#pb-keyence-hinzufuegen"), "Ohne Haken kein Hinzufügen")
-    pg.check("#pb-keyence-alle")
-    pruefe("2 hinzufügen" in pg.inner_text("#pb-keyence-hinzufuegen"), "Alle angehakt")
+    # Seit 1.1095.0 dieselbe Liste wie im Reiter: HOCO-Häkchen wählt alle der Gruppe
+    pruefe(pg.locator("#pb-keyence #keyence-berichte").count() == 1, "Ganze Keyence-Liste im Protokoll")
+    pg.check(f"#pb-keyence [data-keyence-wahl-hoco='{hoco}']")
+    pruefe("2 anfügen" in pg.inner_text("#pb-keyence-hinzufuegen"), "Alle angehakt")
     pg.locator("#pb-keyence").screenshot(path=os.path.join(BILD, "keyence-protokoll-mehrere.png"))
     pg.click("#pb-keyence-hinzufuegen"); pg.wait_for_selector("[data-pbkeyence='m2']"); pg.wait_for_timeout(500)
     k = pg.evaluate("TEST.daten.pruefprotokolle[0].kopf.keyence")

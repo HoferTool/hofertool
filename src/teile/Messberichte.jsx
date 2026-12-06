@@ -49,16 +49,23 @@ function Schild({ text }) {
 // Gemerkt, solange die App offen ist: Suche und offene HOCO Nr.
 const merk = { suche: "", hoco: null, wahl: [] };
 
-export function KeyenceBerichte({ nur = "" }) {
+// Mit anfuegen (seit 1.1095.0, Patrick 6. Dezember 2026: „wenn man da drauf
+// drückt sollen alle Berichte bei Keyence angezeigt werden, wie beim Keyence
+// Reiter … zum Anwählen welche man will“): dieselbe Liste im Prüfprotokoll,
+// angehakte werden mit einem Knopf angefügt. ohne = schon angefügte (nicht
+// wählbar), offen = HOCO Nr. des Protokolls, die gleich aufgeklappt ist.
+// Eigener Zustand, damit Auswahl und Suche im Reiter unberührt bleiben.
+export function KeyenceBerichte({ nur = "", anfuegen = null, ohne = [], offen = null }) {
+  const imProtokoll = typeof anfuegen === "function";
   const [liste, setListe] = useState(null);
   const [nurHoco, setNurHoco] = useState(nur);
   const [fehler, setFehler] = useState("");
-  const [suche, setSucheS] = useState(merk.suche);
-  const [hoco, setHocoS] = useState(merk.hoco);
+  const [suche, setSucheS] = useState(imProtokoll ? "" : merk.suche);
+  const [hoco, setHocoS] = useState(imProtokoll ? offen : merk.hoco);
   // Bericht, dessen PDF gerade entsteht (für „Lädt …“ in der Zeile)
   const [bericht, setBericht] = useState(null);
-  const setSuche = (x) => { merk.suche = x; setSucheS(x); };
-  const setHoco = (x) => { merk.hoco = x; setHocoS(x); };
+  const setSuche = (x) => { if (!imProtokoll) merk.suche = x; setSucheS(x); };
+  const setHoco = (x) => { if (!imProtokoll) merk.hoco = x; setHocoS(x); };
   const oeffnen = async (m) => {
     if (bericht) return;
     setBericht(m.id);
@@ -70,9 +77,18 @@ export function KeyenceBerichte({ nur = "" }) {
   };
   // Mehrfachauswahl (seit 1.1014.0): Häkchen je Bericht oder je HOCO Nr.,
   // dann gemeinsam drucken oder einem Prüfprotokoll anfügen
-  const [wahl, setWahlS] = useState(merk.wahl);
-  const setWahl = (x) => { merk.wahl = x; setWahlS(x); };
-  const kippen = (ids, an) => setWahl(an ? [...wahl, ...ids.filter((x) => !wahl.includes(x))] : wahl.filter((x) => !ids.includes(x)));
+  const [wahl, setWahlS] = useState(imProtokoll ? [] : merk.wahl);
+  const setWahl = (x) => { if (!imProtokoll) merk.wahl = x; setWahlS(x); };
+  const kippen = (ids0, an) => {
+    const ids = ids0.filter((x) => !ohne.includes(x));
+    setWahl(an ? [...wahl, ...ids.filter((x) => !wahl.includes(x))] : wahl.filter((x) => !ids.includes(x)));
+  };
+  const [fuegt, setFuegt] = useState(false);
+  const jetztAnfuegen = async () => {
+    if (!wahl.length || fuegt) return;
+    setFuegt(true);
+    try { await anfuegen(wahl); setWahl([]); } finally { setFuegt(false); }
+  };
   const laden = () => messberichteLaden()
     .then((l) => { setListe(l); setFehler(""); })
     .catch((f) => { setFehler(fehltMessTabelle(f) ? "Die Datenbank kennt die Keyence Berichte noch nicht." : alt.fehlertext(f)); setListe((x) => x || []); });
@@ -84,6 +100,7 @@ export function KeyenceBerichte({ nur = "" }) {
   // den Ordner erreicht und welche Datei dort die neuste ist.
   const [stand, setStand] = useState(null);
   useEffect(() => {
+    if (imProtokoll) return undefined;
     const holen = () => keyenceStatusLaden().then(setStand).catch(() => {});
     holen(); const t = setInterval(holen, 60000); return () => clearInterval(t);
   }, []);
@@ -105,10 +122,17 @@ export function KeyenceBerichte({ nur = "" }) {
           </div>}
       {/* Patrick 3. Dezember 2026: „soll oben stehen, wie lange die Berichte
           gespeichert werden“. Seit 1.814.0 wird nichts mehr von selbst gelöscht. */}
-      <p className="klein keyence__dauer" id="keyence-dauer">Die Berichte bleiben dauerhaft gespeichert, es wird nichts von selbst gelöscht.</p>
-      {stand ? <KeyenceStand st={stand} /> : null}
+      {imProtokoll ? null : <p className="klein keyence__dauer" id="keyence-dauer">Die Berichte bleiben dauerhaft gespeichert, es wird nichts von selbst gelöscht.</p>}
+      {stand && !imProtokoll ? <KeyenceStand st={stand} /> : null}
       {fehler && <p className="fehlertext">{fehler}</p>}
-      {wahl.length > 0 && liste ? <WahlLeiste gewaehlt={(liste || []).filter((m) => wahl.includes(m.id))} leeren={() => setWahl([])} /> : null}
+      {imProtokoll
+        ? <div className="mess__wahlleiste" id="pb-keyence-wahlleiste">
+            <b>{wahl.length ? wahl.length + (wahl.length === 1 ? " Bericht" : " Berichte") + " gewählt" : "Berichte anhaken"}</b>
+            <button type="button" className="knopf knopf--klein knopf--haupt" id="pb-keyence-hinzufuegen" disabled={!wahl.length || fuegt} onClick={jetztAnfuegen}>
+              {fuegt ? "Fügt an …" : wahl.length ? wahl.length + " anfügen" : "Anfügen"}</button>
+            {wahl.length ? <button type="button" className="knopf knopf--klein knopf--still" onClick={() => setWahl([])}>Auswahl aufheben</button> : null}
+          </div>
+        : wahl.length > 0 && liste ? <WahlLeiste gewaehlt={(liste || []).filter((m) => wahl.includes(m.id))} leeren={() => setWahl([])} /> : null}
       {liste === null
         ? <p className="klein">Lädt …</p>
         : !gruppen.length
@@ -118,12 +142,12 @@ export function KeyenceBerichte({ nur = "" }) {
             {gruppen.map((g) => {
               const auf = nurHoco ? true : (hoco === g.hoco || (gruppen.length === 1 && hoco === null));
               const neu = g.berichte[0];
-              const gIds = g.berichte.map((m) => m.id);
+              const gIds = g.berichte.map((m) => m.id).filter((x) => !ohne.includes(x));
               const gZahl = gIds.filter((x) => wahl.includes(x)).length;
               return <li key={g.hoco} className={"mess__eintrag" + (auf ? " mess__eintrag--offen" : "")}>
                 <div className="mess__zeile">
                 <input type="checkbox" className="mess__haken" title="Alle Berichte dieser HOCO Nr. wählen" data-keyence-wahl-hoco={g.hoco}
-                  checked={gZahl === gIds.length} ref={(el) => { if (el) el.indeterminate = gZahl > 0 && gZahl < gIds.length; }}
+                  checked={gIds.length > 0 && gZahl === gIds.length} disabled={!gIds.length} ref={(el) => { if (el) el.indeterminate = gZahl > 0 && gZahl < gIds.length; }}
                   onChange={(e) => kippen(gIds, e.target.checked)} />
                 <button type="button" className="mess__kopf" data-keyence-hoco={g.hoco}
                   onClick={() => setHoco(auf ? "" : g.hoco)}>
@@ -136,14 +160,18 @@ export function KeyenceBerichte({ nur = "" }) {
                 {auf && <ul className="mess__liste mess__liste--innen">
                   {g.berichte.map((m) => <li key={m.id} className={"mess__eintrag" + (wahl.includes(m.id) ? " mess__eintrag--gewaehlt" : "")}>
                     <div className="mess__zeile">
-                    <input type="checkbox" className="mess__haken" title="Bericht wählen" data-keyence-wahl={m.id}
-                      checked={wahl.includes(m.id)} onChange={(e) => kippen([m.id], e.target.checked)} />
+                    {ohne.includes(m.id)
+                      ? <input type="checkbox" className="mess__haken" title="Schon angefügt" checked disabled readOnly />
+                      : <input type="checkbox" className="mess__haken" title="Bericht wählen" data-keyence-wahl={m.id}
+                          data-pbkeyence-wahl={imProtokoll ? m.id : undefined}
+                          checked={wahl.includes(m.id)} onChange={(e) => kippen([m.id], e.target.checked)} />}
                     <button type="button" className="mess__kopf" data-messbericht={m.id}
                       title="Bericht öffnen" onClick={() => oeffnen(m)}>
                       <span className="mess__pfeil">📄</span>
                       <b>{zeitText(m.gemessen_am)}</b>
                       <span className="mess__name">{m.einstellung || ""}</span>
                       {bericht === m.id ? <span className="klein">Lädt …</span> : null}
+                      {ohne.includes(m.id) ? <span className="klein">schon angefügt</span> : null}
                       <Schild text={m.ergebnis} />
                     </button>
                     </div>

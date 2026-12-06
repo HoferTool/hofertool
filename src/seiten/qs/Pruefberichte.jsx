@@ -38,7 +38,8 @@ import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
 import { winmuxAnzeige, istWinmuxRoh } from "../../teile/winmux.js";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
-import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere, messZeit } from "../../daten/messberichte.js";
+import { messberichteNachIds, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere } from "../../daten/messberichte.js";
+import { KeyenceBerichte } from "../../teile/Messberichte.jsx";
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
@@ -1681,9 +1682,7 @@ function UnterschriftFenster({ visum0, fertig }) {
 function KeyenceAnhang({ w, hoco, schreibt, setW }) {
   const ids = (w.kopf || {}).keyence || [];
   const [berichte, setBerichte] = useState([]);
-  const [wahl, setWahl] = useState(null);
-  // Seit 1.1014.0 erst mehrere anhaken, dann alle zusammen hinzufügen
-  const [haken, setHaken] = useState([]);
+  const [wahl, setWahl] = useState(false);
   const schluessel = ids.join(",");
   useEffect(() => {
     let weg = false;
@@ -1694,22 +1693,17 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
     try {
       const kopf = await keyenceZuweisen(w, mid, an);
       setW((x) => ({ ...x, kopf: { ...x.kopf, keyence: kopf.keyence } }));
-      if (an) setWahl(null);
     } catch (f) { alt.meldung("Ging nicht: " + fehlerText(f), "fehler"); }
   };
-  const hinzufuegen = async () => {
-    if (!haken.length) return;
+  // Seit 1.1095.0 dieselbe Liste wie im Reiter QS → Keyence Berichte (alle
+  // Berichte, nach HOCO Nr., mit Suche); angehakte werden zusammen angefügt
+  const anfuegen = async (haken) => {
     try {
       const kopf = await keyenceZuweisenMehrere(w, haken);
       setW((x) => ({ ...x, kopf: { ...x.kopf, keyence: kopf.keyence } }));
       alt.meldung(haken.length === 1 ? "Keyence-Bericht angefügt" : haken.length + " Keyence-Berichte angefügt", "gut");
-      setHaken([]); setWahl(null);
-    } catch (f) { alt.meldung("Ging nicht: " + fehlerText(f), "fehler"); }
-  };
-  const auf = async () => {
-    if (wahl) { setWahl(null); setHaken([]); return; }
-    setWahl("laedt");
-    try { setWahl(await messberichteFuerHoco(hoco)); } catch (f) { setWahl([]); alt.meldung("Keyence Berichte nicht geladen: " + fehlerText(f), "fehler"); }
+      setWahl(false);
+    } catch (f) { alt.meldung("Ging nicht: " + fehlerText(f), "fehler"); throw f; }
   };
   if (!ids.length && !schreibt) return null;
   return (
@@ -1717,29 +1711,9 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
       <div className="pb-keyence__kopf">
         <b>Keyence Berichte</b>
         <span className="klein">{ids.length ? ids.length + " angefügt, kommen beim Drucken mit" : "keine angefügt"}</span>
-        {schreibt ? <button type="button" className="knopf knopf--klein" id="pb-keyence-anfuegen" onClick={auf}>{wahl ? "Schliessen" : "+ Keyence-Bericht anfügen"}</button> : null}
+        {schreibt ? <button type="button" className="knopf knopf--klein" id="pb-keyence-anfuegen" onClick={() => setWahl((x) => !x)}>{wahl ? "Schliessen" : "+ Keyence-Bericht anfügen"}</button> : null}
       </div>
-      {wahl === "laedt" ? <p className="klein">Lädt …</p>
-        : Array.isArray(wahl) ? (() => {
-          const frei = wahl.filter((m) => !ids.includes(m.id));
-          const sicht = frei.slice(0, 30);
-          const alle = sicht.length > 0 && sicht.every((m) => haken.includes(m.id));
-          return frei.length
-            ? <div className="pb-keyence__waehler">
-                <div className="pb-keyence__wahlkopf">
-                  <label className="pb-keyence__alle"><input type="checkbox" id="pb-keyence-alle" checked={alle}
-                    onChange={(e) => setHaken(e.target.checked ? sicht.map((m) => m.id) : [])} /> Alle</label>
-                  <button type="button" className="knopf knopf--klein knopf--haupt" id="pb-keyence-hinzufuegen" disabled={!haken.length} onClick={hinzufuegen}>
-                    {haken.length ? haken.length + " hinzufügen" : "Berichte anhaken"}</button>
-                </div>
-                <ul className="pb-keyence__wahl">{sicht.map((m) => (
-                <li key={m.id}><label className={"pb-keyence__zeile" + (haken.includes(m.id) ? " pb-keyence__zeile--an" : "")}>
-                  <input type="checkbox" data-pbkeyence-wahl={m.id} checked={haken.includes(m.id)}
-                    onChange={(e) => setHaken((h) => e.target.checked ? [...h, m.id] : h.filter((x) => x !== m.id))} />
-                  <span>{messZeit(m.gemessen_am)} · {m.einstellung || ""} {m.ergebnis ? "· " + m.ergebnis : ""}</span></label></li>))}</ul>
-              </div>
-            : <p className="klein">Keine {ids.length ? "weiteren " : ""}Keyence Berichte zu {hoco}.</p>;
-        })() : null}
+      {wahl ? <div className="pb-keyence__waehler"><KeyenceBerichte anfuegen={anfuegen} ohne={ids} offen={hoco} /></div> : null}
       {berichte.map((m) => (
         <div key={m.id} className="pb-keyence__bericht" data-pbkeyence={m.id}>
           {schreibt ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise pb-keyence__weg" title="Nicht mehr anfügen" data-pbkeyence-weg={m.id}
