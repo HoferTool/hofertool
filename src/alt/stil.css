@@ -19237,3 +19237,19 @@ body.dunkel .mbx-geraet--an { background: #2f7fd0; border-color: #2f7fd0; }
   .pb-blatt-reihe > .pb-hinweis-seite ~ .pb-blatt { grid-row: 3; }
 }
 @media print { .pb-hinweis-seite { display: none; } }
+
+/* 1.1100.1: Prüfberichte im dunklen Modus (Patrick 6. Dezember 2026: „sind
+   manche Sachen immer noch nicht lesbar wegen Darkmode, z. B. Visum anwählen“).
+   Auf den weissen Blättern (Prüfprotokoll, Masse-Blatt) ist die Schrift fest
+   dunkel, die aufgeklappte Auswahlliste (Visum, Prüfart, Maschine, Probe) hatte
+   aber den dunklen Hintergrund aller Listen: dunkel auf dunkel. Die Blätter
+   bleiben darum ganz hell, auch Listen, Kalender und Häkchen des Browsers. */
+body.dunkel :is(.pb-blatt, .pst-a4) { color-scheme: light; }
+body.dunkel :is(.pb-blatt, .pst-a4) :is(option, optgroup) { background: #fff; color: #1a2530 !important; -webkit-text-fill-color: #1a2530; }
+body.dunkel .pst-a4 select { background: #fff; color: #1a2a3a !important; -webkit-text-fill-color: #1a2a3a; }
+/* Nummer der markierten Zeile im Masse-Blatt steht auf Blau */
+body.dunkel .pst-a4 .pst-a4-tabelle .pst-c-kopf .pst-kopfnr { color: #5a6b7c !important; -webkit-text-fill-color: #5a6b7c; }
+body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { color: #fff !important; -webkit-text-fill-color: #fff; }
+/* Weisser Knopf „Bearbeiten“/„Vorschau“ in der Leiste: beim Darüberfahren
+   wurde er fast durchsichtig, die dunkle Schrift war weg */
+.pst-leiste-knoepfe .knopf.pst-vorschau-an:hover:not(:disabled) { background: #e8eef6; }
