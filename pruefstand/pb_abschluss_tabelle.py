@@ -90,7 +90,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pb-aql-messdaten tbody tr").count() == 20, "Tabelle 2 mit 20 Teilen")
     # Mass 2 (Spalte 0): 19 gut, eines zu gross; Enter springt zum nächsten Teil
     pg.locator('[data-pbm="0-0"]').fill("12.05"); pg.keyboard.press("Enter")
-    pruefe(pg.evaluate("document.activeElement.dataset.pbm") == "0-1", "Enter springt zum nächsten Teil")
+    pruefe(pg.evaluate("document.activeElement.dataset.pbm") == "2-0", "Enter springt seitwärts zum nächsten Mass")
     for i in range(1, 20): pg.locator(f'[data-pbm="0-{i}"]').fill("12.2" if i == 7 else "12.0" + str(i % 10))
     pg.click("[data-pballeio=n3]"); pg.wait_for_timeout(200)
     pg.locator('[data-pbm="1-3"]').click(); pg.wait_for_timeout(100)
@@ -99,7 +99,7 @@ with sync_playwright() as p:
     pruefe(pg.inner_text('[data-pbm="1-3"]') == "i.O.", "und wieder i.O.: " + pg.inner_text('[data-pbm="1-3"]'))
     pg.wait_for_timeout(1500)
     pruefe(pg.inner_text("[data-pbgeprueft=n2]").strip() == "20" and pg.inner_text("[data-pbnio=n2]").strip() == "1", "Tabelle 1 zählt 20 / 1 n.i.O.")
-    pruefe(pg.inner_text("[data-pberg=n2]") == "NOK" and pg.inner_text("[data-pberg=n3]") == "OK", "Ergebnis NOK / OK")
+    pruefe(pg.inner_text("[data-pberg=n2]") == "n.i.O." and pg.inner_text("[data-pberg=n3]") == "OK", "Ergebnis n.i.O. / OK")
     t1 = pg.inner_text("[data-pbt1=n2]")
     pruefe("12.00" in t1 and "12.2" in t1, "Min und Max gerechnet: " + t1.replace("\n", " | "))
     pruefe(pg.inner_text("[data-pbmw=n2]").startswith("12.0"), "Mittelwert: " + pg.inner_text("[data-pbmw=n2]"))

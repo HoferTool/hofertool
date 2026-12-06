@@ -1,0 +1,129 @@
+// =================================================================
+//  Winmux in den Prüfberichten (seit 1.1096.0, Wunsch Patrick
+//  6. Dezember 2026). Winmux schickt Messwerte wie Tastatureingaben ins
+//  aktive Feld, z. B. „+00009.002000“. Im Feld soll „9.002“ stehen und
+//  der Cursor gleich ins nächste Messfeld springen.
+//
+//  Reihenfolge (Patrick: „immer nach links springen und dann runter“):
+//  in der Tabelle in Lese-Reihenfolge, also zuerst seitwärts zur nächsten
+//  Spalte, am Zeilenende runter in die nächste Zeile. Dabei wird das
+//  nächste LEERE Messfeld gesucht, so landet man bei LL und Zwischen-
+//  kontrolle automatisch in der neuen (leeren) Messung und nie in einem
+//  schon ausgefüllten Feld. Gibt es kein leeres mehr, geht es einfach ins
+//  nächste Feld.
+//
+//  Wie Winmux abschliesst, ist je nach Einstellung verschieden (Enter,
+//  Tab oder nichts). Darum: Enter und Tab räumen auf und springen; kommt
+//  nach einem vollständigen Winmux-Wert nichts, springt es nach kurzer
+//  Pause von selbst. Eingetippte Zahlen bleiben, wie sie sind.
+// =================================================================
+
+// Messfelder: Ist-Felder (Erstteil, Zwischen, End, AQL Tabelle 1, LL)
+// und die Einzelmessungen der AQL Tabelle 2
+const MESSFELD = "input[data-pbist], input[data-pbm]";
+
+// Vollständiger Winmux-Wert: Vorzeichen, mehrere Stellen, Punkt, Nachkommastellen
+const WINMUX_GANZ = /^[+-]\d{4,}[.,]\d{3,}$/;
+
+// „+00009.002000“ → „9.002“, „-00000.004000“ → „-0.004“, „+00010.000000“ → „10“.
+// Nur Werte im Winmux-Muster (Vorzeichen + oder führende Nullen) werden
+// angefasst, damit von Hand Getipptes nicht verändert wird.
+export function winmuxWert(text) {
+  const s = String(text ?? "").trim();
+  const m = /^([+-]?)(\d+)(?:[.,](\d*))?$/.exec(s);
+  if (!m) return s;
+  const [, vz, ganz, nach = ""] = m;
+  if (vz !== "+" && !/^0\d/.test(ganz) && !(vz === "-" && /^0\d/.test(ganz))) return s;
+  const g = ganz.replace(/^0+(?=\d)/, "");
+  const n = nach.replace(/0+$/, "");
+  const zahl = g + (n ? "." + n : "");
+  // Minus nur, wenn der Wert nicht null ist (−0 ergibt keinen Sinn)
+  return vz === "-" && /[1-9]/.test(zahl) ? "-" + zahl : zahl;
+}
+
+// Nur vollständige Winmux-Werte aufräumen (für Anzeige, PDF und schon
+// gespeicherte Werte); alles andere bleibt genau so stehen
+export function winmuxAnzeige(text) {
+  return typeof text === "string" && WINMUX_GANZ.test(text.trim()) ? winmuxWert(text) : text;
+}
+export const istWinmuxRoh = (text) => typeof text === "string" && WINMUX_GANZ.test(text.trim());
+
+// Wert in ein React-Feld schreiben, so dass React es als Eingabe merkt
+function wertSetzen(el, v) {
+  if (el.value === v) return;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  setter.call(el, v);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+export function naechstesMessfeld(el) {
+  const tab = el.closest("table") || el.ownerDocument;
+  const alle = [...tab.querySelectorAll(MESSFELD)].filter((x) => !x.disabled && x.offsetParent !== null);
+  const i = alle.indexOf(el);
+  if (i < 0) return null;
+  const danach = alle.slice(i + 1);
+  return danach.find((x) => !String(x.value || "").trim()) || danach[0] || null;
+}
+
+function springen(el) {
+  const ziel = naechstesMessfeld(el);
+  if (!ziel) return;
+  ziel.focus();
+  try { ziel.select(); } catch { /* egal */ }
+  ziel.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+let wartet = null; // { el, timer } – vollständiger Wert ohne Abschluss
+let geradeGesprungen = 0; // Zeit des Selbst-Sprungs, um ein spätes Enter nicht doppelt zu zählen
+
+function aufraeumen(el) {
+  const neu = winmuxWert(el.value);
+  if (neu !== el.value) wertSetzen(el, neu);
+}
+
+function istMessfeld(el) {
+  return el && el.matches && el.matches(MESSFELD) && !el.disabled;
+}
+
+function beiTaste(e) {
+  const el = e.target;
+  if (!istMessfeld(el) || e.defaultPrevented) return;
+  if ((e.key !== "Enter" && e.key !== "Tab") || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (wartet) { clearTimeout(wartet.timer); wartet = null; }
+  e.preventDefault();
+  // Winmux hat selbst schon weitergesprungen und schickt jetzt noch Enter/Tab
+  if (Date.now() - geradeGesprungen < 600 && !String(el.value || "").trim()) { geradeGesprungen = 0; return; }
+  aufraeumen(el);
+  springen(el);
+}
+
+function beiEingabe(e) {
+  const el = e.target;
+  if (!istMessfeld(el)) return;
+  if (wartet) { clearTimeout(wartet.timer); wartet = null; }
+  if (!WINMUX_GANZ.test(String(el.value || "").trim())) return;
+  // Winmux tippt Zeichen für Zeichen: kurz warten, ob noch Stellen oder Enter/Tab kommen
+  const timer = setTimeout(() => {
+    wartet = null;
+    if (el.ownerDocument.activeElement !== el || !WINMUX_GANZ.test(String(el.value || "").trim())) return;
+    aufraeumen(el);
+    geradeGesprungen = Date.now();
+    springen(el);
+  }, 350);
+  wartet = { el, timer };
+}
+
+// Verlässt man das Feld anders (Maus), wird der Wert trotzdem aufgeräumt
+function beimVerlassen(e) {
+  const el = e.target;
+  if (!istMessfeld(el)) return;
+  if (wartet && wartet.el === el) { clearTimeout(wartet.timer); wartet = null; }
+  aufraeumen(el);
+}
+
+if (typeof document !== "undefined" && !window.__winmux) {
+  window.__winmux = true;
+  document.addEventListener("keydown", beiTaste, true);
+  document.addEventListener("input", beiEingabe, true);
+  document.addEventListener("focusout", beimVerlassen, true);
+}
