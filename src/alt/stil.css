@@ -19176,3 +19176,14 @@ body.dunkel .pb-blatt .knopf--haupt, body.dunkel .pb-blatt .knopf--haupt * { col
    Reiter QS → Keyence Berichte; im Kasten rollen statt das Protokoll zu strecken */
 .pb-keyence__waehler { border: 1px solid #c9d2e3; border-radius: 8px; padding: 8px; margin: 6px 0 10px; max-height: 60vh; overflow-y: auto; max-width: 100%; box-sizing: border-box; }
 .pb-keyence__waehler #pb-keyence-wahlleiste { position: sticky; top: -8px; z-index: 1; }
+
+/* 1.1096.0: Keyence-Anfügen als Seitenleiste rechts neben dem Prüfprotokoll
+   (Wunsch Patrick), unter dem Kopf, über der Seite, unter Fenstern (80) */
+.pb-keyence-seite { position: fixed; top: calc(var(--kopfhoehe) + 8px); right: 8px; bottom: 8px; z-index: 40;
+  width: min(460px, calc(100vw - 16px)); box-sizing: border-box; display: flex; flex-direction: column;
+  background: #fff; border: 1px solid #c9d2e3; border-radius: 10px; box-shadow: 0 8px 28px rgba(15, 30, 60, .22); padding: 10px; }
+.pb-keyence-seite__kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.pb-keyence-seite .pb-keyence__waehler { flex: 1; max-height: none; margin: 0; border: 0; padding: 0 2px 0 0; }
+.pb-keyence-seite .pb-keyence__waehler #pb-keyence-wahlleiste { top: 0; }
+body.dunkel .pb-keyence-seite { background: #15202f; border-color: #33435c; }
+@media (min-width: 1100px) { body.pb-keyence-offen #inhalt { padding-right: 476px; box-sizing: border-box; } }
