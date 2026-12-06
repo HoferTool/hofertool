@@ -36,6 +36,7 @@ import { istFaellig } from "../../daten/pruefmittel.js";
 import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
+import { winmuxAnzeige, istWinmuxRoh } from "../../teile/winmux.js";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { messberichteNachIds, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere } from "../../daten/messberichte.js";
 import { KeyenceBerichte } from "../../teile/Messberichte.jsx";
@@ -1902,9 +1903,19 @@ function Checkliste({ w, hoco, schreibt, zurueck, quittieren, kopfNeu }) {
   );
 }
 
+// Schon gespeicherte rohe Winmux-Werte („+00009.002000“) still aufräumen,
+// aber nie, während Winmux gerade ins Feld tippt (Feld hat den Fokus)
+function useWinmuxRoh(ref, wert, an, setzen) {
+  useEffect(() => {
+    if (an && istWinmuxRoh(wert) && document.activeElement !== ref.current) setzen(winmuxAnzeige(wert));
+  }, [wert, an]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 function IstFeld({ wert, t, an, setzen, name }) {
   const e = istPruefen(wert, t);
-  return <input className={"pb-ist" + (e ? " pb-ist--" + e : "")} value={wert || ""} disabled={!an} data-pbist={name}
+  const ref = useRef(null);
+  useWinmuxRoh(ref, wert, an, setzen);
+  return <input ref={ref} className={"pb-ist" + (e ? " pb-ist--" + e : "")} value={wert || ""} disabled={!an} data-pbist={name}
     inputMode="decimal" onChange={(x) => setzen(x.target.value)} />;
 }
 
@@ -2062,7 +2073,8 @@ function AqlStart({ w, schreibt, aendern }) {
 const messZahl = (v) => { const m = /-?\d+(?:[.,]\d+)?/.exec(String(v ?? "")); return m ? Number(m[0].replace(",", ".")) : null; };
 const stellen = (v) => { const m = /[.,](\d+)/.exec(String(v ?? "")); return m ? m[1].length : 0; };
 export function aqlZusammen(m, t) {
-  const voll = (m || []).filter((v) => String(v ?? "").trim() !== "");
+  // Rohe Winmux-Werte zählen wie aufgeräumte („+00009.002000“ → „9.002“)
+  const voll = (m || []).map((v) => winmuxAnzeige(v)).filter((v) => String(v ?? "").trim() !== "");
   if (!voll.length) return { geprueft: "", nio: "", min: "", max: "", mw: "" };
   const nio = voll.filter((v) => istPruefen(v, t) === "schlecht").length;
   const z = voll.map((v) => ({ v: String(v).trim(), x: messZahl(v) })).filter((e) => e.x !== null && !/^(n\.?\s*i|i\.?\s*o|ok|nok)/i.test(e.v));
@@ -2076,6 +2088,12 @@ export function aqlZusammen(m, t) {
   return { geprueft: String(voll.length), nio: String(nio), min, max, mw };
 }
 const hatMess = (v) => Array.isArray(v && v.m) && v.m.some((x) => String(x ?? "").trim() !== "");
+
+function MessFeld({ klasse, name, wert, an, setzen }) {
+  const ref = useRef(null);
+  useWinmuxRoh(ref, wert, an, setzen);
+  return <input ref={ref} className={klasse} data-pbm={name} value={wert} disabled={!an} inputMode="decimal" onChange={(x) => setzen(x.target.value)} />;
+}
 
 function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
   const masseL = liste.filter((z) => !z.abschnitt);
@@ -2091,13 +2109,8 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
     const m = [...Array(n)].map((_, i) => ((alt0.m || [])[i] ?? "") !== "" ? alt0.m[i] : "i.O.");
     return { ...x, werte: { ...x.werte, [z.id]: { ...alt0, m, ...aqlZusammen(m, tolVon(z)) } } };
   });
-  // Enter springt zum nächsten Teil im selben Mass (so wird meist gemessen: ein Mass an allen Teilen)
-  const weiter = (e, zi, i) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const el = document.querySelector('[data-pbm="' + zi + "-" + (i + 1) + '"]') || document.querySelector('[data-pbm="' + (zi + 1) + '-0"]');
-    if (el) el.focus();
-  };
+  // Enter/Tab springt seit 1.1096.0 über src/teile/winmux.js: zuerst seitwärts
+  // zum nächsten Mass, am Zeilenende runter zum nächsten Teil (Wunsch Patrick)
   const knopf = (v) => (istPruefen(v, null) === "schlecht" ? "" : istPruefen(v, null) === "gut" ? "n.i.O." : "i.O.");
   if (!masseL.length) return null;
   return (
@@ -2121,8 +2134,8 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
                     const v = ((w.werte[z.id] || {}).m || [])[i] ?? "", t = tolVon(z), e = istPruefen(v, t);
                     if (!t) return <td key={z.id}><button type="button" className={"pb-io" + (e ? " pb-ist--" + e : "")} data-pbm={zi + "-" + i} disabled={!schreibt}
                       onClick={() => setze(z, i, knopf(v))}>{v || "–"}</button></td>;
-                    return <td key={z.id}><input className={"pb-ist" + (e ? " pb-ist--" + e : "")} data-pbm={zi + "-" + i} value={v} disabled={!schreibt}
-                      inputMode="decimal" onKeyDown={(x) => weiter(x, zi, i)} onChange={(x) => setze(z, i, x.target.value)} /></td>;
+                    return <td key={z.id}><MessFeld klasse={"pb-ist" + (e ? " pb-ist--" + e : "")} name={zi + "-" + i} wert={v} an={schreibt}
+                      setzen={(x) => setze(z, i, x)} /></td>;
                   })}
                 </tr>
               ))}
@@ -2130,7 +2143,7 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
           </table>
         </div>
       )}
-      <p className="klein">Zahlen eintippen (Enter = nächstes Teil). Masse ohne Toleranz (Lehre, visuell) antippen: i.O. → n.i.O. → leer.</p>
+      <p className="klein">Zahlen eintippen oder mit Winmux senden (Enter = nächstes Mass, am Zeilenende nächstes Teil). Masse ohne Toleranz (Lehre, visuell) antippen: i.O. → n.i.O. → leer.</p>
     </section>
   );
 }
@@ -2174,7 +2187,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
             if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={9}>{z.abschnitt}</td></tr>;
             const v = w.werte[z.id] || {}, t = tolVon(z);
             const nio = Number(v.nio) || 0;
-            const erg = v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? "NOK" : "OK";
+            const erg = v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
             // Mit Messdaten (Tabelle 2) rechnet sich die Zeile, sonst wie früher von Hand
             const auto = hatMess(v);
             return (
@@ -2183,9 +2196,9 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
                 {auto ? <>
                   <td className="pb-auto" data-pbgeprueft={z.id}>{v.geprueft}{plan && Number(v.geprueft) < plan.n ? <small className="pb-rot"> / {plan.n}</small> : null}</td>
                   <td className={"pb-auto" + (nio ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id}>{v.nio}</td>
-                  <td className={"pb-auto" + (istPruefen(v.min, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{v.min}</td>
-                  <td className={"pb-auto" + (istPruefen(v.max, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{v.max}</td>
-                  <td className="pb-auto" data-pbmw={z.id}>{v.mw}</td>
+                  <td className={"pb-auto" + (istPruefen(v.min, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{winmuxAnzeige(v.min)}</td>
+                  <td className={"pb-auto" + (istPruefen(v.max, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{winmuxAnzeige(v.max)}</td>
+                  <td className="pb-auto" data-pbmw={z.id}>{winmuxAnzeige(v.mw)}</td>
                 </> : <>
                   <td><input className="pb-ist" inputMode="numeric" disabled={!schreibt} value={v.geprueft ?? ""} placeholder={plan ? String(plan.n) : ""} onChange={(x) => setze(z.id, "geprueft", x.target.value.replace(/\D/g, ""))} /></td>
                   <td><input className={"pb-ist" + (v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id} inputMode="numeric" disabled={!schreibt} value={v.nio ?? ""} onChange={(x) => setze(z.id, "nio", x.target.value.replace(/\D/g, ""))} /></td>
@@ -2193,7 +2206,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
                   <td><IstFeld wert={v.max} t={t} an={schreibt} name={z.id + "-max"} setzen={(x) => setze(z.id, "max", x)} /></td>
                   <td className="pb-auto">{v.mw || ""}</td>
                 </>}
-                <td className={"pb-auto pb-erg" + (erg === "NOK" ? " pb-ist--schlecht" : erg ? " pb-ist--gut" : "")} data-pberg={z.id}>{erg}</td>
+                <td className={"pb-auto pb-erg" + (erg === "n.i.O." ? " pb-ist--schlecht" : erg ? " pb-ist--gut" : "")} data-pberg={z.id}>{erg}</td>
                 <td className="pb-pm">{pmAnzeige(z)}</td>
               </tr>
             );
@@ -2272,7 +2285,7 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
 // ---------- PDF mit dem Briefkopf ----------
 // Soll im PDF, mit dem Bild des Masses aus dem alten Bericht oder von Hand
 const sollHtml = (z) => (bildVon(z) ? '<img class="pb-massbild" style="max-height:12mm;max-width:45mm;display:block" src="' + h(bildVon(z)) + '" alt="">' : "") + gdtHtml(h(z.soll));
-const h = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const h = (t) => String(winmuxAnzeige(t) ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 // PDF eines Protokolls ohne das Fenster, für die Beilagen zum Lieferschein (seit 1.974.0)
 // Maschine des Auftrags samt Nummer, für Protokolle, die nur den Typ tragen
 async function maschineDesAuftrags(jobId) {
@@ -2308,10 +2321,10 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     koerper = arbeitsliste(zeilen, gewaehlt(k)).map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='9'>" + h(z.abschnitt) + "</td></tr>";
       const x = w.werte[z.id] || {}, t = tolVon(z);
-      const erg = x.nio === undefined || x.nio === "" ? "" : plan && Number(x.nio) >= plan.re ? "NOK" : "OK";
+      const erg = x.nio === undefined || x.nio === "" ? "" : plan && Number(x.nio) >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
       return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"
         + (Number(x.nio) > 0 ? " style='color:#c00;font-weight:700'" : "") + ">" + h(x.nio) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(x.mw) + "</td><td"
-        + (erg === "NOK" ? " style='color:#c00;font-weight:700'" : "") + ">" + erg + "</td><td>" + h(pmAnzeige(z)) + "</td></tr>";
+        + (erg === "n.i.O." ? " style='color:#c00;font-weight:700'" : "") + ">" + erg + "</td><td>" + h(pmAnzeige(z)) + "</td></tr>";
     }).join("");
   } else if (art === "ll") {
     const aus = gewaehlt(k), proben = (w.werte || {}).proben || [];
