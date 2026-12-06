@@ -385,26 +385,29 @@ with sync_playwright() as p:
     aw = (aq[-1].get("kopf") or {}).get("auswahl") or [] if aq else []
     pruefe(len(aw) == 2 and len(zz) >= 5, "AQL: 2 Masse mit Häkchen AQL vorgewählt, alle 5 zum Wählen: %d/%d" % (len(aw), len(zz)))
     pg.wait_for_selector("#pb-aql-wahl"); pg.click("#pb-aql-fertig"); pg.wait_for_selector("#pb-aql-arbeit"); pg.wait_for_timeout(300)
-    pruefe("80 Teile" in pg.inner_text("#pb-aql-arbeit"), "AQL-Arbeitsliste nennt die Stichprobe: " + pg.inner_text("#pb-aql-arbeit"))
+    # Los 800 (Kennbuchstabe J), AQL 1.0, Prüfart reduziert (Vorgabe seit 1.1093.0):
+    # ISO 2859-1 Tabelle 2-C, J reduziert 32 Stück, bei 1.0 Pfeil hinunter → 50 Stück, Ac 1 / Re 2
+    pruefe("50 Teile" in pg.inner_text("#pb-aql-arbeit"), "AQL-Arbeitsliste nennt die Stichprobe: " + pg.inner_text("#pb-aql-arbeit"))
     pruefe(pg.locator("[data-pbnio]").count() == 2, "AQL-Tabelle nur mit den gewählten Massen")
     for el in pg.locator("[data-pbnio]").all(): el.fill("0")
     pg.wait_for_timeout(1200)
     pruefe("annehmen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: Los annehmen")
     aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
     wv = aq[-1].get("werte") or {}
-    pruefe(all((wv.get(i) or {}).get("geprueft") == "80" for i in aw), "Geprüft von selbst 80: %s" % json.dumps(wv)[:200])
+    pruefe(all((wv.get(i) or {}).get("geprueft") == "50" for i in aw), "Geprüft von selbst 50: %s" % json.dumps(wv)[:200])
     pg.locator("[data-pbnio]").first.fill("3"); pg.wait_for_timeout(300)
-    pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: 3 n.i.O. bei Re 3 weist zurück")
+    pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: 3 n.i.O. bei Re 2 weist zurück")
     pg.click("#pb-aql-vorschlag"); pg.wait_for_timeout(1200)
     aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
     pruefe(aq[-1].get("entscheid") == "nacharbeit", "Vorschlag übernommen: %s" % aq[-1].get("entscheid"))
-    # AQL und Niveau eintippen, gilt auch für die Stammdaten (seit 1.981.0)
+    # AQL eintippen, gilt auch für die Stammdaten (seit 1.981.0; Prüfniveau seit 1.1093.0 immer II)
     pg.fill("#pb-aql [data-aqleingabe], [data-aqleingabe]", "2"); pg.wait_for_timeout(200)
     pruefe("1.5" in pg.inner_text("[data-aqlstufe]") if pg.locator("[data-aqlstufe]").count() else False, "AQL 2 rechnet mit Stufe 1.5")
-    pg.fill("[data-niveaueingabe]", "3"); pg.locator("[data-niveaueingabe]").blur(); pg.wait_for_timeout(1500)
-    pruefe("125 Stück" in pg.inner_text("#pb-aql"), "Niveau III, Stichprobe 125: " + pg.inner_text("#pb-aql")[:80])
+    pg.locator("[data-aqleingabe]").first.blur(); pg.wait_for_timeout(1500)
+    # Los 800, AQL 1.5, reduziert: J → 32 Stück, Ac 1 / Re 2
+    pruefe("32 Stück" in pg.inner_text("#pb-aql"), "AQL 1.5 reduziert, Stichprobe 32: " + pg.inner_text("#pb-aql")[:80])
     stx = pg.evaluate("() => TEST.daten.pruef_stamm[0]")
-    pruefe(stx.get("aql") == 2 and stx.get("niveau") == "III", "AQL/Niveau in die Stammdaten übernommen: %s %s" % (stx.get("aql"), stx.get("niveau")))
+    pruefe(stx.get("aql") == 2 and stx.get("niveau") == "II", "AQL/Niveau in die Stammdaten übernommen: %s %s" % (stx.get("aql"), stx.get("niveau")))
     # Auftrag fertig: LL schliesst sich von selbst ab
     pg.evaluate("() => { TEST.daten.pruefprotokolle.push({ id: 'llauto', hoco_nr: '99999-0001', fa_nr: '2026000111', job_id: 'jpb1', kopf: { art: 'll', zeilen: [], auswahl: [] }, werte: { proben: [] }, erstellt_am: new Date().toISOString() });"
                 " TEST.daten.jobs.find(j => j.id === 'jpb1').plan_status = 'fertig'; }")
