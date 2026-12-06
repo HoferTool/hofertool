@@ -51,7 +51,7 @@ export function winmuxAnzeige(text) {
 export const istWinmuxRoh = (text) => typeof text === "string" && WINMUX_GANZ.test(text.trim());
 
 // Wert in ein React-Feld schreiben, so dass React es als Eingabe merkt
-function wertSetzen(el, v) {
+export function wertSetzen(el, v) {
   if (el.value === v) return;
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   setter.call(el, v);
@@ -67,7 +67,7 @@ export function naechstesMessfeld(el) {
   return danach.find((x) => !String(x.value || "").trim()) || danach[0] || null;
 }
 
-function springen(el) {
+export function springen(el) {
   const ziel = naechstesMessfeld(el);
   if (!ziel) return;
   ziel.focus();
@@ -83,7 +83,7 @@ function aufraeumen(el) {
   if (neu !== el.value) wertSetzen(el, neu);
 }
 
-function istMessfeld(el) {
+export function istMessfeld(el) {
   return el && el.matches && el.matches(MESSFELD) && !el.disabled;
 }
 

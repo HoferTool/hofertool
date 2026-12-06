@@ -37,6 +37,7 @@ import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
 import { winmuxAnzeige, istWinmuxRoh } from "../../teile/winmux.js";
+import MessboxKnopf from "../../teile/MessboxKnopf.jsx";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { messberichteNachIds, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere } from "../../daten/messberichte.js";
 import { KeyenceBerichte } from "../../teile/Messberichte.jsx";
@@ -1492,6 +1493,7 @@ function Protokoll({ p, zurueck }) {
         <span className="pst-platz" />
         <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Stammdaten</button>
         <ZeichnungKnopf hoco={hoco} />
+        {darf() && !w.abgeschlossen_am ? <MessboxKnopf /> : null}
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
         {art === "aql" ? <button type="button" className="knopf knopf--klein" id="pb-pdf-kunde" title="Nur Tabelle 1, ohne die Messdaten" onClick={() => drucken(true)}>PDF Kunde</button> : null}
         {darf() ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}

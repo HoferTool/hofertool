@@ -2220,3 +2220,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1094.1** (6. Dezember 2026): Prüfprotokoll im Dunkelmodus: Karte „AQL-Stichprobe einrichten“/„Masse wählen“ auf dem weissen Blatt bleibt hell (vorher dunkel mit dunkler Schrift, nichts lesbar), blaue Hauptknöpfe auf dem Blatt mit weisser Schrift. Test in `pb_aql_vorlagen.py`.
 - **1.1095.0** (6. Dezember 2026): Prüfprotokoll, „+ Keyence-Bericht anfügen“ zeigt alle Keyence-Berichte wie im Reiter QS → Keyence Berichte (nach HOCO Nr., Suche, eigene HOCO Nr. aufgeklappt); mehrere anhaken, dann „N anfügen“. Schon angefügte sind als „schon angefügt“ markiert (Wunsch Patrick).
 - **1.1097.0** (6. Dezember 2026): Keyence-Anfügen im Prüfprotokoll als Seitenleiste rechts neben dem Blatt (Blatt rückt nach links, auf schmalen Bildschirmen darüber); Escape oder „Schliessen“ macht sie zu (Wunsch Patrick).
+
+- 1.1098.0 (6. Dezember 2026): Messbox (Metro Mux4) direkt im Prüfprotokoll lesen, ohne Winmux (Web Serial, Gerät wählen, Fusspedal/Messen).
