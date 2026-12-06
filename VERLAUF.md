@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1089.0 (6. Dezember 2026): QS → Prüfberichte, AQL-Vorlagen bei den Vorlagen
+
+Patrick: „bei Vorlagen sollen auch die AQL-Vorlagen stehen, welche sicher existieren müssen, kannst ja im ERP nachschauen“. Die Karte „Vorlagen von den letzten Artikeln“ hat oben die Wahl „Prüfberichte“ / „AQL-Vorlagen“ (Zahl der offenen rot). Nötig ist eine AQL-Vorlage für jede HOCO Nr., deren ERP-Vorschriften AQL nennen (`aqlArtikelAusErp`, Server sucht `daten->>vorschriften` nach „AQL“, seitenweise), und für jede, deren Stammdaten AQL verlangen (`aqlVorlagenListe`). Stand rot = keine Prüfmasse, orange = einrichten, sonst AQL / Niveau / Prüfart. Die AQL-Vorlage (`AqlVorlage`) zeigt die ERP-Vorschrift, AQL, Prüfniveau, Prüfart (Vorschlag aus dem ERP) und alle Masse zum Ankreuzen; Speichern schreibt `pruef_stamm.kopf.aqlVorlage`, `aql`, `niveau`, das Häkchen AQL je Mass und die Art AQL. Das Visum „Prüfmasse OK“ bleibt (AQL-Wahl zählt nicht als Änderung der Masse). Ein neues AQL-Protokoll nimmt die Werte der Vorlage vor dem ERP-Vorschlag, beim Start bleibt alles änderbar. Kein neues SQL. Prüfstand `pb_aql_vorlagen.py`, `fake-supabase.js` kennt JSON-Pfade wie `daten->>vorschriften`.
+
 ## 1.1087.1 (5. Dezember 2026): Prüfstand padfett nachgeführt
 
 - `padfett` misst die Info an der Maschine bis zum Feld „Hinweise“, das seit 1.1059.0 fest darunter steht, statt bis zum Kachelrand. In der App ändert sich nichts.

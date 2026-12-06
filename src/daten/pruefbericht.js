@@ -598,9 +598,11 @@ export async function stammMitMassen(hoco) {
 // ein neues Visum; Arten, AQL und Niveau ändern daran nichts. ----------
 export const bestaetigungVon = (st) => (st && st.kopf && st.kopf.bestaetigt && st.kopf.bestaetigt.am ? st.kopf.bestaetigt : null);
 // Gleich, ohne Schlüssel mit „_“ (Bilder nur zum Ansehen), leere Werte und Reihenfolge der Schlüssel
+// Die AQL-Wahl (Häkchen AQL je Mass, AQL-Vorlage im Kopf) ändert keine Prüfmasse und
+// nimmt darum das Visum „Prüfmasse OK“ nicht weg (seit 1.1089.0)
 function vergleichText(x) {
   if (Array.isArray(x)) return "[" + x.map(vergleichText).join(",") + "]";
-  if (x && typeof x === "object") return "{" + Object.keys(x).filter((k) => k[0] !== "_" && k !== "bestaetigt" && x[k] != null && x[k] !== "" && x[k] !== false)
+  if (x && typeof x === "object") return "{" + Object.keys(x).filter((k) => k[0] !== "_" && k !== "bestaetigt" && k !== "aql" && k !== "aqlVorlage" && x[k] != null && x[k] !== "" && x[k] !== false)
     .sort().map((k) => JSON.stringify(k) + ":" + vergleichText(x[k])).join(",") + "}";
   return JSON.stringify(x == null ? "" : String(x));
 }
@@ -900,6 +902,36 @@ export function aqlLlAusVorschriften(vs) {
   const t = Object.entries(vs || {}).filter(([k]) => k !== "punkte")
     .map(([, v]) => (typeof v === "string" ? v : Array.isArray(v) ? v.join("\n") : "")).join("\n");
   return { aql: /\bAQL\b/i.test(t), ll: /\bLL\b|langl[äa]ufer/i.test(t) };
+}
+
+// Alle Hofer-Artikel, deren ERP-Vorschriften AQL verlangen (seit 1.1089.0, Patrick
+// 6. Dezember 2026: „bei Vorlagen sollen auch die AQL-Vorlagen stehen, welche sicher
+// existieren müssen, kannst ja im ERP nachschauen“). Der Server sucht grob nach „AQL“
+// im Text der Vorschriften, hier wird genau geprüft und die Zeile mit AQL gelesen.
+// → Map HOCO Nr. → { text, vorschlag } (vorschlag aus aqlAusText, kann null sein)
+export async function aqlArtikelAusErp() {
+  const aus = new Map();
+  for (let ab = 0; ab < 20000; ab += 1000) {
+    const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("nr, vorschriften:daten->vorschriften").eq("art", "hofer")
+      .ilike("daten->>vorschriften", "%AQL%").order("nr").range(ab, ab + 999), 15000, "AQL-Artikel");
+    if (r.error) throw r.error;
+    for (const a of r.data || []) {
+      // Der Prüfstand kennt den Pfad im select nicht und gibt die ganze Zeile
+      const vs = a.vorschriften || (a.daten || {}).vorschriften || {};
+      if (!aqlLlAusVorschriften(vs).aql || aus.has(a.nr)) continue;
+      const reihe = ["pruef", ...Object.keys(vs).filter((k) => k !== "pruef" && k !== "punkte")];
+      let vorschlag = null, text = "";
+      for (const k of reihe) {
+        const t = typeof vs[k] === "string" ? vs[k] : Array.isArray(vs[k]) ? vs[k].join("\n") : "";
+        const x = aqlAusText(t);
+        if (x) { vorschlag = x; break; }
+        if (!text) { const z = t.split(/\n/).find((l) => /\bAQL\b/i.test(l)); if (z) text = z.trim(); }
+      }
+      aus.set(a.nr, { text: vorschlag ? vorschlag.text : text, vorschlag });
+    }
+    if (!r.data || r.data.length < 1000) break;
+  }
+  return aus;
 }
 export async function aqlLlAusErp(hocos) {
   const aus = new Map();

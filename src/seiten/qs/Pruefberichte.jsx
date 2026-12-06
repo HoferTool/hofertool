@@ -41,13 +41,13 @@ import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
-  bestaetigungVon, stammBestaetigen, aqlLlAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
+  bestaetigungVon, stammBestaetigen, aqlLlAusErp, aqlArtikelAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
-const pbZustand = { suche: "", protokoll: null, frisch: null, vorlage: null, masse: null };
+const pbZustand = { suche: "", protokoll: null, frisch: null, vorlage: null, masse: null, aqlVorlage: null };
 // Nach dem Neuladen wieder im selben Reiter und Unterreiter (Wunsch Patrick 25. November 2026)
-teilMerken("qsPruefberichte", () => ({ suche: pbZustand.suche, protokoll: pbZustand.protokoll, vorlage: pbZustand.vorlage, masse: pbZustand.masse }),
+teilMerken("qsPruefberichte", () => ({ suche: pbZustand.suche, protokoll: pbZustand.protokoll, vorlage: pbZustand.vorlage, masse: pbZustand.masse, aqlVorlage: pbZustand.aqlVorlage }),
   (z) => { Object.assign(pbZustand, z); });
 
 const fehlerText = (f) => fehltTabelle(f)
@@ -335,6 +335,9 @@ async function protokollAnlegen(hoco, art, j, protokolle, zwischen) {
       kopf.aql = erp.aql; if (erp.niveau) kopf.niveau = erp.niveau; if (erp.art) kopf.pruefart = erp.art;
       kopf.erp = erp.text;
     }
+    // Eine eingerichtete AQL-Vorlage (seit 1.1089.0) geht dem Vorschlag aus dem ERP vor
+    const av = (st.kopf || {}).aqlVorlage;
+    if (av && av.aql != null) { kopf.aql = av.aql; if (av.niveau) kopf.niveau = av.niveau; if (av.pruefart) kopf.pruefart = av.pruefart; }
     // Vorgewählt sind die Masse mit Häkchen AQL in den Stammdaten (seit 1.943.0),
     // sonst die Wahl vom letzten AQL, sonst alle. Im Protokoll lässt sich die
     // Wahl ändern (seit 1.979.0); alle Masse bleiben dafür im Kopf.
@@ -447,6 +450,8 @@ export default function Pruefberichte() {
   const [, setF] = useState(0);
   const neuZeichnen = () => setF((x) => x + 1);
   const laden = async () => {
+    // Artikel mit AQL in den ERP-Vorschriften für die AQL-Vorlagen (seit 1.1089.0)
+    const aqlErpP = aqlArtikelAusErp().catch(() => new Map());
     const [protokolle, stamm, jobsR, fertigR, dateien] = await Promise.all([
       protokolleLaden(),
       stammLaden().catch((f) => { if (fehltTabelle(f)) return []; throw f; }),
@@ -474,7 +479,8 @@ export default function Pruefberichte() {
       for (const x of r.data || []) if (x.index_nr) stammIndex.set(x.hoco_nr, String(x.index_nr));
     }
     const erpVerlangt = await aqlLlAusErp(jobs.filter((j) => j.plan_status === "laeuft").map((j) => j.job_number)).catch(() => new Map());
-    return { protokolle, stamm, jobs, dateien, stammIndex, erpVerlangt };
+    const aqlErp = await aqlErpP;
+    return { protokolle, stamm, jobs, dateien, stammIndex, erpVerlangt, aqlErp };
   };
   const { daten, fehler, neu } = useDaten(laden, []);
 
@@ -499,6 +505,9 @@ export default function Pruefberichte() {
     if (p) return <Protokoll key={p.id} p={p} zurueck={() => { pbZustand.protokoll = null; pbZustand.frisch = null; neu(); neuZeichnen(); }} />;
     pbZustand.protokoll = null;
   }
+  if (pbZustand.aqlVorlage) return <AqlVorlage key={pbZustand.aqlVorlage} hoco={pbZustand.aqlVorlage} erp={(daten.aqlErp || new Map()).get(pbZustand.aqlVorlage)}
+    protokolle={daten.protokolle} zurueck={() => { pbZustand.aqlVorlage = null; neu(); neuZeichnen(); }}
+    masseAnlegen={(h) => { pbZustand.aqlVorlage = null; pbZustand.masse = h; neuZeichnen(); }} />;
   if (pbZustand.vorlage) return <VorlageLeer key={pbZustand.vorlage.hoco + "|" + pbZustand.vorlage.idx} v={pbZustand.vorlage}
     zurueck={() => { pbZustand.vorlage = null; neuZeichnen(); }} />;
   return <Uebersicht daten={daten} neu={neu} oeffnen={oeffnen} zeichnen={neuZeichnen} />;
@@ -507,12 +516,40 @@ export default function Pruefberichte() {
 // Knopf „Prüfmasse bearbeiten“ über den Listen seit 1.1026.0 weg (Patrick 2. Dezember 2026:
 // „kann meiner Meinung nach weg“): das Masse-Blatt geht über die Listen und „Zum Prüfbericht“ auf.
 
+// ---------- AQL-Vorlagen (seit 1.1089.0) ----------
+// Patrick 6. Dezember 2026: „bei Vorlagen sollen auch die AQL-Vorlagen stehen, welche sicher
+// existieren müssen, kannst ja im ERP nachschauen“. Nötig ist eine AQL-Vorlage für jede HOCO Nr.,
+// deren ERP-Vorschriften AQL verlangen, und für jede, deren Stammdaten AQL verlangen.
+// Stand: „ohne“ = noch keine Prüfmasse, „offen“ = AQL noch nicht eingerichtet, „ok“.
+export function aqlVorlagenListe(daten) {
+  const erp = daten.aqlErp || new Map();
+  const stammJe = new Map((daten.stamm || []).map((x) => [x.hoco_nr, x]));
+  const hocos = new Set([...erp.keys(), ...(daten.stamm || []).filter((x) => (x.arten || []).includes("aql")).map((x) => x.hoco_nr)]);
+  const prot = new Map();
+  for (const p of daten.protokolle || []) if ((p.kopf || {}).art === "aql" && p.abgeschlossen_am) prot.set(p.hoco_nr, (prot.get(p.hoco_nr) || 0) + 1);
+  const mitExcel = new Set((daten.dateien || []).map((d) => d.hoco_nr));
+  const rang = { ohne: 0, offen: 1, ok: 2 };
+  return [...hocos].filter(Boolean).map((hoco) => {
+    const st = stammJe.get(hoco);
+    const m = masse(st && st.zeilen);
+    const aq = m.filter((z) => z.aql).length;
+    const av = ((st && st.kopf) || {}).aqlVorlage || null;
+    const stand = !m.length && !mitExcel.has(hoco) ? "ohne" : av && av.aql != null && aq ? "ok" : "offen";
+    return { hoco, e: erp.get(hoco) || null, av, n: m.length, aq, prot: prot.get(hoco) || 0, stand, idx: String(((st && st.kopf) || {}).index || "") };
+  }).sort((a, b) => (rang[a.stand] - rang[b.stand]) || String(a.hoco).localeCompare(String(b.hoco)));
+}
+const aqlKurz = (x) => (x && x.aql != null ? "AQL " + x.aql + (x.niveau ? " · " + x.niveau : "") + (x.pruefart || x.art ? " · " + pruefartText(x.pruefart || x.art) : "") : "");
+
 // ---------- Übersicht: was ansteht, Artikel ohne Bericht und Vorlagen ----------
 function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   // „Weitere anzeigen“ wie in den anderen Listen: je 30 mehr (Wunsch Patrick 27. November 2026)
   const [letzteAnzahl, setLetzteAnzahl] = useState(30);
   // Eigene Suche für „Vorlagen von den letzten Artikeln“ (früher „aus der letzten Produktion“) (seit 1.1020.0)
   const [vSuche, setVSuche] = useState("");
+  // Vorlagen: Prüfberichte oder AQL-Vorlagen (seit 1.1089.0)
+  const [vArt, setVArt] = useState("pb");
+  const [aqlAnzahl, setAqlAnzahl] = useState(30);
+  const aqlListe = useMemo(() => aqlVorlagenListe(daten), [daten]);
   const [legt, setLegt] = useState(false);
   // Je Spalte ein eigenes Suchfeld (seit 1.839.0, Patrick: „bei allen separat“)
   // Die Suche bleibt seit 1.843.1 nicht über das Neuladen stehen: ein vergessener
@@ -607,6 +644,11 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const letzteZeigen = vSuche ? letzte.slice(0, 200) : letzte.slice(0, letzteAnzahl);
   // Das Excel selbst zeigt die App nie: daraus wird eine leere Vorlage (seit 1.823.0)
   const vorlageAnsehen = (x) => { pbZustand.vorlage = { hoco: x.hoco, idx: x.idx, dateien: x.dateien }; zeichnen(); };
+  const aqlGefiltert = aqlListe.filter((x) => passtWoerter(vSuche, [x.hoco, x.idx, "AQL", x.e && x.e.text, aqlKurz(x.av)]));
+  const aqlZeigen = vSuche ? aqlGefiltert.slice(0, 200) : aqlGefiltert.slice(0, aqlAnzahl);
+  const aqlOffen = aqlListe.filter((x) => x.stand !== "ok").length;
+  const aqlOeffnen = (x) => { pbZustand.aqlVorlage = x.hoco; zeichnen(); };
+  const zeigtAql = vArt === "aql" || !jeIndex.size;
 
   const gefiltert = (id) => todo[id].filter((t) => passtWoerter(sp[id], [t.j.job_number]));
   const SPALTEN = [
@@ -667,13 +709,44 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
           else if (hatMasse) vorlageAnsehen({ hoco, idx: "", dateien: [] }); // Index kommt aus den Stammdaten
           else { pbZustand.masse = hoco; zeichnen(); }
         }} /> : null}
-      {jeIndex.size ? (
+      {jeIndex.size || aqlListe.length ? (
         <section className="pb-karte" id="pb-letzte">
           <div className="pb-kopfzeile">
             <h3 className="pb-titel">Vorlagen von den letzten Artikeln</h3>
             <input type="search" className="pb-suche" id="pb-letzte-suche" placeholder="HOCO Nr., Index suchen" value={vSuche}
               onChange={(e) => setVSuche(e.target.value)} />
           </div>
+          {/* Prüfberichte oder AQL-Vorlagen (seit 1.1089.0) */}
+          {aqlListe.length ? <div className="pb-vart" id="pb-vart" role="tablist">
+            {jeIndex.size ? <button type="button" role="tab" aria-selected={!zeigtAql} className={"pb-vart__knopf" + (!zeigtAql ? " pb-vart__knopf--an" : "")} data-pbvart="pb"
+              onClick={() => setVArt("pb")}>Prüfberichte <span className="marke">{jeIndex.size}</span></button> : null}
+            <button type="button" role="tab" aria-selected={zeigtAql} className={"pb-vart__knopf" + (zeigtAql ? " pb-vart__knopf--an" : "")} data-pbvart="aql"
+              title="Jede HOCO Nr., deren ERP-Vorschriften oder Stammdaten AQL verlangen" onClick={() => setVArt("aql")}>
+              AQL-Vorlagen <span className={"marke" + (aqlOffen ? " pb-todo__zahl" : "")} data-pbaqloffen={aqlOffen}>{aqlOffen ? aqlOffen + " offen" : aqlListe.length}</span></button>
+          </div> : null}
+          {zeigtAql ? <>
+            <p className="klein">Jede HOCO Nr., deren Vorschriften im ERP (oder Stammdaten) AQL verlangen, braucht eine AQL-Vorlage: AQL, Prüfniveau, Prüfart und welche Masse gemessen werden. Rot = noch keine Prüfmasse, orange = AQL noch nicht eingerichtet.</p>
+            {!aqlZeigen.length ? <p className="klein">Nichts gefunden.</p> : (
+              <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-aql-liste">
+                <thead><tr><th>HOCO Nr.</th><th>Vorschrift ERP</th><th>AQL-Vorlage</th><th title="Masse mit Häkchen AQL / alle Masse">Masse</th><th title="Abgeschlossene AQL-Protokolle">Prot.</th><th /></tr></thead>
+                <tbody>
+                  {aqlZeigen.map((x) => (
+                    <tr key={x.hoco} data-pbaql={x.hoco} data-pbaqlstand={x.stand} className={"pb-aqlv--" + x.stand} onClick={() => aqlOeffnen(x)}>
+                      <td className="nowrap"><b className={x.stand === "ok" ? "pb-hoco-ok" : "pb-hoco-offen"}>{x.hoco}</b></td>
+                      <td className="klein">{x.e ? x.e.text || "AQL" : <span title="Nur in den Stammdaten verlangt">Stammdaten</span>}</td>
+                      <td className="klein nowrap">{x.av ? aqlKurz(x.av) : x.stand === "ohne" ? <b className="pb-rot">keine Prüfmasse</b> : <b className="pb-aqlv-offen">einrichten</b>}</td>
+                      <td className="klein nowrap">{x.n ? x.aq + " / " + x.n : ""}</td>
+                      <td className="klein nowrap">{x.prot || ""}</td>
+                      <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbaqlknopf={x.hoco}
+                        onClick={(e) => { e.stopPropagation(); aqlOeffnen(x); }}>{x.stand === "ok" ? "Ansehen" : "Einrichten"}</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table></div>
+            )}
+            {!vSuche && aqlGefiltert.length > aqlZeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">{aqlZeigen.length} von {alt.zahlText(aqlGefiltert.length)}.</span>
+              <button type="button" className="knopf" id="pb-aql-mehr" onClick={() => setAqlAnzahl((n) => n + 30)}>Weitere anzeigen</button></div> : null}
+          </> : <>
           <p className="klein">Aus dem Prüfbericht der letzten Produktion wird eine Vorlage (je Index, alle Seiten zusammen). „Bericht“ öffnet sie; links stehen die abgeschlossenen Protokolle mit FA Nr. als PDF, die nicht mehr geändert werden.</p>
           {!letzteZeigen.length ? <p className="klein">{letzte.length ? "Nichts gefunden." : "Noch keine Vorlagen."}</p> : (
             <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-letzte-liste">
@@ -700,6 +773,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
           )}
           {!vSuche && letzte.length > letzteZeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">Die neusten {letzteZeigen.length} von {alt.zahlText(letzte.length)}.</span>
             <button type="button" className="knopf" id="pb-letzte-mehr" onClick={() => setLetzteAnzahl((n) => n + 30)}>Weitere anzeigen ({Math.min(30, letzte.length - letzteZeigen.length)} weitere)</button></div> : null}
+          </>}
         </section>
       ) : null}
       </div>
@@ -775,6 +849,132 @@ export function AbgeschlosseneProtokolle({ hoco }) {
 // prüfmasse drücken müssen, soll alles gleich bearbeitbar sein … soll einfach
 // gespeichert werden können … drucken … soll wie beim Excel Prüfbericht heissen“).
 // Das Masse-Blatt geht gleich auf, Speichern legt die Masse in die Stammdaten. ----------
+// ---------- Eine AQL-Vorlage (seit 1.1089.0) ----------
+// Je HOCO Nr. einmal festlegen, wie die AQL-Stichprobe aussieht: AQL, Prüfniveau,
+// Prüfart und welche Masse gemessen werden (Häkchen AQL in den Stammdaten). Das
+// AQL-Protokoll nimmt diese Werte als Vorschlag, beim Start lässt sich alles wie
+// bisher anpassen (Patrick 4. Dezember 2026: „soll jedes Mal fragen“). Vorschlag
+// aus der ERP-Vorschrift, solange noch nichts eingerichtet ist.
+function AqlVorlage({ hoco, erp, protokolle, zurueck, masseAnlegen }) {
+  const [st, setSt] = useState(null);       // Stammdaten mit Massen (auch aus dem Excel)
+  const [roh, setRoh] = useState(null);     // Stammdaten, wie sie gespeichert sind
+  const [fehler, setFehler] = useState("");
+  const [w, setW0] = useState(null);
+  const [geaendert, setGeaendert] = useState(false);
+  const [laeuft, setLaeuft] = useState(false);
+  const setW = (f) => { setW0(f); setGeaendert(true); };
+  useEffect(() => {
+    let weg = false;
+    Promise.all([stammMitMassen(hoco), stammLaden(hoco).catch(() => null)]).then(([s, r]) => {
+      if (weg) return;
+      const zeilen = (s && s.zeilen) || [];
+      const av = ((r && r.kopf) || {}).aqlVorlage || null;
+      const v = erp && erp.vorschlag;
+      // Masse: gespeicherte Häkchen, sonst die Wahl vom letzten AQL-Protokoll
+      let wahl = masse(zeilen).filter((z) => z.aql).map((z) => z.id);
+      if (!wahl.length) {
+        const ids = new Set(masse(zeilen).map((z) => z.id));
+        const vor = (protokolle || []).find((p) => p.hoco_nr === hoco && (p.kopf || {}).art === "aql" && Array.isArray((p.kopf || {}).auswahl));
+        wahl = vor ? vor.kopf.auswahl.filter((x) => ids.has(x)) : [];
+      }
+      setSt(s || { zeilen: [] }); setRoh(r);
+      setW0({
+        aql: av ? av.aql : v && v.aql != null ? v.aql : (s && s.aql) ?? 1.0,
+        niveau: av ? av.niveau : (v && v.niveau) || (s && s.niveau) || "II",
+        pruefart: av ? av.pruefart || "normal" : (v && v.art) || "normal",
+        wahl: new Set(wahl),
+      });
+      setGeaendert(!av);
+    }).catch((f) => { if (!weg) setFehler(fehlerText(f)); });
+    return () => { weg = true; };
+  }, [hoco]);
+  const schreibt = darf();
+  const setzen = (n, v) => setW((x) => ({ ...x, [n]: v }));
+  const umschalten = (id) => setW((x) => { const n = new Set(x.wahl); if (n.has(id)) n.delete(id); else n.add(id); return { ...x, wahl: n }; });
+  const alleM = masse((st && st.zeilen) || []);
+  const av = ((roh && roh.kopf) || {}).aqlVorlage || null;
+
+  const speichern = async () => {
+    if (!w || laeuft) return false;
+    const aql = aqlZahl(w.aql), niveau = niveauNorm(w.niveau);
+    if (aql == null || !niveau) { alt.meldung("AQL und Prüfniveau (I, II oder III) eintragen.", "warn"); return false; }
+    if (!w.wahl.size) { alt.meldung("Mindestens ein Mass für die AQL-Prüfung wählen.", "warn"); return false; }
+    setLaeuft(true);
+    let gut = false;
+    try {
+      // Gespeicherte Masse behalten, nur das Häkchen AQL setzen; Masse nur aus dem
+      // Excel kommen dabei in die Stammdaten (wie beim ersten Protokoll)
+      const quelle = roh && (roh.zeilen || []).length ? roh.zeilen : st.zeilen;
+      const zeilen = quelle.map((z) => (z.abschnitt ? z : { ...z, aql: w.wahl.has(z.id) }));
+      const arten0 = roh && (roh.arten || []).length ? roh.arten : ["erstteil", "endkontrolle"];
+      const kopf = { ...((roh && roh.kopf) || (st && st.kopf) || {}),
+        aqlVorlage: { aql, niveau, pruefart: w.pruefart || "normal", am: new Date().toISOString(), von: eigenesVisum() || "" } };
+      await stammSpeichern(hoco, { arten: arten0.includes("aql") ? arten0 : [...arten0, "aql"], aql, niveau, zeilen, kopf });
+      const r = await stammLaden(hoco).catch(() => null);
+      setRoh(r); setGeaendert(false); gut = true;
+      alt.meldung("AQL-Vorlage von " + hoco + " gespeichert.", "gut");
+    } catch (f) { alt.meldung(fehlerText(f), "fehler"); }
+    setLaeuft(false);
+    return gut;
+  };
+  const zu = async () => {
+    if (geaendert && schreibt && w && av) {
+      const ok = await alt.nachfragen({ titel: "Nicht gespeichert", text: "Die Änderungen an der AQL-Vorlage sind noch nicht gespeichert. Trotzdem zurück?", bestaetigen: "Verwerfen" });
+      if (!ok) return;
+    }
+    zurueck();
+  };
+  const plan = w ? aqlPlan(1000, w.aql, w.niveau, w.pruefart) : null;
+
+  return (
+    <div className="pb pb-aqlv" data-pbaqlvorlage={hoco}>
+      <div className="pb-kopfzeile pb-werkzeug">
+        <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zu}>← Prüfberichte</button>
+        <h3 className="pb-titel">AQL-Vorlage · {hoco}</h3>
+        <ZeichnungKnopf hoco={hoco} />
+        {av ? <span className="klein" id="pb-aqlv-stand">✓ Eingerichtet{av.von ? " von " + av.von : ""}{av.am ? " · " + zeitText(av.am) : ""}</span>
+          : <span className="pb-visum-offen" id="pb-aqlv-stand">Noch nicht eingerichtet</span>}
+      </div>
+      {fehler ? <p className="pb-rot">{fehler}</p> : !w ? <p className="klein">Wird geladen …</p> : <>
+        {erp ? <p className="klein pb-aqlstart__erp" id="pb-aqlv-erp">Vorschrift im ERP: <b>{erp.text || "AQL"}</b></p>
+          : <p className="klein" id="pb-aqlv-erp">Im ERP steht keine AQL-Vorschrift, die Stammdaten verlangen AQL.</p>}
+        <div className="pb-felder pb-aqlstart__felder">
+          <AqlFelder aql={w.aql} niveau={w.niveau} schreibt={schreibt} setzen={setzen} />
+          <PruefartFeld wert={w.pruefart} schreibt={schreibt} setzen={setzen} />
+        </div>
+        {plan ? <p className="klein" id="pb-aqlv-plan">Zum Beispiel bei 1'000 Stück: Stichprobe {alt.zahlText(plan.n)}, annehmen bis {plan.ac}, zurückweisen ab {plan.re} n.i.O. je Mass. Die Losgrösse kommt beim Start aus dem Auftrag.</p> : null}
+        <h4>Masse für die AQL-Prüfung</h4>
+        {!alleM.length ? <div className="pb-aqlv-leer">
+          <p className="pb-rot" id="pb-aqlv-ohne">Für {hoco} sind noch keine Prüfmasse erfasst.</p>
+          {schreibt ? <button type="button" className="knopf" id="pb-aqlv-masse" onClick={() => masseAnlegen(hoco)}>Prüfmasse anlegen</button> : null}
+        </div> : <>
+          {schreibt ? <div className="pb-leiste">
+            <button type="button" className="knopf knopf--klein" id="pb-aqlv-alle" onClick={() => setW((x) => ({ ...x, wahl: new Set(alleM.map((z) => z.id)) }))}>Alle wählen</button>
+            <button type="button" className="knopf knopf--klein" id="pb-aqlv-keine" onClick={() => setW((x) => ({ ...x, wahl: new Set() }))}>Keine</button>
+            <span className="klein">{w.wahl.size} von {alleM.length} gewählt</span>
+          </div> : null}
+          <div className="pb-listen__rollen"><table className="tabelle pb-aqlv-masse" id="pb-aqlv-liste">
+            <thead><tr><th>AQL</th><th>Nr.</th><th>Soll</th><th>Prüfmittel/Hinweis</th></tr></thead>
+            <tbody>
+              {st.zeilen.map((z, i) => (z.abschnitt
+                ? <tr key={"a" + i} className="pb-aqlv-abschnitt"><td colSpan={4}><b>{z.abschnitt}</b></td></tr>
+                : <tr key={z.id} onClick={() => schreibt && umschalten(z.id)}>
+                  <td><input type="checkbox" data-pbaqlvmass={z.id} checked={w.wahl.has(z.id)} disabled={!schreibt}
+                    onClick={(e) => e.stopPropagation()} onChange={() => umschalten(z.id)} /></td>
+                  <SollZelle z={z} />
+                  <td className="klein">{z.pm}</td>
+                </tr>))}
+            </tbody>
+          </table></div>
+        </>}
+        {schreibt && alleM.length ? <div className="pb-leiste">
+          <button type="button" className="knopf knopf--haupt" id="pb-aqlv-speichern" disabled={laeuft || (!geaendert && !!av)} onClick={speichern}>{av ? "Speichern" : "AQL-Vorlage speichern"}</button>
+        </div> : null}
+      </>}
+    </div>
+  );
+}
+
 function VorlageLeer({ v, zurueck }) {
   const [st, setSt] = useState({ laedt: true });
   const [stamm, setStamm] = useState(undefined);
