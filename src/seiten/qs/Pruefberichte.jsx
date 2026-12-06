@@ -1447,7 +1447,7 @@ function Protokoll({ p, zurueck }) {
   const dateiName = () => ("Prüfprotokoll " + hoco + " " + artName(w.kopf).kurz + (w.fa_nr ? " FA " + w.fa_nr : "") + " " + (w.datum || "") + ".pdf").replace(/[\\/:*?"<>|]/g, "");
   const pdfMachen = async (kunde) => {
     const { blattPdf } = await import("./achtdPdf.js");
-    await unterschriftSchrift();
+    await unterschriftSchrift(); await qsVisa().catch(() => null);
     return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name);
   };
   // Drucken: PDF im Betrachter der App, dort mit seinem Knopf Drucken.
@@ -1563,7 +1563,11 @@ async function geschwisterLaden(w) {
 // Zeilen des Blocks: Erstteil, jede Zwischenkontrolle, Endkontrolle; AQL/LL nur das eigene
 function abschlussZeilen(w, geschw) {
   const alle = [w, ...(geschw || [])];
-  const zu = (p) => p.abgeschlossen_am ? p : null;
+  // Der eigene Bericht zählt auch als erledigt, wenn Entscheid, Datum und Visum
+  // schon stehen (seit 1.1092.0, Patrick 6. Dezember 2026: „wieso ist das leer
+  // ohne Visum, Name, Datum“): sonst blieb die Tabelle im Druck leer, obwohl
+  // oben Freigabe, Datum und Visum standen.
+  const zu = (p) => p.abgeschlossen_am || (p === w && p.entscheid && p.visum && p.datum) ? p : null;
   const von = (f) => alle.filter((p) => f(p.kopf || {})).sort((a, b) => String(a.abgeschlossen_am || a.erstellt_am || "").localeCompare(String(b.abgeschlossen_am || b.erstellt_am || "")));
   const zeilen = [];
   const eigen = (w.kopf || {}).art;
@@ -1575,9 +1579,20 @@ function abschlussZeilen(w, geschw) {
   zeilen.push({ titel: "Endkontrolle", p: end.map(zu).filter(Boolean).pop() || null });
   return zeilen;
 }
+// Ohne gespeicherten Abschluss (älter, ohne Fenster abgeschlossen oder noch offen
+// mit Visum) kommen Name und Unterschrift aus dem Visum: ganzer Name aus der
+// QS-Liste, Unterschrift „V.Nachname“ wie im Fenster (seit 1.1092.0)
+const visumPerson = (visum) => {
+  const v = String(visum || "").trim(), k = v.toLowerCase();
+  const u = (qsVisaCache || []).find((x) => String(x.k).toLowerCase() === k || String(x.vorname).toLowerCase() === k || String(x.name).toLowerCase() === k);
+  return (u && u.name) || v;
+};
 const abschlussVon = (p) => {
   const a = (p && (p.kopf || {}).abschluss) || {};
-  return { name: a.name || (p && (p.kopf || {}).autoZu ? "automatisch (Auftrag fertig)" : (p && p.visum) || ""), datum: a.datum || (p && p.datum) || "", bild: a.bild || "", sig: a.sig || "" };
+  // Automatisch zu, „Skip“ oder „altes System“: keine erfundene Unterschrift
+  const auto = p && ((p.kopf || {}).autoZu || (p.kopf || {}).alt) && !a.name;
+  const name = a.name || (auto ? ((p.kopf || {}).autoZu ? "automatisch (Auftrag fertig)" : p.visum || "") : visumPerson(p && p.visum));
+  return { name, datum: a.datum || (p && p.datum) || "", bild: a.bild || "", sig: a.sig || (auto ? "" : sigText(name)) };
 };
 function AbschlussBlock({ w, geschw }) {
   return (
@@ -2273,7 +2288,7 @@ export async function protokollPdf(w, { kunde = false } = {}) {
   const k0 = w.kopf || {};
   const voll = maschineMitNr(k0.maschine, await maschineDesAuftrags(w.job_id));
   if (voll && voll !== k0.maschine) w = { ...w, kopf: { ...k0, maschine: voll } };
-  await unterschriftSchrift();
+  await unterschriftSchrift(); await qsVisa().catch(() => null);
   return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
 }
 // Angefügte Keyence-Berichte (seit 1.978.0); fehlt etwas, druckt das Protokoll trotzdem
