@@ -194,7 +194,7 @@ const NUR_MAX = /^(ra|rz|rmax|rundlauf|planlauf|gesamtlauf|position|ebenheit|par
 export function toleranz(soll) {
   let s = symbolUmwandeln(soll).trim().replace(/^Ø\s*/, "").replace(/\s*x\s*45°\s*$/i, "")
     .replace(/\s+\d+\s*x\s*$/i, "").trim();
-  if (!s || /^M\s*\d/i.test(s)) return null;
+  if (!s || /^M\s*\d/i.test(s) || zollGewinde(s, false)) return null;
   const grad = /°/.test(s) ? "°" : "";
   // Bereich wie „1.24-1.34“, „KB 0.02-0.1“
   let m = new RegExp("^(?:[A-Za-zÄÖÜäöü.]+\\s*)?" + ZAHL + "\\s*-\\s*" + ZAHL + "°?$").exec(s);
@@ -289,21 +289,48 @@ const KEIN_MESSMITTEL = /^(material|kernbohrung|siehe|vgl|ø|visuell|sichtprüfu
 const STIFT_RE = /prüfstift|pruefstift|\bstifte?\b/i;
 const SELBST_RE = /isoma|mikrometer|messschraube|messuhr|fühlhebel|fuehlhebel|keyence|messmikroskop/i;
 
+// Zusätze, die nur sagen, wie oft ein Mass am Teil vorkommt („2 x“, „2x“, „(3x)“,
+// „li + re“, „beidseitig“, „2 Stellen“), gehören nicht zum Mass. Seit 1.1098.1 (Patrick
+// 6. Dezember 2026: „Grenzlehrdorn Ø 0.8 F7 2 x“ war „nicht in der Prüfmittelverwaltung“,
+// weil die 2 als Zahl mitgesucht wurde).
+const ANZAHL_HINTEN = /\s+\(?\s*(\d+\s*[x×]|li\.?\s*(\+|\/|u\.?|und|&)\s*re\.?|re\.?\s*(\+|\/|u\.?|und|&)\s*li\.?|beidseit\w*|\d+\s*-?\s*(stellen|fach|mal))\s*\)?\s*$/i;
+const ANZAHL_VORNE = /^\s*\(?\s*\d+\s*[x×]\s*\)?\s+(?=\S)/i;
+export function ohneAnzahl(t) {
+  let s = String(t || "").trim(), vorher;
+  do { vorher = s; s = s.replace(ANZAHL_HINTEN, "").replace(ANZAHL_VORNE, "").trim(); } while (s !== vorher);
+  return s;
+}
+// Zollgewinde wie „2-56 UNC-2B“ oder „#4-40“: Grösse und Gänge je Zoll, ganze Zahlen.
+// Ohne „UN…“ zählt „2-56“ nur dann als Gewinde, wenn die zweite Zahl viel grösser ist
+// (sonst ist es ein Bereich wie „1-2“), und nur bei Lehren (seit 1.1098.1: „Lehre
+// ausgebucht: Ø 2.000 / 56.000“ statt Gewindelehre 2-56).
+function zollGewinde(t, auchOhneUn) {
+  const s = String(t || "");
+  const m = /(?:^|[^\d.,])#?\s*(\d{1,2})\s*-\s*(\d{2,3})(?![\d.,])\s*(UNC|UNF|UNEF|UNS|UN)?/i.exec(s);
+  if (!m) return "";
+  if (!m[3] && !(auchOhneUn && Number(m[2]) >= 4 * Math.max(1, Number(m[1])))) return "";
+  return m[1] + "-" + m[2];
+}
+
 export function lehrenAus(vorlage) {
   const lehren = new Map(), mess = new Map();
   for (const zl of vorlage.zeilen || []) {
     const pm = String(zl.pm || "").trim();
     if (!pm || STIFT_RE.test(pm)) continue;
     if (LEHRE_RE.test(pm)) {
-      const name = pm.replace(/\s*[ØøD]?\s*\d+(?:[.,]\d+)?\s*(\/\s*\d+(?:[.,]\d+)?)?\s*$/, "").trim() || pm;
-      let mass = (/(\d+(?:[.,]\d+)?\s*\/\s*\d+(?:[.,]\d+)?)/.exec(pm) || [])[1] || "";
-      const t = tolVon(zl);
+      // Vermerke wie „ausgebucht“ oder „/ Vis:“ aus der Excel-Spalte gehören nicht zum Namen
+      const roh = ohneAnzahl(pm.replace(/\s*\/?\s*vis\.?\s*:?\s*$/i, "").replace(/\s+ausgebucht\b\s*:?/i, " ").replace(/\s*:\s*$/, "").trim());
+      const name = roh.replace(/\s*[ØøD]?\s*\d+(?:[.,]\d+)?\s*(?:[A-Za-z]{1,2}\d{1,2})?\s*(\/\s*\d+(?:[.,]\d+)?)?\s*$/, "").trim() || roh || pm;
+      let mass = (/(\d+(?:[.,]\d+)?\s*\/\s*\d+(?:[.,]\d+)?)/.exec(roh) || [])[1] || "";
+      const zoll = !mass ? zollGewinde(zl.soll, true) : "";
+      const t = zoll ? null : tolVon(zl);
       // Seit 1.872.0 zählt auch ein Soll wie „M 1.6 2 x“ (mit Leerzeichen) als Gewinde,
       // auch wenn in der Spalte nur „Lehre“ steht (Patrick 26. November 2026).
-      if (!mass && (/gewinde/i.test(pm) || /^\s*M\s*\d/i.test(String(zl.soll || "")))) mass = String(zl.soll || "").replace(/\s+\d+\s*x\s*$/i, "").trim().replace(/^M\s+(?=\d)/i, "M");
+      if (zoll) mass = ohneAnzahl(String(zl.soll || "").replace(/^\s*Ø\s*/, "")) || zoll;
+      else if (!mass && (/gewinde/i.test(pm) || /^\s*M\s*\d/i.test(String(zl.soll || "")))) mass = ohneAnzahl(zl.soll).replace(/^M\s+(?=\d)/i, "M");
       else if (!mass && t && t.min !== null) mass = "Ø " + t.min.toFixed(3) + " / " + t.max.toFixed(3);
       else if (!mass && t) mass = "≤ " + t.max;
-      if (!mass) mass = String(zl.soll || "").trim();
+      if (!mass) mass = ohneAnzahl(zl.soll);
       mass = mass.replace(/\s+/g, " ");
       // Gleiche Lehre für dasselbe Soll nur einmal (Nr. 07 und 41 bei 10844-0049)
       const key = (name + "|" + (t ? toleranzText(t) : mass)).toLowerCase();
@@ -369,16 +396,27 @@ export function pruefmittelFuer(lehre, liste, hoco) {
     if (x) return [x];
   }
   const name = String(lehre.name || "");
-  const gew = /gewinde/i.test(name) || /^\s*M\s*\d/i.test(String(lehre.mass || "")) || /^\s*M\s*\d/i.test(String(lehre.soll || ""))
+  // „2 x“, „li + re“ usw. stören die Suche nicht (seit 1.1098.1)
+  lehre = { ...lehre, mass: ohneAnzahl(lehre.mass), soll: ohneAnzahl(lehre.soll) };
+  const zoll = zollGewinde(lehre.mass, true) || zollGewinde(lehre.soll, true);
+  const gew = zoll ? "" : /gewinde/i.test(name) || /^\s*M\s*\d/i.test(String(lehre.mass || "")) || /^\s*M\s*\d/i.test(String(lehre.soll || ""))
     ? gewindeVon(lehre.mass || lehre.soll) || gewindeVon(lehre.soll) : "";
   const ring = /ring/i.test(name) ? true : /dorn/i.test(name) ? false : null;
-  const g = gew ? null : grenzenLehre(lehre);
+  const g = gew || zoll ? null : grenzenLehre(lehre);
   const soll = zahlenIn(lehre.mass);
+  // ISO-Passung wie „F7“ muss beim Suchen über die Zahlen gleich sein, wenn das Prüfmittel
+  // eine hat, sonst passt „0.8 F7“ auch zu „0.8 P7“ oder „0.8 G7“
+  const passung = (/\d\s*([A-Za-z]{1,2}\d{1,2})\b/.exec(String(lehre.mass || "")) || [])[1] || "";
   const treffer = (liste || []).filter((p) => {
     if (p.status && p.status !== "aktiv") return false;
     if (istStift(p)) return false;
     const art = (p.typ || "") + " " + (p.bezeichnung || "");
     if (hoco && p.hoco && String(p.hoco).includes(hoco)) return true;
+    if (zoll) {
+      if (!/gewinde/i.test(art) && !/\bUN/i.test((p.nennmass || "") + " " + (p.mass || ""))) return false;
+      if (ring !== null && /ring/i.test(art) !== ring) return false;
+      return zollGewinde(p.nennmass || p.mass || p.bezeichnung, true) === zoll;
+    }
     if (gew) {
       if (!/gewinde/i.test(art)) return false;
       if (ring !== null && /ring/i.test(art) !== ring) return false;
@@ -392,7 +430,10 @@ export function pruefmittelFuer(lehre, liste, hoco) {
       if (pg) return Math.abs(pg.min - g.min) <= g.spiel && Math.abs(pg.max - g.max) <= g.spiel;
     }
     if (/gewinde/i.test(art)) return false;
-    const ist = zahlenIn((p.nennmass || "") + " " + (p.mass || "") + " " + (p.bezeichnung || ""));
+    const ptext = (p.nennmass || "") + " " + (p.mass || "") + " " + (p.bezeichnung || "");
+    // steht beim Prüfmittel gar keine Passung, entscheiden wie bisher die Zahlen
+    if (passung && /\d\s*[A-Za-z]{1,2}\d{1,2}\b/.test(ptext) && !new RegExp("\\d\\s*" + passung + "\\b").test(ptext)) return false;
+    const ist = zahlenIn(ptext);
     return soll.length > 0 && soll.every((v) => ist.some((x) => Math.abs(x - v) < 0.0005));
   });
   const rang = (p) => (p.ort_art === "schrank" ? 0 : p.ort_art ? 1 : 0);
