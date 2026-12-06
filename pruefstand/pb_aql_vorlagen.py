@@ -50,7 +50,8 @@ with sync_playwright() as p:
         if pg.locator("[data-pbvart=aql]").count(): pg.click("[data-pbvart=aql]"); pg.wait_for_timeout(300)
         zeilen = pg.locator("#pb-aql-liste [data-pbaql]")
         hocos = [zeilen.nth(i).get_attribute("data-pbaql") for i in range(zeilen.count())]
-        pruefe(sorted(hocos) == ["99999-0001", "99999-0002", "99999-0003"], f"{breite}: AQL aus ERP und Stammdaten, nicht ohne AQL / Kunde: {hocos}")
+        # Seit 1.1091.0 nur nach dem ERP: das Häkchen AQL in den Stammdaten (99999-0003) zählt nicht mehr
+        pruefe(sorted(hocos) == ["99999-0001", "99999-0002"], f"{breite}: AQL nur aus dem ERP, nicht ohne AQL / Kunde: {hocos}")
         pruefe(pg.get_attribute("[data-pbaql='99999-0002']", "data-pbaqlstand") == "ohne", f"{breite}: ohne Prüfmasse rot")
         pruefe(pg.get_attribute("[data-pbaql='99999-0001']", "data-pbaqlstand") == "offen", f"{breite}: 0001 einrichten")
         pruefe("AQL 0.65 Red." in pg.inner_text("[data-pbaql='99999-0001']"), f"{breite}: Vorschrift steht in der Zeile")

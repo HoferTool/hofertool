@@ -41,7 +41,7 @@ import { messberichteNachIds, messberichteFuerHoco, keyenceHtml, keyenceZuweisen
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
-  bestaetigungVon, stammBestaetigen, aqlLlAusErp, aqlArtikelAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
+  bestaetigungVon, stammBestaetigen, aqlLlAusErp, aqlArtikelAusErp, artenAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -188,17 +188,16 @@ const gehoertZu = (p, j) => (p.job_id && p.job_id === j.id)
 // hat und auf Rüsten steht; Endkontrolle, sobald er fertig ist; AQL und LL
 // während er läuft.
 export function anstehend(jobs, stamm, protokolle, erpVerlangt) {
-  const st = new Map((stamm || []).map((s) => [s.hoco_nr, s]));
-  // AQL / LL auch, wenn die Vorschriften im ERP-Artikel sie verlangen (seit 1.1083.0)
+  // AQL / LL, wenn die Vorschriften im ERP-Artikel sie verlangen (seit 1.1083.0)
   const erp = (h) => (erpVerlangt && erpVerlangt.get(h)) || {};
   const t = heute();
   const aus = { erstteil: [], endkontrolle: [], aql: [], ll: [] };
   for (const j of jobs || []) {
-    // Ohne Stamm gelten Erstteil und Endkontrolle wie bei allen HOCO Nr. (seit 1.869.0)
-    const s = st.get(j.job_number);
-    const arten0 = s ? (s.arten || []) : ["erstteil", "endkontrolle"];
-    const e = erp(j.job_number);
-    const arten = [...arten0, ...(e.aql && !arten0.includes("aql") ? ["aql"] : []), ...(e.ll && !arten0.includes("ll") ? ["ll"] : [])];
+    // Welche Prüfungen nötig sind, kommt nur noch aus dem ERP (seit 1.1091.0, Patrick
+    // 6. Dezember 2026: „will das es aus erp ausgelesen wird … fals dort was nicht stimmt
+    // ist es im erp zu machen“): Erstteil und Endkontrolle immer, AQL und LL, wenn die
+    // Vorschriften des ERP-Artikels sie nennen. Die Häkchen in den Stammdaten zählen nicht mehr.
+    const arten = artenAusErp(erp(j.job_number));
     const meine = (protokolle || []).filter((p) => gehoertZu(p, j));
     const von = (art) => meine.filter((p) => (p.kopf || {}).art === art);
     const offenes = (art) => von(art).find((p) => !p.abgeschlossen_am) || null;
@@ -610,7 +609,8 @@ export default function Pruefberichte() {
 export function aqlVorlagenListe(daten) {
   const erp = daten.aqlErp || new Map();
   const stammJe = new Map((daten.stamm || []).map((x) => [x.hoco_nr, x]));
-  const hocos = new Set([...erp.keys(), ...(daten.stamm || []).filter((x) => (x.arten || []).includes("aql")).map((x) => x.hoco_nr)]);
+  // Seit 1.1091.0 nur noch nach dem ERP (Patrick 6. Dezember 2026: „fals dort was nicht stimmt ist es im erp zu machen“)
+  const hocos = new Set(erp.keys());
   const prot = new Map();
   for (const p of daten.protokolle || []) if ((p.kopf || {}).art === "aql" && p.abgeschlossen_am) prot.set(p.hoco_nr, (prot.get(p.hoco_nr) || 0) + 1);
   const mitExcel = new Set((daten.dateien || []).map((d) => d.hoco_nr));
@@ -2402,7 +2402,8 @@ export function ArtOhneBericht({ oeffnen }) {
       // Laufende nur, wenn die Stammdaten AQL oder LL verlangen (seit 1.1082.0, Patrick 4. Dezember
       // 2026: „AQL, LL wenn verlangt soll schon gelistet werden“): dort wird während des Laufens gemessen
       const ev = erpJe.get(j.job_number) || {};
-      const imLauf = ["aql", "ll"].filter((a) => ((st && st.arten) || []).includes(a) || ev[a]);
+      // seit 1.1091.0 nur noch nach dem ERP (Häkchen in den Stammdaten gibt es nicht mehr)
+      const imLauf = ["aql", "ll"].filter((a) => ev[a]);
       if (j.plan_status === "laeuft" && !imLauf.length) continue;
       const idx = indexDesAuftrags(j) || String(((st && st.kopf) || {}).index || "");
       if (masseBestaetigt(st, idx)) continue;

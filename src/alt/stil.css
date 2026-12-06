@@ -19156,3 +19156,5 @@ body.dunkel .pb-aqlv-offen { color: #ffb74d !important; }
 body.dunkel .pb-aqlv-abschnitt td { background: #2a3442; }
 .pb-aqlv .pb-leiste { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
 #pb-aql-liste td:first-child b { white-space: nowrap; }
+/* 1.1091.0: Prüfung in den Stammdaten nur noch zum Ansehen, laut ERP */
+.pst-erp { margin: 4px 0 0; font-weight: 600; }

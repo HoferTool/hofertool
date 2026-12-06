@@ -933,6 +933,9 @@ export async function aqlArtikelAusErp() {
   }
   return aus;
 }
+// Nötige Prüfungen einer HOCO Nr. (seit 1.1091.0): Erstteil und Endkontrolle immer,
+// AQL und LL nach den Vorschriften des ERP-Artikels (e = { aql, ll } aus aqlLlAusErp)
+export const artenAusErp = (e) => ["erstteil", "endkontrolle", ...(e && e.aql ? ["aql"] : []), ...(e && e.ll ? ["ll"] : [])];
 export async function aqlLlAusErp(hocos) {
   const aus = new Map();
   const liste = [...new Set((hocos || []).filter(Boolean))];
@@ -974,9 +977,7 @@ export async function aqlAusErp(hoco) {
 export async function erstteilVorLaeuft(j) {
   if (!QS_NEU || !QS_SPERRE) return;
   if (!j || !j.id || !j.job_number || j.plan_status === "laeuft") return;
-  let st = null;
-  try { st = await stammLaden(j.job_number); } catch (f) { return; }
-  if (!st || !(st.arten || []).includes("erstteil")) return;
+  // Erstteil verlangt seit 1.1091.0 jede HOCO Nr. (nötige Prüfungen kommen aus dem ERP)
   const r = await alt.db.from("pruefprotokolle").select("id, kopf, abgeschlossen_am").eq("job_id", j.id);
   if (r.error) return;
   const r2 = await alt.db.from("pruefprotokolle").select("id, kopf, abgeschlossen_am, entscheid").eq("job_id", j.id);

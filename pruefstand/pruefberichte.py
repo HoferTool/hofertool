@@ -54,7 +54,9 @@ with sync_playwright() as p:
         pg.route(u, lambda r: r.abort())
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
-    pg.evaluate("""s => { TEST.daten.pruef_stamm = [s]; TEST.daten.pruefbericht_dateien = []; TEST.daten.pruefprotokolle = [];
+    pg.evaluate("""s => { TEST.daten.pruef_stamm = [s]; TEST.daten.pruefbericht_dateien = [];
+        // Nötige Prüfungen kommen seit 1.1091.0 aus den Vorschriften des ERP-Artikels
+        TEST.daten.erp_artikel = [{ id: 'eapb', art: 'hofer', nr: '99999-0001', daten: { vorschriften: { pruef: 'AQL 1.0, LL Langläufer' } } }]; TEST.daten.pruefprotokolle = [];
         TEST.daten.pruefmittel = [{ id: 'pmx', nr: 'PM-9', bezeichnung: 'Grenzlehrdorn', mass: '5.45 / 5.55', ort_art: 'schrank', status: 'aktiv' }, { id: 'pst1', nr: 'PS-1', bezeichnung: 'Prüfstift', mass: '2.98', ort_art: 'schrank', status: 'aktiv' }, { id: 'pst2', nr: 'PS-2', bezeichnung: 'Prüfstift', mass: '3.02', ort_art: 'schrank', status: 'aktiv' }];
         TEST.rpc.pruefmittel_pruefstand_lesen = () => [{ id: 'pmx', intervall_monate: 12, letzte_pruefung: '2024-01-01' }];
         const m = (TEST.daten.machines || [])[0];
@@ -234,6 +236,10 @@ with sync_playwright() as p:
     m = pg.evaluate("() => (TEST.daten.hoco_parts || []).map(x => x.material)")
     pruefe("1.4305 rd 15 h9" in m, "Material gespeichert")
     pruefe("Zum Prüfbericht" in pg.locator("#pst-zu-qs").inner_text(), "Knopf heisst Zum Prüfbericht")
+    # 1.1091.0: keine Häkchen und kein Speichern mehr, nur was laut ERP nötig ist
+    pg.wait_for_function("() => { const e = document.querySelector('[data-psterp]'); return e && !/geladen/.test(e.textContent); }", timeout=8000)
+    t = pg.inner_text("[data-psterp]")
+    pruefe(pg.locator("#pst [data-pstart], #pst #pst-speichern").count() == 0 and "Erstteilprüfung" in t and "AQL-Stichprobe 1" in t and "LL" in t, "Stammdaten: Prüfung laut ERP ohne Häkchen: " + t)
     pg.click("#pst-zu-qs")
     # Blatt geht direkt auf, ohne Klick auf „Masse-Blatt öffnen“ (1.1021.0)
     pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000)
@@ -487,7 +493,8 @@ with sync_playwright() as p:
     pg.evaluate("() => { location.hash = '#/start'; }"); pg.wait_for_timeout(500); pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
     pg.wait_for_selector("[data-pbohne='66666-0003']", timeout=8000)
     pruefe(pg.locator("[data-pbohne='55555-0001']").count() == 0, "laufender Auftrag nicht in der Liste")
-    pruefe(pg.locator("[data-pbohne='44444-0001'] [data-pbimlauf]").count() == 1 and "LL" in pg.inner_text("[data-pbohne='44444-0001'] [data-pbimlauf]"), "laufend mit LL in den Stammdaten steht drin (1.1083.0)")
+    # Seit 1.1091.0 zählen die Häkchen der Stammdaten nicht mehr, nur das ERP
+    pruefe(pg.locator("[data-pbohne='44444-0001']").count() == 0, "LL nur in den Stammdaten zählt nicht mehr (1.1091.0)")
     pruefe(pg.locator("[data-pbohne='33333-0001'] [data-pbimlauf]").count() == 1 and "AQL" in pg.inner_text("[data-pbohne='33333-0001'] [data-pbimlauf]"), "laufend mit AQL in den ERP-Vorschriften steht drin (1.1083.0)")
     pruefe(pg.locator("[data-pbohne*='NEUTEIL']").count() == 0 and pg.locator("[data-pbohne='66666-0003'] [data-pbohneknopf='Bestätigen']").count() == 1, "HOCO Nr. aus Text erkannt, Masse gefunden")
     pruefe(pg.get_attribute("[data-pbohne='66666-0003']", "data-pbeile") == "rot", "nächster Termin aus dem Text-Auftrag (rot)")

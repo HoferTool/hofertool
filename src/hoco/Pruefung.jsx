@@ -14,13 +14,12 @@ import { STIL, briefkopf } from "../seiten/qs/achtdBlatt.js";
 import { alt } from "../bruecke.jsx";
 import {
   ARTEN, aqlZahl, niveauNorm, stammMitMassen, stammSpeichern, excelMasse, zeilenId, toleranz, toleranzText, fehltTabelle, lehrenAus,
-  bildVon, massBildHochladen, kopfInStammdaten, pmAnzeige,
+  bildVon, massBildHochladen, kopfInStammdaten, pmAnzeige, aqlLlAusErp, aqlAusErp, artenAusErp,
 } from "../daten/pruefbericht.js";
 import { FormLage } from "../einrichtblatt/markiert.jsx";
 import { masseInQsOeffnen } from "../seiten/qs/qsSprung.js";
 import { pmWaehlen, pmAutomatisch } from "./PmWahl.jsx";
 import { useEntwurfZurueck } from "../teile/lokalZurueck.js";
-import AqlFelder from "./AqlFelder.jsx";
 import { ZeichnungKnopf } from "../seiten/qs/zeichnungKnopf.jsx";
 
 const KOPF = [["bezeichnung", "Artikel"], ["zeichnung", "Zeichnung"], ["index", "Index"], ["alltol", "Allg. Toleranz"]];
@@ -30,7 +29,42 @@ const KOPF = [["bezeichnung", "Artikel"], ["zeichnung", "Zeichnung"], ["index", 
 // Kopf, Blatt und Excel. Seit 1.837.0, Wunsch Patrick 25. November 2026:
 // „prüfbericht soll im qs selber bearbeitet werden nicht stammdaten, dort
 // soll dan nur hacken gestzet werden was notwenig ist“.
-export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueckText = "← Prüfberichte" }) {
+// Seit 1.1091.0 (Patrick 6. Dezember 2026: „ich will das dort gar nicht mehr, will das es aus
+// erp ausgelesen wird … fals dort was nicht stimmt ist es im erp zu machen“) keine Häkchen und
+// kein Speichern mehr in den Stammdaten: dort steht nur noch, was laut ERP nötig ist, und der
+// Knopf zum Prüfbericht. Erstteil und Endkontrolle immer, AQL und LL aus den Vorschriften.
+export default function Pruefung(p) {
+  return p.modus === "qs" ? <PruefungQs {...p} /> : <PruefungErp hoco={p.hoco} />;
+}
+
+function PruefungErp({ hoco }) {
+  const [erp, setErp] = useState(null);
+  useEffect(() => {
+    let weg = false;
+    setErp(null);
+    Promise.all([aqlLlAusErp([hoco]).catch(() => new Map()), aqlAusErp(hoco).catch(() => null)])
+      .then(([m, a]) => { if (!weg) setErp({ ...(m.get(hoco) || {}), wert: a }); });
+    return () => { weg = true; };
+  }, [hoco]);
+  if (alt.istExtern()) return null;
+  const arten = erp ? artenAusErp(erp) : null;
+  return (
+    <section className="karte hocoteil__karte pst" id="pst">
+      <div className="karte__kopf"><h2>Prüfung</h2>
+        <span className="klein">laut ERP, ändern im ERP-Artikel unter Vorschriften</span>
+        <button type="button" className="knopf knopf--klein" id="pst-zu-qs" style={{ marginLeft: "auto" }}
+          title="In QS → Prüfberichte den Prüfbericht dieser HOCO Nr. bearbeiten" onClick={() => masseInQsOeffnen(hoco)}>
+          📄 Zum Prüfbericht</button></div>
+      <p className="pst-erp" data-psterp="">{arten ? arten.map((id) => {
+        const a = ARTEN.find((x) => x.id === id);
+        const w = id === "aql" && erp.wert && erp.wert.aql != null ? " " + erp.wert.aql + (erp.wert.niveau ? " · Niveau " + erp.wert.niveau : "") : "";
+        return a.name + w;
+      }).join(" · ") : "Wird geladen …"}</p>
+    </section>
+  );
+}
+
+function PruefungQs({ hoco, darf, modus = "qs", zurueck, zurueckText = "← Prüfberichte" }) {
   const qs = modus === "qs";
   const [st, setSt] = useState(null);      // gespeicherter bzw. geladener Stand
   const [w, setW] = useState(null);        // Arbeitsstand
@@ -55,7 +89,6 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
   const vergl = (x) => (qs ? { zeilen: x.zeilen || [], kopf: x.kopf || {}, aql: String(x.aql ?? ""), niveau: x.niveau || "" }
     : { arten: x.arten || [], aql: String(x.aql ?? ""), niveau: x.niveau || "" });
   const geaendert = JSON.stringify(vergl(w)) !== JSON.stringify(vergl(st)) || (qs && st.aus === "excel");
-  const artUm = (id) => setW((x) => ({ ...x, arten: x.arten.includes(id) ? x.arten.filter((a) => a !== id) : ARTEN.map((a) => a.id).filter((a) => a === id || x.arten.includes(a)) }));
   const zeileSetzen = (id, n, v) => setW((x) => ({ ...x, zeilen: x.zeilen.map((z) => (z.id === id ? { ...z, [n]: v } : z)) }));
   const zeileWeg = (id) => setW((x) => ({ ...x, zeilen: x.zeilen.filter((z) => z.id !== id) }));
   // Markierte Zeilen im Masse-Blatt leeren oder löschen (seit 1.786.0)
@@ -113,49 +146,6 @@ export default function Pruefung({ hoco, darf, modus = "stamm", zurueck, zurueck
   };
 
   const lehren = lehrenAus({ zeilen: w.zeilen });
-  const anzahl = w.zeilen.filter((z) => !z.abschnitt).length;
-  const knoepfeUnten = (mitExcel) => schreibt ? (
-    <div className="pst-knoepfe">
-      {mitExcel ? <>
-        <button type="button" className="knopf knopf--klein" id="pst-excel" disabled={laeuft} onClick={() => datei.current && datei.current.click()}>📥 Excel-Prüfbericht einlesen</button>
-        <input ref={datei} type="file" multiple accept=".xlsx,.xlsm,.xls" hidden id="pst-excel-datei" data-ablegen="direkt"
-          onChange={(e) => { const l = [...e.target.files]; e.target.value = ""; excelEinlesen(l); }} />
-      </> : null}
-      <span className="pst-platz" />
-      {geaendert ? <span className="klein pb-rot">Noch nicht gespeichert</span> : null}
-      <button type="button" className="knopf knopf--haupt" id="pst-speichern" disabled={laeuft || !geaendert} onClick={speichern}>Speichern</button>
-    </div>
-  ) : null;
-
-  // Stammdaten (seit 1.837.0, Wunsch Patrick 25. November 2026: „prüfbericht
-  // soll im qs selber bearbeitet werden nicht stammdaten, dort soll dan nur
-  // hacken gesetzt werden was notwendig ist“): nur die Arten, AQL und Niveau
-  if (!qs) return (
-    <section className="karte hocoteil__karte pst" id="pst">
-      <div className="karte__kopf"><h2>Prüfung</h2>
-        <span className="klein">was bei jedem Auftrag geprüft werden muss</span>
-        {/* Knopf Prüfbericht (seit 1.908.0, Wunsch Patrick 27. November 2026: „einfach im Feld
-            Prüfung noch einen Button Prüfbericht, und dann springt es zu QS und macht den Bericht
-            auf als Vorlage zum Bearbeiten“) */}
-        <button type="button" className="knopf knopf--klein" id="pst-zu-qs" style={{ marginLeft: "auto" }}
-          title={"In QS → Prüfberichte den Prüfbericht dieser HOCO Nr. bearbeiten" + (anzahl ? " (" + anzahl + " Masse)" : "")} onClick={() => masseInQsOeffnen(hoco)}>
-          📄 Zum Prüfbericht</button></div>
-      <div className="pst-arten">
-        <b>Nötig bei jedem Auftrag:</b>
-        {ARTEN.map((a) => (
-          <label key={a.id} className={"pb-wahl" + (w.arten.includes(a.id) ? " pb-wahl--an" : "")} data-pstart={a.id}>
-            <input type="checkbox" checked={w.arten.includes(a.id)} disabled={!schreibt} onChange={() => artUm(a.id)} /> {a.name}
-          </label>
-        ))}
-      </div>
-      {w.arten.includes("aql") ? (
-        <div className="pst-zeile">
-          <AqlFelder aql={w.aql} niveau={w.niveau} schreibt={schreibt} vorgabe setzen={(n, v) => setW({ ...w, [n]: v })} />
-        </div>
-      ) : null}
-      {knoepfeUnten(false)}
-    </section>
-  );
 
   // Keine Zwischenseite „Prüfmasse“ mehr (seit 1.1022.0, Patrick 2. Dezember 2026:
   // „meiner meinung nach sollte es diese ansicht gar nicht geben“): QS zeigt gleich
