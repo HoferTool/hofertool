@@ -93,7 +93,8 @@ Der Auftraggeber ist **Saheesan Hudson** (in Chats und Notizen meist „Patrick�
 ### Datenbank-Änderungen
 
 - Immer als eigene Datei in `sql/`, gefahrlos mehrfach ausführbar (`if not exists`, `drop policy if exists`, `create or replace`), am Ende `notify pgrst, 'reload schema';` und eine Probe mit `ok` oder `FEHLT`, im Kopf einfach erklärt.
-- Über die Supabase-Verbindung (`execute_sql`) hängen Befehle mit `drop` an einer Freigabe, die Patrick nicht sieht; darum ohne `drop` einspielen, wo es geht.
+- **Live-Datenbank direkt** (seit 6. Dezember 2026): `bash skripte/live-sql.sh "select …"` bzw. `bash skripte/live-sql.sh -f sql/datei.sql` ruft `claude_sql` auf api.hofertool.ch auf. Den Schlüssel hängt das Netz der Claude-Umgebung als Kopf `X-Claude-Schluessel` an (Netzwerk-Geheimnis), Claude sieht ihn nie; nie danach fragen oder ihn irgendwo ablegen. Abfragen geben `{"zeilen":[…]}`, sonst `{"betroffen":n}`; höchstens rund 3 s je Aufruf, Grosses in Stücken. Jeder Aufruf steht in `claude_protokoll`. Antwortet sie „kein Zugang“, ist das Geheimnis weg oder gesperrt: Patrick `skripte/claude-zugang-einrichten.ps1` erneut laufen lassen. Details: ENTSCHEIDUNGEN.md „Claude-Zugang“.
+- Die Supabase-Verbindung (`execute_sql`) trifft nur das alte Cloud-Projekt (Rückfall), **nicht** die Live-Datenbank.
 - **Festplatte schonen:** keine grossen Werte im Minutentakt schreiben; Status sparsam (`app_config_status_sparsam`).
 - **Regeln immer mit `(select …)`**, z. B. `(select darf_lesen())`. Neue Spalten der Ansicht `planwand` direkt in ihre Spaltenliste.
 - Die App muss auch **ohne** das neue SQL laufen (`aendernOhneUnbekannte`, verständliche Meldung).

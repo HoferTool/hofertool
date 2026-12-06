@@ -121,6 +121,8 @@ Beispiele: `jobs` löschen nur `bin_admin()`; `profiles` lesen alle, ändern nur
 - `sicherung_puffern(lauf, tabelle, zeilen)` und `sicherung_einspielen(lauf, tabellen)` — Zurückspielen über die Zwischenablage `sicherung_puffer`: in einer Transaktion Auslöser aus, Verweise erst am Schluss geprüft, Tabellen leeren und füllen, Zähler nachstellen, `app_config.sicherung*` bleibt. Admin und Planwand immer, Dienstkonto nur mit offenem Auftrag eines Admins (danach `erledigt`). Personen ohne Anmeldekonto fallen weg.
 - `ib_naechster_arbeitstag()`, `ib_plus_arbeitstage()`, `ib_letzter_tag()` — Arbeitstage wie in der App: Mo–Fr, keine Feiertage.
 
+- `claude_sql(befehl)` — SQL für Claude auf dem eigenen Server, nur mit Kopf `x-claude-schluessel` (Fingerabdruck in `claude_zugang`), Protokoll in `claude_protokoll` (`sql/claude-zugang.sql`).
+
 ## Echtzeit
 
 In der Publikation `supabase_realtime`: `jobs`, `vacations`, Chat-Tabellen. Die Planwand hört auf `jobs` und `vacations`.
