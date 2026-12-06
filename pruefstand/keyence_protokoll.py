@@ -60,7 +60,7 @@ with sync_playwright() as p:
     pruefe("KONZENTR" in pg.inner_text("#pb-keyence"), "Bericht im Protokoll sichtbar")
     pg.click("#pb-keyence-anfuegen"); pg.wait_for_selector("[data-pbkeyence-wahl='m2']")
     pruefe(pg.locator("[data-pbkeyence-wahl='m1']").count() == 0, "Schon angefügter steht nicht zur Wahl")
-    pruefe("schon angefügt" in pg.inner_text("#pb-keyence-wahlleiste ~ ul, #pb-keyence .mess__liste"), "Angefügter als „schon angefügt“ markiert")
+    pruefe("schon angefügt" in pg.inner_text("#pb-keyence-seite .mess__liste"), "Angefügter als „schon angefügt“ markiert")
     pg.check("[data-pbkeyence-wahl='m2']"); pg.click("#pb-keyence-hinzufuegen"); pg.wait_for_selector("[data-pbkeyence='m2']")
     # Eine Eingabe danach darf die Zuweisung nicht überschreiben
     pg.locator(".pb-felder input").first.fill("4712"); pg.wait_for_timeout(1500)

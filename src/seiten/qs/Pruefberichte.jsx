@@ -1705,6 +1705,18 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
       setWahl(false);
     } catch (f) { alt.meldung("Ging nicht: " + fehlerText(f), "fehler"); throw f; }
   };
+  // Escape schliesst die Seitenleiste, aber nur, wenn kein Fenster darüber liegt
+  useEffect(() => {
+    if (!wahl) return undefined;
+    // Platz rechts freihalten, damit die Leiste neben dem Blatt steht statt darüber
+    document.body.classList.add("pb-keyence-offen");
+    const taste = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".dialog-huelle")) return;
+      e.preventDefault(); setWahl(false);
+    };
+    document.addEventListener("keydown", taste);
+    return () => { document.removeEventListener("keydown", taste); document.body.classList.remove("pb-keyence-offen"); };
+  }, [wahl]);
   if (!ids.length && !schreibt) return null;
   return (
     <div className="pb-keyence" id="pb-keyence">
@@ -1713,7 +1725,15 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
         <span className="klein">{ids.length ? ids.length + " angefügt, kommen beim Drucken mit" : "keine angefügt"}</span>
         {schreibt ? <button type="button" className="knopf knopf--klein" id="pb-keyence-anfuegen" onClick={() => setWahl((x) => !x)}>{wahl ? "Schliessen" : "+ Keyence-Bericht anfügen"}</button> : null}
       </div>
-      {wahl ? <div className="pb-keyence__waehler"><KeyenceBerichte anfuegen={anfuegen} ohne={ids} offen={hoco} /></div> : null}
+      {/* Seit 1.1097.0 als Seitenleiste rechts neben dem Blatt (Patrick 6. Dezember 2026:
+          „soll links oder rechts neben dem Blatt eingeblendet werden“), damit das Protokoll sichtbar bleibt */}
+      {wahl ? createPortal(<aside className="pb-keyence-seite" id="pb-keyence-seite" aria-label="Keyence-Bericht anfügen">
+        <div className="pb-keyence-seite__kopf">
+          <b>Keyence-Bericht anfügen</b>
+          <button type="button" className="knopf knopf--klein knopf--still" id="pb-keyence-seite-zu" onClick={() => setWahl(false)}>Schliessen</button>
+        </div>
+        <div className="pb-keyence__waehler"><KeyenceBerichte anfuegen={anfuegen} ohne={ids} offen={hoco} /></div>
+      </aside>, document.body) : null}
       {berichte.map((m) => (
         <div key={m.id} className="pb-keyence__bericht" data-pbkeyence={m.id}>
           {schreibt ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise pb-keyence__weg" title="Nicht mehr anfügen" data-pbkeyence-weg={m.id}
