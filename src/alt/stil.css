@@ -19171,3 +19171,8 @@ body.dunkel .pb-blatt .pb-karte { background: #f7f9fc; border-color: #d6dee8; }
 body.dunkel .pb-blatt .pb-aqlstart__erp b { color: #003884 !important; -webkit-text-fill-color: #003884; }
 /* Hauptknopf (blau) auf dem Blatt behält weisse Schrift, sonst dunkel auf blau */
 body.dunkel .pb-blatt .knopf--haupt, body.dunkel .pb-blatt .knopf--haupt * { color: #fff !important; -webkit-text-fill-color: #fff; }
+
+/* 1.1095.0: Keyence-Anfügen im Prüfprotokoll zeigt die ganze Liste wie im
+   Reiter QS → Keyence Berichte; im Kasten rollen statt das Protokoll zu strecken */
+.pb-keyence__waehler { border: 1px solid #c9d2e3; border-radius: 8px; padding: 8px; margin: 6px 0 10px; max-height: 60vh; overflow-y: auto; max-width: 100%; box-sizing: border-box; }
+.pb-keyence__waehler #pb-keyence-wahlleiste { position: sticky; top: -8px; z-index: 1; }
