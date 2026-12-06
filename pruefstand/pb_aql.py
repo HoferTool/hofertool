@@ -105,7 +105,7 @@ with sync_playwright() as p:
     pruefe(pg.input_value('[data-pbm="0-1"]') == "12.01" and pg.evaluate("document.activeElement.dataset.pbm") == "2-1", "Winmux ohne Enter springt selbst: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
     pg.locator('[data-pbm="0-2"]').click()
     pg.keyboard.type("-00000.004000", delay=5); pg.keyboard.press("Tab"); pg.wait_for_timeout(100)
-    pruefe(pg.input_value('[data-pbm="0-2"]') == "-0.004" and pg.evaluate("document.activeElement.dataset.pbm") == "2-2", "Minus bleibt, Tab springt: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
+    pruefe(pg.input_value('[data-pbm="0-2"]') == "0.004" and pg.evaluate("document.activeElement.dataset.pbm") == "2-2", "Minus weg, Tab springt: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
     for i in range(1, 20): pg.locator(f'[data-pbm="0-{i}"]').fill("12.2" if i == 7 else "12.0" + str(i % 10))
     pg.click("[data-pballeio=n3]"); pg.wait_for_timeout(200)
     pg.locator('[data-pbm="1-3"]').click(); pg.wait_for_timeout(100)

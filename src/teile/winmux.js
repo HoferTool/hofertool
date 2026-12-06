@@ -25,7 +25,7 @@ const MESSFELD = "input[data-pbist], input[data-pbm]";
 // Vollständiger Winmux-Wert: Vorzeichen, mehrere Stellen, Punkt, Nachkommastellen
 const WINMUX_GANZ = /^[+-]\d{4,}[.,]\d{3,}$/;
 
-// „+00009.002000“ → „9.002“, „-00000.004000“ → „-0.004“, „+00010.000000“ → „10“.
+// „+00009.002000“ → „9.002“, „-00000.004000“ → „0.004“, „+00010.000000“ → „10“.
 // Nur Werte im Winmux-Muster (Vorzeichen + oder führende Nullen) werden
 // angefasst, damit von Hand Getipptes nicht verändert wird.
 export function winmuxWert(text) {
@@ -37,8 +37,10 @@ export function winmuxWert(text) {
   const g = ganz.replace(/^0+(?=\d)/, "");
   const n = nach.replace(/0+$/, "");
   const zahl = g + (n ? "." + n : "");
-  // Minus nur, wenn der Wert nicht null ist (−0 ergibt keinen Sinn)
-  return vz === "-" && /[1-9]/.test(zahl) ? "-" + zahl : zahl;
+  // Vorzeichen immer weg, auch Minus (Patrick 6. Dezember 2026: „mach minus raus,
+  // man kann ja wenns nötig ist noch manuell machen“). Von Hand getipptes
+  // „-0.004“ bleibt, weil es nicht im Winmux-Muster steht.
+  return zahl;
 }
 
 // Nur vollständige Winmux-Werte aufräumen (für Anzeige, PDF und schon
