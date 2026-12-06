@@ -181,7 +181,7 @@ function VisumWahl({ wert, aus, setzen, id }) {
     <select value={wert} disabled={aus} data-pbvisum="" id={id} onChange={(x) => setzen(x.target.value, visa.find((v) => v.k === x.target.value))}>
       <option value="">– wählen –</option>
       {!da && <option value={wert}>{wert}</option>}
-      {visa.map((v) => <option key={v.k} value={v.k}>{v.vorname}{v.k !== v.vorname ? " (" + v.k + ")" : ""}</option>)}
+      {visa.map((v) => <option key={v.k} value={v.k}>{v.name || v.vorname}</option>)}
     </select>);
 }
 
@@ -2323,7 +2323,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
-    + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(w.visum) + "</div></div>"
+    + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(visumPerson(w.visum)) + "</div></div>"
     + (art === "aql" && plan ? (() => { const a = aqlStand(k, w.werte || {}); return "<p><b>AQL-Ergebnis:</b> " + (a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen") + "</p>"; })() : "")
     + (w.bemerkung ? "<p><b>Bemerkung:</b> " + h(w.bemerkung) + "</p>" : "") + abschlussHtml(w, geschw) + "</div>"
     // AQL Tabelle 2: alle Einzelmessungen, nur für uns (nicht im PDF für den Kunden)
@@ -2342,7 +2342,7 @@ function messdatenHtml(w, plan) {
   for (let i = 0; i < liste.length; i += 10) bloecke.push(liste.slice(i, i + 10));
   const rot = (v, t) => (istPruefen(v, t) === "schlecht" ? " style='color:#c00;font-weight:700'" : "");
   return "<div class='pdf-neue-seite'></div>" + briefkopf() + "<div class='inhalt pbp'><h1>Messdaten (Tabelle 2, intern)</h1>"
-    + "<div class='pbp-kf'><div><small>HOCO Nr.</small>" + h(w.hoco_nr) + "</div><div><small>FA Nr.</small>" + h(w.fa_nr) + "</div><div><small>Datum</small>" + h(datumText(w.datum)) + "</div><div><small>Visum</small>" + h(w.visum) + "</div></div>"
+    + "<div class='pbp-kf'><div><small>HOCO Nr.</small>" + h(w.hoco_nr) + "</div><div><small>FA Nr.</small>" + h(w.fa_nr) + "</div><div><small>Datum</small>" + h(datumText(w.datum)) + "</div><div><small>Visum</small>" + h(visumPerson(w.visum)) + "</div></div>"
     + bloecke.map((b) => "<table style='margin-bottom:8px'><thead><tr><th>Teil</th>" + b.map((z) => "<th>" + h(z.nr) + "<br><small>" + gdtHtml(h(z.soll)) + "</small></th>").join("") + "</tr></thead><tbody>"
       + [...Array(n)].map((_, i) => "<tr><td>" + (i + 1) + "</td>" + b.map((z) => { const v = w.werte[z.id].m[i]; return "<td" + rot(v, tolVon(z)) + ">" + h(v) + "</td>"; }).join("") + "</tr>").join("")
       + "<tr><td><b>Min.</b></td>" + b.map((z) => "<td>" + h(w.werte[z.id].min) + "</td>").join("") + "</tr>"

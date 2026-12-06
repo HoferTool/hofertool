@@ -113,6 +113,8 @@ with sync_playwright() as p:
     pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("Ramona"); pg.wait_for_timeout(1500)
     pruefe(pg.locator("[data-pbabschluss='AQL-Stichprobe'] .pb-sigschrift").count() == 1, "AQL mit Entscheid und Visum: Zeile gefüllt: " + z("AQL-Stichprobe"))
     pruefe("Ramona Testfrau" in z("AQL-Stichprobe") and "R.Testfrau" in z("AQL-Stichprobe"), "voller Name und Unterschrift V.Nachname aus der Liste: " + z("AQL-Stichprobe"))
+    opt = pg.locator("[data-pbvisum]").last.locator("option:checked").inner_text()
+    pruefe(opt == "Ramona Testfrau", "Visum-Auswahl mit Vor- und Nachname: " + opt)
     et = z("Erstteilprüfung")
     pruefe("Flavia Beispiel" in et and "F.Beispiel" in et and "05.12.2026" in et and pg.locator("[data-pbabschluss='Erstteilprüfung'] .pb-sigschrift").count() == 1, "Erstteil ohne gespeicherten Abschluss mit Name, Datum, Unterschrift: " + et)
     pruefe(pg.locator("[data-pbabschluss='Endkontrolle'] .pb-sigschrift").count() == 0, "Endkontrolle bleibt leer")
