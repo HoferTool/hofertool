@@ -55,7 +55,7 @@ with sync_playwright() as p:
         pg.route(u, lambda r: r.abort())
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
-    pg.evaluate("""s => { TEST.daten.pruef_stamm = [s]; TEST.daten.pruefbericht_dateien = []; TEST.daten.pruefprotokolle = [{ id: 'et1', hoco_nr: '99999-0001', fa_nr: '2026000111', job_id: 'jpb1', kopf: { art: 'erstteil', zeilen: [] }, werte: {}, entscheid: 'freigabe', visum: 'Flavia', datum: '2026-12-05', abgeschlossen_am: '2026-12-05T08:00:00Z', erstellt_am: '2026-12-05T07:00:00Z' }];
+    pg.evaluate("""s => { TEST.daten.pruef_stamm = [s]; TEST.daten.pruefbericht_dateien = []; TEST.daten.app_config = (TEST.daten.app_config || []).filter(x => x.schluessel !== 'qs_visum').concat([{ schluessel: 'qs_visum', wert: JSON.stringify(['Ramona Testfrau', 'Flavia Beispiel', 'Rita']) }]); TEST.daten.pruefprotokolle = [{ id: 'et1', hoco_nr: '99999-0001', fa_nr: '2026000111', job_id: 'jpb1', kopf: { art: 'erstteil', zeilen: [] }, werte: {}, entscheid: 'freigabe', visum: 'Flavia', datum: '2026-12-05', abgeschlossen_am: '2026-12-05T08:00:00Z', erstellt_am: '2026-12-05T07:00:00Z' }];
         TEST.daten.pruefmittel = [{ id: 'pmx', nr: 'PM-9', bezeichnung: 'Grenzlehrdorn', mass: '5.45 / 5.55', ort_art: 'schrank', status: 'aktiv' }, { id: 'pst1', nr: 'PS-1', bezeichnung: 'Prüfstift', mass: '2.98', ort_art: 'schrank', status: 'aktiv' }, { id: 'pst2', nr: 'PS-2', bezeichnung: 'Prüfstift', mass: '3.02', ort_art: 'schrank', status: 'aktiv' }];
         TEST.rpc.pruefmittel_pruefstand_lesen = () => [{ id: 'pmx', intervall_monate: 12, letzte_pruefung: '2024-01-01' }];
         const m = (TEST.daten.machines || [])[0];
@@ -112,9 +112,9 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pbabschluss='AQL-Stichprobe'] .pb-sigschrift").count() == 0, "ohne Visum noch leer: " + z("AQL-Stichprobe"))
     pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("Ramona"); pg.wait_for_timeout(1500)
     pruefe(pg.locator("[data-pbabschluss='AQL-Stichprobe'] .pb-sigschrift").count() == 1, "AQL mit Entscheid und Visum: Zeile gefüllt: " + z("AQL-Stichprobe"))
-    pruefe("Ramona" in z("AQL-Stichprobe"), "Name Ramona: " + z("AQL-Stichprobe"))
+    pruefe("Ramona Testfrau" in z("AQL-Stichprobe") and "R.Testfrau" in z("AQL-Stichprobe"), "voller Name und Unterschrift V.Nachname aus der Liste: " + z("AQL-Stichprobe"))
     et = z("Erstteilprüfung")
-    pruefe("Flavia" in et and "05.12.2026" in et and pg.locator("[data-pbabschluss='Erstteilprüfung'] .pb-sigschrift").count() == 1, "Erstteil ohne gespeicherten Abschluss mit Name, Datum, Unterschrift: " + et)
+    pruefe("Flavia Beispiel" in et and "F.Beispiel" in et and "05.12.2026" in et and pg.locator("[data-pbabschluss='Erstteilprüfung'] .pb-sigschrift").count() == 1, "Erstteil ohne gespeicherten Abschluss mit Name, Datum, Unterschrift: " + et)
     pruefe(pg.locator("[data-pbabschluss='Endkontrolle'] .pb-sigschrift").count() == 0, "Endkontrolle bleibt leer")
     pg.locator("#pb-blatt").scroll_into_view_if_needed()
     pruefe(not pf, "keine Seitenfehler: %s" % pf)

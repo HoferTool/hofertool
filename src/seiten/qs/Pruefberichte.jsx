@@ -156,9 +156,14 @@ export async function qsVisa(neu) {
   if (qsVisaCache && !neu) return qsVisaCache;
   const [namen, alle] = await Promise.all([qsVisumNamen(), visaLaden().catch(() => [])]);
   const klein = (t) => String(t || "").trim().toLowerCase();
-  qsVisaCache = namen.map((n) => {
-    const u = alle.find((v) => klein(v.name).split(/\s+/)[0] === klein(n) || klein(v.name) === klein(n));
-    return { k: u ? u.k : n.trim(), vorname: n.trim(), name: (u && u.name) || n.trim() };
+  // Einträge dürfen „Vorname Nachname“ sein (seit 1.1092.1, Patrick 6. Dezember 2026:
+  // volle Namen für die Unterschrift). Das Visum bleibt der Vorname bzw. das Kürzel
+  // des Kontos, damit alte Berichte mit „Ramona“ weiter passen; der volle Name
+  // aus der Liste geht vor, sonst der des Kontos.
+  qsVisaCache = namen.map((n0) => {
+    const n = String(n0).trim(), vor = n.split(/\s+/)[0];
+    const u = alle.find((v) => klein(v.name) === klein(n)) || alle.find((v) => klein(v.name).split(/\s+/)[0] === klein(vor));
+    return { k: u ? u.k : vor, vorname: vor, name: n.includes(" ") ? n : (u && u.name) || n };
   });
   return qsVisaCache;
 }
@@ -327,17 +332,19 @@ async function protokollAnlegen(hoco, art, j, protokolle, zwischen, ohneFa) {
   const mat = materialText(j);
   if (mat) kopf.material = mat;
   if (art === "aql") {
-    kopf.los = j.target_quantity || ""; kopf.aql = st.aql ?? 1.0; kopf.niveau = st.niveau || "II"; kopf.pruefart = "normal";
+    kopf.los = j.target_quantity || ""; kopf.aql = st.aql ?? 0.65; kopf.niveau = "II"; kopf.pruefart = "reduziert";
+    // Vorgabe AQL 0.65 reduziert, Niveau immer II (seit 1.1093.0, Patrick 6. Dezember 2026:
+    // „Prüfniveau brauchts nicht und art soll reduziert sein“, „0.65 auch standard“)
     // Steht in den Vorschriften des ERP-Artikels ein AQL, gilt das als Vorschlag
     // (seit 1.1077.0, Patrick 4. Dezember 2026); gewählt wird beim Start trotzdem jedes Mal.
     const erp = await aqlAusErp(hoco);
     if (erp) {
-      kopf.aql = erp.aql; if (erp.niveau) kopf.niveau = erp.niveau; if (erp.art) kopf.pruefart = erp.art;
+      kopf.aql = erp.aql; if (erp.art) kopf.pruefart = erp.art;
       kopf.erp = erp.text;
     }
     // Eine eingerichtete AQL-Vorlage (seit 1.1089.0) geht dem Vorschlag aus dem ERP vor
     const av = (st.kopf || {}).aqlVorlage;
-    if (av && av.aql != null) { kopf.aql = av.aql; if (av.niveau) kopf.niveau = av.niveau; if (av.pruefart) kopf.pruefart = av.pruefart; }
+    if (av && av.aql != null) { kopf.aql = av.aql; if (av.pruefart) kopf.pruefart = av.pruefart; }
     // Vorgewählt sind die Masse mit Häkchen AQL in den Stammdaten (seit 1.943.0),
     // sonst die Wahl vom letzten AQL, sonst alle. Im Protokoll lässt sich die
     // Wahl ändern (seit 1.979.0); alle Masse bleiben dafür im Kopf.
@@ -624,7 +631,7 @@ export function aqlVorlagenListe(daten) {
     return { hoco, e: erp.get(hoco) || null, av, n: m.length, aq, prot: prot.get(hoco) || 0, stand, idx: String(((st && st.kopf) || {}).index || "") };
   }).sort((a, b) => (rang[a.stand] - rang[b.stand]) || String(a.hoco).localeCompare(String(b.hoco)));
 }
-const aqlKurz = (x) => (x && x.aql != null ? "AQL " + x.aql + (x.niveau ? " · " + x.niveau : "") + (x.pruefart || x.art ? " · " + pruefartText(x.pruefart || x.art) : "") : "");
+const aqlKurz = (x) => (x && x.aql != null ? "AQL " + x.aql + (x.pruefart || x.art ? " · " + pruefartText(x.pruefart || x.art) : "") : "");
 
 // ---------- Übersicht: was ansteht, Artikel ohne Bericht und Vorlagen ----------
 function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
@@ -863,7 +870,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
               AQL-Vorlagen <span className={"marke" + (aqlOffen ? " pb-todo__zahl" : "")} data-pbaqloffen={aqlOffen}>{aqlOffen ? aqlOffen + " offen" : aqlListe.length}</span></button>
           </div> : null}
           {zeigtAql ? <>
-            <p className="klein">Jede HOCO Nr., deren Vorschriften im ERP (oder Stammdaten) AQL verlangen, braucht eine AQL-Vorlage: AQL, Prüfniveau, Prüfart und welche Masse gemessen werden. Rot = noch keine Prüfmasse, orange = AQL noch nicht eingerichtet.</p>
+            <p className="klein">Jede HOCO Nr., deren Vorschriften im ERP (oder Stammdaten) AQL verlangen, braucht eine AQL-Vorlage: AQL, Prüfart und welche Masse gemessen werden. Rot = noch keine Prüfmasse, orange = AQL noch nicht eingerichtet.</p>
             {!aqlZeigen.length ? <p className="klein">Nichts gefunden.</p> : (
               <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-aql-liste">
                 <thead><tr><th>HOCO Nr.</th><th>Vorschrift ERP</th><th>AQL-Vorlage</th><th title="Masse mit Häkchen AQL / alle Masse">Masse</th><th title="Abgeschlossene AQL-Protokolle">Prot.</th><th /></tr></thead>
@@ -1017,9 +1024,9 @@ function AqlVorlage({ hoco, erp, protokolle, zurueck, masseAnlegen }) {
       }
       setSt(s || { zeilen: [] }); setRoh(r);
       setW0({
-        aql: av ? av.aql : v && v.aql != null ? v.aql : (s && s.aql) ?? 1.0,
-        niveau: av ? av.niveau : (v && v.niveau) || (s && s.niveau) || "II",
-        pruefart: av ? av.pruefart || "normal" : (v && v.art) || "normal",
+        aql: av ? av.aql : v && v.aql != null ? v.aql : (s && s.aql) ?? 0.65,
+        niveau: "II",
+        pruefart: av ? av.pruefart || "reduziert" : (v && v.art) || "reduziert",
         wahl: new Set(wahl),
       });
       setGeaendert(!av);
@@ -1034,8 +1041,8 @@ function AqlVorlage({ hoco, erp, protokolle, zurueck, masseAnlegen }) {
 
   const speichern = async () => {
     if (!w || laeuft) return false;
-    const aql = aqlZahl(w.aql), niveau = niveauNorm(w.niveau);
-    if (aql == null || !niveau) { alt.meldung("AQL und Prüfniveau (I, II oder III) eintragen.", "warn"); return false; }
+    const aql = aqlZahl(w.aql), niveau = "II";
+    if (aql == null) { alt.meldung("AQL eintragen.", "warn"); return false; }
     if (!w.wahl.size) { alt.meldung("Mindestens ein Mass für die AQL-Prüfung wählen.", "warn"); return false; }
     setLaeuft(true);
     let gut = false;
@@ -1637,7 +1644,7 @@ function UnterschriftFenster({ visum0, fertig }) {
   const listeAendern = async () => {
     const l = await qsVisa();
     const r = await alt.dialogFelder({ titel: "Personen für das Visum", bestaetigen: "Speichern",
-      felder: [{ name: "liste", label: "Vornamen, mit Komma getrennt", wert: l.map((v) => v.vorname).join(", "), pflicht: true }] });
+      felder: [{ name: "liste", label: "Vorname Nachname, mit Komma getrennt", wert: l.map((v) => v.name || v.vorname).join(", "), pflicht: true }] });
     if (!r) return;
     const namen = String(r.liste).split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
     const { error } = await alt.db.from("app_config").upsert([{ schluessel: "qs_visum", wert: JSON.stringify(namen) }]);
@@ -1952,13 +1959,13 @@ function AqlKopf({ hoco, k, schreibt, setzen, werte, entscheid, entscheidSetzen 
   // (Patrick 30. November 2026: „gleich dort anpassen, dass es übernimmt“)
   const gespeichert = useRef({ aql: aqlZahl(k.aql), niveau: niveauNorm(k.niveau) });
   const inStamm = async () => {
-    const neu0 = { aql: aqlZahl(k.aql), niveau: niveauNorm(k.niveau) };
+    const neu0 = { aql: aqlZahl(k.aql), niveau: niveauNorm(k.niveau) || "II" };
     if (!schreibt || !hoco || neu0.aql == null || !neu0.niveau) return;
     if (neu0.aql === gespeichert.current.aql && neu0.niveau === gespeichert.current.niveau) return;
     try {
       await stammSpeichern(hoco, neu0);
       gespeichert.current = neu0;
-      alt.meldung("AQL " + neu0.aql + " / Niveau " + neu0.niveau + " in die Stammdaten von " + hoco + " übernommen", "gut");
+      alt.meldung("AQL " + neu0.aql + " in die Stammdaten von " + hoco + " übernommen", "gut");
     } catch (f) { alt.meldung("Stammdaten nicht geändert: " + fehlerText(f), "warn"); }
   };
   const vorschlag = stand === "an" ? "freigabe" : stand === "zurueck" ? "nacharbeit" : null;
@@ -2332,7 +2339,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   const plan = art === "aql" ? aqlPlan(k.los, k.aql, k.niveau, k.pruefart) : null;
   const felder = [["HOCO Nr.", hoco], ["FA Nr.", w.fa_nr], ["Artikel", v.bezeichnung], ["Zeichnung", v.zeichnung], ["Index", v.index], ["Material", k.material],
     ["Allg. Toleranz", v.alltol], ["Automat", v.typ], ["Maschine", k.maschine || v.maschine]]
-    .concat(plan ? [["Losgrösse", alt.zahlText(Number(k.los))], ["AQL / Niveau", k.aql + " / " + (k.niveau || "II")], ["Prüfart", pruefartText(k.pruefart)], ["Stichprobe", plan.n + " Stk, Ac " + plan.ac + " / Re " + plan.re]] : []);
+    .concat(plan ? [["Losgrösse", alt.zahlText(Number(k.los))], ["AQL", String(k.aql)], ["Prüfart", pruefartText(k.pruefart)], ["Stichprobe", plan.n + " Stk, Ac " + plan.ac + " / Re " + plan.re]] : []);
   return "<style>"
     + ".pbp{font-family:Arial,sans-serif;color:#111;font-size:10pt}"
     + ".pbp h1{font-size:15pt;margin:0 0 6px;color:#003884}.pbp .pbp-kf{display:grid;grid-template-columns:repeat(4,1fr);gap:3px 12px;margin-bottom:8px}.pbp .pbp-kf small{color:#666;display:block;font-size:8pt}"
