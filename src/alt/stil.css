@@ -19194,3 +19194,17 @@ body.dunkel .pb-keyence-seite { background: #15202f; border-color: #33435c; }
 .mbx-wahl { min-height: 40px; font-size: .9rem; max-width: 220px; }
 .mbx-fehler { color: #b42318; }
 body.dunkel .mbx-fehler { color: #ff8a80 !important; }
+
+/* 1.1099.0: „Zu beachten: Hinweise aus dem Artikel“ rechts neben dem Prüfprotokoll
+   (Patrick 6. Dezember 2026: „Rechts von Blatt anzeigen“). Das Blatt bleibt in der Mitte,
+   die Hinweise hängen rechts daneben und bleiben beim Rollen oben sichtbar. Ist neben dem
+   Blatt kein Platz (Tablet, Handy, offene Keyence-Leiste), stehen sie wie bisher darüber. */
+.pb-blattseite { container-type: inline-size; container-name: pbseite; }
+.pb-blattreihe { position: relative; width: 100%; max-width: 210mm; display: flex; flex-direction: column; }
+.pb-hinweis-seite .rkm-hinweis { margin-top: 0; }
+@container pbseite (min-width: 1400px) {
+  .pb-hinweis-seite { position: absolute; top: 0; bottom: 0; left: calc(100% + 14px); width: 280px; }
+  .pb-hinweis-seite__innen { max-height: calc(100vh - var(--kopfhoehe, 0px) - 20px); overflow-y: auto; will-change: transform; }
+  .pb-hinweis-seite .rkm-hinweis { margin: 0; font-size: 14px; }
+}
+@media print { .pb-hinweis-seite { display: none; } }

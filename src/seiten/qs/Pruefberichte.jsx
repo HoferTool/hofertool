@@ -1501,7 +1501,11 @@ function Protokoll({ p, zurueck }) {
       </div>
 
       {art === "erstteil" ? <ProdSelbstHinweis jobId={w.job_id} hoco={hoco} /> : null}
-      {art === "erstteil" || art === "endkontrolle" ? <ProzessHinweise hoco={hoco} art={art === "erstteil" ? "erstteil" : (istZwischen(w.kopf) ? "zwischen" : "end")} /> : null}
+      {/* Hinweise aus dem Artikel seit 1.1099.0 rechts neben dem Blatt (Patrick 6. Dezember 2026:
+          „Rechts von Blatt anzeigen“); reicht der Platz nicht, stehen sie wie vorher darüber */}
+      <div className="pb-blattreihe">
+      {art === "erstteil" || art === "endkontrolle" ? <HinweisSeite>
+        <ProzessHinweise hoco={hoco} art={art === "erstteil" ? "erstteil" : (istZwischen(w.kopf) ? "zwischen" : "end")} /></HinweisSeite> : null}
       <div className="pb-blatt hell-bleibt" id="pb-blatt">
         <div className="rkpdf pb-briefkopf" dangerouslySetInnerHTML={{ __html: "<style>" + STIL + "</style>" + briefkopf() }} />
         <h2 className="pb-blatt__titel">Prüfprotokoll</h2>
@@ -1552,6 +1556,7 @@ function Protokoll({ p, zurueck }) {
         <AbschlussBlock w={w} geschw={geschw} />
         <KeyenceAnhang w={w} hoco={hoco} schreibt={darf()} setW={setW} />
         {sig ? <UnterschriftFenster visum0={w.visum || ""} fertig={sig} /> : null}
+      </div>
       </div>
     </div>
   );
@@ -1745,6 +1750,35 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
       ))}
     </div>
   );
+}
+
+// Hinweise aus dem Artikel rechts neben dem Blatt (seit 1.1099.0). Beim Rollen wandern sie mit,
+// damit sie beim Ausfüllen sichtbar bleiben. „position: sticky“ greift hier nicht, weil body
+// overflow-x: hidden hat; darum rückt ein Rollen-Horcher sie nach. Steht der Kasten über dem
+// Blatt (zu wenig Platz, siehe stil.css), bleibt er wo er ist.
+function HinweisSeite({ children }) {
+  const aussen = useRef(null), innen = useRef(null);
+  useEffect(() => {
+    let rahmen = 0;
+    const setzen = () => {
+      rahmen = 0;
+      const a = aussen.current, i = innen.current;
+      if (!a || !i) return;
+      if (getComputedStyle(a).position !== "absolute") { i.style.transform = ""; return; }
+      // Unterkante des festen Kopfs (die CSS-Variable enthält calc(), darum messen)
+      const k = document.querySelector(".kopf");
+      const kopf = k && getComputedStyle(k).position === "fixed" ? Math.max(0, k.getBoundingClientRect().bottom) : 0;
+      const r = a.getBoundingClientRect();
+      const weg = Math.max(0, Math.min(kopf + 10 - r.top, r.height - i.offsetHeight));
+      i.style.transform = weg ? "translateY(" + Math.round(weg) + "px)" : "";
+    };
+    const bald = () => { if (!rahmen) rahmen = requestAnimationFrame(setzen); };
+    window.addEventListener("scroll", bald, true);
+    window.addEventListener("resize", bald);
+    bald();
+    return () => { window.removeEventListener("scroll", bald, true); window.removeEventListener("resize", bald); if (rahmen) cancelAnimationFrame(rahmen); };
+  }, []);
+  return <div className="pb-hinweis-seite" ref={aussen}><div className="pb-hinweis-seite__innen" ref={innen}>{children}</div></div>;
 }
 
 // Ein Ist-Feld mit Farbe gut/schlecht
