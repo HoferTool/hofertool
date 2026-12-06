@@ -2089,7 +2089,7 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
     const m = [...Array(n)].map((_, i) => ((alt0.m || [])[i] ?? "") !== "" ? alt0.m[i] : "i.O.");
     return { ...x, werte: { ...x.werte, [z.id]: { ...alt0, m, ...aqlZusammen(m, tolVon(z)) } } };
   });
-  // Enter/Tab springt seit 1.1095.0 über src/teile/winmux.js: zuerst seitwärts
+  // Enter/Tab springt seit 1.1096.0 über src/teile/winmux.js: zuerst seitwärts
   // zum nächsten Mass, am Zeilenende runter zum nächsten Teil (Wunsch Patrick)
   const knopf = (v) => (istPruefen(v, null) === "schlecht" ? "" : istPruefen(v, null) === "gut" ? "n.i.O." : "i.O.");
   if (!masseL.length) return null;

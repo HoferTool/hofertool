@@ -1,5 +1,5 @@
 // =================================================================
-//  Winmux in den Prüfberichten (seit 1.1095.0, Wunsch Patrick
+//  Winmux in den Prüfberichten (seit 1.1096.0, Wunsch Patrick
 //  6. Dezember 2026). Winmux schickt Messwerte wie Tastatureingaben ins
 //  aktive Feld, z. B. „+00009.002000“. Im Feld soll „9.002“ stehen und
 //  der Cursor gleich ins nächste Messfeld springen.

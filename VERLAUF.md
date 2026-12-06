@@ -8,7 +8,7 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1095.0 (6. Dezember 2026): QS → Prüfberichte, Winmux-Messwerte
+## 1.1096.0 (6. Dezember 2026): QS → Prüfberichte, Winmux-Messwerte
 
 Patrick: Winmux tippt Werte wie „+00009.002000“, im Feld soll „9.002“ stehen, und es soll von selbst ins nächste Feld springen („immer nach links springen und dann runter, zweites Teil usw.“). Neu `src/teile/winmux.js` (in `main.jsx` geladen): in allen Messfeldern der Prüfberichte (`data-pbist`, `data-pbm`) räumen Enter und Tab den Wert auf (Vorzeichen +, führende Nullen und Nachkommanullen weg, Minus bleibt) und springen ins nächste leere Messfeld derselben Tabelle in Lese-Reihenfolge (seitwärts, am Zeilenende runter; Knöpfe ohne Toleranz übersprungen). Kommt nach einem vollständigen Winmux-Wert kein Enter/Tab, springt es nach 350 ms selbst. Schon gespeicherte rohe Werte werden still aufgeräumt, Tabelle 1 (Min., Max., x̄) und PDF zeigen sie sauber. Ergebnis heisst jetzt „OK“ oder „n.i.O.“ statt „NOK“. Prüfstand `pb_aql.py`.
 
