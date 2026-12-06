@@ -37,7 +37,7 @@ import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
 import { winmuxAnzeige, istWinmuxRoh } from "../../teile/winmux.js";
-import MessboxKnopf from "../../teile/MessboxKnopf.jsx";
+import MessboxLeiste from "../../teile/MessboxKnopf.jsx";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { messberichteNachIds, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere } from "../../daten/messberichte.js";
 import { KeyenceBerichte } from "../../teile/Messberichte.jsx";
@@ -1493,7 +1493,6 @@ function Protokoll({ p, zurueck }) {
         <span className="pst-platz" />
         <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Stammdaten</button>
         <ZeichnungKnopf hoco={hoco} />
-        {darf() && !w.abgeschlossen_am ? <MessboxKnopf /> : null}
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
         {art === "aql" ? <button type="button" className="knopf knopf--klein" id="pb-pdf-kunde" title="Nur Tabelle 1, ohne die Messdaten" onClick={() => drucken(true)}>PDF Kunde</button> : null}
         {darf() ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
@@ -1502,6 +1501,9 @@ function Protokoll({ p, zurueck }) {
 
       {art === "erstteil" ? <ProdSelbstHinweis jobId={w.job_id} hoco={hoco} /> : null}
       {art === "erstteil" || art === "endkontrolle" ? <ProzessHinweise hoco={hoco} art={art === "erstteil" ? "erstteil" : (istZwischen(w.kopf) ? "zwischen" : "end")} /> : null}
+      {/* Messmittel-Leiste links neben dem Blatt (seit 1.1099.0) */}
+      <div className="pb-blatt-reihe">
+      {darf() && !w.abgeschlossen_am ? <MessboxLeiste /> : null}
       <div className="pb-blatt hell-bleibt" id="pb-blatt">
         <div className="rkpdf pb-briefkopf" dangerouslySetInnerHTML={{ __html: "<style>" + STIL + "</style>" + briefkopf() }} />
         <h2 className="pb-blatt__titel">Prüfprotokoll</h2>
@@ -1552,6 +1554,7 @@ function Protokoll({ p, zurueck }) {
         <AbschlussBlock w={w} geschw={geschw} />
         <KeyenceAnhang w={w} hoco={hoco} schreibt={darf()} setW={setW} />
         {sig ? <UnterschriftFenster visum0={w.visum || ""} fertig={sig} /> : null}
+      </div>
       </div>
     </div>
   );

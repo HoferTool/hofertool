@@ -14,10 +14,9 @@
 //   - Fehler: „N12:E1“ (E1 Verbindung, E3 Lesefehler)
 //   - „@*N2“ CR LF wählt Gerät 2 (Fusspedal und „Messen“ lesen dann dieses)
 //   - „@*LD“ CR LF liest das gewählte Gerät
-//   - „@*R“ CR LF zurück zum Normalbetrieb: jedes Gerät sendet mit seiner
-//     eigenen Taste, ohne dass man etwas anwählen muss.
-//  Darum muss man im Normalfall gar nichts mehr umschalten: Taste am
-//  Messmittel drücken, der Wert landet im Messfeld mit dem Cursor.
+//  Links neben dem Blatt stehen die vier Messmittel; Antippen wählt eines
+//  (statt Winmux anwählen und starten), der Wert landet im Messfeld mit dem
+//  Cursor.
 // =================================================================
 
 import { winmuxWert, wertSetzen, springen, istMessfeld } from "./winmux.js";
@@ -44,7 +43,12 @@ export function namenLesen() {
 }
 export function namenAblegen(n) { try { localStorage.setItem(NAMEN_SCHLUESSEL, JSON.stringify(n)); } catch { /* egal */ } melden(); }
 export const kanalName = (k) => namenLesen()[k] || "Gerät " + k;
-function wahlLesen() { try { return localStorage.getItem(WAHL_SCHLUESSEL) || "alle"; } catch { return "alle"; } }
+// Immer genau ein Messmittel gewählt (Patrick 6. Dezember 2026: „Alle Messmittel raus“)
+function wahlLesen() {
+  let w = "1";
+  try { w = localStorage.getItem(WAHL_SCHLUESSEL) || "1"; } catch { /* egal */ }
+  return /^[1-4]$/.test(w) ? w : "1";
+}
 
 // Eine Zeile der Box lesen. Gibt { kanal, wert, einheit } oder { fehler } zurück.
 export function zeileLesen(zeile) {
@@ -93,17 +97,14 @@ async function schreiben(text) {
   try { await w.write(new TextEncoder().encode(text + "\r\n")); } finally { w.releaseLock(); }
 }
 
-// Gerät wählen: „alle“ = Normalbetrieb (Taste am Messmittel), 1–4 = dieses
-// Gerät für Fusspedal und Knopf „Messen“
+// Messmittel 1–4 wählen: die Box liest dann dieses (Taste am Messmittel,
+// Fusspedal oder Knopf „Messen“), wie vorher das Anwählen in Winmux
 export async function geraetWaehlen(wahl) {
   try { localStorage.setItem(WAHL_SCHLUESSEL, String(wahl)); } catch { /* egal */ }
   melden();
-  if (wahl === "alle") await schreiben("@*R");
-  else await schreiben("@*N" + wahl);
+  await schreiben("@*N" + wahl);
 }
 export async function jetztMessen() {
-  const w = wahlLesen();
-  if (w === "alle") return false;
   await schreiben("@*LD");
   return true;
 }
