@@ -25,7 +25,7 @@ const MESSFELD = "input[data-pbist], input[data-pbm]";
 // Vollständiger Winmux-Wert: Vorzeichen, mehrere Stellen, Punkt, Nachkommastellen
 const WINMUX_GANZ = /^[+-]\d{4,}[.,]\d{3,}$/;
 
-// „+00009.002000“ → „9.002“, „-00000.004000“ → „-0.004“, „+00010.000000“ → „10“.
+// „+00009.002000“ → „9.002“, „-00000.004000“ → „0.004“, „+00010.000000“ → „10“.
 // Nur Werte im Winmux-Muster (Vorzeichen + oder führende Nullen) werden
 // angefasst, damit von Hand Getipptes nicht verändert wird.
 export function winmuxWert(text) {
@@ -37,8 +37,10 @@ export function winmuxWert(text) {
   const g = ganz.replace(/^0+(?=\d)/, "");
   const n = nach.replace(/0+$/, "");
   const zahl = g + (n ? "." + n : "");
-  // Minus nur, wenn der Wert nicht null ist (−0 ergibt keinen Sinn)
-  return vz === "-" && /[1-9]/.test(zahl) ? "-" + zahl : zahl;
+  // Vorzeichen immer weg, auch Minus (Patrick 6. Dezember 2026: „mach minus raus,
+  // man kann ja wenns nötig ist noch manuell machen“). Von Hand getipptes
+  // „-0.004“ bleibt, weil es nicht im Winmux-Muster steht.
+  return zahl;
 }
 
 // Nur vollständige Winmux-Werte aufräumen (für Anzeige, PDF und schon
@@ -49,7 +51,7 @@ export function winmuxAnzeige(text) {
 export const istWinmuxRoh = (text) => typeof text === "string" && WINMUX_GANZ.test(text.trim());
 
 // Wert in ein React-Feld schreiben, so dass React es als Eingabe merkt
-function wertSetzen(el, v) {
+export function wertSetzen(el, v) {
   if (el.value === v) return;
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   setter.call(el, v);
@@ -65,7 +67,7 @@ export function naechstesMessfeld(el) {
   return danach.find((x) => !String(x.value || "").trim()) || danach[0] || null;
 }
 
-function springen(el) {
+export function springen(el) {
   const ziel = naechstesMessfeld(el);
   if (!ziel) return;
   ziel.focus();
@@ -81,7 +83,7 @@ function aufraeumen(el) {
   if (neu !== el.value) wertSetzen(el, neu);
 }
 
-function istMessfeld(el) {
+export function istMessfeld(el) {
   return el && el.matches && el.matches(MESSFELD) && !el.disabled;
 }
 
