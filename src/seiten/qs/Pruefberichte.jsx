@@ -156,9 +156,14 @@ export async function qsVisa(neu) {
   if (qsVisaCache && !neu) return qsVisaCache;
   const [namen, alle] = await Promise.all([qsVisumNamen(), visaLaden().catch(() => [])]);
   const klein = (t) => String(t || "").trim().toLowerCase();
-  qsVisaCache = namen.map((n) => {
-    const u = alle.find((v) => klein(v.name).split(/\s+/)[0] === klein(n) || klein(v.name) === klein(n));
-    return { k: u ? u.k : n.trim(), vorname: n.trim(), name: (u && u.name) || n.trim() };
+  // Einträge dürfen „Vorname Nachname“ sein (seit 1.1092.1, Patrick 6. Dezember 2026:
+  // volle Namen für die Unterschrift). Das Visum bleibt der Vorname bzw. das Kürzel
+  // des Kontos, damit alte Berichte mit „Ramona“ weiter passen; der volle Name
+  // aus der Liste geht vor, sonst der des Kontos.
+  qsVisaCache = namen.map((n0) => {
+    const n = String(n0).trim(), vor = n.split(/\s+/)[0];
+    const u = alle.find((v) => klein(v.name) === klein(n)) || alle.find((v) => klein(v.name).split(/\s+/)[0] === klein(vor));
+    return { k: u ? u.k : vor, vorname: vor, name: n.includes(" ") ? n : (u && u.name) || n };
   });
   return qsVisaCache;
 }
@@ -1637,7 +1642,7 @@ function UnterschriftFenster({ visum0, fertig }) {
   const listeAendern = async () => {
     const l = await qsVisa();
     const r = await alt.dialogFelder({ titel: "Personen für das Visum", bestaetigen: "Speichern",
-      felder: [{ name: "liste", label: "Vornamen, mit Komma getrennt", wert: l.map((v) => v.vorname).join(", "), pflicht: true }] });
+      felder: [{ name: "liste", label: "Vorname Nachname, mit Komma getrennt", wert: l.map((v) => v.name || v.vorname).join(", "), pflicht: true }] });
     if (!r) return;
     const namen = String(r.liste).split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
     const { error } = await alt.db.from("app_config").upsert([{ schluessel: "qs_visum", wert: JSON.stringify(namen) }]);
