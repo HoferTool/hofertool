@@ -37,7 +37,7 @@ import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
 import { winmuxAnzeige, istWinmuxRoh } from "../../teile/winmux.js";
-import MessboxKnopf from "../../teile/MessboxKnopf.jsx";
+import MessboxLeiste from "../../teile/MessboxKnopf.jsx";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { messberichteNachIds, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere } from "../../daten/messberichte.js";
 import { KeyenceBerichte } from "../../teile/Messberichte.jsx";
@@ -1298,6 +1298,10 @@ function Protokoll({ p, zurueck }) {
   const art = w.kopf.art || "erstteil";
   const zeilen = w.kopf.zeilen || [];
   const timer = useRef(null);
+  // „Vorlage öffnen“ zeigt die Prüfvorlage (Masse der HOCO Nr.) gleich hier statt
+  // des HOCO-Fensters (seit 1.1099.1, Patrick 6. Dezember 2026: „Stammdaten weg,
+  // soll wenn schon Vorlage öffnen heissen“).
+  const [vorlageOffen, setVorlageOffen] = useState(false);
   const [geschw, setGeschw] = useState([]);
   const [sig, setSig] = useState(null);   // offenes Unterschrift-Fenster: resolve
   useEffect(() => { let weg = false; unterschriftSchrift(); geschwisterLaden(p).then((l) => { if (!weg) setGeschw(l); }); return () => { weg = true; }; }, [p.id]);
@@ -1485,15 +1489,15 @@ function Protokoll({ p, zurueck }) {
   if (braucheCheck) return <Checkliste w={w} hoco={hoco} schreibt={schreibt} zurueck={zurueck}
     quittieren={(c) => { const n = { ...w, kopf: { ...w.kopf, checkliste: c } }; setW(n); speichern(n); }}
     kopfNeu={(k) => { const n = { ...w, kopf: { ...w.kopf, ...k } }; setW(n); speichern(n); }} />;
+  if (vorlageOffen) return <Pruefung hoco={hoco} modus="qs" darf={darf()} zurueck={() => setVorlageOffen(false)} zurueckText="← Zurück zum Protokoll" />;
   return (
     <div className="pb pb-blattseite" data-pbprotokolloffen={w.id}>
       <div className="pb-kopfzeile pb-werkzeug">
         <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zurueck}>← Prüfberichte</button>
         <span className="klein" id="pb-stand">{stand}</span>
         <span className="pst-platz" />
-        <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Stammdaten</button>
+        <button type="button" className="knopf knopf--klein" id="pb-vorlage-oeffnen" title="Prüfvorlage dieser HOCO Nr. öffnen (Masse, Prüfmittel)" onClick={() => setVorlageOffen(true)}>Vorlage öffnen</button>
         <ZeichnungKnopf hoco={hoco} />
-        {darf() && !w.abgeschlossen_am ? <MessboxKnopf /> : null}
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
         {art === "aql" ? <button type="button" className="knopf knopf--klein" id="pb-pdf-kunde" title="Nur Tabelle 1, ohne die Messdaten" onClick={() => drucken(true)}>PDF Kunde</button> : null}
         {darf() ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
@@ -1501,9 +1505,11 @@ function Protokoll({ p, zurueck }) {
       </div>
 
       {art === "erstteil" ? <ProdSelbstHinweis jobId={w.job_id} hoco={hoco} /> : null}
-      {/* Hinweise aus dem Artikel seit 1.1099.0 rechts neben dem Blatt (Patrick 6. Dezember 2026:
+      {/* Messmittel-Leiste links neben dem Blatt (seit 1.1099.0) */}
+      <div className="pb-blatt-reihe">
+      {darf() && !w.abgeschlossen_am ? <MessboxLeiste /> : null}
+      {/* Hinweise aus dem Artikel seit 1.1100.0 rechts neben dem Blatt (Patrick 6. Dezember 2026:
           „Rechts von Blatt anzeigen“); reicht der Platz nicht, stehen sie wie vorher darüber */}
-      <div className="pb-blattreihe">
       {art === "erstteil" || art === "endkontrolle" ? <HinweisSeite>
         <ProzessHinweise hoco={hoco} art={art === "erstteil" ? "erstteil" : (istZwischen(w.kopf) ? "zwischen" : "end")} /></HinweisSeite> : null}
       <div className="pb-blatt hell-bleibt" id="pb-blatt">
@@ -1752,7 +1758,7 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
   );
 }
 
-// Hinweise aus dem Artikel rechts neben dem Blatt (seit 1.1099.0). Beim Rollen wandern sie mit,
+// Hinweise aus dem Artikel rechts neben dem Blatt (seit 1.1100.0). Beim Rollen wandern sie mit,
 // damit sie beim Ausfüllen sichtbar bleiben. „position: sticky“ greift hier nicht, weil body
 // overflow-x: hidden hat; darum rückt ein Rollen-Horcher sie nach. Steht der Kasten über dem
 // Blatt (zu wenig Platz, siehe stil.css), bleibt er wo er ist.
@@ -1764,7 +1770,7 @@ function HinweisSeite({ children }) {
       rahmen = 0;
       const a = aussen.current, i = innen.current;
       if (!a || !i) return;
-      if (getComputedStyle(a).position !== "absolute") { i.style.transform = ""; return; }
+      if (getComputedStyle(a).getPropertyValue("--mitwandern").trim() !== "1") { i.style.transform = ""; return; }
       // Unterkante des festen Kopfs (die CSS-Variable enthält calc(), darum messen)
       const k = document.querySelector(".kopf");
       const kopf = k && getComputedStyle(k).position === "fixed" ? Math.max(0, k.getBoundingClientRect().bottom) : 0;
@@ -1909,7 +1915,7 @@ function Checkliste({ w, hoco, schreibt, zurueck, quittieren, kopfNeu }) {
         <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zurueck}>← Prüfberichte</button>
         <span className="pst-platz" />
         <ZeichnungKnopf hoco={hoco} />
-        <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Stammdaten</button>
+        <button type="button" className="knopf knopf--klein" id="pb-check-vorlage" title="Prüfvorlage dieser HOCO Nr. öffnen (Masse, Prüfmittel)" onClick={() => setAnpassen(true)}>Vorlage öffnen</button>
       </div>
       <div className="pb-check karte">
         <h2>Erstteilprüfung {hoco}{w.fa_nr ? " · FA " + w.fa_nr : ""}</h2>

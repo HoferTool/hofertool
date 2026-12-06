@@ -226,7 +226,23 @@ with sync_playwright() as p:
     if tr.count(): tr.first.click()
     else: pg.keyboard.press("Enter")
     pg.wait_for_selector("#pb-blatt", timeout=8000); pg.wait_for_timeout(300)
-    pg.locator("button:text-is('Stammdaten')").first.click()
+    # Knopf „Vorlage öffnen“ statt „Stammdaten“ (1.1099.1): Masse-Blatt gleich hier, zurück zum Protokoll
+    pruefe(pg.locator("button:text-is('Stammdaten')").count() == 0, "kein Knopf Stammdaten mehr im Protokoll")
+    pg.click("#pb-vorlage-oeffnen"); pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000)
+    pruefe(True, "Vorlage öffnen zeigt das Masse-Blatt")
+    pg.click("#pst-blatt-zu"); pg.wait_for_timeout(300)
+    if pg.locator(".dialog-huelle button:has-text('Trotzdem schliessen')").count():
+        pg.locator(".dialog-huelle button:has-text('Trotzdem schliessen')").click()
+    pg.wait_for_timeout(500)
+    if not pg.locator("#pb-blatt").count() and pg.locator("button:has-text('Zurück zum Protokoll')").count():
+        pg.locator("button:has-text('Zurück zum Protokoll')").first.click()
+    pg.wait_for_selector("#pb-blatt", timeout=8000)
+    pruefe(True, "zurück im Protokoll")
+    # HOCO-Fenster jetzt über den Ordner im Kopf
+    hn = pg.evaluate("() => window.__pbHoco")
+    pg.locator("#pw-hoco").click(); pg.wait_for_timeout(1000)
+    pg.fill("#hoco-such", hn); pg.wait_for_timeout(600)
+    pg.locator("[data-hoco-auf='%s']" % hn).first.click()
     pg.wait_for_selector("#pst-zu-qs", timeout=8000)
     pruefe(pg.locator("#pst-blatt-auf").count() == 0, "Stammdaten ohne eigenes Masse-Blatt, nur Knopf Prüfbericht")
     pruefe(pg.locator("[data-hocoangabe=bezeichnung]").count() == 1 and pg.locator("[data-hocoangabe=alltol]").count() == 1, "Stammdaten zeigen Artikel und Allg. Toleranz")

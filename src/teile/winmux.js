@@ -40,7 +40,8 @@ export function winmuxWert(text) {
   // Vorzeichen immer weg, auch Minus (Patrick 6. Dezember 2026: „mach minus raus,
   // man kann ja wenns nötig ist noch manuell machen“). Von Hand getipptes
   // „-0.004“ bleibt, weil es nicht im Winmux-Muster steht.
-  return zahl;
+  // Null als „0.000“ (Patrick 6. Dezember 2026: „0 soll als 0.000 dort stehen“)
+  return zahl === "0" ? "0.000" : zahl;
 }
 
 // Nur vollständige Winmux-Werte aufräumen (für Anzeige, PDF und schon
