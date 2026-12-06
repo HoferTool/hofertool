@@ -87,6 +87,13 @@ with sync_playwright() as p:
         pg.wait_for_selector("#pb-aql-start")
         pruefe(pg.locator("#pb-aql-start [data-niveaueingabe]").count() == 0 and pg.input_value("#pb-aql-start [data-pbpruefart]") == "normal", "Protokoll: ohne Niveau, normal aus der Vorlage")
         pruefe(pg.locator("[data-pbwahl] input:checked").count() == 2, "Protokoll: 2 Masse vorgewählt")
+        # Dunkelmodus (1.1094.1): die Karte auf dem weissen Blatt bleibt hell, Hauptknopf weiss beschriftet
+        pg.evaluate("document.body.classList.add('dunkel')"); pg.wait_for_timeout(200)
+        hg = pg.evaluate("getComputedStyle(document.querySelector('#pb-aql-start').closest('.pb-karte')).backgroundColor")
+        pruefe(hg in ("rgb(247, 249, 252)",), f"Dunkel: AQL-Karte hell ({hg})")
+        # sichtbar ist die Füllfarbe (-webkit-text-fill-color), sie gewinnt gegen color
+        kf = pg.evaluate("getComputedStyle(document.querySelector('#pb-aql-fertig')).webkitTextFillColor")
+        pruefe(kf == "rgb(255, 255, 255)", f"Dunkel: Hauptknopf weisse Schrift ({kf})")
         pruefe(not pf, "keine Seitenfehler: " + "; ".join(pf))
         ctx.close()
     br.close()

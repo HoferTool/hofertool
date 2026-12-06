@@ -19162,3 +19162,12 @@ body.dunkel .pb-aqlv-abschnitt td { background: #2a3442; }
 /* AQL-Zeilen in „Nächste Berichte“ (seit 1.1094.0): kleine Marke neben der HOCO Nr. */
 .pb-ohne-aql { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 700; background: #fff3e0; color: #b26a00; }
 body.dunkel .pb-ohne-aql { background: rgba(245, 159, 0, .2); color: #ffb74d !important; }
+
+/* 1.1094.1: Im Prüfprotokoll (weisses Blatt) bleibt die Karte „Masse wählen“ mit
+   AQL-Start bzw. LL hell. Vorher wurde sie im Dunkelmodus dunkel, die Schrift auf
+   dem Blatt ist aber fest dunkel, also war nichts lesbar (Patrick 6. Dezember 2026:
+   „Darkmode kann nichts lesen“). */
+body.dunkel .pb-blatt .pb-karte { background: #f7f9fc; border-color: #d6dee8; }
+body.dunkel .pb-blatt .pb-aqlstart__erp b { color: #003884 !important; -webkit-text-fill-color: #003884; }
+/* Hauptknopf (blau) auf dem Blatt behält weisse Schrift, sonst dunkel auf blau */
+body.dunkel .pb-blatt .knopf--haupt, body.dunkel .pb-blatt .knopf--haupt * { color: #fff !important; -webkit-text-fill-color: #fff; }
