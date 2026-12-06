@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1095.0 (6. Dezember 2026): QS → Prüfberichte, Winmux-Messwerte
+
+Patrick: Winmux tippt Werte wie „+00009.002000“, im Feld soll „9.002“ stehen, und es soll von selbst ins nächste Feld springen („immer nach links springen und dann runter, zweites Teil usw.“). Neu `src/teile/winmux.js` (in `main.jsx` geladen): in allen Messfeldern der Prüfberichte (`data-pbist`, `data-pbm`) räumen Enter und Tab den Wert auf (Vorzeichen +, führende Nullen und Nachkommanullen weg, Minus bleibt) und springen ins nächste leere Messfeld derselben Tabelle in Lese-Reihenfolge (seitwärts, am Zeilenende runter; Knöpfe ohne Toleranz übersprungen). Kommt nach einem vollständigen Winmux-Wert kein Enter/Tab, springt es nach 350 ms selbst. Schon gespeicherte rohe Werte werden still aufgeräumt, Tabelle 1 (Min., Max., x̄) und PDF zeigen sie sauber. Ergebnis heisst jetzt „OK“ oder „n.i.O.“ statt „NOK“. Prüfstand `pb_aql.py`.
+
 ## 1.1089.0 (6. Dezember 2026): QS → Prüfberichte, AQL-Vorlagen bei den Vorlagen
 
 Patrick: „bei Vorlagen sollen auch die AQL-Vorlagen stehen, welche sicher existieren müssen, kannst ja im ERP nachschauen“. Die Karte „Vorlagen von den letzten Artikeln“ hat oben die Wahl „Prüfberichte“ / „AQL-Vorlagen“ (Zahl der offenen rot). Nötig ist eine AQL-Vorlage für jede HOCO Nr., deren ERP-Vorschriften AQL nennen (`aqlArtikelAusErp`, Server sucht `daten->>vorschriften` nach „AQL“, seitenweise), und für jede, deren Stammdaten AQL verlangen (`aqlVorlagenListe`). Stand rot = keine Prüfmasse, orange = einrichten, sonst AQL / Niveau / Prüfart. Die AQL-Vorlage (`AqlVorlage`) zeigt die ERP-Vorschrift, AQL, Prüfniveau, Prüfart (Vorschlag aus dem ERP) und alle Masse zum Ankreuzen; Speichern schreibt `pruef_stamm.kopf.aqlVorlage`, `aql`, `niveau`, das Häkchen AQL je Mass und die Art AQL. Das Visum „Prüfmasse OK“ bleibt (AQL-Wahl zählt nicht als Änderung der Masse). Ein neues AQL-Protokoll nimmt die Werte der Vorlage vor dem ERP-Vorschlag, beim Start bleibt alles änderbar. Kein neues SQL. Prüfstand `pb_aql_vorlagen.py`, `fake-supabase.js` kennt JSON-Pfade wie `daten->>vorschriften`.
