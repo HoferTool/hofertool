@@ -1725,7 +1725,7 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
         <span className="klein">{ids.length ? ids.length + " angefügt, kommen beim Drucken mit" : "keine angefügt"}</span>
         {schreibt ? <button type="button" className="knopf knopf--klein" id="pb-keyence-anfuegen" onClick={() => setWahl((x) => !x)}>{wahl ? "Schliessen" : "+ Keyence-Bericht anfügen"}</button> : null}
       </div>
-      {/* Seit 1.1096.0 als Seitenleiste rechts neben dem Blatt (Patrick 6. Dezember 2026:
+      {/* Seit 1.1097.0 als Seitenleiste rechts neben dem Blatt (Patrick 6. Dezember 2026:
           „soll links oder rechts neben dem Blatt eingeblendet werden“), damit das Protokoll sichtbar bleibt */}
       {wahl ? createPortal(<aside className="pb-keyence-seite" id="pb-keyence-seite" aria-label="Keyence-Bericht anfügen">
         <div className="pb-keyence-seite__kopf">
