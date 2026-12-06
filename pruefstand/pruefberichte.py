@@ -453,13 +453,14 @@ with sync_playwright() as p:
     pg.evaluate("() => { const s = TEST.daten.pruef_stamm.find(x => x.hoco_nr === '99999-0001'); s.kopf = { ...(s.kopf || {}), bestaetigt: { visum: 'RJ', am: new Date().toISOString() } }; }")
     pg.evaluate("() => { location.hash = '#/start'; }"); pg.wait_for_timeout(500); pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
     pg.wait_for_selector("#pb-ohne [data-pbohne]", timeout=8000)
-    pruefe(pg.locator("[data-pbohne='99999-0001']").count() == 0, "bestätigte Prüfmasse nicht mehr in der Liste")
+    pruefe(pg.locator("[data-pbohne='99999-0001']:not([data-pbohneaql])").count() == 0, "bestätigte Prüfmasse nicht mehr in der Liste")
     # Mit Excel öffnet Tippen die Vorlage (mit „Prüfmasse OK“)
     pg.click("[data-pbohne='77777-0002']"); pg.wait_for_timeout(1500)
     pruefe(pg.locator("[data-pbvorlage='77777-0002']").count() == 1, "mit Excel: Tippen öffnet die Vorlage")
     # Die Test-Datei ist nicht lesbar: zurück über den Knopf „← Prüfberichte“
     pg.click("[data-pbvorlage='77777-0002'] [data-esc-zurueck]"); pg.wait_for_timeout(800)
     pg.wait_for_selector("[data-pbohne='88888-0001']", timeout=8000)
+    # AQL-Zeilen (seit 1.1094.0, Knopf „Einrichten“) prüft pb_naechste_aql.py
     # Reihenfolge und Farben (1.1078.0): Anlegen zuoberst, dann nach Termin; rot < 7 Tage, orange < 14 Tage
     pg.evaluate("""() => { const t = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
       TEST.daten.pruef_stamm.push({ hoco_nr: '66666-0001', arten: ['erstteil'], zeilen: [{ id: 'a', nr: '1', soll: '5' }], kopf: {} },
@@ -470,7 +471,7 @@ with sync_playwright() as p:
                            { id: 'je3', job_number: '66666-0001', plan_status: 'geplant', planned_from: t(3) }); }""")
     pg.evaluate("() => { location.hash = '#/start'; }"); pg.wait_for_timeout(500); pg.evaluate("() => { location.hash = '#/qs'; }"); pg.wait_for_timeout(1500)
     pg.wait_for_selector("[data-pbohne='66666-0003']", timeout=8000)
-    reihe = pg.evaluate("() => [...document.querySelectorAll('#pb-ohne-liste tr[data-pbohne]')].map(r => r.dataset.pbohne + ':' + r.dataset.pbeile + ':' + (r.querySelector('[data-pbohneknopf]') || {}).dataset.pbohneknopf)")
+    reihe = pg.evaluate("() => [...document.querySelectorAll('#pb-ohne-liste tr[data-pbohne]:not([data-pbohneaql])')].map(r => r.dataset.pbohne + ':' + r.dataset.pbeile + ':' + (r.querySelector('[data-pbohneknopf]') || {}).dataset.pbohneknopf)")
     erste_bestaetigen = next(i for i, x in enumerate(reihe) if x.endswith("Bestätigen"))
     pruefe(all(x.endswith("Anlegen") for x in reihe[:erste_bestaetigen]) and all(x.endswith("Bestätigen") for x in reihe[erste_bestaetigen:]), "Anlegen zuoberst: %s" % reihe)
     pos = [next(i for i, x in enumerate(reihe) if x.startswith(h)) for h in ["66666-0001", "66666-0002", "66666-0003"]]

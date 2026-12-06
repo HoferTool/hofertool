@@ -839,7 +839,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
           ohne „Zuletzt bearbeitet“ seit 1.1024.0) */}
       <div className="pb-listen" id="pb-listen">
       {!alt.istExtern() && alt.meineRolle() !== "dienst"
-        ? <ArtOhneBericht oeffnen={(hoco, idx, hatMasse) => {
+        ? <ArtOhneBericht aqlListe={aqlListe} aqlOeffnen={aqlOeffnen} oeffnen={(hoco, idx, hatMasse) => {
           // Mit Vorlage (Excel oder Stammdaten) gleich die Vorlage mit „Prüfmasse OK“, sonst das leere Masse-Blatt
           const l = [...jeIndex.values()].filter((x) => x.hoco === hoco);
           const v = l.find((x) => gleicherIndex(x.idx, idx)) || l[0];
@@ -2382,8 +2382,13 @@ const PB_FRISCH_AB = "2026-12-02T22:00:00";
 // oder ein Excel da sind, spielt keine Rolle. Tippen öffnet die Vorlage bzw. das Masse-Blatt.
 // Vorher (1.983.0 bis 1.1074.x) nur Aufträge ganz ohne Masse und ohne Excel.
 const indexDesAuftrags = (j) => { const x = String(j.wbg_index || "").trim(); return x && x !== "-" && x !== "?" ? x : ""; };
-export function ArtOhneBericht({ oeffnen }) {
+// Seit 1.1094.0 auch AQL-Vorlagen (Patrick 6. Dezember 2026: „bei nächste Berichte sollen natürlich
+// auch AQL stehen, falls sie nächstens gebraucht werden und nicht ready sind“): je HOCO Nr. mit AQL in
+// den ERP-Vorschriften, deren AQL-Vorlage rot oder orange ist (aqlVorlagenListe), eine eigene Zeile
+// mit dem frühesten geplanten, rüstenden oder laufenden Auftrag auf einer eigenen Maschine.
+export function ArtOhneBericht({ oeffnen, aqlListe = [], aqlOeffnen }) {
   const [liste, setListe] = useState(null);
+  const [frueh, setFrueh] = useState(() => new Map());
   const [suche, setSuche] = useState("");
   const laden = async () => {
     setListe(null);
@@ -2411,9 +2416,13 @@ export function ArtOhneBericht({ oeffnen }) {
     const name = new Map(m.map((x) => [x.id, maschineVoll(x)]));
     // Je HOCO Nr. der früheste Auftrag zählt, aber nur, wenn seine Prüfmasse noch rot sind
     const je = new Map();
+    const fr = new Map();
     for (const j of jobs) {
       if (extern.has(j.machine_id)) continue;
       const st = stammJe.get(j.job_number);
+      // Frühester Auftrag je HOCO Nr. für die AQL-Zeilen (laufende zählen: AQL wird im Lauf gemessen)
+      const f = fr.get(j.job_number);
+      if (!f || String(j.planned_from || "9") < String(f.planned_from || "9")) fr.set(j.job_number, { ...j, idx: indexDesAuftrags(j) || String(((st && st.kopf) || {}).index || ""), maschine: name.get(j.machine_id) || "" });
       // Laufende nur, wenn die Stammdaten AQL oder LL verlangen (seit 1.1082.0, Patrick 4. Dezember
       // 2026: „AQL, LL wenn verlangt soll schon gelistet werden“): dort wird während des Laufens gemessen
       const ev = erpJe.get(j.job_number) || {};
@@ -2433,7 +2442,8 @@ export function ArtOhneBericht({ oeffnen }) {
     const rang = { laeuft: 0, ruesten: 1, geplant: 2 };
     const termin = (x) => (x.plan_status === "geplant" ? String(x.planned_from || "9") : "0");
     const ohne = (x) => (x.hatMasse || x.excel ? 1 : 0);
-    setListe([...je.values()].sort((a, b) => (ohne(a) - ohne(b)) || termin(a).localeCompare(termin(b))
+    setFrueh(fr);
+    setListe([...je.values()].map((x) => ({ ...x, schl: x.job_number })).sort((a, b) => (ohne(a) - ohne(b)) || termin(a).localeCompare(termin(b))
       || (rang[a.plan_status] - rang[b.plan_status]) || String(a.planned_from || "9").localeCompare(String(b.planned_from || "9"))));
   };
   useEffect(() => { laden().catch((f) => { alt.meldung("Liste „Nächste Berichte“ nicht ladbar: " + fehlerText(f), "fehler"); setListe([]); }); }, []);
@@ -2446,11 +2456,22 @@ export function ArtOhneBericht({ oeffnen }) {
     if (alt.einstellungAblegen) alt.einstellungAblegen("qsNichtDringend", [...n].join(","));
     return n;
   });
-  const alle0 = liste || [];
-  const alle = [...alle0.filter((x) => !nd.has(x.job_number)), ...alle0.filter((x) => nd.has(x.job_number))];
-  const zeigen = alle.filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine, x.idx, x.text || ""]));
-  const erstesNd = zeigen.findIndex((x) => nd.has(x.job_number));
-  const was = (x) => (x.hatMasse || x.excel ? "Bestätigen" : "Anlegen");
+  // AQL-Zeilen: nur HOCO Nr. mit einem nächsten Auftrag und nicht fertiger AQL-Vorlage
+  const aqlZeilen = useMemo(() => (aqlListe || []).filter((a) => a.stand !== "ok" && frueh.has(a.hoco)).map((a) => {
+    const j = frueh.get(a.hoco);
+    return { ...j, schl: "aql:" + a.hoco, aql: a, idx: j.idx || a.idx, hatMasse: a.stand !== "ohne", excel: false, imLauf: [] };
+  }), [aqlListe, frueh]);
+  const rang = { laeuft: 0, ruesten: 1, geplant: 2 };
+  const termin = (x) => (x.plan_status === "geplant" ? String(x.planned_from || "9") : "0");
+  const ohne = (x) => (x.hatMasse || x.excel ? 1 : 0);
+  const alle0 = liste ? [...liste, ...aqlZeilen].sort((a, b) => (ohne(a) - ohne(b)) || termin(a).localeCompare(termin(b))
+    || (rang[a.plan_status] - rang[b.plan_status]) || String(a.planned_from || "9").localeCompare(String(b.planned_from || "9"))
+    || (a.aql ? 1 : 0) - (b.aql ? 1 : 0)) : [];
+  const alle = [...alle0.filter((x) => !nd.has(x.schl)), ...alle0.filter((x) => nd.has(x.schl))];
+  const zeigen = alle.filter((x) => passtWoerter(suche, [x.job_number, x.fa_nr || "", x.maschine, x.idx, x.text || "", x.aql ? "AQL" : ""]));
+  const erstesNd = zeigen.findIndex((x) => nd.has(x.schl));
+  const was = (x) => (x.aql ? "Einrichten" : x.hatMasse || x.excel ? "Bestätigen" : "Anlegen");
+  const auf = (x) => (x.aql ? aqlOeffnen && aqlOeffnen(x.aql) : oeffnen(x.job_number, x.idx, x.hatMasse));
   // Farbe je Zeile (seit 1.1078.0, Patrick: „orange wenn bald dran ist, noch eine Woche Zeit; die in
   // weniger als einer Woche rot; die Farben nur leicht, nicht knallig“): rot = läuft, rüstet oder
   // Termin in weniger als 7 Tagen (auch vorbei), orange = 7 bis 13 Tage
@@ -2464,25 +2485,26 @@ export function ArtOhneBericht({ oeffnen }) {
           onChange={(e) => setSuche(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape" && suche) { e.preventDefault(); e.stopPropagation(); setSuche(""); } }} />
       </div>
-      <p className="klein">Geplante und rüstende Aufträge (ohne externe Maschinen), dazu laufende mit AQL oder LL, deren Prüfmasse noch nicht bestätigt sind. Vor dem Ende des Rüstens mit „Prüfmasse OK“ bestätigen.</p>
+      <p className="klein">Geplante und rüstende Aufträge (ohne externe Maschinen), dazu laufende mit AQL oder LL, deren Prüfmasse noch nicht bestätigt sind, und nötige AQL-Vorlagen, die noch nicht eingerichtet sind. Vor dem Ende des Rüstens mit „Prüfmasse OK“ bestätigen.</p>
       {!liste ? <p className="klein">Wird geladen …</p> : !zeigen.length ? <p className="klein">{alle.length ? "Nichts gefunden." : "Alle nächsten Berichte sind bestätigt."}</p> : (
         // Gleiche Tabelle wie die Vorlagen rechts (seit 1.1029.0)
         <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-ohne-liste">
           <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Maschine</th><th>Stand</th><th /></tr></thead>
           <tbody>
-            {zeigen.slice(0, 300).map((x, i) => { const weg = nd.has(x.job_number); return [
+            {zeigen.slice(0, 300).map((x, i) => { const weg = nd.has(x.schl); return [
               i === erstesNd ? <tr key="nd-titel" className="pb-nd-titel"><td colSpan={5}>Nicht dringend</td></tr> : null,
-              <tr key={x.job_number} data-pbohne={x.job_number} data-pbeile={weg ? "" : eile(x)} data-pbnd={weg ? "1" : undefined}
-                className={(weg ? "pb-nd" : eile(x) ? "pb-eile-" + eile(x) : "") || undefined} onClick={() => oeffnen(x.job_number, x.idx, x.hatMasse)}>
-                <td className="nowrap"><b className="pb-hoco-offen" title={x.text ? "Auf der Planwand: " + x.text : "Prüfmasse noch nicht bestätigt"}>{x.job_number}</b></td>
+              <tr key={x.schl} data-pbohne={x.job_number} data-pbohneaql={x.aql ? x.aql.stand : undefined} data-pbeile={weg ? "" : eile(x)} data-pbnd={weg ? "1" : undefined}
+                className={(weg ? "pb-nd" : eile(x) ? "pb-eile-" + eile(x) : "") || undefined} onClick={() => auf(x)}>
+                <td className="nowrap"><b className="pb-hoco-offen" title={x.aql ? (x.aql.stand === "ohne" ? "AQL-Vorlage: noch keine Prüfmasse" : "AQL-Vorlage noch nicht eingerichtet") : x.text ? "Auf der Planwand: " + x.text : "Prüfmasse noch nicht bestätigt"}>{x.job_number}</b>
+                  {x.aql ? <span className="pb-ohne-aql" title="AQL-Vorlage (laut ERP-Vorschriften nötig)"> AQL</span> : null}</td>
                 <td className="klein nowrap">{x.idx}</td>
                 <td className="klein">{x.maschine || "?"}{x.imLauf && x.imLauf.length ? <span className="pb-imlauf" data-pbimlauf="" title="Läuft schon, die Stammdaten verlangen Messungen während des Laufens"> · läuft, {x.imLauf.map((a) => a.toUpperCase()).join(" / ")}</span> : null}</td>
                 <td className="klein nowrap" title={STAND[x.plan_status] || x.plan_status}>{x.planned_from ? datumText(x.planned_from) : STAND[x.plan_status] || x.plan_status}</td>
                 <td className="nowrap"><button type="button" className="knopf knopf--klein" data-pbohneknopf={was(x)}
-                  onClick={(e) => { e.stopPropagation(); oeffnen(x.job_number, x.idx, x.hatMasse); }}>{was(x)}</button>
-                  <button type="button" className="pb-nd-knopf" data-pbndknopf={x.job_number}
+                  onClick={(e) => { e.stopPropagation(); auf(x); }}>{was(x)}</button>
+                  <button type="button" className="pb-nd-knopf" data-pbndknopf={x.schl}
                     title={weg ? "Wieder nach oben (dringend)" : "Nach unten zu „Nicht dringend“"} aria-label={weg ? "Wieder dringend" : "Nicht dringend"}
-                    onClick={(e) => { e.stopPropagation(); ndSetzen(x.job_number, !weg); }}>{weg ? "↩" : "✕"}</button></td>
+                    onClick={(e) => { e.stopPropagation(); ndSetzen(x.schl, !weg); }}>{weg ? "↩" : "✕"}</button></td>
               </tr>]; })}
           </tbody>
         </table></div>

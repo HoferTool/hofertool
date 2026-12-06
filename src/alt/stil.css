@@ -19158,3 +19158,7 @@ body.dunkel .pb-aqlv-abschnitt td { background: #2a3442; }
 #pb-aql-liste td:first-child b { white-space: nowrap; }
 /* 1.1091.0: Prüfung in den Stammdaten nur noch zum Ansehen, laut ERP */
 .pst-erp { margin: 4px 0 0; font-weight: 600; }
+
+/* AQL-Zeilen in „Nächste Berichte“ (seit 1.1094.0): kleine Marke neben der HOCO Nr. */
+.pb-ohne-aql { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 700; background: #fff3e0; color: #b26a00; }
+body.dunkel .pb-ohne-aql { background: rgba(245, 159, 0, .2); color: #ffb74d !important; }
