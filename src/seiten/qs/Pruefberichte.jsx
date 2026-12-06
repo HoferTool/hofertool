@@ -1298,6 +1298,10 @@ function Protokoll({ p, zurueck }) {
   const art = w.kopf.art || "erstteil";
   const zeilen = w.kopf.zeilen || [];
   const timer = useRef(null);
+  // „Vorlage öffnen“ zeigt die Prüfvorlage (Masse der HOCO Nr.) gleich hier statt
+  // des HOCO-Fensters (seit 1.1099.1, Patrick 6. Dezember 2026: „Stammdaten weg,
+  // soll wenn schon Vorlage öffnen heissen“).
+  const [vorlageOffen, setVorlageOffen] = useState(false);
   const [geschw, setGeschw] = useState([]);
   const [sig, setSig] = useState(null);   // offenes Unterschrift-Fenster: resolve
   useEffect(() => { let weg = false; unterschriftSchrift(); geschwisterLaden(p).then((l) => { if (!weg) setGeschw(l); }); return () => { weg = true; }; }, [p.id]);
@@ -1485,13 +1489,14 @@ function Protokoll({ p, zurueck }) {
   if (braucheCheck) return <Checkliste w={w} hoco={hoco} schreibt={schreibt} zurueck={zurueck}
     quittieren={(c) => { const n = { ...w, kopf: { ...w.kopf, checkliste: c } }; setW(n); speichern(n); }}
     kopfNeu={(k) => { const n = { ...w, kopf: { ...w.kopf, ...k } }; setW(n); speichern(n); }} />;
+  if (vorlageOffen) return <Pruefung hoco={hoco} modus="qs" darf={darf()} zurueck={() => setVorlageOffen(false)} zurueckText="← Zurück zum Protokoll" />;
   return (
     <div className="pb pb-blattseite" data-pbprotokolloffen={w.id}>
       <div className="pb-kopfzeile pb-werkzeug">
         <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zurueck}>← Prüfberichte</button>
         <span className="klein" id="pb-stand">{stand}</span>
         <span className="pst-platz" />
-        <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Stammdaten</button>
+        <button type="button" className="knopf knopf--klein" id="pb-vorlage-oeffnen" title="Prüfvorlage dieser HOCO Nr. öffnen (Masse, Prüfmittel)" onClick={() => setVorlageOffen(true)}>Vorlage öffnen</button>
         <ZeichnungKnopf hoco={hoco} />
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
         {art === "aql" ? <button type="button" className="knopf knopf--klein" id="pb-pdf-kunde" title="Nur Tabelle 1, ohne die Messdaten" onClick={() => drucken(true)}>PDF Kunde</button> : null}
@@ -1878,7 +1883,7 @@ function Checkliste({ w, hoco, schreibt, zurueck, quittieren, kopfNeu }) {
         <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zurueck}>← Prüfberichte</button>
         <span className="pst-platz" />
         <ZeichnungKnopf hoco={hoco} />
-        <button type="button" className="knopf knopf--klein" onClick={() => stammdatenOeffnen(hoco)}>Stammdaten</button>
+        <button type="button" className="knopf knopf--klein" id="pb-check-vorlage" title="Prüfvorlage dieser HOCO Nr. öffnen (Masse, Prüfmittel)" onClick={() => setAnpassen(true)}>Vorlage öffnen</button>
       </div>
       <div className="pb-check karte">
         <h2>Erstteilprüfung {hoco}{w.fa_nr ? " · FA " + w.fa_nr : ""}</h2>
