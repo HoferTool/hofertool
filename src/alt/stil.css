@@ -19131,7 +19131,7 @@ body.dunkel .ri-zahl--warn b, body.dunkel .ri-stand--fehlt { color: #ff6b6b !imp
 .keyence__stand--rot { color: #b42318; opacity: 1; font-weight: 600; }
 body.dunkel .keyence__stand--rot { color: #ff8a80 !important; }
 
-/* 1.1089.0 QS → Prüfberichte: Liste „Berichte ohne FA“ mit „+ Bericht ohne FA“ und „FA zuweisen“ */
+/* 1.1090.0 QS → Prüfberichte: Liste „Berichte ohne FA“ mit „+ Bericht ohne FA“ und „FA zuweisen“ */
 .pb-ohnefa { margin: 0 0 12px; }
 .pb-ohnefa .pb-kopfzeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pb-ohnefa .pb-kopfzeile .pb-suche { flex: 1 1 180px; max-width: 320px; }
@@ -19139,3 +19139,20 @@ body.dunkel .keyence__stand--rot { color: #ff8a80 !important; }
 .pb-ohnefa__liste tbody tr { cursor: pointer; }
 .pb-ohnefa__bem { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qs-titel-rechts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+/* 1.1089.0: QS → Prüfberichte, Vorlagen: Wahl Prüfberichte / AQL-Vorlagen und AQL-Vorlage */
+.pb-vart { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
+.pb-vart__knopf { border: 1px solid #c9d3e0; background: #f4f7fb; color: #1f3b5c; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.pb-vart__knopf--an { background: var(--marke, #1f4e8c); border-color: var(--marke, #1f4e8c); color: #fff; }
+body.dunkel .pb-vart__knopf { background: #2a3442; border-color: #44546a; }
+body.dunkel .pb-vart__knopf--an { background: var(--marke, #1f4e8c); }
+.pb-aqlv-offen { color: #b26a00; }
+body.dunkel .pb-aqlv-offen { color: #ffb74d !important; }
+.pb-aqlv .pb-kopfzeile { flex-wrap: wrap; gap: 8px; align-items: center; }
+.pb-aqlv .pb-felder { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.pb-aqlv-masse { max-width: 100%; }
+.pb-aqlv-masse tbody tr { cursor: pointer; }
+.pb-aqlv-masse td:first-child, .pb-aqlv-masse th:first-child { width: 42px; text-align: center; }
+.pb-aqlv-abschnitt td { background: #eef2f7; }
+body.dunkel .pb-aqlv-abschnitt td { background: #2a3442; }
+.pb-aqlv .pb-leiste { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+#pb-aql-liste td:first-child b { white-space: nowrap; }

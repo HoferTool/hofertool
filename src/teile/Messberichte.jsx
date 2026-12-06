@@ -158,7 +158,7 @@ export function KeyenceBerichte({ nur = "" }) {
 
 // Leiste über der Liste, sobald Berichte angehakt sind: alle gewählten
 // zusammen als ein PDF (jeder auf eigener Seite). „Zu Prüfprotokoll hinzufügen …“
-// ist seit 1.1089.0 weg (Patrick 6. Dezember 2026: „will zu Prüfbericht hinzufügen hier
+// ist seit 1.1090.0 weg (Patrick 6. Dezember 2026: „will zu Prüfbericht hinzufügen hier
 // selber nicht … bei Bericht dann klickt anfügen und den passenden anfügt“): angefügt wird
 // nur noch im Prüfprotokoll mit „+ Keyence-Bericht anfügen“.
 function WahlLeiste({ gewaehlt, leeren }) {

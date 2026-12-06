@@ -1,4 +1,4 @@
-# Berichte ohne FA (seit 1.1089.0, Wunsch Patrick 6. Dezember 2026): Prüfprotokoll ohne
+# Berichte ohne FA (seit 1.1090.0, Wunsch Patrick 6. Dezember 2026): Prüfprotokoll ohne
 # Fertigungsauftrag anlegen, ausfüllen, später einem FA zuweisen (Liste oder Knopf im
 # Protokoll, Auswahl oder FA Nr. von Hand). Nur erfundene Daten.
 import time

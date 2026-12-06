@@ -274,8 +274,17 @@ TEST.daten = daten;
 if (typeof window !== "undefined") window.TEST = TEST;
 TEST.protokoll = [];
 
+// JSON-Pfade wie „daten->>vorschriften“ (->> gibt Text, -> den Wert)
+function feldWert(zeile, feld) {
+  if (!/->/.test(feld)) return zeile[feld];
+  const teile = String(feld).split(/->>?/);
+  let w = zeile[teile[0]];
+  for (const t of teile.slice(1)) w = w == null ? undefined : w[t];
+  if (/->>/.test(feld) && w != null && typeof w === "object") return JSON.stringify(w);
+  return w;
+}
 function passt(zeile, f) {
-  const w = zeile[f.feld];
+  const w = feldWert(zeile, f.feld);
   switch (f.art) {
     case "eq":  return String(w) === String(f.wert);
     case "neq": return String(w) !== String(f.wert);

@@ -61,7 +61,7 @@ export default function Qs({ auffrischen, behaelter }) {
       {/* Der Knopf „Art. ohne Bericht“ ist seit 1.1012.0 eine Liste in den Prüfberichten */}
       <div className="qs-titelzeile">
         <h1 className="seitentitel">Qualitätssicherung</h1>
-        {/* Platz für „Bericht ausfüllen“ der Prüfberichte (seit 1.1089.0) */}
+        {/* Platz für „Bericht ausfüllen“ der Prüfberichte (seit 1.1090.0) */}
         {qsZustand.ansicht === "pruefberichte" ? <div id="qs-titel-rechts" className="qs-titel-rechts" /> : null}
       </div>
       <Reiter reiter={reiter} aktiv={qsZustand.ansicht} waehlen={waehlen} merkmal="qs" seite="qs" />
