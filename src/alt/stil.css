@@ -19381,3 +19381,9 @@ body.dunkel #pb-blatt [data-padziel] { outline-color: #8ab4f8; }
 /* Prüfbericht: Werkstoff aus der Vorlage in der Material-Zeile (seit 1.1113.0) */
 .pb-mat__werkstoff { font-size: 13px; font-weight: 700; padding: 4px 9px; border: 1px solid #c8d3df; border-radius: 6px; background: #fff; color: #111; white-space: nowrap; }
 body.dunkel .pb-mat__werkstoff { background: #fff; color: #111 !important; }
+/* 1.1115.0: mehrere Felder fürs OK/n.i.O.-Pad markiert (überziehen, Strg-/Shift-Klick) */
+#pb-blatt [data-padwahl] { background: #d2e3fc !important; outline: 2px solid #1a73e8; outline-offset: -2px; }
+body.dunkel #pb-blatt [data-padwahl] { background: #d2e3fc !important; color: #111 !important; }
+.okp-wahl { text-align: center; font-size: 12px; font-weight: 700; color: #1a73e8; }
+body.dunkel .okp-wahl { color: #8ab4f8 !important; }
+@media print { #pb-blatt [data-padwahl] { background: none !important; outline: none; } }

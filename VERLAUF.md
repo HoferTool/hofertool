@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1115.0 (7. Dezember 2026): OK/n.i.O.-Pad füllt mehrere Felder auf einmal
+
+Patrick: „man sol auch so felder markeiren können und dan button drück das man nicht alle einzl machen muss“. Im Prüfprotokoll mit Maus oder Finger über Felder ziehen markiert ein Rechteck, Strg/⌘-Klick nimmt einzelne dazu, Shift-Klick ein Rechteck ab dem zuletzt angetippten Feld; markierte Felder hellblau, das Pad zeigt „n Felder“. OK bzw. n.i.O. füllt alle, danach ist das nächste Feld dran. Klick daneben oder Escape hebt die Markierung auf. Prüfstand `pruefmasse_typ.py`.
+
 ## 1.1114.0 (7. Dezember 2026): Prüfprotokoll, OK/n.i.O. als verschiebbares Pad
 
 Patrick: „diese button sollen weg und nur einen roten und einen grünen links als pad zum klicken, und es springt automatisch zum nächsten, wie messmittel bewegbar machen“. Die OK/n.i.O.-Knöpfe je Mass (und im AQL im Spaltenkopf) sind weg. Neu ein Pad (`src/teile/OkNioPad.jsx`) mit grossem grünem OK und rotem n.i.O.: füllt das zuletzt angetippte Messfeld (sonst das erste leere) und springt zum nächsten (am PC mit Cursor, auf dem iPad nur blau markiert, damit keine Tastatur aufgeht). Felder nehmen den Wert über `usePadSetzen` an, auch Abhak-Knöpfe. Steht links neben dem Blatt unter der Messmittel-Leiste, ohne Platz unten rechts; am Titel verschiebbar, Platz je Gerät (`oknio_platz`), Doppelklick zurück. Verschieben gemeinsam mit der Messmittel-Leiste in `src/teile/verschiebbar.js`. Prüfstand `pruefmasse_typ.py`, `pb_aql.py`.
