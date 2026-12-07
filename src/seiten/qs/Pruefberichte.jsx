@@ -46,7 +46,7 @@ import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
   bestaetigungVon, stammBestaetigen, aqlLlAusErp, aqlArtikelAusErp, artenAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
-  materialZeileHtml, matMpl,
+  materialZeileHtml, matMpl, istWerkstoffZeile, ohneWerkstoff, werkstoffAus,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -74,7 +74,8 @@ const ENTSCHEIDE = [["freigabe", "Freigabe"], ["nacharbeit", "Nacharbeit / Sorti
 const entscheidText = (e) => (ENTSCHEIDE.find((x) => x[0] === e) || [])[1] || "";
 
 // Zeilen, die geprüft werden (ohne Abschnitte)
-const masse = (zeilen) => (zeilen || []).filter((z) => !z.abschnitt);
+// Die Werkstoff-Zeile der Vorlage ist kein Mass, sie steht in der Material-Zeile (seit 1.1113.0)
+const masse = (zeilen) => (zeilen || []).filter((z) => !z.abschnitt && !istWerkstoffZeile(z));
 
 // Gewählte Masse eines AQL- oder LL-Protokolls (seit 1.979.0, Wunsch Patrick
 // 30. November 2026: „wählen, welche Masse dort rein müssen, und dann
@@ -949,10 +950,12 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
 }
 
 // Erste Zeile jedes Berichts: Material (Vorgabe „MPL“) und Mat. Charge (seit 1.1104.0)
-function MaterialZeile({ k, schreibt, setzen }) {
+// Seit 1.1113.0 steht der Werkstoff aus der Vorlage gleich nach „Material“
+function MaterialZeile({ k, werkstoff, schreibt, setzen }) {
   return (
     <div className="pb-mat" id="pb-mat">
       <b>Material</b>
+      {werkstoff ? <span className="pb-mat__werkstoff" id="pb-mat-werkstoff">{werkstoff}</span> : null}
       <input className="pb-mat__mpl" id="pb-mat-mpl" value={matMpl(k)} disabled={!schreibt} aria-label="Material"
         onChange={(x) => setzen("mat_mpl", x.target.value)} />
       <b>Mat. Charge</b>
@@ -1329,7 +1332,8 @@ function Protokoll({ p, zurueck }) {
   const zu = !!w.abgeschlossen_am;
   const schreibt = darf() && !zu;
   const art = w.kopf.art || "erstteil";
-  const zeilen = w.kopf.zeilen || [];
+  // Ohne die Werkstoff-Zeile; deren Text steht oben in der Material-Zeile (seit 1.1113.0)
+  const zeilen = ohneWerkstoff(w.kopf.zeilen);
   const timer = useRef(null);
   // „Vorlage öffnen“ zeigt die Prüfvorlage (Masse der HOCO Nr.) gleich hier statt
   // des HOCO-Fensters (seit 1.1099.1, Patrick 6. Dezember 2026: „Stammdaten weg,
@@ -1563,7 +1567,7 @@ function Protokoll({ p, zurueck }) {
           <label className="pb-felder__rechts">Maschine<MaschineWahl wert={w.kopf.maschine || ""} schreibt={schreibt} setzen={(v) => kopfSetzen("maschine", v)} /></label>
         </div>
 
-        <MaterialZeile k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} />
+        <MaterialZeile k={w.kopf} werkstoff={werkstoffAus(w.kopf.zeilen, w.kopf.material)} schreibt={schreibt} setzen={kopfSetzen} />
         {art === "aql" ? <AqlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : art === "ll" ? <LlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : <TeileTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />}
@@ -2483,7 +2487,7 @@ async function keyenceFuer(w) {
 // kunde: nur Tabelle 1 (AQL), ohne Tabelle 2 Messdaten (seit 1.1077.0)
 function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   const k = w.kopf || {}, art = k.art || "erstteil", v = k.vorlage || {};
-  const zeilen = k.zeilen || [];
+  const zeilen = ohneWerkstoff(k.zeilen);
   const farbe = (wert, t) => { const e = istPruefen(wert, t); return e === "schlecht" ? " style='color:#c00;font-weight:700'" : ""; };
   let kopfZ, koerper;
   if (art === "aql") {
@@ -2532,7 +2536,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + briefkopf() + "<div class='inhalt pbp'>"
     + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
-    + materialZeileHtml(k)
+    + materialZeileHtml(k, werkstoffAus(k.zeilen, k.material))
     + "<table" + (art === "aql" ? " style='table-layout:fixed'" : "") + ">"
     + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:6.5%'><col style='width:6.5%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:14%'><col style='width:18%'></colgroup>" : "")
     + "<thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th>" + (art === "aql" ? "<th>Bemerkung</th>" : "") + "</tr></thead><tbody>" + koerper + "</tbody></table>"
@@ -2550,7 +2554,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
 // Tabelle 2 im PDF: je Block höchstens 10 Masse nebeneinander, eine Zeile je Teil
 function messdatenHtml(w, plan) {
   const k = w.kopf || {};
-  const liste = arbeitsliste(k.zeilen || [], gewaehlt(k)).filter((z) => !z.abschnitt && Array.isArray((w.werte[z.id] || {}).m) && w.werte[z.id].m.some((x) => String(x ?? "").trim()));
+  const liste = arbeitsliste(ohneWerkstoff(k.zeilen), gewaehlt(k)).filter((z) => !z.abschnitt && Array.isArray((w.werte[z.id] || {}).m) && w.werte[z.id].m.some((x) => String(x ?? "").trim()));
   if (!liste.length) return "";
   const n = Math.max(plan ? plan.n : 0, ...liste.map((z) => w.werte[z.id].m.length));
   const bloecke = [];

@@ -1071,10 +1071,49 @@ export const MAT_MPL_STANDARD = "MPL";
 export const matMpl = (k) => (k && typeof k.mat_mpl === "string" ? k.mat_mpl : MAT_MPL_STANDARD);
 const hEsc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // HTML für Druck/PDF: eine Tabellenzeile über die ganze Breite, vor der Masstabelle
-export function materialZeileHtml(k) {
+export function materialZeileHtml(k, werkstoff) {
   return "<table class='pbp-mat' style='width:100%;border-collapse:collapse;margin-bottom:6px'><tr>"
-    + "<td style='border:1px solid #999;padding:2px 6px;font-weight:700;width:16%;background:#e8eef6;height:7mm'>Material</td>"
-    + "<td style='border:1px solid #999;padding:2px 6px;width:14%'>" + hEsc(matMpl(k)) + "</td>"
-    + "<td style='border:1px solid #999;padding:2px 6px;font-weight:700;width:16%;background:#e8eef6'>Mat. Charge</td>"
+    + "<td style='border:1px solid #999;padding:2px 6px;font-weight:700;width:12%;background:#e8eef6;height:7mm'>Material</td>"
+    + (werkstoff ? "<td class='pbp-mat-werkstoff' style='border:1px solid #999;padding:2px 6px;font-weight:700;width:24%'>" + hEsc(werkstoff) + "</td>" : "")
+    + "<td style='border:1px solid #999;padding:2px 6px;width:10%'>" + hEsc(matMpl(k)) + "</td>"
+    + "<td style='border:1px solid #999;padding:2px 6px;font-weight:700;width:13%;background:#e8eef6'>Mat. Charge</td>"
     + "<td style='border:1px solid #999;padding:2px 6px'>" + hEsc((k && k.mat_charge) || "") + "</td></tr></table>";
+}
+
+// ---------- Werkstoff aus der Vorlage in die Material-Zeile (seit 1.1113.0) ----------
+// Patrick 7. Dezember 2026 (Bild mit Mass Nr. 1 „CuNi7Zn39Pb3Mn2“ und Teil 1–5): „das soll
+// alles in Zeile eins ohne Teil 1–5“. Eine Vorlagen-Zeile, die nur den Werkstoff nennt, ist
+// kein Mass: Sie erscheint im Protokoll nicht mehr mit Teil 1–5, sondern ihr Text steht in
+// der Material-Zeile oben. Erkannt am Prüfmittel („Material“, „Werkstoff“, „Zeugnis“) oder
+// an einem Soll, das wie eine Werkstoffbezeichnung aussieht (CuZn39Pb3, 1.4305, EN AW-6082,
+// CW614N, 11SMnPb30, X5CrNi18-10) und keine Toleranz hat. Die Vorlage selbst bleibt gleich.
+const ELEMENT = "(?:Cu|Zn|Ni|Pb|Mn|Al|Mg|Si|Fe|Cr|Mo|Ti|Sn|Bi|Te|Co|Nb|Se|S|P|C|V|W|N|B)";
+const WERKSTOFF_MUSTER = [
+  new RegExp("^(?=.*\\d)\\d*X?\\d*(?:" + ELEMENT + "[\\d,.\\-]*){2,}$"),
+  /^[123]\.\d{4}$/, /^EN\s?AW[\s-]?\d{4}/i, /^C[WC]\d{3}[A-Z]$/,
+  /^(werkstoff|material|mat\.)\b/i,
+];
+export function istWerkstoffZeile(z) {
+  if (!z || "abschnitt" in z) return false;
+  if (/\b(material|werkstoff|werkstoffzeugnis|zeugnis)\b/i.test(String(z.pm || ""))) return true;
+  const soll = String(z.soll || "").trim();
+  if (!soll || soll.length > 40 || String(z.tol || "").trim()) return false;
+  return WERKSTOFF_MUSTER.some((re) => re.test(soll.replace(/\s*\(.*\)\s*$/, "")));
+}
+// Zeilen ohne Werkstoff-Zeilen; Abschnitte, unter denen danach nichts mehr steht, fallen weg
+export function ohneWerkstoff(zeilen) {
+  const raus = [];
+  let ab = null;
+  for (const z of zeilen || []) {
+    if ("abschnitt" in z) { ab = z; continue; }
+    if (istWerkstoffZeile(z)) continue;
+    if (ab) { raus.push(ab); ab = null; }
+    raus.push(z);
+  }
+  return raus;
+}
+// Text der Werkstoff-Zeile(n) für die Material-Zeile, sonst der Werkstoff aus dem Kopf
+export function werkstoffAus(zeilen, ersatz) {
+  const t = (zeilen || []).filter(istWerkstoffZeile).map((z) => String(z.soll || "").trim()).filter(Boolean);
+  return [...new Set(t)].join(" / ") || String(ersatz || "").trim();
 }
