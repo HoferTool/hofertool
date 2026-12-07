@@ -1567,7 +1567,8 @@ function Protokoll({ p, zurueck }) {
           <label className="pb-felder__rechts">Maschine<MaschineWahl wert={w.kopf.maschine || ""} schreibt={schreibt} setzen={(v) => kopfSetzen("maschine", v)} /></label>
         </div>
 
-        <MaterialZeile k={w.kopf} werkstoff={werkstoffAus(w.kopf.zeilen, w.kopf.material)} schreibt={schreibt} setzen={kopfSetzen} />
+        {/* Material-Zeile nur bei der Erstteilprüfung (Patrick 7. Dezember 2026: „brauchts hier nicht, nur bei Prüfbericht von Erstteil“) */}
+        {art === "erstteil" ? <MaterialZeile k={w.kopf} werkstoff={werkstoffAus(w.kopf.zeilen, w.kopf.material)} schreibt={schreibt} setzen={kopfSetzen} /> : null}
         {art === "aql" ? <AqlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : art === "ll" ? <LlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : <TeileTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />}
@@ -2536,7 +2537,8 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + briefkopf() + "<div class='inhalt pbp'>"
     + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
-    + materialZeileHtml(k, werkstoffAus(k.zeilen, k.material))
+    // Material-Zeile nur bei der Erstteilprüfung (seit 1.1113.1)
+    + (art === "erstteil" ? materialZeileHtml(k, werkstoffAus(k.zeilen, k.material)) : "")
     + "<table" + (art === "aql" ? " style='table-layout:fixed'" : "") + ">"
     + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:6.5%'><col style='width:6.5%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:14%'><col style='width:18%'></colgroup>" : "")
     + "<thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th>" + (art === "aql" ? "<th>Bemerkung</th>" : "") + "</tr></thead><tbody>" + koerper + "</tbody></table>"
