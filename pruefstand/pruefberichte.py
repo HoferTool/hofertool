@@ -137,8 +137,9 @@ with sync_playwright() as p:
     pg.click("#pb-abschliessen"); pruefe(unterschreiben(pg), "Unterschrift-Fenster beim Abschliessen")
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle.filter(x => x.id !== 'etjpb2')")
     ab = [((x.get("kopf") or {}).get("abschluss") or {}) for x in pp if x.get("abgeschlossen_am")]
-    pruefe(ab and ab[0].get("name") == "Ramona" and ab[0].get("sig") == "Ramona" and ab[0].get("visum") == "Ramona", "Visum, Name und Unterschrift gespeichert: %s" % ab[:1])
-    pruefe(pg.locator("[data-pbabschluss='Erstteilprüfung'] .pb-sigschrift").count() == 1 and pg.locator("[data-pbabschluss='Endkontrolle'] .pb-sigschrift").count() == 0, "Block unten: Erstteil unterschrieben, Endkontrolle leer")
+    # Seit 1.1106.0 nur Initialen (Ramona Jordi = RJ), keine Unterschrift
+    pruefe(ab and ab[0].get("name") == "RJ" and not ab[0].get("sig") and ab[0].get("visum") == "Ramona", "Visum und Initialen gespeichert: %s" % ab[:1])
+    pruefe(pg.inner_text("[data-pbabschluss='Erstteilprüfung'] [data-pbvisumkurz]").strip() == "RJ" and pg.inner_text("[data-pbabschluss='Endkontrolle'] [data-pbvisumkurz]").strip() == "", "Block unten: Erstteil RJ, Endkontrolle leer")
     # Rückgängig öffnet das Protokoll wieder, die Einträge bleiben (1.1079.0)
     pid = pg.evaluate("() => (TEST.daten.pruefprotokolle.find(x => x.abgeschlossen_am && x.id !== 'etjpb2') || {}).id")
     werte0 = pg.evaluate("id => JSON.stringify((TEST.daten.pruefprotokolle.find(x => x.id === id) || {}).werte || {})", pid)
@@ -150,7 +151,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pb-abschliessen").count() == 1, "Knopf Abschliessen wieder da")
     pg.click("#pb-abschliessen"); unterschreiben(pg)
     opts = pg.locator("[data-pbvisum]").last.locator("option").all_inner_texts()
-    pruefe(all(n in " ".join(opts) for n in ("Ramona", "Flavia", "Nadia", "Patricia", "Rita")) and "T.E" not in " ".join(opts), "Visum nur die QS-Leute: %s" % opts)
+    pruefe(opts[1:] == ["RJ", "FW", "NL", "PH", "RSB"], "Visum nur Initialen der QS-Leute: %s" % opts)
     pruefe(pp and pp[0].get("abgeschlossen_am"), "abgeschlossen")
     pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600); suche(pg)
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 0, "Erstteil nicht mehr offen")
@@ -405,7 +406,7 @@ with sync_playwright() as p:
     # ISO 2859-1 Tabelle 2-C, J reduziert 32 Stück, bei 1.0 Pfeil hinunter → 50 Stück, Ac 1 / Re 2
     pruefe("50 Teile" in pg.inner_text("#pb-aql-arbeit"), "AQL-Arbeitsliste nennt die Stichprobe: " + pg.inner_text("#pb-aql-arbeit"))
     pruefe(pg.locator("[data-pbnio]").count() == 2, "AQL-Tabelle nur mit den gewählten Massen")
-    # Bericht mit allen Massen, die nicht gewählten grau ohne Felder (seit 1.1105.0)
+    # Bericht mit allen Massen, die nicht gewählten grau ohne Felder (seit 1.1107.0)
     pruefe(pg.locator("[data-pbt1aus]").count() == len(zz) - 2, "AQL-Bericht zeigt alle Masse: %d nicht gewählt" % pg.locator("[data-pbt1aus]").count())
     for el in pg.locator("[data-pbnio]").all(): el.fill("0")
     pg.wait_for_timeout(1200)
@@ -415,7 +416,7 @@ with sync_playwright() as p:
     pruefe(all((wv.get(i) or {}).get("geprueft") == "50" for i in aw), "Geprüft von selbst 50: %s" % json.dumps(wv)[:200])
     pg.locator("[data-pbnio]").first.fill("3"); pg.wait_for_timeout(300)
     pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: 3 n.i.O. bei Re 2 weist zurück")
-    # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1105.0)
+    # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1107.0)
     pruefe(pg.locator("input[name=pb-entscheid]").count() == 0 and pg.locator("#pb-aql-vorschlag").count() == 0, "AQL ohne Prüf-Entscheid")
     zt = [x.get_attribute("data-pbabschluss") for x in pg.locator("[data-pbabschluss]").all()]
     pruefe(len(zt) == 1 and zt[0].startswith("AQL"), "AQL-Abschluss nur mit eigener Zeile: %s" % zt)

@@ -47,6 +47,12 @@ with sync_playwright() as p:
         const j = TEST.daten.jobs.find(x => x.job_number === nr && !x.ended_at);
         TEST.daten.jobs.filter(x => x.machine_id === j.machine_id && x !== j && x.plan_status === 'laeuft').forEach(x => x.plan_status = 'geplant');
         j.plan_status = 'ruesten';
+        // die Prüfmittel liest das Fenster einmal je Sitzung
+        TEST.rpc.pruefmittel_suchen_lesen = () => TEST.daten.pruefmittel;
+        TEST.daten.pruefmittel = [
+          { id: 'pm1', nr: '4711', bezeichnung: 'Grenzlehrdorn', nennmass: '6 H7', art: 'lehrdorn', status: 'aktiv' },
+          { id: 'pm2', nr: '4712', bezeichnung: 'Grenzlehrdorn', nennmass: '8 H7', art: 'lehrdorn', status: 'aktiv' },
+          { id: 'pm3', nr: '900', bezeichnung: 'Messschieber', art: 'messschieber', status: 'aktiv' } ];
         TEST.daten.pruef_stamm = [{ hoco_nr: nr, arten: ['erstteil'], kopf: {}, zeilen: [
           { abschnitt: 'Drehen' },
           { id: 'n1', nr: '1', soll: 'Ø 5 ±0.05', pm: 'Mikrometer' },
@@ -65,7 +71,13 @@ with sync_playwright() as p:
       if (n.querySelector && n.querySelector('.pbp')) window.__pdfHtml.push(n.innerHTML); }).observe(document.body, {childList: true}); }""")
     pg.wait_for_timeout(500)
     if "3 Masse" not in k.inner_text(): fehler.append("Kachel zeigt Zahl Masse nicht: " + k.inner_text())
-    k.click(); pg.wait_for_timeout(3000)
+    # Seit 1.1104.0 kommt zuerst das Fenster Lehren mit der Vorgabe aus dem Bericht
+    k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
+    vg = pg.inner_text("[data-pplvorgabe]")
+    if "Gewindelehrring M4" not in vg: fehler.append("Vorgabe fehlt: " + vg)
+    if "Mikrometer" in vg.split("Weitere")[0]: fehler.append("Mikrometer als Lehre")
+    if "Härten" in vg or "HRC" in vg: fehler.append("Vorgabe nach Produktion")
+    pg.click("[data-ppldruck]"); pg.wait_for_timeout(3000)
     if pg.locator("#ppqs-fenster").count(): fehler.append("Abhakliste geht noch auf")
     dh = pg.evaluate("() => (window.__pdfHtml || []).join('')")
     if ">Ist</th>" not in dh or "Teil 1" in dh: fehler.append("Druck: nicht eine Spalte Ist")
@@ -75,6 +87,38 @@ with sync_playwright() as p:
     if not pg.locator("iframe, embed, object, .betrachter, [class*=betrachter]").count(): fehler.append("Keine Druckvorschau sichtbar")
     pg.screenshot(path=os.environ.get("BILD", "/tmp/ppqs-druck.png"))
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
+    pg.click("#pad [data-padzu]"); pg.wait_for_timeout(400)
+    # Ohne Prüfmasse, nur ein Hinweis im Bericht: GLD aus der Verwaltung und einen
+    # freien Prüfstift angeben, gespeichert beim Auftrag (Patrick 7. Dezember 2026)
+    pg.evaluate("""(nr) => {
+        TEST.daten.pruef_stamm = [{ hoco_nr: nr, arten: ['erstteil'], kopf: {}, zeilen: [
+          { id: 'h1', nr: '1', soll: '', pm: 'nur GLD 6 H7 Nr. 4711 verwenden!', pm_art: 'hinweis' } ] }];
+        TEST.daten.prod_selbstpruefung = []; }""", nr)
+    zumPad(pg)
+    k = pg.locator("#pad [data-padfeld='ppqs']")
+    if "keine Prüfmasse" not in k.inner_text(): fehler.append("Kachel ohne Masse: " + k.inner_text())
+    k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
+    if "4711" not in pg.inner_text("[data-pplvorgabe]"): fehler.append("Hinweis GLD nicht sichtbar")
+    if pg.locator("[data-ppldruck]").count(): fehler.append("Protokoll-Knopf ohne Masse")
+    pg.fill("[data-pplsuche]", "6 H7"); pg.wait_for_timeout(300)
+    if "vorgeschrieben" not in pg.inner_text(".ppl-liste"): fehler.append("4711 nicht als vorgeschrieben markiert")
+    pg.locator("[data-pplid='4711']").check()
+    pg.fill("[data-pplfrei]", "Prüfstift 2.95"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+    gw = pg.inner_text("[data-pplgewaehlt]")
+    if "4711" not in gw or "2.95" not in gw: fehler.append("Gewählt: " + gw)
+    pg.evaluate("document.body.classList.add('dunkel')"); pg.wait_for_timeout(300)
+    pg.screenshot(path=os.environ.get("BILD2", "/tmp/ppqs-lehren-dunkel.png"))
+    pg.evaluate("document.body.classList.remove('dunkel')")
+    pg.screenshot(path=os.environ.get("BILD3", "/tmp/ppqs-lehren-hell.png"))
+    pg.click("[data-pplok]"); pg.wait_for_timeout(1000)
+    w = pg.evaluate("(jid) => { const r = (TEST.daten.prod_selbstpruefung || []).find(x => x.job_id === jid); return r && r.werte && r.werte._lehren; }", jid)
+    if not w or len(w.get("liste", [])) != 2: fehler.append("Nicht gespeichert: " + str(w))
+    elif w["liste"][0].get("pm_id") != "pm1" or w["liste"][1].get("pm_id"): fehler.append("Falsch gespeichert: " + str(w))
+    if "Prüfstift 2.95" not in k.inner_text(): fehler.append("Kachel zeigt Lehren nicht: " + k.inner_text())
+    # Wieder öffnen: Auswahl ist noch da
+    k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
+    if "2.95" not in pg.inner_text("[data-pplgewaehlt]"): fehler.append("Auswahl beim Wiederöffnen weg")
+    pg.click("[data-pplehren] [data-nein]"); pg.wait_for_timeout(300)
     pg.click("#pad [data-padzu]"); pg.wait_for_timeout(400)
     # QS stellt auf läuft: Meldung im Pad, Kachel wieder Art. Info
     pg.evaluate("(jid) => { TEST.daten.jobs.find(x => x.id === jid).plan_status = 'laeuft'; }", jid)

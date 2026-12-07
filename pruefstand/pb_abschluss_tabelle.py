@@ -109,15 +109,17 @@ with sync_playwright() as p:
     pruefe(len(wv.get("m") or []) == 20 and wv.get("nio") == "1", "Einzelwerte gespeichert")
     pruefe((aq[-1].get("kopf") or {}).get("pruefart") == "normal", "Prüfart gespeichert")
     z = lambda t: pg.inner_text(f"[data-pbabschluss='{t}']").replace("\n", " | ").replace("\t", " | ")
-    pruefe(pg.locator("[data-pbabschluss='AQL-Stichprobe'] .pb-sigschrift").count() == 0, "ohne Visum noch leer: " + z("AQL-Stichprobe"))
-    # AQL hat keinen Prüf-Entscheid mehr (seit 1.1105.0): Visum und Datum reichen
+    # Seit 1.1106.0 nur Initialen, keine Unterschrift, kein ganzer Name
+    pruefe(z("AQL-Stichprobe").strip().endswith("AQL-Stichprobe") or "RT" not in z("AQL-Stichprobe"), "ohne Visum noch leer: " + z("AQL-Stichprobe"))
+    # AQL hat keinen Prüf-Entscheid mehr (seit 1.1107.0): Visum und Datum reichen
     pruefe(pg.locator("input[name=pb-entscheid]").count() == 0, "AQL ohne Prüf-Entscheid")
     pg.locator("[data-pbvisum]").last.select_option("Ramona"); pg.wait_for_timeout(1500)
-    pruefe(pg.locator("[data-pbabschluss='AQL-Stichprobe'] .pb-sigschrift").count() == 1, "AQL mit Visum: Zeile gefüllt: " + z("AQL-Stichprobe"))
-    pruefe("Ramona Testfrau" in z("AQL-Stichprobe") and "R.Testfrau" in z("AQL-Stichprobe"), "voller Name und Unterschrift V.Nachname aus der Liste: " + z("AQL-Stichprobe"))
+    pruefe(pg.inner_text("[data-pbabschluss='AQL-Stichprobe'] [data-pbvisumkurz]").strip() == "RT", "AQL mit Visum: nur Initialen RT: " + z("AQL-Stichprobe"))
+    pruefe("Testfrau" not in z("AQL-Stichprobe") and pg.locator("#pb-abschluss .pb-sigschrift, #pb-abschluss img").count() == 0, "kein ganzer Name, keine Unterschrift: " + z("AQL-Stichprobe"))
+    pruefe("Unterschrift" not in pg.inner_text("#pb-abschluss thead"), "Spalte Unterschrift weg: " + pg.inner_text("#pb-abschluss thead"))
     opt = pg.locator("[data-pbvisum]").last.locator("option:checked").inner_text()
-    pruefe(opt == "Ramona Testfrau", "Visum-Auswahl mit Vor- und Nachname: " + opt)
-    # Im AQL-Bericht keine Zeilen Erstteil und Endkontrolle (seit 1.1105.0)
+    pruefe(opt == "RT", "Visum-Auswahl nur Initialen: " + opt)
+    # Im AQL-Bericht keine Zeilen Erstteil und Endkontrolle (seit 1.1107.0)
     zt = [x.get_attribute("data-pbabschluss") for x in pg.locator("[data-pbabschluss]").all()]
     pruefe(zt == ["AQL-Stichprobe"], "AQL-Abschluss nur mit eigener Zeile: %s" % zt)
     pg.locator("#pb-blatt").scroll_into_view_if_needed()

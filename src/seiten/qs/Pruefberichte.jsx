@@ -146,7 +146,23 @@ function stammdatenOeffnen(nr) {
 // Die Liste steht in app_config „qs_visum“ (Admins ändern sie im Fenster
 // beim Abschliessen), sonst diese Vornamen. Gibt es eine Person mit dem
 // Vornamen, gilt ihr Kürzel und ihr ganzer Name. Ein altes Visum bleibt wählbar.
-const QS_VISUM_STANDARD = ["Ramona", "Flavia", "Nadia", "Patricia", "Rita"];
+const QS_VISUM_STANDARD = ["Ramona Jordi", "Flavia Winistörfer", "Nadja Leibundgut", "Patricia Hirschi", "Rita Stampfli-Bannwart"];
+// Visum nur noch als Initialen von Vor- und Nachname, ohne Unterschrift und ohne
+// ganzen Namen, am Bildschirm und im Druck (seit 1.1106.0, Patrick 7. Dezember 2026:
+// „Visum von Leute QS soll nur Anfangsbuchstabe von Vor- und Nachname dort stehen,
+// nicht Unterschrift und auch nicht vollständiger Name“). Je Namensteil ein
+// Buchstabe, Doppelnamen also drei (Rita Stampfli-Bannwart = RSB). Steht in der
+// Liste nur der Vorname, hilft diese Zuordnung, damit trotzdem RJ statt R steht.
+const QS_VOLL = { ramona: "Ramona Jordi", flavia: "Flavia Winistörfer", nadja: "Nadja Leibundgut", nadia: "Nadja Leibundgut",
+  patricia: "Patricia Hirschi", rita: "Rita Stampfli-Bannwart" };
+export const initialenAus = (t) => {
+  const s = String(t || "").trim();
+  const kurz = s.toUpperCase().replace(/[.\s]/g, "");
+  if (/^[A-ZÄÖÜ]{1,4}$/.test(kurz) && (s === s.toUpperCase() || /\./.test(s))) return kurz;
+  const voll = /\s/.test(s) ? s : QS_VOLL[s.toLowerCase()];
+  if (!voll) return s; // unbekanntes einzelnes Wort („Skip“) bleibt
+  return voll.split(/[\s.\-]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase()).join("");
+};
 let qsVisaCache = null;
 async function qsVisumNamen() {
   try {
@@ -167,7 +183,8 @@ export async function qsVisa(neu) {
   qsVisaCache = namen.map((n0) => {
     const n = String(n0).trim(), vor = n.split(/\s+/)[0];
     const u = alle.find((v) => klein(v.name) === klein(n)) || alle.find((v) => klein(v.name).split(/\s+/)[0] === klein(vor));
-    return { k: u ? u.k : vor, vorname: vor, name: n.includes(" ") ? n : (u && u.name) || n };
+    const name = n.includes(" ") ? n : (u && u.name) || QS_VOLL[vor.toLowerCase()] || n;
+    return { k: u ? u.k : vor, vorname: vor, name, kurz: initialenAus(name) };
   });
   return qsVisaCache;
 }
@@ -183,8 +200,8 @@ function VisumWahl({ wert, aus, setzen, id }) {
   return (
     <select value={wert} disabled={aus} data-pbvisum="" id={id} onChange={(x) => setzen(x.target.value, visa.find((v) => v.k === x.target.value))}>
       <option value="">– wählen –</option>
-      {!da && <option value={wert}>{wert}</option>}
-      {visa.map((v) => <option key={v.k} value={v.k}>{v.name || v.vorname}</option>)}
+      {!da && <option value={wert}>{initialenAus(wert)}</option>}
+      {visa.map((v) => <option key={v.k} value={v.k}>{v.kurz || initialenAus(v.name || v.vorname)}</option>)}
     </select>);
 }
 
@@ -961,7 +978,7 @@ export function masseBestaetigt(stamm, idx) {
   const b = bestaetigungVon(stamm);
   return b && gleicherIndex(b.index, idx) ? b : null;
 }
-const bestaetigtTitel = (b) => "Prüfmasse bestätigt von " + (b.name || b.visum) + " am " + zeitText(b.am);
+const bestaetigtTitel = (b) => "Prüfmasse bestätigt von " + initialenAus(b.visum || b.name) + " am " + zeitText(b.am);
 
 // ---------- Abgeschlossene Protokolle einer HOCO Nr. (seit 1.1072.0, Wunsch Patrick
 // 4. Dezember 2026: „links eine Liste von allen abgeschlossenen Aufträgen mit FA Nr.,
@@ -997,7 +1014,7 @@ export function AbgeschlosseneProtokolle({ hoco }) {
               <button type="button" className="pb-fertige__eintrag" data-pbfertig={p.id} disabled={!!laeuft}
                 title="Als PDF ansehen (nicht mehr änderbar)" onClick={() => zeigen(p)}>
                 <b>{p.fa_nr ? "FA " + p.fa_nr : "ohne FA Nr."}</b>
-                <small>{artName(p.kopf).name} · {datumText(p.abgeschlossen_am)}{p.visum ? " · " + p.visum : ""}{laeuft === p.id ? " · PDF wird erstellt …" : ""}</small>
+                <small>{artName(p.kopf).name} · {datumText(p.abgeschlossen_am)}{p.visum ? " · " + visumPerson(p.visum) : ""}{laeuft === p.id ? " · PDF wird erstellt …" : ""}</small>
               </button>
             </li>
           ))}
@@ -1224,7 +1241,7 @@ function VorlageLeer({ v, zurueck }) {
   const schreibtHier = darf() && !gesperrt;
   const bearbeitenFragen = async () => {
     const ok = await alt.nachfragen({ titel: "Prüfmasse bearbeiten?",
-      text: "Die Prüfmasse von " + v.hoco + (idx ? " Index " + idx : "") + " wurden von " + (bestaetigt.name || bestaetigt.visum) + " (Visum " + bestaetigt.visum + ") am "
+      text: "Die Prüfmasse von " + v.hoco + (idx ? " Index " + idx : "") + " wurden von " + initialenAus(bestaetigt.visum || bestaetigt.name) + " am "
         + zeitText(bestaetigt.am) + " geprüft und freigegeben. Nach einer Änderung braucht es wieder ein Visum.",
       bestaetigen: "Trotzdem anpassen", abbrechen: "Abbrechen" });
     if (ok) setFrei(true);
@@ -1385,7 +1402,7 @@ function Protokoll({ p, zurueck }) {
 
   const abschliessen = async () => {
     const e = auswerten(w);
-    // AQL hat keinen Prüf-Entscheid zum Wählen: das AQL-Ergebnis entscheidet (seit 1.1105.0,
+    // AQL hat keinen Prüf-Entscheid zum Wählen: das AQL-Ergebnis entscheidet (seit 1.1107.0,
     // Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“)
     if (art !== "aql" && !w.entscheid) { alt.meldung("Bitte zuerst den Prüf-Entscheid wählen.", "warn"); return; }
     // Nicht jedes Mass ist bei jeder Prüfung dran (z. B. nach Eloxieren oder
@@ -1425,9 +1442,7 @@ function Protokoll({ p, zurueck }) {
     if (masseOk) {
       try {
         // Visum als Initialen wie bei „Prüfmasse OK“ (Ramona Jordi = RJ); ist nur ein Vorname bekannt, dieser
-        const kurz = String(a.visum || "").toUpperCase().replace(/[.\s]/g, "");
-        const worte = String(a.name || "").trim().split(/\s+/).filter(Boolean);
-        const visum = /^[A-ZÄÖÜ]{1,4}$/.test(kurz) ? kurz : worte.length > 1 ? worte.map((x) => x[0].toUpperCase()).join("") : String(a.visum || a.name || "").trim();
+        const visum = initialenAus(a.name || a.visum);
         await stammBestaetigen(hoco, visum, a.name || "", vorlageIndex);
         alt.meldung("Prüfmasse von " + hoco + " bestätigt, Visum " + visum + ".", "gut");
       } catch (f) { alt.meldung("Visum der Prüfmasse ging nicht: " + fehlerText(f), "warn"); }
@@ -1553,7 +1568,7 @@ function Protokoll({ p, zurueck }) {
 
         <div className="pb-ende">
           {/* Prüf-Entscheid nur bei Erstteil, Zwischen-, Endkontrolle und LL; AQL zeigt sein
-              Ergebnis oben (seit 1.1105.0, Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“) */}
+              Ergebnis oben (seit 1.1107.0, Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“) */}
           {art !== "aql" ? <div className="pb-entscheid">
             <b>Prüf-Entscheid</b>
             {ENTSCHEIDE.map(([id, n]) => (
@@ -1612,7 +1627,7 @@ function abschlussZeilen(w, geschw) {
   const eigen = (w.kopf || {}).art;
   if (eigen === "aql") zeilen.push({ titel: artName(w.kopf).name, p: zu(w) });
   // Der AQL-Bericht zeigt nur seinen eigenen Abschluss, die anderen (auch LL) nur Erstteil
-  // und Endkontrolle (seit 1.1105.0, Patrick 7. Dezember 2026: „das nur AQL stehen muss und
+  // und Endkontrolle (seit 1.1107.0, Patrick 7. Dezember 2026: „das nur AQL stehen muss und
   // beim andern nur Erst- und Endkontrolle“)
   if (eigen === "aql") return zeilen;
   const erst = von((k) => k.art === "erstteil");
@@ -1628,25 +1643,25 @@ function abschlussZeilen(w, geschw) {
 const visumPerson = (visum) => {
   const v = String(visum || "").trim(), k = v.toLowerCase();
   const u = (qsVisaCache || []).find((x) => String(x.k).toLowerCase() === k || String(x.vorname).toLowerCase() === k || String(x.name).toLowerCase() === k);
-  return (u && u.name) || v;
+  return v ? initialenAus((u && u.name) || v) : "";
 };
 const abschlussVon = (p) => {
   const a = (p && (p.kopf || {}).abschluss) || {};
   // Automatisch zu, „Skip“ oder „altes System“: keine erfundene Unterschrift
   const auto = p && ((p.kopf || {}).autoZu || (p.kopf || {}).alt) && !a.name;
-  const name = a.name || (auto ? ((p.kopf || {}).autoZu ? "automatisch (Auftrag fertig)" : p.visum || "") : visumPerson(p && p.visum));
-  return { name, datum: a.datum || (p && p.datum) || "", bild: a.bild || "", sig: a.sig || (auto ? "" : sigText(name)) };
+  // Nur Initialen, keine Unterschrift (seit 1.1106.0), auch bei früher gespeichertem ganzem Namen
+  const name = (p && (p.kopf || {}).autoZu && !a.name) ? "automatisch" : visumPerson(a.visum || a.name || (p && p.visum));
+  return { name, datum: a.datum || (p && p.datum) || "" };
 };
 function AbschlussBlock({ w, geschw }) {
   return (
     <table className="pb-abschluss" id="pb-abschluss">
-      <thead><tr><th>Prüfung</th><th>Datum</th><th>Name</th><th>Unterschrift</th></tr></thead>
+      <thead><tr><th>Prüfung</th><th>Datum</th><th>Visum</th></tr></thead>
       <tbody>
         {abschlussZeilen(w, geschw).map((z, i) => {
           const a = abschlussVon(z.p);
           return <tr key={i} data-pbabschluss={z.titel}>
-            <td><b>{z.titel}</b></td><td>{z.p ? datumText(a.datum) : ""}</td><td>{z.p ? a.name : ""}</td>
-            <td className="pb-abschluss__sig">{z.p && a.bild ? <img src={a.bild} alt="Unterschrift" /> : z.p && a.sig ? <span className="pb-sigschrift">{a.sig}</span> : null}</td>
+            <td><b>{z.titel}</b></td><td>{z.p ? datumText(a.datum) : ""}</td><td data-pbvisumkurz="">{z.p ? a.name : ""}</td>
           </tr>;
         })}
       </tbody>
@@ -1654,12 +1669,10 @@ function AbschlussBlock({ w, geschw }) {
   );
 }
 function abschlussHtml(w, geschw) {
-  return "<table class='pbp-abschluss' style='margin-top:10px'><thead><tr><th>Prüfung</th><th>Datum</th><th>Name</th><th>Unterschrift</th></tr></thead><tbody>"
+  return "<table class='pbp-abschluss' style='margin-top:10px'><thead><tr><th>Prüfung</th><th>Datum</th><th>Visum</th></tr></thead><tbody>"
     + abschlussZeilen(w, geschw).map((z) => {
       const a = abschlussVon(z.p);
-      return "<tr><td style='height:13mm'><b>" + h(z.titel) + "</b></td><td>" + (z.p ? h(datumText(a.datum)) : "") + "</td><td>" + (z.p ? h(a.name) : "")
-        + "</td><td style='width:45mm'>" + (z.p && a.bild ? "<img src='" + h(a.bild) + "' style='max-height:12mm;max-width:44mm'>"
-          : z.p && a.sig ? "<span style='font-family:\"Alex Brush\",\"Segoe Script\",\"Brush Script MT\",cursive;font-size:20pt;color:#10306e;white-space:nowrap'>" + h(a.sig) + "</span>" : "") + "</td></tr>";
+      return "<tr><td style='height:9mm'><b>" + h(z.titel) + "</b></td><td>" + (z.p ? h(datumText(a.datum)) : "") + "</td><td>" + (z.p ? h(a.name) : "") + "</td></tr>";
     }).join("") + "</tbody></table>";
 }
 
@@ -1675,7 +1688,7 @@ function UnterschriftFenster({ visum0, fertig }) {
   const name = (person && person.name) || visum;
   const ok = () => {
     if (!visum) { alt.meldung("Bitte das Visum wählen.", "warn"); return; }
-    fertig({ name, visum, datum, sig: sigText(name), am: new Date().toISOString() });
+    fertig({ name: initialenAus(name), visum, datum, am: new Date().toISOString() });
   };
   const listeAendern = async () => {
     const l = await qsVisa();
@@ -1690,14 +1703,14 @@ function UnterschriftFenster({ visum0, fertig }) {
   };
   return createPortal(
     <div className="dialog-huelle pb-sig-huelle" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fertig(null); } }}>
-      <div className="dialog pb-sig" id="pb-sig" role="dialog" aria-label="Abschliessen und unterschreiben">
-        <h3>Abschliessen und unterschreiben</h3>
+      <div className="dialog pb-sig" id="pb-sig" role="dialog" aria-label="Abschliessen">
+        <h3>Abschliessen</h3>
         <div className="pb-sig__felder">
           <label>Datum<input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} /></label>
           <label>Visum<VisumWahl id="pb-sig-visum" wert={visum} setzen={(v, p) => { setVisum(v); setPerson(p || null); }} /></label>
         </div>
         <div className="pb-sig__vorschau hell-bleibt" id="pb-sig-vorschau">
-          {visum ? <><span className="pb-sigschrift">{sigText(name)}</span><small>{name}</small></> : <span className="pb-sig__hinweis">Visum wählen, dann steht hier die Unterschrift</span>}
+          {visum ? <b className="pb-sig__kurz">{initialenAus(name)}</b> : <span className="pb-sig__hinweis">Visum wählen</span>}
         </div>
         <div className="pst-knoepfe">
           {alt.istAdmin() ? <button type="button" className="knopf knopf--klein" id="pb-sig-liste" onClick={listeAendern}>Personen ändern</button> : null}
@@ -2248,7 +2261,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
         <thead><tr><th>Nr.</th><th>Soll</th><th>Geprüft</th><th>davon n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th><th>Prüfmittel</th></tr></thead>
         <tbody>
           {/* Der Bericht zeigt alle Masse; gemessen werden nur die gewählten, die anderen bleiben
-              leer und grau (seit 1.1105.0, Patrick 7. Dezember 2026: „nur eine Arbeitsfläche für die
+              leer und grau (seit 1.1107.0, Patrick 7. Dezember 2026: „nur eine Arbeitsfläche für die
               angewählten Masse, aber der Bericht soll alle Masse enthalten“) */}
           {(zeilen || []).map((z) => {
             if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={9}>{z.abschnitt}</td></tr>;
@@ -2386,7 +2399,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   if (art === "aql") {
     const plan = aqlPlan(k.los, k.aql, k.niveau, k.pruefart);
     kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
-    // Alle Masse im Bericht, nur die gewählten mit Werten (seit 1.1105.0)
+    // Alle Masse im Bericht, nur die gewählten mit Werten (seit 1.1107.0)
     const aus = gewaehlt(k);
     koerper = zeilen.map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='9'>" + h(z.abschnitt) + "</td></tr>";
@@ -2428,7 +2441,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
     + materialZeileHtml(k)
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
-    // AQL: statt Prüf-Entscheid das AQL-Ergebnis; die anderen Arten ohne AQL-Ergebnis (seit 1.1105.0)
+    // AQL: statt Prüf-Entscheid das AQL-Ergebnis; die anderen Arten ohne AQL-Ergebnis (seit 1.1107.0)
     + "<div class='pbp-fuss'><div>" + (art === "aql"
       ? "<b>AQL-Ergebnis:</b> " + (() => { if (!plan) return ""; const a = aqlStand(k, w.werte || {}); return a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen"; })()
       : "<b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid))) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(visumPerson(w.visum)) + "</div></div>"
