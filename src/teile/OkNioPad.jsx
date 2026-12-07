@@ -12,6 +12,18 @@ import { useVerschiebbar } from "./verschiebbar.js";
 
 const FELD = "input[data-pbist], input[data-pbm], button[data-pbist], button[data-pbm]";
 const ZIEL = "data-padziel";
+const WAHL = "data-padwahl";
+// Lage eines Feldes in seiner Tabelle (Zeile, Spalte) für das Rechteck beim Überziehen
+function lage(el) {
+  const td = el.closest("td"), tr = td && td.parentElement;
+  return td && tr ? { t: el.closest("table"), r: tr.rowIndex, c: td.cellIndex } : null;
+}
+function rechteck(a, b) {
+  const la = lage(a), lb = lage(b);
+  if (!la || !lb || la.t !== lb.t) return [a];
+  const r0 = Math.min(la.r, lb.r), r1 = Math.max(la.r, lb.r), c0 = Math.min(la.c, lb.c), c1 = Math.max(la.c, lb.c);
+  return felderVon(a).filter((x) => { const l = lage(x); return l && l.r >= r0 && l.r <= r1 && l.c >= c0 && l.c <= c1; });
+}
 const istFeld = (el) => !!(el && el.matches && el.matches(FELD) && !el.disabled && el.closest("#pb-blatt"));
 const leer = (el) => !String((el.tagName === "INPUT" ? el.value : el.dataset.wert) ?? "").trim();
 // Alle Felder derselben Tabelle in der Reihenfolge im Blatt (wie Enter springt)
@@ -42,17 +54,91 @@ export default function OkNioPad() {
     ziel.current = el;
     if (el) el.setAttribute(ZIEL, "");
   };
-  // Das zuletzt angetippte Messfeld ist das aktuelle
+  // Mehrere Felder markieren (seit 1.1115.0, Patrick: „man sol auch so felder markieren
+  // können und dan button drück das man nicht alle einzl machen muss“): mit der Maus oder
+  // dem Finger über die Felder ziehen (Rechteck), Strg/⌘-Klick nimmt einzelne dazu,
+  // Shift-Klick ein Rechteck ab dem letzten Feld. Ein Tipp aufs Pad füllt dann alle.
+  const wahl = useRef([]);
+  const wahlSetzen = (liste) => {
+    wahl.current.forEach((x) => x.removeAttribute(WAHL));
+    wahl.current = liste;
+    wahl.current.forEach((x) => x.setAttribute(WAHL, ""));
+    setN((n) => n + 1);
+  };
   useEffect(() => {
+    let start = null, gezogen = false, klickWeg = false;
     const rein = (e) => { if (istFeld(e.target)) markieren(e.target); };
+    const runter = (e) => {
+      const el = e.target.closest ? e.target.closest(FELD) : null;
+      if (!istFeld(el)) {
+        // Klick ausserhalb (nicht aufs Pad) hebt die Markierung auf
+        if (wahl.current.length && !(e.target.closest && e.target.closest("#okp-pad"))) wahlSetzen([]);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        e.preventDefault(); klickWeg = true;
+        // Shift nimmt das zuletzt angetippte Feld als Anfang, Strg nur die Markierung
+        const basis = wahl.current.length ? wahl.current : (e.shiftKey && ziel.current && ziel.current.isConnected ? [ziel.current] : []);
+        let neu;
+        if (e.shiftKey && basis.length) neu = [...new Set([...basis, ...rechteck(basis[basis.length - 1], el)])];
+        else neu = basis.includes(el) ? basis.filter((x) => x !== el) : [...basis, el];
+        wahlSetzen(neu); markieren(el);
+        return;
+      }
+      if (wahl.current.length) wahlSetzen([]);
+      markieren(el);
+      start = el; gezogen = false;
+    };
+    const bewegt = (x, y, ev) => {
+      if (!start) return;
+      const hier = document.elementFromPoint(x, y);
+      const el = hier && hier.closest ? hier.closest(FELD) : null;
+      if (!istFeld(el)) return;
+      if (el !== start || gezogen) {
+        if (ev && ev.cancelable) ev.preventDefault();
+        if (!gezogen && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        gezogen = true;
+        wahlSetzen(rechteck(start, el));
+      }
+    };
+    const zug = (e) => { if (e.pointerType === "mouse") bewegt(e.clientX, e.clientY, e); };
+    // Finger: ab einem Feld gezogen markiert statt die Seite zu rollen
+    const fingerStart = (e) => { const el = e.target.closest ? e.target.closest(FELD) : null; if (!istFeld(el)) start = null; };
+    const fingerZug = (e) => {
+      if (!start || e.touches.length !== 1) return;
+      e.preventDefault();
+      bewegt(e.touches[0].clientX, e.touches[0].clientY, null);
+    };
+    const hoch = () => { if (gezogen) klickWeg = true; start = null; gezogen = false; setTimeout(() => { klickWeg = false; }, 0); };
+    // Nach dem Ziehen oder Strg-Klick schaltet ein Abhak-Knopf nicht noch um
+    const klick = (e) => { if (klickWeg) { e.stopPropagation(); e.preventDefault(); klickWeg = false; } };
+    const taste = (e) => { if (e.key === "Escape" && wahl.current.length && !e.defaultPrevented) { e.preventDefault(); wahlSetzen([]); } };
     document.addEventListener("focusin", rein, true);
-    document.addEventListener("pointerdown", rein, true);
+    document.addEventListener("pointerdown", runter, true);
+    document.addEventListener("pointermove", zug, true);
+    const mausHoch = (e) => { if (e.pointerType === "mouse") hoch(); };
+    document.addEventListener("pointerup", mausHoch, true);
+    document.addEventListener("pointercancel", mausHoch, true);
+    document.addEventListener("touchstart", fingerStart, { capture: true, passive: true });
+    document.addEventListener("touchmove", fingerZug, { capture: true, passive: false });
+    document.addEventListener("touchend", hoch, true);
+    document.addEventListener("click", klick, true);
+    document.addEventListener("keydown", taste, true);
     return () => {
       document.removeEventListener("focusin", rein, true);
-      document.removeEventListener("pointerdown", rein, true);
+      document.removeEventListener("pointerdown", runter, true);
+      document.removeEventListener("pointermove", zug, true);
+      document.removeEventListener("pointerup", mausHoch, true);
+      document.removeEventListener("pointercancel", mausHoch, true);
+      document.removeEventListener("touchstart", fingerStart, { capture: true });
+      document.removeEventListener("touchmove", fingerZug, { capture: true });
+      document.removeEventListener("touchend", hoch, true);
+      document.removeEventListener("click", klick, true);
+      document.removeEventListener("keydown", taste, true);
       if (ziel.current) ziel.current.removeAttribute(ZIEL);
+      wahl.current.forEach((x) => x.removeAttribute(WAHL));
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Unverschoben: links neben dem Blatt unter der Messmittel-Leiste; ist links kein
   // Platz (Tablet, Handy), unten rechts in der Ecke
   useLayoutEffect(() => {
@@ -77,6 +163,15 @@ export default function OkNioPad() {
   }, [!!platz]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tipp = (v) => {
+    const liste = wahl.current.filter((x) => x.isConnected && !x.disabled);
+    if (liste.length) {
+      liste.forEach((x) => x.dispatchEvent(new CustomEvent("pbpad", { detail: v })));
+      const letztes = liste.reduce((a, x) => (a.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING ? x : a));
+      wahlSetzen([]);
+      const alle = felderVon(letztes), danach = alle.slice(alle.indexOf(letztes) + 1);
+      markieren(danach.find(leer) || danach[0] || null);
+      return;
+    }
     let el = ziel.current;
     if (!el || !el.isConnected || el.disabled) {
       const alle = felderVon(null);
@@ -101,6 +196,7 @@ export default function OkNioPad() {
   return createPortal(
     <aside ref={ref} className="okp" id="okp-pad" style={p ? { left: p.x + "px", top: p.y + "px" } : { visibility: "hidden" }}>
       <div className="okp-titel" onPointerDown={ziehen} onDoubleClick={zurueck} title="Zum Verschieben hier ziehen, Doppelklick = zurück an den Platz">⠿ Pad</div>
+      {wahl.current.length ? <div className="okp-wahl" id="okp-wahl">{wahl.current.length} Felder</div> : null}
       <button type="button" className="okp-ok" id="okp-ok" title="Aktuelles Feld mit OK ausfüllen, weiter zum nächsten" onMouseDown={fokusBleibt} onClick={() => tipp("OK")}>OK</button>
       <button type="button" className="okp-nio" id="okp-nio" title="Aktuelles Feld mit n.i.O. ausfüllen, weiter zum nächsten" onMouseDown={fokusBleibt} onClick={() => tipp("n.i.O.")}>n.i.O.</button>
     </aside>, document.body);
