@@ -413,9 +413,10 @@ with sync_playwright() as p:
     pruefe(all((wv.get(i) or {}).get("geprueft") == "50" for i in aw), "Geprüft von selbst 50: %s" % json.dumps(wv)[:200])
     pg.locator("[data-pbnio]").first.fill("3"); pg.wait_for_timeout(300)
     pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: 3 n.i.O. bei Re 2 weist zurück")
-    pg.click("#pb-aql-vorschlag"); pg.wait_for_timeout(1200)
-    aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
-    pruefe(aq[-1].get("entscheid") == "nacharbeit", "Vorschlag übernommen: %s" % aq[-1].get("entscheid"))
+    # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1104.0)
+    pruefe(pg.locator("input[name=pb-entscheid]").count() == 0 and pg.locator("#pb-aql-vorschlag").count() == 0, "AQL ohne Prüf-Entscheid")
+    zt = [x.get_attribute("data-pbabschluss") for x in pg.locator("[data-pbabschluss]").all()]
+    pruefe(len(zt) == 1 and zt[0].startswith("AQL"), "AQL-Abschluss nur mit eigener Zeile: %s" % zt)
     # AQL eintippen, gilt auch für die Stammdaten (seit 1.981.0; Prüfniveau seit 1.1093.0 immer II)
     pg.fill("#pb-aql [data-aqleingabe], [data-aqleingabe]", "2"); pg.wait_for_timeout(200)
     pruefe("1.5" in pg.inner_text("[data-aqlstufe]") if pg.locator("[data-aqlstufe]").count() else False, "AQL 2 rechnet mit Stufe 1.5")
