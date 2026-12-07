@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1101.0 (7. Dezember 2026): Masse-Blatt, Typ der Zeile und Abhaken
+
+Patrick: „prüfmasse (angeblich prüfmasse) zu abschnitt wechseln, wie Schnitt … oder Ansicht …“, „typ ändern, anklicken und typ links anklicken, ohne dropdown sondern eine auflistung“, „bei Vorlage entscheiden, ob das Messmasse sind oder welche man mit OK oder NIO macht … rechts neben dem Blatt … leere Box zum Abhaken und 123“. Links im Masse-Blatt „Typ der Zeile“ Mass / Abschnitt (für markierte Zeilen oder die zuletzt angetippte, `zeilenTyp` in `pruefbericht.js`), Knopf „… ist wohl ein Abschnitt: umwandeln“ für Zeilen wie „Schnitt A-A“ (`wieAbschnitt`, beim Excel-Einlesen gleich als Abschnitt). Form- und Lagetoleranzen stehen links offen als Liste statt ⌖▾; eine Art (Rundheit …) ersetzt die schon im Soll stehende. Rechts neben jedem Mass Schalter ☐ / 123 (`art: "io"`/`"zahl"` in der Zeile); im Protokoll (Erstteil, Endkontrolle, LL, AQL-Messdaten) haben „io“-Masse statt Zahlenfeld einen Knopf i.O. → n.i.O. → leer, im leeren Druckprotokoll „☐ i.O. ☐ n.i.O.“. Prüfstand `pruefmasse_typ.py`.
+
 ## Claude-Zugang zur Live-Datenbank (6. Dezember 2026)
 
 Patrick: „finde einen Weg, dass du es selber machen kannst“. `sql/claude-zugang.sql` (Funktion `claude_sql` mit Schlüssel im Kopf, Protokoll), `skripte/claude-zugang-einrichten.ps1` (einmal auf Patricks PC: Schlüssel erzeugen, auf LNX01 einspielen), `skripte/live-sql.sh` (Aufruf aus der Claude-Sitzung). Schlüssel nur als Netzwerk-Geheimnis der Claude-Umgebung.

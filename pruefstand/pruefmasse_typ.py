@@ -1,0 +1,127 @@
+# Prüfmasse im Masse-Blatt: Typ der Zeile (Mass/Abschnitt), „Schnitt …“ erkennen,
+# Form- und Lagetoleranz als offene Liste ersetzen, Schalter abhaken/Zahl (1.1101.0).
+# Nur erfundene Daten.
+import json, time
+from pruefstand import server_starten, FAKE, CH, PORT
+from playwright.sync_api import sync_playwright
+server_starten(); time.sleep(0.4)
+fehler = []
+def suche(pg, text="99999-0001"):
+    # Seit 1.870.0 zeigen die Spalten erst mit HOCO Nr. in der Suche etwas
+    for sp in ("erstteil", "endkontrolle", "aql", "ll"):
+        if pg.locator(f"[data-pbtodosuche={sp}]").count():
+            pg.fill(f"[data-pbtodosuche={sp}]", text)
+    pg.wait_for_timeout(250)
+
+def unterschreiben(pg, nur_sig=False):
+    # Seit 1.982.0: beim Abschliessen Datum, Name und Unterschrift
+    for _ in range(4):
+        pg.wait_for_timeout(500)
+        if pg.locator("#pb-sig").count():
+            # Seit 1.1007.0 Visum wählen, Unterschrift wie bei der Bestellung
+            if not pg.locator("#pb-sig-visum").input_value(): pg.select_option("#pb-sig-visum", "Ramona")
+            pg.wait_for_timeout(600)
+            pg.click("#pb-sig-ok"); pg.wait_for_timeout(1000)
+            # danach noch offene Rückfragen bestätigen
+            for _ in range(2):
+                if pg.locator(".dialog-huelle").count():
+                    pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(800)
+            return True
+        if not nur_sig and pg.locator(".dialog-huelle").count():
+            pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click()
+    return False
+
+def pruefe(ok, text):
+    print(("ok   " if ok else "FEHLT") + " " + text)
+    if not ok: fehler.append(text)
+
+STAMM = {"hoco_nr": "99999-0001", "arten": ["erstteil", "endkontrolle", "aql", "ll"], "aql": 1.0, "niveau": "II",
+         "kopf": {"bezeichnung": "Testwelle", "zeichnung": "Z-123", "index": "B", "bestaetigt": {"am": "2026-12-01T10:00:00Z", "visum": "RJ", "name": "Ramona", "index": "B"}},
+         "zeilen": [{"id": "n1", "nr": "1", "soll": "Ø5.5 ±0.05", "pm": "Grenzlehrdorn Ø5.5", "ll": True},
+                    {"id": "n2", "nr": "2", "soll": "12.0 +0.1/-0", "pm": "Messschieber"},
+                    {"id": "n3", "nr": "3", "soll": "M6", "pm": "Gewindelehrdorn M6 6H", "ll": True},
+                    {"id": "n4", "nr": "4", "soll": "8.0 ±0.02", "pm": "Isoma"},
+                    {"id": "n5", "nr": "5", "soll": "Ø3.0 H7", "pm": "Prüfstift Ø3.00"}]}
+
+with sync_playwright() as p:
+    br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
+    ctx = br.new_context(viewport={"width": 1440, "height": 900}, timezone_id="Europe/Zurich")
+    pg = ctx.new_page()
+    pf = []; pg.on("pageerror", lambda e: pf.append(str(e)[:200]))
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=FAKE))
+    for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
+        pg.route(u, lambda r: r.abort())
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
+    pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
+    pg.evaluate("""s => { TEST.daten.pruef_stamm = [s]; TEST.daten.pruefbericht_dateien = [];
+        // Nötige Prüfungen kommen seit 1.1091.0 aus den Vorschriften des ERP-Artikels
+        TEST.daten.erp_artikel = [{ id: 'eapb', art: 'hofer', nr: '99999-0001', daten: { vorschriften: { pruef: 'AQL 1.0, LL Langläufer' } } }]; TEST.daten.pruefprotokolle = [];
+        TEST.daten.pruefmittel = [{ id: 'pmx', nr: 'PM-9', bezeichnung: 'Grenzlehrdorn', mass: '5.45 / 5.55', ort_art: 'schrank', status: 'aktiv' }, { id: 'pst1', nr: 'PS-1', bezeichnung: 'Prüfstift', mass: '2.98', ort_art: 'schrank', status: 'aktiv' }, { id: 'pst2', nr: 'PS-2', bezeichnung: 'Prüfstift', mass: '3.02', ort_art: 'schrank', status: 'aktiv' }];
+        TEST.rpc.pruefmittel_pruefstand_lesen = () => [{ id: 'pmx', intervall_monate: 12, letzte_pruefung: '2024-01-01' }];
+        const m = (TEST.daten.machines || [])[0];
+        // Nachbau der Funktionen aus sql/pruefmittel-ausbuchen-alle.sql
+        TEST.rpc.pruefmittel_suchen_lesen = () => TEST.daten.pruefmittel;
+        TEST.rpc.pruefmittel_schrank_lesen = () => TEST.daten.pruefmittel.filter(p => p.ort_art === 'schrank');
+        TEST.rpc.pruefmittel_ausbuchen = (a) => { const j = TEST.daten.jobs.find(x => x.id === a.p_job); let n = 0;
+          TEST.daten.pruefmittel.forEach(p => { if (a.p_ids.includes(p.id) && p.ort_art === 'schrank') { p.ort_art = 'maschine'; p.machine_id = j.machine_id; p.job_id = j.id; n++; } }); return n; };
+        TEST.daten.jobs.push({ id: 'jpb1', job_number: '99999-0001', fa_nr: '2026000111', plan_status: 'ruesten', planned_from: '2026-11-20', target_quantity: 800, machine_id: m && m.id, material_bez: 'X10CrNiS18-9 rd 011 mm h8', material_dm: 11 },
+                             { id: 'jpb2', job_number: '99999-0001', fa_nr: '2025000999', plan_status: 'fertig', planned_from: '2026-11-01', ended_at: new Date(Date.now() - 3*86400000).toISOString(), target_quantity: 500 }); }""", STAMM)
+    pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(800)
+    pg.evaluate("() => { TEST.daten.pruef_stamm[0].zeilen.push({ id: 'n6', nr: '6', soll: 'Schnitt A-A', pm: '' }, { id: 'n7', nr: '7', soll: '○ 0.02', pm: 'Messuhr' }); delete TEST.daten.pruef_stamm[0].kopf.bestaetigt; }")
+    pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(800)
+    pg.evaluate("() => { const b = [...document.querySelectorAll('[data-qs=pruefberichte], .nav a, .nav button, .reiter button, .reiter a')].find(x => x.offsetParent && /Prüfberichte/.test(x.textContent)); b && b.click(); }")
+    pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(500)
+    suche(pg)
+    pg.click("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]"); pg.wait_for_selector("[data-pbcheckliste]"); pg.wait_for_timeout(300)
+    if pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").count(): pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click(); pg.wait_for_timeout(300)
+    pg.click("#pb-check-anpassen"); pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000); pg.wait_for_timeout(500)
+    pruefe(pg.locator("[data-pstformlage] [data-formlage-knopf]").count() == 20, "Form und Lage als offene Liste links")
+    pruefe(pg.locator("[data-formlage-auf]").count() == 0, "kein Aufklapp-Knopf mehr")
+    # Vermutete Abschnitte
+    pruefe(pg.locator("[data-pstvermutet]").count() == 1 and "Schnitt A-A" in pg.inner_text("[data-pstvermutet]"), "„Schnitt A-A“ als Abschnitt vermutet")
+    pg.screenshot(path="/tmp/pst_typ_1.png")
+    pg.click("[data-pstvermutet]"); pg.wait_for_timeout(200)
+    pruefe(pg.locator(".pst-abschnitt input[value='Schnitt A-A']").count() == 1, "umgewandelt in Abschnitt")
+    # Typ links: Zeile antippen, Mass ↔ Abschnitt
+    pg.locator(".pst-soll").nth(1).click()
+    pruefe("pst-typ--an" in (pg.get_attribute("[data-psttyp-knopf=mass]", "class") or ""), "Typ Mass leuchtet bei einem Mass")
+    pg.click("[data-psttyp-knopf=abschnitt]"); pg.wait_for_timeout(200)
+    pruefe(pg.locator(".pst-abschnitt input[value='12.0 +0.1/-0']").count() == 1, "Mass zu Abschnitt gemacht")
+    pg.click("[data-psttyp-knopf=mass]"); pg.wait_for_timeout(200)
+    pruefe(pg.locator(".pst-abschnitt input[value='12.0 +0.1/-0']").count() == 0 and pg.locator(".pst-soll[value='12.0 +0.1/-0']").count() == 1 and pg.locator("[data-pstzeile=n2] .pst-c-nr input").input_value() == "2", "und wieder zurück zu Mass, Nr. bleibt 2")
+    # Symbol ersetzen: Rundheit → Zylinderform
+    soll7 = pg.locator(".pst-soll[value='○ 0.02']")
+    soll7.click()
+    pg.click("[data-pstformlage] [data-formlage-knopf='⌭']"); pg.wait_for_timeout(200)
+    pruefe(pg.locator(".pst-soll[value='⌭ 0.02']").count() == 1, "Rundheit durch Zylinderform ersetzt")
+    pg.click("[data-pstformlage] [data-formlage-knopf='Ⓜ']"); pg.wait_for_timeout(200)
+    pruefe(pg.locator(".pst-soll[value*='⌭']").first.input_value().count("Ⓜ") == 1, "Zusatz Ⓜ wird eingesetzt, nicht ersetzt")
+    # Schalter abhaken / Zahl rechts neben dem Blatt
+    pruefe(pg.locator("[data-pstmessart]").count() >= 6, "Schalter je Mass")
+    box = pg.locator("[data-pstmessart=n3]").bounding_box(); blatt = pg.locator("[data-pstseite='1']").bounding_box()
+    pruefe(box["x"] >= blatt["x"] + blatt["width"] - 2, "Schalter rechts neben dem Blatt: %s / %s" % (box["x"], blatt["x"] + blatt["width"]))
+    pg.click("[data-pstmessart=n3] [data-pstmessart-knopf=io]"); pg.wait_for_timeout(200)
+    pg.screenshot(path="/tmp/pst_typ_2.png")
+    pg.click("#pst-blatt-zu"); pg.wait_for_timeout(800)
+    if pg.locator(".dialog-huelle [data-ja]").count(): pg.locator(".dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(600)
+    z = pg.evaluate("() => TEST.daten.pruef_stamm[0].zeilen")
+    n3 = [x for x in z if x.get("id") == "n3"]
+    pruefe(n3 and n3[0].get("art") == "io", "Art abhaken gespeichert: %s" % (n3[0] if n3 else z))
+    pruefe(any(x.get("abschnitt") == "Schnitt A-A" for x in z), "Abschnitt gespeichert")
+    # Im Protokoll: Knopf statt Zahlenfeld
+    pg.wait_for_selector("[data-pbcheckliste]", timeout=8000)
+    for c in pg.locator("[data-pbcheck]").all(): c.check()
+    pg.click("#pb-check-quittieren"); pg.wait_for_timeout(400)
+    if pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").count(): pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click()
+    pg.wait_for_selector("#pb-blatt", timeout=8000); pg.wait_for_timeout(400)
+    io = pg.locator("button.pb-io--feld[data-pbist='n3-0']")
+    pruefe(io.count() == 1, "Protokoll: Mass 3 zum Abhaken")
+    io.click(); pg.wait_for_timeout(150)
+    pruefe(io.inner_text() == "i.O.", "Antippen gibt i.O.: " + io.inner_text())
+    io.click(); pg.wait_for_timeout(150)
+    pruefe(io.inner_text() == "n.i.O." and "pb-ist--schlecht" in io.get_attribute("class"), "nochmals n.i.O. rot")
+    pruefe(pg.locator("input[data-pbist='n1-0']").count() == 1, "andere Masse mit Zahl")
+    pg.screenshot(path="/tmp/pst_typ_3.png")
+    pruefe(not pf, "keine Seitenfehler: %s" % pf)
+    br.close()
+print("Fehler: " + (", ".join(fehler) if fehler else "keine"))

@@ -19253,3 +19253,28 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
 /* Weisser Knopf „Bearbeiten“/„Vorschau“ in der Leiste: beim Darüberfahren
    wurde er fast durchsichtig, die dunkle Schrift war weg */
 .pst-leiste-knoepfe .knopf.pst-vorschau-an:hover:not(:disabled) { background: #e8eef6; }
+
+/* 1.1101.0: Masse-Blatt – Typ der Zeile (Mass/Abschnitt) und Form- und Lagetoleranzen als offene Liste links */
+.pst-seitenleiste .pst-typ, .pst-seitenleiste .pst-formlage { display: flex; flex-direction: column; gap: 4px; }
+.pst-seitenleiste .pst-typ small, .pst-seitenleiste .pst-formlage small { color: #c8d2de; font-size: .78rem; }
+.pst-typ__knoepfe { display: flex; gap: 4px; }
+.pst-typ__knoepfe .knopf { flex: 1; justify-content: center; }
+.pst-seitenleiste .knopf.pst-typ--an { background: #fff; color: #003884; border-color: #fff; font-weight: 600; }
+.pst-seitenleiste .knopf.pst-vermutet { white-space: normal; text-align: left; border-color: #f0b429; background: rgba(255,200,80,.15); }
+.pst-formlage__liste { display: grid; grid-template-columns: repeat(5, 36px); gap: 4px; }
+.pst-formlage__liste button { width: 36px; height: 34px; font-size: 18px; line-height: 1; border: 1px solid #5a6472; border-radius: 6px; background: transparent; color: #fff; cursor: pointer; padding: 0; }
+.pst-formlage__liste button:hover { background: rgba(255,255,255,.12); border-color: #fff; }
+.pst-a4-tabelle tr.pst-aktiv > td:first-child { box-shadow: inset 3px 0 0 #003884; }
+/* 1.1101.0: Schalter je Mass rechts neben dem Blatt: abhaken oder Zahl */
+.pst-wie-protokoll tbody tr { position: relative; }
+.pst-art { position: absolute; left: calc(100% + 58px); top: 50%; transform: translateY(-50%); display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: #2a3240; }
+.pst-art button { min-width: 30px; height: 26px; padding: 0 4px; border: 0; border-radius: 5px; background: transparent; color: #c8d2de; font-size: 12px; cursor: pointer; }
+.pst-art button:first-child { font-size: 17px; line-height: 1; }
+.pst-art button.an { background: #fff; color: #003884; font-weight: 700; }
+.pst-art button:disabled { cursor: default; }
+.pst-art button:disabled:not(.an) { opacity: .45; }
+.pb-io--feld { width: 100%; min-height: 28px; }
+@media (max-width: 1000px) { .pst-art { left: auto; right: -2px; top: auto; bottom: -2px; transform: none; scale: .8; transform-origin: bottom right; } }
+.pb-io.pb-io--feld { min-width: 0; padding: 0 2px; font-size: 13px; }
+.pb-io.pb-io--feld.pb-ist--schlecht { color: #c00; font-weight: 700; border-color: #c00; background: #fff0f0; }
+.pb-io.pb-io--feld.pb-ist--gut { color: #0a7a2f; font-weight: 600; }

@@ -1953,10 +1953,15 @@ function useWinmuxRoh(ref, wert, an, setzen) {
   }, [wert, an]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function IstFeld({ wert, t, an, setzen, name }) {
-  const e = istPruefen(wert, t);
+// Masse zum Abhaken (seit 1.1101.0, in der Vorlage rechts neben dem Blatt
+// umgeschaltet, `art: "io"`): statt Zahl ein Knopf i.O. → n.i.O. → leer
+const ioWeiter = (v) => (istPruefen(v, null) === "schlecht" ? "" : istPruefen(v, null) === "gut" ? "n.i.O." : "i.O.");
+function IstFeld({ wert, t, an, setzen, name, io }) {
+  const e = istPruefen(wert, io ? null : t);
   const ref = useRef(null);
   useWinmuxRoh(ref, wert, an, setzen);
+  if (io) return <button type="button" className={"pb-io pb-io--feld" + (e ? " pb-ist--" + e : "")} data-pbist={name} disabled={!an}
+    title="Antippen: i.O. → n.i.O. → leer" onClick={() => setzen(ioWeiter(wert))}>{wert || "☐"}</button>;
   return <input ref={ref} className={"pb-ist" + (e ? " pb-ist--" + e : "")} value={wert || ""} disabled={!an} data-pbist={name}
     inputMode="decimal" onChange={(x) => setzen(x.target.value)} />;
 }
@@ -1989,7 +1994,7 @@ function TeileTabelle({ zeilen, w, schreibt, aendern }) {
             : (
               <tr key={z.id}>
                 <SollZelle z={z} />
-                {[...Array(TEILE)].map((_, i) => <td key={i}><IstFeld wert={(w.werte[z.id] || [])[i]} t={tolVon(z)} an={schreibt} name={z.id + "-" + i} setzen={(v) => setze(z.id, i, v)} /></td>)}
+                {[...Array(TEILE)].map((_, i) => <td key={i}><IstFeld wert={(w.werte[z.id] || [])[i]} t={tolVon(z)} io={z.art === "io"} an={schreibt} name={z.id + "-" + i} setzen={(v) => setze(z.id, i, v)} /></td>)}
                 <td className="pb-pm">{pmAnzeige(z)}</td>
               </tr>
             ))}
@@ -2163,7 +2168,7 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
           <table className="pb-tabelle pb-messdaten__tabelle">
             <thead>
               <tr><th className="pb-messdaten__teil">Teil</th>{masseL.map((z) => {
-                const ohneTol = !tolVon(z);
+                const ohneTol = z.art === "io" || (z.art !== "zahl" && !tolVon(z));
                 return <th key={z.id} title={pmAnzeige(z)}><b>{z.nr}</b><br /><small><Gdt t={z.soll} /></small>
                   {ohneTol && schreibt ? <><br /><button type="button" className="knopf knopf--klein" data-pballeio={z.id} onClick={() => alleIo(z)}>alle i.O.</button></> : null}</th>;
               })}</tr>
@@ -2174,7 +2179,7 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
                   <td className="pb-messdaten__teil">{i + 1}</td>
                   {masseL.map((z, zi) => {
                     const v = ((w.werte[z.id] || {}).m || [])[i] ?? "", t = tolVon(z), e = istPruefen(v, t);
-                    if (!t) return <td key={z.id}><button type="button" className={"pb-io" + (e ? " pb-ist--" + e : "")} data-pbm={zi + "-" + i} disabled={!schreibt}
+                    if (z.art === "io" || (z.art !== "zahl" && !t)) return <td key={z.id}><button type="button" className={"pb-io" + (e ? " pb-ist--" + e : "")} data-pbm={zi + "-" + i} disabled={!schreibt}
                       onClick={() => setze(z, i, knopf(v))}>{v || "–"}</button></td>;
                     return <td key={z.id}><MessFeld klasse={"pb-ist" + (e ? " pb-ist--" + e : "")} name={zi + "-" + i} wert={v} an={schreibt}
                       setzen={(x) => setze(z, i, x)} /></td>;
@@ -2310,7 +2315,7 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
           {liste.map((z) => (
             <tr key={z.id}>
               <SollZelle z={z} />
-              {proben.map((pr) => <td key={pr.id}><IstFeld wert={(pr.w || {})[z.id]} t={tolVon(z)} an={schreibt} name={z.id + "-" + pr.id}
+              {proben.map((pr) => <td key={pr.id}><IstFeld wert={(pr.w || {})[z.id]} t={tolVon(z)} io={z.art === "io"} an={schreibt} name={z.id + "-" + pr.id}
                 setzen={(v) => probeSetzen(pr.id, (p) => ({ ...p, w: { ...(p.w || {}), [z.id]: v } }))} /></td>)}
               <td className="pb-pm">{pmAnzeige(z)}</td>
             </tr>

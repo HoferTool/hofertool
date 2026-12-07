@@ -152,6 +152,8 @@ export function berichtAusExcel(roh) {
     if (!nr && /(übrig|restlich|weitere)\S*\s+mass\S*.*seite\s*\d/i.test(soll)) continue;
     if (!nr && soll && !pm && ist.every((x) => !x)) { zeilen.push({ abschnitt: soll }); continue; }
     if (!pm && !bild && ist.every((x) => !x) && nachProduktion(soll)) { zeilen.push({ abschnitt: soll, nach: true }); continue; }
+    // „Schnitt A-A“, „Ansicht X“ … sind Überschriften, keine Masse (seit 1.1101.0)
+    if (!pm && !bild && ist.every((x) => !x) && wieAbschnitt(soll)) { zeilen.push({ abschnitt: soll }); continue; }
     if (nr && !soll && !bild) { ohneSoll++; continue; }   // leere Zeile mit Nummer: nichts zu prüfen
     zeilen.push(bild ? { nr, soll, pm, _bild: bild } : { nr, soll, pm });
   }
@@ -168,6 +170,35 @@ export function berichtAusExcel(roh) {
 const NACH_PROD = /^(ZA\b|zusatz\w*\s*arbeit|oberfl[äa]che\b|(end)?ma(ss|ß)e?\s+nach\b|(detail\s+\w+\s*[-–:]\s*)?ma(ss|ß)e?\s+nach\b|nach\s+(dem|der|den)\b|h[äa]rter\w*|w[äa]rmebehandl\w*|therm\.?\s*behandl\w*|galvani\w*|vernickel\w*|verchrom\w*|trovalis\w*|eloxi\w*|br[üu]nier\w*)/i;
 export const nachProduktion = (t) => NACH_PROD.test(String(t || "").trim());
 // Schon gespeicherte Masse: solche Zeilen ohne Prüfmittel ebenso als Absatz
+// Seit 1.1101.0 (Patrick 7. Dezember 2026: „prüfmasse (angeblich prüfmasse) zu
+// abschnitt wechseln, wie Schnitt … oder Ansicht …“): solche Zeilen kamen aus
+// dem Excel als Mass, sind aber Überschriften. Erkannt nur ohne Zahl mit
+// Komma/Punkt und ohne Ø/±, damit „Detail Ø 3.5“ ein Mass bleibt.
+const WIE_ABSCHNITT = /^(schnitt|ansicht|detail|querschnitt|l[äa]ngsschnitt|teilschnitt|draufsicht|seitenansicht|vorderansicht|r[üu]ckansicht)\b/i;
+export const wieAbschnitt = (t) => {
+  const s = String(t || "").trim();
+  return !!s && WIE_ABSCHNITT.test(s) && !/\d[.,]\d|[Ø⌀±]/.test(s) && !toleranz(s);
+};
+// Zeilen eines Masse-Blatts zu Mass oder Abschnitt machen (Typ ändern im Masse-Blatt).
+// Mass → Abschnitt nimmt den Soll-Text (sonst die Nr.) als Überschrift,
+// Abschnitt → Mass bekommt die nächste freie Nummer und den Text als Soll.
+// merk (Map, nur im Blatt): so kommt ein Mass, das kurz Abschnitt war, mit Nr. und Prüfmittel zurück.
+export function zeilenTyp(zeilen, ids, typ, merk) {
+  const nrn = (zeilen || []).map((z) => parseInt(z.nr, 10)).filter((n) => !isNaN(n));
+  let naechste = (nrn.length ? Math.max(...nrn) : 0) + 1;
+  return (zeilen || []).map((z) => {
+    if (!ids.has(z.id)) return z;
+    const istAb = "abschnitt" in z;
+    if (typ === "abschnitt" && !istAb) { if (merk) merk.set(z.id, z); return { id: z.id, abschnitt: String(z.soll || "").trim() || String(z.nr || "").trim() }; }
+    if (typ === "mass" && istAb) {
+      const vorher = merk && merk.get(z.id);
+      if (vorher) return { ...vorher, soll: z.abschnitt || "" };
+      return { id: z.id, nr: String(naechste++), soll: z.abschnitt || "", pm: "" };
+    }
+    return z;
+  });
+}
+
 export function nachProdAbsaetze(zeilen) {
   return (zeilen || []).map((z) => (!z || z.abschnitt !== undefined || z.pm || bildVon(z) || z.tol || !nachProduktion(z.soll)
     ? z : { abschnitt: z.soll, nach: true, id: z.id }));

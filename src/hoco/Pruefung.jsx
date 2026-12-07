@@ -14,9 +14,9 @@ import { STIL, briefkopf } from "../seiten/qs/achtdBlatt.js";
 import { alt } from "../bruecke.jsx";
 import {
   ARTEN, aqlZahl, niveauNorm, stammMitMassen, stammSpeichern, excelMasse, zeilenId, toleranz, toleranzText, fehltTabelle, lehrenAus,
-  bildVon, massBildHochladen, kopfInStammdaten, pmAnzeige, aqlLlAusErp, aqlAusErp, artenAusErp,
+  bildVon, massBildHochladen, kopfInStammdaten, pmAnzeige, aqlLlAusErp, aqlAusErp, artenAusErp, zeilenTyp, wieAbschnitt,
 } from "../daten/pruefbericht.js";
-import { FormLage } from "../einrichtblatt/markiert.jsx";
+import { FORM_LAGE } from "../teile/zeichenListe.js";
 import { masseInQsOeffnen } from "../seiten/qs/qsSprung.js";
 import { pmWaehlen, pmAutomatisch } from "./PmWahl.jsx";
 import { useEntwurfZurueck } from "../teile/lokalZurueck.js";
@@ -198,6 +198,11 @@ export function zeilenOrdnen(zeilen, ids, vor) {
   return rest;
 }
 
+// Die eigentlichen Arten der Form- und Lagetoleranzen (Geradheit bis Gesamtlauf), ohne
+// Zusätze wie Ⓜ, ° oder ⌀: nur diese ersetzen einander beim Typ ändern
+const ARTEN_GDT = new Set(FORM_LAGE.slice(0, FORM_LAGE.findIndex(([z]) => z === "Ⓜ")).map(([z]) => z));
+const ARTEN_RE = new RegExp("[" + [...ARTEN_GDT].join("").replace(/[\]\\^-]/g, "\\$&") + "]");
+
 // Auch für die Vorlage in QS → Prüfberichte gebraucht (seit 1.872.0), dort
 // mit eigenem Titel und Knopf Drucken (titel, weiterText, label, extra, zuText).
 export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, zeileWeg, zeilenLeeren, zeilenWeg, zeileDazu, schieben, ordnen, neuFokus, geaendert, laeuft, speichern, zu, titel, weiterText, label, extra, zuText, standSetzen, zusatz }) {
@@ -339,14 +344,56 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
   // (seit 1.867.0, Wunsch Patrick 26. November 2026: „die form und lage
   // toleranzen … als symbol einfügbar“)
   const sollFeld = useRef(null);
+  // Typ eines Masses ändern (seit 1.1101.0, Patrick 7. Dezember 2026: „man soll den
+  // typ auch ändern können, also anklicken und typ links anklicken, ohne dropdown
+  // sondern eine auflistung“): Die Form- und Lagetoleranzen stehen links offen als
+  // Liste. Steht im Soll schon eine (z. B. ○), ersetzt ein Tipp sie durch die neue,
+  // sonst kommt sie an die Stelle des Zeigers. Sind Zeilen markiert (Nummer links),
+  // gilt es für alle markierten Masse.
   const zeichenEinsetzen = (zeichen) => {
+    const art = ARTEN_GDT.has(zeichen);
+    const marks = markiert.filter((id) => { const z = w.zeilen[idx(id)]; return z && !("abschnitt" in z); });
     const el = sollFeld.current;
-    if (!el || !el.isConnected) { alt.meldung("Zuerst ins Feld Soll tippen.", "warn"); return; }
+    const feldDa = el && el.isConnected && !el.disabled;
+    if (!feldDa || (marks.length && !marks.includes(el.getAttribute("data-pstfokus")))) {
+      if (!marks.length) { alt.meldung("Zuerst ins Feld Soll tippen oder Zeilen markieren.", "warn"); return; }
+      for (const id of marks) {
+        const z = w.zeilen[idx(id)];
+        const alt0 = String(z.soll || "");
+        zeileSetzen(id, "soll", art && ARTEN_RE.test(alt0) ? alt0.replace(ARTEN_RE, zeichen) : zeichen + (alt0 ? " " + alt0 : ""));
+      }
+      return;
+    }
     const id = el.getAttribute("data-pstfokus");
+    if (art && ARTEN_RE.test(el.value)) {
+      const pos = el.value.search(ARTEN_RE);
+      zeileSetzen(id, "soll", el.value.replace(ARTEN_RE, zeichen));
+      requestAnimationFrame(() => { try { el.focus(); el.setSelectionRange(pos + 1, pos + 1); } catch (_) { /* egal */ } });
+      return;
+    }
     const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a;
     const neu = el.value.slice(0, a) + zeichen + el.value.slice(b);
     zeileSetzen(id, "soll", neu);
     requestAnimationFrame(() => { try { el.focus(); el.setSelectionRange(a + zeichen.length, a + zeichen.length); } catch (_) { /* egal */ } });
+  };
+  // Mass ↔ Abschnitt (seit 1.1101.0, Patrick: „prüfmasse (angeblich prüfmasse) zu
+  // abschnitt wechseln, wie Schnitt … oder Ansicht …“): gilt für die markierten
+  // Zeilen, sonst für die Zeile, in der man zuletzt getippt hat.
+  const [aktiv, setAktiv] = useState(null);
+  const typMerk = useRef(new Map());
+  const ziel = markiert.length ? markiert : aktiv && idx(aktiv) >= 0 ? [aktiv] : [];
+  const zielTyp = ziel.length && ziel.every((id) => "abschnitt" in w.zeilen[idx(id)]) ? "abschnitt"
+    : ziel.length && ziel.every((id) => !("abschnitt" in w.zeilen[idx(id)])) ? "mass" : null;
+  const typSetzen = (typ) => {
+    if (!ziel.length) { alt.meldung("Zuerst eine Zeile antippen oder markieren.", "warn"); return; }
+    if (!standSetzen) return;
+    const ids = new Set(ziel);
+    standSetzen((x) => ({ ...x, zeilen: zeilenTyp(x.zeilen, ids, typ, typMerk.current) }));
+  };
+  const vermutet = w.zeilen.filter((z) => !("abschnitt" in z) && !z.pm && !bildVon(z) && wieAbschnitt(z.soll));
+  const vermuteteUmwandeln = () => {
+    const ids = new Set(vermutet.map((z) => z.id));
+    standSetzen((x) => ({ ...x, zeilen: zeilenTyp(x.zeilen, ids, "abschnitt", typMerk.current) }));
   };
   // Lehren, die nur als Text dastehen, beim Öffnen gleich mit dem passenden Mittel der
   // Verwaltung verbinden (seit 1.939.0); was nicht passt, bleibt zum Wählen von Hand
@@ -428,8 +475,25 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
               <span className="pst-zeichen" data-pstzeichen="">
                 {["Ø", "±"].map((z) => <button key={z} type="button" className="knopf knopf--klein" data-pstzeichen-knopf={z}
                   title={z + " einfügen"} onMouseDown={(e) => e.preventDefault()} onClick={() => zeichenEinsetzen(z)}>{z}</button>)}
-                <FormLage behalten={(e) => e.preventDefault()} einsetzen={zeichenEinsetzen} />
               </span>
+              {standSetzen ? <div className="pst-typ" data-psttyp="">
+                <small>Typ der Zeile{ziel.length > 1 ? " (" + ziel.length + " markiert)" : ""}</small>
+                <div className="pst-typ__knoepfe">
+                  {[["mass", "Mass"], ["abschnitt", "Abschnitt"]].map(([k, t]) => <button key={k} type="button" data-psttyp-knopf={k}
+                    className={"knopf knopf--klein" + (zielTyp === k ? " pst-typ--an" : "")} disabled={!ziel.length}
+                    onMouseDown={(e) => e.preventDefault()} onClick={() => typSetzen(k)}>{t}</button>)}
+                </div>
+              </div> : null}
+              {standSetzen && vermutet.length ? <button type="button" className="knopf knopf--klein pst-vermutet" data-pstvermutet=""
+                title={vermutet.map((z) => z.soll).join(", ")} onClick={vermuteteUmwandeln}>
+                {vermutet.length === 1 ? "„" + vermutet[0].soll + "“ ist wohl ein Abschnitt: umwandeln" : vermutet.length + " Zeilen wie „" + vermutet[0].soll + "“ sind wohl Abschnitte: umwandeln"}</button> : null}
+              <div className="pst-formlage" data-pstformlage="">
+                <small>Form und Lage (antippen = einsetzen bzw. ersetzen)</small>
+                <div className="pst-formlage__liste">
+                  {FORM_LAGE.map(([z, titel]) => <button key={z} type="button" title={titel} aria-label={titel} data-formlage-knopf={z}
+                    onMouseDown={(e) => e.preventDefault()} onClick={() => zeichenEinsetzen(z)}><span className="gdt">{z}</span></button>)}
+                </div>
+              </div>
               <button type="button" className="knopf knopf--klein" id="pst-mass-neu" onClick={() => zeileDazu(false)}>+ Mass</button>
               <button type="button" className="knopf knopf--klein" id="pst-abschnitt-neu" onClick={() => zeileDazu(true)}>+ Abschnitt</button>
               {markiert.length ? <span className="pst-markleiste" data-pstmarkleiste="">
@@ -466,13 +530,13 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                 <th>Prüfmittel/Hinweis</th>{vorschau ? null : <><th className="pst-c-ll" title="Kommt auf die Langläufer-Liste">LL</th><th className="pst-c-ll pst-c-aql" title="Wird bei der AQL-Prüfung gemessen (ohne Häkchen: alle Masse)">AQL</th></>}</tr></thead>
               <tbody>
                 {seite.map(({ z, i }) => "abschnitt" in z ? (
-                  <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "") + zugKlasse(z.id)} data-pstzeile={z.id}>
+                  <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "") + (aktiv === z.id && schreibt ? " pst-aktiv" : "") + zugKlasse(z.id)} data-pstzeile={z.id} onFocus={() => setAktiv(z.id)}>
                     {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{ordnen ? <span className="pst-griff" data-pstgriff={z.id} title="Packen und ziehen zum Verschieben" onPointerDown={griffDown(z.id)} /> : null}<span className="pst-kopfnr">{i + 1}</span></td> : null}
                     <td colSpan={vorschau ? 8 : 10}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
                       onChange={(e) => zeileSetzen(z.id, "abschnitt", e.target.value)} onKeyDown={enter(i)} /></td>
                   </tr>
                 ) : (
-                  <tr key={z.id} className={(mark.has(z.id) ? "pst-markiert" : "") + zugKlasse(z.id)} data-pstzeile={z.id}>
+                  <tr key={z.id} className={(mark.has(z.id) ? "pst-markiert" : "") + (aktiv === z.id && schreibt ? " pst-aktiv" : "") + zugKlasse(z.id)} data-pstzeile={z.id} onFocus={() => setAktiv(z.id)}>
                     {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{ordnen ? <span className="pst-griff" data-pstgriff={z.id} title="Packen und ziehen zum Verschieben" onPointerDown={griffDown(z.id)} /> : null}<span className="pst-kopfnr">{i + 1}</span></td> : null}
                     <td className="pst-c-nr"><input value={z.nr || ""} disabled={!schreibt} onChange={(e) => zeileSetzen(z.id, "nr", e.target.value)} /></td>
                     <td className="pst-c-soll"><div className="pst-sollzelle">
@@ -499,7 +563,16 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                     {/* Vorschau wirklich wie das Protokoll (1.1013.0, Patrick: „Max und Min
                         sieht man dort ja gar nicht“): ohne Min/Max, LL und AQL */}
                     {vorschau ? null : <><td className="pst-c-ll"><input type="checkbox" checked={!!z.ll} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "ll", !z.ll)} /></td>
-                    <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} /></td></>}
+                    <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} />
+                      {/* Rechts neben dem Blatt: abhaken (i.O./n.i.O.) oder Zahl messen (seit 1.1101.0,
+                          Patrick 7. Dezember 2026: „bei Vorlage entscheiden, ob das Messmasse sind oder
+                          welche man mit OK oder NIO macht … eine leere Box zum Abhaken und 123“) */}
+                      <span className="pst-art" data-pstmessart={z.id} title="Im Protokoll: abhaken (i.O./n.i.O.) oder Zahl eintragen">
+                        <button type="button" className={z.art === "io" ? "an" : ""} data-pstmessart-knopf="io" disabled={!schreibt} title="Abhaken: i.O. / n.i.O."
+                          onMouseDown={(e) => e.preventDefault()} onClick={() => zeileSetzen(z.id, "art", "io")}>☐</button>
+                        <button type="button" className={z.art !== "io" ? "an" : ""} data-pstmessart-knopf="zahl" disabled={!schreibt} title="Zahl messen"
+                          onMouseDown={(e) => e.preventDefault()} onClick={() => zeileSetzen(z.id, "art", "zahl")}>123</button>
+                      </span></td></>}
                   </tr>
                 ))}
               </tbody>
