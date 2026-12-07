@@ -19254,7 +19254,7 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
    wurde er fast durchsichtig, die dunkle Schrift war weg */
 .pst-leiste-knoepfe .knopf.pst-vorschau-an:hover:not(:disabled) { background: #e8eef6; }
 
-/* 1.1101.0: Masse-Blatt – Typ der Zeile (Mass/Abschnitt) und Form- und Lagetoleranzen als offene Liste links */
+/* 1.1102.0: Masse-Blatt – Typ der Zeile (Mass/Abschnitt) und Form- und Lagetoleranzen als offene Liste links */
 .pst-seitenleiste .pst-typ, .pst-seitenleiste .pst-formlage { display: flex; flex-direction: column; gap: 4px; }
 .pst-seitenleiste .pst-typ small, .pst-seitenleiste .pst-formlage small { color: #c8d2de; font-size: .78rem; }
 .pst-typ__knoepfe { display: flex; gap: 4px; }
@@ -19265,7 +19265,7 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
 .pst-formlage__liste button { width: 36px; height: 34px; font-size: 18px; line-height: 1; border: 1px solid #5a6472; border-radius: 6px; background: transparent; color: #fff; cursor: pointer; padding: 0; }
 .pst-formlage__liste button:hover { background: rgba(255,255,255,.12); border-color: #fff; }
 .pst-a4-tabelle tr.pst-aktiv > td:first-child { box-shadow: inset 3px 0 0 #003884; }
-/* 1.1101.0: Schalter je Mass rechts neben dem Blatt: abhaken oder Zahl */
+/* 1.1102.0: Schalter je Mass rechts neben dem Blatt: abhaken oder Zahl */
 .pst-wie-protokoll tbody tr { position: relative; }
 .pst-art { position: absolute; left: calc(100% + 58px); top: 50%; transform: translateY(-50%); display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: #2a3240; }
 .pst-art button { min-width: 30px; height: 26px; padding: 0 4px; border: 0; border-radius: 5px; background: transparent; color: #c8d2de; font-size: 12px; cursor: pointer; }
@@ -19278,3 +19278,7 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
 .pb-io.pb-io--feld { min-width: 0; padding: 0 2px; font-size: 13px; }
 .pb-io.pb-io--feld.pb-ist--schlecht { color: #c00; font-weight: 700; border-color: #c00; background: #fff0f0; }
 .pb-io.pb-io--feld.pb-ist--gut { color: #0a7a2f; font-weight: 600; }
+/* 1.1101.0: Messmittel-Leiste frei verschiebbar (am Titel ziehen), Platz je Gerät gespeichert */
+.mbx-titel { cursor: move; user-select: none; touch-action: none; }
+.mbx-leiste--frei { position: fixed !important; z-index: 900; max-height: calc(100vh - 20px); width: 190px !important; }
+.mbx-leiste--frei { flex-direction: column !important; align-items: stretch !important; }

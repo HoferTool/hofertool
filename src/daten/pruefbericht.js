@@ -152,7 +152,7 @@ export function berichtAusExcel(roh) {
     if (!nr && /(übrig|restlich|weitere)\S*\s+mass\S*.*seite\s*\d/i.test(soll)) continue;
     if (!nr && soll && !pm && ist.every((x) => !x)) { zeilen.push({ abschnitt: soll }); continue; }
     if (!pm && !bild && ist.every((x) => !x) && nachProduktion(soll)) { zeilen.push({ abschnitt: soll, nach: true }); continue; }
-    // „Schnitt A-A“, „Ansicht X“ … sind Überschriften, keine Masse (seit 1.1101.0)
+    // „Schnitt A-A“, „Ansicht X“ … sind Überschriften, keine Masse (seit 1.1102.0)
     if (!pm && !bild && ist.every((x) => !x) && wieAbschnitt(soll)) { zeilen.push({ abschnitt: soll }); continue; }
     if (nr && !soll && !bild) { ohneSoll++; continue; }   // leere Zeile mit Nummer: nichts zu prüfen
     zeilen.push(bild ? { nr, soll, pm, _bild: bild } : { nr, soll, pm });
@@ -170,7 +170,7 @@ export function berichtAusExcel(roh) {
 const NACH_PROD = /^(ZA\b|zusatz\w*\s*arbeit|oberfl[äa]che\b|(end)?ma(ss|ß)e?\s+nach\b|(detail\s+\w+\s*[-–:]\s*)?ma(ss|ß)e?\s+nach\b|nach\s+(dem|der|den)\b|h[äa]rter\w*|w[äa]rmebehandl\w*|therm\.?\s*behandl\w*|galvani\w*|vernickel\w*|verchrom\w*|trovalis\w*|eloxi\w*|br[üu]nier\w*)/i;
 export const nachProduktion = (t) => NACH_PROD.test(String(t || "").trim());
 // Schon gespeicherte Masse: solche Zeilen ohne Prüfmittel ebenso als Absatz
-// Seit 1.1101.0 (Patrick 7. Dezember 2026: „prüfmasse (angeblich prüfmasse) zu
+// Seit 1.1102.0 (Patrick 7. Dezember 2026: „prüfmasse (angeblich prüfmasse) zu
 // abschnitt wechseln, wie Schnitt … oder Ansicht …“): solche Zeilen kamen aus
 // dem Excel als Mass, sind aber Überschriften. Erkannt nur ohne Zahl mit
 // Komma/Punkt und ohne Ø/±, damit „Detail Ø 3.5“ ein Mass bleibt.

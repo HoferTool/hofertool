@@ -1,5 +1,5 @@
 # Prüfmasse im Masse-Blatt: Typ der Zeile (Mass/Abschnitt), „Schnitt …“ erkennen,
-# Form- und Lagetoleranz als offene Liste ersetzen, Schalter abhaken/Zahl (1.1101.0).
+# Form- und Lagetoleranz als offene Liste ersetzen, Schalter abhaken/Zahl (1.1102.0).
 # Nur erfundene Daten.
 import json, time
 from pruefstand import server_starten, FAKE, CH, PORT

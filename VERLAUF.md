@@ -8,13 +8,17 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1101.0 (7. Dezember 2026): Masse-Blatt, Typ der Zeile und Abhaken
+## 1.1102.0 (7. Dezember 2026): Masse-Blatt, Typ der Zeile und Abhaken
 
 Patrick: „prüfmasse (angeblich prüfmasse) zu abschnitt wechseln, wie Schnitt … oder Ansicht …“, „typ ändern, anklicken und typ links anklicken, ohne dropdown sondern eine auflistung“, „bei Vorlage entscheiden, ob das Messmasse sind oder welche man mit OK oder NIO macht … rechts neben dem Blatt … leere Box zum Abhaken und 123“. Links im Masse-Blatt „Typ der Zeile“ Mass / Abschnitt (für markierte Zeilen oder die zuletzt angetippte, `zeilenTyp` in `pruefbericht.js`), Knopf „… ist wohl ein Abschnitt: umwandeln“ für Zeilen wie „Schnitt A-A“ (`wieAbschnitt`, beim Excel-Einlesen gleich als Abschnitt). Form- und Lagetoleranzen stehen links offen als Liste statt ⌖▾; eine Art (Rundheit …) ersetzt die schon im Soll stehende. Rechts neben jedem Mass Schalter ☐ / 123 (`art: "io"`/`"zahl"` in der Zeile); im Protokoll (Erstteil, Endkontrolle, LL, AQL-Messdaten) haben „io“-Masse statt Zahlenfeld einen Knopf i.O. → n.i.O. → leer, im leeren Druckprotokoll „☐ i.O. ☐ n.i.O.“. Prüfstand `pruefmasse_typ.py`.
 
 ## Claude-Zugang zur Live-Datenbank (6. Dezember 2026)
 
 Patrick: „finde einen Weg, dass du es selber machen kannst“. `sql/claude-zugang.sql` (Funktion `claude_sql` mit Schlüssel im Kopf, Protokoll), `skripte/claude-zugang-einrichten.ps1` (einmal auf Patricks PC: Schlüssel erzeugen, auf LNX01 einspielen), `skripte/live-sql.sh` (Aufruf aus der Claude-Sitzung). Schlüssel nur als Netzwerk-Geheimnis der Claude-Umgebung.
+
+## 1.1101.0 (7. Dezember 2026): Messmittel-Leiste verschiebbar, Zifferntasten wechseln
+
+Patrick: „das Feld für Messmittelauswahl soll überall hin geschoben werden und den Platz sich merken … Nummer drücken, egal ob Numpad oder normal, und es soll gleich wechseln, ohne dass man wieder aufs Feld klicken muss“. `MessboxKnopf.jsx`: am Titel ziehen, Platz je Gerät in `localStorage` (`messbox_platz`), verschoben hängt die Leiste per Portal am body (die Blattseite ist ein Container), Doppelklick auf den Titel stellt zurück. Bei verbundener Box wählen die Tasten 1–4 (oben und Ziffernblock) das Messmittel, auch im Messfeld; andere Textfelder tippen normal. Klick auf ein Messmittel nimmt dem Messfeld den Cursor nicht mehr weg. Prüfstand `pb_messbox.py`.
 
 ## 1.1096.0 (6. Dezember 2026): QS → Prüfberichte, Winmux-Messwerte
 

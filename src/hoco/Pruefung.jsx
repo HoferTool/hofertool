@@ -344,7 +344,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
   // (seit 1.867.0, Wunsch Patrick 26. November 2026: „die form und lage
   // toleranzen … als symbol einfügbar“)
   const sollFeld = useRef(null);
-  // Typ eines Masses ändern (seit 1.1101.0, Patrick 7. Dezember 2026: „man soll den
+  // Typ eines Masses ändern (seit 1.1102.0, Patrick 7. Dezember 2026: „man soll den
   // typ auch ändern können, also anklicken und typ links anklicken, ohne dropdown
   // sondern eine auflistung“): Die Form- und Lagetoleranzen stehen links offen als
   // Liste. Steht im Soll schon eine (z. B. ○), ersetzt ein Tipp sie durch die neue,
@@ -376,7 +376,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
     zeileSetzen(id, "soll", neu);
     requestAnimationFrame(() => { try { el.focus(); el.setSelectionRange(a + zeichen.length, a + zeichen.length); } catch (_) { /* egal */ } });
   };
-  // Mass ↔ Abschnitt (seit 1.1101.0, Patrick: „prüfmasse (angeblich prüfmasse) zu
+  // Mass ↔ Abschnitt (seit 1.1102.0, Patrick: „prüfmasse (angeblich prüfmasse) zu
   // abschnitt wechseln, wie Schnitt … oder Ansicht …“): gilt für die markierten
   // Zeilen, sonst für die Zeile, in der man zuletzt getippt hat.
   const [aktiv, setAktiv] = useState(null);
@@ -564,7 +564,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                         sieht man dort ja gar nicht“): ohne Min/Max, LL und AQL */}
                     {vorschau ? null : <><td className="pst-c-ll"><input type="checkbox" checked={!!z.ll} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "ll", !z.ll)} /></td>
                     <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} />
-                      {/* Rechts neben dem Blatt: abhaken (i.O./n.i.O.) oder Zahl messen (seit 1.1101.0,
+                      {/* Rechts neben dem Blatt: abhaken (i.O./n.i.O.) oder Zahl messen (seit 1.1102.0,
                           Patrick 7. Dezember 2026: „bei Vorlage entscheiden, ob das Messmasse sind oder
                           welche man mit OK oder NIO macht … eine leere Box zum Abhaken und 123“) */}
                       <span className="pst-art" data-pstmessart={z.id} title="Im Protokoll: abhaken (i.O./n.i.O.) oder Zahl eintragen">

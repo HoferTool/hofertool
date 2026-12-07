@@ -1953,7 +1953,7 @@ function useWinmuxRoh(ref, wert, an, setzen) {
   }, [wert, an]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-// Masse zum Abhaken (seit 1.1101.0, in der Vorlage rechts neben dem Blatt
+// Masse zum Abhaken (seit 1.1102.0, in der Vorlage rechts neben dem Blatt
 // umgeschaltet, `art: "io"`): statt Zahl ein Knopf i.O. → n.i.O. → leer
 const ioWeiter = (v) => (istPruefen(v, null) === "schlecht" ? "" : istPruefen(v, null) === "gut" ? "n.i.O." : "i.O.");
 function IstFeld({ wert, t, an, setzen, name, io }) {
