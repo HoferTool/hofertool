@@ -19349,27 +19349,6 @@ body.dunkel .pb-zeile--ohne td { background: #22262c; }
 /* 1.1109.0 AQL Tabelle 1: Spalte Bemerkung je Mass, Prüfmittel dafür schmaler */
 .pb-tabelle--fest col.pb-c-bem { width: 14%; }
 .pb-tabelle--fest:has(col.pb-c-bem) col.pb-c-pm { width: 18%; }
-/* 1.1110.0: grüner OK- und roter n.i.O.-Knopf je Mass beim Ausfüllen (ersetzt den Schalter ☐ / 123 der Vorlage) */
-.pb-tabelle--fest col.pb-c-oknio { width: 104px; }
-.pb-oknio { display: inline-flex; gap: 4px; justify-content: center; }
-.pb-oknio-zelle { text-align: center; white-space: nowrap; }
-.pb-oknio button { min-width: 40px; height: 30px; padding: 0 6px; border-radius: 6px; border: 1px solid transparent; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; touch-action: manipulation; }
-.pb-oknio__ok { background: #1e8e3e; border-color: #177233; }
-.pb-oknio__nio { background: #d93025; border-color: #b3261e; }
-.pb-oknio button:hover { filter: brightness(1.1); }
-.pb-oknio button:active { transform: translateY(1px); }
-.pb-oknio--senkrecht { margin-top: 3px; }
-.pb-oknio--senkrecht button { min-width: 34px; height: 26px; font-size: 12px; padding: 0 4px; }
-body.dunkel .pb-oknio__ok { background: #1e8e3e; color: #fff; }
-body.dunkel .pb-oknio__nio { background: #d93025; color: #fff; }
-@media print { .pb-oknio, .pb-oknio-zelle, .pb-oknio-kopf, col.pb-c-oknio { display: none; } }
-/* Handy: OK / n.i.O. untereinander und schmal, damit die Teil-Spalten Platz behalten */
-@media (max-width: 700px) {
-  .pb-tabelle--fest col.pb-c-oknio { width: 44px; }
-  .pb-oknio-zelle .pb-oknio { flex-direction: column; gap: 3px; }
-  .pb-oknio-zelle .pb-oknio button { min-width: 0; width: 38px; height: 26px; padding: 0; font-size: 11px; }
-  .pb-oknio-zelle { padding-left: 1px; padding-right: 1px; }
-}
 /* Prüfprotokoll im dunklen Modus: „Abschliessen“ beim Darüberfahren dunkelblau statt hellblau,
    sonst weisse Schrift auf Hellblau unlesbar (seit 1.1109.0) */
 body.dunkel .pb-blatt .knopf--haupt:hover:not(:disabled) { background: #0b3d91; }
@@ -19381,6 +19360,24 @@ body.dunkel .pb-blatt .pb-zeile--ohne td, body.dunkel .pb-blatt .pb-zeile--ohne 
 .pb-abschluss__hinweis input { width: 100%; box-sizing: border-box; font: inherit; padding: 3px 6px; border: 1px solid #c8d3df; border-radius: 4px; background: #fff; color: #111; }
 body.dunkel .pb-blatt .pb-abschluss__hinweis input { background: #fff !important; color: #111 !important; -webkit-text-fill-color: #111; border-color: #9aa8b8; }
 
+/* 1.1114.0: OK/n.i.O.-Pad im Prüfprotokoll (ersetzt die Knöpfe je Mass), schwebt und
+   lässt sich am Titel verschieben wie die Messmittel-Leiste */
+.okp { position: fixed; z-index: 60; width: 104px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 6px 8px 8px; background: #fff; border: 1px solid #d5dde6; border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 25, 60, .16); }
+.okp-titel { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; text-align: center; font-size: 12px; font-weight: 600; color: #5a6b7d; padding: 2px 0; }
+.okp-titel:active { cursor: grabbing; }
+.okp button { height: 64px; border-radius: 8px; border: 1px solid transparent; color: #fff; font-weight: 800; font-size: 20px; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.okp-ok { background: #1e8e3e; border-color: #177233; }
+.okp-nio { background: #d93025; border-color: #b3261e; font-size: 17px !important; }
+.okp button:hover { filter: brightness(1.1); }
+.okp button:active { transform: translateY(1px); filter: brightness(.95); }
+body.dunkel .okp { background: #1d2733; border-color: #3a4757; }
+body.dunkel .okp-titel { color: #aeb9c6 !important; }
+body.dunkel .okp-ok { background: #1e8e3e; color: #fff; }
+body.dunkel .okp-nio { background: #d93025; color: #fff; }
+/* Das Feld, das der nächste Tipp aufs Pad füllt */
+#pb-blatt [data-padziel] { outline: 3px solid #1a73e8; outline-offset: -2px; }
+body.dunkel #pb-blatt [data-padziel] { outline-color: #8ab4f8; }
+@media print { .okp { display: none; } #pb-blatt [data-padziel] { outline: none; } }
 /* Prüfbericht: Werkstoff aus der Vorlage in der Material-Zeile (seit 1.1113.0) */
 .pb-mat__werkstoff { font-size: 13px; font-weight: 700; padding: 4px 9px; border: 1px solid #c8d3df; border-radius: 6px; background: #fff; color: #111; white-space: nowrap; }
 body.dunkel .pb-mat__werkstoff { background: #fff; color: #111 !important; }

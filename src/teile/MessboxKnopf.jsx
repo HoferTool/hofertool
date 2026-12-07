@@ -4,7 +4,8 @@
 // Funktion immer links neben Blatt einblenden, ohne Dropdown, sollen alle
 // dort aufgelistet sein“) eine feste Liste statt Auswahlfeld.
 // Nur in Chrome/Edge am PC, das iPad kann keine USB-Box lesen.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useVerschiebbar } from "./verschiebbar.js";
 import { createPortal } from "react-dom";
 import { alt } from "../bruecke.jsx";
 import { hatSerial, messboxAbo, messboxZustand, messboxStill, messboxVerbinden, messboxTrennen,
@@ -15,14 +16,6 @@ import { hatSerial, messboxAbo, messboxZustand, messboxStill, messboxVerbinden, 
 // wechseln, ohne dass man wieder aufs Feld klicken muss“): am Titel ziehen, der Platz
 // bleibt je Gerät (Browser) gespeichert; Doppelklick auf den Titel stellt ihn zurück.
 const PLATZ_SCHLUESSEL = "messbox_platz";
-function platzLesen() {
-  try { const p = JSON.parse(localStorage.getItem(PLATZ_SCHLUESSEL) || "null"); return p && isFinite(p.x) && isFinite(p.y) ? p : null; } catch { return null; }
-}
-// Nie ausserhalb des Bildschirms, auch wenn das Fenster später kleiner ist
-const imBild = (p, el) => {
-  const b = el ? el.offsetWidth : 190, h = el ? Math.min(el.offsetHeight, 120) : 120;
-  return { x: Math.max(0, Math.min(window.innerWidth - b, p.x)), y: Math.max(0, Math.min(window.innerHeight - h, p.y)) };
-};
 // Textfelder ausserhalb der Messfelder (FA Nr., Suche, Bemerkung) tippen Ziffern normal
 function zifferFrei(el) {
   if (!el || !el.matches) return true;
@@ -32,8 +25,7 @@ function zifferFrei(el) {
 
 export default function MessboxLeiste() {
   const [, setN] = useState(0);
-  const [platz, setPlatz] = useState(platzLesen);
-  const leiste = useRef(null);
+  const { platz, ref: leiste, ziehen, zurueck } = useVerschiebbar(PLATZ_SCHLUESSEL);
   useEffect(() => {
     if (!hatSerial()) return undefined;
     const weg = messboxAbo(() => setN((n) => n + 1));
@@ -55,30 +47,9 @@ export default function MessboxLeiste() {
     document.addEventListener("keydown", taste, true);
     return () => document.removeEventListener("keydown", taste, true);
   }, []);
-  // Bei kleinerem Fenster wieder in den Bildschirm holen
-  useEffect(() => {
-    if (!platz) return undefined;
-    const neu = () => setPlatz((p) => (p ? imBild(p, leiste.current) : p));
-    window.addEventListener("resize", neu);
-    return () => window.removeEventListener("resize", neu);
-  }, [!!platz]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!hatSerial()) return null;
   const z = messboxZustand();
 
-  const ziehen = (e) => {
-    if (e.button !== 0 || e.target.closest("button")) return;
-    const el = leiste.current; if (!el) return;
-    e.preventDefault();
-    const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-    let p = { x: r.left, y: r.top };
-    const zug = (x) => { p = imBild({ x: x.clientX - dx, y: x.clientY - dy }, el); setPlatz(p); };
-    const los = () => {
-      window.removeEventListener("pointermove", zug); window.removeEventListener("pointerup", los);
-      try { localStorage.setItem(PLATZ_SCHLUESSEL, JSON.stringify(p)); } catch { /* egal */ }
-    };
-    window.addEventListener("pointermove", zug); window.addEventListener("pointerup", los);
-  };
-  const zurueck = () => { try { localStorage.removeItem(PLATZ_SCHLUESSEL); } catch { /* egal */ } setPlatz(null); };
   // Knöpfe nehmen dem Messfeld den Cursor nicht weg
   const fokusBleibt = (e) => e.preventDefault();
   const an = z.zustand === "an";

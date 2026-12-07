@@ -39,6 +39,7 @@ import AqlFelder from "../../hoco/AqlFelder.jsx";
 import { createPortal } from "react-dom";
 import { winmuxAnzeige, istWinmuxRoh } from "../../teile/winmux.js";
 import MessboxLeiste from "../../teile/MessboxKnopf.jsx";
+import OkNioPad, { usePadSetzen } from "../../teile/OkNioPad.jsx";
 import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { messberichteNachIds, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere } from "../../daten/messberichte.js";
 import { KeyenceBerichte } from "../../teile/Messberichte.jsx";
@@ -1543,6 +1544,8 @@ function Protokoll({ p, zurueck }) {
       {/* Messmittel-Leiste links neben dem Blatt (seit 1.1099.0) */}
       <div className="pb-blatt-reihe">
       {darf() && !w.abgeschlossen_am ? <MessboxLeiste /> : null}
+      {/* OK/n.i.O.-Pad seit 1.1114.0, schwebt (verschiebbar) */}
+      {darf() && !w.abgeschlossen_am ? <OkNioPad /> : null}
       {/* Hinweise aus dem Artikel seit 1.1100.0 rechts neben dem Blatt (Patrick 6. Dezember 2026:
           „Rechts von Blatt anzeigen“); reicht der Platz nicht, stehen sie wie vorher darüber */}
       {art === "erstteil" || art === "endkontrolle" ? <HinweisSeite>
@@ -2052,32 +2055,11 @@ function IstFeld({ wert, t, an, setzen, name, io }) {
   const e = istPruefen(wert, io ? null : t);
   const ref = useRef(null);
   useWinmuxRoh(ref, wert, an, setzen);
-  if (io) return <button type="button" className={"pb-io pb-io--feld" + (e ? " pb-ist--" + e : "")} data-pbist={name} disabled={!an}
+  usePadSetzen(ref, setzen);
+  if (io) return <button ref={ref} type="button" className={"pb-io pb-io--feld" + (e ? " pb-ist--" + e : "")} data-pbist={name} data-wert={wert || ""} disabled={!an}
     title="Antippen: i.O. → n.i.O. → leer" onClick={() => setzen(ioWeiter(wert))}>{wert || "☐"}</button>;
   return <input ref={ref} className={"pb-ist" + (e ? " pb-ist--" + e : "")} value={wert || ""} disabled={!an} data-pbist={name}
     inputMode="decimal" onChange={(x) => setzen(x.target.value)} />;
-}
-
-// Grüner OK- und roter n.i.O.-Knopf je Mass (seit 1.1110.0, Patrick 7. Dezember 2026:
-// „beim ausfüllen links oder rechts einen grünen OK button und einen roten n.i.O
-// button … das man das feld gleich so ausfüllen kann“). Gilt für alle Masse, auch
-// für Zahlenmasse. Ein Tipp füllt das Feld dieses Masses, in dem der Cursor steht,
-// sonst das erste leere. Der Knopf nimmt dem Feld den Cursor nicht weg
-// (onMouseDown), danach wird das Feld verlassen, damit der nächste Tipp das
-// nächste leere Feld füllt und auf dem iPad keine Tastatur offen bleibt.
-function OkNio({ namen, werte, setzen, attr = "data-pbist", senkrecht }) {
-  const tipp = (v) => {
-    const akt = document.activeElement;
-    let i = akt ? namen.indexOf(akt.getAttribute(attr)) : -1;
-    if (i < 0) i = namen.findIndex((_, k) => String(werte[k] ?? "").trim() === "");
-    if (i < 0) { alt.meldung("Alle Felder dieses Masses sind schon ausgefüllt. Zuerst ins Feld tippen, das geändert werden soll.", "warn"); return; }
-    setzen(i, v);
-    if (akt && namen.includes(akt.getAttribute(attr))) akt.blur();
-  };
-  return <span className={"pb-oknio" + (senkrecht ? " pb-oknio--senkrecht" : "")} data-pboknio={namen[0] || ""}>
-    <button type="button" className="pb-oknio__ok" data-pbknopf-ok="" title="Feld mit OK ausfüllen" onMouseDown={(e) => e.preventDefault()} onClick={() => tipp("OK")}>OK</button>
-    <button type="button" className="pb-oknio__nio" data-pbknopf-nio="" title="Feld mit n.i.O. ausfüllen" onMouseDown={(e) => e.preventDefault()} onClick={() => tipp("n.i.O.")}>n.i.O.</button>
-  </span>;
 }
 
 function SollZelle({ z }) {
@@ -2100,16 +2082,14 @@ function TeileTabelle({ zeilen, w, schreibt, aendern }) {
   return (
     <div className="pb-tabelle-huelle">
       <table className="pb-tabelle pb-tabelle--fest" id="pb-tabelle">
-        <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" />{schreibt ? <col className="pb-c-oknio" /> : null}{[...Array(TEILE)].map((_, i) => <col key={i} />)}<col className="pb-c-pm" /></colgroup>
-        <thead><tr><th>Nr.</th><th>Soll</th>{schreibt ? <th className="pb-oknio-kopf" /> : null}{[...Array(TEILE)].map((_, i) => <th key={i}>Teil {i + 1}</th>)}<th>Prüfmittel</th></tr></thead>
+        <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" />{[...Array(TEILE)].map((_, i) => <col key={i} />)}<col className="pb-c-pm" /></colgroup>
+        <thead><tr><th>Nr.</th><th>Soll</th>{[...Array(TEILE)].map((_, i) => <th key={i}>Teil {i + 1}</th>)}<th>Prüfmittel</th></tr></thead>
         <tbody>
           {zeilen.map((z) => z.abschnitt
-            ? <tr key={z.id} className="pb-abschnitt"><td colSpan={TEILE + 3 + (schreibt ? 1 : 0)}>{z.abschnitt}</td></tr>
+            ? <tr key={z.id} className="pb-abschnitt"><td colSpan={TEILE + 3}>{z.abschnitt}</td></tr>
             : (
               <tr key={z.id}>
                 <SollZelle z={z} />
-                {schreibt ? <td className="pb-oknio-zelle"><OkNio namen={[...Array(TEILE)].map((_, i) => z.id + "-" + i)} werte={[...Array(TEILE)].map((_, i) => (w.werte[z.id] || [])[i])}
-                  setzen={(i, v) => setze(z.id, i, v)} /></td> : null}
                 {[...Array(TEILE)].map((_, i) => <td key={i}><IstFeld wert={(w.werte[z.id] || [])[i]} t={tolVon(z)} io={z.art === "io"} an={schreibt} name={z.id + "-" + i} setzen={(v) => setze(z.id, i, v)} /></td>)}
                 <td className="pb-pm">{pmAnzeige(z)}</td>
               </tr>
@@ -2251,7 +2231,15 @@ const hatMess = (v) => Array.isArray(v && v.m) && v.m.some((x) => String(x ?? ""
 function MessFeld({ klasse, name, wert, an, setzen }) {
   const ref = useRef(null);
   useWinmuxRoh(ref, wert, an, setzen);
+  usePadSetzen(ref, setzen);
   return <input ref={ref} className={klasse} data-pbm={name} value={wert} disabled={!an} inputMode="decimal" onChange={(x) => setzen(x.target.value)} />;
+}
+
+// Abhak-Knopf der AQL-Messdaten, nimmt auch Werte vom OK/n.i.O.-Pad an
+function IoKnopf({ klasse, name, wert, an, weiter, setzen }) {
+  const ref = useRef(null);
+  usePadSetzen(ref, setzen);
+  return <button ref={ref} type="button" className={klasse} data-pbm={name} data-wert={wert || ""} disabled={!an} onClick={weiter}>{wert || "–"}</button>;
 }
 
 function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
@@ -2282,8 +2270,6 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
               <tr><th className="pb-messdaten__teil">Teil</th>{masseL.map((z, zi) => {
                 const ohneTol = z.art === "io" || (z.art !== "zahl" && !tolVon(z));
                 return <th key={z.id} title={pmAnzeige(z)}><b>{z.nr}</b><br /><small><Gdt t={z.soll} /></small>
-                  {schreibt ? <><br /><OkNio senkrecht attr="data-pbm" namen={[...Array(n)].map((_, i) => zi + "-" + i)} werte={[...Array(n)].map((_, i) => ((w.werte[z.id] || {}).m || [])[i])}
-                    setzen={(i, v) => setze(z, i, v)} /></> : null}
                   {ohneTol && schreibt ? <><br /><button type="button" className="knopf knopf--klein" data-pballeio={z.id} onClick={() => alleIo(z)}>alle i.O.</button></> : null}</th>;
               })}</tr>
             </thead>
@@ -2293,8 +2279,8 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
                   <td className="pb-messdaten__teil">{i + 1}</td>
                   {masseL.map((z, zi) => {
                     const v = ((w.werte[z.id] || {}).m || [])[i] ?? "", t = tolVon(z), e = istPruefen(v, t);
-                    if (z.art === "io" || (z.art !== "zahl" && !t)) return <td key={z.id}><button type="button" className={"pb-io" + (e ? " pb-ist--" + e : "")} data-pbm={zi + "-" + i} disabled={!schreibt}
-                      onClick={() => setze(z, i, knopf(v))}>{v || "–"}</button></td>;
+                    if (z.art === "io" || (z.art !== "zahl" && !t)) return <td key={z.id}><IoKnopf klasse={"pb-io" + (e ? " pb-ist--" + e : "")} name={zi + "-" + i} wert={v} an={schreibt}
+                      weiter={() => setze(z, i, knopf(v))} setzen={(x) => setze(z, i, x)} /></td>;
                     return <td key={z.id}><MessFeld klasse={"pb-ist" + (e ? " pb-ist--" + e : "")} name={zi + "-" + i} wert={v} an={schreibt}
                       setzen={(x) => setze(z, i, x)} /></td>;
                   })}
@@ -2424,7 +2410,7 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
       </div>
       <table className="pb-tabelle" id="pb-tabelle">
         <thead>
-          <tr><th>Nr.</th><th>Soll</th>{schreibt && proben.length ? <th className="pb-oknio-kopf" /> : null}
+          <tr><th>Nr.</th><th>Soll</th>
             {proben.map((pr) => (
               <th key={pr.id} className="pb-probe" data-pbprobe={pr.id}>
                 <input type="date" value={pr.datum} disabled={!schreibt} onChange={(x) => probeSetzen(pr.id, (p) => ({ ...p, datum: x.target.value }))} />
@@ -2440,14 +2426,12 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
           {liste.map((z) => (
             <tr key={z.id}>
               <SollZelle z={z} />
-              {schreibt && proben.length ? <td className="pb-oknio-zelle"><OkNio namen={proben.map((pr) => z.id + "-" + pr.id)} werte={proben.map((pr) => (pr.w || {})[z.id])}
-                setzen={(i, v) => probeSetzen(proben[i].id, (p) => ({ ...p, w: { ...(p.w || {}), [z.id]: v } }))} /></td> : null}
               {proben.map((pr) => <td key={pr.id}><IstFeld wert={(pr.w || {})[z.id]} t={tolVon(z)} io={z.art === "io"} an={schreibt} name={z.id + "-" + pr.id}
                 setzen={(v) => probeSetzen(pr.id, (p) => ({ ...p, w: { ...(p.w || {}), [z.id]: v } }))} /></td>)}
               <td className="pb-pm">{pmAnzeige(z)}</td>
             </tr>
           ))}
-          <tr className="pb-visum"><td colSpan={schreibt && proben.length ? 3 : 2}>Visum</td>
+          <tr className="pb-visum"><td colSpan={2}>Visum</td>
             {proben.map((pr) => <td key={pr.id}><input className="pb-ist" value={pr.visum || ""} maxLength={6} disabled={!schreibt}
               onChange={(x) => probeSetzen(pr.id, (p) => ({ ...p, visum: x.target.value.toUpperCase() }))} /></td>)}<td /></tr>
         </tbody>
@@ -2537,7 +2521,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + briefkopf() + "<div class='inhalt pbp'>"
     + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
-    // Material-Zeile nur bei der Erstteilprüfung (seit 1.1113.1)
+    // Material-Zeile nur bei der Erstteilprüfung (seit 1.1114.1)
     + (art === "erstteil" ? materialZeileHtml(k, werkstoffAus(k.zeilen, k.material)) : "")
     + "<table" + (art === "aql" ? " style='table-layout:fixed'" : "") + ">"
     + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:6.5%'><col style='width:6.5%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:14%'><col style='width:18%'></colgroup>" : "")

@@ -74,7 +74,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("#pb-aql-wahl")
     pg.click("#pb-aql-fertig"); pg.wait_for_selector("#pb-aql-messdaten"); pg.wait_for_timeout(300)
     pg.wait_for_selector("#pb-blatt")
-    # Seit 1.1113.1 nur noch bei der Erstteilprüfung (Patrick: „brauchts hier nicht“); Erstteil prüft pb_werkstoff.py
+    # Seit 1.1114.1 nur noch bei der Erstteilprüfung (Patrick: „brauchts hier nicht“); Erstteil prüft pb_werkstoff.py
     pruefe(pg.locator("#pb-mat").count() == 0, "AQL: keine Material-Zeile im Blatt")
     # Druck: HTML für das PDF abfangen
     pg.evaluate("""() => { window.__pdfHtml = []; new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes)
