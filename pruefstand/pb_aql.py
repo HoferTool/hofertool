@@ -110,6 +110,10 @@ with sync_playwright() as p:
     pg.locator('[data-pbm="0-2"]').click()
     pg.keyboard.type("-00000.004000", delay=5); pg.keyboard.press("Tab"); pg.wait_for_timeout(100)
     pruefe(pg.input_value('[data-pbm="0-2"]') == "0.004" and pg.evaluate("document.activeElement.dataset.pbm") == "2-2", "Minus weg, Tab springt: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
+    # Pfeiltasten in der Messdatentabelle (1.1120.0): runter = nächstes Teil, rechts = nächstes Mass
+    pg.locator('[data-pbm="0-0"]').click(); pg.keyboard.press("ArrowDown")
+    pruefe(pg.evaluate("document.activeElement.dataset.pbm") == "0-1", "AQL Pfeil runter: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
+    pg.keyboard.press("ArrowRight"); pruefe(pg.evaluate("document.activeElement.dataset.pbm") in ("1-1", "2-1"), "AQL Pfeil rechts: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
     for i in range(1, 20): pg.locator(f'[data-pbm="0-{i}"]').fill("12.2" if i == 7 else "12.0" + str(i % 10))
     pg.click("[data-pballeio=n3]"); pg.wait_for_timeout(200)
     pg.locator('[data-pbm="1-3"]').click(); pg.wait_for_timeout(100)

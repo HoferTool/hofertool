@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1120.0 (7. Dezember 2026): Prüfprotokoll, Pfeiltasten und Entf wie in Excel
+
+Patrick: „Man soll sich per pfeiltasten herumbewegen können im bericht und mit delete taste soll das feld geleert werden“. Im Prüfprotokoll (Erstteil, Zwischen-/Endkontrolle, LL, AQL) springen ↑ ↓ ← → ins Nachbarfeld nach Lage auf dem Bildschirm (auch Abhak-Knöpfe); ← → bewegen den Textcursor im Wert, bis er am Rand steht (nach einem Sprung ist der Wert ganz markiert, dann springen sie sofort). Shift + Pfeil zieht die Markierung fürs OK/n.i.O.-Pad auf. Entf leert das Feld bzw. alle markierten; steht der Cursor mitten im Wert, löscht Entf nur ein Zeichen. Enter/Tab/Winmux und Tasten 1–4 unverändert. In `OkNioPad.jsx` (`nachbar`, `randErreicht`). Prüfstand `pruefmasse_typ.py`, `pb_aql.py`.
+
 ## 1.1118.0 (7. Dezember 2026): Prüfmittelverwaltung, mehrere auf einmal
 
 Wunsch Patrick: „bei Verwaltung mehrere anwählen können, z.B. alle zum Kalibrieren schicken, dass man nicht alle einzeln machen muss“. In der Liste (QS → Prüfmittelverwaltung) vorne je Zeile ein Häkchen, im Kopf ein Häkchen für alle gefundenen (alle, die der Filter zeigt), Strg-Klick auf eine Zeile wählt dazu, Shift-Klick wählt von der letzten bis hierher; ein gewöhnlicher Klick öffnet weiter das Fenster. Mit Auswahl steht unten fest eine Leiste: „Zum Kalibrieren schicken“ (Extern / Kalibrierung, Firma freiwillig), „Ort ändern …“ (dasselbe Fenster wie Austragen, für alle), „Zurück in den Schrank“, „Heute geprüft“, „Status …“, „Löschen“ (fragt einmal), „Auswahl aufheben“. Geändert wird in Stücken zu 150 mit `in("id", …)`, den Verlauf je Prüfmittel schreibt die Datenbank selbst, Strg + Z nimmt die ganze Sammelaktion zurück (`Sammel`, `sammelAendern`, `sammelLoeschen` in `Pruefmittel.jsx`). Prüfstand `pruefmittel_mehrfach.py`.

@@ -32,6 +32,51 @@ function felderVon(el) {
   return ort ? [...ort.querySelectorAll(FELD)].filter((x) => !x.disabled && x.offsetParent !== null) : [];
 }
 
+// Pfeiltasten: nächstes Feld in der Richtung nach Lage auf dem Bildschirm, so geht es
+// auch über Tabellen mit zusammengefassten Zellen (AQL, Teile in Spalten)
+const PFEILE = { ArrowUp: "o", ArrowDown: "u", ArrowLeft: "l", ArrowRight: "r" };
+function nachbar(el, r) {
+  const a = el.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bestWert = Infinity;
+  for (const x of felderVon(el)) {
+    if (x === el) continue;
+    const b = x.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
+    const dx = bx - ax, dy = by - ay;
+    const gleicheZeile = Math.abs(dy) < Math.max(a.height, b.height) / 2;
+    let haupt, neben;
+    if (r === "u" || r === "o") {
+      if (gleicheZeile || (r === "u" ? dy <= 0 : dy >= 0)) continue;
+      haupt = Math.abs(dy); neben = Math.abs(dx);
+    } else {
+      // links/rechts nur in derselben Zeile, wie Excel am Rand stehen bleibt
+      if (!gleicheZeile || (r === "r" ? dx <= 0 : dx >= 0)) continue;
+      haupt = Math.abs(dx); neben = Math.abs(dy);
+    }
+    // Hoch/runter: zuerst die nächste Zeile, darin die Spalte am nächsten zur alten Lage
+    const wert = r === "u" || r === "o" ? Math.round(haupt / 8) * 100000 + neben : haupt;
+    if (wert < bestWert) { bestWert = wert; best = x; }
+  }
+  return best;
+}
+// Textcursor am Rand (oder ganzer Wert markiert): dann springt ← → ins Nachbarfeld
+function randErreicht(el, r) {
+  const v = el.value || "";
+  let a, b;
+  try { a = el.selectionStart; b = el.selectionEnd; } catch { return true; }
+  if (a == null) return true;
+  if (!v || (a === 0 && b === v.length)) return true;
+  if (a !== b) return false;
+  return r === "l" ? a === 0 : a === v.length;
+}
+// Entf leert das ganze Feld, ausser der Cursor steht mitten im Wert (dann Zeichen löschen)
+function ganzOderEnde(el) {
+  const v = el.value || "";
+  let a, b;
+  try { a = el.selectionStart; b = el.selectionEnd; } catch { return true; }
+  if (a == null || !v) return true;
+  return (a === 0 && b === v.length) || (a === b && a === v.length);
+}
+
 // Felder melden ihren Setzer an: das Pad schickt den Wert als Ereignis, so geht es für
 // Zahlenfelder und Abhak-Knöpfe gleich, ohne Umweg über Tastatur-Ereignisse.
 export function usePadSetzen(ref, setzen) {
@@ -112,7 +157,56 @@ export default function OkNioPad() {
     const hoch = () => { if (gezogen) klickWeg = true; start = null; gezogen = false; setTimeout(() => { klickWeg = false; }, 0); };
     // Nach dem Ziehen oder Strg-Klick schaltet ein Abhak-Knopf nicht noch um
     const klick = (e) => { if (klickWeg) { e.stopPropagation(); e.preventDefault(); klickWeg = false; } };
-    const taste = (e) => { if (e.key === "Escape" && wahl.current.length && !e.defaultPrevented) { e.preventDefault(); wahlSetzen([]); } };
+    // Pfeiltasten und Entf wie in Excel (seit 1.1120.0, Patrick: „man soll sich per
+    // pfeiltasten herumbewegen können im bericht und mit delete taste soll das feld
+    // geleert werden“). Shift + Pfeil zieht die Markierung auf, Entf leert das Feld bzw.
+    // alle markierten. Steht der Textcursor mitten im Wert, bewegen ← → den Cursor im Text
+    // (wie Excel beim Bearbeiten); am Rand oder bei ganz markiertem Wert springen sie.
+    let anker = null, ende = null;
+    const taste = (e) => {
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") { if (wahl.current.length) { e.preventDefault(); wahlSetzen([]); } return; }
+      const pfeil = PFEILE[e.key];
+      const entf = e.key === "Delete" || e.key === "Backspace";
+      if ((!pfeil && !entf) || e.ctrlKey || e.altKey || e.metaKey) return;
+      // Ausgangsfeld: das Feld mit dem Cursor, sonst (iPad mit Tastatur, nach dem Ziehen)
+      // das markierte Feld, solange kein anderes Eingabefeld den Cursor hat
+      const t = e.target;
+      let el = istFeld(t) ? t : null;
+      if (!el && (t === document.body || t === document.documentElement) && ziel.current && ziel.current.isConnected && istFeld(ziel.current)) el = ziel.current;
+      if (!el) return;
+      const text = el.tagName === "INPUT";
+      if (entf) {
+        if (wahl.current.length) {
+          e.preventDefault();
+          wahl.current.filter((x) => x.isConnected && !x.disabled).forEach((x) => x.dispatchEvent(new CustomEvent("pbpad", { detail: "" })));
+          return;
+        }
+        // Rücktaste im Zahlenfeld bleibt die gewohnte Rücktaste
+        if (text && e.key === "Backspace") return;
+        if (text && !ganzOderEnde(el)) return;
+        e.preventDefault();
+        el.dispatchEvent(new CustomEvent("pbpad", { detail: "" }));
+        return;
+      }
+      if (text && !e.shiftKey && (pfeil === "l" || pfeil === "r") && !randErreicht(el, pfeil)) return;
+      const von = e.shiftKey ? (ende && ende.isConnected ? ende : el) : el;
+      const neu = nachbar(von, pfeil);
+      e.preventDefault();
+      if (e.shiftKey) {
+        if (!wahl.current.length || !anker || !anker.isConnected) anker = el;
+        if (!neu) return;
+        ende = neu;
+        wahlSetzen(rechteck(anker, neu));
+        return;
+      }
+      anker = null; ende = null;
+      if (wahl.current.length) wahlSetzen([]);
+      if (!neu) return;
+      markieren(neu);
+      if (neu.tagName === "INPUT") { neu.focus(); try { neu.select(); } catch { /* egal */ } } else neu.focus();
+      neu.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
     document.addEventListener("focusin", rein, true);
     document.addEventListener("pointerdown", runter, true);
     document.addEventListener("pointermove", zug, true);
