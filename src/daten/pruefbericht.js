@@ -1060,3 +1060,21 @@ export async function erstteilVorLaeuft(j) {
   throw new Error(j.job_number + (j.fa_nr ? " (FA " + j.fa_nr + ")" : "") + " lässt sich noch nicht auf „läuft“ stellen: "
     + "zuerst die Erstteilprüfung machen und mit Freigabe abschliessen (Qualitätssicherung → Prüfberichte).");
 }
+
+// ---------- Material-Zeile (seit 1.1104.0) ----------
+// Wunsch Patrick 7. Dezember 2026: „erste Zeile bei Bericht soll immer Material
+// sein und daneben nur eine Box, die schon vorausgefüllt ist mit MPL, daneben
+// Mat. Charge und dann ein etwas längeres Feld, um wenn nötig einzutragen,
+// welche Schmelze es hat“. Gespeichert in kopf.mat_mpl (leer gelassen = „MPL“)
+// und kopf.mat_charge. Gleich im Blatt, im PDF und im leeren Protokoll.
+export const MAT_MPL_STANDARD = "MPL";
+export const matMpl = (k) => (k && typeof k.mat_mpl === "string" ? k.mat_mpl : MAT_MPL_STANDARD);
+const hEsc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// HTML für Druck/PDF: eine Tabellenzeile über die ganze Breite, vor der Masstabelle
+export function materialZeileHtml(k) {
+  return "<table class='pbp-mat' style='width:100%;border-collapse:collapse;margin-bottom:6px'><tr>"
+    + "<td style='border:1px solid #999;padding:2px 6px;font-weight:700;width:16%;background:#e8eef6;height:7mm'>Material</td>"
+    + "<td style='border:1px solid #999;padding:2px 6px;width:14%'>" + hEsc(matMpl(k)) + "</td>"
+    + "<td style='border:1px solid #999;padding:2px 6px;font-weight:700;width:16%;background:#e8eef6'>Mat. Charge</td>"
+    + "<td style='border:1px solid #999;padding:2px 6px'>" + hEsc((k && k.mat_charge) || "") + "</td></tr></table>";
+}

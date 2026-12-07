@@ -19307,5 +19307,19 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
 .pm-fenster--quer .pm-kopfknoepfe { margin-left: auto; }
 @media (min-width: 901px) { .pm-fenster--quer .pm-feld--notiz { grid-column: span 2; } }
 
-/* 1.1104.0: Visum beim Abschliessen nur als Initialen, keine Unterschrift mehr */
+/* 1.1105.0: Visum beim Abschliessen nur als Initialen, keine Unterschrift mehr */
 .pb-sig__kurz { font-size: 30px; letter-spacing: 2px; color: #10306e !important; }
+/* 1.1103.1: Masse-Blatt im dunklen Modus – der aktive Knopf „Mass“/„Abschnitt“
+   und der Schalter abhaken/Zahl sind weiss; body.dunkel * machte die Schrift
+   ebenfalls weiss, unlesbar (Patrick, 7. Dezember 2026). */
+body.dunkel .pst-seitenleiste .knopf.pst-typ--an,
+body.dunkel .pst-seitenleiste .knopf.pst-typ--an *,
+body.dunkel .pst-art button.an { color: #003884 !important; -webkit-text-fill-color: #003884; }
+body.dunkel .pst-seitenleiste .knopf.pst-typ--an { background: #fff; border-color: #fff; }
+/* 1.1104.0: Material-Zeile als erste Zeile jedes Prüfberichts (Material „MPL“, Mat. Charge) */
+.pb-mat { display: flex; align-items: center; gap: 8px; margin: 8px 0 6px; padding: 5px 8px; border: 1px solid #d6dee8; border-radius: 6px; background: #f5f8fc; flex-wrap: wrap; }
+.pb-mat b { font-size: 13px; white-space: nowrap; }
+.pb-mat input { padding: 4px 7px; font-size: 13px; border: 1px solid #c8d3df; border-radius: 6px; min-width: 0; }
+.pb-mat__mpl { width: 7em; }
+.pb-mat__charge { flex: 1 1 14em; }
+body.dunkel .pb-blatt .pb-mat { background: #f5f8fc; border-color: #d6dee8; }

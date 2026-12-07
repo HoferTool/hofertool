@@ -45,6 +45,7 @@ import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
   bestaetigungVon, stammBestaetigen, aqlLlAusErp, aqlArtikelAusErp, artenAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
+  materialZeileHtml, matMpl,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -147,7 +148,7 @@ function stammdatenOeffnen(nr) {
 // Vornamen, gilt ihr Kürzel und ihr ganzer Name. Ein altes Visum bleibt wählbar.
 const QS_VISUM_STANDARD = ["Ramona Jordi", "Flavia Winistörfer", "Nadja Leibundgut", "Patricia Hirschi", "Rita Stampfli-Bannwart"];
 // Visum nur noch als Initialen von Vor- und Nachname, ohne Unterschrift und ohne
-// ganzen Namen, am Bildschirm und im Druck (seit 1.1104.0, Patrick 7. Dezember 2026:
+// ganzen Namen, am Bildschirm und im Druck (seit 1.1105.0, Patrick 7. Dezember 2026:
 // „Visum von Leute QS soll nur Anfangsbuchstabe von Vor- und Nachname dort stehen,
 // nicht Unterschrift und auch nicht vollständiger Name“). Je Namensteil ein
 // Buchstabe, Doppelnamen also drei (Rita Stampfli-Bannwart = RSB). Steht in der
@@ -946,6 +947,20 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   );
 }
 
+// Erste Zeile jedes Berichts: Material (Vorgabe „MPL“) und Mat. Charge (seit 1.1104.0)
+function MaterialZeile({ k, schreibt, setzen }) {
+  return (
+    <div className="pb-mat" id="pb-mat">
+      <b>Material</b>
+      <input className="pb-mat__mpl" id="pb-mat-mpl" value={matMpl(k)} disabled={!schreibt} aria-label="Material"
+        onChange={(x) => setzen("mat_mpl", x.target.value)} />
+      <b>Mat. Charge</b>
+      <input className="pb-mat__charge" id="pb-mat-charge" value={k.mat_charge || ""} disabled={!schreibt} aria-label="Mat. Charge"
+        placeholder="z. B. Schmelze-Nr., wenn nötig" onChange={(x) => setzen("mat_charge", x.target.value)} />
+    </div>
+  );
+}
+
 function KopfRaster({ kopf, w, hoco }) {
   const felder = [["HOCO Nr.", hoco], ["Artikel", kopf.bezeichnung], ["Zeichnung", kopf.zeichnung], ["Index", kopf.index], ["Material", w.kopf.material],
     ["Bestellte Menge", w.kopf.menge ? alt.zahlText(Number(w.kopf.menge) || 0) : ""], ["Allg. Toleranz", kopf.alltol]];
@@ -1547,6 +1562,7 @@ function Protokoll({ p, zurueck }) {
           <label className="pb-felder__rechts">Maschine<MaschineWahl wert={w.kopf.maschine || ""} schreibt={schreibt} setzen={(v) => kopfSetzen("maschine", v)} /></label>
         </div>
 
+        <MaterialZeile k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} />
         {art === "aql" ? <AqlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : art === "ll" ? <LlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : <TeileTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />}
@@ -1628,7 +1644,7 @@ const abschlussVon = (p) => {
   const a = (p && (p.kopf || {}).abschluss) || {};
   // Automatisch zu, „Skip“ oder „altes System“: keine erfundene Unterschrift
   const auto = p && ((p.kopf || {}).autoZu || (p.kopf || {}).alt) && !a.name;
-  // Nur Initialen, keine Unterschrift (seit 1.1104.0), auch bei früher gespeichertem ganzem Namen
+  // Nur Initialen, keine Unterschrift (seit 1.1105.0), auch bei früher gespeichertem ganzem Namen
   const name = (p && (p.kopf || {}).autoZu && !a.name) ? "automatisch" : visumPerson(a.visum || a.name || (p && p.visum));
   return { name, datum: a.datum || (p && p.datum) || "" };
 };
@@ -2415,6 +2431,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + briefkopf() + "<div class='inhalt pbp'>"
     + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
+    + materialZeileHtml(k)
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
     + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(visumPerson(w.visum)) + "</div></div>"
     + (art === "aql" && plan ? (() => { const a = aqlStand(k, w.werte || {}); return "<p><b>AQL-Ergebnis:</b> " + (a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen") + "</p>"; })() : "")

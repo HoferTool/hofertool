@@ -109,7 +109,7 @@ with sync_playwright() as p:
     pruefe(len(wv.get("m") or []) == 20 and wv.get("nio") == "1", "Einzelwerte gespeichert")
     pruefe((aq[-1].get("kopf") or {}).get("pruefart") == "normal", "Prüfart gespeichert")
     z = lambda t: pg.inner_text(f"[data-pbabschluss='{t}']").replace("\n", " | ").replace("\t", " | ")
-    # Seit 1.1104.0 nur Initialen, keine Unterschrift, kein ganzer Name
+    # Seit 1.1105.0 nur Initialen, keine Unterschrift, kein ganzer Name
     pruefe(z("AQL-Stichprobe").strip().endswith("AQL-Stichprobe") or "RT" not in z("AQL-Stichprobe"), "ohne Visum noch leer: " + z("AQL-Stichprobe"))
     pg.locator("input[name=pb-entscheid]").first.check(); pg.locator("[data-pbvisum]").last.select_option("Ramona"); pg.wait_for_timeout(1500)
     pruefe(pg.inner_text("[data-pbabschluss='AQL-Stichprobe'] [data-pbvisumkurz]").strip() == "RT", "AQL mit Visum: nur Initialen RT: " + z("AQL-Stichprobe"))

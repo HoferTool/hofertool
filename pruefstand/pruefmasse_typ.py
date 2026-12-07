@@ -85,6 +85,12 @@ with sync_playwright() as p:
     # Typ links: Zeile antippen, Mass ↔ Abschnitt
     pg.locator(".pst-soll").nth(1).click()
     pruefe("pst-typ--an" in (pg.get_attribute("[data-psttyp-knopf=mass]", "class") or ""), "Typ Mass leuchtet bei einem Mass")
+    # 1.1103.1: im dunklen Modus muss die Schrift auf dem weissen Knopf dunkel sein
+    pg.evaluate("document.body.classList.add('dunkel')"); pg.wait_for_timeout(150)
+    fb = pg.evaluate("() => { const b = document.querySelector('[data-psttyp-knopf=mass]'); const s = getComputedStyle(b); return [s.color, s.backgroundColor]; }")
+    pruefe(fb[0] != fb[1] and fb[0] == "rgb(0, 56, 132)", "Dunkel: Knopf Mass lesbar %s" % fb)
+    pg.screenshot(path="/tmp/pst_typ_dunkel.png")
+    pg.evaluate("document.body.classList.remove('dunkel')")
     pg.click("[data-psttyp-knopf=abschnitt]"); pg.wait_for_timeout(200)
     pruefe(pg.locator(".pst-abschnitt input[value='12.0 +0.1/-0']").count() == 1, "Mass zu Abschnitt gemacht")
     pg.click("[data-psttyp-knopf=mass]"); pg.wait_for_timeout(200)
