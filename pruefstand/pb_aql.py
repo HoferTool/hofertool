@@ -89,7 +89,11 @@ with sync_playwright() as p:
     pg.select_option("#pb-aql-start [data-pbpruefart]", "normal"); pg.wait_for_timeout(150)
     pg.locator("[data-pbwahl=n4] input").check(); pg.wait_for_timeout(150)
     pg.click("#pb-aql-fertig"); pg.wait_for_selector("#pb-aql-messdaten"); pg.wait_for_timeout(300)
-    pruefe(pg.locator("[data-pbt1]").count() == 3, "Tabelle 1 mit 3 Massen")
+    # Seit 1.1106.0: Tabelle 1 (Bericht) mit allen Massen, nur 3 gewählte zum Ausfüllen
+    alle_m = pg.evaluate("TEST.daten.pruef_stamm[0].zeilen.filter(z => !z.abschnitt).length")
+    pruefe(pg.locator("[data-pbt1]").count() == alle_m, "Tabelle 1 mit allen %d Massen" % alle_m)
+    pruefe(pg.locator("[data-pbt1]:not([data-pbohnewahl])").count() == 3, "davon 3 gewählt mit Werten")
+    pruefe(pg.locator("[data-pbohnewahl] input").count() == 0, "nicht gewählte ohne Eingabefelder")
     pruefe(pg.locator("#pb-aql-messdaten tbody tr").count() == 20, "Tabelle 2 mit 20 Teilen")
     # Mass 2 (Spalte 0): 19 gut, eines zu gross; Enter springt zum nächsten Teil
     # Winmux tippt „+00012.050000“ und Enter: im Feld steht 12.05, Sprung ins nächste leere Messfeld

@@ -19341,3 +19341,7 @@ body.dunkel .ppl-vorgabe--an { background: #3d3110; border-color: #e0a000; }
 body.dunkel .ppl-gewaehlt li { background: #22405e; }
 body.dunkel .ppl-frei input { background: #13202c; border-color: #34465a; }
 .pb-prod__lehren { display: block; margin-top: 3px; }
+
+/* 1.1106.0: AQL-Bericht zeigt alle Masse; nicht gewählte (ohne Stichprobe) leicht grau */
+.pb-zeile--ohne td { background: #f6f7f9; color: #666; }
+body.dunkel .pb-zeile--ohne td { background: #22262c; }
