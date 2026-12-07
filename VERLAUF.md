@@ -2250,3 +2250,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 **1.1104.0** (7. Dezember 2026): Prüfberichte haben als erste Zeile vor der Masstabelle „Material“ mit Feld (Vorgabe „MPL“, änderbar) und „Mat. Charge“ mit längerem Feld für Schmelze-Nr. (Wunsch Patrick); gespeichert in `kopf.mat_mpl`/`kopf.mat_charge`, auch im PDF und im leeren Protokoll (`materialZeileHtml` in `src/daten/pruefbericht.js`). Test in pruefstand/pb_material.py.
 - 1.1107.0 (7. Dezember 2026): AQL-Bericht Tabelle 1 mit allen Massen der Vorlage, nur die gewählten mit Werten; Messdaten nur für die gewählten.
+- 1.1108.0 (7. Dezember 2026): AQL-Protokoll als PDF im Querformat, Spalten „Stk. geprüft“/„Stk. n.i.O.“ klarer beschriftet, x̄ so breit wie Min./Max., neue Spalte „Bemerkung“ je Mass (auch in Tabelle 1 der App).

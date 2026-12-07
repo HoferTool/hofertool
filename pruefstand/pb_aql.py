@@ -127,8 +127,18 @@ with sync_playwright() as p:
     wv = (aq[-1].get("werte") or {}).get("n2") or {}
     pruefe(len(wv.get("m") or []) == 20 and wv.get("nio") == "1", "Einzelwerte gespeichert")
     pruefe((aq[-1].get("kopf") or {}).get("pruefart") == "normal", "Prüfart gespeichert")
+    # Seit 1.1108.0: Bemerkung je Mass, PDF im Querformat mit Spalte Bemerkung
+    pg.locator("[data-pbbem=n2]").fill("Teil 8 zu gross"); pg.wait_for_timeout(1500)
+    aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
+    pruefe(((aq[-1].get("werte") or {}).get("n2") or {}).get("bem") == "Teil 8 zu gross", "Bemerkung je Mass gespeichert")
+    pg.evaluate("""() => { window.__pdfs = []; const o = URL.createObjectURL; URL.createObjectURL = (b) => { if (b && b.type === 'application/pdf') window.__pdfs.push(b); return o.call(URL, b); }; }""")
     pruefe(pg.locator("#pb-pdf-kunde").count() == 1, "Knopf PDF Kunde")
     pg.click("#pb-pdf-kunde"); pg.wait_for_timeout(3000)
+    mb = pg.evaluate("async () => { const b = window.__pdfs[0]; if (!b) return ''; const t = await b.text(); const m = t.match(/MediaBox \\[([^\\]]+)\\]/); return m ? m[1] : 'ohne'; }")
+    import base64
+    pdf64 = pg.evaluate("async () => { const b = window.__pdfs[0]; const a = new Uint8Array(await b.arrayBuffer()); let s=''; for (const x of a) s += String.fromCharCode(x); return btoa(s); }")
+    open("/tmp/pb_aql_quer.pdf", "wb").write(base64.b64decode(pdf64))
+    pruefe(mb.split()[2:3] and mb.split()[2].startswith("841.8"), "AQL-PDF im Querformat: %s" % mb)
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     pg.click("#pb-drucken"); pg.wait_for_timeout(3000)
     pg.set_viewport_size({"width": 390, "height": 800}); pg.keyboard.press("Escape"); pg.wait_for_timeout(500)

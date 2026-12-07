@@ -66,7 +66,9 @@ export async function achtdPdf(w, fuss) {
 
 // Ein Blatt mit dem Briefkopf über die ganze Breite (Hofer-Briefpapier),
 // in A4-Seiten zerlegt. Auch für die Prüfprotokolle.
-export async function blattPdf(html, fuss) {
+// quer: A4 im Querformat (AQL-Protokoll seit 1.1108.0, mehr Platz für Spalten)
+export async function blattPdf(html, fuss, { quer = false } = {}) {
+  const BREITE = quer ? 297 : 210, HOEHE = quer ? 210 : 297, LAGE = quer ? "landscape" : "portrait";
   const breite = BREITE * MM;
   const huelle = document.createElement("div");
   huelle.setAttribute("aria-hidden", "true");
@@ -123,13 +125,13 @@ export async function blattPdf(html, fuss) {
       kopf = tabellenKoepfe.find((k) => ende >= k.bis && ende < k.ende - 2) || null;
       ab = !kopf && zeilenStellen.has(ende) ? ende - 3 : ende;
     }
-    const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+    const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: LAGE, compress: true });
     const kopfBilder = new Map();
     for (let n = 0; n < enden.length; n++) {
       const [von, bis, kopf] = enden[n];
       const h = Math.max(1, bis - von);
       let y = n ? OBEN : 0;
-      if (n) { pdf.addPage("a4", "portrait"); await briefkopfAufSeite(pdf, BREITE); }
+      if (n) { pdf.addPage("a4", LAGE); await briefkopfAufSeite(pdf, BREITE); }
       if (kopf) {
         if (!kopfBilder.has(kopf)) kopfBilder.set(kopf, (await aufnahme(kopf.von, kopf.bis - kopf.von)).toDataURL("image/jpeg", 0.9));
         pdf.addImage(kopfBilder.get(kopf), "JPEG", 0, y, BREITE, (kopf.bis - kopf.von) / MM);

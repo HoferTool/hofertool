@@ -19347,3 +19347,6 @@ body.dunkel .ppl-frei input { background: #13202c; border-color: #34465a; }
 /* 1.1107.0: AQL-Bericht zeigt alle Masse; nicht gewählte (ohne Stichprobe) leicht grau */
 .pb-zeile--ohne td { background: #f6f7f9; color: #666; }
 body.dunkel .pb-zeile--ohne td { background: #22262c; }
+/* 1.1108.0 AQL Tabelle 1: Spalte Bemerkung je Mass, Prüfmittel dafür schmaler */
+.pb-tabelle--fest col.pb-c-bem { width: 14%; }
+.pb-tabelle--fest:has(col.pb-c-bem) col.pb-c-pm { width: 18%; }
