@@ -2294,3 +2294,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1121.0 (7. Dezember 2026): Einrichtblatt „Von anderem Blatt übernehmen“ von einem anderen Typ (z. B. SB-20 → SW-20) zeigt eine Liste aller Werkzeuge mit Häkchen und vorgeschlagenem Zielplatz nach Art (Drehen, quer angetrieben, Front fest, Gegenspindel), Platz je Zeile wählbar, doppelte Plätze gesperrt; Vorgabe ist die eigene HOCO Nr. (dasselbe Teil von einem anderen Typ geht jetzt); bei vorhandenem Blatt Häkchen „Bisherige Werkzeuge entfernen“ (Vorgabe an). `platzZuordnen.js`, `PlatzWahl.jsx`, Prüfstand `eb_sb_auf_sw.py`.
 
 - **1.1122.0** (7. Dezember 2026): QS-Prüfprotokoll: nur noch ein Knopf „🖨 Drucken“ (kein „Kunde“ mehr), alle Berichte wieder im Hochformat; bei AQL steht die Arbeitstabelle (Tabelle 2 Messdaten) quer auf eigenen Seiten (`protokollBlob`, `pdfTeileZusammen` in `achtdPdf.js`). Lieferschein-Beilage bleibt nur Tabelle 1. Test `pb_aql`.
+
+- 1.1122.2 (7. Dezember 2026): Dominiks HOFERTIME-Video nur noch die Fans beim Abklatschen (3 s, ohne Ton, in der Datenbank ersetzt), Einblendung 6 s.
