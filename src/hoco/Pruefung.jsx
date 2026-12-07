@@ -563,16 +563,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                     {/* Vorschau wirklich wie das Protokoll (1.1013.0, Patrick: „Max und Min
                         sieht man dort ja gar nicht“): ohne Min/Max, LL und AQL */}
                     {vorschau ? null : <><td className="pst-c-ll"><input type="checkbox" checked={!!z.ll} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "ll", !z.ll)} /></td>
-                    <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} />
-                      {/* Rechts neben dem Blatt: abhaken (i.O./n.i.O.) oder Zahl messen (seit 1.1102.0,
-                          Patrick 7. Dezember 2026: „bei Vorlage entscheiden, ob das Messmasse sind oder
-                          welche man mit OK oder NIO macht … eine leere Box zum Abhaken und 123“) */}
-                      <span className="pst-art" data-pstmessart={z.id} title="Im Protokoll: abhaken (i.O./n.i.O.) oder Zahl eintragen">
-                        <button type="button" className={z.art === "io" ? "an" : ""} data-pstmessart-knopf="io" disabled={!schreibt} title="Abhaken: i.O. / n.i.O."
-                          onMouseDown={(e) => e.preventDefault()} onClick={() => zeileSetzen(z.id, "art", "io")}>☐</button>
-                        <button type="button" className={z.art !== "io" ? "an" : ""} data-pstmessart-knopf="zahl" disabled={!schreibt} title="Zahl messen"
-                          onMouseDown={(e) => e.preventDefault()} onClick={() => zeileSetzen(z.id, "art", "zahl")}>123</button>
-                      </span></td></>}
+                    <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} /></td></>}
                   </tr>
                 ))}
               </tbody>
