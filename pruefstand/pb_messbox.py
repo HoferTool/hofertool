@@ -125,7 +125,7 @@ with sync_playwright() as p:
     pg.click("[data-mbx='1']"); pg.wait_for_timeout(150)
     pruefe(pg.evaluate("document.activeElement.dataset.pbm") == akt, "Klick aufs Messmittel lässt den Cursor im Messfeld: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
     pg.keyboard.press("5"); pg.wait_for_timeout(100)
-    # 1.1106.1: Ziffern sehen aus wie Tastaturtasten (Rahmen), hell und dunkel
+    # 1.1107.1: Ziffern sehen aus wie Tastaturtasten (Rahmen), hell und dunkel
     st = pg.evaluate("getComputedStyle(document.querySelector('[data-mbx=\\'2\\'] > b')).borderTopStyle")
     pruefe(st == "solid", "Ziffer als Taste umrandet: " + st)
     pg.locator("#mbx-leiste").screenshot(path="/tmp/mbx-hell.png")

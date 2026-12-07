@@ -19352,3 +19352,6 @@ body.dunkel .ppl-frei input { background: #13202c; border-color: #34465a; }
 .mbx-geraet--an > b { background: #fff; border-color: #cfe0f2; color: #0b4f8a; }
 body.dunkel .mbx-geraet > b { background: #111a24 !important; border-color: #7d8ea3 !important; color: #fff !important; }
 body.dunkel .mbx-geraet--an > b { background: #fff !important; border-color: #cfe0f2 !important; color: #0b4f8a !important; }
+/* 1.1107.0: AQL-Bericht zeigt alle Masse; nicht gewählte (ohne Stichprobe) leicht grau */
+.pb-zeile--ohne td { background: #f6f7f9; color: #666; }
+body.dunkel .pb-zeile--ohne td { background: #22262c; }
