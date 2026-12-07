@@ -19334,7 +19334,7 @@ body.dunkel .ppl-vorgabe--an { background: #3d3110; border-color: #e0a000; }
 body.dunkel .ppl-gewaehlt li { background: #22405e; }
 body.dunkel .ppl-frei input { background: #13202c; border-color: #34465a; }
 .pb-prod__lehren { display: block; margin-top: 3px; }
-/* 1.1106.0: grüner OK- und roter n.i.O.-Knopf je Mass beim Ausfüllen (ersetzt den Schalter ☐ / 123 der Vorlage) */
+/* 1.1107.0: grüner OK- und roter n.i.O.-Knopf je Mass beim Ausfüllen (ersetzt den Schalter ☐ / 123 der Vorlage) */
 .pb-tabelle--fest col.pb-c-oknio { width: 104px; }
 .pb-oknio { display: inline-flex; gap: 4px; justify-content: center; }
 .pb-oknio-zelle { text-align: center; white-space: nowrap; }

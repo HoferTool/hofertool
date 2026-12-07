@@ -1995,7 +1995,7 @@ function IstFeld({ wert, t, an, setzen, name, io }) {
     inputMode="decimal" onChange={(x) => setzen(x.target.value)} />;
 }
 
-// Grüner OK- und roter n.i.O.-Knopf je Mass (seit 1.1106.0, Patrick 7. Dezember 2026:
+// Grüner OK- und roter n.i.O.-Knopf je Mass (seit 1.1107.0, Patrick 7. Dezember 2026:
 // „beim ausfüllen links oder rechts einen grünen OK button und einen roten n.i.O
 // button … das man das feld gleich so ausfüllen kann“). Gilt für alle Masse, auch
 // für Zahlenmasse. Ein Tipp füllt das Feld dieses Masses, in dem der Cursor steht,

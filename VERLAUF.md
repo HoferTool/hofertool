@@ -8,7 +8,7 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1106.0 (7. Dezember 2026): Prüfprotokoll, OK- und n.i.O.-Knöpfe je Mass
+## 1.1107.0 (7. Dezember 2026): Prüfprotokoll, OK- und n.i.O.-Knöpfe je Mass
 
 Patrick (Bild vom Schalter ☐ / 123): „das weg und man soll beim ausfüllen links oder rechts einen grünen OK button haben und einen roten n.i.O button“. Schalter ☐ / 123 im Masse-Blatt entfernt. Im Protokoll (Erstteil, Endkontrolle, LL) steht zwischen Soll und den Teilen je Mass ein grüner „OK“ und ein roter „n.i.O.“ (`OkNio` in `Pruefberichte.jsx`), in der AQL-Messdatentabelle im Kopf jeder Mass-Spalte. Ein Tipp füllt das Feld dieses Masses mit dem Cursor, sonst das erste leere; Zahlen eintippen geht weiterhin. Alte Masse mit `art: "io"` behalten den Abhak-Knopf. Auf dem Handy stehen die Knöpfe untereinander. Prüfstand `pruefmasse_typ.py`.
 
