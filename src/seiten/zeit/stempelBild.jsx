@@ -167,6 +167,8 @@ export function stempelBildDauer(name, art) {
   if (name === "schreck" && art !== "gehen") return 14000;
   // Das Video beim Kommen von Renz dauert gut 7 s, danach steht sein letztes Bild noch kurz.
   if (name === "renz" && art !== "gehen") return 10000;
+  // Dominik: Eishockey-Video gut 8 s bei Kommen und Gehen (Wunsch Patrick 7. Dezember 2026).
+  if (name === "dominik") return 10500;
   return 9000;
 }
 
