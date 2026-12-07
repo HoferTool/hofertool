@@ -148,7 +148,7 @@ function stammdatenOeffnen(nr) {
 // Vornamen, gilt ihr Kürzel und ihr ganzer Name. Ein altes Visum bleibt wählbar.
 const QS_VISUM_STANDARD = ["Ramona Jordi", "Flavia Winistörfer", "Nadja Leibundgut", "Patricia Hirschi", "Rita Stampfli-Bannwart"];
 // Visum nur noch als Initialen von Vor- und Nachname, ohne Unterschrift und ohne
-// ganzen Namen, am Bildschirm und im Druck (seit 1.1105.0, Patrick 7. Dezember 2026:
+// ganzen Namen, am Bildschirm und im Druck (seit 1.1106.0, Patrick 7. Dezember 2026:
 // „Visum von Leute QS soll nur Anfangsbuchstabe von Vor- und Nachname dort stehen,
 // nicht Unterschrift und auch nicht vollständiger Name“). Je Namensteil ein
 // Buchstabe, Doppelnamen also drei (Rita Stampfli-Bannwart = RSB). Steht in der
@@ -1644,7 +1644,7 @@ const abschlussVon = (p) => {
   const a = (p && (p.kopf || {}).abschluss) || {};
   // Automatisch zu, „Skip“ oder „altes System“: keine erfundene Unterschrift
   const auto = p && ((p.kopf || {}).autoZu || (p.kopf || {}).alt) && !a.name;
-  // Nur Initialen, keine Unterschrift (seit 1.1105.0), auch bei früher gespeichertem ganzem Namen
+  // Nur Initialen, keine Unterschrift (seit 1.1106.0), auch bei früher gespeichertem ganzem Namen
   const name = (p && (p.kopf || {}).autoZu && !a.name) ? "automatisch" : visumPerson(a.visum || a.name || (p && p.visum));
   return { name, datum: a.datum || (p && p.datum) || "" };
 };

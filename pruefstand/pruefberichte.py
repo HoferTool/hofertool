@@ -137,7 +137,7 @@ with sync_playwright() as p:
     pg.click("#pb-abschliessen"); pruefe(unterschreiben(pg), "Unterschrift-Fenster beim Abschliessen")
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle.filter(x => x.id !== 'etjpb2')")
     ab = [((x.get("kopf") or {}).get("abschluss") or {}) for x in pp if x.get("abgeschlossen_am")]
-    # Seit 1.1105.0 nur Initialen (Ramona Jordi = RJ), keine Unterschrift
+    # Seit 1.1106.0 nur Initialen (Ramona Jordi = RJ), keine Unterschrift
     pruefe(ab and ab[0].get("name") == "RJ" and not ab[0].get("sig") and ab[0].get("visum") == "Ramona", "Visum und Initialen gespeichert: %s" % ab[:1])
     pruefe(pg.inner_text("[data-pbabschluss='Erstteilprüfung'] [data-pbvisumkurz]").strip() == "RJ" and pg.inner_text("[data-pbabschluss='Endkontrolle'] [data-pbvisumkurz]").strip() == "", "Block unten: Erstteil RJ, Endkontrolle leer")
     # Rückgängig öffnet das Protokoll wieder, die Einträge bleiben (1.1079.0)
