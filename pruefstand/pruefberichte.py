@@ -137,8 +137,9 @@ with sync_playwright() as p:
     pg.click("#pb-abschliessen"); pruefe(unterschreiben(pg), "Unterschrift-Fenster beim Abschliessen")
     pp = pg.evaluate("() => TEST.daten.pruefprotokolle.filter(x => x.id !== 'etjpb2')")
     ab = [((x.get("kopf") or {}).get("abschluss") or {}) for x in pp if x.get("abgeschlossen_am")]
-    pruefe(ab and ab[0].get("name") == "Ramona" and ab[0].get("sig") == "Ramona" and ab[0].get("visum") == "Ramona", "Visum, Name und Unterschrift gespeichert: %s" % ab[:1])
-    pruefe(pg.locator("[data-pbabschluss='Erstteilprüfung'] .pb-sigschrift").count() == 1 and pg.locator("[data-pbabschluss='Endkontrolle'] .pb-sigschrift").count() == 0, "Block unten: Erstteil unterschrieben, Endkontrolle leer")
+    # Seit 1.1106.0 nur Initialen (Ramona Jordi = RJ), keine Unterschrift
+    pruefe(ab and ab[0].get("name") == "RJ" and not ab[0].get("sig") and ab[0].get("visum") == "Ramona", "Visum und Initialen gespeichert: %s" % ab[:1])
+    pruefe(pg.inner_text("[data-pbabschluss='Erstteilprüfung'] [data-pbvisumkurz]").strip() == "RJ" and pg.inner_text("[data-pbabschluss='Endkontrolle'] [data-pbvisumkurz]").strip() == "", "Block unten: Erstteil RJ, Endkontrolle leer")
     # Rückgängig öffnet das Protokoll wieder, die Einträge bleiben (1.1079.0)
     pid = pg.evaluate("() => (TEST.daten.pruefprotokolle.find(x => x.abgeschlossen_am && x.id !== 'etjpb2') || {}).id")
     werte0 = pg.evaluate("id => JSON.stringify((TEST.daten.pruefprotokolle.find(x => x.id === id) || {}).werte || {})", pid)
@@ -150,7 +151,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pb-abschliessen").count() == 1, "Knopf Abschliessen wieder da")
     pg.click("#pb-abschliessen"); unterschreiben(pg)
     opts = pg.locator("[data-pbvisum]").last.locator("option").all_inner_texts()
-    pruefe(all(n in " ".join(opts) for n in ("Ramona", "Flavia", "Nadia", "Patricia", "Rita")) and "T.E" not in " ".join(opts), "Visum nur die QS-Leute: %s" % opts)
+    pruefe(opts[1:] == ["RJ", "FW", "NL", "PH", "RSB"], "Visum nur Initialen der QS-Leute: %s" % opts)
     pruefe(pp and pp[0].get("abgeschlossen_am"), "abgeschlossen")
     pg.locator("button:has-text('← Prüfberichte')").click(); pg.wait_for_selector("#pb-todo"); pg.wait_for_timeout(600); suche(pg)
     pruefe(pg.locator("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]").count() == 0, "Erstteil nicht mehr offen")
