@@ -1492,7 +1492,8 @@ function Protokoll({ p, zurueck }) {
   const pdfMachen = async (kunde) => {
     const { blattPdf } = await import("./achtdPdf.js");
     await unterschriftSchrift(); await qsVisa().catch(() => null);
-    return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name);
+    return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name,
+      { quer: (w.kopf || {}).art === "aql" });
   };
   // Drucken: PDF im Betrachter der App, dort mit seinem Knopf Drucken.
   // AQL: „Drucken“ mit Tabelle 2 (intern), „PDF Kunde“ nur Tabelle 1 (seit 1.1077.0)
@@ -1995,7 +1996,7 @@ function IstFeld({ wert, t, an, setzen, name, io }) {
     inputMode="decimal" onChange={(x) => setzen(x.target.value)} />;
 }
 
-// Grüner OK- und roter n.i.O.-Knopf je Mass (seit 1.1109.0, Patrick 7. Dezember 2026:
+// Grüner OK- und roter n.i.O.-Knopf je Mass (seit 1.1110.0, Patrick 7. Dezember 2026:
 // „beim ausfüllen links oder rechts einen grünen OK button und einen roten n.i.O
 // button … das man das feld gleich so ausfüllen kann“). Gilt für alle Masse, auch
 // für Zahlenmasse. Ein Tipp füllt das Feld dieses Masses, in dem der Cursor steht,
@@ -2286,14 +2287,14 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
       </div>
       <h3 className="pb-tabtitel">Tabelle 1 · Ergebnis <small className="klein">(geht an den Kunden)</small></h3>
       <table className="pb-tabelle pb-tabelle--fest" id="pb-tabelle">
-        <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col /><col /><col className="pb-c-pm" /></colgroup>
-        <thead><tr><th>Nr.</th><th>Soll</th><th>Geprüft</th><th>davon n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th><th>Prüfmittel</th></tr></thead>
+        <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col /><col /><col className="pb-c-pm" /><col className="pb-c-bem" /></colgroup>
+        <thead><tr><th>Nr.</th><th>Soll</th><th>Stk. geprüft</th><th>davon n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th><th>Prüfmittel</th><th>Bemerkung</th></tr></thead>
         <tbody>
           {zeilen.map((z) => {
-            if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={9}>{z.abschnitt}</td></tr>;
+            if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={10}>{z.abschnitt}</td></tr>;
             if (!aus.has(z.id)) return (
               <tr key={z.id} className="pb-zeile--ohne" data-pbt1={z.id} data-pbohnewahl="">
-                <SollZelle z={z} /><td /><td /><td /><td /><td /><td /><td className="pb-pm">{pmAnzeige(z)}</td>
+                <SollZelle z={z} /><td /><td /><td /><td /><td /><td /><td className="pb-pm">{pmAnzeige(z)}</td><td />
               </tr>
             );
             const v = w.werte[z.id] || {}, t = tolVon(z);
@@ -2319,6 +2320,8 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
                 </>}
                 <td className={"pb-auto pb-erg" + (erg === "n.i.O." ? " pb-ist--schlecht" : erg ? " pb-ist--gut" : "")} data-pberg={z.id}>{erg}</td>
                 <td className="pb-pm">{pmAnzeige(z)}</td>
+                {/* Bemerkung je Mass (seit 1.1109.0, Patrick 7. Dezember 2026) */}
+                <td><input className="pb-ist pb-bem" data-pbbem={z.id} disabled={!schreibt} value={v.bem ?? ""} onChange={(x) => setze(z.id, "bem", x.target.value)} /></td>
               </tr>
             );
           })}
@@ -2416,7 +2419,9 @@ export async function protokollPdf(w, { kunde = false } = {}) {
   const voll = maschineMitNr(k0.maschine, await maschineDesAuftrags(w.job_id));
   if (voll && voll !== k0.maschine) w = { ...w, kopf: { ...k0, maschine: voll } };
   await unterschriftSchrift(); await qsVisa().catch(() => null);
-  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name);
+  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name,
+    // AQL im Querformat: mehr Platz für x̄ und Bemerkung (Patrick 7. Dezember 2026)
+    { quer: (w.kopf || {}).art === "aql" });
 }
 // Angefügte Keyence-Berichte (seit 1.978.0); fehlt etwas, druckt das Protokoll trotzdem
 async function keyenceFuer(w) {
@@ -2430,17 +2435,20 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   let kopfZ, koerper;
   if (art === "aql") {
     const plan = aqlPlan(k.los, k.aql, k.niveau, k.pruefart);
-    kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
+    // „Stk. geprüft“ = wie viele Teile an diesem Mass gemessen wurden (Stichprobe),
+    // „Ergebnis“ = OK oder n.i.O. für das Mass; klarer beschriftet und x̄ gleich
+    // breit wie Min./Max. (Patrick 7. Dezember 2026: „x braucht mehr Platz“)
+    kopfZ = "<th>Stk. geprüft</th><th>Stk. n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
     // Alle Masse der Vorlage, nur die gewählten mit Werten (seit 1.1107.0)
     const aus = gewaehlt(k);
     koerper = zeilen.map((z) => {
-      if (z.abschnitt) return "<tr class='ab'><td colspan='9'>" + h(z.abschnitt) + "</td></tr>";
-      if (!aus.has(z.id)) return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td></td><td></td><td></td><td></td><td></td><td></td><td>" + h(pmAnzeige(z)) + "</td></tr>";
+      if (z.abschnitt) return "<tr class='ab'><td colspan='10'>" + h(z.abschnitt) + "</td></tr>";
+      if (!aus.has(z.id)) return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td></td><td></td><td></td><td></td><td></td><td></td><td>" + h(pmAnzeige(z)) + "</td><td></td></tr>";
       const x = w.werte[z.id] || {}, t = tolVon(z);
       const erg = x.nio === undefined || x.nio === "" ? "" : plan && Number(x.nio) >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
       return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"
         + (Number(x.nio) > 0 ? " style='color:#c00;font-weight:700'" : "") + ">" + h(x.nio) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(x.mw) + "</td><td"
-        + (erg === "n.i.O." ? " style='color:#c00;font-weight:700'" : "") + ">" + erg + "</td><td>" + h(pmAnzeige(z)) + "</td></tr>";
+        + (erg === "n.i.O." ? " style='color:#c00;font-weight:700'" : "") + ">" + erg + "</td><td>" + h(pmAnzeige(z)) + "</td><td>" + h(x.bem) + "</td></tr>";
     }).join("");
   } else if (art === "ll") {
     const aus = gewaehlt(k), proben = (w.werte || {}).proben || [];
@@ -2472,7 +2480,9 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
     + materialZeileHtml(k)
-    + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
+    + "<table" + (art === "aql" ? " style='table-layout:fixed'" : "") + ">"
+    + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:6.5%'><col style='width:6.5%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:14%'><col style='width:18%'></colgroup>" : "")
+    + "<thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th>" + (art === "aql" ? "<th>Bemerkung</th>" : "") + "</tr></thead><tbody>" + koerper + "</tbody></table>"
     + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(visumPerson(w.visum)) + "</div></div>"
     + (art === "aql" && plan ? (() => { const a = aqlStand(k, w.werte || {}); return "<p><b>AQL-Ergebnis:</b> " + (a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen") + "</p>"; })() : "")
     + (w.bemerkung ? "<p><b>Bemerkung:</b> " + h(w.bemerkung) + "</p>" : "") + abschlussHtml(w, geschw) + "</div>"

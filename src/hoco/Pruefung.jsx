@@ -562,7 +562,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                       onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} /></td>
                     {/* Spalten LL und AQL weg (1.1108.0, Patrick 7. Dezember 2026: „das weg, brauchts nicht“):
                         die Masse für AQL wählt man in der AQL-Vorlage bzw. beim Start, die für LL beim LL-Start.
-                        Der Schalter Abhaken/Zahl ist seit 1.1109.0 auch weg: OK/n.i.O. tippt man im Protokoll. */}
+                        Der Schalter Abhaken/Zahl ist seit 1.1110.0 auch weg: OK/n.i.O. tippt man im Protokoll. */}
                   </tr>
                 ))}
               </tbody>

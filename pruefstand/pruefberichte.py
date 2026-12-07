@@ -305,7 +305,7 @@ with sync_playwright() as p:
     pruefe(pg.locator(".pst-blattleiste.betrachter__kopf .betrachter__titel").count() == 1, "obere Leiste wie beim EB")
     # Spalten LL und AQL weg (1.1108.0): Masse für AQL wählt die AQL-Vorlage, für LL der LL-Start
     pruefe(pg.locator("[data-pstblatt] th:text-is('AQL')").count() == 0 and pg.locator("[data-pstblatt] th:text-is('LL')").count() == 0, "keine Spalten LL und AQL im Masse-Blatt")
-    pruefe(pg.locator("[data-pstmessart]").count() == 0, "Schalter Abhaken/Zahl ist weg (1.1109.0)")
+    pruefe(pg.locator("[data-pstmessart]").count() == 0, "Schalter Abhaken/Zahl ist weg (1.1110.0)")
     pruefe(pg.locator("[data-pstblatt] td.pst-c-kn").count() == 0, "keine Zeilenknöpfe mehr neben dem Blatt")
     pg.click("#pst-vorschau"); pg.wait_for_timeout(200)
     pruefe(pg.locator("#pst-mass-neu").count() == 0 and pg.locator("[data-pstblatt] td.pst-c-kn").count() == 0 and pg.locator("[data-pstkopf]").count() == 0, "Vorschau ohne Bearbeiten-Knöpfe")
