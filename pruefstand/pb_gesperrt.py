@@ -43,7 +43,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pb-vorlage-bearbeiten").count() == 1, "Knopf Bearbeiten da")
     pg.click("#pb-vorlage-bearbeiten"); pg.wait_for_timeout(500)
     t = pg.inner_text(".dialog") if pg.locator(".dialog").count() else ""
-    pruefe("Ramona Jordi" in t and "geprüft und freigegeben" in t and "01.12.2026" in t, "Rückfrage nennt wer und wann: " + t[:160].replace("\n", " "))
+    pruefe("RJ" in t and "Ramona Jordi" not in t and "geprüft und freigegeben" in t and "01.12.2026" in t, "Rückfrage nennt wer und wann: " + t[:160].replace("\n", " "))
     pruefe(pg.locator(".dialog [data-ja]").inner_text().strip() == "Trotzdem anpassen" and pg.locator(".dialog [data-nein]").inner_text().strip() == "Abbrechen", "Knöpfe Trotzdem anpassen / Abbrechen")
     pg.click(".dialog [data-nein]"); pg.wait_for_timeout(400)
     pruefe(pg.locator("#pst-mass-neu").count() == 0, "Abbrechen: bleibt gesperrt")
