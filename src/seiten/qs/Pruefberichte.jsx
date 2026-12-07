@@ -2330,19 +2330,19 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
       </div>
       <h3 className="pb-tabtitel">Tabelle 1 · Ergebnis <small className="klein">(geht an den Kunden)</small></h3>
       <table className="pb-tabelle pb-tabelle--fest" id="pb-tabelle">
-        <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col /><col /><col className="pb-c-pm" /><col className="pb-c-bem" /></colgroup>
-        <thead><tr><th>Nr.</th><th>Soll</th><th>Stk. geprüft</th><th>davon n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th><th>Prüfmittel</th><th>Bemerkung</th></tr></thead>
+        <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col /><col className="pb-c-pm" /><col className="pb-c-bem" /></colgroup>
+        <thead><tr><th>Nr.</th><th>Soll</th><th>Stk. geprüft</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th><th>Prüfmittel</th><th>Bemerkung</th></tr></thead>
         <tbody>
           {zeilen.map((z) => {
-            if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={10}>{z.abschnitt}</td></tr>;
+            if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={9}>{z.abschnitt}</td></tr>;
             if (!aus.has(z.id)) return (
               <tr key={z.id} className="pb-zeile--ohne" data-pbt1={z.id} data-pbohnewahl="">
-                <SollZelle z={z} /><td /><td /><td /><td /><td /><td /><td className="pb-pm">{pmAnzeige(z)}</td><td />
+                <SollZelle z={z} /><td /><td /><td /><td /><td /><td className="pb-pm">{pmAnzeige(z)}</td><td />
               </tr>
             );
             const v = w.werte[z.id] || {}, t = tolVon(z);
             const nio = Number(v.nio) || 0;
-            const erg = v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
+            const erg = v.nio === undefined || v.nio === "" ? "" : (plan ? nio >= plan.re : nio > 0) ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
             // Mit Messdaten (Tabelle 2) rechnet sich die Zeile, sonst wie früher von Hand
             const auto = hatMess(v);
             return (
@@ -2350,18 +2350,24 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
                 <SollZelle z={z} />
                 {auto ? <>
                   <td className="pb-auto" data-pbgeprueft={z.id}>{v.geprueft}{plan && Number(v.geprueft) < plan.n ? <small className="pb-rot"> / {plan.n}</small> : null}</td>
-                  <td className={"pb-auto" + (nio ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id}>{v.nio}</td>
                   <td className={"pb-auto" + (istPruefen(v.min, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{winmuxAnzeige(v.min)}</td>
                   <td className={"pb-auto" + (istPruefen(v.max, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{winmuxAnzeige(v.max)}</td>
                   <td className="pb-auto" data-pbmw={z.id}>{winmuxAnzeige(v.mw)}</td>
                 </> : <>
                   <td><input className="pb-ist" inputMode="numeric" disabled={!schreibt} value={v.geprueft ?? ""} placeholder={plan ? String(plan.n) : ""} onChange={(x) => setze(z.id, "geprueft", x.target.value.replace(/\D/g, ""))} /></td>
-                  <td><input className={"pb-ist" + (v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? " pb-ist--schlecht" : " pb-ist--gut")} data-pbnio={z.id} inputMode="numeric" disabled={!schreibt} value={v.nio ?? ""} onChange={(x) => setze(z.id, "nio", x.target.value.replace(/\D/g, ""))} /></td>
                   <td><IstFeld wert={v.min} t={t} an={schreibt} name={z.id + "-min"} setzen={(x) => setze(z.id, "min", x)} /></td>
                   <td><IstFeld wert={v.max} t={t} an={schreibt} name={z.id + "-max"} setzen={(x) => setze(z.id, "max", x)} /></td>
                   <td className="pb-auto">{v.mw || ""}</td>
                 </>}
-                <td className={"pb-auto pb-erg" + (erg === "n.i.O." ? " pb-ist--schlecht" : erg ? " pb-ist--gut" : "")} data-pberg={z.id}>{erg}</td>
+                {/* Spalte „davon n.i.O.“ entfernt (Patrick 7. Dezember 2026: „brauchts nicht“).
+                    Die n.i.O.-Zahl bleibt intern für das AQL-Ergebnis; ohne Messdaten wählt man
+                    das Ergebnis direkt, „n.i.O.“ setzt die Zahl auf die Rückweisezahl. */}
+                {auto || !schreibt
+                  ? <td className={"pb-auto pb-erg" + (erg === "n.i.O." ? " pb-ist--schlecht" : erg ? " pb-ist--gut" : "")} data-pberg={z.id}>{erg}</td>
+                  : <td><select className={"pb-ist pb-erg" + (erg === "n.i.O." ? " pb-ist--schlecht" : erg ? " pb-ist--gut" : "")} data-pberg={z.id} data-pbergwahl={z.id} value={erg}
+                      onChange={(x) => setze(z.id, "nio", x.target.value === "" ? "" : x.target.value === "OK" ? "0" : String(plan ? plan.re : 1))}>
+                      <option value="" /><option value="OK">OK</option><option value="n.i.O.">n.i.O.</option>
+                    </select></td>}
                 <td className="pb-pm">{pmAnzeige(z)}</td>
                 {/* Bemerkung je Mass (seit 1.1109.0, Patrick 7. Dezember 2026) */}
                 <td><input className="pb-ist pb-bem" data-pbbem={z.id} disabled={!schreibt} value={v.bem ?? ""} onChange={(x) => setze(z.id, "bem", x.target.value)} /></td>
@@ -2479,16 +2485,15 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     // „Stk. geprüft“ = wie viele Teile an diesem Mass gemessen wurden (Stichprobe),
     // „Ergebnis“ = OK oder n.i.O. für das Mass; klarer beschriftet und x̄ gleich
     // breit wie Min./Max. (Patrick 7. Dezember 2026: „x braucht mehr Platz“)
-    kopfZ = "<th>Stk. geprüft</th><th>Stk. n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
+    kopfZ = "<th>Stk. geprüft</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
     // Alle Masse der Vorlage, nur die gewählten mit Werten (seit 1.1107.0)
     const aus = gewaehlt(k);
     koerper = zeilen.map((z) => {
-      if (z.abschnitt) return "<tr class='ab'><td colspan='10'>" + h(z.abschnitt) + "</td></tr>";
-      if (!aus.has(z.id)) return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td></td><td></td><td></td><td></td><td></td><td></td><td>" + h(pmAnzeige(z)) + "</td><td></td></tr>";
+      if (z.abschnitt) return "<tr class='ab'><td colspan='9'>" + h(z.abschnitt) + "</td></tr>";
+      if (!aus.has(z.id)) return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td></td><td></td><td></td><td></td><td></td><td>" + h(pmAnzeige(z)) + "</td><td></td></tr>";
       const x = w.werte[z.id] || {}, t = tolVon(z);
-      const erg = x.nio === undefined || x.nio === "" ? "" : plan && Number(x.nio) >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
-      return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"
-        + (Number(x.nio) > 0 ? " style='color:#c00;font-weight:700'" : "") + ">" + h(x.nio) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(x.mw) + "</td><td"
+      const erg = x.nio === undefined || x.nio === "" ? "" : (plan ? Number(x.nio) >= plan.re : Number(x.nio) > 0) ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
+      return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(x.mw) + "</td><td"
         + (erg === "n.i.O." ? " style='color:#c00;font-weight:700'" : "") + ">" + erg + "</td><td>" + h(pmAnzeige(z)) + "</td><td>" + h(x.bem) + "</td></tr>";
     }).join("");
   } else if (art === "ll") {
@@ -2522,7 +2527,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
     + materialZeileHtml(k, werkstoffAus(k.zeilen, k.material))
     + "<table" + (art === "aql" ? " style='table-layout:fixed'" : "") + ">"
-    + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:6.5%'><col style='width:6.5%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:14%'><col style='width:18%'></colgroup>" : "")
+    + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:14%'><col style='width:18%'></colgroup>" : "")
     + "<thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th>" + (art === "aql" ? "<th>Bemerkung</th>" : "") + "</tr></thead><tbody>" + koerper + "</tbody></table>"
     // AQL: statt Prüf-Entscheid das AQL-Ergebnis; die anderen Arten ohne AQL-Ergebnis (seit 1.1109.0)
     + "<div class='pbp-fuss'><div>" + (art === "aql"

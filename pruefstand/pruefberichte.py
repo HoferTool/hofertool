@@ -418,15 +418,16 @@ with sync_playwright() as p:
     # Los 800 (Kennbuchstabe J), AQL 1.0, Prüfart reduziert (Vorgabe seit 1.1093.0):
     # ISO 2859-1 Tabelle 2-C, J reduziert 32 Stück, bei 1.0 Pfeil hinunter → 50 Stück, Ac 1 / Re 2
     pruefe("50 Teile" in pg.inner_text("#pb-aql-arbeit"), "AQL-Arbeitsliste nennt die Stichprobe: " + pg.inner_text("#pb-aql-arbeit"))
-    pruefe(pg.locator("[data-pbnio]").count() == 2, "AQL-Tabelle nur mit den gewählten Massen")
-    for el in pg.locator("[data-pbnio]").all(): el.fill("0")
+    pruefe(pg.locator("[data-pbergwahl]").count() == 2 and pg.locator("[data-pbnio]").count() == 0, "AQL-Tabelle nur mit den gewählten Massen, ohne Spalte n.i.O.")
+    pruefe("davon n.i.O." not in pg.inner_text("#pb-tabelle"), "Spalte „davon n.i.O.“ weg")
+    for el in pg.locator("[data-pbergwahl]").all(): el.select_option("OK")
     pg.wait_for_timeout(1200)
     pruefe("annehmen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: Los annehmen")
     aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
     wv = aq[-1].get("werte") or {}
     pruefe(all((wv.get(i) or {}).get("geprueft") == "50" for i in aw), "Geprüft von selbst 50: %s" % json.dumps(wv)[:200])
-    pg.locator("[data-pbnio]").first.fill("3"); pg.wait_for_timeout(300)
-    pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: 3 n.i.O. bei Re 2 weist zurück")
+    pg.locator("[data-pbergwahl]").first.select_option("n.i.O."); pg.wait_for_timeout(300)
+    pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: n.i.O. gewählt weist zurück")
     # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1109.0)
     pruefe(pg.locator("input[name=pb-entscheid]").count() == 0 and pg.locator("#pb-aql-vorschlag").count() == 0, "AQL ohne Prüf-Entscheid")
     zt = [x.get_attribute("data-pbabschluss") for x in pg.locator("[data-pbabschluss]").all()]
