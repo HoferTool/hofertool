@@ -19453,3 +19453,8 @@ body.dunkel .pmw-stift-knopf--an { background: #22405e; border-color: #4f7eae; }
 .pmw-stift-frei { display: flex; gap: 6px; align-items: center; }
 .pmw-stift-frei input { margin-top: 0; flex: 1; }
 .pmw-stift-tipp { margin: 4px 0 0; }
+
+/* 1.1120.1: Dominiks Eishockey-Video ist ein Querformat (rund 2 : 1). Die Regel oben
+   für Videos schneidet auf Hochformat 9 : 16 zu, dann blieb nur ein schmaler Streifen
+   (Patrick 7. Dezember 2026: „das Video soll breiter sein“). */
+video.ze-bestaetigt__video[data-ze-stempelbild="dominik"] { aspect-ratio: 576 / 284; width: min(92vw, 1000px); height: auto; max-height: 80vh; object-fit: contain; }
