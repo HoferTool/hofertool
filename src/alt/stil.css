@@ -19307,6 +19307,13 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
 .pm-fenster--quer .pm-kopfknoepfe { margin-left: auto; }
 @media (min-width: 901px) { .pm-fenster--quer .pm-feld--notiz { grid-column: span 2; } }
 
+/* 1.1103.1: Masse-Blatt im dunklen Modus – der aktive Knopf „Mass“/„Abschnitt“
+   und der Schalter abhaken/Zahl sind weiss; body.dunkel * machte die Schrift
+   ebenfalls weiss, unlesbar (Patrick, 7. Dezember 2026). */
+body.dunkel .pst-seitenleiste .knopf.pst-typ--an,
+body.dunkel .pst-seitenleiste .knopf.pst-typ--an *,
+body.dunkel .pst-art button.an { color: #003884 !important; -webkit-text-fill-color: #003884; }
+body.dunkel .pst-seitenleiste .knopf.pst-typ--an { background: #fff; border-color: #fff; }
 /* Prüfprotokoll im dunklen Modus: „Abschliessen“ beim Darüberfahren dunkelblau statt hellblau,
    sonst weisse Schrift auf Hellblau unlesbar (seit 1.1104.0) */
 body.dunkel .pb-blatt .knopf--haupt:hover:not(:disabled) { background: #0b3d91; }
