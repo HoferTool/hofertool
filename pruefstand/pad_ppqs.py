@@ -101,7 +101,7 @@ with sync_playwright() as p:
     if "4711" not in pg.inner_text("[data-pplvorgabe]"): fehler.append("Hinweis GLD nicht sichtbar")
     if pg.locator("[data-ppldruck]").count(): fehler.append("Protokoll-Knopf ohne Masse")
     pg.fill("[data-pplsuche]", "6 H7"); pg.wait_for_timeout(300)
-    if "vorgeschrieben" not in pg.inner_text(".ppl-liste"): fehler.append("4711 nicht als vorgeschrieben markiert")
+    if "empfohlen" not in pg.inner_text(".ppl-liste"): fehler.append("4711 nicht als empfohlen markiert")
     pg.locator("[data-pplid='4711']").check()
     pg.fill("[data-pplfrei]", "Prüfstift 2.95"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
     gw = pg.inner_text("[data-pplgewaehlt]")

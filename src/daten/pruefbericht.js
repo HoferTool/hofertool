@@ -422,9 +422,14 @@ const istStift = (p) => STIFT_RE.test((p.typ || "") + " " + (p.bezeichnung || ""
 
 export function pruefmittelFuer(lehre, liste, hoco) {
   // Im Masse-Blatt fest gewähltes Mittel (seit 1.897.0) zuerst, sonst wie bisher suchen
+  // Seit 1.1115.0 (Patrick 7. Dezember 2026: „bei GLD und Lehre soll das Mass entscheidend
+  // sein; steht eine Nr. dabei, ist es eine Empfehlung, aber wenn nicht möglich, muss man es
+  // akzeptieren, weil sie woanders genutzt wird“): das gewählte Mittel steht nur zuerst,
+  // jedes andere mit gleichem Mass passt ebenso. Ist es nicht da, gilt einfach das Mass.
   if (lehre && lehre.pmId) {
     const x = (liste || []).find((p) => p.id === lehre.pmId && (!p.status || p.status === "aktiv"));
-    if (x) return [x];
+    const rest = pruefmittelFuer({ ...lehre, pmId: null }, liste, hoco).filter((p) => !x || p.id !== x.id);
+    return x ? [x, ...rest] : rest;
   }
   const name = String(lehre.name || "");
   // „2 x“, „li + re“ usw. stören die Suche nicht (seit 1.1098.1)

@@ -19381,3 +19381,26 @@ body.dunkel #pb-blatt [data-padziel] { outline-color: #8ab4f8; }
 /* Prüfbericht: Werkstoff aus der Vorlage in der Material-Zeile (seit 1.1113.0) */
 .pb-mat__werkstoff { font-size: 13px; font-weight: 700; padding: 4px 9px; border: 1px solid #c8d3df; border-radius: 6px; background: #fff; color: #111; white-space: nowrap; }
 body.dunkel .pb-mat__werkstoff { background: #fff; color: #111 !important; }
+
+/* Prüfmittel/Hinweis-Fenster (1.1115.0, Patrick 7. Dezember 2026: „das Eingabefeld
+   sieht komisch aus, so dünn“): das Hinweisfeld hatte keinen eigenen Stil und war nur
+   21 px hoch mit doppeltem Rand; jetzt wie das Suchfeld, hell und dunkel. */
+.pmw .feld input, .pmw-stift-frei input {
+  display: block; width: 100%; box-sizing: border-box; min-height: 40px; margin-top: 5px;
+  padding: 8px 10px; border: 1px solid #c8d3df; border-radius: 8px; font-size: 15px;
+  background: #fff; color: inherit; outline-offset: 0;
+}
+.pmw .feld input:focus, .pmw-stift-frei input:focus, .pmw-suche:focus { outline: none; border-color: var(--marke, #2a6fd6); box-shadow: 0 0 0 2px var(--marke-hell, rgba(42, 111, 214, .25)); }
+body.dunkel .pmw .feld input, body.dunkel .pmw-stift-frei input { background: #13202c; border-color: #34465a; }
+body.dunkel .pmw .feld input:focus, body.dunkel .pmw-stift-frei input:focus, body.dunkel .pmw-suche:focus { outline: none; border-color: var(--marke); }
+.pmw-suche { min-height: 40px; }
+/* Prüfstifte aus der Toleranz */
+.pmw-stifte { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.pmw-stift-vor { display: flex; gap: 6px; flex-wrap: wrap; }
+.pmw-stifte > .pmw-stift-knopf { align-self: flex-start; }
+.pmw-stift-knopf small { opacity: .7; font-weight: 400; }
+.pmw-stift-knopf--an { background: #dcebfb; border-color: #7aa7dc; font-weight: 600; }
+body.dunkel .pmw-stift-knopf--an { background: #22405e; border-color: #4f7eae; }
+.pmw-stift-frei { display: flex; gap: 6px; align-items: center; }
+.pmw-stift-frei input { margin-top: 0; flex: 1; }
+.pmw-stift-tipp { margin: 4px 0 0; }

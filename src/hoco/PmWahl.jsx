@@ -16,6 +16,19 @@ const zahlen = (t) => (String(t || "").match(/\d+(?:[.,]\d+)?/g) || []).map((x) 
 
 const STIFT = /prüfstift|pruefstift|\bstifte?\b/i;
 const istStift = (p) => p.art === "pruefstift" || STIFT.test((p.typ || "") + " " + (p.bezeichnung || ""));
+// Prüfstifte stehen meist nicht in der Verwaltung (Patrick 7. Dezember 2026: „prüfstifte
+// kann man nicht finden, da die nicht in der Verwaltung aufgelistet sind“). Darum schlägt
+// das Fenster die Stifte aus der Toleranz vor: Gut-Stift = kleinstes Mass (muss rein),
+// Ausschuss-Stift = grösstes Mass (darf nicht rein). Frei ergänzen geht auch.
+const stiftZahl = (v, st) => Number(v).toFixed(st);
+export function stiftVorschlag(z) {
+  const t = tolVon(z);
+  if (!t || t.min === null || t.max === Infinity || !(t.max > t.min)) return [];
+  const st = Math.max(2, ...[t.min, t.max].map((x) => (String(x).split(".")[1] || "").length));
+  return [{ mass: stiftZahl(t.min, st), art: "Gut", tipp: "muss rein" }, { mass: stiftZahl(t.max, st), art: "Ausschuss", tipp: "darf nicht rein" }];
+}
+const stiftMasseAus = (pm) => (String(pm || "").replace(/^\s*prüfstifte?\s*/i, "").match(/\d+(?:[.,]\d+)?/g) || []).map((x) => x.replace(",", "."));
+
 let vorrat = null;
 // Einmal je Sitzung; ein leeres Ergebnis (z. B. Netz weg) wird beim nächsten Öffnen neu geholt
 const laden = () => (vorrat = vorrat || pruefmittelAlleLaden().then((l) => { if (!l || !l.length) vorrat = null; return l || []; }, () => { vorrat = null; return []; }));
@@ -46,6 +59,17 @@ function Wahl({ z, hoco, fertig }) {
   const [suche, setSuche] = useState("");
   const [id, setId] = useState(z.pm_id || null);
   const [ids, setIds] = useState(new Set(z.pm_ids || []));
+  const vorschlagStifte = useMemo(() => stiftVorschlag(z), []);
+  // gewählte Stift-Masse ohne Verwaltung; neu: beide Vorschläge schon angewählt
+  const [stiftMasse, setStiftMasse] = useState(() => z.pm_art === "stift" ? (z.pm_ids && z.pm_ids.length ? [] : stiftMasseAus(z.pm))
+    : vorschlagStifte.map((v) => v.mass));
+  const [stiftFrei, setStiftFrei] = useState("");
+  const masseUm = (m) => setStiftMasse((l) => l.includes(m) ? l.filter((x) => x !== m) : [...l, m]);
+  const freiDazu = () => {
+    const neu = (stiftFrei.match(/\d+(?:[.,]\d+)?/g) || []).map((x) => x.replace(",", "."));
+    if (neu.length) setStiftMasse((l) => [...l, ...neu.filter((x) => !l.includes(x))]);
+    setStiftFrei("");
+  };
   useEffect(() => { let weg = false; laden().then((l) => {
     if (weg) return;
     setListe(l);
@@ -95,11 +119,12 @@ function Wahl({ z, hoco, fertig }) {
       return fertig(p ? { pm: pmText(p), pm_art: "pruefmittel", pm_id: p.id, pm_ids: null, pm_nr: p.nr || null } : null);
     }
     const g = (liste || []).filter((x) => ids.has(x.id));
-    if (!g.length) return fertig(null);
-    const masse = g.map((p) => p.nennmass || p.mass || p.nr || "").filter(Boolean);
-    return fertig({ pm: "Prüfstift " + masse.join(" / "), pm_art: "stift", pm_id: null, pm_ids: g.map((p) => p.id), pm_nr: g.map((p) => p.nr).filter(Boolean).join(", ") || null });
+    const frei = (stiftFrei.match(/\d+(?:[.,]\d+)?/g) || []).map((x) => x.replace(",", "."));
+    const masse = [...stiftMasse, ...frei.filter((x) => !stiftMasse.includes(x)), ...g.map((p) => p.nennmass || p.mass || p.nr || "").filter(Boolean)];
+    if (!masse.length) return fertig(null);
+    return fertig({ pm: "Prüfstift " + masse.join(" / "), pm_art: "stift", pm_id: null, pm_ids: g.length ? g.map((p) => p.id) : null, pm_nr: g.map((p) => p.nr).filter(Boolean).join(", ") || null });
   };
-  const kannUebernehmen = art === "hinweis" || (art === "pruefmittel" ? !!id : ids.size > 0);
+  const kannUebernehmen = art === "hinweis" || (art === "pruefmittel" ? !!id : ids.size > 0 || stiftMasse.length > 0 || /\d/.test(stiftFrei));
   const tasten = [["pruefmittel", "Prüfmittel"], ["stift", "Prüfstifte"], ["hinweis", "Hinweis"]];
   return (
     <div className="dialog pmw" data-pmwahl="">
@@ -115,7 +140,26 @@ function Wahl({ z, hoco, fertig }) {
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); uebernehmen(); } }} /></label>
       ) : (
         <>
-          <input className="pmw-suche" autoFocus placeholder="Suchen: Nr., Bezeichnung, Mass" value={suche} onChange={(e) => setSuche(e.target.value)} data-pmwsuche="" />
+          {art === "stift" ? (
+            <div className="pmw-stifte" data-pmwstifte="">
+              {vorschlagStifte.length ? <div className="pmw-stift-vor">
+                {vorschlagStifte.map((v) => <button key={v.art} type="button" data-pmwstiftvor={v.art.toLowerCase()}
+                  className={"knopf knopf--klein pmw-stift-knopf" + (stiftMasse.includes(v.mass) ? " pmw-stift-knopf--an" : "")}
+                  onClick={() => masseUm(v.mass)}>{stiftMasse.includes(v.mass) ? "✓ " : ""}{v.art} {v.mass}<small> {v.tipp}</small></button>)}
+              </div> : <p className="klein">Aus dem Soll lässt sich kein Stift berechnen, bitte Mass eintippen.</p>}
+              {stiftMasse.filter((m) => !vorschlagStifte.some((v) => v.mass === m)).map((m) => (
+                <button key={m} type="button" className="knopf knopf--klein pmw-stift-knopf pmw-stift-knopf--an" title="Entfernen"
+                  data-pmwstiftmass={m} onClick={() => masseUm(m)}>✓ {m} ✕</button>))}
+              <div className="pmw-stift-frei">
+                <input placeholder="Weiterer Stift, z. B. 14.45" inputMode="decimal" value={stiftFrei} data-pmwstiftfrei=""
+                  onChange={(e) => setStiftFrei(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); freiDazu(); } }} />
+                <button type="button" className="knopf knopf--klein" disabled={!/\d/.test(stiftFrei)} onClick={freiDazu} data-pmwstiftdazu="">+ Dazu</button>
+              </div>
+              {liste && liste.some(istStift) ? <p className="klein pmw-stift-tipp">Oder aus der Prüfmittelverwaltung:</p> : null}
+            </div>
+          ) : null}
+          {art === "stift" && liste && !liste.some(istStift) ? null : <>
+          <input className="pmw-suche" autoFocus={art !== "stift"} placeholder="Suchen: Nr., Bezeichnung, Mass" value={suche} onChange={(e) => setSuche(e.target.value)} data-pmwsuche="" />
           <div className="pmw-liste">
             {!liste ? <p className="klein">Prüfmittel werden gelesen …</p>
               : art === "pruefmittel" ? (mittel.length ? mittel.map((p) => (
@@ -129,6 +173,7 @@ function Wahl({ z, hoco, fertig }) {
           </div>
           {liste ? <p className="klein">{(art === "stift" ? stifte : mittel).length} von {liste.length} aus der Prüfmittelverwaltung</p> : null}
           {art === "stift" && ids.size ? <p className="klein">{ids.size} Prüfstift{ids.size > 1 ? "e" : ""} gewählt</p> : null}
+          </>}
         </>
       )}
       <div className="dialog__knoepfe">

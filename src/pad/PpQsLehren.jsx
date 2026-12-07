@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { wertFenster } from "../teile/Dialoge.jsx";
-import { pruefmittelAlleLaden } from "../daten/pruefbericht.js";
+import { pruefmittelAlleLaden, pruefmittelFuer, tolVon } from "../daten/pruefbericht.js";
 import { pmText } from "../hoco/PmWahl.jsx";
 
 // Lehren, Grenzlehrdorne (GLD), Prüfstifte, Gewinde- und Rachenlehren
@@ -64,13 +64,26 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
   const vorText = useMemo(() => vorgaben.wichtig.map((v) => v.pm).join(" "), [vorgaben]);
   const istVor = (p) => vorIds.has(p.id) || (p.nr && (vorNr.has(String(p.nr))
     || (String(p.nr).length >= 3 && new RegExp("(^|[^\\w.])" + String(p.nr).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w])").test(vorText))));
+  // Seit 1.1115.0 (Patrick 7. Dezember 2026): bei GLD und Lehren entscheidet das Mass.
+  // Eine Nr. im Bericht ist nur eine Empfehlung; jedes Mittel mit gleichem Mass passt.
+  const massIds = useMemo(() => {
+    const ids = new Set();
+    if (!liste) return ids;
+    const aktiv = liste.filter((p) => p.status !== "weg").map((p) => ({ ...p, status: "aktiv" }));
+    for (const v of vorgaben.wichtig) for (const soll of v.soll) {
+      const t = tolVon({ soll });
+      const mass = t && t.min !== null && t.max !== Infinity ? t.min + " / " + t.max : "";
+      try { pruefmittelFuer({ name: v.pm, soll, mass }, aktiv).forEach((p) => ids.add(p.id)); } catch (_) { /* keins */ }
+    }
+    return ids;
+  }, [liste, vorgaben]);
   const mittel = useMemo(() => {
     if (!liste) return [];
-    const wert = (p) => (istVor(p) ? 100 : 0) + (LEHRE.test((p.typ || "") + " " + (p.bezeichnung || "") + " " + (p.art || "")) ? 10 : 0) - (p.status === "weg" ? 200 : 0);
+    const wert = (p) => (istVor(p) ? 100 : 0) + (massIds.has(p.id) ? 60 : 0) + (LEHRE.test((p.typ || "") + " " + (p.bezeichnung || "") + " " + (p.art || "")) ? 10 : 0) - (p.status === "weg" ? 200 : 0);
     return liste.filter((p) => p.status !== "weg" && passt(p, suche))
       .sort((a, b) => wert(b) - wert(a) || String(a.nr || "").localeCompare(String(b.nr || ""), "de", { numeric: true }))
       .slice(0, suche ? 300 : 150);
-  }, [liste, suche]);
+  }, [liste, suche, massIds]);
   const hat = (p) => gewaehlt.some((x) => x.pm_id === p.id);
   const umschalten = (p) => setGewaehlt((g) => hat(p) ? g.filter((x) => x.pm_id !== p.id) : [...g, { text: pmText(p), pm_id: p.id, nr: p.nr || "" }]);
   const freiDazu = () => {
@@ -85,6 +98,7 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
       <h2>PP QS · Lehren {hoco}</h2>
       <div className={"ppl-vorgabe" + (vorgaben.wichtig.length ? " ppl-vorgabe--an" : "")} data-pplvorgabe="">
         <b>{vorgaben.wichtig.length ? "⚠ Vorgabe aus dem Prüfbericht" : "Hinweis aus dem Prüfbericht"}</b>
+        {vorgaben.wichtig.some((v) => v.nr) ? <p className="klein" data-pplempfehlung="">Das Mass entscheidet: Eine angegebene Nr. ist eine Empfehlung. Ist sie nicht da, passt jede Lehre mit gleichem Mass.</p> : null}
         {vorgaben.wichtig.length
           ? <ul>{vorgaben.wichtig.map((v, i) => (
               <li key={i}><span className="ppl-pm">{v.pm}</span>{v.nr ? <span className="ppl-nr"> · Nr. {v.nr}</span> : null}
@@ -115,7 +129,7 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
             <label key={p.id} className={"pmw-zeile" + (hat(p) ? " pmw-zeile--an" : "")}>
               <input type="checkbox" checked={hat(p)} onChange={() => umschalten(p)} data-pplid={p.nr || p.id} />
               <span>{(p.nr ? p.nr + " · " : "") + pmText(p)}{p.status === "gesperrt" ? " (gesperrt)" : ""}</span>
-              {istVor(p) ? <small className="pmw-vorschlag">vorgeschrieben</small> : null}</label>))
+              {istVor(p) ? <small className="pmw-vorschlag">empfohlen</small> : massIds.has(p.id) ? <small className="pmw-vorschlag">Mass passt</small> : null}</label>))
           : <p className="klein">Nichts gefunden. Oben frei eintippen.</p>}
       </div>
 
