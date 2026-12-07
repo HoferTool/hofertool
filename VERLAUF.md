@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1105.0 (7. Dezember 2026): PP QS · benutzte Lehre angeben
+
+Patrick: „bei diesem Button soll man angeben können, welchen GLD man genommen hat oder welche Lehre (Prüfstifte sind nicht in der Verwaltung, werden aber auch aufgelistet), aber man soll nicht gebunden sein an Prüfmittel; man soll den Hinweis lesen können, der im Bericht steht.“ Der Tipp auf die Kachel PP QS im Pad öffnet jetzt das Fenster „PP QS · Lehren“ (`src/pad/PpQsLehren.jsx`): oben gelb die Vorgabe aus dem Prüfbericht (Prüfmittel/Hinweis mit Lehre, GLD, Dorn, Ring, Stift, Gewinde; übrige Hinweise klein darunter), darunter die benutzten Lehren: aus der Prüfmittelverwaltung ankreuzen (vorgeschriebene zuoberst mit „vorgeschrieben“) oder frei eintippen. Gespeichert in `prod_selbstpruefung.werte._lehren` (kein neues SQL); die Kachel zeigt die Auswahl, die QS sieht sie beim Erstteil-Protokoll. Das Protokoll druckt man jetzt über „🖨 Protokoll“ im Fenster; geht auch ohne Prüfmasse. Prüfstand `pad_ppqs.py`.
+
 ## 1.1102.0 (7. Dezember 2026): Masse-Blatt, Typ der Zeile und Abhaken
 
 Patrick: „prüfmasse (angeblich prüfmasse) zu abschnitt wechseln, wie Schnitt … oder Ansicht …“, „typ ändern, anklicken und typ links anklicken, ohne dropdown sondern eine auflistung“, „bei Vorlage entscheiden, ob das Messmasse sind oder welche man mit OK oder NIO macht … rechts neben dem Blatt … leere Box zum Abhaken und 123“. Links im Masse-Blatt „Typ der Zeile“ Mass / Abschnitt (für markierte Zeilen oder die zuletzt angetippte, `zeilenTyp` in `pruefbericht.js`), Knopf „… ist wohl ein Abschnitt: umwandeln“ für Zeilen wie „Schnitt A-A“ (`wieAbschnitt`, beim Excel-Einlesen gleich als Abschnitt). Form- und Lagetoleranzen stehen links offen als Liste statt ⌖▾; eine Art (Rundheit …) ersetzt die schon im Soll stehende. Rechts neben jedem Mass Schalter ☐ / 123 (`art: "io"`/`"zahl"` in der Zeile); im Protokoll (Erstteil, Endkontrolle, LL, AQL-Messdaten) haben „io“-Masse statt Zahlenfeld einen Knopf i.O. → n.i.O. → leer, im leeren Druckprotokoll „☐ i.O. ☐ n.i.O.“. Prüfstand `pruefmasse_typ.py`.

@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import { tolVon, toleranzText } from "../../daten/pruefbericht.js";
 import { masseLaden, prodLaden, prodStand } from "../../daten/prodSelbst.js";
+import { lehrenText } from "../../pad/PpQsLehren.jsx";
 
 const zeitText = (iso) => {
   const d = new Date(iso);
@@ -27,11 +28,16 @@ export function ProdSelbstHinweis({ jobId, hoco }) {
   }, [jobId, hoco]);
   if (!jobId || !d) return null;
   const { p, masse } = d;
+  // seit 1.1105.0: welche Lehren / GLD / Prüfstifte die Produktion bei PP QS angegeben hat
+  const le = p && p.werte && p.werte._lehren;
+  const lehren = le && (le.liste || []).length
+    ? <small className="pb-prod__lehren" data-pbprodlehren="">Benutzte Lehren: <b>{lehrenText(le.liste)}</b>{le.von ? " · " + le.von : ""}{le.am ? " · " + zeitText(le.am) : ""}</small> : null;
   if (!p || !p.erledigt_am) {
     const st = p ? prodStand(p.werte, masse) : null;
     return <div className="pb-prod pb-prod--offen" id="pb-prod" data-pbprod="offen">
       <b>Prod-Selbstprüfung (PP QS): noch nicht erledigt</b>
       {st && st.ok + st.abw ? <small> · {st.ok + st.abw} von {st.gesamt} Massen abgehakt</small> : null}
+      {lehren}
     </div>;
   }
   const st = prodStand(p.werte, masse);
@@ -48,6 +54,7 @@ export function ProdSelbstHinweis({ jobId, hoco }) {
               </li>))}
           </ul>
         : <small> · alle {st.gesamt} Masse i.O.</small>}
+      {lehren}
     </div>
   );
 }
@@ -55,7 +62,8 @@ export function ProdSelbstHinweis({ jobId, hoco }) {
 // Kurzer Vermerk für die Liste „anstehend“
 export function prodKurz(p) {
   if (!p) return "";
-  if (!p.erledigt_am) return " · PP QS läuft";
+  const le = p.werte && p.werte._lehren && (p.werte._lehren.liste || []).length;
+  if (!p.erledigt_am) return le ? " · PP QS Lehre ✓" : " · PP QS läuft";
   const abw = Object.values(p.werte || {}).filter((v) => v && !v.ok && String(v.ist || "").trim()).length;
   return " · PP QS ✓ " + (p.visum || "") + (abw ? " · " + abw + " Abw." : "");
 }
