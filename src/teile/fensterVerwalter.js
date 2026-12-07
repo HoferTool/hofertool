@@ -261,11 +261,23 @@ function leisteZeichnen() {
   requestAnimationFrame(() => { geplant = false; leisteJetzt(); });
 }
 
+// Unscharfer, abgedunkelter Hintergrund hinter dem vordersten Fenster
+// (Wunsch Patrick 7. Dezember 2026: „man sieht das Feld nicht richtig …
+// soll so unscharf werden, wenn was offen ist“). Freie Fenster sind sonst
+// durchsichtig; nur das oberste bekommt den Schleier, so stapelt sich bei
+// mehreren Fenstern kein Grau. Klicks gehen weiter durch (pointer-events
+// der freien Hülle bleiben aus), das Verhalten der Fenster ändert sich nicht.
+function schleierSetzen() {
+  const oben = ordnung[ordnung.length - 1] || null;
+  ordnung.forEach((h) => h.classList.toggle("dialog-huelle--schleier", h === oben));
+}
+
 function leisteJetzt() {
   // Weggefallene austragen
   for (let i = ordnung.length - 1; i >= 0; i--) {
     if (!document.body.contains(ordnung[i]) || !istFenster(ordnung[i])) entfernen(ordnung[i]);
   }
+  schleierSetzen();
   if (!leisteSichtbar()) {
     if (leiste) { leiste.remove(); leiste = null; }
     return;
