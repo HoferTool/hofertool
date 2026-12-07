@@ -19314,6 +19314,13 @@ body.dunkel .pst-seitenleiste .knopf.pst-typ--an,
 body.dunkel .pst-seitenleiste .knopf.pst-typ--an *,
 body.dunkel .pst-art button.an { color: #003884 !important; -webkit-text-fill-color: #003884; }
 body.dunkel .pst-seitenleiste .knopf.pst-typ--an { background: #fff; border-color: #fff; }
+/* 1.1104.0: Material-Zeile als erste Zeile jedes Prüfberichts (Material „MPL“, Mat. Charge) */
+.pb-mat { display: flex; align-items: center; gap: 8px; margin: 8px 0 6px; padding: 5px 8px; border: 1px solid #d6dee8; border-radius: 6px; background: #f5f8fc; flex-wrap: wrap; }
+.pb-mat b { font-size: 13px; white-space: nowrap; }
+.pb-mat input { padding: 4px 7px; font-size: 13px; border: 1px solid #c8d3df; border-radius: 6px; min-width: 0; }
+.pb-mat__mpl { width: 7em; }
+.pb-mat__charge { flex: 1 1 14em; }
+body.dunkel .pb-blatt .pb-mat { background: #f5f8fc; border-color: #d6dee8; }
 /* Prüfprotokoll im dunklen Modus: „Abschliessen“ beim Darüberfahren dunkelblau statt hellblau,
-   sonst weisse Schrift auf Hellblau unlesbar (seit 1.1104.0) */
+   sonst weisse Schrift auf Hellblau unlesbar (seit 1.1105.0) */
 body.dunkel .pb-blatt .knopf--haupt:hover:not(:disabled) { background: #0b3d91; }

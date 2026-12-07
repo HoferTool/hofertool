@@ -413,7 +413,7 @@ with sync_playwright() as p:
     pruefe(all((wv.get(i) or {}).get("geprueft") == "50" for i in aw), "Geprüft von selbst 50: %s" % json.dumps(wv)[:200])
     pg.locator("[data-pbnio]").first.fill("3"); pg.wait_for_timeout(300)
     pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: 3 n.i.O. bei Re 2 weist zurück")
-    # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1104.0)
+    # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1105.0)
     pruefe(pg.locator("input[name=pb-entscheid]").count() == 0 and pg.locator("#pb-aql-vorschlag").count() == 0, "AQL ohne Prüf-Entscheid")
     zt = [x.get_attribute("data-pbabschluss") for x in pg.locator("[data-pbabschluss]").all()]
     pruefe(len(zt) == 1 and zt[0].startswith("AQL"), "AQL-Abschluss nur mit eigener Zeile: %s" % zt)
