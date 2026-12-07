@@ -1610,9 +1610,10 @@ function abschlussZeilen(w, geschw) {
   const von = (f) => alle.filter((p) => f(p.kopf || {})).sort((a, b) => String(a.abgeschlossen_am || a.erstellt_am || "").localeCompare(String(b.abgeschlossen_am || b.erstellt_am || "")));
   const zeilen = [];
   const eigen = (w.kopf || {}).art;
-  if (eigen === "aql" || eigen === "ll") zeilen.push({ titel: artName(w.kopf).name, p: zu(w) });
-  // Der AQL-Bericht zeigt nur seinen eigenen Abschluss, nicht Erstteil und Endkontrolle
-  // (seit 1.1105.0, Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid und so“)
+  if (eigen === "aql") zeilen.push({ titel: artName(w.kopf).name, p: zu(w) });
+  // Der AQL-Bericht zeigt nur seinen eigenen Abschluss, die anderen (auch LL) nur Erstteil
+  // und Endkontrolle (seit 1.1105.0, Patrick 7. Dezember 2026: „das nur AQL stehen muss und
+  // beim andern nur Erst- und Endkontrolle“)
   if (eigen === "aql") return zeilen;
   const erst = von((k) => k.art === "erstteil");
   zeilen.push({ titel: "Erstteilprüfung", p: erst.map(zu).filter(Boolean).pop() || null });
@@ -2246,8 +2247,12 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
         <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col /><col /><col className="pb-c-pm" /></colgroup>
         <thead><tr><th>Nr.</th><th>Soll</th><th>Geprüft</th><th>davon n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th><th>Prüfmittel</th></tr></thead>
         <tbody>
-          {liste.map((z) => {
+          {/* Der Bericht zeigt alle Masse; gemessen werden nur die gewählten, die anderen bleiben
+              leer und grau (seit 1.1105.0, Patrick 7. Dezember 2026: „nur eine Arbeitsfläche für die
+              angewählten Masse, aber der Bericht soll alle Masse enthalten“) */}
+          {(zeilen || []).map((z) => {
             if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={9}>{z.abschnitt}</td></tr>;
+            if (!aus.has(z.id)) return <tr key={z.id} className="pb-zeile--aus" data-pbt1aus={z.id}><SollZelle z={z} /><td colSpan={6} className="pb-auto klein">nicht in der Stichprobe</td><td className="pb-pm">{pmAnzeige(z)}</td></tr>;
             const v = w.werte[z.id] || {}, t = tolVon(z);
             const nio = Number(v.nio) || 0;
             const erg = v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
@@ -2381,8 +2386,11 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   if (art === "aql") {
     const plan = aqlPlan(k.los, k.aql, k.niveau, k.pruefart);
     kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
-    koerper = arbeitsliste(zeilen, gewaehlt(k)).map((z) => {
+    // Alle Masse im Bericht, nur die gewählten mit Werten (seit 1.1105.0)
+    const aus = gewaehlt(k);
+    koerper = zeilen.map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='9'>" + h(z.abschnitt) + "</td></tr>";
+      if (!aus.has(z.id)) return "<tr style='color:#888'><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td colspan='6'></td><td>" + h(pmAnzeige(z)) + "</td></tr>";
       const x = w.werte[z.id] || {}, t = tolVon(z);
       const erg = x.nio === undefined || x.nio === "" ? "" : plan && Number(x.nio) >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
       return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"

@@ -19324,3 +19324,6 @@ body.dunkel .pb-blatt .pb-mat { background: #f5f8fc; border-color: #d6dee8; }
 /* Prüfprotokoll im dunklen Modus: „Abschliessen“ beim Darüberfahren dunkelblau statt hellblau,
    sonst weisse Schrift auf Hellblau unlesbar (seit 1.1105.0) */
 body.dunkel .pb-blatt .knopf--haupt:hover:not(:disabled) { background: #0b3d91; }
+/* AQL Tabelle 1: Masse ausserhalb der Stichprobe stehen grau im Bericht (seit 1.1105.0) */
+.pb-tabelle tr.pb-zeile--aus td { color: #888; background: #f6f6f6; }
+body.dunkel .pb-blatt .pb-tabelle tr.pb-zeile--aus td, body.dunkel .pb-blatt .pb-tabelle tr.pb-zeile--aus td * { color: #666 !important; -webkit-text-fill-color: #666; }

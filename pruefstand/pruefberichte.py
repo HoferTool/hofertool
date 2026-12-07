@@ -405,6 +405,8 @@ with sync_playwright() as p:
     # ISO 2859-1 Tabelle 2-C, J reduziert 32 Stück, bei 1.0 Pfeil hinunter → 50 Stück, Ac 1 / Re 2
     pruefe("50 Teile" in pg.inner_text("#pb-aql-arbeit"), "AQL-Arbeitsliste nennt die Stichprobe: " + pg.inner_text("#pb-aql-arbeit"))
     pruefe(pg.locator("[data-pbnio]").count() == 2, "AQL-Tabelle nur mit den gewählten Massen")
+    # Bericht mit allen Massen, die nicht gewählten grau ohne Felder (seit 1.1105.0)
+    pruefe(pg.locator("[data-pbt1aus]").count() == len(zz) - 2, "AQL-Bericht zeigt alle Masse: %d nicht gewählt" % pg.locator("[data-pbt1aus]").count())
     for el in pg.locator("[data-pbnio]").all(): el.fill("0")
     pg.wait_for_timeout(1200)
     pruefe("annehmen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: Los annehmen")
