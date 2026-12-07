@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1122.1 (7. Dezember 2026): OK/n.i.O.-Pad mit den Knöpfen nebeneinander
+
+Patrick: „Die button sollen nebeneinander stehen“. Pad 190 px breit, OK und n.i.O. in einer Reihe (nur CSS).
+
 ## 1.1120.0 (7. Dezember 2026): Prüfprotokoll, Pfeiltasten und Entf wie in Excel
 
 Patrick: „Man soll sich per pfeiltasten herumbewegen können im bericht und mit delete taste soll das feld geleert werden“. Im Prüfprotokoll (Erstteil, Zwischen-/Endkontrolle, LL, AQL) springen ↑ ↓ ← → ins Nachbarfeld nach Lage auf dem Bildschirm (auch Abhak-Knöpfe); ← → bewegen den Textcursor im Wert, bis er am Rand steht (nach einem Sprung ist der Wert ganz markiert, dann springen sie sofort). Shift + Pfeil zieht die Markierung fürs OK/n.i.O.-Pad auf. Entf leert das Feld bzw. alle markierten; steht der Cursor mitten im Wert, löscht Entf nur ein Zeichen. Enter/Tab/Winmux und Tasten 1–4 unverändert. In `OkNioPad.jsx` (`nachbar`, `randErreicht`). Prüfstand `pruefmasse_typ.py`, `pb_aql.py`.

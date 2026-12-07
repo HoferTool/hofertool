@@ -19484,3 +19484,6 @@ video.ze-bestaetigt__video[data-ze-stempelbild="dominik"] { aspect-ratio: 576 / 
 }
 .eb-pw-ersetzen { display: flex; gap: 8px; align-items: center; margin-top: 8px; cursor: pointer; }
 .eb-pw-ersetzen input { width: 20px; height: 20px; }
+/* 1.1122.1: OK und n.i.O. nebeneinander statt untereinander (Patrick: „Die button sollen nebeneinander stehen“) */
+.okp { width: 190px; display: grid; grid-template-columns: 1fr 1fr; }
+.okp-titel, .okp-wahl { grid-column: 1 / -1; }
