@@ -28,7 +28,9 @@ import { eigenesBildHochladen, eigenesBildLoeschen, freieBilderSpeichern, freies
 import { PdfSeiten, istPdfSeite, pdfDaten } from "./PdfSeiten.jsx";
 import { pdfjs } from "../teile/PdfAnsicht.jsx";
 import { pdfSeitenAlsBilder } from "../teile/drucken.js";
-import { vorlageFuer, reihenMitRest, platzName, platzGruppe, freiFeld, leerOhneTnr, front34Moeglich, plaetzeMitFront34 } from "./vorlagen.js";
+import { vorlageFuer, reihenMitRest, platzName, platzGruppe, freiFeld, leerOhneTnr, front34Moeglich, plaetzeMitFront34, FRONT34 } from "./vorlagen.js";
+import { platzVorschlag, plaetzeUmlegen, platzReihe } from "./platzZuordnen.js";
+import { platzWahl as werkzeugListe } from "./PlatzWahl.jsx";
 import { TextBlatt, textBearbeiten } from "../infoboard/TextFeld.jsx";
 import { ohneFa } from "./excelEinlesen.js";
 import { RichFeld, MitFormat, fmtGueltig, ausrVon, markiertFormatieren, markierteGroesse, markierungVergessen,
@@ -1280,15 +1282,39 @@ function BlattFenster({ hocoNr, typId, zu, daten: start, nurLesen, gleichBearbei
           + "Programm-Nr. und Zusatzseiten bleiben. Erst mit Speichern gilt es, Abbrechen lässt alles wie vorher."
         : "Das Blatt einer anderen HOCO Nr. wird übernommen, auch von einem anderen Typ, und als "
           + hocoNr + " gespeichert. Danach anpassen und Speichern."),
-      felder: [{ name: "nr", label: "HOCO Nr. des anderen Blatts", platzhalter: "z. B. 10000-0355", pflicht: true }],
+      // Vorgabe die eigene HOCO Nr.: so kommt das Blatt desselben Teils von
+      // einem anderen Typ (z. B. SB-20 → SW-20, Wunsch Patrick 7. Dezember 2026)
+      felder: [{ name: "nr", label: "HOCO Nr. des anderen Blatts", wert: hocoNr, platzhalter: "z. B. 10000-0355", pflicht: true,
+        hinweis: "Die eigene Nummer holt das Blatt dieses Teils von einem anderen Typ." }],
       bestaetigen: "Übernehmen" });
     if (!w) return;
     setLaeuft(true);
     try {
       const v = await blattVonAnderem(w.nr, hocoNr, typ);
       if (!v) return;
+      // Von einem anderen Typ: Liste mit Häkchen und Platz je Werkzeug
+      // (Wunsch Patrick 7. Dezember 2026: „mit liste und kreuzen“)
+      let zuordnung = null, behalten = false;
+      if (v.quellTyp && v.quellTyp.id !== typ.id) {
+        const quellVorlage = blattVorlage(v.quellTyp, []);
+        const qp = v.blatt.plaetze || {};
+        const liste = Object.keys(qp).filter((k) => platzInGebrauch(qp[k])).sort(platzReihe).map((k) => [k, qp[k]]);
+        if (liste.length) {
+          const wahl = await werkzeugListe({ quellName: v.quellTyp.name || "anderer Typ", zielName: typ.name || "diesem Typ",
+            quellVorlage, zielVorlage: vorlage, liste, vorschlag: platzVorschlag(quellVorlage, vorlage, liste.map(([k]) => k)),
+            bisher: Object.fromEntries(Object.entries((daten.blatt && daten.blatt.plaetze) || {}).filter(([, p]) => platzInGebrauch(p))) });
+          if (!wahl) return;
+          zuordnung = wahl.zuordnung; behalten = !wahl.ersetzen;
+        }
+      }
       setEntwurf((b) => {
         const neu = Object.assign({}, b, v.blatt, { hoco_nr: hocoNr, type_id: typId });
+        if (zuordnung) {
+          // Nur die angekreuzten Werkzeuge kommen auf ihre Plätze; was
+          // schon im eigenen Blatt steht, bleibt nur ohne Häkchen „entfernen“
+          neu.plaetze = plaetzeUmlegen(v.blatt.plaetze || {}, zuordnung, schonDa && behalten ? b.plaetze : {});
+          if (Object.values(zuordnung).some((z) => FRONT34.includes(z))) neu.kopf = Object.assign({}, neu.kopf || {}, { front34: true });
+        }
         if (schonDa) {
           // Was zur eigenen HOCO Nr. gehört, bleibt
           // Neue Werkzeuge: das Blatt muss wieder jemand mit „EB OK“ bestätigen

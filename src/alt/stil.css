@@ -19458,3 +19458,29 @@ body.dunkel .pmw-stift-knopf--an { background: #22405e; border-color: #4f7eae; }
    für Videos schneidet auf Hochformat 9 : 16 zu, dann blieb nur ein schmaler Streifen
    (Patrick 7. Dezember 2026: „das Video soll breiter sein“). */
 video.ze-bestaetigt__video[data-ze-stempelbild="dominik"] { aspect-ratio: 576 / 284; width: min(92vw, 1000px); height: auto; max-height: 80vh; object-fit: contain; }
+
+/* Werkzeuge von einem anderen Typ übernehmen: Liste mit Häkchen (1.1121.0) */
+.dialog.eb-pw { width: min(760px, calc(100vw - 24px)); max-width: 100%; box-sizing: border-box; }
+.eb-pw-alle { display: flex; gap: 6px; margin: 4px 0 8px; }
+.eb-pw-liste { max-height: min(60vh, 560px); overflow-y: auto; overflow-x: hidden; border: 1px solid rgba(127,127,127,.35); border-radius: 8px; }
+.eb-pw-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(170px, 250px); gap: 8px; align-items: center;
+  padding: 6px 8px; border-bottom: 1px solid rgba(127,127,127,.2); opacity: .6; }
+.eb-pw-zeile:last-child { border-bottom: 0; }
+.eb-pw-zeile--an { opacity: 1; }
+.eb-pw-zeile--doppelt { background: rgba(220, 38, 38, .12); }
+.eb-pw-links { display: flex; gap: 8px; align-items: center; min-width: 0; cursor: pointer; }
+.eb-pw-links input { width: 20px; height: 20px; flex: none; }
+.eb-pw-von { display: flex; flex-direction: column; flex: none; width: 92px; line-height: 1.15; }
+.eb-pw-von small, .eb-pw-hinweis { font-size: 11px; opacity: .75; }
+.eb-pw-was { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.eb-pw-nach { display: flex; flex-direction: column; min-width: 0; }
+.eb-pw-nach select { width: 100%; min-width: 0; }
+.eb-pw-hinweis { color: #dc2626; opacity: 1; font-weight: 600; }
+.eb-pw-hinweis--still { color: inherit; opacity: .7; font-weight: 400; }
+@media (max-width: 560px) {
+  .eb-pw-zeile { grid-template-columns: minmax(0, 1fr) minmax(110px, 140px); }
+  .eb-pw-pfeil { display: none; }
+  .eb-pw-von { width: 70px; }
+}
+.eb-pw-ersetzen { display: flex; gap: 8px; align-items: center; margin-top: 8px; cursor: pointer; }
+.eb-pw-ersetzen input { width: 20px; height: 20px; }

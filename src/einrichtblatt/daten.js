@@ -527,7 +527,9 @@ function kopfOhneBilder(k) {
 export async function blattVonAnderem(quelle, hocoNr, typ) {
   const nr = String(quelle || "").trim();
   if (!nr) throw new Error("Bitte eine HOCO Nr. eingeben.");
-  if (nr === hocoNr) throw new Error("Das ist dieselbe HOCO Nr.");
+  // Dieselbe HOCO Nr. geht seit 1.1121.0 von einem anderen Typ (Wunsch
+  // Patrick 7. Dezember 2026: „Wz blatt von sb auf sw übernehmen“)
+  const gleich = nr === hocoNr;
   const kopie = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
   // Seit 1.344.0 von jedem Typ (Wunsch Patrick 2. November 2026: „soll man
   // von jedem Typ übernehmen können“): zuerst derselbe Typ, sonst alle
@@ -547,6 +549,11 @@ export async function blattVonAnderem(quelle, hocoNr, typ) {
     if (quellen.some((q) => q.typId === t.type_id)) continue;   // Blatt in der App geht vor
     quellen.push({ art: "excel", typId: t.type_id, url: t.blatt_url });
   }
+  if (gleich) {
+    const andere = quellen.filter((x) => x.typId !== typ.id);
+    if (!andere.length) throw new Error(quellen.length ? "Das ist dieselbe HOCO Nr., und auf einem anderen Typ gibt es dafür kein Einrichtblatt." : "Für " + nr + " gibt es kein Einrichtblatt.");
+    quellen.splice(0, quellen.length, ...andere);
+  }
   if (!quellen.length) throw new Error("Für " + nr + " gibt es kein Einrichtblatt.");
   let q = quellen.find((x) => x.typId === typ.id);
   if (!q && quellen.length === 1) q = quellen[0];
@@ -557,13 +564,14 @@ export async function blattVonAnderem(quelle, hocoNr, typ) {
     if (wert == null) return null;
     q = quellen[Number(wert)];
   }
+  const quellTyp = (typen || []).find((t) => t.id === q.typId) || typ;
   const fremd = q.typId !== typ.id
     ? ["Blatt vom Typ " + name(q.typId) + ": Plätze passen nicht immer zu " + (typ.name || "diesem Typ") + ", bitte prüfen."] : [];
   if (q.art === "app") {
     const da = q.blatt;
     // Programm-Nr. (und die Geometrie, die an ihr hängt) kommen nicht mit,
     // die trägt man selbst ein (Wunsch Patrick 2. November 2026)
-    return { quelle: "app", hinweise: fremd, blatt: { hoco_nr: hocoNr, type_id: typ.id, programme: {},
+    return { quelle: "app", hinweise: fremd, quellTyp, blatt: { hoco_nr: hocoNr, type_id: typ.id, programme: {},
       geometrie: null, maschine_nr: da.maschine_nr || null, bemerkung: da.bemerkung || null,
       plaetze: kopie(da.plaetze) || {}, kopf: kopfOhneBilder(kopie(da.kopf)),
       // Nur das Einrichtblatt selbst (Wunsch Patrick 9. November 2026: „vom
@@ -572,10 +580,9 @@ export async function blattVonAnderem(quelle, hocoNr, typ) {
       // freien Bilder; die GEO-Seite setzt die App nach der Prg.-Nr. selbst ein
       seiten: [] } };
   }
-  const quellTyp = (typen || []).find((t) => t.id === q.typId) || typ;
   const v = await excelVorlesen(nr, quellTyp, q.url);
   const b = v.blatt;
-  return { quelle: "excel", hinweise: fremd.concat(v.hinweise.filter((h) => !/^Im Blatt steht HOCO/.test(h))),
+  return { quelle: "excel", quellTyp, hinweise: fremd.concat(v.hinweise.filter((h) => !/^Im Blatt steht HOCO/.test(h))),
     blatt: { hoco_nr: hocoNr, type_id: typ.id, programme: {}, geometrie: null,
       maschine_nr: b.maschine_nr || null, bemerkung: b.bemerkung || null, plaetze: b.plaetze || {}, kopf: b.kopf || {} } };
 }
