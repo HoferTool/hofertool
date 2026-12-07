@@ -1402,16 +1402,13 @@ function Protokoll({ p, zurueck }) {
 
   const abschliessen = async () => {
     const e = auswerten(w);
-    if (!w.entscheid) { alt.meldung("Bitte zuerst den Prüf-Entscheid wählen.", "warn"); return; }
+    // AQL hat keinen Prüf-Entscheid zum Wählen: das AQL-Ergebnis entscheidet (seit 1.1109.0,
+    // Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“)
+    if (art !== "aql" && !w.entscheid) { alt.meldung("Bitte zuerst den Prüf-Entscheid wählen.", "warn"); return; }
     // Nicht jedes Mass ist bei jeder Prüfung dran (z. B. nach Eloxieren oder
     // Schleifen erst bei Zwischen- oder Endkontrolle): leere Felder sind
     // nur bei AQL und der echten Endkontrolle eine Frage wert, nie bei der
     // Zwischenkontrolle (seit 1.887.2, Wunsch Patrick: „erst bei end“)
-    // AQL: Freigabe trotz zurückgewiesenem Los nur nach Rückfrage
-    if (art === "aql" && aqlStand(w.kopf, w.werte).stand === "zurueck" && w.entscheid === "freigabe") {
-      const ok = await alt.nachfragen({ titel: "Los zurückweisen?", text: "Nach AQL ist das Los zurückzuweisen. Trotzdem mit Freigabe abschliessen?", bestaetigen: "Mit Freigabe abschliessen" });
-      if (!ok) return;
-    }
     if (e.offen && (art === "aql" || (art === "endkontrolle" && !istZwischen(w.kopf)))) {
       const ok = await alt.nachfragen({ titel: "Noch leere Felder", text: e.offen + " Felder sind noch leer. Trotzdem abschliessen?", bestaetigen: "Abschliessen" });
       if (!ok) return;
@@ -1432,6 +1429,8 @@ function Protokoll({ p, zurueck }) {
     clearTimeout(timer.current); timer.current = null;
     const x0 = letzt.current;
     const n = { ...x0, datum: a.datum || x0.datum, visum: a.visum || x0.visum, kopf: { ...x0.kopf, abschluss: a }, abgeschlossen_am: new Date().toISOString() };
+    // AQL: Entscheid still aus dem Ergebnis (zurückgewiesen = Nacharbeit / Sortieren), für Listen und Beilagen
+    if (art === "aql") n.entscheid = aqlStand(x0.kopf, x0.werte).stand === "zurueck" ? "nacharbeit" : "freigabe";
     if (!(await speichern(n))) return;
     setW(n);
     // Rückgängig / Strg + Z öffnet das Protokoll wieder, alle Einträge bleiben (seit 1.1079.0,
@@ -1559,7 +1558,7 @@ function Protokoll({ p, zurueck }) {
         <KopfRaster kopf={w.kopf.vorlage || {}} w={w} hoco={hoco} />
         <div className="pb-felder">
           <label className={!String(w.fa_nr || "").trim() && !w.kopf.ohne_fa ? "pb-pflicht" : ""}>FA Nr.<input value={w.fa_nr || ""} placeholder={w.kopf.ohne_fa ? "ohne FA" : ""} disabled={!schreibt} onChange={(x) => setzen("fa_nr", x.target.value)} /></label>
-          {art === "aql" ? <AqlKopf hoco={hoco} k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} werte={w.werte} entscheid={w.entscheid} entscheidSetzen={(v) => setzen("entscheid", v)} /> : null}
+          {art === "aql" ? <AqlKopf hoco={hoco} k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} werte={w.werte} /> : null}
           <label className="pb-felder__rechts">Maschine<MaschineWahl wert={w.kopf.maschine || ""} schreibt={schreibt} setzen={(v) => kopfSetzen("maschine", v)} /></label>
         </div>
 
@@ -1569,14 +1568,16 @@ function Protokoll({ p, zurueck }) {
           : <TeileTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />}
 
         <div className="pb-ende">
-          <div className="pb-entscheid">
+          {/* Prüf-Entscheid nur bei Erstteil, Zwischen-, Endkontrolle und LL; AQL zeigt sein
+              Ergebnis oben (seit 1.1109.0, Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“) */}
+          {art !== "aql" ? <div className="pb-entscheid">
             <b>Prüf-Entscheid</b>
             {ENTSCHEIDE.map(([id, n]) => (
               <label key={id} className={"pb-wahl" + (w.entscheid === id ? " pb-wahl--an" : "")}>
                 <input type="radio" name="pb-entscheid" checked={w.entscheid === id} disabled={!schreibt} onChange={() => setzen("entscheid", id)} /> {n}
               </label>
             ))}
-          </div>
+          </div> : null}
           <label className="pb-bemerkung">Bemerkung
             <textarea rows={2} value={w.bemerkung || ""} disabled={!schreibt} onChange={(x) => setzen("bemerkung", x.target.value)} />
           </label>
@@ -1621,11 +1622,15 @@ function abschlussZeilen(w, geschw) {
   // schon stehen (seit 1.1092.0, Patrick 6. Dezember 2026: „wieso ist das leer
   // ohne Visum, Name, Datum“): sonst blieb die Tabelle im Druck leer, obwohl
   // oben Freigabe, Datum und Visum standen.
-  const zu = (p) => p.abgeschlossen_am || (p === w && p.entscheid && p.visum && p.datum) ? p : null;
+  const zu = (p) => p.abgeschlossen_am || (p === w && (p.entscheid || (p.kopf || {}).art === "aql") && p.visum && p.datum) ? p : null;
   const von = (f) => alle.filter((p) => f(p.kopf || {})).sort((a, b) => String(a.abgeschlossen_am || a.erstellt_am || "").localeCompare(String(b.abgeschlossen_am || b.erstellt_am || "")));
   const zeilen = [];
   const eigen = (w.kopf || {}).art;
-  if (eigen === "aql" || eigen === "ll") zeilen.push({ titel: artName(w.kopf).name, p: zu(w) });
+  if (eigen === "aql") zeilen.push({ titel: artName(w.kopf).name, p: zu(w) });
+  // Der AQL-Bericht zeigt nur seinen eigenen Abschluss, die anderen (auch LL) nur Erstteil
+  // und Endkontrolle (seit 1.1109.0, Patrick 7. Dezember 2026: „das nur AQL stehen muss und
+  // beim andern nur Erst- und Endkontrolle“)
+  if (eigen === "aql") return zeilen;
   const erst = von((k) => k.art === "erstteil");
   zeilen.push({ titel: "Erstteilprüfung", p: erst.map(zu).filter(Boolean).pop() || null });
   for (const p of von((k) => istZwischen(k)).filter((p) => p.abgeschlossen_am)) zeilen.push({ titel: "Zwischenkontrolle", p });
@@ -2059,7 +2064,7 @@ function TeileTabelle({ zeilen, w, schreibt, aendern }) {
 }
 
 // AQL: Losgrösse, AQL und Prüfniveau ergeben Stichprobe und Annahmezahl
-function AqlKopf({ hoco, k, schreibt, setzen, werte, entscheid, entscheidSetzen }) {
+function AqlKopf({ hoco, k, schreibt, setzen, werte }) {
   const { plan, ueber, wenig, offen, stand } = aqlStand(k, werte);
   // Geänderte Werte gelten auch für die nächsten AQL dieser HOCO Nr.
   // (Patrick 30. November 2026: „gleich dort anpassen, dass es übernimmt“)
@@ -2074,7 +2079,6 @@ function AqlKopf({ hoco, k, schreibt, setzen, werte, entscheid, entscheidSetzen 
       alt.meldung("AQL " + neu0.aql + " in die Stammdaten von " + hoco + " übernommen", "gut");
     } catch (f) { alt.meldung("Stammdaten nicht geändert: " + fehlerText(f), "warn"); }
   };
-  const vorschlag = stand === "an" ? "freigabe" : stand === "zurueck" ? "nacharbeit" : null;
   return (
     <>
       <label>Losgrösse<input inputMode="numeric" value={k.los || ""} disabled={!schreibt} onChange={(x) => setzen("los", x.target.value.replace(/\D/g, ""))} /></label>
@@ -2088,9 +2092,6 @@ function AqlKopf({ hoco, k, schreibt, setzen, werte, entscheid, entscheidSetzen 
           <div className={"pb-aql__ergebnis pb-aql__ergebnis--" + stand} id="pb-aql-ergebnis">
             {stand === "an" ? "✓ Los annehmen" : stand === "zurueck" ? "✗ Los zurückweisen: Nr. " + ueber.map((z) => z.nr).join(", ")
               : "Noch " + offen + (offen === 1 ? " Mass" : " Masse") + " offen"}
-            {vorschlag && schreibt && entscheid !== vorschlag
-              ? <button type="button" className="knopf knopf--klein" id="pb-aql-vorschlag" onClick={() => entscheidSetzen(vorschlag)}>
-                  Als Prüf-Entscheid übernehmen</button> : null}
           </div>
           {wenig.length ? <div className="pb-rot">Weniger als {plan.n} Teile geprüft: Nr. {wenig.map((z) => z.nr).join(", ")}</div> : null}
         </> : <span className="klein">Losgrösse eintragen</span>}
@@ -2483,8 +2484,10 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + "<table" + (art === "aql" ? " style='table-layout:fixed'" : "") + ">"
     + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:6.5%'><col style='width:6.5%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:14%'><col style='width:18%'></colgroup>" : "")
     + "<thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th>" + (art === "aql" ? "<th>Bemerkung</th>" : "") + "</tr></thead><tbody>" + koerper + "</tbody></table>"
-    + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(visumPerson(w.visum)) + "</div></div>"
-    + (art === "aql" && plan ? (() => { const a = aqlStand(k, w.werte || {}); return "<p><b>AQL-Ergebnis:</b> " + (a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen") + "</p>"; })() : "")
+    // AQL: statt Prüf-Entscheid das AQL-Ergebnis; die anderen Arten ohne AQL-Ergebnis (seit 1.1109.0)
+    + "<div class='pbp-fuss'><div>" + (art === "aql"
+      ? "<b>AQL-Ergebnis:</b> " + (() => { if (!plan) return ""; const a = aqlStand(k, w.werte || {}); return a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen"; })()
+      : "<b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid))) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(visumPerson(w.visum)) + "</div></div>"
     + (w.bemerkung ? "<p><b>Bemerkung:</b> " + h(w.bemerkung) + "</p>" : "") + abschlussHtml(w, geschw) + "</div>"
     // AQL Tabelle 2: alle Einzelmessungen, nur für uns (nicht im PDF für den Kunden)
     + (art === "aql" && !kunde ? messdatenHtml(w, plan) : "")
