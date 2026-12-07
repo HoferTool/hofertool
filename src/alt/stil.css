@@ -19376,3 +19376,7 @@ body.dunkel .pb-blatt .knopf--haupt:hover:not(:disabled) { background: #0b3d91; 
 /* Nicht gewählte AQL-Masse: das Blatt bleibt auch im dunklen Modus weiss, also hell grau mit dunkler Schrift (1.1109.0) */
 body.dunkel .pb-blatt .pb-zeile--ohne td { background: #f6f7f9; }
 body.dunkel .pb-blatt .pb-zeile--ohne td, body.dunkel .pb-blatt .pb-zeile--ohne td * { color: #555 !important; -webkit-text-fill-color: #555; }
+/* Spalte „Hinweis“ in der Abschluss-Tabelle (seit 1.1112.0) */
+.pb-abschluss__hinweis { width: 40%; }
+.pb-abschluss__hinweis input { width: 100%; box-sizing: border-box; font: inherit; padding: 3px 6px; border: 1px solid #c8d3df; border-radius: 4px; background: #fff; color: #111; }
+body.dunkel .pb-blatt .pb-abschluss__hinweis input { background: #fff !important; color: #111 !important; -webkit-text-fill-color: #111; border-color: #9aa8b8; }

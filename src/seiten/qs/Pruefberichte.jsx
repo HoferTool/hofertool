@@ -30,6 +30,7 @@ import { passtWoerter } from "../../teile/Suchfeld.jsx";
 import { useSeitenSuche } from "../../teile/seitenSuche.js";
 import { STIL, briefkopf, unterschriftSchrift } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
+import { agArt } from "../../daten/faStand.js";
 import { ZeichnungKnopf } from "./zeichnungKnopf.jsx";
 import FaKontrollen, { visaLaden } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
@@ -1592,7 +1593,7 @@ function Protokoll({ p, zurueck }) {
             : <button type="button" className="knopf knopf--haupt" id="pb-abschliessen" onClick={abschliessen}>Abschliessen</button>) : null}
           {zu ? <span className="klein">Abgeschlossen {zeitText(w.abgeschlossen_am)}</span> : null}
         </div>
-        <AbschlussBlock w={w} geschw={geschw} />
+        <AbschlussBlock w={w} geschw={geschw} hinweisSetzen={schreibt ? (v) => kopfSetzen("hinweis", v) : null} />
         <KeyenceAnhang w={w} hoco={hoco} schreibt={darf()} setW={setW} />
         {sig ? <UnterschriftFenster visum0={w.visum || ""} fertig={sig} /> : null}
       </div>
@@ -1631,11 +1632,15 @@ function abschlussZeilen(w, geschw) {
   // und Endkontrolle (seit 1.1109.0, Patrick 7. Dezember 2026: „das nur AQL stehen muss und
   // beim andern nur Erst- und Endkontrolle“)
   if (eigen === "aql") return zeilen;
+  // q = Bericht, dessen Hinweis in der Zeile steht (seit 1.1112.0, Spalte „Hinweis“)
   const erst = von((k) => k.art === "erstteil");
-  zeilen.push({ titel: "Erstteilprüfung", p: erst.map(zu).filter(Boolean).pop() || null });
-  for (const p of von((k) => istZwischen(k)).filter((p) => p.abgeschlossen_am)) zeilen.push({ titel: "Zwischenkontrolle", p });
+  const e1 = erst.map(zu).filter(Boolean).pop() || null;
+  zeilen.push({ titel: "Erstteilprüfung", p: e1, q: erst.includes(w) ? w : e1 });
+  // Alle Zwischenkontrollen untereinander, die eigene auch noch offen (für ihren Hinweis)
+  for (const p of von((k) => istZwischen(k)).filter((p) => p.abgeschlossen_am || p === w)) zeilen.push({ titel: "Zwischenkontrolle", p: zu(p), q: p });
   const end = von((k) => k.art === "endkontrolle" && !istZwischen(k));
-  zeilen.push({ titel: "Endkontrolle", p: end.map(zu).filter(Boolean).pop() || null });
+  const e2 = end.map(zu).filter(Boolean).pop() || null;
+  zeilen.push({ titel: "Endkontrolle", p: e2, q: end.includes(w) ? w : e2 });
   return zeilen;
 }
 // Ohne gespeicherten Abschluss (älter, ohne Fenster abgeschlossen oder noch offen
@@ -1654,15 +1659,61 @@ const abschlussVon = (p) => {
   const name = (p && (p.kopf || {}).autoZu && !a.name) ? "automatisch" : visumPerson(a.visum || a.name || (p && p.visum));
   return { name, datum: a.datum || (p && p.datum) || "" };
 };
-function AbschlussBlock({ w, geschw }) {
+// Spalte „Hinweis“ (seit 1.1112.0, Patrick 7. Dezember 2026: „bei Zwischen- und Endkontrolle soll
+// noch eine Spalte Hinweis, geschrieben, wenn nötig, von welchem Arbeitsschritt … kann ja was
+// vorschlagen, da es vom ERP weiss, dass das jetzt Zwischenkontrolle von Schleifen ist“).
+// Nicht im AQL-Bericht. Der eigene Bericht ist im Blatt eintragbar (kopf.hinweis).
+const hinweisVon = (p) => String(((p && p.kopf) || {}).hinweis || "");
+const mitHinweis = (w) => (w.kopf || {}).art !== "aql";
+// Vorschläge aus dem Arbeitsplan des FA im ERP: je Zwischenkontrolle „nach <voriger Arbeitsgang>“
+async function hinweisVorschlaege(faNr) {
+  if (!String(faNr || "").trim()) return [];
+  try {
+    const r = await alt.db.from("erp_belege").select("nr, daten").eq("typ", "fertigung").eq("nr", String(faNr).trim()).limit(1);
+    const ap = (((r.data || [])[0] || {}).daten || {}).ap || [];
+    const aus = [];
+    ap.forEach((ag, i) => {
+      if (agArt(ag) !== "zwischen") return;
+      // Waschen und Kontrollen davor überspringen: der Hinweis nennt den Bearbeitungsschritt
+      for (let j = i - 1; j >= 0; j--) {
+        const a = agArt(ap[j]);
+        if (a === "waschen" || a === "zwischen" || a === "end" || a === "erstteil") continue;
+        if (ap[j].bez) aus.push("nach " + String(ap[j].bez).trim());
+        break;
+      }
+    });
+    return [...new Set(aus)];
+  } catch (_) { return []; }
+}
+function AbschlussBlock({ w, geschw, hinweisSetzen }) {
+  const hin = mitHinweis(w);
+  const [vor, setVor] = useState([]);
+  useEffect(() => { let weg = false; if (hin && istZwischen(w.kopf)) hinweisVorschlaege(w.fa_nr).then((l) => { if (!weg) setVor(l); }); return () => { weg = true; }; }, [w.fa_nr, hin, istZwischen(w.kopf)]);
+  const zeilen = abschlussZeilen(w, geschw);
+  // Die n-te Zwischenkontrolle bekommt den n-ten Vorschlag
+  const nr = zeilen.filter((z) => z.titel === "Zwischenkontrolle").findIndex((z) => z.q === w);
+  const vorschlag = vor[nr] || vor[vor.length - 1] || "";
+  // Leerer Hinweis der eigenen Zwischenkontrolle: Vorschlag einmal eintragen, bleibt änderbar
+  const gesetzt = useRef(false);
+  useEffect(() => {
+    if (gesetzt.current || !hinweisSetzen || !istZwischen(w.kopf) || !vorschlag || hinweisVon(w) || w.abgeschlossen_am) return;
+    gesetzt.current = true; hinweisSetzen(vorschlag);
+  }, [vorschlag]);
   return (
     <table className="pb-abschluss" id="pb-abschluss">
-      <thead><tr><th>Prüfung</th><th>Datum</th><th>Visum</th></tr></thead>
+      <thead><tr><th>Prüfung</th>{hin ? <th>Hinweis</th> : null}<th>Datum</th><th>Visum</th></tr></thead>
       <tbody>
-        {abschlussZeilen(w, geschw).map((z, i) => {
+        {zeilen.map((z, i) => {
           const a = abschlussVon(z.p);
+          const eigen = z.q === w;
           return <tr key={i} data-pbabschluss={z.titel}>
-            <td><b>{z.titel}</b></td><td>{z.p ? datumText(a.datum) : ""}</td><td data-pbvisumkurz="">{z.p ? a.name : ""}</td>
+            <td><b>{z.titel}</b></td>
+            {hin ? <td className="pb-abschluss__hinweis" data-pbhinweis={z.titel}>{eigen && hinweisSetzen && (w.kopf || {}).art === "endkontrolle"
+              ? <><input value={hinweisVon(w)} list="pb-hinweis-vorschlaege" placeholder={z.titel === "Endkontrolle" ? "" : vorschlag || "z. B. nach Schleifen"}
+                  onChange={(x) => hinweisSetzen(x.target.value)} data-ohne-leiste="" />
+                  <datalist id="pb-hinweis-vorschlaege">{vor.map((v) => <option key={v} value={v} />)}</datalist></>
+              : hinweisVon(z.q)}</td> : null}
+            <td>{z.p ? datumText(a.datum) : ""}</td><td data-pbvisumkurz="">{z.p ? a.name : ""}</td>
           </tr>;
         })}
       </tbody>
@@ -1670,10 +1721,11 @@ function AbschlussBlock({ w, geschw }) {
   );
 }
 function abschlussHtml(w, geschw) {
-  return "<table class='pbp-abschluss' style='margin-top:10px'><thead><tr><th>Prüfung</th><th>Datum</th><th>Visum</th></tr></thead><tbody>"
+  const hin = mitHinweis(w);
+  return "<table class='pbp-abschluss' style='margin-top:10px'><thead><tr><th>Prüfung</th>" + (hin ? "<th>Hinweis</th>" : "") + "<th>Datum</th><th>Visum</th></tr></thead><tbody>"
     + abschlussZeilen(w, geschw).map((z) => {
       const a = abschlussVon(z.p);
-      return "<tr><td style='height:9mm'><b>" + h(z.titel) + "</b></td><td>" + (z.p ? h(datumText(a.datum)) : "") + "</td><td>" + (z.p ? h(a.name) : "") + "</td></tr>";
+      return "<tr><td style='height:9mm'><b>" + h(z.titel) + "</b></td>" + (hin ? "<td>" + h(hinweisVon(z.q)) + "</td>" : "") + "<td>" + (z.p ? h(datumText(a.datum)) : "") + "</td><td>" + (z.p ? h(a.name) : "") + "</td></tr>";
     }).join("") + "</tbody></table>";
 }
 
