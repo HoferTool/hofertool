@@ -19381,8 +19381,32 @@ body.dunkel #pb-blatt [data-padziel] { outline-color: #8ab4f8; }
 /* Prüfbericht: Werkstoff aus der Vorlage in der Material-Zeile (seit 1.1113.0) */
 .pb-mat__werkstoff { font-size: 13px; font-weight: 700; padding: 4px 9px; border: 1px solid #c8d3df; border-radius: 6px; background: #fff; color: #111; white-space: nowrap; }
 body.dunkel .pb-mat__werkstoff { background: #fff; color: #111 !important; }
+/* 1.1115.0: mehrere Felder fürs OK/n.i.O.-Pad markiert (überziehen, Strg-/Shift-Klick) */
+#pb-blatt [data-padwahl] { background: #d2e3fc !important; outline: 2px solid #1a73e8; outline-offset: -2px; }
+body.dunkel #pb-blatt [data-padwahl] { background: #d2e3fc !important; color: #111 !important; }
+.okp-wahl { text-align: center; font-size: 12px; font-weight: 700; color: #1a73e8; }
+body.dunkel .okp-wahl { color: #8ab4f8 !important; }
+@media print { #pb-blatt [data-padwahl] { background: none !important; outline: none; } }
 
-/* Prüfmittel/Hinweis-Fenster (1.1115.0, Patrick 7. Dezember 2026: „das Eingabefeld
+/* 1.1117.0: Hintergrund hinter offenen Fenstern abgedunkelt und unscharf
+   (Wunsch Patrick 7. Dezember 2026: „man sieht das Feld nicht richtig … soll
+   so unscharf werden, wenn was offen ist“). Normale Fenster und Rückfragen
+   bekommen die Unschärfe immer (auch ohne Animationen), freie Fenster nur
+   hinter dem vordersten (Klasse vom Fensterverwalter). Planwand-Auftrag unten
+   und eigene Fenster haben eigene Regeln und bleiben ohne. */
+.dialog-huelle { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.dialog-huelle.dialog-huelle--frei.dialog-huelle--schleier:not(.auftrag-huelle--unten, .dialog-huelle--eigen) {
+  background: rgba(15, 18, 21, .38) !important;
+  -webkit-backdrop-filter: blur(5px) !important; backdrop-filter: blur(5px) !important; }
+body.dunkel .dialog-huelle.dialog-huelle--frei.dialog-huelle--schleier:not(.auftrag-huelle--unten, .dialog-huelle--eigen) {
+  background: rgba(0, 0, 0, .5) !important; }
+/* Im Dunkeln hebt sich das Fenster mit hellerem Rand und tieferem Schatten ab */
+body.dunkel .dialog-huelle > .dialog,
+body.dunkel .dialog-huelle--frei > * {
+  outline: 1px solid rgba(255, 255, 255, .16); outline-offset: -1px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .65), 0 2px 10px rgba(0, 0, 0, .5); }
+
+/* Prüfmittel/Hinweis-Fenster (1.1118.0, Patrick 7. Dezember 2026: „das Eingabefeld
    sieht komisch aus, so dünn“): das Hinweisfeld hatte keinen eigenen Stil und war nur
    21 px hoch mit doppeltem Rand; jetzt wie das Suchfeld, hell und dunkel. */
 .pmw .feld input, .pmw-stift-frei input {

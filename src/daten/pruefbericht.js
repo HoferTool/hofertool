@@ -422,7 +422,7 @@ const istStift = (p) => STIFT_RE.test((p.typ || "") + " " + (p.bezeichnung || ""
 
 export function pruefmittelFuer(lehre, liste, hoco) {
   // Im Masse-Blatt fest gewähltes Mittel (seit 1.897.0) zuerst, sonst wie bisher suchen
-  // Seit 1.1115.0 (Patrick 7. Dezember 2026: „bei GLD und Lehre soll das Mass entscheidend
+  // Seit 1.1118.0 (Patrick 7. Dezember 2026: „bei GLD und Lehre soll das Mass entscheidend
   // sein; steht eine Nr. dabei, ist es eine Empfehlung, aber wenn nicht möglich, muss man es
   // akzeptieren, weil sie woanders genutzt wird“): das gewählte Mittel steht nur zuerst,
   // jedes andere mit gleichem Mass passt ebenso. Ist es nicht da, gilt einfach das Mass.

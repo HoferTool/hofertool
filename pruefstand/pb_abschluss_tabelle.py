@@ -98,7 +98,7 @@ with sync_playwright() as p:
     pg.locator('[data-pbm="1-3"]').click(); pg.locator('[data-pbm="1-3"]').click(); pg.wait_for_timeout(100)
     pruefe(pg.inner_text('[data-pbm="1-3"]') == "i.O.", "und wieder i.O.: " + pg.inner_text('[data-pbm="1-3"]'))
     pg.wait_for_timeout(1500)
-    pruefe(pg.inner_text("[data-pbgeprueft=n2]").strip() == "20" and pg.inner_text("[data-pbnio=n2]").strip() == "1", "Tabelle 1 zählt 20 / 1 n.i.O.")
+    pruefe(pg.inner_text("[data-pbgeprueft=n2]").strip() == "20" and pg.locator("[data-pbnio]").count() == 0, "Tabelle 1 zählt 20, ohne Spalte n.i.O.")
     pruefe(pg.inner_text("[data-pberg=n2]") == "n.i.O." and pg.inner_text("[data-pberg=n3]") == "OK", "Ergebnis n.i.O. / OK")
     t1 = pg.inner_text("[data-pbt1=n2]")
     pruefe("12.00" in t1 and "12.2" in t1, "Min und Max gerechnet: " + t1.replace("\n", " | "))
