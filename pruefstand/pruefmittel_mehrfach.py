@@ -1,4 +1,4 @@
-# Prüfmittel: mehrere wählen und Sammelaktionen (1.1116.0, Wunsch Patrick
+# Prüfmittel: mehrere wählen und Sammelaktionen (1.1118.0, Wunsch Patrick
 # 7. Dezember 2026: „mehrere anwählen, z.B. alle zum Kalibrieren schicken“).
 import time, os
 from pruefstand import server_starten, FAKE, CH, PORT

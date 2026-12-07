@@ -8,7 +8,7 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1116.0 (7. Dezember 2026): Prüfmittelverwaltung, mehrere auf einmal
+## 1.1118.0 (7. Dezember 2026): Prüfmittelverwaltung, mehrere auf einmal
 
 Wunsch Patrick: „bei Verwaltung mehrere anwählen können, z.B. alle zum Kalibrieren schicken, dass man nicht alle einzeln machen muss“. In der Liste (QS → Prüfmittelverwaltung) vorne je Zeile ein Häkchen, im Kopf ein Häkchen für alle gefundenen (alle, die der Filter zeigt), Strg-Klick auf eine Zeile wählt dazu, Shift-Klick wählt von der letzten bis hierher; ein gewöhnlicher Klick öffnet weiter das Fenster. Mit Auswahl steht unten fest eine Leiste: „Zum Kalibrieren schicken“ (Extern / Kalibrierung, Firma freiwillig), „Ort ändern …“ (dasselbe Fenster wie Austragen, für alle), „Zurück in den Schrank“, „Heute geprüft“, „Status …“, „Löschen“ (fragt einmal), „Auswahl aufheben“. Geändert wird in Stücken zu 150 mit `in("id", …)`, den Verlauf je Prüfmittel schreibt die Datenbank selbst, Strg + Z nimmt die ganze Sammelaktion zurück (`Sammel`, `sammelAendern`, `sammelLoeschen` in `Pruefmittel.jsx`). Prüfstand `pruefmittel_mehrfach.py`.
 
@@ -2276,3 +2276,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1113.0** (7. Dezember 2026): Prüfprotokoll, Werkstoff-Zeile aus der Vorlage (z. B. „CuNi7Zn39Pb3Mn2“, erkannt am Soll wie eine Werkstoffbezeichnung ohne Toleranz oder am Prüfmittel „Material/Werkstoff/Zeugnis“) steht nicht mehr als Mass mit Teil 1–5, sondern oben in der Material-Zeile nach „Material“ (Blatt, PDF, leeres Protokoll); zählt nicht mehr bei Auswertung/AQL/LL. Test `pb_werkstoff.py`.
 - **1.1114.1** (7. Dezember 2026): Material-Zeile (Material, Werkstoff, MPL, Mat. Charge) nur noch bei der Erstteilprüfung (Blatt und PDF), nicht mehr bei Zwischen-/Endkontrolle, AQL, LL; Werkstoff-Zeile dort weiterhin kein Mass. Test `pb_material.py` angepasst.
 - **1.1114.2** (7. Dezember 2026): QS AQL: Knöpfe heissen jetzt „🖨 Drucken (intern)“ (mit Tabelle 2 Messdaten) und „🖨 Kunde (nur Tab. 1)“, weil sie doppelt wirkten. Andere Berichte behalten „🖨 Drucken“.
+- **1.1116.0** (7. Dezember 2026): AQL-Prüfprotokoll ohne Spalte „davon n.i.O.“ (Bildschirm und Druck „Stk. n.i.O.“), Patrick: „brauchts nicht“. Die n.i.O.-Zahl bleibt intern fürs AQL-Ergebnis (aus Tabelle 2 gezählt); ohne Messdaten wählt man in „Ergebnis“ OK oder n.i.O.
+- **1.1117.0** (7. Dezember 2026): Hintergrund hinter offenen Fenstern abgedunkelt und unscharf (auch freie Fenster wie Prüfmittel, nur hinter dem vordersten), im Dunkeln Fenster mit hellerem Rand; Prüfstand `fenster_schleier.py`.

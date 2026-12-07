@@ -40,7 +40,7 @@ export default function Pruefmittel({ auffrischen, eingebettet }) {
   const [ab, setAb] = useState(gemerkt.ab);
   const [mehr, setMehr] = useState(gemerkt.mehr);
   useGemerkt(gemerkt, { suche, kurz, typ, zustand, ort, sort, ab, mehr });
-  // Mehrfachauswahl (seit 1.1116.0): gewählte Ids, Anker für Shift-Klick
+  // Mehrfachauswahl (seit 1.1118.0): gewählte Ids, Anker für Shift-Klick
   const [wahl, setWahl] = useState(() => new Set());
   const anker = useRef(null);
   const { daten, fehler, neu } = useDaten(pruefmittelLaden, [auffrischen]);
@@ -308,7 +308,7 @@ const tageText = (p) => {
 
 // ---------- Liste wie Gewatec ----------
 
-// Mehrfachauswahl (seit 1.1116.0, Wunsch Patrick 7. Dezember 2026: „bei Verwaltung
+// Mehrfachauswahl (seit 1.1118.0, Wunsch Patrick 7. Dezember 2026: „bei Verwaltung
 // mehrere anwählen können, z.B. alle zum Kalibrieren schicken, dass man nicht alle
 // einzeln machen muss“): Häkchen vorne je Zeile, oben alle gefundenen, Strg-Klick
 // auf eine Zeile wählt dazu, Shift-Klick wählt von der letzten bis hierher.
@@ -625,7 +625,7 @@ function PmFenster({ p: start, d, zu, neu, merk }) {
 
 // ---------- Austragen: wohin? ----------
 
-// p: ein Prüfmittel oder (Sammelaktion, seit 1.1116.0) eine Liste davon
+// p: ein Prüfmittel oder (Sammelaktion, seit 1.1118.0) eine Liste davon
 function austragen(p, d, neu) {
   const ps = Array.isArray(p) ? p : [p];
   fensterOeffnen((zu) => <Austragen ps={ps} d={d} zu={zu} neu={neu} />, null, "pm-huelle");
