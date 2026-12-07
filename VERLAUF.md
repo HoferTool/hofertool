@@ -12,6 +12,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 Patrick: „finde einen Weg, dass du es selber machen kannst“. `sql/claude-zugang.sql` (Funktion `claude_sql` mit Schlüssel im Kopf, Protokoll), `skripte/claude-zugang-einrichten.ps1` (einmal auf Patricks PC: Schlüssel erzeugen, auf LNX01 einspielen), `skripte/live-sql.sh` (Aufruf aus der Claude-Sitzung). Schlüssel nur als Netzwerk-Geheimnis der Claude-Umgebung.
 
+## 1.1101.0 (7. Dezember 2026): Messmittel-Leiste verschiebbar, Zifferntasten wechseln
+
+Patrick: „das Feld für Messmittelauswahl soll überall hin geschoben werden und den Platz sich merken … Nummer drücken, egal ob Numpad oder normal, und es soll gleich wechseln, ohne dass man wieder aufs Feld klicken muss“. `MessboxKnopf.jsx`: am Titel ziehen, Platz je Gerät in `localStorage` (`messbox_platz`), verschoben hängt die Leiste per Portal am body (die Blattseite ist ein Container), Doppelklick auf den Titel stellt zurück. Bei verbundener Box wählen die Tasten 1–4 (oben und Ziffernblock) das Messmittel, auch im Messfeld; andere Textfelder tippen normal. Klick auf ein Messmittel nimmt dem Messfeld den Cursor nicht mehr weg. Prüfstand `pb_messbox.py`.
+
 ## 1.1096.0 (6. Dezember 2026): QS → Prüfberichte, Winmux-Messwerte
 
 Patrick: Winmux tippt Werte wie „+00009.002000“, im Feld soll „9.002“ stehen, und es soll von selbst ins nächste Feld springen („immer nach links springen und dann runter, zweites Teil usw.“). Neu `src/teile/winmux.js` (in `main.jsx` geladen): in allen Messfeldern der Prüfberichte (`data-pbist`, `data-pbm`) räumen Enter und Tab den Wert auf (Vorzeichen +, führende Nullen und Nachkommanullen weg, seit 1.1097.2 auch das Minus, Wunsch Patrick) und springen ins nächste leere Messfeld derselben Tabelle in Lese-Reihenfolge (seitwärts, am Zeilenende runter; Knöpfe ohne Toleranz übersprungen). Kommt nach einem vollständigen Winmux-Wert kein Enter/Tab, springt es nach 350 ms selbst. Schon gespeicherte rohe Werte werden still aufgeräumt, Tabelle 1 (Min., Max., x̄) und PDF zeigen sie sauber. Ergebnis heisst jetzt „OK“ oder „n.i.O.“ statt „NOK“. Prüfstand `pb_aql.py`.

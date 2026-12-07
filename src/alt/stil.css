@@ -19253,3 +19253,8 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
 /* Weisser Knopf „Bearbeiten“/„Vorschau“ in der Leiste: beim Darüberfahren
    wurde er fast durchsichtig, die dunkle Schrift war weg */
 .pst-leiste-knoepfe .knopf.pst-vorschau-an:hover:not(:disabled) { background: #e8eef6; }
+
+/* 1.1101.0: Messmittel-Leiste frei verschiebbar (am Titel ziehen), Platz je Gerät gespeichert */
+.mbx-titel { cursor: move; user-select: none; touch-action: none; }
+.mbx-leiste--frei { position: fixed !important; z-index: 900; max-height: calc(100vh - 20px); width: 190px !important; }
+.mbx-leiste--frei { flex-direction: column !important; align-items: stretch !important; }
