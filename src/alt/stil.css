@@ -19297,7 +19297,42 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
 }
 .pm-fenster--quer .pm-kopfknoepfe { margin-left: auto; }
 @media (min-width: 901px) { .pm-fenster--quer .pm-feld--notiz { grid-column: span 2; } }
-/* 1.1104.0: grüner OK- und roter n.i.O.-Knopf je Mass beim Ausfüllen (ersetzt den Schalter ☐ / 123 der Vorlage) */
+
+/* 1.1103.1: Masse-Blatt im dunklen Modus – der aktive Knopf „Mass“/„Abschnitt“
+   und der Schalter abhaken/Zahl sind weiss; body.dunkel * machte die Schrift
+   ebenfalls weiss, unlesbar (Patrick, 7. Dezember 2026). */
+body.dunkel .pst-seitenleiste .knopf.pst-typ--an,
+body.dunkel .pst-seitenleiste .knopf.pst-typ--an *,
+body.dunkel .pst-art button.an { color: #003884 !important; -webkit-text-fill-color: #003884; }
+body.dunkel .pst-seitenleiste .knopf.pst-typ--an { background: #fff; border-color: #fff; }
+/* 1.1104.0: Material-Zeile als erste Zeile jedes Prüfberichts (Material „MPL“, Mat. Charge) */
+.pb-mat { display: flex; align-items: center; gap: 8px; margin: 8px 0 6px; padding: 5px 8px; border: 1px solid #d6dee8; border-radius: 6px; background: #f5f8fc; flex-wrap: wrap; }
+.pb-mat b { font-size: 13px; white-space: nowrap; }
+.pb-mat input { padding: 4px 7px; font-size: 13px; border: 1px solid #c8d3df; border-radius: 6px; min-width: 0; }
+.pb-mat__mpl { width: 7em; }
+.pb-mat__charge { flex: 1 1 14em; }
+body.dunkel .pb-blatt .pb-mat { background: #f5f8fc; border-color: #d6dee8; }
+
+/* ===== 1.1105.0 PP QS · Lehren (PpQsLehren.jsx) ===== */
+.ppl { width: min(620px, calc(100vw - 24px)); }
+.ppl-vorgabe { border: 1px solid #d6dee7; background: #f4f7fa; border-radius: 10px; padding: 8px 12px; margin: 4px 0 10px; }
+.ppl-vorgabe--an { border: 2px solid #e0a000; background: #fff6d6; }
+.ppl-vorgabe ul { margin: 6px 0 2px; padding-left: 18px; }
+.ppl-vorgabe li { margin: 3px 0; font-size: 15px; }
+.ppl-pm { font-weight: 700; font-size: 16px; }
+.ppl-nr { font-weight: 600; }
+.ppl-titel { font-size: 15px; margin: 10px 0 4px; }
+.ppl-gewaehlt { list-style: none; margin: 0 0 8px; padding: 0; }
+.ppl-gewaehlt li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 6px; background: #dcebfb; margin-bottom: 4px; font-weight: 600; }
+.ppl-frei { display: flex; gap: 6px; margin-bottom: 8px; }
+.ppl-frei input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid #c8d3df; border-radius: 8px; font-size: 15px; }
+.ppl-liste { max-height: min(34vh, 300px); }
+body.dunkel .ppl-vorgabe { background: #172534; border-color: #34465a; }
+body.dunkel .ppl-vorgabe--an { background: #3d3110; border-color: #e0a000; }
+body.dunkel .ppl-gewaehlt li { background: #22405e; }
+body.dunkel .ppl-frei input { background: #13202c; border-color: #34465a; }
+.pb-prod__lehren { display: block; margin-top: 3px; }
+/* 1.1106.0: grüner OK- und roter n.i.O.-Knopf je Mass beim Ausfüllen (ersetzt den Schalter ☐ / 123 der Vorlage) */
 .pb-tabelle--fest col.pb-c-oknio { width: 104px; }
 .pb-oknio { display: inline-flex; gap: 4px; justify-content: center; }
 .pb-oknio-zelle { text-align: center; white-space: nowrap; }
@@ -19311,7 +19346,6 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
 body.dunkel .pb-oknio__ok { background: #1e8e3e; color: #fff; }
 body.dunkel .pb-oknio__nio { background: #d93025; color: #fff; }
 @media print { .pb-oknio, .pb-oknio-zelle, .pb-oknio-kopf, col.pb-c-oknio { display: none; } }
-body.dunkel .pst-seitenleiste .knopf.pst-typ--an { color: #003884 !important; }
 /* Handy: OK / n.i.O. untereinander und schmal, damit die Teil-Spalten Platz behalten */
 @media (max-width: 700px) {
   .pb-tabelle--fest col.pb-c-oknio { width: 44px; }

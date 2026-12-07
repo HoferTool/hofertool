@@ -8,9 +8,13 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1104.0 (7. Dezember 2026): Prüfprotokoll, OK- und n.i.O.-Knöpfe je Mass
+## 1.1106.0 (7. Dezember 2026): Prüfprotokoll, OK- und n.i.O.-Knöpfe je Mass
 
 Patrick (Bild vom Schalter ☐ / 123): „das weg und man soll beim ausfüllen links oder rechts einen grünen OK button haben und einen roten n.i.O button“. Schalter ☐ / 123 im Masse-Blatt entfernt. Im Protokoll (Erstteil, Endkontrolle, LL) steht zwischen Soll und den Teilen je Mass ein grüner „OK“ und ein roter „n.i.O.“ (`OkNio` in `Pruefberichte.jsx`), in der AQL-Messdatentabelle im Kopf jeder Mass-Spalte. Ein Tipp füllt das Feld dieses Masses mit dem Cursor, sonst das erste leere; Zahlen eintippen geht weiterhin. Alte Masse mit `art: "io"` behalten den Abhak-Knopf. Auf dem Handy stehen die Knöpfe untereinander. Prüfstand `pruefmasse_typ.py`.
+
+## 1.1105.0 (7. Dezember 2026): PP QS · benutzte Lehre angeben
+
+Patrick: „bei diesem Button soll man angeben können, welchen GLD man genommen hat oder welche Lehre (Prüfstifte sind nicht in der Verwaltung, werden aber auch aufgelistet), aber man soll nicht gebunden sein an Prüfmittel; man soll den Hinweis lesen können, der im Bericht steht.“ Der Tipp auf die Kachel PP QS im Pad öffnet jetzt das Fenster „PP QS · Lehren“ (`src/pad/PpQsLehren.jsx`): oben gelb die Vorgabe aus dem Prüfbericht (Prüfmittel/Hinweis mit Lehre, GLD, Dorn, Ring, Stift, Gewinde; übrige Hinweise klein darunter), darunter die benutzten Lehren: aus der Prüfmittelverwaltung ankreuzen (vorgeschriebene zuoberst mit „vorgeschrieben“) oder frei eintippen. Gespeichert in `prod_selbstpruefung.werte._lehren` (kein neues SQL); die Kachel zeigt die Auswahl, die QS sieht sie beim Erstteil-Protokoll. Das Protokoll druckt man jetzt über „🖨 Protokoll“ im Fenster; geht auch ohne Prüfmasse. Prüfstand `pad_ppqs.py`.
 
 ## 1.1102.0 (7. Dezember 2026): Masse-Blatt, Typ der Zeile und Abhaken
 
@@ -2244,3 +2248,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1100.0** (6. Dezember 2026): Prüfprotokoll, „Zu beachten: Hinweise aus dem Artikel“ steht rechts neben dem Blatt und wandert beim Rollen mit (Wunsch Patrick); ist zu wenig Platz (iPad, Handy, offene Keyence-Leiste), wie bisher darüber. Test `pb_hinweis_rechts.py`.
 - **1.1100.1** (6. Dezember 2026): Prüfberichte im dunklen Modus: aufgeklappte Auswahllisten auf dem weissen Blatt (Visum, Prüfart, Maschine, Probe) waren dunkel auf dunkel, jetzt hell; Blätter (Protokoll, Masse-Blatt) ganz hell inkl. Kalender/Listen des Browsers (`color-scheme: light`); Nummer der markierten Zeile im Masse-Blatt weiss; weisser Knopf Bearbeiten/Vorschau verschwand beim Darüberfahren. Prüfstand `pb_dunkel.py` (misst auch Felder und Listeneinträge).
 - **1.1103.0** (7. Dezember 2026): Prüfmittel-Fenster geht gleich zum Ändern auf (Wunsch Patrick): kein Knopf „Bearbeiten“ mehr, alle Angaben als Felder in einem breiten Raster wie das Planwand-Auftragsfenster (PC 4 Spalten, iPad 3, Handy 2), Speichern schreibt nur Geändertes, Schliessen/Escape mit Änderungen speichert. Neues Prüfmittel im selben Fenster. Test in pruefstand/pruefmittel.py.
+
+- **1.1103.1** (7. Dezember 2026): Masse-Blatt im dunklen Modus: aktiver Knopf „Mass“/„Abschnitt“ und Schalter abhaken/Zahl hatten weisse Schrift auf Weiss, jetzt blau. Test in `pruefmasse_typ.py`.
+
+**1.1104.0** (7. Dezember 2026): Prüfberichte haben als erste Zeile vor der Masstabelle „Material“ mit Feld (Vorgabe „MPL“, änderbar) und „Mat. Charge“ mit längerem Feld für Schmelze-Nr. (Wunsch Patrick); gespeichert in `kopf.mat_mpl`/`kopf.mat_charge`, auch im PDF und im leeren Protokoll (`materialZeileHtml` in `src/daten/pruefbericht.js`). Test in pruefstand/pb_material.py.

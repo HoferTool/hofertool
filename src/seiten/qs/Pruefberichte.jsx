@@ -45,6 +45,7 @@ import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
   bestaetigungVon, stammBestaetigen, aqlLlAusErp, aqlArtikelAusErp, artenAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
+  materialZeileHtml, matMpl,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -929,6 +930,20 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   );
 }
 
+// Erste Zeile jedes Berichts: Material (Vorgabe „MPL“) und Mat. Charge (seit 1.1104.0)
+function MaterialZeile({ k, schreibt, setzen }) {
+  return (
+    <div className="pb-mat" id="pb-mat">
+      <b>Material</b>
+      <input className="pb-mat__mpl" id="pb-mat-mpl" value={matMpl(k)} disabled={!schreibt} aria-label="Material"
+        onChange={(x) => setzen("mat_mpl", x.target.value)} />
+      <b>Mat. Charge</b>
+      <input className="pb-mat__charge" id="pb-mat-charge" value={k.mat_charge || ""} disabled={!schreibt} aria-label="Mat. Charge"
+        placeholder="z. B. Schmelze-Nr., wenn nötig" onChange={(x) => setzen("mat_charge", x.target.value)} />
+    </div>
+  );
+}
+
 function KopfRaster({ kopf, w, hoco }) {
   const felder = [["HOCO Nr.", hoco], ["Artikel", kopf.bezeichnung], ["Zeichnung", kopf.zeichnung], ["Index", kopf.index], ["Material", w.kopf.material],
     ["Bestellte Menge", w.kopf.menge ? alt.zahlText(Number(w.kopf.menge) || 0) : ""], ["Allg. Toleranz", kopf.alltol]];
@@ -1532,6 +1547,7 @@ function Protokoll({ p, zurueck }) {
           <label className="pb-felder__rechts">Maschine<MaschineWahl wert={w.kopf.maschine || ""} schreibt={schreibt} setzen={(v) => kopfSetzen("maschine", v)} /></label>
         </div>
 
+        <MaterialZeile k={w.kopf} schreibt={schreibt} setzen={kopfSetzen} />
         {art === "aql" ? <AqlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : art === "ll" ? <LlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : <TeileTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />}
@@ -1966,7 +1982,7 @@ function IstFeld({ wert, t, an, setzen, name, io }) {
     inputMode="decimal" onChange={(x) => setzen(x.target.value)} />;
 }
 
-// Grüner OK- und roter n.i.O.-Knopf je Mass (seit 1.1104.0, Patrick 7. Dezember 2026:
+// Grüner OK- und roter n.i.O.-Knopf je Mass (seit 1.1106.0, Patrick 7. Dezember 2026:
 // „beim ausfüllen links oder rechts einen grünen OK button und einen roten n.i.O
 // button … das man das feld gleich so ausfüllen kann“). Gilt für alle Masse, auch
 // für Zahlenmasse. Ein Tipp füllt das Feld dieses Masses, in dem der Cursor steht,
@@ -2430,6 +2446,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + briefkopf() + "<div class='inhalt pbp'>"
     + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
+    + materialZeileHtml(k)
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
     + "<div class='pbp-fuss'><div><b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid)) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(visumPerson(w.visum)) + "</div></div>"
     + (art === "aql" && plan ? (() => { const a = aqlStand(k, w.werte || {}); return "<p><b>AQL-Ergebnis:</b> " + (a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen") + "</p>"; })() : "")
