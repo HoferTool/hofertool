@@ -67,7 +67,8 @@ export async function achtdPdf(w, fuss) {
 // Ein Blatt mit dem Briefkopf über die ganze Breite (Hofer-Briefpapier),
 // in A4-Seiten zerlegt. Auch für die Prüfprotokolle.
 // quer: A4 im Querformat (AQL-Protokoll seit 1.1109.0, mehr Platz für Spalten)
-export async function blattPdf(html, fuss, { quer = false } = {}) {
+// ohneNummer: keine „Seite x von y“ (wer mehrere Teile zusammenfügt, nummeriert selbst)
+export async function blattPdf(html, fuss, { quer = false, ohneNummer = false } = {}) {
   const BREITE = quer ? 297 : 210, HOEHE = quer ? 210 : 297, LAGE = quer ? "landscape" : "portrait";
   const breite = BREITE * MM;
   const huelle = document.createElement("div");
@@ -143,11 +144,31 @@ export async function blattPdf(html, fuss, { quer = false } = {}) {
       pdf.setFontSize(8);
       pdf.setTextColor(130);
       pdf.text(fuss, 14, HOEHE - 7);
-      pdf.text("Seite " + (n + 1) + " von " + enden.length, BREITE - 14, HOEHE - 7, { align: "right" });
+      if (!ohneNummer) pdf.text("Seite " + (n + 1) + " von " + enden.length, BREITE - 14, HOEHE - 7, { align: "right" });
     }
     pdf.setProperties({ title: fuss, creator: "HoferTool" });
     return pdf.output("blob");
   } finally {
     huelle.remove();
   }
+}
+
+// Mehrere PDF-Teile (z. B. Hochformat und Querformat) zu einem PDF, dann
+// „Seite x von y“ über alles (seit 1.1122.0, AQL-Messdaten quer)
+export async function pdfTeileZusammen(blobs, fuss) {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const ziel = await PDFDocument.create();
+  for (const b of blobs) {
+    if (!b) continue;
+    const q = await PDFDocument.load(await b.arrayBuffer());
+    (await ziel.copyPages(q, q.getPageIndices())).forEach((s) => ziel.addPage(s));
+  }
+  const schrift = await ziel.embedFont(StandardFonts.Helvetica);
+  const seiten = ziel.getPages(), pt = 72 / 25.4;
+  seiten.forEach((s, i) => {
+    const t = "Seite " + (i + 1) + " von " + seiten.length;
+    s.drawText(t, { x: s.getWidth() - 14 * pt - schrift.widthOfTextAtSize(t, 8), y: 7 * pt - 2, size: 8, font: schrift, color: rgb(130 / 255, 130 / 255, 130 / 255) });
+  });
+  ziel.setTitle(fuss); ziel.setCreator("HoferTool");
+  return new Blob([await ziel.save({ useObjectStreams: false })], { type: "application/pdf" });
 }

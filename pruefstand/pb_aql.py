@@ -145,17 +145,21 @@ with sync_playwright() as p:
     aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
     pruefe(((aq[-1].get("werte") or {}).get("n2") or {}).get("bem") == "Teil 8 zu gross", "Bemerkung je Mass gespeichert")
     pg.evaluate("""() => { window.__pdfs = []; const o = URL.createObjectURL; URL.createObjectURL = (b) => { if (b && b.type === 'application/pdf') window.__pdfs.push(b); return o.call(URL, b); }; }""")
-    pruefe(pg.locator("#pb-pdf-kunde").count() == 1, "Knopf PDF Kunde")
-    pruefe("Kunde (nur Tab. 1)" in pg.locator("#pb-pdf-kunde").inner_text() and "intern" in pg.locator("#pb-drucken").inner_text(), "Knöpfe klar beschriftet")
-    pg.click("#pb-pdf-kunde"); pg.wait_for_timeout(3000)
+    # Seit 1.1122.0 nur ein Knopf „Drucken“ und Hochformat
+    pruefe(pg.locator("#pb-pdf-kunde").count() == 0 and pg.locator("#pb-drucken").inner_text().strip() == "🖨 Drucken", "nur ein Knopf Drucken")
+    pg.click("#pb-drucken"); pg.wait_for_timeout(3000)
     mb = pg.evaluate("async () => { const b = window.__pdfs[0]; if (!b) return ''; const t = await b.text(); const m = t.match(/MediaBox \\[([^\\]]+)\\]/); return m ? m[1] : 'ohne'; }")
     import base64
     pdf64 = pg.evaluate("async () => { const b = window.__pdfs[0]; const a = new Uint8Array(await b.arrayBuffer()); let s=''; for (const x of a) s += String.fromCharCode(x); return btoa(s); }")
     open("/tmp/pb_aql_quer.pdf", "wb").write(base64.b64decode(pdf64))
-    pruefe(mb.split()[2:3] and mb.split()[2].startswith("841.8"), "AQL-PDF im Querformat: %s" % mb)
+    pruefe(mb.split()[2:3] and mb.split()[2].startswith("595"), "AQL-PDF im Hochformat: %s" % mb)
+    # Arbeitstabelle (Tabelle 2) quer, auf eigener Seite
+    import re as _re
+    roh = base64.b64decode(pdf64).decode("latin-1")
+    boxen = [b.split()[2][:3] for b in _re.findall(r"MediaBox\s*\[([^\]]+)\]", roh)]
+    pruefe("595" in boxen and "841" in boxen, "Tabelle 2 quer, Rest hoch: %s" % boxen)
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
-    pg.click("#pb-drucken"); pg.wait_for_timeout(3000)
-    pg.set_viewport_size({"width": 390, "height": 800}); pg.keyboard.press("Escape"); pg.wait_for_timeout(500)
+    pg.set_viewport_size({"width": 390, "height": 800}); pg.wait_for_timeout(500)
     sb = pg.evaluate("document.documentElement.scrollWidth")
     pruefe(sb <= 392, "Handy ohne seitliches Rollen: %s" % sb)
     pg.set_viewport_size({"width": 1440, "height": 900}); pg.wait_for_timeout(300)

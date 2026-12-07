@@ -1495,14 +1495,11 @@ function Protokoll({ p, zurueck }) {
   };
   const dateiName = () => ("Prüfprotokoll " + hoco + " " + artName(w.kopf).kurz + (w.fa_nr ? " FA " + w.fa_nr : "") + " " + (w.datum || "") + ".pdf").replace(/[\\/:*?"<>|]/g, "");
   const pdfMachen = async (kunde) => {
-    const { blattPdf } = await import("./achtdPdf.js");
-    await unterschriftSchrift(); await qsVisa().catch(() => null);
-    return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name,
-      { quer: (w.kopf || {}).art === "aql" });
+    return protokollBlob(w, hoco, kunde);
   };
   // Drucken: PDF im Betrachter der App, dort mit seinem Knopf Drucken.
-  // AQL: „Drucken (intern)“ mit Tabelle 2, „Kunde (nur Tab. 1)“ ohne Messdaten (seit 1.1077.0;
-  // seit 1.1114.2 so beschriftet, weil Patrick die zwei Knöpfe für doppelt hielt)
+  // Ein Knopf „Drucken“ für alles (seit 1.1122.0, Patrick: „soll zu einem Button, nicht intern und Kunde“);
+  // bei AQL mit Tabelle 2 auf eigener Seite. Die Lieferschein-Beilage bleibt nur Tabelle 1.
   const drucken = async (kunde = false) => {
     try {
       setStand("Wird zum Drucken vorbereitet …");
@@ -1535,8 +1532,7 @@ function Protokoll({ p, zurueck }) {
         <span className="pst-platz" />
         <button type="button" className="knopf knopf--klein" id="pb-vorlage-oeffnen" title="Prüfvorlage dieser HOCO Nr. öffnen (Masse, Prüfmittel)" onClick={() => setVorlageOffen(true)}>Vorlage öffnen</button>
         <ZeichnungKnopf hoco={hoco} />
-        <button type="button" className="knopf knopf--klein" id="pb-drucken" title={art === "aql" ? "Ganzes Protokoll mit Tabelle 2 Messdaten, nur für uns" : undefined} onClick={() => drucken(false)}>{art === "aql" ? "🖨 Drucken (intern)" : "🖨 Drucken"}</button>
-        {art === "aql" ? <button type="button" className="knopf knopf--klein" id="pb-pdf-kunde" title="Nur Tabelle 1, ohne die Messdaten" onClick={() => drucken(true)}>🖨 Kunde (nur Tab. 1)</button> : null}
+        <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
         {darf() ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
         {darf() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
       </div>
@@ -2467,15 +2463,33 @@ export async function protokollPdf(w, { kunde = false } = {}) {
   const k0 = w.kopf || {};
   const voll = maschineMitNr(k0.maschine, await maschineDesAuftrags(w.job_id));
   if (voll && voll !== k0.maschine) w = { ...w, kopf: { ...k0, maschine: voll } };
+  return protokollBlob(w, w.hoco_nr, kunde);
+}
+// Seit 1.1122.0 alles im Hochformat, nur die Arbeitstabelle (AQL Tabelle 2
+// Messdaten) quer (Patrick 7. Dezember 2026: „mach alles wider hochformat“,
+// „Arbeitstabelle soll querwegs“). Darum drei Teile, zu einem PDF gefügt.
+async function protokollBlob(w, hoco, kunde) {
+  const { blattPdf, pdfTeileZusammen } = await import("./achtdPdf.js");
   await unterschriftSchrift(); await qsVisa().catch(() => null);
-  return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, w.hoco_nr, await keyenceFuer(w), await geschwisterLaden(w), kunde), "Prüfprotokoll " + w.hoco_nr + " · " + artName(w.kopf).name,
-    // AQL im Querformat: mehr Platz für x̄ und Bemerkung (Patrick 7. Dezember 2026)
-    { quer: (w.kopf || {}).art === "aql" });
+  const keyence = await keyenceFuer(w), geschw = await geschwisterLaden(w);
+  const fuss = "Prüfprotokoll " + hoco + " · " + artName(w.kopf).name;
+  const mess = (w.kopf || {}).art === "aql" && !kunde ? (() => { const k = w.kopf || {}; return messdatenHtml(w, aqlPlan(k.los, k.aql, k.niveau, k.pruefart)); })() : "";
+  if (!mess) return blattPdf("<style>" + STIL + "</style>" + protokollHtml(w, hoco, keyence, geschw, kunde), fuss);
+  const teil = (html, quer) => blattPdf("<style>" + STIL + "</style>" + html, fuss, { quer, ohneNummer: true });
+  const blobs = [await teil(protokollHtml(w, hoco, [], geschw, true), false), await teil(PBP_STIL + mess.replace("<div class='pdf-neue-seite'></div>", ""), true)];
+  if (keyence.length) blobs.push(await teil(keyence.map((m, i) => (i ? "<div class='pdf-neue-seite'></div>" : "") + keyenceHtml(m)).join(""), false));
+  return pdfTeileZusammen(blobs, fuss);
 }
 // Angefügte Keyence-Berichte (seit 1.978.0); fehlt etwas, druckt das Protokoll trotzdem
 async function keyenceFuer(w) {
   try { return await messberichteNachIds((w.kopf || {}).keyence || []); } catch (f) { return []; }
 }
+// Stil des Protokoll-Blatts (seit 1.1122.0 eigene Konstante, auch für die Messdaten quer)
+const PBP_STIL = "<style>"
+    + ".pbp{font-family:Arial,sans-serif;color:#111;font-size:10pt}"
+    + ".pbp h1{font-size:15pt;margin:0 0 6px;color:#003884}.pbp .pbp-kf{display:grid;grid-template-columns:repeat(4,1fr);gap:3px 12px;margin-bottom:8px}.pbp .pbp-kf small{color:#666;display:block;font-size:8pt}"
+    + ".pbp table{width:100%;border-collapse:collapse}.pbp th,.pbp td{border:1px solid #999;padding:2px 4px;text-align:left;font-size:9pt}.pbp th{background:#e8eef6}.pbp tr.ab td{background:#f3f3f3;font-weight:700}"
+    + ".pbp .pbp-fuss{display:flex;gap:24px;margin-top:10px}.pbp .pbp-fuss div{flex:1}</style>";
 // kunde: nur Tabelle 1 (AQL), ohne Tabelle 2 Messdaten (seit 1.1077.0)
 function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   const k = w.kopf || {}, art = k.art || "erstteil", v = k.vorlage || {};
@@ -2519,11 +2533,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   const felder = [["HOCO Nr.", hoco], ["FA Nr.", w.fa_nr], ["Artikel", v.bezeichnung], ["Zeichnung", v.zeichnung], ["Index", v.index], ["Material", k.material],
     ["Allg. Toleranz", v.alltol], ["Automat", v.typ], ["Maschine", k.maschine || v.maschine]]
     .concat(plan ? [["Losgrösse", alt.zahlText(Number(k.los))], ["AQL", String(k.aql)], ["Prüfart", pruefartText(k.pruefart)], ["Stichprobe", plan.n + " Stk, Ac " + plan.ac + " / Re " + plan.re]] : []);
-  return "<style>"
-    + ".pbp{font-family:Arial,sans-serif;color:#111;font-size:10pt}"
-    + ".pbp h1{font-size:15pt;margin:0 0 6px;color:#003884}.pbp .pbp-kf{display:grid;grid-template-columns:repeat(4,1fr);gap:3px 12px;margin-bottom:8px}.pbp .pbp-kf small{color:#666;display:block;font-size:8pt}"
-    + ".pbp table{width:100%;border-collapse:collapse}.pbp th,.pbp td{border:1px solid #999;padding:2px 4px;text-align:left;font-size:9pt}.pbp th{background:#e8eef6}.pbp tr.ab td{background:#f3f3f3;font-weight:700}"
-    + ".pbp .pbp-fuss{display:flex;gap:24px;margin-top:10px}.pbp .pbp-fuss div{flex:1}</style>"
+  return PBP_STIL
     + briefkopf() + "<div class='inhalt pbp'>"
     + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
@@ -2543,14 +2553,14 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + keyence.map((m) => "<div class='pdf-neue-seite'></div>" + keyenceHtml(m)).join("");
 }
 
-// Tabelle 2 im PDF: je Block höchstens 10 Masse nebeneinander, eine Zeile je Teil
+// Tabelle 2 im PDF (seit 1.1122.0 quer): je Block höchstens 14 Masse nebeneinander, eine Zeile je Teil
 function messdatenHtml(w, plan) {
   const k = w.kopf || {};
   const liste = arbeitsliste(ohneWerkstoff(k.zeilen), gewaehlt(k)).filter((z) => !z.abschnitt && Array.isArray((w.werte[z.id] || {}).m) && w.werte[z.id].m.some((x) => String(x ?? "").trim()));
   if (!liste.length) return "";
   const n = Math.max(plan ? plan.n : 0, ...liste.map((z) => w.werte[z.id].m.length));
   const bloecke = [];
-  for (let i = 0; i < liste.length; i += 10) bloecke.push(liste.slice(i, i + 10));
+  for (let i = 0; i < liste.length; i += 14) bloecke.push(liste.slice(i, i + 14));
   const rot = (v, t) => (istPruefen(v, t) === "schlecht" ? " style='color:#c00;font-weight:700'" : "");
   return "<div class='pdf-neue-seite'></div>" + briefkopf() + "<div class='inhalt pbp'><h1>Messdaten (Tabelle 2, intern)</h1>"
     + "<div class='pbp-kf'><div><small>HOCO Nr.</small>" + h(w.hoco_nr) + "</div><div><small>FA Nr.</small>" + h(w.fa_nr) + "</div><div><small>Datum</small>" + h(datumText(w.datum)) + "</div><div><small>Visum</small>" + h(visumPerson(w.visum)) + "</div></div>"
