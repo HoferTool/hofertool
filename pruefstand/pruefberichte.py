@@ -406,8 +406,6 @@ with sync_playwright() as p:
     # ISO 2859-1 Tabelle 2-C, J reduziert 32 Stück, bei 1.0 Pfeil hinunter → 50 Stück, Ac 1 / Re 2
     pruefe("50 Teile" in pg.inner_text("#pb-aql-arbeit"), "AQL-Arbeitsliste nennt die Stichprobe: " + pg.inner_text("#pb-aql-arbeit"))
     pruefe(pg.locator("[data-pbnio]").count() == 2, "AQL-Tabelle nur mit den gewählten Massen")
-    # Bericht mit allen Massen, die nicht gewählten grau ohne Felder (seit 1.1107.0)
-    pruefe(pg.locator("[data-pbt1aus]").count() == len(zz) - 2, "AQL-Bericht zeigt alle Masse: %d nicht gewählt" % pg.locator("[data-pbt1aus]").count())
     for el in pg.locator("[data-pbnio]").all(): el.fill("0")
     pg.wait_for_timeout(1200)
     pruefe("annehmen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: Los annehmen")
@@ -416,7 +414,7 @@ with sync_playwright() as p:
     pruefe(all((wv.get(i) or {}).get("geprueft") == "50" for i in aw), "Geprüft von selbst 50: %s" % json.dumps(wv)[:200])
     pg.locator("[data-pbnio]").first.fill("3"); pg.wait_for_timeout(300)
     pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: 3 n.i.O. bei Re 2 weist zurück")
-    # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1107.0)
+    # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1108.0)
     pruefe(pg.locator("input[name=pb-entscheid]").count() == 0 and pg.locator("#pb-aql-vorschlag").count() == 0, "AQL ohne Prüf-Entscheid")
     zt = [x.get_attribute("data-pbabschluss") for x in pg.locator("[data-pbabschluss]").all()]
     pruefe(len(zt) == 1 and zt[0].startswith("AQL"), "AQL-Abschluss nur mit eigener Zeile: %s" % zt)

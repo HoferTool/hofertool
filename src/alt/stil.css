@@ -19343,9 +19343,18 @@ body.dunkel .ppl-vorgabe--an { background: #3d3110; border-color: #e0a000; }
 body.dunkel .ppl-gewaehlt li { background: #22405e; }
 body.dunkel .ppl-frei input { background: #13202c; border-color: #34465a; }
 .pb-prod__lehren { display: block; margin-top: 3px; }
+
+/* Messmittel-Leiste: Ziffern 1–4 als Tastaturtasten zeichnen, damit sofort klar ist,
+   dass man das Gerät auch mit der Taste wählen kann (seit 1.1101.0). */
+.mbx-geraet > b { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box;
+  border: 1px solid #8a99aa; border-bottom-width: 3px; border-radius: 5px; background: #fff; color: #1d2733;
+  font: 700 .8rem/1 ui-monospace, Consolas, monospace; box-shadow: 0 1px 1px rgba(0,0,0,.12); }
+.mbx-geraet--an > b { background: #fff; border-color: #cfe0f2; color: #0b4f8a; }
+body.dunkel .mbx-geraet > b { background: #111a24 !important; border-color: #7d8ea3 !important; color: #fff !important; }
+body.dunkel .mbx-geraet--an > b { background: #fff !important; border-color: #cfe0f2 !important; color: #0b4f8a !important; }
+/* 1.1107.0: AQL-Bericht zeigt alle Masse; nicht gewählte (ohne Stichprobe) leicht grau */
+.pb-zeile--ohne td { background: #f6f7f9; color: #666; }
+body.dunkel .pb-zeile--ohne td { background: #22262c; }
 /* Prüfprotokoll im dunklen Modus: „Abschliessen“ beim Darüberfahren dunkelblau statt hellblau,
-   sonst weisse Schrift auf Hellblau unlesbar (seit 1.1107.0) */
+   sonst weisse Schrift auf Hellblau unlesbar (seit 1.1108.0) */
 body.dunkel .pb-blatt .knopf--haupt:hover:not(:disabled) { background: #0b3d91; }
-/* AQL Tabelle 1: Masse ausserhalb der Stichprobe stehen grau im Bericht (seit 1.1107.0) */
-.pb-tabelle tr.pb-zeile--aus td { color: #888; background: #f6f6f6; }
-body.dunkel .pb-blatt .pb-tabelle tr.pb-zeile--aus td, body.dunkel .pb-blatt .pb-tabelle tr.pb-zeile--aus td * { color: #666 !important; -webkit-text-fill-color: #666; }

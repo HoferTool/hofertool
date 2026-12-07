@@ -111,7 +111,7 @@ with sync_playwright() as p:
     z = lambda t: pg.inner_text(f"[data-pbabschluss='{t}']").replace("\n", " | ").replace("\t", " | ")
     # Seit 1.1106.0 nur Initialen, keine Unterschrift, kein ganzer Name
     pruefe(z("AQL-Stichprobe").strip().endswith("AQL-Stichprobe") or "RT" not in z("AQL-Stichprobe"), "ohne Visum noch leer: " + z("AQL-Stichprobe"))
-    # AQL hat keinen Prüf-Entscheid mehr (seit 1.1107.0): Visum und Datum reichen
+    # AQL hat keinen Prüf-Entscheid mehr (seit 1.1108.0): Visum und Datum reichen
     pruefe(pg.locator("input[name=pb-entscheid]").count() == 0, "AQL ohne Prüf-Entscheid")
     pg.locator("[data-pbvisum]").last.select_option("Ramona"); pg.wait_for_timeout(1500)
     pruefe(pg.inner_text("[data-pbabschluss='AQL-Stichprobe'] [data-pbvisumkurz]").strip() == "RT", "AQL mit Visum: nur Initialen RT: " + z("AQL-Stichprobe"))
@@ -119,7 +119,7 @@ with sync_playwright() as p:
     pruefe("Unterschrift" not in pg.inner_text("#pb-abschluss thead"), "Spalte Unterschrift weg: " + pg.inner_text("#pb-abschluss thead"))
     opt = pg.locator("[data-pbvisum]").last.locator("option:checked").inner_text()
     pruefe(opt == "RT", "Visum-Auswahl nur Initialen: " + opt)
-    # Im AQL-Bericht keine Zeilen Erstteil und Endkontrolle (seit 1.1107.0)
+    # Im AQL-Bericht keine Zeilen Erstteil und Endkontrolle (seit 1.1108.0)
     zt = [x.get_attribute("data-pbabschluss") for x in pg.locator("[data-pbabschluss]").all()]
     pruefe(zt == ["AQL-Stichprobe"], "AQL-Abschluss nur mit eigener Zeile: %s" % zt)
     pg.locator("#pb-blatt").scroll_into_view_if_needed()

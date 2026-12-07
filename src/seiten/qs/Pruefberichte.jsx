@@ -1402,7 +1402,7 @@ function Protokoll({ p, zurueck }) {
 
   const abschliessen = async () => {
     const e = auswerten(w);
-    // AQL hat keinen Prüf-Entscheid zum Wählen: das AQL-Ergebnis entscheidet (seit 1.1107.0,
+    // AQL hat keinen Prüf-Entscheid zum Wählen: das AQL-Ergebnis entscheidet (seit 1.1108.0,
     // Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“)
     if (art !== "aql" && !w.entscheid) { alt.meldung("Bitte zuerst den Prüf-Entscheid wählen.", "warn"); return; }
     // Nicht jedes Mass ist bei jeder Prüfung dran (z. B. nach Eloxieren oder
@@ -1568,7 +1568,7 @@ function Protokoll({ p, zurueck }) {
 
         <div className="pb-ende">
           {/* Prüf-Entscheid nur bei Erstteil, Zwischen-, Endkontrolle und LL; AQL zeigt sein
-              Ergebnis oben (seit 1.1107.0, Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“) */}
+              Ergebnis oben (seit 1.1108.0, Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“) */}
           {art !== "aql" ? <div className="pb-entscheid">
             <b>Prüf-Entscheid</b>
             {ENTSCHEIDE.map(([id, n]) => (
@@ -1627,7 +1627,7 @@ function abschlussZeilen(w, geschw) {
   const eigen = (w.kopf || {}).art;
   if (eigen === "aql") zeilen.push({ titel: artName(w.kopf).name, p: zu(w) });
   // Der AQL-Bericht zeigt nur seinen eigenen Abschluss, die anderen (auch LL) nur Erstteil
-  // und Endkontrolle (seit 1.1107.0, Patrick 7. Dezember 2026: „das nur AQL stehen muss und
+  // und Endkontrolle (seit 1.1108.0, Patrick 7. Dezember 2026: „das nur AQL stehen muss und
   // beim andern nur Erst- und Endkontrolle“)
   if (eigen === "aql") return zeilen;
   const erst = von((k) => k.art === "erstteil");
@@ -2246,6 +2246,10 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
   });
   const aus = gewaehlt(w.kopf);
   const liste = arbeitsliste(zeilen, aus);
+  // Der Bericht (Tabelle 1) zeigt alle Masse der Vorlage, nur die gewählten haben
+  // Werte; gearbeitet wird nur an den gewählten (Tabelle 2). Seit 1.1107.0, Patrick
+  // 7. Dezember 2026: „nur eine Arbeitsfläche für die angewählten Masse, aber der
+  // Bericht soll alle Masse enthalten“.
   return (
     <div className="pb-tabelle-huelle">
       <div className="pb-kopfzeile">
@@ -2260,12 +2264,13 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
         <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col /><col /><col className="pb-c-pm" /></colgroup>
         <thead><tr><th>Nr.</th><th>Soll</th><th>Geprüft</th><th>davon n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th><th>Prüfmittel</th></tr></thead>
         <tbody>
-          {/* Der Bericht zeigt alle Masse; gemessen werden nur die gewählten, die anderen bleiben
-              leer und grau (seit 1.1107.0, Patrick 7. Dezember 2026: „nur eine Arbeitsfläche für die
-              angewählten Masse, aber der Bericht soll alle Masse enthalten“) */}
-          {(zeilen || []).map((z) => {
+          {zeilen.map((z) => {
             if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={9}>{z.abschnitt}</td></tr>;
-            if (!aus.has(z.id)) return <tr key={z.id} className="pb-zeile--aus" data-pbt1aus={z.id}><SollZelle z={z} /><td colSpan={6} className="pb-auto klein">nicht in der Stichprobe</td><td className="pb-pm">{pmAnzeige(z)}</td></tr>;
+            if (!aus.has(z.id)) return (
+              <tr key={z.id} className="pb-zeile--ohne" data-pbt1={z.id} data-pbohnewahl="">
+                <SollZelle z={z} /><td /><td /><td /><td /><td /><td /><td className="pb-pm">{pmAnzeige(z)}</td>
+              </tr>
+            );
             const v = w.werte[z.id] || {}, t = tolVon(z);
             const nio = Number(v.nio) || 0;
             const erg = v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
@@ -2399,11 +2404,11 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   if (art === "aql") {
     const plan = aqlPlan(k.los, k.aql, k.niveau, k.pruefart);
     kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
-    // Alle Masse im Bericht, nur die gewählten mit Werten (seit 1.1107.0)
+    // Alle Masse der Vorlage, nur die gewählten mit Werten (seit 1.1107.0)
     const aus = gewaehlt(k);
     koerper = zeilen.map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='9'>" + h(z.abschnitt) + "</td></tr>";
-      if (!aus.has(z.id)) return "<tr style='color:#888'><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td colspan='6'></td><td>" + h(pmAnzeige(z)) + "</td></tr>";
+      if (!aus.has(z.id)) return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td></td><td></td><td></td><td></td><td></td><td></td><td>" + h(pmAnzeige(z)) + "</td></tr>";
       const x = w.werte[z.id] || {}, t = tolVon(z);
       const erg = x.nio === undefined || x.nio === "" ? "" : plan && Number(x.nio) >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
       return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"
@@ -2441,7 +2446,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
     + materialZeileHtml(k)
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
-    // AQL: statt Prüf-Entscheid das AQL-Ergebnis; die anderen Arten ohne AQL-Ergebnis (seit 1.1107.0)
+    // AQL: statt Prüf-Entscheid das AQL-Ergebnis; die anderen Arten ohne AQL-Ergebnis (seit 1.1108.0)
     + "<div class='pbp-fuss'><div>" + (art === "aql"
       ? "<b>AQL-Ergebnis:</b> " + (() => { if (!plan) return ""; const a = aqlStand(k, w.werte || {}); return a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen"; })()
       : "<b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid))) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(visumPerson(w.visum)) + "</div></div>"
