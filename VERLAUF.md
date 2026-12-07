@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1113.0 (7. Dezember 2026): Prüfprotokoll, OK/n.i.O. als verschiebbares Pad
+
+Patrick: „diese button sollen weg und nur einen roten und einen grünen links als pad zum klicken, und es springt automatisch zum nächsten, wie messmittel bewegbar machen“. Die OK/n.i.O.-Knöpfe je Mass (und im AQL im Spaltenkopf) sind weg. Neu ein Pad (`src/teile/OkNioPad.jsx`) mit grossem grünem OK und rotem n.i.O.: füllt das zuletzt angetippte Messfeld (sonst das erste leere) und springt zum nächsten (am PC mit Cursor, auf dem iPad nur blau markiert, damit keine Tastatur aufgeht). Felder nehmen den Wert über `usePadSetzen` an, auch Abhak-Knöpfe. Steht links neben dem Blatt unter der Messmittel-Leiste, ohne Platz unten rechts; am Titel verschiebbar, Platz je Gerät (`oknio_platz`), Doppelklick zurück. Verschieben gemeinsam mit der Messmittel-Leiste in `src/teile/verschiebbar.js`. Prüfstand `pruefmasse_typ.py`, `pb_aql.py`.
+
 ## 1.1110.0 (7. Dezember 2026): Prüfprotokoll, OK- und n.i.O.-Knöpfe je Mass
 
 Patrick (Bild vom Schalter ☐ / 123): „das weg und man soll beim ausfüllen links oder rechts einen grünen OK button haben und einen roten n.i.O button“. Schalter ☐ / 123 im Masse-Blatt entfernt. Im Protokoll (Erstteil, Endkontrolle, LL) steht zwischen Soll und den Teilen je Mass ein grüner „OK“ und ein roter „n.i.O.“ (`OkNio` in `Pruefberichte.jsx`), in der AQL-Messdatentabelle im Kopf jeder Mass-Spalte. Ein Tipp füllt das Feld dieses Masses mit dem Cursor, sonst das erste leere; Zahlen eintippen geht weiterhin. Alte Masse mit `art: "io"` behalten den Abhak-Knopf. Auf dem Handy stehen die Knöpfe untereinander. Prüfstand `pruefmasse_typ.py`.
