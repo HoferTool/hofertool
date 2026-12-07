@@ -66,7 +66,7 @@ export async function achtdPdf(w, fuss) {
 
 // Ein Blatt mit dem Briefkopf über die ganze Breite (Hofer-Briefpapier),
 // in A4-Seiten zerlegt. Auch für die Prüfprotokolle.
-// quer: A4 im Querformat (AQL-Protokoll seit 1.1108.0, mehr Platz für Spalten)
+// quer: A4 im Querformat (AQL-Protokoll seit 1.1109.0, mehr Platz für Spalten)
 export async function blattPdf(html, fuss, { quer = false } = {}) {
   const BREITE = quer ? 297 : 210, HOEHE = quer ? 210 : 297, LAGE = quer ? "landscape" : "portrait";
   const breite = BREITE * MM;

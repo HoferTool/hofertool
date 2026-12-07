@@ -2294,7 +2294,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
                 </>}
                 <td className={"pb-auto pb-erg" + (erg === "n.i.O." ? " pb-ist--schlecht" : erg ? " pb-ist--gut" : "")} data-pberg={z.id}>{erg}</td>
                 <td className="pb-pm">{pmAnzeige(z)}</td>
-                {/* Bemerkung je Mass (seit 1.1108.0, Patrick 7. Dezember 2026) */}
+                {/* Bemerkung je Mass (seit 1.1109.0, Patrick 7. Dezember 2026) */}
                 <td><input className="pb-ist pb-bem" data-pbbem={z.id} disabled={!schreibt} value={v.bem ?? ""} onChange={(x) => setze(z.id, "bem", x.target.value)} /></td>
               </tr>
             );

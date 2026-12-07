@@ -127,7 +127,7 @@ with sync_playwright() as p:
     wv = (aq[-1].get("werte") or {}).get("n2") or {}
     pruefe(len(wv.get("m") or []) == 20 and wv.get("nio") == "1", "Einzelwerte gespeichert")
     pruefe((aq[-1].get("kopf") or {}).get("pruefart") == "normal", "Prüfart gespeichert")
-    # Seit 1.1108.0: Bemerkung je Mass, PDF im Querformat mit Spalte Bemerkung
+    # Seit 1.1109.0: Bemerkung je Mass, PDF im Querformat mit Spalte Bemerkung
     pg.locator("[data-pbbem=n2]").fill("Teil 8 zu gross"); pg.wait_for_timeout(1500)
     aq = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("art") == "aql"]
     pruefe(((aq[-1].get("werte") or {}).get("n2") or {}).get("bem") == "Teil 8 zu gross", "Bemerkung je Mass gespeichert")

@@ -527,12 +527,12 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
             <table className="pb-tabelle pst-a4-tabelle pst-wie-protokoll">
               <thead><tr>{schreibt ? <th className="pst-c-kopf" title="Zeilen markieren: Nummer antippen, ziehen, Shift oder Strg. Am Griff packen verschiebt die Zeile." /> : null}<th className="pst-c-nr">Nr.</th><th className="pst-c-soll">Soll</th>
                 {[1, 2, 3, 4, 5].map((t) => <th key={t} className="pst-c-teil">Teil {t}</th>)}
-                <th>Prüfmittel/Hinweis</th>{vorschau ? null : <><th className="pst-c-ll" title="Kommt auf die Langläufer-Liste">LL</th><th className="pst-c-ll pst-c-aql" title="Wird bei der AQL-Prüfung gemessen (ohne Häkchen: alle Masse)">AQL</th></>}</tr></thead>
+                <th>Prüfmittel/Hinweis</th></tr></thead>
               <tbody>
                 {seite.map(({ z, i }) => "abschnitt" in z ? (
                   <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "") + (aktiv === z.id && schreibt ? " pst-aktiv" : "") + zugKlasse(z.id)} data-pstzeile={z.id} onFocus={() => setAktiv(z.id)}>
                     {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{ordnen ? <span className="pst-griff" data-pstgriff={z.id} title="Packen und ziehen zum Verschieben" onPointerDown={griffDown(z.id)} /> : null}<span className="pst-kopfnr">{i + 1}</span></td> : null}
-                    <td colSpan={vorschau ? 8 : 10}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
+                    <td colSpan={8}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
                       onChange={(e) => zeileSetzen(z.id, "abschnitt", e.target.value)} onKeyDown={enter(i)} /></td>
                   </tr>
                 ) : (
@@ -559,11 +559,11 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                     {[0, 1, 2, 3, 4].map((t) => <td key={t} className="pst-c-teil"><span className="pst-teilfeld" /></td>)}
                     <td><input className="pst-pm" data-pstpm={z.id} readOnly value={pmAnzeige(z)} disabled={!schreibt} placeholder={schreibt ? "wählen …" : ""}
                       title="Antippen: Prüfmittel, Prüfstifte oder Hinweis wählen"
-                      onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} /></td>
-                    {/* Vorschau wirklich wie das Protokoll (1.1013.0, Patrick: „Max und Min
-                        sieht man dort ja gar nicht“): ohne Min/Max, LL und AQL */}
-                    {vorschau ? null : <><td className="pst-c-ll"><input type="checkbox" checked={!!z.ll} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "ll", !z.ll)} /></td>
-                    <td className="pst-c-ll pst-c-aql"><input type="checkbox" data-pstaql={z.id} checked={!!z.aql} disabled={!schreibt} onChange={() => zeileSetzen(z.id, "aql", !z.aql)} />
+                      onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} />
+                    {/* Spalten LL und AQL weg (1.1108.0, Patrick 7. Dezember 2026: „das weg, brauchts nicht“):
+                        die Masse für AQL wählt man in der AQL-Vorlage bzw. beim Start, die für LL beim LL-Start.
+                        Die Wahl Abhaken/Zahl steht rechts neben dem Blatt, in der Vorschau nicht. */}
+                    {vorschau ? null : <>
                       {/* Rechts neben dem Blatt: abhaken (i.O./n.i.O.) oder Zahl messen (seit 1.1102.0,
                           Patrick 7. Dezember 2026: „bei Vorlage entscheiden, ob das Messmasse sind oder
                           welche man mit OK oder NIO macht … eine leere Box zum Abhaken und 123“) */}
@@ -572,7 +572,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                           onMouseDown={(e) => e.preventDefault()} onClick={() => zeileSetzen(z.id, "art", "io")}>☐</button>
                         <button type="button" className={z.art !== "io" ? "an" : ""} data-pstmessart-knopf="zahl" disabled={!schreibt} title="Zahl messen"
                           onMouseDown={(e) => e.preventDefault()} onClick={() => zeileSetzen(z.id, "art", "zahl")}>123</button>
-                      </span></td></>}
+                      </span></>}</td>
                   </tr>
                 ))}
               </tbody>
