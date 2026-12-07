@@ -19356,8 +19356,8 @@ body.dunkel .mbx-geraet--an > b { background: #fff !important; border-color: #cf
 .pb-zeile--ohne td { background: #f6f7f9; color: #666; }
 body.dunkel .pb-zeile--ohne td { background: #22262c; }
 /* Prüfprotokoll im dunklen Modus: „Abschliessen“ beim Darüberfahren dunkelblau statt hellblau,
-   sonst weisse Schrift auf Hellblau unlesbar (seit 1.1108.0) */
+   sonst weisse Schrift auf Hellblau unlesbar (seit 1.1109.0) */
 body.dunkel .pb-blatt .knopf--haupt:hover:not(:disabled) { background: #0b3d91; }
-/* Nicht gewählte AQL-Masse: das Blatt bleibt auch im dunklen Modus weiss, also hell grau mit dunkler Schrift (1.1108.0) */
+/* Nicht gewählte AQL-Masse: das Blatt bleibt auch im dunklen Modus weiss, also hell grau mit dunkler Schrift (1.1109.0) */
 body.dunkel .pb-blatt .pb-zeile--ohne td { background: #f6f7f9; }
 body.dunkel .pb-blatt .pb-zeile--ohne td, body.dunkel .pb-blatt .pb-zeile--ohne td * { color: #555 !important; -webkit-text-fill-color: #555; }

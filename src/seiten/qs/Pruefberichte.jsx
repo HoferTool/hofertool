@@ -1402,7 +1402,7 @@ function Protokoll({ p, zurueck }) {
 
   const abschliessen = async () => {
     const e = auswerten(w);
-    // AQL hat keinen Prüf-Entscheid zum Wählen: das AQL-Ergebnis entscheidet (seit 1.1108.0,
+    // AQL hat keinen Prüf-Entscheid zum Wählen: das AQL-Ergebnis entscheidet (seit 1.1109.0,
     // Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“)
     if (art !== "aql" && !w.entscheid) { alt.meldung("Bitte zuerst den Prüf-Entscheid wählen.", "warn"); return; }
     // Nicht jedes Mass ist bei jeder Prüfung dran (z. B. nach Eloxieren oder
@@ -1568,7 +1568,7 @@ function Protokoll({ p, zurueck }) {
 
         <div className="pb-ende">
           {/* Prüf-Entscheid nur bei Erstteil, Zwischen-, Endkontrolle und LL; AQL zeigt sein
-              Ergebnis oben (seit 1.1108.0, Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“) */}
+              Ergebnis oben (seit 1.1109.0, Patrick 7. Dezember 2026: „AQL braucht kein Prüfentscheid“) */}
           {art !== "aql" ? <div className="pb-entscheid">
             <b>Prüf-Entscheid</b>
             {ENTSCHEIDE.map(([id, n]) => (
@@ -1627,7 +1627,7 @@ function abschlussZeilen(w, geschw) {
   const eigen = (w.kopf || {}).art;
   if (eigen === "aql") zeilen.push({ titel: artName(w.kopf).name, p: zu(w) });
   // Der AQL-Bericht zeigt nur seinen eigenen Abschluss, die anderen (auch LL) nur Erstteil
-  // und Endkontrolle (seit 1.1108.0, Patrick 7. Dezember 2026: „das nur AQL stehen muss und
+  // und Endkontrolle (seit 1.1109.0, Patrick 7. Dezember 2026: „das nur AQL stehen muss und
   // beim andern nur Erst- und Endkontrolle“)
   if (eigen === "aql") return zeilen;
   const erst = von((k) => k.art === "erstteil");
@@ -2446,7 +2446,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
     + materialZeileHtml(k)
     + "<table><thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th></tr></thead><tbody>" + koerper + "</tbody></table>"
-    // AQL: statt Prüf-Entscheid das AQL-Ergebnis; die anderen Arten ohne AQL-Ergebnis (seit 1.1108.0)
+    // AQL: statt Prüf-Entscheid das AQL-Ergebnis; die anderen Arten ohne AQL-Ergebnis (seit 1.1109.0)
     + "<div class='pbp-fuss'><div>" + (art === "aql"
       ? "<b>AQL-Ergebnis:</b> " + (() => { if (!plan) return ""; const a = aqlStand(k, w.werte || {}); return a.stand === "an" ? "Los annehmen" : a.stand === "zurueck" ? "Los zurückweisen (Nr. " + h(a.ueber.map((z) => z.nr).join(", ")) + ")" : "noch offen"; })()
       : "<b>Prüf-Entscheid:</b> " + h(entscheidText(w.entscheid))) + "</div><div><b>Datum:</b> " + h(datumText(w.datum)) + "</div><div><b>Visum:</b> " + h(visumPerson(w.visum)) + "</div></div>"

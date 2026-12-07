@@ -303,8 +303,9 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pmwahl]").count() == 0 and pg.locator("[data-pstblatt]").count() == 1, "Escape schliesst nur das kleine Fenster")
     # Leiste wie beim EB, Spalte AQL, Vorschau (seit 1.943.0)
     pruefe(pg.locator(".pst-blattleiste.betrachter__kopf .betrachter__titel").count() == 1, "obere Leiste wie beim EB")
-    pruefe(pg.locator("[data-pstblatt] th:text-is('AQL')").count() == 1, "Spalte AQL neben LL")
-    pg.locator("[data-pstaql]").nth(3).check(); pg.locator("[data-pstaql]").nth(4).check(); pg.wait_for_timeout(100)
+    # Spalten LL und AQL weg (1.1108.0): Masse für AQL wählt die AQL-Vorlage, für LL der LL-Start
+    pruefe(pg.locator("[data-pstblatt] th:text-is('AQL')").count() == 0 and pg.locator("[data-pstblatt] th:text-is('LL')").count() == 0, "keine Spalten LL und AQL im Masse-Blatt")
+    pruefe(pg.locator("[data-pstmessart]").count() >= 5, "Wahl Abhaken/Zahl bleibt je Mass")
     pruefe(pg.locator("[data-pstblatt] td.pst-c-kn").count() == 0, "keine Zeilenknöpfe mehr neben dem Blatt")
     pg.click("#pst-vorschau"); pg.wait_for_timeout(200)
     pruefe(pg.locator("#pst-mass-neu").count() == 0 and pg.locator("[data-pstblatt] td.pst-c-kn").count() == 0 and pg.locator("[data-pstkopf]").count() == 0, "Vorschau ohne Bearbeiten-Knöpfe")
@@ -385,7 +386,8 @@ with sync_playwright() as p:
     pruefe(not frage or hp.get("index_nr") == "B", "Index-Rückfrage übernimmt in die Stammdaten: %s %s" % (frage, hp.get("index_nr")))
     st = pg.evaluate("() => TEST.daten.pruef_stamm[0]")
     pruefe(len(st.get("zeilen") or []) == 23, "gespeichert: %d Zeilen" % len(st.get("zeilen") or []))
-    pruefe(len([z for z in st.get("zeilen") or [] if z.get("aql")]) == 2, "zwei Masse mit Häkchen AQL gespeichert")
+    # Masse für AQL setzt seit 1.1106.0 nur noch die AQL-Vorlage: hier wie von dort zwei Masse wählen
+    pg.evaluate("() => { const m = TEST.daten.pruef_stamm[0].zeilen.filter(z => !('abschnitt' in z)); m[3].aql = true; m[4].aql = true; }")
     pg.wait_for_timeout(400)
     pruefe(pg.locator("[data-pstblatt]").count() == 0 and pg.locator("#pst").count() == 0, "Blatt nach dem Speichern zu, zurück in den Prüfberichten")
     # AQL-Protokoll nimmt nur die Masse mit Häkchen AQL (seit 1.943.0)
@@ -414,7 +416,7 @@ with sync_playwright() as p:
     pruefe(all((wv.get(i) or {}).get("geprueft") == "50" for i in aw), "Geprüft von selbst 50: %s" % json.dumps(wv)[:200])
     pg.locator("[data-pbnio]").first.fill("3"); pg.wait_for_timeout(300)
     pruefe("zurückweisen" in pg.inner_text("#pb-aql-ergebnis"), "AQL: 3 n.i.O. bei Re 2 weist zurück")
-    # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1108.0)
+    # AQL ohne Prüf-Entscheid und ohne Erstteil/Endkontrolle unten (seit 1.1109.0)
     pruefe(pg.locator("input[name=pb-entscheid]").count() == 0 and pg.locator("#pb-aql-vorschlag").count() == 0, "AQL ohne Prüf-Entscheid")
     zt = [x.get_attribute("data-pbabschluss") for x in pg.locator("[data-pbabschluss]").all()]
     pruefe(len(zt) == 1 and zt[0].startswith("AQL"), "AQL-Abschluss nur mit eigener Zeile: %s" % zt)
