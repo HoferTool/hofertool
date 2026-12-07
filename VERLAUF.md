@@ -2242,3 +2242,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1103.0** (7. Dezember 2026): Prüfmittel-Fenster geht gleich zum Ändern auf (Wunsch Patrick): kein Knopf „Bearbeiten“ mehr, alle Angaben als Felder in einem breiten Raster wie das Planwand-Auftragsfenster (PC 4 Spalten, iPad 3, Handy 2), Speichern schreibt nur Geändertes, Schliessen/Escape mit Änderungen speichert. Neues Prüfmittel im selben Fenster. Test in pruefstand/pruefmittel.py.
 
 - **1.1103.1** (7. Dezember 2026): Masse-Blatt im dunklen Modus: aktiver Knopf „Mass“/„Abschnitt“ und Schalter abhaken/Zahl hatten weisse Schrift auf Weiss, jetzt blau. Test in `pruefmasse_typ.py`.
+
+- 1.1104.0 (7. Dezember 2026): Masse-Blatt der Prüfmasse ohne Spalten LL und AQL; AQL-Masse nur noch in der AQL-Vorlage bzw. beim Start, LL-Masse beim LL-Start.
