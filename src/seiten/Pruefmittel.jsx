@@ -11,7 +11,8 @@
 //  Nur Admins, nie Externe (seiteSichtbar in app.js, Regeln in der
 //  Datenbank). Daten in src/daten/pruefmittel.js.
 // =================================================================
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { alt, useDaten, useGemerkt } from "../bruecke.jsx";
 import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { useSeitenSuche, hinzeigen } from "../teile/seitenSuche.js";
@@ -39,6 +40,9 @@ export default function Pruefmittel({ auffrischen, eingebettet }) {
   const [ab, setAb] = useState(gemerkt.ab);
   const [mehr, setMehr] = useState(gemerkt.mehr);
   useGemerkt(gemerkt, { suche, kurz, typ, zustand, ort, sort, ab, mehr });
+  // Mehrfachauswahl (seit 1.1118.0): gewählte Ids, Anker für Shift-Klick
+  const [wahl, setWahl] = useState(() => new Set());
+  const anker = useRef(null);
   const { daten, fehler, neu } = useDaten(pruefmittelLaden, [auffrischen]);
 
   useSeitenSuche({
@@ -105,9 +109,13 @@ export default function Pruefmittel({ auffrischen, eingebettet }) {
       {!daten.liste.length
         ? <div className="karte karte--hinweis"><p>Noch keine Prüfmittel erfasst. Mit „+ Prüfmittel“ eines erfassen.</p></div>
         : !liste.length ? <div className="karte karte--hinweis"><p>Nichts gefunden.</p></div>
-        : <Liste liste={mehr ? liste : liste.slice(0, ZEIGEN)} d={daten} neu={neu} sort={sort} ab={ab} sortieren={sortieren} />}
+        : <Liste liste={mehr ? liste : liste.slice(0, ZEIGEN)} alle={liste} d={daten} neu={neu} sort={sort} ab={ab} sortieren={sortieren}
+            wahl={wahl} setWahl={setWahl} anker={anker} />}
       {!mehr && liste.length > ZEIGEN && <div className="pm-mehr"><button className="knopf" id="pm-mehr" onClick={() => setMehr(true)}>
         Alle {zahlText(liste.length)} zeigen</button></div>}
+      {wahl.size > 0 && <div className="pm-sammel-platz" aria-hidden="true" />}
+      {wahl.size > 0 && <Sammel ps={daten.liste.filter((p) => wahl.has(p.id))} sichtbar={liste} d={daten}
+        neu={neu} leeren={() => { setWahl(new Set()); anker.current = null; }} />}
     </>
   );
 }
@@ -300,18 +308,46 @@ const tageText = (p) => {
 
 // ---------- Liste wie Gewatec ----------
 
-function Liste({ liste, d, neu, sort, ab, sortieren }) {
+// Mehrfachauswahl (seit 1.1118.0, Wunsch Patrick 7. Dezember 2026: „bei Verwaltung
+// mehrere anwählen können, z.B. alle zum Kalibrieren schicken, dass man nicht alle
+// einzeln machen muss“): Häkchen vorne je Zeile, oben alle gefundenen, Strg-Klick
+// auf eine Zeile wählt dazu, Shift-Klick wählt von der letzten bis hierher.
+// Ein gewöhnlicher Klick auf die Zeile öffnet weiterhin das Fenster.
+function Liste({ liste, alle, d, neu, sort, ab, sortieren, wahl, setWahl, anker }) {
+  const alleAn = alle.length > 0 && alle.every((p) => wahl.has(p.id));
+  const teils = !alleAn && alle.some((p) => wahl.has(p.id));
+  const kopfHaken = useRef(null);
+  useEffect(() => { if (kopfHaken.current) kopfHaken.current.indeterminate = teils; }, [teils]);
+  const umschalten = (p) => setWahl((w) => { const n = new Set(w); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; });
+  const bereich = (p) => {
+    const i = liste.findIndex((x) => x.id === anker.current), j = liste.findIndex((x) => x.id === p.id);
+    if (i < 0 || j < 0) { umschalten(p); return; }
+    const teil = liste.slice(Math.min(i, j), Math.max(i, j) + 1);
+    setWahl((w) => { const n = new Set(w); teil.forEach((x) => n.add(x.id)); return n; });
+  };
+  const waehlen = (e, p) => {
+    if (e.shiftKey && anker.current) bereich(p); else umschalten(p);
+    anker.current = p.id;
+  };
   return (
     <div className="karte pm-tabelle-karte">
       <table className="pm-tabelle pm-tabelle--gw" id="pm-tabelle">
         <thead><tr>{SPALTEN.map(([k, t]) => (
           <th key={k} data-pmsort={k} className={sort === k ? "aktiv" : ""} onClick={() => sortieren(k)}
             aria-sort={sort === k ? (ab ? "descending" : "ascending") : "none"}>
-            {k === "status" ? "" : t}{sort === k ? (ab ? " ↓" : " ↑") : ""}</th>))}</tr></thead>
+            {k === "status" ? <input type="checkbox" className="pm-haken" id="pm-alle-waehlen" ref={kopfHaken} checked={alleAn}
+              title={"Alle " + zahlText(alle.length) + " gefundenen auswählen"} aria-label="Alle gefundenen auswählen"
+              onClick={(e) => e.stopPropagation()}
+              onChange={() => { anker.current = null; setWahl((w) => { const n = new Set(w); alle.forEach((p) => alleAn ? n.delete(p.id) : n.add(p.id)); return n; }); }} />
+              : t}{k !== "status" && sort === k ? (ab ? " ↓" : " ↑") : ""}</th>))}</tr></thead>
         <tbody>
           {liste.map((p) => (
-            <tr key={p.id} data-pm={p.id} onClick={() => pmFenster(p, d, neu)}>
-              <td className="pm-td-status"><StatusPunkt p={p} /></td>
+            <tr key={p.id} data-pm={p.id} className={wahl.has(p.id) ? "pm-gewaehlt" : ""}
+              onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
+              onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) waehlen(e, p); else pmFenster(p, d, neu); }}>
+              <td className="pm-td-status" onClick={(e) => { e.stopPropagation(); waehlen(e, p); }}>
+                <input type="checkbox" className="pm-haken" data-pmhaken={p.id} checked={wahl.has(p.id)} readOnly tabIndex={-1}
+                  aria-label={"Auswählen " + (p.nr || p.bezeichnung)} /><StatusPunkt p={p} /></td>
               <td className="pm-td-nr">{p.nr || "–"}</td>
               <td className="pm-td-bez"><b>{p.bezeichnung}</b></td>
               <td>{p.typ || ""}</td>
@@ -323,6 +359,94 @@ function Liste({ liste, d, neu, sort, ab, sortieren }) {
         </tbody>
       </table>
     </div>);
+}
+
+// ---------- Sammelaktionen für die gewählten ----------
+// Dieselben Änderungen wie im Fenster eines Prüfmittels, nur für alle gewählten
+// auf einmal; den Verlauf je Prüfmittel schreibt die Datenbank wie gewohnt selbst.
+// Ein Strg + Z nimmt die ganze Sammelaktion zurück.
+
+function Sammel({ ps, sichtbar, d, neu, leeren }) {
+  const n = ps.length;
+  const versteckt = n - ps.filter((p) => sichtbar.includes(p)).length;
+  const fertig = (ok) => { if (ok) { leeren(); neu(); } };
+  const nText = zahlText(n) + " Prüfmittel";
+  const kalibrieren = async () => {
+    const w = await alt.dialogFelder({ titel: nText + " zum Kalibrieren schicken",
+      text: "Sie werden als „Extern / Kalibrierung“ ausgetragen. Zurück kommen sie später mit „Heute geprüft“ oder „Zurück in den Schrank“.",
+      felder: [{ name: "text", label: "Firma / Grund (freiwillig)", wert: "", platzhalter: "z.B. Kalibrierung bei …" }],
+      bestaetigen: "Zum Kalibrieren schicken" });
+    if (!w) return;
+    fertig(await sammelAendern([[ps, { ort_art: "extern", machine_id: null, ort_text: (w.text || "").trim() || null }]],
+      nText + " zum Kalibrieren"));
+  };
+  const schrank = async () => fertig(await sammelAendern([[ps.filter((p) => p.ort_art !== "schrank"),
+    { ort_art: "schrank", machine_id: null, ort_text: null }]], nText + " zurück in den Schrank"));
+  const geprueft = async () => {
+    const heute = alt.isoDatum(new Date()), jetzt = new Date().toISOString();
+    const laufen = ps.filter((p) => p.zaehlt_seit), still = ps.filter((p) => !p.zaehlt_seit);
+    fertig(await sammelAendern([[laufen, { letzte_pruefung: heute, einsatz_tage: 0, zaehlt_seit: jetzt }],
+      [still, { letzte_pruefung: heute, einsatz_tage: 0, zaehlt_seit: null }]], nText + " heute geprüft"));
+  };
+  const status = async () => {
+    const s = await alt.auswahlDialog("Status für " + nText, STATUS.map(([wert, text]) => ({ wert, text })));
+    if (!s) return;
+    fertig(await sammelAendern([[ps.filter((p) => p.status !== s), { status: s }]], nText + ": Status"));
+  };
+  const loeschenAlle = async () => {
+    const ok = await alt.nachfragen({ titel: nText + " löschen",
+      text: nText + " samt Verlauf löschen? Ausgeschiedene besser mit „Status“ → „Ausgeschieden“.",
+      bestaetigen: "Alle " + zahlText(n) + " löschen", gefahr: true });
+    if (ok) fertig(await sammelLoeschen(ps, nText + " gelöscht"));
+  };
+  // Als Portal in body: ein Vorfahr der Seite hat transform, darum würde fixed sonst nicht greifen
+  return createPortal(
+    <div className="pm-sammel" id="pm-sammel" role="toolbar" aria-label="Sammelaktionen">
+      <b className="pm-sammel__zahl" id="pm-sammel-zahl">{nText} gewählt{versteckt ? " (" + versteckt + " ausgeblendet)" : ""}</b>
+      <button className="knopf knopf--klein knopf--haupt" id="pm-s-kalib" onClick={kalibrieren}>🚚 Zum Kalibrieren schicken</button>
+      <button className="knopf knopf--klein" id="pm-s-ort" onClick={() => austragen(ps, d, () => fertig(true))}>Ort ändern …</button>
+      <button className="knopf knopf--klein" id="pm-s-schrank" onClick={schrank}>Zurück in den Schrank</button>
+      <button className="knopf knopf--klein" id="pm-s-geprueft" onClick={geprueft}>Heute geprüft</button>
+      <button className="knopf knopf--klein" id="pm-s-status" onClick={status}>Status …</button>
+      <button className="knopf knopf--klein knopf--gefahr" id="pm-s-loeschen" onClick={loeschenAlle}>Löschen</button>
+      <button className="knopf knopf--klein knopf--still" id="pm-s-weg" onClick={leeren}>Auswahl aufheben</button>
+    </div>, document.body);
+}
+
+// Stücke zu 150, damit die Adresse der Anfrage (id=in.(…)) nicht zu lang wird
+const stuecke = (ids) => { const aus = []; for (let i = 0; i < ids.length; i += 150) aus.push(ids.slice(i, i + 150)); return aus; };
+
+// gruppen: [[Prüfmittel, Änderung], …]; alles zusammen ein Rückgängig-Schritt
+async function sammelAendern(gruppen, schritt) {
+  const vorher = [];
+  let fehler = null, zahl = 0;
+  for (const [ps, daten] of gruppen) {
+    for (const ids of stuecke(ps.map((p) => p.id))) {
+      vorher.push(...await alt.rueckSichern(T, { id: ids }));
+      const r = await alt.db.from(T).update(daten).in("id", ids);
+      if (r.error) { fehler = r.error; break; }
+      zahl += ids.length;
+    }
+    if (fehler) break;
+  }
+  if (vorher.length) alt.merkeSchritt(schritt, alt.rueckRein(T, vorher));
+  if (fehler) { alt.meldung(alt.fehlertext(fehler), "fehler"); return zahl > 0; }
+  alt.meldung(zahl ? zahlText(zahl) + " Prüfmittel gespeichert." : "Nichts zu ändern.", "gut");
+  return true;
+}
+
+async function sammelLoeschen(ps, schritt) {
+  const vorher = [];
+  let fehler = null;
+  for (const ids of stuecke(ps.map((p) => p.id))) {
+    vorher.push(...await alt.rueckSichern(T, { id: ids }));
+    const r = await alt.db.from(T).delete().in("id", ids);
+    if (r.error) { fehler = r.error; break; }
+  }
+  if (vorher.length) alt.merkeSchritt(schritt, alt.rueckRein(T, vorher));
+  if (fehler) { alt.meldung(alt.fehlertext(fehler), "fehler"); return true; }
+  alt.meldung(zahlText(ps.length) + " Prüfmittel gelöscht.", "gut");
+  return true;
 }
 
 // ---------- Fenster eines Prüfmittels ----------
@@ -501,26 +625,32 @@ function PmFenster({ p: start, d, zu, neu, merk }) {
 
 // ---------- Austragen: wohin? ----------
 
+// p: ein Prüfmittel oder (Sammelaktion, seit 1.1118.0) eine Liste davon
 function austragen(p, d, neu) {
-  fensterOeffnen((zu) => <Austragen p={p} d={d} zu={zu} neu={neu} />, null, "pm-huelle");
+  const ps = Array.isArray(p) ? p : [p];
+  fensterOeffnen((zu) => <Austragen ps={ps} d={d} zu={zu} neu={neu} />, null, "pm-huelle");
 }
 
-function Austragen({ p, d, zu, neu }) {
+function Austragen({ ps, d, zu, neu }) {
+  const einer = ps.length === 1;
+  // Bei mehreren gilt der Ort des ersten nur, wenn alle am selben Ort sind
+  const p = einer || ps.every((x) => x.ort_art === ps[0].ort_art && x.machine_id === ps[0].machine_id) ? ps[0] : { ort_art: "schrank" };
   const [art, setArt] = useState(p.ort_art === "schrank" ? "maschine" : p.ort_art);
   const [maschine, setMaschine] = useState(p.ort_art === "maschine" ? p.machine_id : null);
-  const [text, setText] = useState(p.ort_text || "");
+  const [text, setText] = useState((einer && p.ort_text) || "");
   const jePark = d.parks.map((park) => [park, d.maschinen.filter((m) => m.park_id === park.id)]).filter(([, ms]) => ms.length);
   const speichern = async () => {
     if (art === "maschine" && !maschine) { alt.meldung("Bitte eine Maschine wählen.", "warn"); return; }
     if (art === "person" && !text.trim()) { alt.meldung("Bitte die Person eintragen.", "warn"); return; }
-    const ok = await ortSetzen(p, { ort_art: art, machine_id: art === "maschine" ? maschine : null,
-      ort_text: text.trim() || null }, "Austragen " + p.bezeichnung);
+    const ort = { ort_art: art, machine_id: art === "maschine" ? maschine : null, ort_text: text.trim() || null };
+    const ok = einer ? await ortSetzen(p, ort, "Austragen " + p.bezeichnung)
+      : await sammelAendern([[ps, ort]], zahlText(ps.length) + " Prüfmittel ausgetragen");
     if (ok) { zu(); neu(); }
   };
   return (
     <div className="dialog dialog--breit pm-fenster" role="dialog" aria-modal="true" id="pm-austragen-fenster">
       <div className="blatt__kopf">
-        <h2>Wohin kommt {p.nr ? p.nr + " " : ""}{p.bezeichnung}?</h2>
+        <h2>{einer ? <>Wohin kommt {p.nr ? p.nr + " " : ""}{p.bezeichnung}?</> : <>Wohin kommen die {zahlText(ps.length)} Prüfmittel?</>}</h2>
         <button className="knopf knopf--still" data-zu="" onClick={zu}>Abbrechen</button>
       </div>
       <div className="pm-ortwahl">

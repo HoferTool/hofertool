@@ -19405,8 +19405,33 @@ body.dunkel .dialog-huelle > .dialog,
 body.dunkel .dialog-huelle--frei > * {
   outline: 1px solid rgba(255, 255, 255, .16); outline-offset: -1px;
   box-shadow: 0 22px 60px rgba(0, 0, 0, .65), 0 2px 10px rgba(0, 0, 0, .5); }
+/* 1.1118.0: Prüfmittelverwaltung, mehrere wählen und Sammelaktionen */
+.pm-tabelle--gw .pm-td-status { width: 46px; white-space: nowrap; cursor: default; }
+.pm-tabelle--gw .pm-td-status .pm-punkt { vertical-align: middle; }
+.pm-haken { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: middle; cursor: pointer; accent-color: var(--marke); }
+.pm-tabelle--gw th[data-pmsort="status"] { cursor: default; }
+.pm-tabelle tbody tr.pm-gewaehlt { background: #dbe8fb; }
+.pm-tabelle tbody tr.pm-gewaehlt:hover { background: #cfe0f8; }
+body.dunkel .pm-tabelle tbody tr.pm-gewaehlt { background: #1f3550; }
+body.dunkel .pm-tabelle tbody tr.pm-gewaehlt:hover { background: #26405f; }
+/* fest unten (sticky greift hier nicht, weil body selbst rollt) */
+.pm-sammel { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 60;
+  width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 14px; border-radius: var(--radius); background: var(--flaeche);
+  border: 2px solid var(--marke); box-shadow: 0 6px 22px rgba(0,0,0,.18); }
+.pm-sammel__zahl { margin-right: 6px; color: var(--marke); }
+.pm-sammel-platz { height: 140px; }
+body.dunkel .pm-sammel { background: #1b2530; box-shadow: 0 6px 22px rgba(0,0,0,.5); }
+@media (max-width: 700px) {
+  .pm-tabelle--gw tr { grid-template-columns: 46px 1fr; }
+  .pm-sammel { padding: 8px; width: calc(100vw - 24px); }
+  .pm-sammel__zahl { width: 100%; }
+  .pm-sammel .knopf { flex: 1 1 auto; }
+}
+/* Am Handy über dem runden Menü-Knopf (58 hoch, 14 vom Rand) stehen */
+@media (max-width: 779px) { .pm-sammel { bottom: calc(82px + env(safe-area-inset-bottom)); } }
 
-/* Prüfmittel/Hinweis-Fenster (1.1118.0, Patrick 7. Dezember 2026: „das Eingabefeld
+/* Prüfmittel/Hinweis-Fenster (1.1119.0, Patrick 7. Dezember 2026: „das Eingabefeld
    sieht komisch aus, so dünn“): das Hinweisfeld hatte keinen eigenen Stil und war nur
    21 px hoch mit doppeltem Rand; jetzt wie das Suchfeld, hell und dunkel. */
 .pmw .feld input, .pmw-stift-frei input {

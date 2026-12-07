@@ -64,7 +64,7 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
   const vorText = useMemo(() => vorgaben.wichtig.map((v) => v.pm).join(" "), [vorgaben]);
   const istVor = (p) => vorIds.has(p.id) || (p.nr && (vorNr.has(String(p.nr))
     || (String(p.nr).length >= 3 && new RegExp("(^|[^\\w.])" + String(p.nr).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w])").test(vorText))));
-  // Seit 1.1118.0 (Patrick 7. Dezember 2026): bei GLD und Lehren entscheidet das Mass.
+  // Seit 1.1119.0 (Patrick 7. Dezember 2026): bei GLD und Lehren entscheidet das Mass.
   // Eine Nr. im Bericht ist nur eine Empfehlung; jedes Mittel mit gleichem Mass passt.
   const massIds = useMemo(() => {
     const ids = new Set();
