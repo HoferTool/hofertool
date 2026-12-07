@@ -19387,3 +19387,28 @@ body.dunkel #pb-blatt [data-padwahl] { background: #d2e3fc !important; color: #1
 .okp-wahl { text-align: center; font-size: 12px; font-weight: 700; color: #1a73e8; }
 body.dunkel .okp-wahl { color: #8ab4f8 !important; }
 @media print { #pb-blatt [data-padwahl] { background: none !important; outline: none; } }
+/* 1.1116.0: Prüfmittelverwaltung, mehrere wählen und Sammelaktionen */
+.pm-tabelle--gw .pm-td-status { width: 46px; white-space: nowrap; cursor: default; }
+.pm-tabelle--gw .pm-td-status .pm-punkt { vertical-align: middle; }
+.pm-haken { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: middle; cursor: pointer; accent-color: var(--marke); }
+.pm-tabelle--gw th[data-pmsort="status"] { cursor: default; }
+.pm-tabelle tbody tr.pm-gewaehlt { background: #dbe8fb; }
+.pm-tabelle tbody tr.pm-gewaehlt:hover { background: #cfe0f8; }
+body.dunkel .pm-tabelle tbody tr.pm-gewaehlt { background: #1f3550; }
+body.dunkel .pm-tabelle tbody tr.pm-gewaehlt:hover { background: #26405f; }
+/* fest unten (sticky greift hier nicht, weil body selbst rollt) */
+.pm-sammel { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 60;
+  width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 14px; border-radius: var(--radius); background: var(--flaeche);
+  border: 2px solid var(--marke); box-shadow: 0 6px 22px rgba(0,0,0,.18); }
+.pm-sammel__zahl { margin-right: 6px; color: var(--marke); }
+.pm-sammel-platz { height: 140px; }
+body.dunkel .pm-sammel { background: #1b2530; box-shadow: 0 6px 22px rgba(0,0,0,.5); }
+@media (max-width: 700px) {
+  .pm-tabelle--gw tr { grid-template-columns: 46px 1fr; }
+  .pm-sammel { padding: 8px; width: calc(100vw - 24px); }
+  .pm-sammel__zahl { width: 100%; }
+  .pm-sammel .knopf { flex: 1 1 auto; }
+}
+/* Am Handy über dem runden Menü-Knopf (58 hoch, 14 vom Rand) stehen */
+@media (max-width: 779px) { .pm-sammel { bottom: calc(82px + env(safe-area-inset-bottom)); } }

@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1116.0 (7. Dezember 2026): Prüfmittelverwaltung, mehrere auf einmal
+
+Wunsch Patrick: „bei Verwaltung mehrere anwählen können, z.B. alle zum Kalibrieren schicken, dass man nicht alle einzeln machen muss“. In der Liste (QS → Prüfmittelverwaltung) vorne je Zeile ein Häkchen, im Kopf ein Häkchen für alle gefundenen (alle, die der Filter zeigt), Strg-Klick auf eine Zeile wählt dazu, Shift-Klick wählt von der letzten bis hierher; ein gewöhnlicher Klick öffnet weiter das Fenster. Mit Auswahl steht unten fest eine Leiste: „Zum Kalibrieren schicken“ (Extern / Kalibrierung, Firma freiwillig), „Ort ändern …“ (dasselbe Fenster wie Austragen, für alle), „Zurück in den Schrank“, „Heute geprüft“, „Status …“, „Löschen“ (fragt einmal), „Auswahl aufheben“. Geändert wird in Stücken zu 150 mit `in("id", …)`, den Verlauf je Prüfmittel schreibt die Datenbank selbst, Strg + Z nimmt die ganze Sammelaktion zurück (`Sammel`, `sammelAendern`, `sammelLoeschen` in `Pruefmittel.jsx`). Prüfstand `pruefmittel_mehrfach.py`.
+
 ## 1.1115.0 (7. Dezember 2026): OK/n.i.O.-Pad füllt mehrere Felder auf einmal
 
 Patrick: „man sol auch so felder markeiren können und dan button drück das man nicht alle einzl machen muss“. Im Prüfprotokoll mit Maus oder Finger über Felder ziehen markiert ein Rechteck, Strg/⌘-Klick nimmt einzelne dazu, Shift-Klick ein Rechteck ab dem zuletzt angetippten Feld; markierte Felder hellblau, das Pad zeigt „n Felder“. OK bzw. n.i.O. füllt alle, danach ist das nächste Feld dran. Klick daneben oder Escape hebt die Markierung auf. Prüfstand `pruefmasse_typ.py`.
