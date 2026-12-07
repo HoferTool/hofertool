@@ -303,7 +303,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pmwahl]").count() == 0 and pg.locator("[data-pstblatt]").count() == 1, "Escape schliesst nur das kleine Fenster")
     # Leiste wie beim EB, Spalte AQL, Vorschau (seit 1.943.0)
     pruefe(pg.locator(".pst-blattleiste.betrachter__kopf .betrachter__titel").count() == 1, "obere Leiste wie beim EB")
-    # Spalten LL und AQL weg (1.1107.0): Masse für AQL wählt die AQL-Vorlage, für LL der LL-Start
+    # Spalten LL und AQL weg (1.1108.0): Masse für AQL wählt die AQL-Vorlage, für LL der LL-Start
     pruefe(pg.locator("[data-pstblatt] th:text-is('AQL')").count() == 0 and pg.locator("[data-pstblatt] th:text-is('LL')").count() == 0, "keine Spalten LL und AQL im Masse-Blatt")
     pruefe(pg.locator("[data-pstmessart]").count() >= 5, "Wahl Abhaken/Zahl bleibt je Mass")
     pruefe(pg.locator("[data-pstblatt] td.pst-c-kn").count() == 0, "keine Zeilenknöpfe mehr neben dem Blatt")

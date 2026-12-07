@@ -560,7 +560,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                     <td><input className="pst-pm" data-pstpm={z.id} readOnly value={pmAnzeige(z)} disabled={!schreibt} placeholder={schreibt ? "wählen …" : ""}
                       title="Antippen: Prüfmittel, Prüfstifte oder Hinweis wählen"
                       onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} />
-                    {/* Spalten LL und AQL weg (1.1107.0, Patrick 7. Dezember 2026: „das weg, brauchts nicht“):
+                    {/* Spalten LL und AQL weg (1.1108.0, Patrick 7. Dezember 2026: „das weg, brauchts nicht“):
                         die Masse für AQL wählt man in der AQL-Vorlage bzw. beim Start, die für LL beim LL-Start.
                         Die Wahl Abhaken/Zahl steht rechts neben dem Blatt, in der Vorschau nicht. */}
                     {vorschau ? null : <>
