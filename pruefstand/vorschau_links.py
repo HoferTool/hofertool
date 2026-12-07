@@ -21,6 +21,13 @@ def lauf(br, name, vp, touch):
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.evaluate("location.hash='#planwand'")
     pg.wait_for_selector(".pw-balken"); pg.wait_for_timeout(900)
+    # Kurz nach dem Laden räumt die Planwand je nach Datum Überlappungen auf
+    # und zeichnet neu (planNormalisieren); eine offene Vorschau geht dabei zu.
+    # Darum warten, bis die Tafel eine Weile nicht mehr ersetzt wurde.
+    for _ in range(8):
+        pg.evaluate("window.__tafel = document.querySelector('.pw-tafel')")
+        pg.wait_for_timeout(1200)
+        if pg.evaluate("window.__tafel === document.querySelector('.pw-tafel')"): break
     # zwei verschiedene Balken: die Vorschau steht beide Male am selben Ort
     ziele = pg.evaluate("""() => [...document.querySelectorAll('.pw-balken[data-auftrag]')].map(b => b.getBoundingClientRect())
       .filter(r => r.width > 30 && r.y > 150 && r.bottom < innerHeight - 40 && r.right < innerWidth - 10 && r.x > 0)

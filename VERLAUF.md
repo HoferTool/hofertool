@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1122.3 (8. Dezember 2026): Prüfstand vorschau_links wartet auf eine ruhige Planwand
+
+- Je nach Datum räumt die Planwand kurz nach dem Laden Überlappungen auf und zeichnet neu (`planNormalisieren`); dabei ging die eben geöffnete Vorschau im Test wieder zu. `vorschau_links` wartet jetzt, bis die Tafel nicht mehr ersetzt wird. In der App ändert sich nichts.
+
 ## 1.1122.1 (7. Dezember 2026): OK/n.i.O.-Pad mit den Knöpfen nebeneinander
 
 Patrick: „Die button sollen nebeneinander stehen“. Pad 190 px breit, OK und n.i.O. in einer Reihe (nur CSS).
