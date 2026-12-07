@@ -89,7 +89,7 @@ with sync_playwright() as p:
     pg.select_option("#pb-aql-start [data-pbpruefart]", "normal"); pg.wait_for_timeout(150)
     pg.locator("[data-pbwahl=n4] input").check(); pg.wait_for_timeout(150)
     pg.click("#pb-aql-fertig"); pg.wait_for_selector("#pb-aql-messdaten"); pg.wait_for_timeout(300)
-    # Seit 1.1106.0: Tabelle 1 (Bericht) mit allen Massen, nur 3 gewählte zum Ausfüllen
+    # Seit 1.1107.0: Tabelle 1 (Bericht) mit allen Massen, nur 3 gewählte zum Ausfüllen
     alle_m = pg.evaluate("TEST.daten.pruef_stamm[0].zeilen.filter(z => !z.abschnitt).length")
     pruefe(pg.locator("[data-pbt1]").count() == alle_m, "Tabelle 1 mit allen %d Massen" % alle_m)
     pruefe(pg.locator("[data-pbt1]:not([data-pbohnewahl])").count() == 3, "davon 3 gewählt mit Werten")

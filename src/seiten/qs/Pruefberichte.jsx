@@ -2246,7 +2246,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
   const aus = gewaehlt(w.kopf);
   const liste = arbeitsliste(zeilen, aus);
   // Der Bericht (Tabelle 1) zeigt alle Masse der Vorlage, nur die gewählten haben
-  // Werte; gearbeitet wird nur an den gewählten (Tabelle 2). Seit 1.1106.0, Patrick
+  // Werte; gearbeitet wird nur an den gewählten (Tabelle 2). Seit 1.1107.0, Patrick
   // 7. Dezember 2026: „nur eine Arbeitsfläche für die angewählten Masse, aber der
   // Bericht soll alle Masse enthalten“.
   return (
@@ -2403,7 +2403,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   if (art === "aql") {
     const plan = aqlPlan(k.los, k.aql, k.niveau, k.pruefart);
     kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
-    // Alle Masse der Vorlage, nur die gewählten mit Werten (seit 1.1106.0)
+    // Alle Masse der Vorlage, nur die gewählten mit Werten (seit 1.1107.0)
     const aus = gewaehlt(k);
     koerper = zeilen.map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='9'>" + h(z.abschnitt) + "</td></tr>";
