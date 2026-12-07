@@ -7,7 +7,7 @@
 //  Rückgabekiste), Knopf „An Maschinen“ mit Hallenplan
 //  (pruefmittel/Halle.jsx), darunter die Liste wie im Gewatec mit
 //  Filter und Sortieren. Ein Tipp auf ein Prüfmittel öffnet sein
-//  Fenster mit Austragen, Zurück, Heute geprüft, Bearbeiten, Verlauf.
+//  Fenster: gleich zum Ändern, breit wie das Auftragsfenster (1.1103.0), mit Austragen, Zurück, Heute geprüft, Verlauf.
 //  Nur Admins, nie Externe (seiteSichtbar in app.js, Regeln in der
 //  Datenbank). Daten in src/daten/pruefmittel.js.
 // =================================================================
@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { alt, useDaten, useGemerkt } from "../bruecke.jsx";
 import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { useSeitenSuche, hinzeigen } from "../teile/seitenSuche.js";
+import { useEntwurfZurueck } from "../teile/lokalZurueck.js";
 import Halle, { LAGE, EXTRA, extraVon } from "./pruefmittel/Halle.jsx";
 import { pruefmittelLaden, verlaufLaden, ARTEN, artText, ORTE, STATUS, fehltTabelle,
   maschineText, naechstePruefung, istFaellig, ortText, suchText, zeilenLesen,
@@ -325,64 +326,176 @@ function Liste({ liste, d, neu, sort, ab, sortieren }) {
 }
 
 // ---------- Fenster eines Prüfmittels ----------
+// Seit 1.1103.0 geht das Fenster gleich zum Ändern auf (Wunsch Patrick
+// 7. Dezember 2026: „soll gleich so aufgehen, dass man es gleich bearbeiten
+// kann … das Bearbeitenfeld ist nicht gut, mache es ähnlich wie beim
+// Planwand-Auftragsfenster, so quer, dass alles auf einmal ansehbar ist“).
+// Darum keine Liste mehr und kein Knopf „Bearbeiten“: alle Angaben stehen
+// als Felder in einem breiten Raster. Speichern schreibt nur Geändertes;
+// wer mit Änderungen schliesst (Schliessen, Escape, daneben tippen),
+// speichert sie ebenfalls, damit nichts verloren geht. Ein neues Prüfmittel
+// nutzt dasselbe Fenster (ohne Knöpfe und Verlauf).
+
+// Felder des Fensters: [Name im Entwurf, Spalte in der Tabelle, Beschriftung, Art, Platzhalter/Auswahl]
+const FELDER = [
+  ["nr", "nr", "Nr. (wie Gewatec)", "text", "PM-0123"],
+  ["bezeichnung", "bezeichnung", "Bezeichnung", "text", "Grenzlehrdorn …"],
+  ["typ", "typ", "Typ", "text", "Lehrdorn, Messschieber …"],
+  ["hersteller", "hersteller", "Hersteller", "text", ""],
+  ["nennmass", "nennmass", "Nennmass", "text", "4.000 H7"],
+  ["messbereich", "messbereich", "Messbereich", "text", "0–150 mm"],
+  ["mass", "mass", "Mass", "text", "Ø 4.000 H7, M6 6H …"],
+  ["art", "art", "Art", "wahl", [["", "–"], ...ARTEN]],
+  ["hoco", "hoco", "Für HOCO Nr.", "text", "10841-0009"],
+  ["status", "status", "Status", "wahl", STATUS],
+  ["intervall", "intervall_monate", "Prüfintervall (Monate)", "zahl", "leer = keins"],
+  ["tage", "intervall_tage", "Prüfen nach Einsatztagen", "zahl", "leer = nur Monate"],
+  ["wo", "pruefung_wo", "Wer prüft", "wahl", [["", "–"], ...PRUEFUNG_WO]],
+  ["letzte", "letzte_pruefung", "Zuletzt geprüft", "datum", ""],
+];
+
+const entwurfVon = (p) => {
+  const e = { notiz: (p && p.notiz) || "" };
+  for (const [k, sp] of FELDER) e[k] = p && p[sp] != null ? String(p[sp]) : (k === "status" ? "aktiv" : "");
+  return e;
+};
+
+// Entwurf → Spalten der Tabelle (leer = null), wie früher im Dialog
+const datenVon = (w) => {
+  const t = (x) => (x || "").trim() || null;
+  const z = (x) => Number(x) > 0 ? Math.round(Number(x)) : null;
+  return {
+    nr: t(w.nr), bezeichnung: (w.bezeichnung || "").trim(), art: w.art || null,
+    typ: t(w.typ), hersteller: t(w.hersteller), nennmass: t(w.nennmass), messbereich: t(w.messbereich),
+    mass: t(w.mass), hoco: t(w.hoco), intervall_monate: z(w.intervall), intervall_tage: z(w.tage),
+    pruefung_wo: w.wo || null, letzte_pruefung: /^\d{4}-\d{2}-\d{2}$/.test(w.letzte || "") ? w.letzte : null,
+    status: w.status || "aktiv", notiz: t(w.notiz),
+  };
+};
+
+// Nur was sich gegenüber dem gespeicherten Stand geändert hat
+const geaendertVon = (p, w) => {
+  const d = datenVon(w), aus = {};
+  for (const k of Object.keys(d)) {
+    const alt_ = p[k] == null || p[k] === "" ? null : p[k];
+    if (String(alt_ ?? "") !== String(d[k] ?? "")) aus[k] = d[k];
+  }
+  return aus;
+};
 
 function pmFenster(p, d, neu) {
-  fensterOeffnen((zu) => <PmFenster p={p} d={d} zu={zu} neu={neu} />, null, "pm-huelle");
+  const merk = { speichern: null };
+  fensterOeffnen((zu) => <PmFenster p={p} d={d} zu={zu} neu={neu} merk={merk} />,
+    () => { if (merk.speichern) merk.speichern(); }, "pm-huelle");
 }
 
-function PmFenster({ p, d, zu, neu }) {
-  const { daten: verlauf } = useDaten(() => verlaufLaden(p.id), []);
-  const n = naechstePruefung(p);
-  const fertig = () => { zu(); neu(); };
+function PmFenster({ p: start, d, zu, neu, merk }) {
+  const [p, setP] = useState(start);   // gespeicherter Stand (nach Speichern nachgeführt)
+  const [w, setW] = useState(() => entwurfVon(start));
+  const { daten: verlauf } = useDaten(() => start ? verlaufLaden(start.id) : Promise.resolve([]), []);
+  useEntwurfZurueck(w, setW, true, alt.meldung);
+  const aenderung = p ? geaendertVon(p, w) : null;
+  const offen = p ? Object.keys(aenderung).length > 0 : true;
+  const setze = (k) => (e) => setW((x) => ({ ...x, [k]: e.target.value }));
+  // Vorschau aus dem Entwurf, damit „Nächste Prüfung“ gleich mitgeht
+  const vor = { ...(p || {}), ...datenVon(w) };
+  const n = naechstePruefung(vor);
+  const fertig = () => { if (merk) merk.speichern = null; zu(); neu(); };
+
+  const speichern = async (schliessen) => {
+    const daten = datenVon(w);
+    if (!daten.bezeichnung) { alt.meldung("Bitte eine Bezeichnung eintragen.", "warn"); return false; }
+    if (!p) {
+      const { data, error } = await alt.db.from(T).insert({ ...daten, ort_art: "schrank" }).select("id");
+      if (error) { alt.meldung(fehltTabelle(error) ? "Die Prüfmittel brauchen noch sql/pruefmittel.sql in Supabase." : alt.fehlertext(error), "fehler"); return false; }
+      const id = Array.isArray(data) && data[0] && data[0].id;
+      if (id) alt.merkeSchritt("Prüfmittel " + daten.bezeichnung, alt.rueckWeg(T, { id }));
+      alt.meldung("Erfasst. Es steht im Prüfmittelschrank.", "gut");
+      fertig();
+      if (id) setTimeout(() => hinzeigen('[data-pm="' + id + '"]'), 300);
+      return true;
+    }
+    const nur = geaendertVon(p, w);
+    if (!Object.keys(nur).length) { if (schliessen) fertig(); return true; }
+    if (!(await aendern(p, nur, "Ändern von " + daten.bezeichnung))) return false;
+    setP({ ...p, ...nur });
+    if (schliessen) fertig(); else neu();
+    return true;
+  };
+  // Beim Zugehen ohne Speichern: Geändertes trotzdem sichern (nur bei bestehenden)
+  if (merk) merk.speichern = p && offen ? () => { speichern(false); } : null;
+  const enter = (e) => { if (e.key === "Enter" && !e.shiftKey && e.target.tagName !== "TEXTAREA") { e.preventDefault(); speichern(true); } };
+
+  const feld = ([k, , label, art, extra]) => (
+    <label key={k} className={"feld pm-feld" + (k === "bezeichnung" ? " pm-feld--breit" : "")}>
+      <span>{label}{k === "bezeichnung" ? " *" : ""}</span>
+      {art === "wahl"
+        ? <select id={"pmf-" + k} value={w[k]} onChange={setze(k)}>{extra.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+        : <input id={"pmf-" + k} type={art === "zahl" ? "number" : art === "datum" ? "date" : "text"} min={art === "zahl" ? 0 : undefined}
+            value={w[k]} placeholder={extra || ""} onChange={setze(k)} onKeyDown={enter}
+            data-fokus={!p && k === "nr" ? "" : undefined} />}
+    </label>);
+
   return (
-    <div className="dialog dialog--breit pm-fenster" role="dialog" aria-modal="true" id="pm-fenster">
+    <div className="dialog dialog--breit pm-fenster pm-fenster--quer" role="dialog" aria-modal="true" id="pm-fenster">
       <div className="blatt__kopf">
-        <h2>{[p.nr, p.bezeichnung].filter(Boolean).join(" · ")}</h2>
-        <button className="knopf knopf--still" data-zu="" onClick={zu}>Schliessen</button>
+        <h2>{p ? [p.nr, p.bezeichnung].filter(Boolean).join(" · ") : "Neues Prüfmittel"}</h2>
+        <div className="pm-kopfknoepfe">
+          <button className={"knopf" + (offen ? " knopf--haupt" : "")} id="pm-speichern" disabled={!offen}
+            onClick={() => speichern(true)}>{p ? "Speichern" : "Erfassen"}</button>
+          <button className="knopf knopf--still" data-zu="" onClick={zu}>{p ? "Schliessen" : "Abbrechen"}</button>
+        </div>
       </div>
-      <div className="pm-wo-jetzt" id="pm-wo-jetzt">
-        <span className="klein">Ist jetzt</span>
-        <b>{ortText(p, d.maschinen)}</b>
-        {p.ort_art !== "schrank" && p.seit ? <span className="klein">seit {alt.datumZeitKurz(p.seit)}</span> : null}
+      {p && <div className="pm-oben">
+        <div className="pm-wo-jetzt" id="pm-wo-jetzt">
+          <span className="klein">Ist jetzt</span>
+          <b>{ortText(p, d.maschinen)}</b>
+          {p.ort_art !== "schrank" && p.seit ? <span className="klein">seit {alt.datumZeitKurz(p.seit)}</span> : null}
+        </div>
+        <div className="pm-knoepfe">
+          <button className="knopf knopf--haupt pm-knopf-ort" id="pm-austragen"
+            onClick={() => { zu(); austragen(p, d, neu); }}>Austragen / Ort ändern</button>
+          {p.ort_art !== "schrank" && <button className="knopf" id="pm-zurueck"
+            onClick={async () => { if (await ortSetzen(p, { ort_art: "schrank", machine_id: null, ort_text: null }, "Zurück in den Schrank")) fertig(); }}>
+            Zurück in den Schrank</button>}
+          <button className="knopf" id="pm-geprueft" onClick={async () => {
+            if (await aendern(p, { letzte_pruefung: alt.isoDatum(new Date()), einsatz_tage: 0,
+              zaehlt_seit: p.zaehlt_seit ? new Date().toISOString() : null }, "Prüfung " + p.bezeichnung)) fertig();
+          }}>{p.pruefung_wo === "extern" ? "Heute kalibriert zurück" : "Heute geprüft"}</button>
+          <button className="knopf knopf--gefahr" id="pm-loeschen" onClick={async () => { if (await loeschen(p)) fertig(); }}>Löschen</button>
+        </div>
+      </div>}
+      <div className="pm-raster" id="pm-raster">
+        {FELDER.map(feld)}
+        <div className="feld pm-feld pm-feld--info">
+          <span>Status jetzt</span>
+          <div className="pm-info"><StatusPunkt p={vor} /> {(ZUSTAENDE.find((x) => x[0] === zustandVon(vor)) || [0, ""])[1]}</div>
+        </div>
+        <div className="feld pm-feld pm-feld--info">
+          <span>Nächste Prüfung</span>
+          <div className={"pm-info" + (istFaellig(vor) ? " pm-rot" : "")} id="pm-naechste">{n ? alt.langDatum(n) : "–"}</div>
+        </div>
+        {p && <div className="feld pm-feld pm-feld--info">
+          <span>Einsatztage</span>
+          <div className="pm-info">{tageText(p)}</div>
+        </div>}
+        <label className="feld pm-feld pm-feld--notiz">
+          <span>Notiz</span>
+          <textarea id="pmf-notiz" rows={2} value={w.notiz} onChange={setze("notiz")} />
+        </label>
       </div>
-      <div className="pm-knoepfe">
-        <button className="knopf knopf--haupt" id="pm-austragen" data-fokus=""
-          onClick={() => { zu(); austragen(p, d, neu); }}>Austragen / Ort ändern</button>
-        {p.ort_art !== "schrank" && <button className="knopf" id="pm-zurueck"
-          onClick={async () => { if (await ortSetzen(p, { ort_art: "schrank", machine_id: null, ort_text: null }, "Zurück in den Schrank")) fertig(); }}>
-          Zurück in den Schrank</button>}
-        <button className="knopf" id="pm-geprueft" onClick={async () => {
-          if (await aendern(p, { letzte_pruefung: alt.isoDatum(new Date()), einsatz_tage: 0,
-            zaehlt_seit: p.zaehlt_seit ? new Date().toISOString() : null }, "Prüfung " + p.bezeichnung)) fertig();
-        }}>{p.pruefung_wo === "extern" ? "Heute kalibriert zurück" : "Heute geprüft"}</button>
-        <button className="knopf" id="pm-bearbeiten" onClick={() => { zu(); bearbeiten(p, d, neu); }}>Bearbeiten</button>
-        <button className="knopf knopf--gefahr" id="pm-loeschen" onClick={async () => { if (await loeschen(p)) fertig(); }}>Löschen</button>
-      </div>
-      <dl className="pm-angaben">
-        <dt>Status</dt><dd><StatusPunkt p={p} /> {(ZUSTAENDE.find((x) => x[0] === zustandVon(p)) || [0, ""])[1]}</dd>
-        <dt>Typ</dt><dd>{p.typ || "–"}</dd>
-        <dt>Hersteller</dt><dd>{p.hersteller || "–"}</dd>
-        <dt>Nennmass</dt><dd>{p.nennmass || "–"}</dd>
-        <dt>Messbereich</dt><dd>{p.messbereich || "–"}</dd>
-        <dt>Art</dt><dd>{[artText(p.art), gruppeText(gruppeVon(p))].filter(Boolean).join(" · ") || "–"}</dd>
-        {p.mass && p.mass !== p.nennmass ? <><dt>Mass</dt><dd>{p.mass}</dd></> : null}
-        <dt>Für HOCO Nr.</dt><dd>{p.hoco || "–"}</dd>
-        <dt>Prüfintervall</dt><dd>{p.intervall_monate ? p.intervall_monate + " Monate" + (p.pruefung_wo ? " · " + pruefWoText(p.pruefung_wo) : "") : "–"}</dd>
-        <dt>Einsatztage</dt><dd>{tageText(p)}</dd>
-        <dt>Zuletzt geprüft</dt><dd>{p.letzte_pruefung ? alt.langDatum(p.letzte_pruefung) : "–"}</dd>
-        <dt>Nächste Prüfung</dt><dd className={istFaellig(p) ? "pm-rot" : ""}>{n ? alt.langDatum(n) : "–"}</dd>
-        {p.notiz ? <><dt>Notiz</dt><dd>{p.notiz}</dd></> : null}
-      </dl>
-      <h3>Verlauf</h3>
-      {!verlauf ? <div className="laedt">Wird geladen …</div>
-        : !verlauf.length ? <p className="hinweis">Noch nichts.</p>
-        : <ul className="pm-verlauf" id="pm-verlauf">
-            {verlauf.map((v) => (
-              <li key={v.id}><span className="klein">{alt.datumZeitKurz(v.am)}</span>
-                <b>{{ erfasst: "Erfasst", "zurück": "Zurück", ausgetragen: "Ausgetragen", "geprüft": "Geprüft", status: "Status" }[v.was] || v.was}</b>
-                <span>{v.was === "status" ? (STATUS.find((x) => x[0] === v.nach) || [0, v.nach])[1] : v.nach}</span>
-                <span className="klein">{d.personen.get(v.von) || alt.SYSTEM_NAME}</span></li>))}
-          </ul>}
+      {p && <>
+        <h3 className="pm-verlauf__titel">Verlauf</h3>
+        {!verlauf ? <div className="laedt">Wird geladen …</div>
+          : !verlauf.length ? <p className="hinweis">Noch nichts.</p>
+          : <ul className="pm-verlauf" id="pm-verlauf">
+              {verlauf.map((v) => (
+                <li key={v.id}><span className="klein">{alt.datumZeitKurz(v.am)}</span>
+                  <b>{{ erfasst: "Erfasst", "zurück": "Zurück", ausgetragen: "Ausgetragen", "geprüft": "Geprüft", status: "Status" }[v.was] || v.was}</b>
+                  <span>{v.was === "status" ? (STATUS.find((x) => x[0] === v.nach) || [0, v.nach])[1] : v.nach}</span>
+                  <span className="klein">{d.personen.get(v.von) || alt.SYSTEM_NAME}</span></li>))}
+            </ul>}
+      </>}
     </div>);
 }
 
@@ -453,7 +566,7 @@ const ortSetzen = (p, ort, schritt) => aendern(p, ort, schritt);
 
 async function loeschen(p) {
   const ok = await alt.nachfragen({ titel: "Prüfmittel löschen",
-    text: "„" + p.bezeichnung + "“ samt Verlauf löschen? Ausgeschiedene besser unter Bearbeiten → Status „Ausgeschieden“.",
+    text: "„" + p.bezeichnung + "“ samt Verlauf löschen? Ausgeschiedene besser im Fenster unter Status „Ausgeschieden“.",
     bestaetigen: "Löschen", gefahr: true });
   if (!ok) return false;
   const vorher = await alt.rueckSichern(T, { id: p.id });
@@ -464,52 +577,8 @@ async function loeschen(p) {
   return true;
 }
 
-async function bearbeiten(p, d, neu) {
-  const w = await alt.dialogFelder({
-    titel: p ? "Prüfmittel ändern" : "Neues Prüfmittel",
-    felder: [
-      { name: "nr", label: "Nr. (wie in Gewatec)", wert: p ? p.nr || "" : "", platzhalter: "PM-0123" },
-      { name: "bezeichnung", label: "Bezeichnung", pflicht: true, wert: p ? p.bezeichnung : "", platzhalter: "Grenzlehrdorn, Prüfstift …" },
-      { name: "typ", label: "Typ", wert: p ? p.typ || "" : "", platzhalter: "Lehrdorn, Messschieber …" },
-      { name: "hersteller", label: "Hersteller", wert: p ? p.hersteller || "" : "" },
-      { name: "nennmass", label: "Nennmass", wert: p ? p.nennmass || "" : "", platzhalter: "4.000 H7" },
-      { name: "messbereich", label: "Messbereich", wert: p ? p.messbereich || "" : "", platzhalter: "0–150 mm" },
-      { name: "art", label: "Art", auswahl: [["", "–"], ...ARTEN], wert: p ? p.art || "" : "" },
-      { name: "mass", label: "Mass", wert: p ? p.mass || "" : "", platzhalter: "Ø 4.000 H7, M6 6H …" },
-      { name: "hoco", label: "Für HOCO Nr. (freiwillig)", wert: p ? p.hoco || "" : "", platzhalter: "10841-0009" },
-      { name: "intervall", label: "Prüfintervall in Monaten (leer = keins)", typ: "number", wert: p && p.intervall_monate ? p.intervall_monate : "" },
-      { name: "tage", label: "Prüfen nach Einsatztagen (leer = nur Monate)", typ: "number", wert: p && p.intervall_tage ? p.intervall_tage : "" },
-      { name: "wo", label: "Wer prüft", auswahl: [["", "–"], ...PRUEFUNG_WO], wert: p ? p.pruefung_wo || "" : "" },
-      { name: "letzte", label: "Zuletzt geprüft", typ: "date", wert: p ? p.letzte_pruefung || "" : "" },
-      { name: "status", label: "Status", auswahl: STATUS, wert: p ? p.status : "aktiv" },
-      { name: "notiz", label: "Notiz", typ: "textarea", wert: p ? p.notiz || "" : "" },
-    ],
-    bestaetigen: "Speichern",
-  });
-  if (!w) return;
-  const daten = {
-    nr: (w.nr || "").trim() || null, bezeichnung: w.bezeichnung.trim(), art: w.art || null,
-    typ: (w.typ || "").trim() || null, hersteller: (w.hersteller || "").trim() || null,
-    nennmass: (w.nennmass || "").trim() || null, messbereich: (w.messbereich || "").trim() || null,
-    mass: (w.mass || "").trim() || null, hoco: (w.hoco || "").trim() || null,
-    intervall_monate: Number(w.intervall) > 0 ? Math.round(Number(w.intervall)) : null,
-    intervall_tage: Number(w.tage) > 0 ? Math.round(Number(w.tage)) : null,
-    pruefung_wo: w.wo || null,
-    letzte_pruefung: /^\d{4}-\d{2}-\d{2}$/.test(w.letzte || "") ? w.letzte : null,
-    status: w.status || "aktiv", notiz: (w.notiz || "").trim() || null,
-  };
-  if (p) {
-    if (await aendern(p, daten, "Ändern von " + daten.bezeichnung)) neu();
-    return;
-  }
-  const { data, error } = await alt.db.from(T).insert({ ...daten, ort_art: "schrank" }).select("id");
-  if (error) { alt.meldung(fehltTabelle(error) ? "Die Prüfmittel brauchen noch sql/pruefmittel.sql in Supabase." : alt.fehlertext(error), "fehler"); return; }
-  const id = Array.isArray(data) && data[0] && data[0].id;
-  if (id) alt.merkeSchritt("Prüfmittel " + daten.bezeichnung, alt.rueckWeg(T, { id }));
-  alt.meldung("Erfasst. Es steht im Prüfmittelschrank.", "gut");
-  neu();
-  if (id) setTimeout(() => hinzeigen('[data-pm="' + id + '"]'), 300);
-}
+// Neu erfassen im selben breiten Fenster (seit 1.1103.0, vorher eine lange Liste)
+const bearbeiten = (p, d, neu) => pmFenster(p, d, neu);
 
 async function einfuegen(neu) {
   const w = await alt.dialogFelder({

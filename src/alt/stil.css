@@ -19282,3 +19282,27 @@ body.dunkel .pst-a4 .pst-a4-tabelle tr.pst-markiert .pst-c-kopf .pst-kopfnr { co
 .mbx-titel { cursor: move; user-select: none; touch-action: none; }
 .mbx-leiste--frei { position: fixed !important; z-index: 900; max-height: calc(100vh - 20px); width: 190px !important; }
 .mbx-leiste--frei { flex-direction: column !important; align-items: stretch !important; }
+
+/* Prüfmittel-Fenster gleich zum Ändern, quer wie das Auftragsfenster (1.1103.0):
+   Felder in einem Raster, damit am PC alles ohne Rollen sichtbar ist. */
+.pm-fenster--quer { width: min(1100px, calc(100vw - 24px)); max-width: none; }
+.pm-kopfknoepfe { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.pm-oben { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0 12px; }
+.pm-oben .pm-wo-jetzt { margin: 0; flex: 1 1 280px; min-width: 0; }
+.pm-oben .pm-knoepfe { margin: 0; }
+.pm-raster { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 14px; }
+.pm-raster .feld { margin-bottom: 8px; min-width: 0; }
+.pm-raster .feld input, .pm-raster .feld select, .pm-raster .feld textarea { width: 100%; box-sizing: border-box; }
+.pm-feld--breit { grid-column: span 2; }
+.pm-feld--notiz { grid-column: 1 / -1; }
+.pm-feld--notiz textarea { min-height: 52px; resize: vertical; }
+.pm-info { padding: 9px 2px; font-weight: 600; overflow-wrap: anywhere; }
+.pm-verlauf__titel { margin: 6px 0 4px; font-size: 1rem; }
+.pm-fenster--quer .pm-verlauf { max-height: 150px; overflow-y: auto; }
+@media (max-width: 900px) { .pm-raster { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .pm-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pm-feld--breit { grid-column: 1 / -1; }
+}
+.pm-fenster--quer .pm-kopfknoepfe { margin-left: auto; }
+@media (min-width: 901px) { .pm-fenster--quer .pm-feld--notiz { grid-column: span 2; } }

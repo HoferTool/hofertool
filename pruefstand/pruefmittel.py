@@ -34,10 +34,10 @@ with sync_playwright() as p:
     # Ausschussmeldungen seit 1.1086.0 nicht mehr in der QS (nur Pad Mode)
     pruefe("Prüfmittel" in pg.inner_text(".reiter") and "Ausschussmeldungen" not in pg.inner_text(".reiter"), "Reiter Prüfmittel ohne Ausschussmeldungen")
     # Einzeln erfassen
-    pg.click("#pm-neu"); pg.wait_for_selector(".dialog-huelle input")
-    ins = pg.locator(".dialog-huelle input")
-    ins.nth(0).fill("PM-001"); ins.nth(1).fill("Grenzlehrdorn"); ins.nth(2).fill("Ø 4.000 H7")
-    pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(800)
+    # 1.1103.0: dasselbe breite Fenster wie zum Ändern
+    pg.click("#pm-neu"); pg.wait_for_selector("#pm-fenster #pmf-nr")
+    pg.fill("#pmf-nr", "PM-001"); pg.fill("#pmf-bezeichnung", "Grenzlehrdorn"); pg.fill("#pmf-mass", "Ø 4.000 H7")
+    pg.click("#pm-speichern"); pg.wait_for_timeout(800)
     l = pg.evaluate("() => TEST.daten.pruefmittel || []")
     pruefe(len(l) == 1 and l[0]["bezeichnung"] == "Grenzlehrdorn" and l[0]["nr"] == "PM-001", "erfasst: %s" % l)
     # 1.827.0: kein Knopf „Aus Gewatec / Excel einfügen“ mehr, weitere direkt in die Daten
@@ -96,6 +96,28 @@ with sync_playwright() as p:
     # Zurück in den Schrank
     pg.click('[data-pm="%s"]' % pid); pg.wait_for_selector("#pm-fenster")
     pg.screenshot(path=BILD + "/pm-fenster.png")
+    # 1.1103.0: Fenster gleich zum Ändern, quer, alles ohne Rollen sichtbar
+    pruefe(pg.locator("#pm-bearbeiten").count() == 0 and pg.locator("#pmf-hersteller").count() == 1, "Felder gleich offen, kein Knopf Bearbeiten")
+    pruefe(pg.evaluate("() => { const e = document.getElementById('pm-fenster'); return e.scrollHeight <= e.clientHeight + 2 && e.getBoundingClientRect().width > 900 }"), "breit und ohne Rollen")
+    pruefe(pg.locator("#pm-speichern").is_disabled(), "Speichern erst bei Änderung")
+    pg.fill("#pmf-hersteller", "Mitutoyo"); pg.fill("#pmf-intervall", "24")
+    pruefe(not pg.locator("#pm-speichern").is_disabled(), "Speichern nach Änderung bereit")
+    pg.click("#pm-speichern"); pg.wait_for_timeout(800)
+    x = [y for y in pg.evaluate("() => TEST.daten.pruefmittel") if y["id"] == pid][0]
+    pruefe(x.get("hersteller") == "Mitutoyo" and x.get("intervall_monate") == 24 and pg.locator("#pm-fenster").count() == 0, "direkt geändert: %s %s" % (x.get("hersteller"), x.get("intervall_monate")))
+    # Mit Änderung schliessen (Escape) speichert trotzdem
+    pg.click('[data-pm="%s"]' % pid); pg.wait_for_selector("#pm-fenster")
+    pg.fill("#pmf-messbereich", "0-25"); pg.keyboard.press("Escape"); pg.wait_for_timeout(800)
+    x = [y for y in pg.evaluate("() => TEST.daten.pruefmittel") if y["id"] == pid][0]
+    pruefe(x.get("messbereich") == "0-25", "Escape mit Änderung speichert: %s" % x.get("messbereich"))
+    for b, h, n in [(1024, 768, "ipad-quer"), (820, 1180, "ipad-hoch"), (390, 844, "handy")]:
+        pg.set_viewport_size({"width": b, "height": h}); pg.click('[data-pm="%s"]' % pid); pg.wait_for_selector("#pm-fenster")
+        pruefe(pg.evaluate("() => document.getElementById('pm-fenster').getBoundingClientRect().right <= innerWidth && document.getElementById('pm-fenster').scrollWidth <= document.getElementById('pm-fenster').clientWidth + 1"), "kein seitliches Rollen " + n)
+        pg.wait_for_timeout(700); pg.screenshot(path=BILD + "/pm-fenster-" + n + ".png"); pg.locator("#pm-fenster [data-zu]").click(); pg.wait_for_timeout(300)
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    pg.evaluate("document.body.classList.add('dunkel')"); pg.click('[data-pm="%s"]' % pid); pg.wait_for_selector("#pm-fenster")
+    pg.wait_for_timeout(700); pg.screenshot(path=BILD + "/pm-fenster-dunkel.png"); pg.evaluate("document.body.classList.remove('dunkel')")
+    pg.click('[data-pm="%s"]' % pid) if pg.locator("#pm-fenster").count() == 0 else None
     pg.click("#pm-zurueck"); pg.wait_for_timeout(800)
     x = [y for y in pg.evaluate("() => TEST.daten.pruefmittel") if y["id"] == pid][0]
     pruefe(x["ort_art"] == "schrank" and not x["machine_id"], "zurück im Schrank")
