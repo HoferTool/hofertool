@@ -86,7 +86,7 @@ with sync_playwright() as p:
     pg.select_option("#pb-aql-start [data-pbpruefart]", "normal"); pg.wait_for_timeout(150)
     pg.locator("[data-pbwahl=n4] input").check(); pg.wait_for_timeout(150)
     pg.click("#pb-aql-fertig"); pg.wait_for_selector("#pb-aql-messdaten"); pg.wait_for_timeout(300)
-    pruefe(pg.locator("[data-pbt1]").count() == 3, "Tabelle 1 mit 3 Massen")
+    pruefe(pg.locator("[data-pbt1]:not([data-pbohnewahl])").count() == 3, "Tabelle 1 mit 3 Massen")
     pruefe(pg.locator("#pb-aql-messdaten tbody tr").count() == 20, "Tabelle 2 mit 20 Teilen")
     # Mass 2 (Spalte 0): 19 gut, eines zu gross; Enter springt zum nächsten Teil
     pg.locator('[data-pbm="0-0"]').fill("12.05"); pg.keyboard.press("Enter")
