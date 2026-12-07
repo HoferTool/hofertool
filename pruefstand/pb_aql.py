@@ -142,6 +142,7 @@ with sync_playwright() as p:
     pruefe(((aq[-1].get("werte") or {}).get("n2") or {}).get("bem") == "Teil 8 zu gross", "Bemerkung je Mass gespeichert")
     pg.evaluate("""() => { window.__pdfs = []; const o = URL.createObjectURL; URL.createObjectURL = (b) => { if (b && b.type === 'application/pdf') window.__pdfs.push(b); return o.call(URL, b); }; }""")
     pruefe(pg.locator("#pb-pdf-kunde").count() == 1, "Knopf PDF Kunde")
+    pruefe("Kunde (nur Tab. 1)" in pg.locator("#pb-pdf-kunde").inner_text() and "intern" in pg.locator("#pb-drucken").inner_text(), "Knöpfe klar beschriftet")
     pg.click("#pb-pdf-kunde"); pg.wait_for_timeout(3000)
     mb = pg.evaluate("async () => { const b = window.__pdfs[0]; if (!b) return ''; const t = await b.text(); const m = t.match(/MediaBox \\[([^\\]]+)\\]/); return m ? m[1] : 'ohne'; }")
     import base64

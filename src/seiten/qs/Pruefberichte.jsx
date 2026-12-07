@@ -1501,7 +1501,8 @@ function Protokoll({ p, zurueck }) {
       { quer: (w.kopf || {}).art === "aql" });
   };
   // Drucken: PDF im Betrachter der App, dort mit seinem Knopf Drucken.
-  // AQL: „Drucken“ mit Tabelle 2 (intern), „PDF Kunde“ nur Tabelle 1 (seit 1.1077.0)
+  // AQL: „Drucken (intern)“ mit Tabelle 2, „Kunde (nur Tab. 1)“ ohne Messdaten (seit 1.1077.0;
+  // seit 1.1114.1 so beschriftet, weil Patrick die zwei Knöpfe für doppelt hielt)
   const drucken = async (kunde = false) => {
     try {
       setStand("Wird zum Drucken vorbereitet …");
@@ -1534,8 +1535,8 @@ function Protokoll({ p, zurueck }) {
         <span className="pst-platz" />
         <button type="button" className="knopf knopf--klein" id="pb-vorlage-oeffnen" title="Prüfvorlage dieser HOCO Nr. öffnen (Masse, Prüfmittel)" onClick={() => setVorlageOffen(true)}>Vorlage öffnen</button>
         <ZeichnungKnopf hoco={hoco} />
-        <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
-        {art === "aql" ? <button type="button" className="knopf knopf--klein" id="pb-pdf-kunde" title="Nur Tabelle 1, ohne die Messdaten" onClick={() => drucken(true)}>PDF Kunde</button> : null}
+        <button type="button" className="knopf knopf--klein" id="pb-drucken" title={art === "aql" ? "Ganzes Protokoll mit Tabelle 2 Messdaten, nur für uns" : undefined} onClick={() => drucken(false)}>{art === "aql" ? "🖨 Drucken (intern)" : "🖨 Drucken"}</button>
+        {art === "aql" ? <button type="button" className="knopf knopf--klein" id="pb-pdf-kunde" title="Nur Tabelle 1, ohne die Messdaten" onClick={() => drucken(true)}>🖨 Kunde (nur Tab. 1)</button> : null}
         {darf() ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
         {darf() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
       </div>
