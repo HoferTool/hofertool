@@ -1995,7 +1995,7 @@ function IstFeld({ wert, t, an, setzen, name, io }) {
     inputMode="decimal" onChange={(x) => setzen(x.target.value)} />;
 }
 
-// Grüner OK- und roter n.i.O.-Knopf je Mass (seit 1.1107.0, Patrick 7. Dezember 2026:
+// Grüner OK- und roter n.i.O.-Knopf je Mass (seit 1.1108.0, Patrick 7. Dezember 2026:
 // „beim ausfüllen links oder rechts einen grünen OK button und einen roten n.i.O
 // button … das man das feld gleich so ausfüllen kann“). Gilt für alle Masse, auch
 // für Zahlenmasse. Ein Tipp füllt das Feld dieses Masses, in dem der Cursor steht,
@@ -2271,6 +2271,10 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
   });
   const aus = gewaehlt(w.kopf);
   const liste = arbeitsliste(zeilen, aus);
+  // Der Bericht (Tabelle 1) zeigt alle Masse der Vorlage, nur die gewählten haben
+  // Werte; gearbeitet wird nur an den gewählten (Tabelle 2). Seit 1.1107.0, Patrick
+  // 7. Dezember 2026: „nur eine Arbeitsfläche für die angewählten Masse, aber der
+  // Bericht soll alle Masse enthalten“.
   return (
     <div className="pb-tabelle-huelle">
       <div className="pb-kopfzeile">
@@ -2285,8 +2289,13 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
         <colgroup><col className="pb-c-nr" /><col className="pb-c-soll" /><col /><col /><col /><col /><col /><col /><col className="pb-c-pm" /></colgroup>
         <thead><tr><th>Nr.</th><th>Soll</th><th>Geprüft</th><th>davon n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th><th>Prüfmittel</th></tr></thead>
         <tbody>
-          {liste.map((z) => {
+          {zeilen.map((z) => {
             if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={9}>{z.abschnitt}</td></tr>;
+            if (!aus.has(z.id)) return (
+              <tr key={z.id} className="pb-zeile--ohne" data-pbt1={z.id} data-pbohnewahl="">
+                <SollZelle z={z} /><td /><td /><td /><td /><td /><td /><td className="pb-pm">{pmAnzeige(z)}</td>
+              </tr>
+            );
             const v = w.werte[z.id] || {}, t = tolVon(z);
             const nio = Number(v.nio) || 0;
             const erg = v.nio === undefined || v.nio === "" ? "" : plan && nio >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
@@ -2422,8 +2431,11 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   if (art === "aql") {
     const plan = aqlPlan(k.los, k.aql, k.niveau, k.pruefart);
     kopfZ = "<th>Geprüft</th><th>n.i.O.</th><th>Min.</th><th>Max.</th><th>x̄</th><th>Ergebnis</th>";
-    koerper = arbeitsliste(zeilen, gewaehlt(k)).map((z) => {
+    // Alle Masse der Vorlage, nur die gewählten mit Werten (seit 1.1107.0)
+    const aus = gewaehlt(k);
+    koerper = zeilen.map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='9'>" + h(z.abschnitt) + "</td></tr>";
+      if (!aus.has(z.id)) return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td></td><td></td><td></td><td></td><td></td><td></td><td>" + h(pmAnzeige(z)) + "</td></tr>";
       const x = w.werte[z.id] || {}, t = tolVon(z);
       const erg = x.nio === undefined || x.nio === "" ? "" : plan && Number(x.nio) >= plan.re ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
       return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td"

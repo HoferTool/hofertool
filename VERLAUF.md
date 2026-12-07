@@ -8,7 +8,7 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1107.0 (7. Dezember 2026): Prüfprotokoll, OK- und n.i.O.-Knöpfe je Mass
+## 1.1108.0 (7. Dezember 2026): Prüfprotokoll, OK- und n.i.O.-Knöpfe je Mass
 
 Patrick (Bild vom Schalter ☐ / 123): „das weg und man soll beim ausfüllen links oder rechts einen grünen OK button haben und einen roten n.i.O button“. Schalter ☐ / 123 im Masse-Blatt entfernt. Im Protokoll (Erstteil, Endkontrolle, LL) steht zwischen Soll und den Teilen je Mass ein grüner „OK“ und ein roter „n.i.O.“ (`OkNio` in `Pruefberichte.jsx`), in der AQL-Messdatentabelle im Kopf jeder Mass-Spalte. Ein Tipp füllt das Feld dieses Masses mit dem Cursor, sonst das erste leere; Zahlen eintippen geht weiterhin. Alte Masse mit `art: "io"` behalten den Abhak-Knopf. Auf dem Handy stehen die Knöpfe untereinander. Prüfstand `pruefmasse_typ.py`.
 
@@ -2253,3 +2253,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1103.1** (7. Dezember 2026): Masse-Blatt im dunklen Modus: aktiver Knopf „Mass“/„Abschnitt“ und Schalter abhaken/Zahl hatten weisse Schrift auf Weiss, jetzt blau. Test in `pruefmasse_typ.py`.
 
 **1.1104.0** (7. Dezember 2026): Prüfberichte haben als erste Zeile vor der Masstabelle „Material“ mit Feld (Vorgabe „MPL“, änderbar) und „Mat. Charge“ mit längerem Feld für Schmelze-Nr. (Wunsch Patrick); gespeichert in `kopf.mat_mpl`/`kopf.mat_charge`, auch im PDF und im leeren Protokoll (`materialZeileHtml` in `src/daten/pruefbericht.js`). Test in pruefstand/pb_material.py.
+
+- 1.1107.0 (7. Dezember 2026): AQL-Bericht Tabelle 1 mit allen Massen der Vorlage, nur die gewählten mit Werten; Messdaten nur für die gewählten.
+
+**1.1107.1** (7. Dezember 2026): Messmittel-Leiste im Prüfprotokoll: Ziffern 1–4 vor „Gerät“ sind als Tastaturtasten umrandet (hell und dunkel). Test in `pb_messbox.py`.
