@@ -1,4 +1,4 @@
-# 1.1116.0: Hintergrund hinter offenen Fenstern abgedunkelt und unscharf
+# 1.1117.0: Hintergrund hinter offenen Fenstern abgedunkelt und unscharf
 # (Wunsch Patrick 7. Dezember 2026). Prüfmittel-Fenster (frei, gross) hell,
 # dunkel und am iPad; bei zwei Fenstern nur hinter dem vordersten.
 import time, os

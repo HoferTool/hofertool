@@ -19388,7 +19388,7 @@ body.dunkel #pb-blatt [data-padwahl] { background: #d2e3fc !important; color: #1
 body.dunkel .okp-wahl { color: #8ab4f8 !important; }
 @media print { #pb-blatt [data-padwahl] { background: none !important; outline: none; } }
 
-/* 1.1116.0: Hintergrund hinter offenen Fenstern abgedunkelt und unscharf
+/* 1.1117.0: Hintergrund hinter offenen Fenstern abgedunkelt und unscharf
    (Wunsch Patrick 7. Dezember 2026: „man sieht das Feld nicht richtig … soll
    so unscharf werden, wenn was offen ist“). Normale Fenster und Rückfragen
    bekommen die Unschärfe immer (auch ohne Animationen), freie Fenster nur
