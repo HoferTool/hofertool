@@ -1,4 +1,4 @@
-// OK/n.i.O.-Pad im Prüfprotokoll (seit 1.1113.0, ersetzt die Knöpfe je Mass aus 1.1110.0).
+// OK/n.i.O.-Pad im Prüfprotokoll (seit 1.1114.0, ersetzt die Knöpfe je Mass aus 1.1110.0).
 // Patrick 7. Dezember 2026: „diese button sollen weg und nur einen roten und einen grünen
 // links als pad zum klicken, und es springt automatisch zum nächsten, wie messmittel
 // bewegbar machen“. Ein grosser grüner OK- und ein roter n.i.O.-Knopf füllen das aktuelle

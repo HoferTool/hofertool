@@ -124,7 +124,7 @@ with sync_playwright() as p:
     io.click(); pg.wait_for_timeout(150)
     pruefe(io.inner_text() == "n.i.O." and "pb-ist--schlecht" in io.get_attribute("class"), "nochmals n.i.O. rot")
     pruefe(pg.locator("input[data-pbist='n1-0']").count() == 1, "andere Masse mit Zahl")
-    # OK/n.i.O.-Pad (1.1113.0) statt Knöpfe je Mass
+    # OK/n.i.O.-Pad (1.1114.0) statt Knöpfe je Mass
     pruefe(pg.locator("[data-pboknio]").count() == 0, "keine Knöpfe je Mass mehr")
     pruefe(pg.locator("#okp-pad").count() == 1 and pg.locator("#okp-pad").is_visible(), "Pad sichtbar")
     bb = pg.locator("#okp-pad").bounding_box(); bl = pg.locator("#pb-blatt").bounding_box()

@@ -1,5 +1,5 @@
 // Frei verschiebbare Leisten (Messmittel-Leiste seit 1.1101.0, OK/n.i.O.-Pad seit
-// 1.1113.0): am Titel ziehen, der Platz bleibt je Gerät (Browser) in localStorage,
+// 1.1114.0): am Titel ziehen, der Platz bleibt je Gerät (Browser) in localStorage,
 // Doppelklick auf den Titel stellt zurück. Gemeinsam, damit sich beide gleich anfühlen.
 import { useEffect, useRef, useState } from "react";
 

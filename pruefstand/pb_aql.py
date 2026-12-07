@@ -116,7 +116,7 @@ with sync_playwright() as p:
     pruefe(pg.inner_text('[data-pbm="1-3"]') == "n.i.O.", "Antippen schaltet auf n.i.O.")
     pg.locator('[data-pbm="1-3"]').click(); pg.locator('[data-pbm="1-3"]').click(); pg.wait_for_timeout(100)
     pruefe(pg.inner_text('[data-pbm="1-3"]') == "i.O.", "und wieder i.O.: " + pg.inner_text('[data-pbm="1-3"]'))
-    # OK/n.i.O.-Pad (1.1113.0) statt Knöpfe im Spaltenkopf
+    # OK/n.i.O.-Pad (1.1114.0) statt Knöpfe im Spaltenkopf
     pruefe(pg.locator("[data-pboknio]").count() == 0 and pg.locator("#okp-pad").is_visible(), "AQL: Pad statt Knöpfe je Spalte")
     pg.locator('[data-pbm="1-4"]').click(); pg.locator('[data-pbm="1-4"]').click(); pg.wait_for_timeout(100)
     pg.click("#okp-nio"); pg.wait_for_timeout(150)
