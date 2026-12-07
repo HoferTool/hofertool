@@ -559,20 +559,10 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                     {[0, 1, 2, 3, 4].map((t) => <td key={t} className="pst-c-teil"><span className="pst-teilfeld" /></td>)}
                     <td><input className="pst-pm" data-pstpm={z.id} readOnly value={pmAnzeige(z)} disabled={!schreibt} placeholder={schreibt ? "wählen …" : ""}
                       title="Antippen: Prüfmittel, Prüfstifte oder Hinweis wählen"
-                      onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} />
+                      onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} /></td>
                     {/* Spalten LL und AQL weg (1.1108.0, Patrick 7. Dezember 2026: „das weg, brauchts nicht“):
                         die Masse für AQL wählt man in der AQL-Vorlage bzw. beim Start, die für LL beim LL-Start.
-                        Die Wahl Abhaken/Zahl steht rechts neben dem Blatt, in der Vorschau nicht. */}
-                    {vorschau ? null : <>
-                      {/* Rechts neben dem Blatt: abhaken (i.O./n.i.O.) oder Zahl messen (seit 1.1102.0,
-                          Patrick 7. Dezember 2026: „bei Vorlage entscheiden, ob das Messmasse sind oder
-                          welche man mit OK oder NIO macht … eine leere Box zum Abhaken und 123“) */}
-                      <span className="pst-art" data-pstmessart={z.id} title="Im Protokoll: abhaken (i.O./n.i.O.) oder Zahl eintragen">
-                        <button type="button" className={z.art === "io" ? "an" : ""} data-pstmessart-knopf="io" disabled={!schreibt} title="Abhaken: i.O. / n.i.O."
-                          onMouseDown={(e) => e.preventDefault()} onClick={() => zeileSetzen(z.id, "art", "io")}>☐</button>
-                        <button type="button" className={z.art !== "io" ? "an" : ""} data-pstmessart-knopf="zahl" disabled={!schreibt} title="Zahl messen"
-                          onMouseDown={(e) => e.preventDefault()} onClick={() => zeileSetzen(z.id, "art", "zahl")}>123</button>
-                      </span></>}</td>
+                        Der Schalter Abhaken/Zahl ist seit 1.1110.0 auch weg: OK/n.i.O. tippt man im Protokoll. */}
                   </tr>
                 ))}
               </tbody>
