@@ -2323,3 +2323,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1122.0** (7. Dezember 2026): QS-Prüfprotokoll: nur noch ein Knopf „🖨 Drucken“ (kein „Kunde“ mehr), alle Berichte wieder im Hochformat; bei AQL steht die Arbeitstabelle (Tabelle 2 Messdaten) quer auf eigenen Seiten (`protokollBlob`, `pdfTeileZusammen` in `achtdPdf.js`). Lieferschein-Beilage bleibt nur Tabelle 1. Test `pb_aql`.
 
 - 1.1122.2 (7. Dezember 2026): Dominiks HOFERTIME-Video nur noch die Fans beim Abklatschen (3 s, ohne Ton, in der Datenbank ersetzt), Einblendung 6 s.
+
+- 1.1127.1 (8. Dezember 2026): Entsorgungstermine 2027 Lohn-Ammannsegg (Grünabfuhr, Karton, Papiersammlung, Häckseldienst, ohne Kehricht) als 56 Einzeltermine in die Tabelle kalender eingetragen; Häckseldienst bekommt das Zeichen 🌿.

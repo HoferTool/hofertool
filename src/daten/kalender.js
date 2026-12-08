@@ -38,7 +38,7 @@ export function kalenderZeichen(titel) {
   const t = String(titel || "").toLowerCase();
   if (/batterie|akku/.test(t)) return "🔋";
   if (/papier|karton|altpapier/.test(t)) return "📰";
-  if (/grün|gruen|kompost|garten/.test(t)) return "🌿";
+  if (/grün|gruen|kompost|garten|häcksel|haecksel/.test(t)) return "🌿";
   if (/glas|alu|blech|metall|schrott/.test(t)) return "♻️";
   if (/kehricht|kehrricht|abfall|müll|muell|sack|korb|körbe|eimer/.test(t)) return "🗑️";
   if (/sitzung|besprechung|meeting/.test(t)) return "👥";
