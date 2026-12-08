@@ -205,6 +205,27 @@ export function nachProdAbsaetze(zeilen) {
 }
 
 // Mehrere Seiten einer HOCO Nr. zu einer Vorlage, Seite 1 zuerst
+// Masse immer fortlaufend nummeriert (seit 1.1125.0, Patrick 8. Dezember 2026: „solche
+// Fehler dürfen nicht passieren, muss fortlaufend nummeriert werden … weil es ein
+// zweiseitiges Dok war, wieder von 1 angefangen in der Mitte, darf auch nicht“).
+// Eine Nr., die grösser ist als die vorige, bleibt (auch Lücken wie 3, 5); ein Mass
+// ohne Nr., eine doppelte oder eine, die wieder vorne anfängt (Seite 2), bekommt die
+// nächste Nummer. Abschnitte und die Werkstoff-Zeile zählen nicht. Die Kennung (id)
+// bleibt, darum passen eingetragene Werte weiter.
+export function fortlaufend(zeilen) {
+  let letzte = 0, geaendert = false;
+  const aus = (zeilen || []).map((z) => {
+    if (!z || "abschnitt" in z || istWerkstoffZeile(z)) return z;
+    const t = String(z.nr ?? "").trim();
+    const v = /^\d+/.test(t) ? parseInt(t, 10) : NaN;
+    if (!isNaN(v) && v > letzte) { letzte = v; return z; }
+    letzte += 1;
+    geaendert = true;
+    return { ...z, nr: String(letzte) };
+  });
+  return geaendert ? aus : zeilen;
+}
+
 export function vorlageAus(berichte) {
   const b = [...berichte].sort((x, y) => (x.seite || 99) - (y.seite || 99));
   const kopf = {};
@@ -213,7 +234,7 @@ export function vorlageAus(berichte) {
   let frei = 0;
   for (const x of b) for (const zl of x.zeilen) zeilen.push({ ...zl, id: zl.nr ? "n" + zl.nr : "x" + (++frei) });
   const eindeutig = eindeutigeIds(zeilen);
-  zeilen.splice(0, zeilen.length, ...eindeutig);
+  zeilen.splice(0, zeilen.length, ...fortlaufend(eindeutig));
   // Teilweise nicht lesbar: Gründe aller Seiten zusammen, ohne doppelte
   const teilweise = [...new Set(b.flatMap((x) => x.teilweise || []))];
   return { kopf, zeilen, teilweise };
@@ -655,7 +676,7 @@ export async function stammMitMassen(hoco) {
   const st = st0 ? { ...st0, kopf: kopfMitTeil(st0.kopf, tp) } : st0;
   // gespeicherte Masse mit Fehlern des alten Tools (Tilden, ú…û) beim Laden bereinigen
   const sauber = (z) => (z && typeof z.soll === "string" && /~|⌀/.test(z.soll) ? { ...z, soll: symbolUmwandeln(z.soll) } : z);
-  if (st && (st.zeilen || []).length) return { ...st, zeilen: eindeutigeIds(nachProdAbsaetze(st.zeilen.map(sauber))), aus: "stamm" };
+  if (st && (st.zeilen || []).length) return { ...st, zeilen: fortlaufend(eindeutigeIds(nachProdAbsaetze(st.zeilen.map(sauber)))), aus: "stamm" };
   const dateien = await dateienLaden(hoco).catch(() => []);
   if (!dateien.length) return st ? { ...st, aus: "stamm" } : tp ? { hoco_nr: hoco, arten: [], aql: null, niveau: null, zeilen: [], kopf: kopfMitTeil({}, tp), aus: "neu" } : null;
   try {
@@ -760,7 +781,7 @@ export async function stammSpeichern(hoco, felder) {
   // Neue HOCO Nr. (z. B. aus „Art. ohne Bericht“, seit 1.983.0): wie bei allen
   // anderen Erstteil und Endkontrolle, sonst stünde mit dem ersten Speichern nichts mehr an
   if (!(vorher && vorher.length) && !zeile.arten) zeile.arten = ["erstteil", "endkontrolle"];
-  if (zeile.zeilen) zeile.zeilen = await zeilenFuerAblage(hoco, zeile.zeilen);
+  if (zeile.zeilen) zeile.zeilen = await zeilenFuerAblage(hoco, fortlaufend(zeile.zeilen));
   bestaetigungNachfuehren(zeile, vorher && vorher[0]);
   const { error } = await alt.db.from("pruef_stamm").upsert(zeile, { onConflict: "hoco_nr" });
   if (error) throw error;
@@ -1115,7 +1136,8 @@ export function ohneWerkstoff(zeilen) {
     if (ab) { raus.push(ab); ab = null; }
     raus.push(z);
   }
-  return raus;
+  // auch ältere Protokolle zeigen und drucken die Masse fortlaufend (seit 1.1125.0)
+  return fortlaufend(raus);
 }
 // Text der Werkstoff-Zeile(n) für die Material-Zeile, sonst der Werkstoff aus dem Kopf
 export function werkstoffAus(zeilen, ersatz) {

@@ -24,7 +24,9 @@ import { teilegewichtFuerHoco } from "../../daten/teilegewicht.js";
 import { ProdSelbstHinweis, prodKurz } from "./ProdSelbstHinweis.jsx";
 import { prodFuerAuftraege } from "../../daten/prodSelbst.js";
 import { teilMerken } from "../../teile/wiederherstellen.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { hatPruefmittel, pmSchluessel, pmIstWaehlen, pmIstAusPad } from "./PmIstWahl.jsx";
+import { prodLaden } from "../../daten/prodSelbst.js";
 import { alt, useDaten } from "../../bruecke.jsx";
 import { passtWoerter } from "../../teile/Suchfeld.jsx";
 import { useSeitenSuche } from "../../teile/seitenSuche.js";
@@ -1334,7 +1336,7 @@ function Protokoll({ p, zurueck }) {
   const schreibt = darf() && !zu;
   const art = w.kopf.art || "erstteil";
   // Ohne die Werkstoff-Zeile; deren Text steht oben in der Material-Zeile (seit 1.1113.0)
-  const zeilen = ohneWerkstoff(w.kopf.zeilen);
+  const zeilen = mitPmIst(ohneWerkstoff(w.kopf.zeilen), w.kopf);
   const timer = useRef(null);
   // „Vorlage öffnen“ zeigt die Prüfvorlage (Masse der HOCO Nr.) gleich hier statt
   // des HOCO-Fensters (seit 1.1099.1, Patrick 6. Dezember 2026: „Stammdaten weg,
@@ -1405,6 +1407,38 @@ function Protokoll({ p, zurueck }) {
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); speichern(letzt.current); } }, []);
   const kopfSetzen = (n, v) => aendern((x) => ({ ...x, kopf: { ...x.kopf, [n]: v } }));
   const setzen = (n, v) => aendern((x) => ({ ...x, [n]: v }));
+  // Prüfmittel-Zelle antippen: das Stück wählen, das man wirklich hat (seit 1.1125.0,
+  // Patrick 8. Dezember 2026). Gilt für alle Masse mit derselben Lehre in diesem Protokoll.
+  const pmIstWahl = async (z) => {
+    const r = await pmIstWaehlen(z, hoco, z._pmIst || null);
+    if (!r) return;
+    const key = pmSchluessel(z);
+    aendern((x) => {
+      const ist = { ...(x.kopf.pm_ist || {}) };
+      for (const y of x.kopf.zeilen || []) {
+        if (!y || "abschnitt" in y || pmSchluessel(y) !== key) continue;
+        if (r.leer) delete ist[y.id]; else ist[y.id] = { pm_id: r.pm_id, nr: r.nr, text: r.text };
+      }
+      return { ...x, kopf: { ...x.kopf, pm_ist: ist } };
+    });
+  };
+  // Hat die Produktion im Pad Mode (PP QS) schon angegeben, welche Lehre sie benutzt,
+  // steht diese Nr. gleich im Protokoll (einmal beim Öffnen, nur leere Zeilen)
+  useEffect(() => {
+    if (!schreibt || !w.job_id || art !== "erstteil") return;
+    let weg = false;
+    (async () => {
+      const prod = await prodLaden(w.job_id).catch(() => null);
+      const pad = prod && prod.werte && prod.werte._lehren && prod.werte._lehren.liste;
+      if (!pad || !pad.length) return;
+      const vor = await pmIstAusPad(ohneWerkstoff(letzt.current.kopf.zeilen), pad, hoco);
+      if (weg) return;
+      const da = letzt.current.kopf.pm_ist || {};
+      const neu = Object.fromEntries(Object.entries(vor).filter(([id]) => !da[id]));
+      if (Object.keys(neu).length) aendern((x) => ({ ...x, kopf: { ...x.kopf, pm_ist: { ...(x.kopf.pm_ist || {}), ...neu } } }));
+    })().catch(() => {});
+    return () => { weg = true; };
+  }, [p.id]);
 
   const abschliessen = async () => {
     const e = auswerten(w);
@@ -1569,9 +1603,11 @@ function Protokoll({ p, zurueck }) {
 
         {/* Material-Zeile nur bei der Erstteilprüfung (Patrick 7. Dezember 2026: „brauchts hier nicht, nur bei Prüfbericht von Erstteil“) */}
         {art === "erstteil" ? <MaterialZeile k={w.kopf} werkstoff={werkstoffAus(w.kopf.zeilen, w.kopf.material)} schreibt={schreibt} setzen={kopfSetzen} /> : null}
+        <PmIstCtx.Provider value={schreibt ? pmIstWahl : null}>
         {art === "aql" ? <AqlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : art === "ll" ? <LlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : <TeileTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />}
+        </PmIstCtx.Provider>
 
         <div className="pb-ende">
           {/* Prüf-Entscheid nur bei Erstteil, Zwischen-, Endkontrolle und LL; AQL zeigt sein
@@ -1915,7 +1951,9 @@ async function schrankLaden() {
 async function ausbuchen(w, hoco) {
   try {
     if (!w.job_id) return;
-    const { lehren } = lehrenAus({ zeilen: masse(w.kopf.zeilen) });
+    // Das im Protokoll gewählte Stück (kopf.pm_ist, seit 1.1125.0) geht vor der Empfehlung
+    const ist = w.kopf.pm_ist || {};
+    const { lehren } = lehrenAus({ zeilen: masse(w.kopf.zeilen).map((z) => (ist[z.id] && ist[z.id].pm_id ? { ...z, pm_id: ist[z.id].pm_id } : z)) });
     if (!lehren.length) return;
     // seit 1.838.0 aus allen Prüfmitteln der Verwaltung, nur was im Schrank und aktiv ist
     const { error: fs } = await alt.db.rpc("pruefmittel_schrank_lesen");
@@ -2070,6 +2108,33 @@ function Gdt({ t }) {
   return typeof p === "string" ? p : p.map((x) => (typeof x === "string" ? x : <span className="gdt" key={x.k}>{x.gdt}</span>));
 }
 
+// ---------- Welches Prüfmittel wirklich benutzt wurde (seit 1.1125.0) ----------
+// Die Nr. der Vorlage ist nur eine Empfehlung (Patrick 8. Dezember 2026). Die im
+// Protokoll gewählte Nr. ersetzt sie in Anzeige und PDF; _pmKey bleibt die der Vorlage,
+// _pmIst sagt, dass gewählt wurde.
+function mitPmIst(zeilen, kopf) {
+  const ist = (kopf && kopf.pm_ist) || {};
+  return (zeilen || []).map((z) => {
+    if (!z || "abschnitt" in z) return z;
+    const x = ist[z.id];
+    return x ? { ...z, pm_nr: x.nr || z.pm_nr, _pmIst: x, _pmEmpf: z.pm_nr || "" } : z;
+  });
+}
+const PmIstCtx = createContext(null);
+function PmZelle({ z }) {
+  const waehlen = useContext(PmIstCtx);
+  const text = pmAnzeige(z);
+  if (!waehlen || !hatPruefmittel(z)) return <td className="pb-pm">{text}</td>;
+  return (
+    <td className="pb-pm">
+      <button type="button" className={"pb-pm-knopf" + (z._pmIst ? " pb-pm-knopf--ist" : "")} data-pbpmist={z.id}
+        title="Antippen: welches Prüfmittel du wirklich benutzt" onClick={() => waehlen(z)}>
+        {text || "Prüfmittel wählen"}{z._pmIst ? null : z.pm_nr ? <small className="pb-pm-empf"> empfohlen ▾</small> : <small className="pb-pm-empf"> ▾</small>}
+      </button>
+    </td>
+  );
+}
+
 // Erstteilprüfung / Endkontrolle: 5 Teile, alle Masse
 function TeileTabelle({ zeilen, w, schreibt, aendern }) {
   const setze = (id, i, v) => aendern((x) => {
@@ -2088,7 +2153,7 @@ function TeileTabelle({ zeilen, w, schreibt, aendern }) {
               <tr key={z.id}>
                 <SollZelle z={z} />
                 {[...Array(TEILE)].map((_, i) => <td key={i}><IstFeld wert={(w.werte[z.id] || [])[i]} t={tolVon(z)} io={z.art === "io"} an={schreibt} name={z.id + "-" + i} setzen={(v) => setze(z.id, i, v)} /></td>)}
-                <td className="pb-pm">{pmAnzeige(z)}</td>
+                <PmZelle z={z} />
               </tr>
             ))}
         </tbody>
@@ -2335,7 +2400,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
             if (z.abschnitt) return <tr key={z.id} className="pb-abschnitt"><td colSpan={9}>{z.abschnitt}</td></tr>;
             if (!aus.has(z.id)) return (
               <tr key={z.id} className="pb-zeile--ohne" data-pbt1={z.id} data-pbohnewahl="">
-                <SollZelle z={z} /><td /><td /><td /><td /><td /><td className="pb-pm">{pmAnzeige(z)}</td><td />
+                <SollZelle z={z} /><td /><td /><td /><td /><td /><PmZelle z={z} /><td />
               </tr>
             );
             const v = w.werte[z.id] || {}, t = tolVon(z);
@@ -2366,7 +2431,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
                       onChange={(x) => setze(z.id, "nio", x.target.value === "" ? "" : x.target.value === "OK" ? "0" : String(plan ? plan.re : 1))}>
                       <option value="" /><option value="OK">OK</option><option value="n.i.O.">n.i.O.</option>
                     </select></td>}
-                <td className="pb-pm">{pmAnzeige(z)}</td>
+                <PmZelle z={z} />
                 {/* Bemerkung je Mass (seit 1.1109.0, Patrick 7. Dezember 2026) */}
                 <td><input className="pb-ist pb-bem" data-pbbem={z.id} disabled={!schreibt} value={v.bem ?? ""} onChange={(x) => setze(z.id, "bem", x.target.value)} /></td>
               </tr>
@@ -2431,7 +2496,7 @@ function LlTabelle({ zeilen, w, schreibt, aendern }) {
               <SollZelle z={z} />
               {proben.map((pr) => <td key={pr.id}><IstFeld wert={(pr.w || {})[z.id]} t={tolVon(z)} io={z.art === "io"} an={schreibt} name={z.id + "-" + pr.id}
                 setzen={(v) => probeSetzen(pr.id, (p) => ({ ...p, w: { ...(p.w || {}), [z.id]: v } }))} /></td>)}
-              <td className="pb-pm">{pmAnzeige(z)}</td>
+              <PmZelle z={z} />
             </tr>
           ))}
           <tr className="pb-visum"><td colSpan={2}>Visum</td>
@@ -2493,7 +2558,7 @@ const PBP_STIL = "<style>"
 // kunde: nur Tabelle 1 (AQL), ohne Tabelle 2 Messdaten (seit 1.1077.0)
 function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
   const k = w.kopf || {}, art = k.art || "erstteil", v = k.vorlage || {};
-  const zeilen = ohneWerkstoff(k.zeilen);
+  const zeilen = mitPmIst(ohneWerkstoff(k.zeilen), k);
   const farbe = (wert, t) => { const e = istPruefen(wert, t); return e === "schlecht" ? " style='color:#c00;font-weight:700'" : ""; };
   let kopfZ, koerper;
   if (art === "aql") {

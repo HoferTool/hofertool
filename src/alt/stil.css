@@ -19487,3 +19487,21 @@ video.ze-bestaetigt__video[data-ze-stempelbild="dominik"] { aspect-ratio: 576 / 
 /* 1.1122.1: OK und n.i.O. nebeneinander statt untereinander (Patrick: „Die button sollen nebeneinander stehen“) */
 .okp { width: 190px; display: grid; grid-template-columns: 1fr 1fr; }
 .okp-titel, .okp-wahl { grid-column: 1 / -1; }
+
+/* 1.1125.0: Prüfmittel-Nr. im Protokoll wählbar (Empfehlung → wirklich benutztes Stück),
+   im Pad je Vorgabe die Stücke mit gleichem Mass */
+.pb-pm-knopf { all: unset; box-sizing: border-box; cursor: pointer; display: inline-block; width: 100%; padding: 2px 4px; border-radius: 5px; border: 1px dashed #9db4cf; font: inherit; color: inherit; }
+.pb-pm-knopf:hover { background: #eef4fb; }
+.pb-pm-knopf:focus-visible { outline: 2px solid #2f6fb3; }
+.pb-pm-knopf--ist { border-style: solid; border-color: #2e8b57; background: #eaf7ef; font-weight: 600; }
+.pb-pm-empf { color: #6a7c90; font-weight: 400; }
+.pbi-zeile { width: 100%; text-align: left; border: 0; background: none; font: inherit; color: inherit; box-sizing: border-box; }
+.pbi-zeile > span { flex: 1; }
+.pbi-ort { color: #6a7c90; white-space: nowrap; }
+.pbi-liste { max-height: 40vh; }
+.pbi-tipp { background: #fff6d6; border-radius: 6px; padding: 6px 8px; }
+.ppl-stuecke { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 2px; }
+.ppl-stueck--an { background: #2e8b57; color: #fff; border-color: #2e8b57; }
+/* das Protokoll-Blatt bleibt hell (hell-bleibt), nur das Wahlfenster wird dunkel */
+body.dunkel .pbi-zeile:hover { background: #24384f; }
+body.dunkel .pbi-tipp { background: #4a3f14; }

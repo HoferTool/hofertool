@@ -18,6 +18,7 @@ import { alt } from "../bruecke.jsx";
 import { wertFenster } from "../teile/Dialoge.jsx";
 import { pruefmittelAlleLaden, pruefmittelFuer, tolVon } from "../daten/pruefbericht.js";
 import { pmText } from "../hoco/PmWahl.jsx";
+import { gleicheMittel } from "../seiten/qs/PmIstWahl.jsx";
 
 // Lehren, Grenzlehrdorne (GLD), Prüfstifte, Gewinde- und Rachenlehren
 const LEHRE = /lehr|dorn|ring|rachen|kaliber|gld|stift|gewinde/i;
@@ -84,6 +85,16 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
       .sort((a, b) => wert(b) - wert(a) || String(a.nr || "").localeCompare(String(b.nr || ""), "de", { numeric: true }))
       .slice(0, suche ? 300 : 150);
   }, [liste, suche, massIds]);
+  // Je Vorgabe alle Stücke mit gleichem Mass zum Antippen (seit 1.1125.0, Patrick
+  // 8. Dezember 2026: „M2-Gewindelehre haben wir mehr als ein Stück … soll man anpassen
+  // können, welchen man wirklich hat“). Ein Tipp nimmt dieses Stück statt eines anderen derselben Vorgabe.
+  const stuecke = useMemo(() => !liste ? [] : vorgaben.wichtig.map((v) =>
+    gleicheMittel({ pm: v.pm, soll: v.soll[0] || "", pm_id: v.pmIds[0] || null, pm_nr: v.nr }, liste, hoco).slice(0, 12)), [liste, vorgaben]);
+  const stueckNehmen = (i, p) => setGewaehlt((g) => {
+    const andere = new Set(stuecke[i].map((x) => x.id));
+    if (g.some((x) => x.pm_id === p.id)) return g.filter((x) => x.pm_id !== p.id);
+    return [...g.filter((x) => !andere.has(x.pm_id)), { text: pmText(p), pm_id: p.id, nr: p.nr || "" }];
+  });
   const hat = (p) => gewaehlt.some((x) => x.pm_id === p.id);
   const umschalten = (p) => setGewaehlt((g) => hat(p) ? g.filter((x) => x.pm_id !== p.id) : [...g, { text: pmText(p), pm_id: p.id, nr: p.nr || "" }]);
   const freiDazu = () => {
@@ -102,7 +113,12 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
         {vorgaben.wichtig.length
           ? <ul>{vorgaben.wichtig.map((v, i) => (
               <li key={i}><span className="ppl-pm">{v.pm}</span>{v.nr ? <span className="ppl-nr"> · Nr. {v.nr}</span> : null}
-                {v.nrn.length || v.soll.length ? <small> · {v.nrn.length ? "Mass " + v.nrn.join(", ") : ""}{v.nrn.length && v.soll.length ? ": " : ""}{v.soll.join(" / ")}</small> : null}</li>))}</ul>
+                {v.nrn.length || v.soll.length ? <small> · {v.nrn.length ? "Mass " + v.nrn.join(", ") : ""}{v.nrn.length && v.soll.length ? ": " : ""}{v.soll.join(" / ")}</small> : null}
+                {(stuecke[i] || []).length ? <div className="ppl-stuecke" data-pplstuecke={i}><small>Welche hast du?</small>
+                  {stuecke[i].map((p) => (
+                    <button key={p.id} type="button" className={"knopf knopf--klein ppl-stueck" + (hat(p) ? " ppl-stueck--an" : "")} data-pplstueck={p.nr || p.id}
+                      title={pmText(p)} onClick={() => stueckNehmen(i, p)}>{hat(p) ? "✓ " : ""}Nr. {p.nr || "?"}{p.status === "gesperrt" ? " (gesperrt)" : ""}</button>))}
+                </div> : null}</li>))}</ul>
           : <p className="klein">Im Prüfbericht ist keine bestimmte Lehre vorgeschrieben.</p>}
         {vorgaben.andere.length ? <p className="klein">Weitere Hinweise: {vorgaben.andere.map((v) => v.pm).join(" · ")}</p> : null}
       </div>
