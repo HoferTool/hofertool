@@ -92,6 +92,28 @@ begin
 end $$;
 grant execute on function public.gewatec_hochladen(text, jsonb, boolean) to authenticated;
 
+-- Laufzeit Std/Tag aus dem WinKalk-Stundensatz fix (seit 1.1123.0): WinKalk speichert je Staffel den
+-- fixen Maschinenstundensatz seines Schichtmodells samt Auslastung (z. B. „122 1-4h“ mit 10 % = 297.62 CHF/h,
+-- „122 10-14h“ = 29.76 CHF/h). Die HOFER-ERP-Maschine rechnet fix = Fixkosten im Jahr / (Tage × Laufzeit),
+-- also Laufzeit = Fixkosten im Jahr / Tage / Satz (wie stundensatz() in kalkulation.js). Leer bei Maschinen von Hand.
+create or replace function public.gw_lauf_aus_satz(p_masch uuid, p_fix numeric) returns text language plpgsql stable as $function$
+declare d jsonb; wert numeric; fj numeric; tage numeric; lt numeric;
+begin
+  if p_masch is null or coalesce(p_fix, 0) <= 0 then return ''; end if;
+  select daten into d from kalk_maschinen where id = p_masch;
+  if d is null or coalesce(d->>'modus', '') = 'hand' then return ''; end if;
+  tage := coalesce(gw_n(d->>'tage'), 0);
+  if tage <= 0 then return ''; end if;
+  wert := coalesce(gw_n(d->>'anschaffung'), 0) * coalesce(gw_n(d->>'wbf'), 1);
+  fj := case when coalesce(gw_n(d->>'nd'), 0) > 0 then wert / gw_n(d->>'nd') else 0 end
+      + wert / 2 * coalesce(gw_n(d->>'zins'), 0) / 100
+      + coalesce(gw_n(d->>'m2'), 0) * coalesce(gw_n(d->>'miete'), 0)
+      + coalesce(gw_n(d->>'lohn'), 0) * coalesce(gw_n(d->>'az'), 0) * tage * coalesce(gw_n(d->>'lohnAnteil'), 100) / 100;
+  lt := round(fj / tage / p_fix, 2);
+  if lt <= 0 or lt > 24 then return ''; end if;
+  return gw_z(lt::text);
+end $function$;
+
 -- ---------- Kalkulation aus WinKalk bauen (wie beim ersten Import am 25. November 2026) ----------
 create or replace function public.gw_kalk_bauen(p_nr text) returns jsonb language plpgsql as $function$
 declare
@@ -117,6 +139,10 @@ begin
     staffeln := staffeln || jsonb_build_array(jsonb_build_object(
       'menge', gw_z(s->>'Stueckzahl'), 'lose', gw_z(s->>'FertigungsLose'), 'lieferlose', gw_z(s->>'LieferLose'),
       'angebot', gw_z(s->>'Angebotspreis'), 'ag', '{}'::jsonb,
+      -- Material-GK pauschal und Materialpreis je Staffel wie im WinKalk (seit 1.1123.0; vorher fehlte
+      -- die pauschale Material-GK ganz, Kalkulation 20267595: 150 CHF)
+      'mat', jsonb_strip_nulls(jsonb_build_object('gkPausch', nullif(gw_z(s->>'MaterialkostenGemPauschal'), ''),
+        'preis', case when gw_n(s->>'Materialpreis') is distinct from gw_n(st->0->>'Materialpreis') then nullif(gw_z(s->>'Materialpreis'), '') end)),
       'preis', jsonb_build_object(
         'gewinn', gw_z(s->>'GewinnProzent'), 'skonto', gw_z(s->>'SkontoProzent'), 'prov', gw_z(s->>'ProvisionProzent'),
         'vwgk', gw_z(s->>'VwVtGemeinkostenProzent'), 'zinsPct', gw_z(s->>'Verzinsung'), 'zinsMonate', gw_z(s->>'Monate'),
@@ -159,7 +185,10 @@ begin
         if coalesce(a->>('Stueckzeit'||i),'')<>coalesce(a->>'Stueckzeit1','') or coalesce(a->>('Ruestzeit'||i),'')<>coalesce(a->>'Ruestzeit1','')
           or coalesce(a->>('RuestzeitFolgeruesten'||i),'')<>coalesce(a->>'RuestzeitFolgeruesten1','')
           or coalesce(a->>('FertigungsGKProz'||i),'')<>coalesce(a->>'FertigungsGKProz1','')
-          or coalesce(a->>('stAuslastung'||i),'')<>coalesce(a->>'stAuslastung1','') then multi := true; end if;
+          or coalesce(a->>('stAuslastung'||i),'')<>coalesce(a->>'stAuslastung1','')
+          or coalesce(a->>('MaschinenStundenSatz_fix'||i),'')<>coalesce(a->>'MaschinenStundenSatz_fix1','')
+          or coalesce(a->>('FertigungsGKPausch'||i),'')<>coalesce(a->>'FertigungsGKPausch1','')
+          or coalesce(a->>('WerkzeugkostenVerschleiss'||i),'')<>coalesce(a->>'WerkzeugkostenVerschleiss1','') then multi := true; end if;
       end loop;
       for i in 1..greatest(least(n,5),1) loop
         f := case coalesce(a->>('Stueckzeiteinheit'||i),'0') when '1' then 60 when '2' then 3600 else 1 end;
@@ -168,7 +197,13 @@ begin
         te := gw_z(round(coalesce(nullif(a->>('Stueckzeit'||i),''),'0')::numeric * f / coalesce(g,1), 4)::text);
         er := gw_z(round(coalesce(nullif(a->>('Ruestzeit'||i),''),'0')::numeric * rf, 4)::text);
         fo := gw_z(round(coalesce(nullif(a->>('RuestzeitFolgeruesten'||i),''),'0')::numeric * rf, 4)::text);
-        sv := jsonb_build_object('te',te,'erst',er,'folge',fo,'fgk',gw_z(a->>('FertigungsGKProz'||i)),'laufTag',gw_z(a->>('stAuslastung'||i)));
+        -- Seit 1.1123.0 auch Werkzeugverschleiss (CHF/Stk, je Stückzahleinheit im WinKalk), FGK pauschal und die
+        -- Laufzeit aus dem fixen Stundensatz (Schichtmodell und Auslastung); vorher fehlten alle drei
+        sv := jsonb_build_object('te',te,'erst',er,'folge',fo,'fgk',gw_z(a->>('FertigungsGKProz'||i)),
+          'laufTag', coalesce(nullif(gw_lauf_aus_satz(mid, gw_n(a->>('MaschinenStundenSatz_fix'||i))), ''), gw_z(a->>('stAuslastung'||i))),
+          'werkz', case when coalesce(a->>('WerkzeugkostenVerschleissVerrechnen'||i),'1') = '0' then ''
+                   else gw_z(round(coalesce(gw_n(a->>('WerkzeugkostenVerschleiss'||i)),0) / se, 6)::text) end,
+          'fgkPausch', gw_z(a->>('FertigungsGKPausch'||i)));
         if i = 1 then
           ag := jsonb_build_object('key',key,'art','intern','bez',coalesce(nullif(a->>'Beschreibung',''),a->>'Arbeitsvorgang',''),
             'masch', coalesce(mid::text,''), 'multi', multi) || sv;

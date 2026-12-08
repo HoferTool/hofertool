@@ -234,7 +234,10 @@ export function preisInStaffeln(k) {
 
 // Die Maschine bleibt für alle Staffeln dieselbe (Patrick 27. Oktober 2026:
 // „innerhalb eines Teils immer mit derselben Maschine“)
-export const AG_JE_STAFFEL = ["laufTag", "te", "erst", "folge", "fgk"];
+// Werkzeugverschleiss (CHF/Stk) und FGK pauschal (CHF je Staffel) wie im
+// WinKalk (seit 1.1123.0, Kalkulation 20267595: beide fehlten, die
+// Herstellkosten lagen darum unter denen von WinKalk)
+export const AG_JE_STAFFEL = ["laufTag", "te", "erst", "folge", "fgk", "werkz", "fgkPausch"];
 // Beim externen Arbeitsgang hat das Gewatec immer einen Kostensatz je Staffel.
 export function agFuerStaffel(ag, staffel, i) {
   // Extern auch die Nebenkosten je Stück je Staffel (Wunsch Patrick 28. November 2026)
@@ -265,9 +268,15 @@ export function staffelRechnen(k, staffel, maschinen) {
     const ruestH = z(ag.erst) + z(ag.folge) * (lose - 1);
     const ruestChf = ruestH * s.ruest;
     const fgk = 1 + z(ag.fgk) / 100;
-    const kosten = (laufH * s.eff + ruestChf) * fgk;
-    const vari = laufH * s.var;
-    return { ag, extern: false, laufH, ruestH, ruestChf, ruestMitFgk: ruestChf * fgk, kosten, var: vari, fix: kosten - vari, satz: s };
+    // Wie im WinKalk: Werkzeugverschleiss je Stück zählt mit der Laufzeit
+    // und bekommt die FGK %, die FGK pauschal (CHF für die ganze Staffel)
+    // kommt danach dazu; beide sind variabel (Grenzkosten), wie WinKalk sie
+    // unter „Fertigungseinzelkosten intern var“ führt (Kalkulation 20267595)
+    const werkzChf = menge * z(ag.werkz);
+    const fgkPausch = z(ag.fgkPausch);
+    const kosten = (laufH * s.eff + werkzChf + ruestChf) * fgk + fgkPausch;
+    const vari = laufH * s.var + werkzChf + fgkPausch;
+    return { ag, extern: false, laufH, ruestH, ruestChf, ruestMitFgk: ruestChf * fgk, werkzChf, fgkPausch, kosten, var: vari, fix: kosten - vari, satz: s };
   });
   const intern = ags.filter((a) => !a.extern).reduce((s, a) => s + a.kosten, 0);
   const extern = ags.filter((a) => a.extern).reduce((s, a) => s + a.kosten, 0);
@@ -315,7 +324,9 @@ export function staffelRechnen(k, staffel, maschinen) {
     matStk: mat.jeStk, internStk: proStk(intern), externStk: proStk(extern), ruestStk: proStk(ruest),
     herstell, selbst, zins, selbstVerz, transport, verpackung, fracht, vk, angebot, angebotHand, umsatz, ziel,
     margeVk: (vk - selbstVerz - fracht) * menge,
-    grenz: mat.jeStk + proStk(varFert) + fracht,
+    // Grenzkosten wie im WinKalk: Material nur mit den Einzelkosten (kg × Preis,
+    // abzüglich Späne); die Material-Gemeinkosten sind dort ganz fix
+    grenz: proStk(mat.roh - mat.gutschrift) + proStk(varFert) + fracht,
     db: angebot - selbstVerz, dbPct: angebot > 0 ? (angebot - selbstVerz) / angebot * 100 : 0,
     gewinnAuftrag: umsatz - (selbstVerz + fracht) * menge,
     laufH: ags.reduce((s, a) => s + (a.laufH || 0), 0),

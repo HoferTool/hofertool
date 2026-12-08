@@ -1328,6 +1328,8 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     {!ohneRuest && <F label="Erstrüsten" einheit="Std" id={"kalk-ag-er-" + i} {...f("erst")} />}
                     {!ohneRuest && <F label="Folgerüsten" einheit="Std" id={"kalk-ag-fr-" + i} {...f("folge")} />}
                     <F label="FGK" einheit="%" id={"kalk-ag-fgk-" + i} {...f("fgk")} />
+                    {!einrichten && <F label="Werkzeugverschleiss" einheit="CHF/Stk" id={"kalk-ag-wz-" + i} {...f("werkz")} />}
+                    <F label="FGK pauschal" einheit="CHF" id={"kalk-ag-fgkp-" + i} {...f("fgkPausch")} />
                     <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
                       onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Werte</label>
                     {a.multi && <JeStaffel a={a} i={i} k={k} setK={setK} maschinen={maschinen} rechnung={rechnung} />}
@@ -1455,6 +1457,8 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
           {zeigeRuest && <tr><td>Rüstzeit Erstrüsten <span className="kalk-einheit">Std</span></td>{feld("erst")}</tr>}
           {zeigeRuest && <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>}
           <tr><td>FGK <span className="kalk-einheit">%</span></td>{feld("fgk")}</tr>
+          <tr><td>Werkzeugverschleiss <span className="kalk-einheit">CHF/Stk</span></td>{feld("werkz")}</tr>
+          <tr><td>FGK pauschal <span className="kalk-einheit">CHF</span></td>{feld("fgkPausch")}</tr>
           <tr><td>Fixkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.fix / m * pe, 4)}</tr>
           <tr><td>Varkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.var / m * pe, 4)}</tr>
           <tr className="kalk-fett kalk-hervor"><td>Vollkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.kosten / m * pe, 4)}</tr>
