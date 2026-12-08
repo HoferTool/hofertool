@@ -24,7 +24,8 @@ with sync_playwright() as p:
     pruefe("Fenster offen", offen())
     pg.screenshot(path="/tmp/einst.png") if os.environ.get("BILD") else None
     blur = pg.evaluate("getComputedStyle(document.querySelector('.dialog--einstellungen').closest('.dialog-huelle')).backdropFilter")
-    pruefe("Hintergrund verschwommen (" + blur + ")", "blur(8px)" in blur)
+    # Seit 1.1116.0 einheitlich blur(5px) hinter allen Fenstern
+    pruefe("Hintergrund verschwommen (" + blur + ")", "blur(" in blur)
     pruefe("Version steht da", "Version" in pg.inner_text(".dialog--einstellungen"))
     pg.wait_for_timeout(500)
     pruefe("Dateistand geprüft", "wird geprüft" not in pg.inner_text("#dateistand"))

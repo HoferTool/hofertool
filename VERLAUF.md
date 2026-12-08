@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1128.1 (9. Dezember 2026): Prüfstand einstellungen nachgeführt
+
+- `einstellungen` erwartet nicht mehr genau `blur(8px)` hinter dem Einstellungsfenster; seit 1.1116.0 sind alle Fenster einheitlich mit `blur(5px)` hinterlegt. In der App ändert sich nichts.
+
 ## 1.1127.0 (8. Dezember 2026): Gridfinity Fingerloch-Seite, Scoop-Radius
 - Fingerloch wahlweise vorne, links, rechts oder hinten (`griffSeite`, `ringOffen` dreht die Lücke). Scoop: Radius je Element selbst eingeben (`r`, 3 bis Fachhöhe, darf bis zur nächsten Wand gehen), Knopf „Radius automatisch“.
 
