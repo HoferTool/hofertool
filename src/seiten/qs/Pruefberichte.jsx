@@ -48,7 +48,7 @@ import { KeyenceBerichte } from "../../teile/Messberichte.jsx";
 import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
-  bestaetigungVon, stammBestaetigen, aqlLlAusErp, aqlArtikelAusErp, artenAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
+  bestaetigungVon, stammBestaetigen, bestaetigtFuer, istAktuellerIndex, archivEintrag, archivSchluessel, archivSpeichern, bekannteIndexe, stammIndexVon, idxNorm, aqlLlAusErp, aqlArtikelAusErp, artenAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
   materialZeileHtml, matMpl, istWerkstoffZeile, ohneWerkstoff, materialText, materialZeileText,
 } from "../../daten/pruefbericht.js";
 
@@ -333,18 +333,39 @@ async function altGeprueft(t) {
 // ---------- Neues Protokoll ----------
 // Masse und Vorgaben kommen aus den Stammdaten der HOCO Nr.
 async function protokollAnlegen(hoco, art, j, protokolle, zwischen, ohneFa) {
-  const st = await stammMitMassen(hoco);
+  // Der Index kommt vom Auftrag (WBG, jobs.wbg_index), sonst aus den Stammdaten
+  // (seit 1.1126.0, Patrick 8. Dezember 2026: „Index soll von Auftrag kommen“)
+  const aIdx = indexDesAuftrags(j || {});
+  const st = await stammMitMassen(hoco, aIdx);
   if (!st || !(st.zeilen || []).length) {
     const ok = await alt.nachfragen({ titel: "Noch keine Masse", text: "Für " + hoco + " sind noch keine Prüfmasse erfasst. Bitte zuerst im Prüfbericht eintragen.", bestaetigen: "Stammdaten öffnen" });
     if (ok) stammdatenOeffnen(hoco);
     return null;
+  }
+  // Neuer Index: zuerst prüft die QS die Masse („falls neuer Index muss eine Prüfung
+  // gemacht werden durch QS“). Bekannt ist der Index der Stammdaten oder der zuletzt
+  // bestätigte; frühere Indexe mit eigenen Massen (Archiv) sind nicht neu.
+  if (aIdx) {
+    const roh = await stammLaden(hoco).catch(() => null);
+    const b = bestaetigungVon(roh);
+    const bekannt = stammIndexVon(roh) || String((b && b.index) || "").trim();
+    const neuerIndex = roh && (roh.zeilen || []).length && bekannt && idxNorm(bekannt) !== idxNorm(aIdx)
+      && !archivEintrag(roh, aIdx) && !bestaetigtFuer(roh, aIdx);
+    if (neuerIndex) {
+      const ok = await alt.nachfragen({ titel: "Neuer Index " + aIdx,
+        text: "Der Auftrag " + hoco + (j.fa_nr ? " (FA " + j.fa_nr + ")" : "") + " hat Index " + aIdx + ", die Prüfmasse gelten für Index " + bekannt
+          + ". Bei einem neuen Index muss die QS die Prüfmasse zuerst nach der Zeichnung Index " + aIdx + " prüfen und mit „Prüfmasse OK“ bestätigen. Die Berichte von Index " + bekannt + " bleiben.",
+        bestaetigen: "Prüfmasse prüfen" });
+      return ok ? { neuerIndex: aIdx, hoco } : null;
+    }
   }
   // Masse aus dem Excel in die Stammdaten, bevor das Original wegfällt
   if (st.aus === "excel") {
     try { await stammSpeichern(hoco, { arten: st.arten || [], aql: st.aql ?? null, niveau: st.niveau || null, zeilen: st.zeilen, kopf: st.kopf || {} }); }
     catch (f) { if (alt.fehlerMerken) alt.fehlerMerken("Prüfung aus Excel speichern", String((f && f.message) || f)); }
   }
-  const kopf = { art, zeilen: st.zeilen, vorlage: st.kopf || {}, menge: j.target_quantity || "" };
+  const kopf = { art, zeilen: st.zeilen, vorlage: { ...(st.kopf || {}), ...(aIdx ? { index: aIdx } : {}) }, menge: j.target_quantity || "" };
+  delete kopf.vorlage._indexe; delete kopf.vorlage.bestaetigt;
   if (zwischen) kopf.kontrolle = "zwischen";
   if (ohneFa) kopf.ohne_fa = true;
   if (j.maschine) kopf.maschine = j.maschine;
@@ -513,7 +534,7 @@ export async function faZuweisen(p) {
   return { ...neu, kopf };
 }
 
-const JOB_SPALTEN = "id, fa_nr, job_number, plan_status, target_quantity, machine_id, planned_from, ended_at, material_bez, material_dm";
+const JOB_SPALTEN = "id, fa_nr, job_number, plan_status, target_quantity, machine_id, planned_from, ended_at, material_bez, material_dm, wbg_index";
 // Maschine als Auswahlliste statt Freitext (Wunsch Patrick 27. November 2026:
 // „maschine soll dropdown menu sein“). Die Liste wird einmal je Sitzung geladen;
 // ein alter Freitext-Wert bleibt als eigener Eintrag sichtbar, damit nichts verloren geht.
@@ -620,7 +641,8 @@ export default function Pruefberichte() {
     protokolle={daten.protokolle} zurueck={() => { pbZustand.aqlVorlage = null; neu(); neuZeichnen(); }}
     masseAnlegen={(h) => { pbZustand.aqlVorlage = null; pbZustand.masse = h; neuZeichnen(); }} />;
   if (pbZustand.vorlage) return <VorlageLeer key={pbZustand.vorlage.hoco + "|" + pbZustand.vorlage.idx} v={pbZustand.vorlage}
-    zurueck={() => { pbZustand.vorlage = null; neuZeichnen(); }} />;
+    wechseln={(x) => { pbZustand.vorlage = x; neuZeichnen(); }}
+    zurueck={() => { pbZustand.vorlage = null; neu(); neuZeichnen(); }} />;
   return <Uebersicht daten={daten} neu={neu} oeffnen={oeffnen} zeichnen={neuZeichnen} />;
 }
 
@@ -663,6 +685,9 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const [aqlAnzahl, setAqlAnzahl] = useState(30);
   const aqlListe = useMemo(() => aqlVorlagenListe(daten), [daten]);
   const [legt, setLegt] = useState(false);
+  // Gewählter Index je HOCO Nr. in den Vorlagen (seit 1.1126.0)
+  const [idxWahl, setIdxWahl] = useState({});
+  let vorlageFuer = () => {};
   // Je Spalte ein eigenes Suchfeld (seit 1.839.0, Patrick: „bei allen separat“)
   // Die Suche bleibt seit 1.843.1 nicht über das Neuladen stehen: ein vergessener
   // Suchtext versteckte sonst still Aufträge (Patrick 25. November 2026).
@@ -684,7 +709,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     setLegt(true);
     try {
       const p = await protokollAnlegen(hoco, art, j, daten.protokolle, zwischen);
-      if (p) oeffnen(p);
+      if (p && p.neuerIndex) vorlageFuer(p.hoco, p.neuerIndex);
+      else if (p) oeffnen(p);
     } catch (f) { alt.meldung(fehlerText(f), "fehler"); }
     finally { setLegt(false); }
   };
@@ -771,12 +797,51 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     const idx = String(((st && st.kopf) || {}).index || "");
     jeIndex.set(hoco + "|" + idx.toUpperCase(), { hoco, idx, d: { id: "p-" + hoco, name: "" }, zeit: f.zeit, dateien: [], fertig: f.n });
   }
-  const letzte = [...jeIndex.values()]
-    .filter((x) => passtWoerter(vSuche, [x.hoco, x.idx, x.d.name, (masseBestaetigt(stammJe.get(x.hoco), x.idx) || {}).visum]))
+  // Frühere Indexe mit eigenen Massen (seit 1.1126.0) stehen auch zur Wahl
+  for (const hoco of new Set([...jeIndex.values()].map((x) => x.hoco))) {
+    const st = stammJe.get(hoco);
+    for (const idx of bekannteIndexe(st)) {
+      const k = hoco + "|" + idx.toUpperCase();
+      if (!jeIndex.has(k)) jeIndex.set(k, { hoco, idx, d: { id: "a-" + hoco + "-" + idx, name: "" }, zeit: (archivEintrag(st, idx) || {}).am || "", dateien: [] });
+    }
+  }
+  // Eine Zeile je HOCO Nr., der Index ist wählbar (seit 1.1126.0, Patrick 8. Dezember 2026:
+  // „alle Berichte in einem anzeigen, aber mit Index wählbar“). Vorgewählt ist der Index der
+  // Stammdaten, sonst der neuste.
+  const gruppen = new Map();
+  for (const x of jeIndex.values()) {
+    const g = gruppen.get(x.hoco) || { hoco: x.hoco, eintraege: [], zeit: "" };
+    g.eintraege.push(x);
+    if (String(x.zeit) > String(g.zeit)) g.zeit = x.zeit;
+    gruppen.set(x.hoco, g);
+  }
+  for (const g of gruppen.values()) {
+    g.eintraege.sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)) || String(a.idx).localeCompare(String(b.idx)));
+    const cur = stammIndexVon(stammJe.get(g.hoco));
+    g.standard = (cur && g.eintraege.find((x) => idxNorm(x.idx) === idxNorm(cur))) || g.eintraege[0];
+    // Abgeschlossene Protokolle je Index; ohne Index im Protokoll zählt es zum vorgewählten
+    if (g.eintraege.length > 1) for (const x of g.eintraege) {
+      x.fertig = daten.protokolle.filter((p) => p.hoco_nr === g.hoco && p.abgeschlossen_am
+        && (idxNorm(((p.kopf || {}).vorlage || {}).index) ? idxNorm(((p.kopf || {}).vorlage || {}).index) === idxNorm(x.idx) : x === g.standard)).length;
+    }
+  }
+  const gewaehlt = (g) => (idxWahl[g.hoco] && g.eintraege.find((x) => x.idx === idxWahl[g.hoco])) || g.standard;
+  const letzte = [...gruppen.values()]
+    .filter((g) => passtWoerter(vSuche, [g.hoco, ...g.eintraege.map((x) => x.idx), ...g.eintraege.map((x) => x.d.name), ...g.eintraege.map((x) => (masseBestaetigt(stammJe.get(x.hoco), x.idx) || {}).visum)]))
     .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)) || String(a.hoco).localeCompare(String(b.hoco)));
   const letzteZeigen = vSuche ? letzte.slice(0, 200) : letzte.slice(0, letzteAnzahl);
-  // Das Excel selbst zeigt die App nie: daraus wird eine leere Vorlage (seit 1.823.0)
-  const vorlageAnsehen = (x) => { pbZustand.vorlage = { hoco: x.hoco, idx: x.idx, dateien: x.dateien }; zeichnen(); };
+  // Das Excel selbst zeigt die App nie: daraus wird eine leere Vorlage (seit 1.823.0).
+  // Die Vorlage kennt alle Indexe der HOCO Nr., damit sie oben wählbar sind.
+  const indexeVon = (hoco) => ((gruppen.get(hoco) || {}).eintraege || []).map((y) => ({ idx: y.idx, dateien: y.dateien }));
+  const vorlageAnsehen = (x) => { pbZustand.vorlage = { hoco: x.hoco, idx: x.idx, dateien: x.dateien, indexe: indexeVon(x.hoco) }; zeichnen(); };
+  // Vorlage für einen bestimmten Index, auch einen neuen ohne Bericht (Auftrag mit neuem Index)
+  vorlageFuer = (hoco, idx) => {
+    const v = [...jeIndex.values()].find((x) => x.hoco === hoco && idxNorm(x.idx) === idxNorm(idx));
+    const indexe = indexeVon(hoco);
+    if (idx && !indexe.some((y) => idxNorm(y.idx) === idxNorm(idx))) indexe.unshift({ idx, dateien: [] });
+    pbZustand.vorlage = { hoco, idx, dateien: v ? v.dateien : [], indexe };
+    zeichnen();
+  };
   const aqlGefiltert = aqlListe.filter((x) => passtWoerter(vSuche, [x.hoco, x.idx, "AQL", x.e && x.e.text, aqlKurz(x.av)]));
   const aqlZeigen = vSuche ? aqlGefiltert.slice(0, 200) : aqlGefiltert.slice(0, aqlAnzahl);
   const aqlOffen = aqlListe.filter((x) => x.stand !== "ok").length;
@@ -868,9 +933,11 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
         ? <ArtOhneBericht aqlListe={aqlListe} aqlOeffnen={aqlOeffnen} oeffnen={(hoco, idx, hatMasse) => {
           // Mit Vorlage (Excel oder Stammdaten) gleich die Vorlage mit „Prüfmasse OK“, sonst das leere Masse-Blatt
           const l = [...jeIndex.values()].filter((x) => x.hoco === hoco);
-          const v = l.find((x) => gleicherIndex(x.idx, idx)) || l[0];
+          // Seit 1.1126.0 genau der Index des Auftrags; ein neuer Index öffnet die Prüfung dafür
+          const v = l.find((x) => gleicherIndex(x.idx, idx));
           if (v) vorlageAnsehen(v);
-          else if (hatMasse) vorlageAnsehen({ hoco, idx: "", dateien: [] }); // Index kommt aus den Stammdaten
+          else if (hatMasse) vorlageFuer(hoco, idx || ""); // ohne Index: der der Stammdaten
+          else if (l[0]) vorlageAnsehen(l[0]);
           else { pbZustand.masse = hoco; zeichnen(); }
         }} /> : null}
       {jeIndex.size || aqlListe.length ? (
@@ -883,7 +950,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
           {/* Prüfberichte oder AQL-Vorlagen (seit 1.1089.0) */}
           {aqlListe.length ? <div className="pb-vart" id="pb-vart" role="tablist">
             {jeIndex.size ? <button type="button" role="tab" aria-selected={!zeigtAql} className={"pb-vart__knopf" + (!zeigtAql ? " pb-vart__knopf--an" : "")} data-pbvart="pb"
-              onClick={() => setVArt("pb")}>Prüfberichte <span className="marke">{jeIndex.size}</span></button> : null}
+              onClick={() => setVArt("pb")}>Prüfberichte <span className="marke">{gruppen.size}</span></button> : null}
             <button type="button" role="tab" aria-selected={zeigtAql} className={"pb-vart__knopf" + (zeigtAql ? " pb-vart__knopf--an" : "")} data-pbvart="aql"
               title="Jede HOCO Nr., deren ERP-Vorschriften oder Stammdaten AQL verlangen" onClick={() => setVArt("aql")}>
               AQL-Vorlagen <span className={"marke" + (aqlOffen ? " pb-todo__zahl" : "")} data-pbaqloffen={aqlOffen}>{aqlOffen ? aqlOffen + " offen" : aqlListe.length}</span></button>
@@ -911,16 +978,22 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
             {!vSuche && aqlGefiltert.length > aqlZeigen.length ? <div className="bs-mehr pb-mehr"><span className="klein">{aqlZeigen.length} von {alt.zahlText(aqlGefiltert.length)}.</span>
               <button type="button" className="knopf" id="pb-aql-mehr" onClick={() => setAqlAnzahl((n) => n + 30)}>Weitere anzeigen</button></div> : null}
           </> : <>
-          <p className="klein">Aus dem Prüfbericht der letzten Produktion wird eine Vorlage (je Index, alle Seiten zusammen). „Bericht“ öffnet sie; links stehen die abgeschlossenen Protokolle mit FA Nr. als PDF, die nicht mehr geändert werden.</p>
+          <p className="klein">Aus dem Prüfbericht der letzten Produktion wird eine Vorlage (je Index, alle Seiten zusammen). Eine Zeile je HOCO Nr., der Index ist wählbar. „Bericht“ öffnet sie; links stehen die abgeschlossenen Protokolle mit FA Nr. als PDF, die nicht mehr geändert werden.</p>
           {!letzteZeigen.length ? <p className="klein">{letzte.length ? "Nichts gefunden." : "Noch keine Vorlagen."}</p> : (
             <div className="pb-listen__rollen"><table className="tabelle pb-zuletzt" id="pb-letzte-liste">
               <thead><tr><th>HOCO Nr.</th><th>Index</th><th>Visum</th><th>Seiten</th><th title="Abgeschlossene Protokolle in der App">Prot.</th><th>Stand</th><th /></tr></thead>
               <tbody>
-                {letzteZeigen.map((x) => { const b = masseBestaetigt(stammJe.get(x.hoco), x.idx); return (
-                  <tr key={x.d.id} data-pbletzte={x.hoco} onClick={() => vorlageAnsehen(x)}>
+                {letzteZeigen.map((g) => { const x = gewaehlt(g); const b = masseBestaetigt(stammJe.get(x.hoco), x.idx); return (
+                  <tr key={g.hoco} data-pbletzte={x.hoco} data-pbletzteidx={x.idx} onClick={() => vorlageAnsehen(x)}>
                     <td className="nowrap"><b className={b ? "pb-hoco-ok" : "pb-hoco-offen"} data-pbok={b ? "1" : "0"}
                       title={b ? bestaetigtTitel(b) : "Prüfmasse noch nicht bestätigt"}>{x.hoco}</b></td>
-                    <td className="nowrap">{x.idx || <b className="pb-idx-fehlt" title="Weder im Bericht noch in den Stammdaten ein Index">fehlt</b>}</td>
+                    <td className="nowrap" onClick={(e) => { if (g.eintraege.length > 1) e.stopPropagation(); }}>
+                      {g.eintraege.length > 1
+                        ? <select className="pb-idx-wahl" data-pbletzteindex={g.hoco} value={x.idx} title="Index wählen"
+                          onChange={(e) => setIdxWahl((w) => ({ ...w, [g.hoco]: e.target.value }))}>
+                          {g.eintraege.map((y) => <option key={y.idx} value={y.idx}>{y.idx || "fehlt"}{masseBestaetigt(stammJe.get(y.hoco), y.idx) ? "" : " · offen"}</option>)}
+                        </select>
+                        : x.idx || <b className="pb-idx-fehlt" title="Weder im Bericht noch in den Stammdaten ein Index">fehlt</b>}</td>
                     <td className="nowrap" data-pbletztevisum="">{b ? <b title={bestaetigtTitel(b)}>{b.visum}</b> : null}</td>
                     {/* Ohne Dateinamen (seit 1.1029.0, Patrick: „Bericht soll weg, die Info ist useless,
                         Anz. Seiten aber gut“); der Name bleibt als Hinweis beim Darüberfahren */}
@@ -974,9 +1047,9 @@ function KopfRaster({ kopf, w, hoco }) {
 // Prüfmasse bestätigt (seit 1.1026.0, wie „EB OK“): gilt nur für den Index, für
 // den bestätigt wurde. Rot = noch nicht geprüft, schwarz mit Visum = bestätigt.
 const gleicherIndex = (a, b) => !a || !b || String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
+// Seit 1.1126.0 hat ein früherer Index seine eigene Bestätigung (bestaetigtFuer)
 export function masseBestaetigt(stamm, idx) {
-  const b = bestaetigungVon(stamm);
-  return b && gleicherIndex(b.index, idx) ? b : null;
+  return bestaetigtFuer(stamm, idx);
 }
 const bestaetigtTitel = (b) => "Prüfmasse bestätigt von " + initialenAus(b.visum || b.name) + " am " + zeitText(b.am);
 
@@ -987,6 +1060,8 @@ const bestaetigtTitel = (b) => "Prüfmasse bestätigt von " + initialenAus(b.vis
 export function AbgeschlosseneProtokolle({ hoco }) {
   const [liste, setListe] = useState(null);
   const [laeuft, setLaeuft] = useState(null);
+  // Alle Berichte der HOCO Nr. in einer Liste, mit Index zum Wählen (seit 1.1126.0)
+  const [idxFilter, setIdxFilter] = useState("");
   useEffect(() => {
     let weg = false;
     protokolleLaden(hoco).then((l) => { if (!weg) setListe(l.filter((p) => p.abgeschlossen_am)); }, () => { if (!weg) setListe([]); });
@@ -1002,10 +1077,17 @@ export function AbgeschlosseneProtokolle({ hoco }) {
     } catch (f) { alt.meldung("PDF ging nicht: " + fehlerText(f), "fehler"); }
     setLaeuft(null);
   };
-  const sortiert = (liste || []).slice().sort((a, b) => String(b.abgeschlossen_am).localeCompare(String(a.abgeschlossen_am)));
+  const pIdx = (p) => String(((p.kopf || {}).vorlage || {}).index || "").trim();
+  const indexe = [...new Set((liste || []).map(pIdx).filter(Boolean))].sort();
+  const sortiert = (liste || []).filter((p) => !idxFilter || idxNorm(pIdx(p)) === idxNorm(idxFilter))
+    .sort((a, b) => String(b.abgeschlossen_am).localeCompare(String(a.abgeschlossen_am)));
   return (
     <div className="pb-fertige" id="pb-fertige" data-pbfertige={hoco}>
       <b className="pb-fertige__titel">Abgeschlossene Protokolle</b>
+      {indexe.length > 1 ? <div className="pb-fertige__idx" id="pb-fertige-idx">
+        {["", ...indexe].map((i) => <button key={i || "alle"} type="button" data-pbfertigeidx={i || "alle"}
+          className={"pb-vart__knopf" + (idxFilter === i ? " pb-vart__knopf--an" : "")} onClick={() => setIdxFilter(i)}>{i ? "Index " + i : "Alle"}</button>)}
+      </div> : null}
       {liste === null ? <p className="klein">Wird geladen …</p>
         : !sortiert.length ? <p className="klein" id="pb-fertige-leer">Noch keine abgeschlossenen Protokolle.</p> : (
         <ul className="pb-fertige__liste">
@@ -1013,7 +1095,7 @@ export function AbgeschlosseneProtokolle({ hoco }) {
             <li key={p.id}>
               <button type="button" className="pb-fertige__eintrag" data-pbfertig={p.id} disabled={!!laeuft}
                 title="Als PDF ansehen (nicht mehr änderbar)" onClick={() => zeigen(p)}>
-                <b>{p.fa_nr ? "FA " + p.fa_nr : "ohne FA Nr."}</b>
+                <b>{p.fa_nr ? "FA " + p.fa_nr : "ohne FA Nr."}{pIdx(p) ? " · Index " + pIdx(p) : ""}</b>
                 <small>{artName(p.kopf).name} · {datumText(p.abgeschlossen_am)}{p.visum ? " · " + visumPerson(p.visum) : ""}{laeuft === p.id ? " · PDF wird erstellt …" : ""}</small>
               </button>
             </li>
@@ -1155,7 +1237,7 @@ function AqlVorlage({ hoco, erp, protokolle, zurueck, masseAnlegen }) {
   );
 }
 
-function VorlageLeer({ v, zurueck }) {
+function VorlageLeer({ v, zurueck, wechseln }) {
   const [st, setSt] = useState({ laedt: true });
   const [stamm, setStamm] = useState(undefined);
   const [w, setW0] = useState(null);
@@ -1166,21 +1248,30 @@ function VorlageLeer({ v, zurueck }) {
   useEffect(() => {
     let weg = false;
     // Das Excel muss nur lesbar sein, wenn es noch keine gespeicherten Masse gibt
-    Promise.all([vorlageLaden(v.dateien).catch((f) => ({ zeilen: [], kopf: {}, fehler: f })), stammLaden(v.hoco).catch(() => null)]).then(([x, s]) => {
+    Promise.all([(v.dateien || []).length ? vorlageLaden(v.dateien).catch((f) => ({ zeilen: [], kopf: {}, fehler: f })) : { zeilen: [], kopf: {}, fehler: new Error("keine Datei") },
+      stammLaden(v.hoco).catch(() => null)]).then(([x, s]) => {
       if (weg) return;
-      if (x.fehler && !(s && (s.zeilen || []).length && gleicherIndex((s.kopf || {}).index, v.idx))) throw x.fehler;
+      const sMasse = !!(s && (s.zeilen || []).length);
+      // Früherer Index mit eigenen Massen (seit 1.1126.0): aus dem Archiv der Stammdaten
+      const arch = sMasse && !istAktuellerIndex(s, v.idx) ? archivEintrag(s, v.idx) : null;
+      // Neuer Index ohne eigenen Bericht (Auftrag mit neuem Index): die Masse des aktuellen
+      // Index als Ausgangslage, die QS prüft sie nach der neuen Zeichnung
+      const neuIdx = sMasse && !arch && !istAktuellerIndex(s, v.idx);
+      if (x.fehler && !sMasse) throw x.fehler;
       // Stehen für die HOCO Nr. (und diesen Index) schon Masse in den Stammdaten,
       // zeigt das Blatt diese (seit 1.1026.0): sonst wären bestätigte oder
       // nachgebesserte Masse beim nächsten Öffnen wieder die aus dem Excel.
-      const ausStamm = !!(s && (s.zeilen || []).length && gleicherIndex((s.kopf || {}).index, v.idx));
-      const quelle = ausStamm ? eindeutigeIds(s.zeilen) : eindeutigeIds(x.zeilen || []);
+      const ausStamm = sMasse && !arch && !neuIdx;
+      const ausExcel = !arch && !ausStamm && !x.fehler && (x.zeilen || []).length;
+      const quelle = arch ? eindeutigeIds(arch.zeilen || []) : ausStamm || !ausExcel ? eindeutigeIds(s.zeilen) : eindeutigeIds(x.zeilen || []);
       const zeilen = [];
       for (const z of quelle) zeilen.push({ ...z, id: z.id || zeilenId(zeilen, z) });
-      const kopf = ausStamm ? { ...(x.kopf || {}), ...(s.kopf || {}) } : { ...((s && s.kopf) || {}), ...(x.kopf || {}) };
-      kopf.index = ausStamm ? (kopf.index || v.idx || "") : (x.kopf || {}).index || v.idx || kopf.index || "";
-      delete kopf.bestaetigt;
-      if (ausStamm) s.__bestaetigt = true;
-      setStamm(s); setSt({ v: x, ausStamm }); setW0({ zeilen, kopf }); setGeaendert(!ausStamm);
+      const kopf = arch ? { ...(arch.kopf || {}) } : ausStamm || !ausExcel ? { ...(x.kopf || {}), ...(s.kopf || {}) } : { ...((s && s.kopf) || {}), ...(x.kopf || {}) };
+      kopf.index = arch ? archivSchluessel(s, v.idx) : ausStamm ? (kopf.index || v.idx || "") : neuIdx ? v.idx : (x.kopf || {}).index || v.idx || kopf.index || "";
+      delete kopf.bestaetigt; delete kopf._indexe;
+      if (ausStamm || arch) s.__bestaetigt = true;
+      setStamm(s); setSt({ v: x, ausStamm, arch: !!arch, neuIdx, alterIdx: neuIdx ? stammIndexVon(s) : "" });
+      setW0({ zeilen, kopf }); setGeaendert(!ausStamm && !arch);
     }).catch((f) => { if (!weg) setSt({ fehler: fehlerText(f) }); });
     return () => { weg = true; };
   }, [v]);
@@ -1208,13 +1299,22 @@ function VorlageLeer({ v, zurueck }) {
   // Erstteilprüfung und Endkontrolle sie von dort.
   const speichern = async (still) => {
     if (!w || laeuft) return false;
-    if (hatMasse && !stamm.__bestaetigt) {
+    if (hatMasse && !stamm.__bestaetigt && !st.neuIdx) {
       const ok = await alt.nachfragen({ titel: "Masse ersetzen?", text: "Für " + v.hoco + " stehen schon " + stamm.zeilen.length + " Masse in den Stammdaten. Speichern ersetzt sie durch dieses Blatt.", bestaetigen: "Ersetzen" });
       if (!ok) return false;
     }
     let gut = false;
     setLaeuft(true);
     try {
+      // Früherer Index: nur sein Eintrag im Archiv, der aktuelle Index bleibt (seit 1.1126.0)
+      if (st.arch) {
+        await archivSpeichern(v.hoco, idx, w.zeilen.map((z) => ({ ...z })), w.kopf);
+        const s = await stammLaden(v.hoco).catch(() => null);
+        if (s) s.__bestaetigt = true;
+        setStamm(s); setGeaendert(false); setLaeuft(false);
+        if (still !== true) alt.meldung("Gespeichert: Prüfmasse von " + v.hoco + " Index " + idx + "." + (masseBestaetigt(s, idx) ? "" : " Sie brauchen wieder ein Visum („Prüfmasse OK“)."), "gut");
+        return true;
+      }
       const arten = stamm && (stamm.arten || []).length ? stamm.arten : ["erstteil", "endkontrolle"];
       const kopf = await kopfInStammdaten(v.hoco, w.kopf);
       await stammSpeichern(v.hoco, { arten, aql: stamm ? stamm.aql ?? null : null, niveau: stamm ? stamm.niveau || null : null,
@@ -1222,6 +1322,7 @@ function VorlageLeer({ v, zurueck }) {
       const s = await stammLaden(v.hoco).catch(() => null);
       if (s) s.__bestaetigt = true;
       setStamm(s); setGeaendert(false); gut = true;
+      setSt((x) => ({ ...x, neuIdx: false, ausStamm: true }));
       if (still !== true) alt.meldung("Gespeichert: " + w.zeilen.filter((z) => z.soll).length + " Masse in den Stammdaten von " + v.hoco + "."
         + (bestaetigungVon(s) ? "" : " Die Prüfmasse brauchen wieder ein Visum („Prüfmasse OK“)."), "gut");
     } catch (f) { alt.meldung(fehlerText(f), "fehler"); }
@@ -1296,8 +1397,26 @@ function VorlageLeer({ v, zurueck }) {
       {st.fehler ? <p className="pb-rot" id="pb-vorlage-fehler">⚠ Datei konnte nicht gelesen werden: {st.fehler}</p> : null}
     </div>
   );
+  // Index wählen (seit 1.1126.0): alle Indexe der HOCO Nr. aus der Liste und den Stammdaten
+  const idxListe = [];
+  for (const i of [...(v.indexe || []).map((y) => y.idx), ...bekannteIndexe(stamm), idx]) {
+    if (i && !idxListe.some((y) => idxNorm(y) === idxNorm(i))) idxListe.push(i);
+  }
+  const indexWechseln = async (neuI) => {
+    if (!wechseln || idxNorm(neuI) === idxNorm(idx)) return;
+    if (geaendert && (st.ausStamm || st.arch) && !(await alt.nachfragen({ titel: "Index wechseln?",
+      text: "Die Änderungen an Index " + idx + " sind noch nicht gespeichert und gehen verloren.", bestaetigen: "Wechseln" }))) return;
+    const y = (v.indexe || []).find((z) => idxNorm(z.idx) === idxNorm(neuI));
+    wechseln({ ...v, idx: neuI, dateien: y ? y.dateien : [] });
+  };
   const extra = (
     <>
+      {idxListe.length > 1 && wechseln ? <label className="klein pb-vorlage-idx">Index{" "}
+        <select id="pb-vorlage-index" value={idx} onChange={(e) => indexWechseln(e.target.value)}>
+          {idxListe.map((i) => <option key={i} value={i}>{i}{masseBestaetigt(stamm, i) ? "" : " · offen"}</option>)}
+        </select></label> : null}
+      {st.neuIdx ? <span className="pb-visum-offen" id="pb-vorlage-neuidx">Neuer Index {idx}: Masse von Index {st.alterIdx} übernommen, bitte nach der Zeichnung prüfen. Index {st.alterIdx} bleibt gespeichert.</span> : null}
+      {st.arch ? <span className="klein" id="pb-vorlage-frueher">Früherer Index (aktuell: {stammIndexVon(stamm)})</span> : null}
       <ZeichnungKnopf hoco={v.hoco} />
       <button type="button" className="knopf knopf--klein" id="pb-vorlage-drucken" onClick={drucken}>Drucken</button>
       {teilweise.length ? <span className="pb-rot klein" id="pb-vorlage-teilweise">⚠ Zum Teil nicht lesbar: {teilweise.join("; ")}. Fehlende Masse direkt im Blatt ergänzen.</span> : null}

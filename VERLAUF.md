@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1126.0 (8. Dezember 2026): Prüfbericht-Index vom Auftrag, je Index eigene Prüfmasse
+
+Patrick: „index soll von auftrag kommen, fals neuer index muss eine Prüfung gemacht werden durch qs, soll aber alle berichte in einem anzeigen aber mit index wählbar“. Ein neues Protokoll nimmt den Index des Auftrags (`jobs.wbg_index`), sonst den der Stammdaten. Ist der Index neu (anders als der Stamm und nicht im Archiv), fragt die App „Neuer Index X“ und öffnet die Vorlage für X (Masse des bisherigen Index als Ausgangslage); erst nach „Prüfmasse OK“ geht das Protokoll auf. Beim Wechsel wandern Masse, Kopf und Visum des bisherigen Index nach `pruef_stamm.kopf._indexe` (kein SQL), Aufträge mit altem Index nehmen ihre eigenen Masse. Vorlagen-Liste: eine Zeile je HOCO Nr. mit Index-Auswahl (Visum und Prot. je Index), in der Vorlage oben Index-Auswahl, abgeschlossene Protokolle zeigen ihren Index (Filter, sobald es mehrere gibt). Prüfstand `pb_index_auftrag.py`.
+
 ## 1.1125.1 (8. Dezember 2026): Material-Zeile mit Durchmesser
 
 Patrick: „Material-Bez. soll mit Durchmesser stehen, also rd …“. Die Material-Zeile im Erstteil-Protokoll (Blatt, PDF) und im leeren Protokoll (Pad PP QS) zeigt jetzt das Material des Auftrags mit Durchmesser (`materialText`, `materialZeileText` in `pruefbericht.js`); fehlt die Form, kommt „rd <Ø> mm“ dazu, ältere „· Ø 11 mm“ werden als „rd 11 mm“ gezeigt. Nur ohne Auftragsmaterial der Werkstoff aus der Vorlage.

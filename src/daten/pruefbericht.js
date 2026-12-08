@@ -671,11 +671,18 @@ export async function kopfInStammdaten(hoco, kopf) {
 
 // Stamm einer HOCO Nr. mit Masse: gespeicherte, sonst still aus den
 // früher abgelegten Excel-Vorlagen (Ordner oder von Hand vor 1.779.0)
-export async function stammMitMassen(hoco) {
+export async function stammMitMassen(hoco, idx) {
   const [st0, tp] = await Promise.all([stammLaden(hoco).catch((f) => { if (fehltTabelle(f)) return null; throw f; }), teilAngaben(hoco)]);
   const st = st0 ? { ...st0, kopf: kopfMitTeil(st0.kopf, tp) } : st0;
   // gespeicherte Masse mit Fehlern des alten Tools (Tilden, ú…û) beim Laden bereinigen
   const sauber = (z) => (z && typeof z.soll === "string" && /~|⌀/.test(z.soll) ? { ...z, soll: symbolUmwandeln(z.soll) } : z);
+  // Früherer Index (seit 1.1126.0): seine eigenen Masse aus dem Archiv
+  const ae = idx && st0 && !istAktuellerIndex(st0, idx) ? archivEintrag(st0, idx) : null;
+  if (ae && (ae.zeilen || []).length) {
+    const { bestaetigt: _b, ...k } = ae.kopf || {};
+    return { ...st, zeilen: fortlaufend(eindeutigeIds(nachProdAbsaetze(ae.zeilen.map(sauber)))),
+      kopf: { ...kopfMitTeil(k, tp), index: archivSchluessel(st0, idx) }, aus: "stamm", archivIndex: archivSchluessel(st0, idx) };
+  }
   if (st && (st.zeilen || []).length) return { ...st, zeilen: fortlaufend(eindeutigeIds(nachProdAbsaetze(st.zeilen.map(sauber)))), aus: "stamm" };
   const dateien = await dateienLaden(hoco).catch(() => []);
   if (!dateien.length) return st ? { ...st, aus: "stamm" } : tp ? { hoco_nr: hoco, arten: [], aql: null, niveau: null, zeilen: [], kopf: kopfMitTeil({}, tp), aus: "neu" } : null;
@@ -727,6 +734,14 @@ export function eigenesVisum() {
 export async function stammBestaetigen(hoco, visum, name, index) {
   const st = await stammLaden(hoco);
   const b = { am: new Date().toISOString(), von: (alt.profil && alt.profil.id) || null, visum, name: name || "", index: index || "" };
+  // Ein früherer Index (seit 1.1126.0) hat seine eigene Bestätigung im Archiv
+  const ak = archivSchluessel(st, index);
+  if (ak && !istAktuellerIndex(st, index)) {
+    const a = { ...indexArchiv(st) };
+    a[ak] = { ...a[ak], kopf: { ...(a[ak].kopf || {}), bestaetigt: b } };
+    await stammSpeichern(hoco, { kopf: { ...((st && st.kopf) || {}) } }, { archiv: a });
+    return b;
+  }
   await stammSpeichern(hoco, { kopf: { ...((st && st.kopf) || {}), bestaetigt: b } });
   return b;
 }
@@ -741,9 +756,7 @@ export async function stammBestaetigen(hoco, visum, name, index) {
 export async function masseOhneVisum(hoco, index) {
   let st = null;
   try { st = await stammLaden(hoco); } catch (_) { st = null; }
-  const b = bestaetigungVon(st);
-  const gleich = (a, c) => !a || !c || String(a).trim().toUpperCase() === String(c).trim().toUpperCase();
-  if (b && gleich(b.index, index)) return null;
+  if (bestaetigtFuer(st, index)) return null;
   return { hoco, index: index || (st && st.kopf && st.kopf.index) || "" };
 }
 // Hinweis beim Öffnen, bevor man ausfüllt: einmal je Protokoll und Sitzung.
@@ -775,13 +788,92 @@ export async function visumFrageEnde(hoco, index, zusatz) {
     bestaetigen: "Ja, alle Masse stimmen", abbrechen: "Nein, noch nicht" }));
 }
 
-export async function stammSpeichern(hoco, felder) {
+// ---------- Prüfmasse je Index (seit 1.1126.0, Wunsch Patrick 8. Dezember 2026:
+// „Index soll von Auftrag kommen, falls neuer Index muss eine Prüfung gemacht werden
+// durch QS, soll aber alle Berichte in einem anzeigen, aber mit Index wählbar“).
+// pruef_stamm hat je HOCO Nr. eine Zeile mit den Massen des aktuellen Index. Kommt ein
+// neuer Index dazu, wandern Masse und Kopf des bisherigen in kopf._indexe
+// { "<Index>": { zeilen, kopf (mit eigener Bestätigung), am } }; so bleiben sie für
+// Aufträge mit dem alten Index, ohne neues SQL. „_“ zählt beim Vergleich fürs Visum nicht.
+export const idxNorm = (x) => String(x || "").trim().toUpperCase();
+export const indexArchiv = (st) => {
+  const a = st && st.kopf && st.kopf._indexe;
+  return a && typeof a === "object" && !Array.isArray(a) ? a : {};
+};
+export const stammIndexVon = (st) => String((st && st.kopf && st.kopf.index) || "").trim();
+// Leerer Index auf einer Seite gilt als gleich (wie bisher gleicherIndex)
+export function istAktuellerIndex(st, idx) {
+  const a = idxNorm(stammIndexVon(st)), b = idxNorm(idx);
+  return !a || !b || a === b;
+}
+export function archivSchluessel(st, idx) {
+  const n = idxNorm(idx);
+  if (!n) return null;
+  return Object.keys(indexArchiv(st)).find((k) => idxNorm(k) === n) || null;
+}
+export function archivEintrag(st, idx) {
+  const k = archivSchluessel(st, idx);
+  return k ? indexArchiv(st)[k] : null;
+}
+// Alle Indexe mit Massen: aktueller zuerst, dann die früheren
+export function bekannteIndexe(st) {
+  const l = [];
+  const cur = stammIndexVon(st);
+  if (cur && (st.zeilen || []).length) l.push(cur);
+  for (const k of Object.keys(indexArchiv(st))) if (!l.some((x) => idxNorm(x) === idxNorm(k))) l.push(k);
+  return l;
+}
+// Bestätigung „Prüfmasse OK“ für genau diesen Index (aktuell oder früher)
+export function bestaetigtFuer(st, idx) {
+  if (!istAktuellerIndex(st, idx)) {
+    const e = archivEintrag(st, idx);
+    const b = e && e.kopf && e.kopf.bestaetigt;
+    return b && b.am ? b : null;
+  }
+  const b = bestaetigungVon(st);
+  return b && (!idxNorm(b.index) || !idxNorm(idx) || idxNorm(b.index) === idxNorm(idx)) ? b : null;
+}
+// Beim Speichern: das Archiv kommt immer aus der Datenbank (nie aus einem alten Kopf im
+// Blatt). Wechselt der Index des Stamms, wandern die bisherigen Masse ins Archiv.
+function kopfMitArchiv(zeile, alt0, archiv) {
+  const { _indexe, ...kopf } = zeile.kopf || {};
+  let a = archiv ? { ...archiv } : { ...indexArchiv(alt0) };
+  const ai = stammIndexVon(alt0), ni = String(kopf.index || "").trim();
+  if (!archiv && alt0 && ai && ni && idxNorm(ai) !== idxNorm(ni) && (alt0.zeilen || []).length) {
+    const { _indexe: _x, ...k0 } = alt0.kopf || {};
+    for (const k of Object.keys(a)) if (idxNorm(k) === idxNorm(ai)) delete a[k];
+    a[ai] = { zeilen: alt0.zeilen, kopf: k0, am: new Date().toISOString() };
+  }
+  // Der neue aktuelle Index steht nicht mehr im Archiv
+  if (!archiv && ni) for (const k of Object.keys(a)) if (idxNorm(k) === idxNorm(ni)) delete a[k];
+  if (Object.keys(a).length) kopf._indexe = a;
+  return kopf;
+}
+// Masse eines früheren Index ändern: nur sein Eintrag im Archiv, der aktuelle bleibt.
+// Ändert sich etwas, braucht er wieder ein Visum.
+export async function archivSpeichern(hoco, idx, zeilen, kopf) {
+  const st = await stammLaden(hoco);
+  const a = { ...indexArchiv(st) };
+  const key = archivSchluessel(st, idx) || String(idx || "").trim();
+  const e0 = a[key] || {};
+  const z = await zeilenFuerAblage(hoco, fortlaufend(zeilen));
+  const { _indexe, bestaetigt, ...k } = kopf || {};
+  k.index = key;
+  const b0 = (e0.kopf || {}).bestaetigt || null;
+  const gleich = vergleichText(z) === vergleichText(e0.zeilen || []) && vergleichText(k) === vergleichText(e0.kopf || {});
+  a[key] = { ...e0, zeilen: z, kopf: { ...k, bestaetigt: gleich ? b0 : null }, am: new Date().toISOString() };
+  await stammSpeichern(hoco, { kopf: { ...((st && st.kopf) || {}) } }, { archiv: a });
+  return a[key];
+}
+
+export async function stammSpeichern(hoco, felder, { archiv } = {}) {
   const vorher = await alt.rueckSichern("pruef_stamm", { hoco_nr: hoco });
   const zeile = { hoco_nr: hoco, ...felder };
   // Neue HOCO Nr. (z. B. aus „Art. ohne Bericht“, seit 1.983.0): wie bei allen
   // anderen Erstteil und Endkontrolle, sonst stünde mit dem ersten Speichern nichts mehr an
   if (!(vorher && vorher.length) && !zeile.arten) zeile.arten = ["erstteil", "endkontrolle"];
   if (zeile.zeilen) zeile.zeilen = await zeilenFuerAblage(hoco, fortlaufend(zeile.zeilen));
+  if (zeile.kopf) zeile.kopf = kopfMitArchiv(zeile, vorher && vorher[0], archiv);
   bestaetigungNachfuehren(zeile, vorher && vorher[0]);
   const { error } = await alt.db.from("pruef_stamm").upsert(zeile, { onConflict: "hoco_nr" });
   if (error) throw error;
