@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1125.1 (8. Dezember 2026): Material-Zeile mit Durchmesser
+
+Patrick: „Material-Bez. soll mit Durchmesser stehen, also rd …“. Die Material-Zeile im Erstteil-Protokoll (Blatt, PDF) und im leeren Protokoll (Pad PP QS) zeigt jetzt das Material des Auftrags mit Durchmesser (`materialText`, `materialZeileText` in `pruefbericht.js`); fehlt die Form, kommt „rd <Ø> mm“ dazu, ältere „· Ø 11 mm“ werden als „rd 11 mm“ gezeigt. Nur ohne Auftragsmaterial der Werkstoff aus der Vorlage.
+
 ## 1.1125.0 (8. Dezember 2026): Prüfmittel-Nr. wählbar, Masse fortlaufend nummeriert
 
 Patrick: „bei Berichten soll man die Nr. auswählen können, welche man wirklich hat … M2-Gewindelehre haben wir mehr als ein Stück … bei Pad Mode und beim Bericht ausfüllen“. Im Protokoll ist die Prüfmittel-Zelle bei Lehren ein Knopf (Empfehlung aus der Vorlage mit „empfohlen ▾“); antippen zeigt alle Stücke mit gleichem Mass mit Ort, dazu Suche; die Wahl gilt für alle Masse mit derselben Lehre, steht in `kopf.pm_ist` (nur dieses Protokoll, Vorlage bleibt), erscheint im PDF und das Ausbuchen nach der Freigabe nimmt sie (`src/seiten/qs/PmIstWahl.jsx`). Was die Produktion im Pad bei PP QS angegeben hat, steht beim Öffnen schon drin. Im Pad zeigt jede Vorgabe „Welche hast du?“ mit den Stücken gleichen Masses zum Antippen. Dazu Patrick: „muss fortlaufend nummeriert werden … zweiseitiges Dok wieder von 1 angefangen in der Mitte, darf auch nicht“: `fortlaufend()` in `pruefbericht.js` gibt Massen ohne Nr., doppelten und neu beginnenden Nummern die nächste Nummer (beim Einlesen, Laden, Speichern der Vorlage und in jedem Protokoll); Kennungen bleiben, Werte passen weiter. Prüfstand `pruefmittel_ist.py`.

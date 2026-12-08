@@ -1139,6 +1139,21 @@ export function ohneWerkstoff(zeilen) {
   // auch ältere Protokolle zeigen und drucken die Masse fortlaufend (seit 1.1125.0)
   return fortlaufend(raus);
 }
+// Material des Auftrags mit Durchmesser, z. B. „X10CrNiS18-9 rd 011 mm h8“; fehlt die
+// Form im Text, kommt „rd <Ø> mm“ dazu (seit 1.1125.1 „rd“ statt „· Ø“, Patrick
+// 8. Dezember 2026: „Material-Bez. soll mit Durchmesser stehen, also rd …“)
+export function materialText(j) {
+  const bez = String((j && j.material_bez) || "").trim();
+  const dm = j && j.material_dm;
+  if (!bez) return dm ? "rd " + dm + " mm" : "";
+  if (!dm || /\b(rd|sw|vk|ø|rohr)\b|\d+\s*x\s*\d/i.test(bez)) return bez;
+  return bez + " rd " + dm + " mm";
+}
+// Was in der Material-Zeile steht: das Material des Auftrags (mit Durchmesser) geht vor,
+// sonst der Text der Werkstoff-Zeile der Vorlage (nur Werkstoff, ohne Durchmesser)
+// Ältere Protokolle haben „… · Ø 11 mm“ gespeichert, das wird zu „… rd 11 mm“
+export const materialZeileText = (zeilen, auftragMaterial) =>
+  String(auftragMaterial || "").trim().replace(/\s*·\s*Ø\s*([\d.,]+)\s*mm$/, " rd $1 mm").replace(/^Ø\s*([\d.,]+)\s*mm$/, "rd $1 mm") || werkstoffAus(zeilen);
 // Text der Werkstoff-Zeile(n) für die Material-Zeile, sonst der Werkstoff aus dem Kopf
 export function werkstoffAus(zeilen, ersatz) {
   const t = (zeilen || []).filter(istWerkstoffZeile).map((z) => String(z.soll || "").trim()).filter(Boolean);

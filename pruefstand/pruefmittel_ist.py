@@ -51,7 +51,7 @@ with sync_playwright() as p:
         TEST.rpc.pruefmittel_ausbuchen = (a) => { const j = TEST.daten.jobs.find(x => x.id === a.p_job); let n = 0;
           TEST.daten.pruefmittel.forEach(p => { if (a.p_ids.includes(p.id) && p.ort_art === 'schrank') { p.ort_art = 'maschine'; p.machine_id = j.machine_id; p.job_id = j.id; n++; } }); return n; };
         const m = (TEST.daten.machines || [])[0];
-        TEST.daten.jobs.push({ id: 'jpb1', job_number: '99999-0001', fa_nr: '2026000111', plan_status: 'ruesten', planned_from: '2026-11-20', target_quantity: 800, machine_id: m && m.id });
+        TEST.daten.jobs.push({ id: 'jpb1', job_number: '99999-0001', fa_nr: '2026000111', plan_status: 'ruesten', planned_from: '2026-11-20', target_quantity: 800, machine_id: m && m.id, material_bez: '1.4305', material_dm: 12 });
         // Im Pad hat die Produktion G-2 als benutzte Lehre angegeben
         TEST.daten.prod_selbstpruefung = [{ id: 'ps1', job_id: 'jpb1', hoco_nr: '99999-0001', werte: { _lehren: { liste: [{ text: 'Gewindelehrdorn M2 6H', pm_id: 'g2', nr: 'G-2' }] } } }]; }""", [STAMM, PM])
     pg.evaluate("location.hash='#/qs'"); pg.wait_for_timeout(800)
@@ -63,6 +63,8 @@ with sync_playwright() as p:
     pg.click("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]"); pg.wait_for_selector("[data-pbcheckliste]"); pg.wait_for_timeout(300)
     pg.click("button:has-text('Alle abhaken')"); pg.click("#pb-check-quittieren"); pg.wait_for_selector("#pb-blatt"); pg.wait_for_timeout(1500)
     pruefe(pg.locator("[data-pbpmist='n2']").count() == 0, "Messschieber ohne Wahl")
+    mt = pg.inner_text("#pb-mat-werkstoff") if pg.locator("#pb-mat-werkstoff").count() else ""
+    pruefe("1.4305 rd 12 mm" in mt, "Material-Zeile mit Durchmesser (1.1125.1): " + mt)
     nrn = pg.eval_on_selector_all("#pb-tabelle tbody tr:not(.pb-abschnitt) td:first-child", "els => els.map(e => e.textContent.trim())")
     pruefe(nrn == ["1", "2", "3", "4", "5", "6", "7"], "fortlaufend nummeriert: %s" % nrn)
     t1 = pg.inner_text("[data-pbpmist='n1']")

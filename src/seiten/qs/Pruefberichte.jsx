@@ -49,7 +49,7 @@ import {
   ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
   bestaetigungVon, stammBestaetigen, aqlLlAusErp, aqlArtikelAusErp, artenAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
-  materialZeileHtml, matMpl, istWerkstoffZeile, ohneWerkstoff, werkstoffAus,
+  materialZeileHtml, matMpl, istWerkstoffZeile, ohneWerkstoff, materialText, materialZeileText,
 } from "../../daten/pruefbericht.js";
 
 // Offenes Protokoll und Suche bleiben beim Reiterwechsel
@@ -329,13 +329,6 @@ async function altGeprueft(t) {
 
 // Material samt Durchmesser aus dem Auftrag (seit 1.786.0, Wunsch Patrick
 // 24. November 2026: „bei Material soll auch Durchmesser stehen, ist wichtig“)
-function materialText(j) {
-  const bez = String((j && j.material_bez) || "").trim();
-  const dm = j && j.material_dm;
-  if (!bez) return dm ? "Ø " + dm + " mm" : "";
-  if (!dm || /\b(rd|sw|vk|ø|rohr)\b|\d+\s*x\s*\d/i.test(bez)) return bez;
-  return bez + " · Ø " + dm + " mm";
-}
 
 // ---------- Neues Protokoll ----------
 // Masse und Vorgaben kommen aus den Stammdaten der HOCO Nr.
@@ -1602,7 +1595,7 @@ function Protokoll({ p, zurueck }) {
         </div>
 
         {/* Material-Zeile nur bei der Erstteilprüfung (Patrick 7. Dezember 2026: „brauchts hier nicht, nur bei Prüfbericht von Erstteil“) */}
-        {art === "erstteil" ? <MaterialZeile k={w.kopf} werkstoff={werkstoffAus(w.kopf.zeilen, w.kopf.material)} schreibt={schreibt} setzen={kopfSetzen} /> : null}
+        {art === "erstteil" ? <MaterialZeile k={w.kopf} werkstoff={materialZeileText(w.kopf.zeilen, w.kopf.material)} schreibt={schreibt} setzen={kopfSetzen} /> : null}
         <PmIstCtx.Provider value={schreibt ? pmIstWahl : null}>
         {art === "aql" ? <AqlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
           : art === "ll" ? <LlTabelle zeilen={zeilen} w={w} schreibt={schreibt} aendern={aendern} />
@@ -2603,7 +2596,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     + "<h1>Prüfprotokoll</h1>"
     + "<div class='pbp-kf'>" + felder.filter(([, x]) => x).map(([n, x]) => "<div><small>" + h(n) + "</small>" + h(x) + "</div>").join("") + "</div>"
     // Material-Zeile nur bei der Erstteilprüfung (seit 1.1114.1)
-    + (art === "erstteil" ? materialZeileHtml(k, werkstoffAus(k.zeilen, k.material)) : "")
+    + (art === "erstteil" ? materialZeileHtml(k, materialZeileText(k.zeilen, k.material)) : "")
     + "<table" + (art === "aql" ? " style='table-layout:fixed'" : "") + ">"
     + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:14%'><col style='width:18%'></colgroup>" : "")
     + "<thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th>" + (art === "aql" ? "<th>Bemerkung</th>" : "") + "</tr></thead><tbody>" + koerper + "</tbody></table>"
