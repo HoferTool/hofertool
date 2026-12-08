@@ -232,6 +232,29 @@ begin
     'winkalk', jsonb_build_object('kopf',k,'staffeln',st,'avg',avgs,'zusatz',z));
 end $function$;
 
+-- ---------- In WinKalk geänderte Kalkulationen nachziehen (seit 1.1127.2) ----------
+-- WinKalk ändert eine Kalkulation manchmal, ohne die Speicherzeit nachzuführen (20267598: Herstellkosten
+-- 164.36 bei der Übernahme, später 161.91). Unterscheidet sich die WinKalk-Fassung von der übernommenen
+-- und hat niemand die Kalkulation im HOFER-ERP gespeichert, wird sie neu übernommen; die App baut sie
+-- beim Öffnen genau nach (winkalkBau.js, winkalkStand fehlt dann wieder).
+create or replace function public.gw_kalk_nachziehen() returns jsonb language plpgsql as $function$
+declare r record; d jsonb; liste jsonb := '[]'::jsonb;
+begin
+  for r in select k.id, k.nr, k.winkalk, k.geaendert_am, k.geaendert_von from kalkulationen k
+      where k.nr in (select distinct daten->>'Kalkulationsnummer' from gewatec_roh where quelle = 'tblKLKKopf') loop
+    if not (r.geaendert_von is null or to_char(r.geaendert_am at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS') = r.winkalk->'kopf'->>'SaveDateTime') then continue; end if;
+    d := gw_kalk_bauen(r.nr);
+    if d is null or d->'winkalk' = r.winkalk then continue; end if;
+    update kalkulationen set daten = d - 'winkalk', winkalk = d->'winkalk', kunde = d->'kopf'->>'kunde', artikel = d->'kopf'->>'artikel',
+      vorschau = jsonb_build_object('mengen', coalesce((select jsonb_agg((s->>'menge')::numeric order by o) from jsonb_array_elements(d->'staffeln') with ordinality t(s, o)
+                where coalesce(nullif(s->>'menge', ''), '0')::numeric > 0), '[]'::jsonb),
+        'preis', nullif(d->'staffeln'->0->>'angebot', '')::numeric, 'waehrung', 'CHF', 'pe', coalesce(nullif(d->'preis'->>'pe', '')::int, 1))
+      where id = r.id;
+    liste := liste || to_jsonb(r.nr);
+  end loop;
+  return liste;
+end $function$;
+
 -- ---------- Gewatec-Lieferscheine, -Rechnungen und -Gutschriften als echte Belege ----------
 -- Wunsch Patrick 3. Dezember 2026: „übernimm alles was vom gewatec abgleich laufend alle 15 min kommt als
 -- echte belege … alles was neu kommt, seit wir den automatischen abgleich gestartet haben, nicht nur rechnungen“.
@@ -787,6 +810,13 @@ begin
     z := z || jsonb_build_object('kalkulationen_neu', coalesce((z->>'kalkulationen_neu')::int, 0) + 1);
     kalk_neu := kalk_neu || to_jsonb(v_nr);
   end loop;
+
+  -- 6b. In WinKalk geänderte Kalkulationen nachziehen
+  liste := gw_kalk_nachziehen();
+  if jsonb_array_length(liste) > 0 then
+    z := z || jsonb_build_object('kalkulationen_geaendert', jsonb_array_length(liste));
+    det := det || jsonb_build_object('kalkulationen_geaendert', liste);
+  end if;
 
   z := jsonb_build_object('am', now(), 'ok', true, 'zahlen', z, 'hinweise', to_jsonb(hinweise),
     'geliefert', (select jsonb_object_agg(x.quelle, x.anz) from (select quelle, count(*) anz from gewatec_roh group by quelle) x));

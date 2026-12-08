@@ -2325,3 +2325,8 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1122.2 (7. Dezember 2026): Dominiks HOFERTIME-Video nur noch die Fans beim Abklatschen (3 s, ohne Ton, in der Datenbank ersetzt), Einblendung 6 s.
 
 - 1.1127.1 (8. Dezember 2026): Entsorgungstermine 2027 Lohn-Ammannsegg (Grünabfuhr, Karton, Papiersammlung, Häckseldienst, ohne Kehricht) als 56 Einzeltermine in die Tabelle kalender eingetragen; Häckseldienst bekommt das Zeichen 🌿.
+
+## 1.1127.2 (8. Dezember 2026) – Kalkulation: WinKalk-Nachträge und Material je Stück
+
+- `gw_kalk_nachziehen()` (sql/kalk-winkalk-nachziehen.sql, im Abgleich Schritt 6b): Kalkulationen, die in WinKalk nach der Übernahme nochmals geändert wurden und im HOFER-ERP nicht von Hand gespeichert sind, werden neu übernommen (betraf 20267581, 20267589, 20267590, 20267598).
+- `winkalkBauen`: WinKalk speichert die Materialkosten bei manchen Kalkulationen je Stück statt je Stückzahleinheit; die Einheit wird jetzt am Material erkannt. 45 Kalkulationen neu gebaut, das Material steht wieder in der Materialzeile statt im Ausgleich.

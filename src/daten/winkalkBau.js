@@ -120,7 +120,11 @@ export function winkalkBauen(daten, winkalk, maschinen) {
     if (!ws || !(n(s.menge) > 0)) return;
     const eigen = Object.fromEntries(Object.entries(s.mat || {}).filter(([, v]) => String(v ?? "").trim()));
     const mat = materialRechnen({ ...(k.material || {}), ...eigen }, n(s.menge));
-    const soll = n(ws.MaterialGesamtkosten1) / se, einzel = n(ws.MaterialEinzelkosten) / se;
+    // WinKalk speichert die Materialkosten meist je Stückzahleinheit, bei manchen Kalkulationen
+    // aber je Stück (z. B. Einsatz in kg je 100 Stk). Die Einheit nehmen, die zum Material passt.
+    const basis = (n(mat.roh) - n(mat.gutschrift)) / n(s.menge);
+    const f = se !== 1 && basis > 0 && Math.abs(n(ws.MaterialEinzelkosten) - basis) < Math.abs(n(ws.MaterialEinzelkosten) / se - basis) ? 1 : se;
+    const soll = n(ws.MaterialGesamtkosten1) / f, einzel = n(ws.MaterialEinzelkosten) / f;
     if (Math.abs(mat.jeStk - soll) < 0.00005) return;
     const kgStk = mat.kg / n(s.menge);
     s.mat = { ...(s.mat || {}) };
