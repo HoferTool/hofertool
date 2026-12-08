@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1127.0 (8. Dezember 2026): Gridfinity Fingerloch-Seite, Scoop-Radius
+- Fingerloch wahlweise vorne, links, rechts oder hinten (`griffSeite`, `ringOffen` dreht die Lücke). Scoop: Radius je Element selbst eingeben (`r`, 3 bis Fachhöhe, darf bis zur nächsten Wand gehen), Knopf „Radius automatisch“.
+
 ## 1.1126.0 (8. Dezember 2026): Prüfbericht-Index vom Auftrag, je Index eigene Prüfmasse
 
 Patrick: „index soll von auftrag kommen, fals neuer index muss eine Prüfung gemacht werden durch qs, soll aber alle berichte in einem anzeigen aber mit index wählbar“. Ein neues Protokoll nimmt den Index des Auftrags (`jobs.wbg_index`), sonst den der Stammdaten. Ist der Index neu (anders als der Stamm und nicht im Archiv), fragt die App „Neuer Index X“ und öffnet die Vorlage für X (Masse des bisherigen Index als Ausgangslage); erst nach „Prüfmasse OK“ geht das Protokoll auf. Beim Wechsel wandern Masse, Kopf und Visum des bisherigen Index nach `pruef_stamm.kopf._indexe` (kein SQL), Aufträge mit altem Index nehmen ihre eigenen Masse. Vorlagen-Liste: eine Zeile je HOCO Nr. mit Index-Auswahl (Visum und Prot. je Index), in der Vorlage oben Index-Auswahl, abgeschlossene Protokolle zeigen ihren Index (Filter, sobald es mehrere gibt). Prüfstand `pb_index_auftrag.py`.

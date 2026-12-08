@@ -156,13 +156,19 @@ function elementePruefen(liste, fx, fy) {
     if (bis - von < 0.02) { bis = Math.min(1, von + 0.02); von = bis - 0.02; }
     // Wände nur innen, Leiste und Scoop dürfen an der Aussenwand hängen
     const p = typ === "wand" ? z(w.p, 0.005, 0.995) : z(w.p, 0, 1);
-    return { typ, a: w.a, p, von, bis, s: w.s < 0 ? -1 : 1 };
+    // Radius des Scoops selbst wählbar (seit 1.1127.0, Patrick); ohne Wert automatisch
+    const rr = Number(w.r);
+    return { typ, a: w.a, p, von, bis, s: w.s < 0 ? -1 : 1, ...(typ === "scoop" && rr > 0 ? { r: Math.min(60, Math.max(3, rr)) } : {}) };
   });
 }
 
 // Wo die Elemente in der Box liegen (für Anklicken und Ziehen in der
 // Vorschau): Innenmasse und je Element ein Kasten in mm, Boxmitte = 0,
 // Boden der Füsse = 0
+// Scoop-Radius: eigener Wert, sonst wie bisher automatisch; nie höher als das Fach
+export function scoopRadius(w, hoehe) {
+  return w.r ? Math.min(w.r, hoehe - 0.5) : Math.min(20, hoehe * 0.6);
+}
 export function elementeLage(eingabe) {
   const b = boxPruefen(eingabe);
   const { W, D, H } = boxMasse(b);
@@ -171,7 +177,7 @@ export function elementeLage(eingabe) {
   const teile = b.elemente.map((w) => {
     const L = w.a === "x" ? id : iw, Q = w.a === "x" ? iw : id;
     const q = -Q / 2 + w.p * Q, u0 = -L / 2 + w.von * L, u1 = -L / 2 + w.bis * L;
-    const breit = w.typ === "wand" ? tw / 2 : w.typ === "scoop" ? Math.min(20, (oben - boden) * 0.6) : 12;
+    const breit = w.typ === "wand" ? tw / 2 : w.typ === "scoop" ? scoopRadius(w, oben - boden) : 12;
     const v0 = w.typ === "wand" ? q - breit : w.s > 0 ? q : q - breit, v1 = w.typ === "wand" ? q + breit : w.s > 0 ? q + breit : q;
     const z0 = boden, z1 = w.typ === "scoop" ? boden + breit : oben;
     return w.a === "x" ? { a: w.a, x0: v0, x1: v1, y0: u0, y1: u1, z0, z1 } : { a: w.a, x0: u0, x1: u1, y0: v0, y1: v1, z0, z1 };
@@ -179,6 +185,7 @@ export function elementeLage(eingabe) {
   return { iw, id, tw, boden, oben, teile, elemente: b.elemente };
 }
 
+export const GRIFF_SEITEN = ["vorne", "links", "rechts", "hinten"];
 export function boxPruefen(b) {
   const z = (v, min, max, std) => { v = Number(v); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : std; };
   return {
@@ -187,6 +194,8 @@ export function boxPruefen(b) {
     fx: Math.round(z(b.fx, 1, 20, 1)), fy: Math.round(z(b.fy, 1, 20, 1)),
     rand: !!b.rand, magnete: !!b.magnete, magD: z(b.magD, 3, 7, 6.5), magH: z(b.magH, 1, 4, 2.4),
     griff: !!b.griff,
+    // seit 1.1127.0 (Patrick: „dass es auch auf der Seite sein kann“)
+    griffSeite: GRIFF_SEITEN.includes(b.griffSeite) ? b.griffSeite : "vorne",
     einlage: b.einlage && b.einlage.id ? { id: String(b.einlage.id), name: String(b.einlage.name || "Einlage") } : null,
     elemente: elementePruefen(b.elemente, Math.round(z(b.fx, 1, 20, 1)), Math.round(z(b.fy, 1, 20, 1))),
   };
@@ -226,12 +235,22 @@ function cPfad(W, D, R, g, st = 6) {
 }
 // Querschnitt (Liste {W, D, R, z}, im (aussen, z)-Sinn gegen den Uhrzeiger)
 // als offener Ring ziehen, beide Enden mit dem Querschnitt schliessen
-function ringOffen(n, ebenen, g) {
-  const boegen = ebenen.map((e) => cPfad(e.W, e.D, e.R, g).map(([x, y]) => [x, y, e.z]));
+// seite (seit 1.1127.0): die Lücke wird vorne gebaut und dann gedreht;
+// für links/rechts sind Breite und Tiefe dafür vertauscht. Reine Drehungen,
+// darum bleibt die Richtung der Dreiecke richtig.
+const DREH = {
+  vorne: ([x, y, z]) => [x, y, z], hinten: ([x, y, z]) => [-x, -y, z],
+  links: ([x, y, z]) => [y, -x, z], rechts: ([x, y, z]) => [-y, x, z],
+};
+function ringOffen(n0, ebenen, g, seite = "vorne") {
+  const T = DREH[seite] || DREH.vorne, quer = seite === "links" || seite === "rechts";
+  const n = { d: (A, B, C) => dreieck(n0, T(A), T(B), T(C)) };
+  const dreieck_ = (_, A, B, C) => n.d(A, B, C);
+  const boegen = ebenen.map((e) => cPfad(quer ? e.D : e.W, quer ? e.W : e.D, e.R, g).map(([x, y]) => [x, y, e.z]));
   const K = boegen.length, m = boegen[0].length;
   for (let k = 0; k < K; k++) {
     const a = boegen[k], b = boegen[(k + 1) % K];
-    for (let i = 0; i < m - 1; i++) { dreieck(n, a[i], a[i + 1], b[i + 1]); dreieck(n, a[i], b[i + 1], b[i]); }
+    for (let i = 0; i < m - 1; i++) { dreieck_(n, a[i], a[i + 1], b[i + 1]); dreieck_(n, a[i], b[i + 1], b[i]); }
   }
   // Stirnflächen: Anfang (x = +g) zeigt nach −x, Ende (x = −g) nach +x
   for (const [idx, nach] of [[0, -1], [m - 1, 1]]) {
@@ -242,7 +261,7 @@ function ringOffen(n, ebenen, g) {
     for (const [a, b, c] of faces) {
       const A = pk[a], B = pk[b], C = pk[c];
       const nx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]);
-      if ((nx > 0) === (nach > 0)) dreieck(n, A, B, C); else dreieck(n, A, C, B);
+      if ((nx > 0) === (nach > 0)) dreieck_(n, A, B, C); else dreieck_(n, A, C, B);
     }
   }
 }
@@ -250,7 +269,8 @@ function ringOffen(n, ebenen, g) {
 export function griffMasse(b) {
   const { W, H } = boxMasse(b);
   const boden = Math.min(GF.fussH + b.boden, H - 1);
-  const w = Math.max(0, Math.min(30, W - 2 * GF.boxR - 4));
+  const quer = b.griffSeite === "links" || b.griffSeite === "rechts";
+  const w = Math.max(0, Math.min(30, (quer ? boxMasse(b).D : W) - 2 * GF.boxR - 4));
   const tief = Math.max(0, Math.min(15, (H - boden) * 0.55));
   return { w, tief, r: Math.min(w / 2, tief), moeglich: w >= 10 && tief >= 4 };
 }
@@ -293,7 +313,7 @@ export function boxNetz(eingabe, einlage = null) {
   if (griff) {
     const band = (z0, z1, g) => ringOffen(n, [
       { W, D, R, z: z0 }, { W, D, R, z: z1 },
-      { W: W - 2 * t, D: D - 2 * t, R: R - t, z: z1 }, { W: W - 2 * t, D: D - 2 * t, R: R - t, z: z0 }], g);
+      { W: W - 2 * t, D: D - 2 * t, R: R - t, z: z1 }, { W: W - 2 * t, D: D - 2 * t, R: R - t, z: z0 }], g, b.griffSeite);
     // runder Grund in Stufen, darüber volle Breite; je Stufe 0.02 mm Überlappung
     const st = 16, g0 = gm.w / 2 - gm.r;
     for (let k = 0; k < st; k++) {
@@ -358,7 +378,8 @@ export function boxNetz(eingabe, einlage = null) {
       else quader(n, a0, q - tw / 2, boden - 0.1, a1, q + tw / 2, oben);
     } else if (w.typ === "scoop") {
       // Griffmulde (Gridfinity „scoop“): Hohlkehle vom Boden zur Wand
-      const r = Math.min(20, hoehe * 0.6, platz(w) / 2);
+      // eigener Radius darf das Fach bis zur nächsten Wand füllen, der automatische nur die Hälfte
+      const r = Math.min(scoopRadius(w, hoehe), w.r ? platz(w) - 0.5 : platz(w) / 2);
       if (r < 3 || a1 - a0 < 5) continue;
       const zf = boden - 0.1, st = 12;
       const prof = [[0, zf], [r + 0.1, zf]];
@@ -397,7 +418,7 @@ export function boxNetz(eingabe, einlage = null) {
       const q = [e(0, z0), e(0, H + 3.9), e(0.5, H + 3.9), e(1.9, H + 2.5), e(1.9, H + 0.7)];
       if (t < 2.6) q.push(e(2.6, H), e(t, H - stuetze));
       q.push(e(t, z0));
-      ringOffen(n, q, gm.w / 2);
+      ringOffen(n, q, gm.w / 2, b.griffSeite);
     } else verbinden(n, profil, true);
   }
   return fertig(n, b);

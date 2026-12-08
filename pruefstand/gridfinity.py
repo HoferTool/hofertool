@@ -98,6 +98,16 @@ with sync_playwright() as p:
     pruefe(kanten_geschlossen(tg) == 0 and masse(vg) == masse(v), "Fingerloch: Netz geschlossen, Masse gleich %s" % masse(vg))
     vorne = [p for p in vg if p[1] < -20.5 and p[2] > 20 and abs(p[0]) < 5]
     pruefe(not vorne, "Fingerloch: vorne in der Mitte oben kein Material (%d Punkte)" % len(vorne))
+    # Fingerloch auf der Seite (1.1127.0): links und rechts, Netz geschlossen
+    for seite, test in [("links", lambda p: p[0] < -41 and p[2] > 20 and abs(p[1]) < 4), ("rechts", lambda p: p[0] > 41 and p[2] > 20 and abs(p[1]) < 4)]:
+        pg.click("[data-gf-griffseite-wahl='%s']" % seite); pg.wait_for_timeout(500)
+        name, vs, ts = lade_stl(pg)
+        weg = [p for p in vs if test(p)]
+        if seite == "links": pg.screenshot(path=BILD + "/gf-fingerloch-seite.png")
+        # vorne bleibt die Wand ganz: oben vorne gibt es Punkte beidseits der Mitte (Ecken)
+        vorn2 = [p for p in vs if p[1] < -20.5 and p[2] > 24]
+        pruefe(kanten_geschlossen(ts) == 0 and masse(vs) == masse(v) and not weg and min(abs(p[0]) for p in vorn2) > 30, "Fingerloch %s: geschlossen %d, Seite offen (%d), Masse %s" % (seite, kanten_geschlossen(ts), len(weg), masse(vs)))
+    pg.click("[data-gf-griffseite-wahl='vorne']"); pg.wait_for_timeout(300)
     pg.click("[data-gf='griff']"); pg.wait_for_timeout(300)
     pruefe(masse(v) == [83.5, 41.5, 24.9], "STL Masse %s" % masse(v))
     pruefe(kanten_geschlossen(tri) == 0 and volumen(v, tri) > 0, "Box geschlossen, Flächen nach aussen (Volumen %.0f mm³)" % volumen(v, tri))
@@ -130,6 +140,18 @@ with sync_playwright() as p:
     name, v, tri = lade_stl(pg)
     pruefe(kanten_geschlossen(tri) == 0 and volumen(v, tri) > mit, "Box mit neuen Elementen geschlossen")
     # neue Wand wählen, in der Vorschau eine Stelle mit Griff suchen und ziehen
+    # Scoop-Radius selbst wählen (1.1127.0): kleiner Radius = weniger Material, Netz geschlossen
+    vol_auto = volumen(v, tri); sc = vorher + 2
+    if "aktiv" not in (pg.get_attribute("[data-gf-element='%d']" % sc, "class") or ""): pg.click("[data-gf-element='%d']" % sc); pg.wait_for_timeout(300)
+    pruefe("Automatisch" in pg.inner_text("[data-gf-elemente]"), "Scoop: Radius zuerst automatisch")
+    pg.fill("[data-gf='scoopR']", "4"); pg.press("[data-gf='scoopR']", "Enter"); pg.wait_for_timeout(500)
+    pg.locator("[data-gf='scoopR']").scroll_into_view_if_needed(); pg.screenshot(path=BILD + "/gf-scoop-radius.png")
+    name, vr, tr = lade_stl(pg)
+    pruefe(kanten_geschlossen(tr) == 0 and volumen(vr, tr) < vol_auto - 20, "Scoop Radius 4 mm: weniger Material (%.0f < %.0f)" % (volumen(vr, tr), vol_auto))
+    pg.click("[data-gf-scoop-auto]"); pg.wait_for_timeout(500)
+    name, vr, tr = lade_stl(pg)
+    pruefe(abs(volumen(vr, tr) - vol_auto) < 1, "Scoop: zurück auf automatisch")
+    pg.wait_for_timeout(800)
     wand = vorher
     pg.click("[data-gf-element='%d']" % wand); pg.wait_for_timeout(300)
     text0 = pg.inner_text("[data-gf-element='%d']" % wand)

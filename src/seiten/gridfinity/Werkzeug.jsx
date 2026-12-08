@@ -13,7 +13,7 @@ import Schublade, { SCHUBLADE_VORGABE, schubladePruefen } from "./Schublade.jsx"
 import {
   BOX_VORGABE, PLATTE_VORGABE, boxPruefen, plattePruefen, boxMasse, platteMasse,
   boxNetz, platteNetz, verbinderNetz, distanzNetz, distanzPlan, distanzDruck, stlBinaer, netzeVereinen, GF,
-  DRUCKER, aufteilen, stueckArten, stueckeVorschau, elementeLage, EINLAGE_Z, griffMasse,
+  DRUCKER, aufteilen, stueckArten, stueckeVorschau, elementeLage, EINLAGE_Z, griffMasse, GRIFF_SEITEN,
 } from "./geometrie.js";
 
 const SPEICHER = "hofer.gridfinity";
@@ -694,6 +694,15 @@ export default function Werkzeug() {
                 ))}
                 {!box.elemente.length && <li className="gfn-text">Keine Elemente: ein grosses Fach.</li>}
               </ul>
+              {sel && sel.typ === "scoop" && (() => {
+                const auto = Math.min(20, (lage.oben - lage.boden) * 0.6), maxR = lage.oben - lage.boden - 0.5;
+                return <>
+                  <Zahl titel="Radius" name="scoopR" wert={Math.round((sel.r || auto) * 10) / 10} min={3} max={Math.max(3, Math.floor(maxR))} schritt={1} einheit="mm"
+                    setzen={(v) => elementAendern({ r: v })}
+                    hinweis={sel.r ? "Eigener Wert, höchstens " + mm(maxR) + " mm (Höhe des Fachs)" : "Automatisch"} />
+                  {sel.r && <button type="button" className="knopf" data-gf-scoop-auto onClick={() => elementAendern({ r: undefined })}>Radius automatisch</button>}
+                </>;
+              })()}
               {sel && <div className="gfn-elementknoepfe">
                 <button type="button" className="knopf" data-gf-drehen onClick={() => elementAendern({ a: sel.a === "x" ? "y" : "x" })}>Drehen</button>
                 {sel.typ !== "wand" && <button type="button" className="knopf" data-gf-seite onClick={() => elementAendern({ s: -sel.s })}>Seite wechseln</button>}
@@ -705,8 +714,16 @@ export default function Werkzeug() {
               <h3>Ausführung</h3>
               <Schalter titel="Stapelrand" name="rand" an={box.rand} setzen={b("rand")} text="Boxen lassen sich aufeinander stellen" />
               <Schalter titel="Magnetlöcher" name="magnete" an={box.magnete} setzen={b("magnete")} text="Vier je Feld unten in den Füssen" />
-              {(() => { const g = griffMasse(box); return <Schalter titel="Fingerloch vorne" name="griff" an={!!box.griff} setzen={b("griff")}
-                text={g.moeglich ? `Runde Aussparung oben in der Vorderwand, ${mm(g.w)} mm breit, ${mm(g.tief)} mm tief, zum Herausheben` : "Box zu niedrig dafür"} />; })()}
+              {(() => { const g = griffMasse(box), wo = { vorne: "Vorderwand", hinten: "Rückwand", links: "linken Wand", rechts: "rechten Wand" }[box.griffSeite || "vorne"];
+                return <Schalter titel="Fingerloch" name="griff" an={!!box.griff} setzen={b("griff")}
+                text={g.moeglich ? `Runde Aussparung oben in der ${wo}, ${mm(g.w)} mm breit, ${mm(g.tief)} mm tief, zum Herausheben` : "Box zu niedrig dafür"} />; })()}
+              {box.griff && <div className="gfn-wahl gfn-wahl--klein" data-gf-griffseite>
+                {GRIFF_SEITEN.map((w) => (
+                  <button key={w} type="button" data-gf-griffseite-wahl={w}
+                    className={"gfn-wahl__knopf" + ((box.griffSeite || "vorne") === w ? " aktiv" : "")}
+                    onClick={() => b("griffSeite")(w)}>{w[0].toUpperCase() + w.slice(1)}</button>
+                ))}
+              </div>}
               {box.magnete && <MagnetMasse d={box.magD} h={box.magH} setD={b("magD")} setH={b("magH")} />}
               <Zahl titel="Wand" name="wand" wert={box.wand} setzen={b("wand")} min={0.8} max={3} schritt={0.2} einheit="mm" />
               <Zahl titel="Boden" name="boden" wert={box.boden} setzen={b("boden")} min={0.6} max={5} schritt={0.2} einheit="mm" />
