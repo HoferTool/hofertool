@@ -7,8 +7,10 @@
 --  Computer wieder herunter (Wunsch Patrick, 12. Oktober 2026).
 --
 --  Diese Datei legt dafür die Ablage „temp“ an:
---    - nicht öffentlich, höchstens 500 MB je Datei (seit Supabase Pro; die Grenze des
---      ganzen Projekts unter Storage → Settings muss mindestens so hoch sein)
+--    - nicht öffentlich, höchstens 50 GB je Datei (seit 1.1128.0, vorher 500 MB;
+--      die Grenze des ganzen Servers, FILE_SIZE_LIMIT beim Dienst „storage“ in
+--      /opt/supabase, muss mindestens so hoch sein; grosse Dateien gehen in
+--      Stücken hoch, siehe src/daten/temp.js)
 --    - jede Datei liegt im Ordner <Konto-Kennung>/…
 --    - Lesen, Hochladen, Ändern und Löschen nur im eigenen Ordner.
 --      Das prüft die Datenbank, nicht die App: auch Admins sehen
@@ -21,8 +23,8 @@
 -- =================================================================
 
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('temp', 'temp', false, 524288000)
-on conflict (id) do update set public = false, file_size_limit = 524288000;
+values ('temp', 'temp', false, 53687091200)
+on conflict (id) do update set public = false, file_size_limit = 53687091200;
 
 -- Ohne "drop": so läuft die Datei auch über die Supabase-Verbindung
 -- ohne Rückfrage, und mehrfach Ausführen schadet nicht.

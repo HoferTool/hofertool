@@ -18,9 +18,15 @@ export const TEMP_MS = TEMP_STUNDEN * 3600000;
 // Wann eine Datei gelöscht wird
 export const wegAm = (am) => new Date(new Date(am).getTime() + TEMP_MS);
 // Grenze je Datei, gleich wie in der Ablage (sql/temp-ordner.sql). Seit
-// Supabase Pro 500 MB statt 50, damit auch längere Handyvideos gehen.
-export const TEMP_MAX_MB = 500;
-export const TEMP_MAX = TEMP_MAX_MB * 1024 * 1024;
+// 1.1128.0 50 GB statt 500 MB (Wunsch Patrick 8. Dezember 2026: „mach
+// 50gb … will nicht beschränkt sein“). Möglich, weil grosse Dateien in
+// Stücken hochgehen (tempStueckweise), sonst sperrt Cloudflare über 100 MB.
+export const TEMP_MAX_GB = 50;
+export const TEMP_MAX = TEMP_MAX_GB * 1024 * 1024 * 1024;
+export const TEMP_MAX_TEXT = TEMP_MAX_GB + " GB";
+// Ab dieser Grösse in Stücken; Supabase verlangt genau 6 MB je Stück
+const STUECK = 6 * 1024 * 1024;
+const STUECKWEISE_AB = 20 * 1024 * 1024;
 
 const ordner = () => alt.profil && alt.profil.id;
 
@@ -56,13 +62,71 @@ export async function tempListe() {
   return liste;
 }
 
-export async function tempHochladen(datei) {
+// fortschritt(anteil 0…1) ist freiwillig
+export async function tempHochladen(datei, fortschritt) {
   const id = ordner();
   if (!id) throw new Error("Nicht angemeldet.");
-  if (datei.size > TEMP_MAX) throw new Error(datei.name + " ist grösser als " + TEMP_MAX_MB + " MB.");
-  const r = await alt.db.storage.from(ABLAGE).upload(id + "/" + speicherName(datei.name), datei,
+  if (datei.size > TEMP_MAX) throw new Error(datei.name + " ist grösser als " + TEMP_MAX_TEXT + ".");
+  const pfad = id + "/" + speicherName(datei.name);
+  if (datei.size >= STUECKWEISE_AB) return tempStueckweise(datei, pfad, fortschritt);
+  const r = await alt.db.storage.from(ABLAGE).upload(pfad, datei,
     { contentType: datei.type || "application/octet-stream", upsert: false });
   if (r.error) throw r.error;
+}
+
+// Grosse Dateien nach dem TUS-Verfahren (fortsetzbares Hochladen, das
+// Supabase eingebaut hat): erst die Datei anmelden, dann Stück für Stück
+// schicken. Jede Anfrage bleibt so klein, dass Cloudflare (höchstens 100 MB
+// je Anfrage) sie durchlässt. Ein Stück, das scheitert, wird bis zu fünfmal
+// neu geschickt, die schon angekommenen bleiben.
+async function tempStueckweise(datei, pfad, fortschritt) {
+  const s = await alt.db.auth.getSession();
+  const token = s && s.data && s.data.session && s.data.session.access_token;
+  if (!token) throw new Error("Nicht angemeldet.");
+  const b64 = (t) => btoa(unescape(encodeURIComponent(t)));
+  const basis = alt.SUPABASE_URL + "/storage/v1/upload/resumable";
+  const kopf = { authorization: "Bearer " + token, apikey: alt.SUPABASE_KEY, "tus-resumable": "1.0.0" };
+  const fehlerAus = async (r) => {
+    let t = ""; try { t = await r.text(); } catch (f) { /* egal */ }
+    try { const j = JSON.parse(t); t = j.message || j.error || t; } catch (f) { /* Text */ }
+    return new Error("Hochladen fehlgeschlagen (" + r.status + ")" + (t ? ": " + String(t).slice(0, 200) : ""));
+  };
+  const anmelden = await fetch(basis, { method: "POST", headers: { ...kopf,
+    "upload-length": String(datei.size), "x-upsert": "false",
+    "upload-metadata": "bucketName " + b64(ABLAGE) + ",objectName " + b64(pfad)
+      + ",contentType " + b64(datei.type || "application/octet-stream") + ",cacheControl " + b64("3600") } });
+  if (!anmelden.ok) throw await fehlerAus(anmelden);
+  // Nur die Kennung aus „Location“ nehmen und an die eigene Adresse hängen:
+  // hinter dem Tunnel meldet der Server sonst eine innere Adresse (http://…)
+  const ort = anmelden.headers.get("location") || "";
+  const kennung = ort.split("/").filter(Boolean).pop();
+  if (!kennung) throw new Error("Hochladen fehlgeschlagen: keine Upload-Adresse vom Server.");
+  const ziel = basis + "/" + kennung;
+  let stand = 0, versuche = 0;
+  while (stand < datei.size) {
+    const stueck = datei.slice(stand, Math.min(stand + STUECK, datei.size));
+    let r = null;
+    try {
+      r = await fetch(ziel, { method: "PATCH", headers: { ...kopf,
+        "upload-offset": String(stand), "content-type": "application/offset+octet-stream" }, body: stueck });
+    } catch (f) { r = null; }
+    if (r && r.ok) {
+      const neu = +r.headers.get("upload-offset");
+      stand = neu > stand ? neu : stand + stueck.size;
+      versuche = 0;
+      if (fortschritt) fortschritt(stand / datei.size);
+      continue;
+    }
+    if (r && r.status < 500 && r.status !== 409 && r.status !== 423) throw await fehlerAus(r);
+    if (++versuche > 5) throw r ? await fehlerAus(r) : new Error("Hochladen fehlgeschlagen: keine Verbindung.");
+    await new Promise((ok) => setTimeout(ok, 1000 * versuche));
+    // Nachfragen, wie viel schon angekommen ist, und dort weitermachen
+    try {
+      const h = await fetch(ziel, { method: "HEAD", headers: kopf });
+      const da = +h.headers.get("upload-offset");
+      if (h.ok && da >= 0) stand = da;
+    } catch (f) { /* beim nächsten Versuch */ }
+  }
 }
 
 export async function tempLoeschen(pfade) {

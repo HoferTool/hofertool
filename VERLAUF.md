@@ -2330,3 +2330,10 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 - `gw_kalk_nachziehen()` (sql/kalk-winkalk-nachziehen.sql, im Abgleich Schritt 6b): Kalkulationen, die in WinKalk nach der Übernahme nochmals geändert wurden und im HOFER-ERP nicht von Hand gespeichert sind, werden neu übernommen (betraf 20267581, 20267589, 20267590, 20267598).
 - `winkalkBauen`: WinKalk speichert die Materialkosten bei manchen Kalkulationen je Stück statt je Stückzahleinheit; die Einheit wird jetzt am Material erkannt. 45 Kalkulationen neu gebaut, das Material steht wieder in der Materialzeile statt im Ausgleich.
+
+## 1.1128.0 (8. Dezember 2026) – Temp-Ordner bis 50 GB je Datei
+
+- Wunsch Patrick („mach 50gb … will nicht beschränkt sein“). Grenze in App (`TEMP_MAX_GB` in `src/daten/temp.js`) und Ablage `temp` (`sql/temp-ordner.sql`, live eingespielt) auf 50 GB.
+- Dateien ab 20 MB gehen nach dem TUS-Verfahren in Stücken von 6 MB hoch (`tempStueckweise`), mit Prozentanzeige und bis zu fünf Wiederholungen je Stück; so stört die Cloudflare-Grenze von 100 MB je Anfrage nicht. Die Adresse für die Stücke baut die App selbst aus der Kennung (der Server meldet hinter dem Tunnel eine innere Adresse).
+- Der Server selbst liess bis dahin nur 50 MB zu (`Tus-Max-Size: 52428800`, `FILE_SIZE_LIMIT` beim Dienst storage in `/opt/supabase`); das muss Patrick auf der VM hochsetzen.
+- Prüfstand `temp_ordner.py` (grosse Datei mit nachgebildetem Server, ein Stück scheitert einmal); `fake-supabase.js` gibt der Sitzung ein `access_token`.

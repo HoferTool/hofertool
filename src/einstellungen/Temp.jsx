@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { alt, useDaten } from "../bruecke.jsx";
 import { betrachter } from "../teile/Betrachter.jsx";
-import { TEMP_MAX, TEMP_MAX_MB, tempListe, tempHochladen, tempLoeschen, tempAdresse, tempVorschauen } from "../daten/temp.js";
+import { TEMP_MAX, TEMP_MAX_TEXT, tempListe, tempHochladen, tempLoeschen, tempAdresse, tempVorschauen } from "../daten/temp.js";
 
 const ruehrbar = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 
@@ -60,15 +60,17 @@ export default function Temp() {
     if (!dateien.length) return;
     const zuGross = dateien.filter((d) => d.size > TEMP_MAX);
     if (zuGross.length) alt.meldung(zuGross.map((d) => d.name).join(", ")
-      + (zuGross.length > 1 ? " sind" : " ist") + " grösser als " + TEMP_MAX_MB + " MB und " + (zuGross.length > 1 ? "werden" : "wird") + " nicht hochgeladen.", "warn");
+      + (zuGross.length > 1 ? " sind" : " ist") + " grösser als " + TEMP_MAX_TEXT + " und " + (zuGross.length > 1 ? "werden" : "wird") + " nicht hochgeladen.", "warn");
     const ok = dateien.filter((d) => d.size <= TEMP_MAX);
     let gut = 0;
     for (const d of ok) {
-      const eintrag = { name: d.name || "Foto", groesse: d.size };
+      const eintrag = { name: d.name || "Foto", groesse: d.size, start: Date.now() + Math.random() };
       setLaeuft((l) => l.concat([eintrag]));
-      try { await tempHochladen(d); gut++; }
+      // Anteil in Prozent anzeigen, damit man bei grossen Videos sieht, dass es läuft
+      const melde = (a) => setLaeuft((l) => l.map((x) => (x.name === eintrag.name && x.groesse === eintrag.groesse && x.start === eintrag.start ? { ...x, anteil: a } : x)));
+      try { await tempHochladen(d, melde); gut++; }
       catch (f) { alt.meldung((d.name || "Datei") + ": " + alt.fehlertext(f), "fehler"); }
-      setLaeuft((l) => l.filter((x) => x !== eintrag));
+      setLaeuft((l) => l.filter((x) => x.start !== eintrag.start));
       neu();
     }
     if (gut) alt.meldung(gut === 1 ? "Hochgeladen." : gut + " Dateien hochgeladen.", "gut");
@@ -131,7 +133,7 @@ export default function Temp() {
     <div className={"temp" + (ziehen ? " temp--ziehen" : "")} id="temp-seite" {...zieh}>
       <h2 className="temp__titel">Mein Temp-Ordner</h2>
       <p className="temp__hinweis">
-        Nur du siehst diese Dateien. Sie bleiben, bis du sie löschst. Höchstens {TEMP_MAX_MB} MB je Datei.
+        Nur du siehst diese Dateien. Sie bleiben, bis du sie löschst. Höchstens {TEMP_MAX_TEXT} je Datei.
       </p>
       <div className="temp__knoepfe">
         {touch && <>
@@ -154,7 +156,7 @@ export default function Temp() {
             <li className="temp__zeile" key={i}>
               <span className="temp__bild temp__bild--leer"><span className="temp__dreht" /></span>
               <span className="temp__text"><b>{l.name}</b>
-                <span className="klein">{groesseText(l.groesse)} · wird hochgeladen …</span></span>
+                <span className="klein">{groesseText(l.groesse)} · wird hochgeladen{l.anteil != null ? " (" + Math.floor(l.anteil * 100) + " %)" : ""} …</span></span>
             </li>
           ))}
         </ul>

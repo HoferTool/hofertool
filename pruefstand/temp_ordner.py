@@ -57,14 +57,58 @@ with sync_playwright() as p:
         fehler.append("Hochladen: %s" % up)
     if pg.locator("[data-temp='icon-192.png']").count() != 1: fehler.append("hochgeladene Datei nicht in der Liste")
     if pg.locator("[data-temp='icon-192.png'] img").count() != 1: fehler.append("keine Vorschau beim Bild")
-    # Zu gross
-    gross = "/tmp/riesig.mov"
-    with open(gross, "wb") as f: f.truncate(501 * 1024 * 1024)
+    # Seit 1.1128.0 bis 50 GB: grosse Dateien gehen in Stücken (TUS) hoch,
+    # Server hier nachgebildet; Stücke genau 6 MB, Pfad im eigenen Ordner
+    tus = {"post": [], "patch": [], "fehlschlag": 1}
+    def tus_route(r):
+        q = r.request
+        if q.method == "POST":
+            tus["post"].append(dict(q.headers))
+            return r.fulfill(status=201, headers={"Location": "http://kong:8000/storage/v1/upload/resumable/abc123",
+                "Access-Control-Expose-Headers": "*", "Tus-Resumable": "1.0.0"}, body="")
+        if q.method == "PATCH":
+            if not q.url.startswith("http://127.0.0.1") and "api.hofertool.ch/storage/v1/upload/resumable/abc123" not in q.url:
+                fehler.append("PATCH an falsche Adresse: " + q.url)
+            # ein Stück scheitert einmal: muss neu geschickt werden
+            if len(tus["patch"]) == 2 and tus["fehlschlag"]:
+                tus["fehlschlag"] = 0
+                return r.fulfill(status=502, body="Bad Gateway")
+            n = len(q.post_data_buffer or b"")
+            off = int(q.headers.get("upload-offset", "-1"))
+            tus["patch"].append((off, n))
+            return r.fulfill(status=204, headers={"Upload-Offset": str(off + n), "Access-Control-Expose-Headers": "*"})
+        if q.method == "HEAD":
+            da = sum(n for _, n in tus["patch"])
+            return r.fulfill(status=200, headers={"Upload-Offset": str(da), "Access-Control-Expose-Headers": "*"})
+        return r.fulfill(status=204, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*",
+            "Access-Control-Allow-Methods": "*", "Access-Control-Expose-Headers": "*"})
+    pg.route("**/storage/v1/upload/resumable**", tus_route)
+    gross = "/tmp/video-gross.mov"
+    with open(gross, "wb") as f: f.write(os.urandom(1024) * (25 * 1024 + 300))
+    groesse = os.path.getsize(gross)
     pg.set_input_files("#temp-datei", [gross])
+    for _ in range(100):
+        if sum(n for _, n in tus["patch"]) >= groesse: break
+        pg.wait_for_timeout(200)
+    if len(tus["post"]) != 1: fehler.append("Grosse Datei: Anmeldung %d mal" % len(tus["post"]))
+    else:
+        h = tus["post"][0]
+        import base64
+        meta = dict((x.split(" ")[0], base64.b64decode(x.split(" ")[1]).decode()) for x in h.get("upload-metadata", "").split(","))
+        if meta.get("bucketName") != "temp" or not meta.get("objectName", "").startswith("u1/") \
+           or not meta.get("objectName", "").endswith("-video-gross.mov"):
+            fehler.append("Grosse Datei: falsche Angaben %s" % meta)
+        if h.get("upload-length") != str(groesse): fehler.append("Grosse Datei: Länge %s" % h.get("upload-length"))
+        if not h.get("authorization", "").startswith("Bearer "): fehler.append("Grosse Datei: ohne Anmeldung")
+    stuecke = tus["patch"]
+    if sum(n for _, n in stuecke) != groesse or any(n != 6 * 1024 * 1024 for _, n in stuecke[:-1]):
+        fehler.append("Grosse Datei: Stücke %s" % stuecke)
+    if [o for o, _ in stuecke] != sorted(set(o for o, _ in stuecke)): fehler.append("Stück doppelt oder durcheinander: %s" % stuecke)
     pg.wait_for_timeout(600)
-    if "grösser als 500 MB" not in pg.inner_text("body"): fehler.append("keine Meldung bei zu grosser Datei")
+    if "Hochgeladen" not in pg.inner_text("body"): fehler.append("Grosse Datei: keine Meldung „Hochgeladen“")
     if pg.evaluate("TEST.protokoll.filter(x => x.art === 'upload' && x.ablage === 'temp').length") != 1:
-        fehler.append("zu grosse Datei trotzdem hochgeladen")
+        fehler.append("grosse Datei zusätzlich in einem Stück hochgeladen")
+    if "Höchstens 50 GB je Datei" not in pg.inner_text("#temp-seite"): fehler.append("Hinweis 50 GB fehlt")
     pg.screenshot(path="/tmp/temp-pc.png")
 
     # Herunterladen
