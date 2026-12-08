@@ -23,6 +23,7 @@ import { naechsteNummer, nummernLaden, seitenweise } from "../daten/erp.js";
 import { artikelAusKalkulation } from "./erp/KalkTab.jsx";
 import { useListeAnzeigen } from "./erp/teile.jsx";
 import { useSortierung, sortiert, sortPfeil } from "../teile/sortieren.js";
+import { winkalkBauen, vonWinkalk } from "../daten/winkalkBau.js";
 import {
   z, chf, stundensatz, staffelRechnen, leereKalkulation, kalkulationenLaden, kalkulationLaden, kalkVorschau, maschinenLaden,
   kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, istRuestStelle, istMaschine, istEinrichten, einrichtenDoppeltWeg, ruestStelleSichern, ruestStelleOffen, ruestenUmbauen, standardStelle, einrichtenAbgleichen, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
@@ -358,7 +359,11 @@ function Bearbeiten({ eintrag, maschinen, zurueck, neu, oeffnen, liste }) {
   const [nr, setNr] = useState(eintrag.nr || "");
   // Alte Kalkulationen mit Rüsten bei der Maschine werden beim Öffnen umgebaut
   // und gelten dann als „Nicht gespeichert“ (seit 1.955.0)
-  const [vorUmbau] = useState(() => mitVorgaben(eintrag.daten));
+  // Aus WinKalk übernommene Kalkulationen, die noch niemand im HOFER-ERP gespeichert hat,
+  // werden beim Öffnen genau nach WinKalk gebaut (seit 1.1124.0, winkalkBau.js); das gilt
+  // nicht als Änderung. Die bestehenden sind in der Datenbank schon so gespeichert.
+  const [vorUmbau] = useState(() => mitVorgaben(eintrag.winkalk && (maschinen || []).length && vonWinkalk(eintrag) && !(eintrag.daten || {}).winkalkStand
+    ? winkalkBauen(eintrag.daten, eintrag.winkalk, maschinen) : eintrag.daten));
   const [k, setK] = useState(() => ruestenUmbauen(vorUmbau, maschinen).k);
   // Einrichten folgt der Maschine im Drehen danach (eigene Rüst-Kostenstelle, z. B. WM 508)
   useEffect(() => { setK((x) => einrichtenAbgleichen(x, maschinen)); }, [k.ags, maschinen]);
@@ -1329,7 +1334,12 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     {!ohneRuest && <F label="Folgerüsten" einheit="Std" id={"kalk-ag-fr-" + i} {...f("folge")} />}
                     <F label="FGK" einheit="%" id={"kalk-ag-fgk-" + i} {...f("fgk")} />
                     {!einrichten && <F label="Werkzeugverschleiss" einheit="CHF/Stk" id={"kalk-ag-wz-" + i} {...f("werkz")} />}
+                    {!einrichten && <F label="Werkzeugkosten pauschal" einheit="CHF" id={"kalk-ag-wzp-" + i} {...f("werkzPausch")} />}
                     <F label="FGK pauschal" einheit="CHF" id={"kalk-ag-fgkp-" + i} {...f("fgkPausch")} />
+                    {/* Feste Sätze aus WinKalk (leer = Satz der Maschine), seit 1.1124.0 */}
+                    <F label="Satz fix fest" einheit="CHF/h" id={"kalk-ag-sf-" + i} {...f("satzFix")} platz="Maschine" />
+                    <F label="Satz var fest" einheit="CHF/h" id={"kalk-ag-sv-" + i} {...f("satzVar")} platz="Maschine" />
+                    <F label="Rüstsatz fest" einheit="CHF/h" id={"kalk-ag-sr-" + i} {...f("satzRuest")} platz="Maschine" />
                     <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
                       onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Werte</label>
                     {a.multi && <JeStaffel a={a} i={i} k={k} setK={setK} maschinen={maschinen} rechnung={rechnung} />}
@@ -1458,7 +1468,11 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
           {zeigeRuest && <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>}
           <tr><td>FGK <span className="kalk-einheit">%</span></td>{feld("fgk")}</tr>
           <tr><td>Werkzeugverschleiss <span className="kalk-einheit">CHF/Stk</span></td>{feld("werkz")}</tr>
+          <tr><td>Werkzeugkosten pauschal <span className="kalk-einheit">CHF</span></td>{feld("werkzPausch")}</tr>
           <tr><td>FGK pauschal <span className="kalk-einheit">CHF</span></td>{feld("fgkPausch")}</tr>
+          <tr><td>Satz fix fest <span className="kalk-einheit">CHF/h, leer = Maschine</span></td>{feld("satzFix")}</tr>
+          <tr><td>Satz var fest <span className="kalk-einheit">CHF/h</span></td>{feld("satzVar")}</tr>
+          <tr><td>Rüstsatz fest <span className="kalk-einheit">CHF/h</span></td>{feld("satzRuest")}</tr>
           <tr><td>Fixkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.fix / m * pe, 4)}</tr>
           <tr><td>Varkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.var / m * pe, 4)}</tr>
           <tr className="kalk-fett kalk-hervor"><td>Vollkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.kosten / m * pe, 4)}</tr>
@@ -1500,6 +1514,7 @@ function ExternJeStaffel({ a, i, k, setK, setze, rechnung }) {
                 onChange={(e) => setze("ags." + i + "." + nb + "Pausch", e.target.value)} /></td>
               <td>{verr && <label className="kalk-haken"><input type="checkbox" id={"kalk-ag-" + nb + "v-" + i}
                 checked={a[nb + "Verr"] !== false} onChange={(e) => setze("ags." + i + "." + nb + "Verr", e.target.checked)} /> Verrechnen</label>}</td></tr>))}
+          <tr><td>Werkzeugkosten pauschal <span className="kalk-einheit">CHF je Staffel</span></td>{zelle("werkzPausch", "werkzps")}<td></td><td></td></tr>
           <tr><td>Fertigungslose</td>{sp.map(({ j }, n) => <td key={j} className="rechts">{rechnung[n] ? rechnung[n].lose : "–"}</td>)}<td></td><td></td></tr>
           <tr className="kalk-blass"><td>Gewicht <span className="kalk-einheit">kg</span></td>{sp.map(({ j, r }) => <td key={j} className="rechts">{r ? chf(r.gewicht, 2) : "–"}</td>)}<td></td><td></td></tr>
           <tr className="kalk-fett kalk-hervor"><td>Einzelkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{sp.map(({ j, r }) => (

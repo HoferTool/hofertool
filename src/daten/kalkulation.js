@@ -178,7 +178,8 @@ export const EXTERN_NEBEN = [
 export const EXTERN_JE = { stk: 1, "100stk": 100, "1000stk": 1000 };
 
 export function externRechnen(ag, menge, mat) {
-  const kgStk = z(ag.kgStk) || mat.kgJeStkNetto;
+  // Ein eingetragenes Gewicht gilt, auch 0 (WinKalk rechnet ohne Fertiggewicht mit 0 kg)
+  const kgStk = String(ag.kgStk ?? "").trim() !== "" ? z(ag.kgStk) : mat.kgJeStkNetto;
   const gewicht = menge * kgStk;
   let satz = ag.je === "kg" ? gewicht * z(ag.extern) : menge / (EXTERN_JE[ag.je] || 1) * z(ag.extern);
   const posten = z(ag.posten) > 0 && (!(z(ag.postenBis) > 0) || gewicht <= z(ag.postenBis));
@@ -237,11 +238,15 @@ export function preisInStaffeln(k) {
 // Werkzeugverschleiss (CHF/Stk) und FGK pauschal (CHF je Staffel) wie im
 // WinKalk (seit 1.1123.0, Kalkulation 20267595: beide fehlten, die
 // Herstellkosten lagen darum unter denen von WinKalk)
-export const AG_JE_STAFFEL = ["laufTag", "te", "erst", "folge", "fgk", "werkz", "fgkPausch"];
+// Feste Stundensätze (satzFix, satzVar, satzRuest, seit 1.1124.0): WinKalk rechnet jede
+// Kalkulation mit den Sätzen von damals; die übernommenen tragen sie hier, leer = Satz
+// der Maschine (Patrick 8. Dezember 2026: „es dürfen keine Differenzen bestehen“)
+export const AG_JE_STAFFEL = ["laufTag", "te", "erst", "folge", "fgk", "werkz", "werkzPausch", "fgkPausch", "satzFix", "satzVar", "satzRuest"];
+const gesetzt = (v) => v != null && String(v).trim() !== "";
 // Beim externen Arbeitsgang hat das Gewatec immer einen Kostensatz je Staffel.
 export function agFuerStaffel(ag, staffel, i) {
   // Extern auch die Nebenkosten je Stück je Staffel (Wunsch Patrick 28. November 2026)
-  const felder = ag.art === "extern" ? ["extern", ...EXTERN_NEBEN.map(([n]) => n + "Stk")] : ag.multi ? AG_JE_STAFFEL : [];
+  const felder = ag.art === "extern" ? ["extern", ...EXTERN_NEBEN.flatMap(([n]) => [n + "Stk", n + "Pausch"])] : ag.multi ? AG_JE_STAFFEL : [];
   if (!felder.length) return ag;
   const eigen = ((staffel && staffel.ag) || {})[ag.key || "ag" + i] || {};
   const x = { ...ag };
@@ -263,7 +268,11 @@ export function staffelRechnen(k, staffel, maschinen) {
       return externRechnen(ag, menge, mat);
     }
     const m = maschinen.find((x) => x.id === ag.masch);
-    const s = m ? stundensatz(m, ag.laufTag) : { fix: 0, var: 0, eff: 0, ruest: 0 };
+    let s = m ? stundensatz(m, ag.laufTag) : { fix: 0, var: 0, eff: 0, ruest: 0 };
+    if (gesetzt(ag.satzFix) || gesetzt(ag.satzVar) || gesetzt(ag.satzRuest)) {
+      const fix = gesetzt(ag.satzFix) ? z(ag.satzFix) : s.fix, vari = gesetzt(ag.satzVar) ? z(ag.satzVar) : s.var;
+      s = { ...s, fix, var: vari, eff: fix + vari, ruest: gesetzt(ag.satzRuest) ? z(ag.satzRuest) : s.ruest, fest: true };
+    }
     const laufH = menge * z(ag.te) / 3600;
     const ruestH = z(ag.erst) + z(ag.folge) * (lose - 1);
     const ruestChf = ruestH * s.ruest;
@@ -272,7 +281,8 @@ export function staffelRechnen(k, staffel, maschinen) {
     // und bekommt die FGK %, die FGK pauschal (CHF für die ganze Staffel)
     // kommt danach dazu; beide sind variabel (Grenzkosten), wie WinKalk sie
     // unter „Fertigungseinzelkosten intern var“ führt (Kalkulation 20267595)
-    const werkzChf = menge * z(ag.werkz);
+    // Werkzeugkosten pauschal je Staffel wie im WinKalk (seit 1.1124.0)
+    const werkzChf = menge * z(ag.werkz) + z(ag.werkzPausch);
     const fgkPausch = z(ag.fgkPausch);
     const kosten = (laufH * s.eff + werkzChf + ruestChf) * fgk + fgkPausch;
     const vari = laufH * s.var + werkzChf + fgkPausch;
@@ -281,7 +291,9 @@ export function staffelRechnen(k, staffel, maschinen) {
   const intern = ags.filter((a) => !a.extern).reduce((s, a) => s + a.kosten, 0);
   const extern = ags.filter((a) => a.extern).reduce((s, a) => s + a.kosten, 0);
   const ruest = ags.filter((a) => !a.extern).reduce((s, a) => s + a.ruestChf, 0);
-  const varFert = ags.reduce((s, a) => s + a.var, 0);
+  // Fremdfertigung zählt im WinKalk ganz zu den Grenzkosten (GK Fertigung extern 100 % variabel),
+  // auch Postensatz und Pauschalen (seit 1.1124.0)
+  const varFert = ags.reduce((s, a) => s + (a.extern ? a.kosten : a.var), 0);
   const p = preisFuerStaffel(k.preis, staffel);
   const proStk = (x) => (menge > 0 ? x / menge : 0);
   const herstell = proStk(mat.kosten + intern + extern);
@@ -416,7 +428,7 @@ export async function kalkulationenLaden() {
 // Eine Kalkulation ganz, erst beim Öffnen.
 export async function kalkulationLaden(id) {
   return pruefen(await alt.zeitlimit(alt.db.from("kalkulationen")
-    .select("id, nr, kunde, artikel, geaendert_am, daten, winkalk").eq("id", id).maybeSingle(), 15000, "Kalkulation"));
+    .select("id, nr, kunde, artikel, geaendert_am, geaendert_von, daten, winkalk").eq("id", id).maybeSingle(), 15000, "Kalkulation"));
 }
 
 // Kurzfassung für die Liste: Mengen der Staffeln und Angebotspreis der ersten.
