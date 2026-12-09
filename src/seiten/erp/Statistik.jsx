@@ -255,6 +255,9 @@ export const OHNE_TEILE = [
   ["porto", "ohne Maschine: Porto und Verpackung"],
   ["einmal", "ohne Maschine: Werkzeug-/Einmalkosten"],
   ["hofer", "ohne Maschine: HOCO-Artikel ohne FA/Arbeitsplan"],
+  // Seit 1.1159.0 (Patrick 9. Dezember 2026: „Für handelsteile mach eine separate zeile“): HOCO-Artikel, die
+  // eingekauft und nur kontrolliert werden (Arbeitsgang EINKHT „Einkauf Handelsteil“)
+  ["handelsteil", "ohne Maschine: HOCO-Handelsteile (eingekauft)"],
   ["handel", "ohne Maschine: Handelsware (Werkzeug, Material)"],
   ["frei", "ohne Maschine: Freitext / Artikel unbekannt"],
 ];
@@ -326,7 +329,10 @@ export function maschinenIndex(d, altFa) {
     const alt2 = artikelNr.get(a.nr);
     if (!alt2 || gewicht(a) > gewicht(d.artikelMap.get(alt2))) artikelNr.set(a.nr, a.id);
   });
-  const ausArtikel = (artikelId, code, datum) => {
+  // Seit 1.1159.0 (Patrick 9. Dezember 2026: „die panikstifte sind baugruppen … das sind artikel, welche auf
+  // den maschinen hergestellt werden und fa's haben“): eine Baugruppe ohne eigenen FA und ohne Maschine im
+  // Arbeitsplan zählt zur Maschine ihres ersten Stücklisten-Teils, das eine Maschine hat (FA, sonst Arbeitsplan).
+  const ausArtikel = (artikelId, code, datum, tiefe = 0) => {
     const aid = artikelId || (code && artikelNr.get(String(code).trim().split(/\s+/)[0])) || null;
     if (!aid) return "";
     const l = jeArtikel.get(aid);
@@ -336,7 +342,13 @@ export function maschinenIndex(d, altFa) {
     }
     const a = d.artikelMap.get(aid);
     const ag = planAg(a);
-    return ag ? vollName(ag.maschine) : "";
+    if (ag) return vollName(ag.maschine);
+    const sl = a && a.daten && Array.isArray(a.daten.stueckliste) ? a.daten.stueckliste : [];
+    if (tiefe < 3) for (const t of sl) {
+      const m = ausArtikel(t.artikel_id && d.artikelMap.has(t.artikel_id) ? t.artikel_id : null, t.nr, datum, tiefe + 1);
+      if (m) return m;
+    }
+    return "";
   };
   const ausCharge = (ch) => { const [a, b] = faNrAus(ch); return jeFa.get(a) || (b && jeFa.get(b)) || ""; };
   const lsPos = (p, datum) => (p ? ausCharge(chargeJePos.get(p.id) || (p.daten || {}).charge) || ausArtikel(p.artikel_id, "", datum) : "");
@@ -388,6 +400,7 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f, altFa) {
     if (!a && /porto|verpackung|fracht|versand/i.test(x.text || "")) return OHNE.porto;
     if (!a && /werkzeug|einricht|einmal|muster/i.test(x.text || "")) return OHNE.einmal;
     if (!a) return OHNE.frei;
+    if (a.art === "hofer" && (a.arbeitsplan || []).some((g) => /^EINKHT$/i.test(String(g.ag_code || g.code || "").trim()) || /handelsteil/i.test(g.bez || ""))) return OHNE.handelsteil;
     return a.art === "hofer" ? OHNE.hofer : OHNE.handel;
   };
   const passt = (x, m) => {

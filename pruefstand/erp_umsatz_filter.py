@@ -19,6 +19,16 @@ TEST.daten.erp_belege_gewatec.push({ gw_key:'RE10', typ:'rechnung', nr:'20260087
 TEST.daten.erp_fa_gewatec = [{ fa:'2026008001', artikelcode:'10009-0001', artikel_id:null, erste:'2026-05-20', letzte:'2026-06-01', maschine_nr:'307', maschine:'Index C100' }];
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE11', typ:'rechnung', nr:'2026008780', datum:'2026-06-10', partner_id:'k1', partner:'Muster AG', artikel_id:null,
   artikelcode:'10009-0001', text:'Hülse', menge:1, einheit:'Stk', preis:700, preis_pro:1, betrag:700, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
+// 1.1159.0: Baugruppe mit Stückliste (Teil 10009-0001) ohne eigenen FA/Arbeitsplan → Maschine des Teils
+TEST.daten.erp_artikel.push({ id:'a10', art:'hofer', nr:'10009-0002', idx:'A', bezeichnung:'Panikstift montiert', einheit:'Stk', aktiv:true,
+  daten:{ stueckliste:[{ pos:1, nr:'10009-0001', artikel_id:null, menge:1, pro:1 }] }, arbeitsplan:[{ pos:10, bez:'Montieren', maschine:'1000 Kontrolle' }] });
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE13', typ:'rechnung', nr:'2026008782', datum:'2026-07-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
+  artikelcode:'10009-0002', text:'Panikstift', menge:1, einheit:'Stk', preis:333, preis_pro:1, betrag:333, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
+// 1.1159.0: HOCO-Handelsteil (Einkauf Handelsteil) in eigener Untergruppe
+TEST.daten.erp_artikel.push({ id:'a11', art:'hofer', nr:'10009-0003', idx:'A', bezeichnung:'Clipshülse', einheit:'Stk', aktiv:true, daten:{},
+  arbeitsplan:[{ pos:10, bez:'Einkauf Handelsteil', ag_code:'EINKHT', extern:true, maschine:'Peba AG' }, { pos:20, bez:'Endkontrolle', maschine:'1000 Kontrolle' }] });
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE14', typ:'rechnung', nr:'2026008783', datum:'2026-08-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
+  artikelcode:'10009-0003', text:'Clipshülse', menge:1, einheit:'Stk', preis:444, preis_pro:1, betrag:444, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE12', typ:'rechnung', nr:'2026008781', datum:'2026-03-20', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'10009-0001', text:'Hülse', menge:1, einheit:'Stk', preis:90, preis_pro:1, betrag:90, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 """
@@ -52,7 +62,7 @@ with sync_playwright() as p:
     tot = sum(int(zahl(mz.nth(k).locator("td").last.inner_text()) or 0) for k in range(mz.count()))
     pruefe(str(tot) == gesamt0[-1], "Summe der Maschinenzeilen = Total: %s / %s" % (tot, gesamt0[-1]))
     waehle(["124 Star SR-32", "(ohne Maschine)"])
-    pruefe(mz.count() == 6, "124 und ohne Maschine: 1 + 5 Zeilen: %d" % mz.count())
+    pruefe(mz.count() == 7, "124 und ohne Maschine: 1 + 6 Zeilen: %d" % mz.count())
     waehle(["124 Star SR-32", "ohne Maschine: Porto und Verpackung"])
     pruefe(mz.count() == 2, "einzelne Untergruppe wählbar: %d" % mz.count())
     pruefe("124 Star SR-32" in opt and "(ohne Maschine)" in opt, "Maschinen zur Wahl: %s" % opt)
@@ -66,7 +76,11 @@ with sync_playwright() as p:
     waehle(["307 Index C100"])
     f = zeile("Umsatz (fakt.)")
     pruefe(f[6] == "700", "alter Gewatec-FA: Rechnung Juni zur Maschine 307 statt Arbeitsplan 121: %s" % f[:8])
+    pruefe(f[7] == "333", "Baugruppe über ihre Stückliste zur Maschine des Teils (307): %s" % f[:9])
     pruefe(f[3] == "90", "Rechnung vor dem ersten alten FA: nächster FA danach (307): %s" % f[:8])
+    waehle(["ohne Maschine: HOCO-Handelsteile (eingekauft)"])
+    f = zeile("Umsatz (fakt.)")
+    pruefe(f[8] == "444" and leer(f[7]), "Handelsteil in eigener Zeile (Aug 444): %s" % f[:10])
     waehle(["121 SW-20"])
     f = zeile("Umsatz (fakt.)")
     pruefe(leer(f[6]), "Maschine 121 aus dem Arbeitsplan bekommt die Juni-Rechnung nicht mehr: %s" % f[:8])

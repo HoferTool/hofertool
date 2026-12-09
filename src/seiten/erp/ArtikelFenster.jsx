@@ -110,6 +110,8 @@ function formAus(a, art, was, d) {
     materialbedarf: ad.materialbedarf != null ? String(ad.materialbedarf) : "", lieferant_id: ad.lieferant_id || "", lieferant_nr: ad.lieferant_nr || "", text: ad.text || "", notiz: ad.notiz || "", notiz_bilder: ad.notiz_bilder || [], modell: ad.modell || null,
     pe: String(pl.pe), staffeln: pl.staffeln.map((x) => ({ ab: String(x.ab), preis: String(x.preis) })),
     arbeitsplan: ((a && a.arbeitsplan) || []).map((x) => ({ ...x, _k: agKey() })),
+    // Stückliste einer Baugruppe (seit 1.1159.0): Teile mit Menge je „pro“ Stück der Baugruppe
+    stueckliste: (Array.isArray(ad.stueckliste) ? ad.stueckliste : []).map((x) => ({ nr: x.nr || "", menge: x.menge != null ? String(x.menge) : "1", pro: x.pro != null ? String(x.pro) : "1" })),
     // Vorschriften (seit 1.980.0): Patrick 30. November 2026 „Verpackung, Liefervorschriften,
     // Prüfvorgaben, Fertigungshinweise im Artikel“, nicht im Arbeitsgang
     // Seit 1.1041.0 einzelne Punkte: bisheriger Text wird Zeile für Zeile zu Punkten
@@ -265,6 +267,12 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
       // Werkstoff-Nr. für die WBG (Feld „Material:“ unten, seit 1.994.0, Patrick 1. Dezember 2026)
       daten.wkst_nr = String(w.wkst_nr || "").trim();
       daten.materialbedarf = w.materialbedarf.trim() === "" ? null : zahl(w.materialbedarf);
+      // Stückliste: Artikel über die Nr. (HOCO-Artikel vor Handelsware), leere Zeilen fallen weg
+      const sl = (w.stueckliste || []).map((x) => ({ ...x, nr: String(x.nr || "").trim() })).filter((x) => x.nr)
+        .map((x, i) => { const t = stuecklisteTeil(d, x.nr);
+          return { pos: i + 1, nr: x.nr, artikel_id: t ? t.id : null, menge: zahl(x.menge) || 1, pro: zahl(x.pro) || 1 }; });
+      if (sl.some((x) => x.nr === nr)) throw new Error("Eine Baugruppe kann nicht sich selbst in der Stückliste haben.");
+      if (sl.length) daten.stueckliste = sl; else delete daten.stueckliste;
       const st = w.staffeln.filter((x) => String(x.preis ?? "").trim() !== "")
         .map((x) => ({ ab: Math.max(0, Math.round(zahl(x.ab))), preis: zahl(x.preis) })).sort((x, y) => x.ab - y.ab);
       if (st.some((x, i) => i && x.ab === st[i - 1].ab)) throw new Error("Zwei Staffeln mit derselben Menge.");
@@ -385,7 +393,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     }}>Speichern</button>
   </>;
 
-  const reiterListe = [["artikel", "Artikel"], hofer && ["verkauf", "Verkauf"], hofer && ["arbeitsplan", "Arbeitsplan"],
+  const reiterListe = [["artikel", "Artikel"], hofer && ["verkauf", "Verkauf"], hofer && ["arbeitsplan", "Arbeitsplan"], hofer && ["stueckliste", "Stückliste" + (w.stueckliste && w.stueckliste.length ? " (" + w.stueckliste.length + ")" : "")],
     hofer && ["vorschriften", "Vorschriften"], ["lager", "Lager"], ["belege", "Belege"], ["dokumente", "Dokumente"], hofer && ["reklamationen", "Reklamationen"]];
 
   return (
@@ -433,6 +441,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
       </div>}
 
       {reiter === "arbeitsplan" && <ArbeitsplanReiter w={w} setW={setW} set={set} roh={roh} />}
+      {reiter === "stueckliste" && <StuecklisteReiter d={d} w={w} setW={setW} aussen={aussen} />}
 
       {reiter === "lager" && <LagerReiter d={d} a={a} neu={() => frisch()} aussen={aussen} />}
       {reiter === "belege" && <BelegeReiter d={d} a={a} aussen={aussen} />}
@@ -772,6 +781,44 @@ function ArbeitsplanReiter({ w, setW, set, roh }) {
       <span className="klein">Fertigungsaufträge übernehmen diesen Arbeitsplan. Am Griff ziehen ändert die Reihenfolge, Doppelklick bearbeitet. Gespeichert mit „Speichern“.</span>
     </div>
   </>;
+}
+
+// Teil der Stückliste über seine Nr.: HOCO-Artikel zuerst, sonst Handelsware/Rohmaterial
+export function stuecklisteTeil(d, nr) {
+  const k = String(nr || "").trim(); if (!k) return null;
+  const l = d.artikel.filter((x) => x.nr === k);
+  return l.find((x) => x.art === "hofer") || l[0] || null;
+}
+
+// Reiter „Stückliste“ (seit 1.1159.0, Patrick 9. Dezember 2026: „die panikstifte sind baugruppen … Wir müssen
+// die stücklisten noch in die Artikel integrieren“). Aus dem Gewatec übernommen (sql/erp-stuecklisten-gewatec.sql),
+// hier von Hand änderbar; gespeichert in daten.stueckliste mit „Speichern“.
+function StuecklisteReiter({ d, w, setW, aussen }) {
+  const sl = w.stueckliste || [];
+  const setSl = (neu) => setW((v) => ({ ...v, stueckliste: neu }));
+  const setZ = (i, name, x) => setSl(sl.map((z, j) => (j === i ? { ...z, [name]: x } : z)));
+  const nrn = d.artikel.filter((x) => x.art === "hofer" && x.nr).map((x) => x.nr);
+  return <div data-erp-art-stueckliste="">
+    <datalist id="erp-sl-nrn">{[...new Set(nrn)].slice(0, 5000).map((n) => <option key={n} value={n} />)}</datalist>
+    <table className="gf-tab erp-sl-tab">
+      <thead><tr><th>Pos</th><th>Artikel</th><th>Bezeichnung</th><th className="rechts">Menge</th><th className="rechts">pro Stk</th><th /></tr></thead>
+      <tbody>{sl.map((z, i) => { const t = stuecklisteTeil(d, z.nr);
+        return <tr key={i} data-erp-sl-zeile={i}>
+          <td>{i + 1}</td>
+          <td><input list="erp-sl-nrn" value={z.nr} data-erp-sl-feld="nr" onChange={(e) => setZ(i, "nr", e.target.value)} style={{ maxWidth: 130 }} /></td>
+          <td>{t ? <a href="#" className="erp-klick" data-erp-sl-oeffnen={i} onClick={(e) => { e.preventDefault(); artikelFensterOeffnen(d, aussen, t); }}>{t.bezeichnung || t.nr}</a>
+            : <span className="klein">{z.nr ? "Artikel unbekannt" : ""}</span>}</td>
+          <td><input className="gf-rechts" inputMode="decimal" value={z.menge} data-erp-sl-feld="menge" onChange={(e) => setZ(i, "menge", e.target.value)} style={{ maxWidth: 80 }} /></td>
+          <td><input className="gf-rechts" inputMode="decimal" value={z.pro} data-erp-sl-feld="pro" onChange={(e) => setZ(i, "pro", e.target.value)} style={{ maxWidth: 80 }} /></td>
+          <td><button type="button" className="knopf knopf--klein knopf--gefahr" title="Entfernen" onClick={() => setSl(sl.filter((_, j) => j !== i))}>✕</button></td>
+        </tr>; })}</tbody>
+    </table>
+    {!sl.length && <div className="gf-tab__leer">Keine Stückliste. Nur Baugruppen (z. B. montierte Panikstifte) haben eine.</div>}
+    <div className="gf-zeile gf-knoepfe">
+      <button type="button" className="knopf knopf--klein" data-erp-sl-neu="" onClick={() => setSl(sl.concat([{ nr: "", menge: "1", pro: "1" }]))}>+ Teil hinzufügen</button>
+      <span className="klein">Menge der Teile pro Stück der Baugruppe. Klick auf die Bezeichnung öffnet das Teil. Gespeichert mit „Speichern“.</span>
+    </div>
+  </div>;
 }
 
 function Verkauf({ d, a, w, setW }) {
