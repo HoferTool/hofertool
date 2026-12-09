@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useSortierung, sortiert, zellText, sortPfeil } from "../../teile/sortieren.js";
 import { alt } from "../../bruecke.jsx";
+import { mitLager } from "./lagerSpalten.jsx";
 import { useSpalten } from "./spalten.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
@@ -148,8 +149,10 @@ function Formular({ titel, felder, wert, speichern, loeschen, zu, breit, gross }
 // höchste Nr., Patrick 4. Dezember 2026).
 // name: Kennung der Liste für die eigene Spaltenordnung (spalten.jsx);
 // ohne Namen gilt eine aus den ersten Spaltentiteln.
-export function Tabelle({ kopf, zeilen, leer, max, name }) {
+export function Tabelle({ kopf: kopf0, zeilen: zeilen0, leer, max, name, lager }) {
   const [sort, sortKlick] = useSortierung();
+  // Lagerbestand und Lagerplatz des Artikels je Zeile (lagerSpalten.jsx)
+  const [kopf, zeilen] = mitLager(lager, kopf0, zeilen0);
   const sp = useSpalten(name, kopf);
   if (!zeilen.length) return <div className="karte karte--hinweis"><p>{leer || "Noch keine Einträge."}</p></div>;
   const reihe = max != null ? sortiert(zeilen, sort, sortText).slice(0, max) : sortiert(zeilen, sort, sortText);

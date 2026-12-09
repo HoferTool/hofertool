@@ -209,7 +209,7 @@ export function gwListenZeilen(d, belege, typ, kundenSpalten) {
   return belege.map((b) => {
     const art = b.pos.map((z) => gwArtikel(d, z)).filter(Boolean);
     const ka = kundenSpalten ? kundenSpalten(b.pos) : [];
-    return { key: b.key, klasse: "erp-gewatec", klick: () => gwBelegOeffnen(d, b.typ, b.nr),
+    return { key: b.key, artikel: b.pos.map((z) => z.artikel_id), klasse: "erp-gewatec", klick: () => gwBelegOeffnen(d, b.typ, b.nr),
       zellen: [<b>{b.nr}</b>, datumText(b.datum), gwPartner(d, b), [...new Set(art)].slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""), ...ka,
         mitPreisGw(typ) && typ !== "fertigung" ? chf(gwSumme(b.pos)) : mengeText(b.pos.reduce((s, z) => s + (Number(z.menge) || 0), 0)), gwStand(b)] };
   });
