@@ -2377,3 +2377,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1133.0 (9. Dezember 2026)
 
 - ERP: In den Einstellungen → Allgemein wählt jede Person ihr Startfenster im HOFER-ERP und welche Bereichskacheln oben stehen (`erpStartReiter`, `erpReiterAus`, `src/seiten/erp/erpReiter.js`); Test `pruefstand/erp_ansicht.py`.
+
+## 1.1132.1 (9. Dezember 2026)
+
+- Fenster Fertig melden: Knöpfe stehen über der Liste „Bisher eingebucht“ (Wunsch Patrick).

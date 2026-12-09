@@ -1826,6 +1826,14 @@ export function FertigFenster({ d, b, zu, fertig }) {
       <Feld f={{ name: "menge", label: "Menge gut", typ: "zahl" }} wert={w.menge} setzen={(v) => setW((x) => ({ ...x, menge: v }))} />
       <Feld f={{ name: "charge", label: "Charge" }} wert={w.charge} setzen={(v) => setW((x) => ({ ...x, charge: v }))} />
       <LagerEingabe d={d} artikel={a} w={w} id="fertig" setzen={(n, v) => setW((x) => ({ ...x, [n]: v }))} />
+      {/* Reihenfolge nach Patrick (9. Dezember 2026): Hauptknopf vorne und grösser, dann der
+          andere Buchungsknopf, dann „Fertig ohne Lagerbuchung“, Abbrechen immer zuletzt; seit 1.1132.1 über der
+          Liste „Bisher eingebucht“ (Patrick: „nimm die buttons über die bisherigen meldungen“) */}
+      <div className="dialog__knoepfe erp-fm-knoepfe">
+        {erreicht ? [fertigKnopf, teilKnopf] : [teilKnopf, fertigKnopf]}
+        <button className="knopf" data-erp-fm="ohne" onClick={() => tun(ohneBuchung)}>Fertig ohne Lagerbuchung</button>
+        <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
+      </div>
       <h3 className="erp-fm-titel">Bisher eingebucht</h3>
       <div data-erp-fm-liste="">
         <Tabelle kopf={["Wann", "Menge", "Charge", "Lager", "Wer"]} leer="Noch nichts eingebucht."
@@ -1833,13 +1841,6 @@ export function FertigFenster({ d, b, zu, fertig }) {
             zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), x.charge,
               x.gw ? (x.gw.lager || "") : lagerText(d, x.lager_id),
               x.gw ? "Gewatec" + (x.gw.wer ? " (" + x.gw.wer + ")" : "") : namen.get(x.von) || ""] }))} />
-      </div>
-      {/* Reihenfolge nach Patrick (9. Dezember 2026): Hauptknopf vorne und grösser, dann der
-          andere Buchungsknopf, dann „Fertig ohne Lagerbuchung“, Abbrechen immer zuletzt */}
-      <div className="dialog__knoepfe erp-fm-knoepfe">
-        {erreicht ? [fertigKnopf, teilKnopf] : [teilKnopf, fertigKnopf]}
-        <button className="knopf" data-erp-fm="ohne" onClick={() => tun(ohneBuchung)}>Fertig ohne Lagerbuchung</button>
-        <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
       </div>
     </div>
   );
