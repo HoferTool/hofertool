@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1148.1 (9. Dezember 2026): Auswahl im richtigen eigenen Fenster
+
+- Sind mehrere eigene Browserfenster offen (Auftrag, daraus Lieferschein), kommt ein neues Fenster in das zuletzt bediente statt ins zuerst geöffnete (`zuletzt` in `src/teile/eigenesFenster.js`). Vorher ging „Positionen hinzufügen“ im Auftragsfenster auf und danach stand der Auftrag vorne. Prüfstand `erp_ls_eigenes_fenster.py`.
+
 ## 1.1148.0 (9. Dezember 2026): Kein „+ Position“ im Lieferschein
 
 - Im ERP-Lieferschein ist der Knopf „+ Position“ weg (Ansicht und Bearbeiten), damit Teile nur über „Positionen hinzufügen“ mit Lagerbuchung kommen (Wunsch Patrick).

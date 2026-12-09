@@ -22,6 +22,11 @@ import { kwAnzeigeAnbinden } from "./kwAnzeige.js";
 
 const LAGE = "hofer.eigenesFenster.lage";
 const offen = new Set();
+// Welches eigene Fenster zuletzt bedient wurde. Sind mehrere offen (Auftrag und
+// daraus der Lieferschein), holte sonst das zuerst geöffnete jedes neue Fenster
+// zu sich: „Positionen hinzufügen“ im Lieferschein ging im Auftragsfenster auf,
+// und nach dem Hinzufügen stand der Auftrag vorne (Patrick 9. Dezember 2026).
+let zuletzt = null;
 
 function lageLesen() {
   try { return JSON.parse(localStorage.getItem(LAGE) || "null"); } catch (f) { return null; }
@@ -160,7 +165,9 @@ export function inEigenesFenster(huelle, zu, { titel, lage, still } = {}) {
   // ging das Einrichtblatt (lädt erst aus der Datenbank) im Hauptfenster
   // hinter diesem Fenster auf (Patrick 29. Oktober 2026: „versteckt“).
   let hier = Date.now(), dort = 0;
-  const merkHier = () => { hier = Date.now(); };
+  const ich = {};
+  zuletzt = ich;
+  const merkHier = () => { hier = Date.now(); zuletzt = ich; };
   const merkDort = () => { dort = Date.now(); };
   ["pointerdown", "keydown"].forEach((art) => {
     d.addEventListener(art, merkHier, { capture: true, passive: true });
@@ -168,6 +175,7 @@ export function inEigenesFenster(huelle, zu, { titel, lage, still } = {}) {
   });
   const neue = new MutationObserver((meldungen) => {
     if (dort > hier) return;
+    if (zuletzt && zuletzt !== ich) return;
     if (!d.hasFocus() && !(hier > dort)) return;
     meldungen.forEach((m) => m.addedNodes.forEach((n) => {
       if (n.nodeType !== 1 || !n.classList || !n.classList.contains("dialog-huelle")) return;
@@ -196,6 +204,7 @@ export function inEigenesFenster(huelle, zu, { titel, lage, still } = {}) {
       if (fertig) return;
       fertig = true;
       offen.delete(eintrag);
+      if (zuletzt === ich) zuletzt = null;
       neue.disconnect();
       ["pointerdown", "keydown"].forEach((art) => document.removeEventListener(art, merkDort, { capture: true }));
       wache.disconnect();
