@@ -204,7 +204,10 @@ with sync_playwright() as p:
     vorher = zahl_fa()
     pruefe(vorher >= 1 and pg.locator("[data-erp-fa-stand]").count() == 5, "Fertigung ohne Suche: %s Zeilen, Häkchen je Stand" % vorher)
     pruefe("Planwand" in pg.inner_text(".erp-tabelle thead"), "Liste der FAs mit Spalte Planwand")
-    stand = pg.locator(".erp-tabelle tbody tr").first.locator("td").last.inner_text().strip()
+    # Die Stand-Zelle kann „offen · Drehen komplett“ zeigen; seit den Spalten je Person (1.1134.0) steht sie
+    # auch nicht mehr sicher zuletzt: darum den ersten bekannten Stand der ersten Zeile nehmen
+    zeile = pg.locator(".erp-tabelle tbody tr").first.inner_text()
+    stand = next((w for w in ["teilweise fertig", "in Arbeit", "abgeschlossen", "storniert", "offen"] if w in zeile), "offen")
     pg.locator("[data-erp-fa-stand='%s'] input" % stand).uncheck(); pg.wait_for_timeout(150)
     pruefe(zahl_fa() < vorher or pg.locator(".karte--hinweis").count() > 0, "Häkchen „%s“ weg blendet aus" % stand)
     pg.locator("[data-erp-fa-stand='%s'] input" % stand).check()
