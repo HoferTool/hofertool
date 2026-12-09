@@ -2368,7 +2368,9 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 - ERP Logistik: Kachel „Fertigung einlagern“ heisst jetzt „Fertigung einlagern / abschliessen“ (auch Seitentitel und Kachel-Text), passend zum Fertig-Fenster aus 1.1129.0.
 
-## 1.1131.0 (9. Dezember 2026) FA-Buchungen aus dem Gewatec
+- 1.1131.0 (9. Dezember 2026): HOFER-ERP, nicht aktive Kacheln oben blasser (hell und dunkel), aktive klar erkennbar; beim Darüberfahren wieder kräftig.
+
+## 1.1132.0 (9. Dezember 2026) FA-Buchungen aus dem Gewatec
 
 - Fertigmeldungen, die im Gewatec über einen FA gebucht wurden, stehen im HOFER-ERP am FA (`daten.fertig_gw` der Position): im Fenster „Fertig melden“ unter „Bisher eingebucht“ (Wer „Gewatec (jfe)“), und sie zählen bei eingebucht/offen (Fertigung einlagern, FA-Übersicht, Cockpit). Lagerbestand unverändert, keine Buchung in `erp_bewegungen`.
 - Gewatec-Takt holt neu `vLagerbewegung` (60 Tage) und ruft nach dem Abgleich `gewatec_fa_buchungen()` (`sql/gewatec-fa-buchungen.sql`, eingespielt); dabei wird auch der Gewatec-Verlauf `erp_bewegungen_gewatec` nachgeführt (war seit 25.11. stehen geblieben). Einmalig nachgezogen: 66 FA-Positionen, 20 Bewegungen aus dem Export vom 29.11. Prüfstand `fa_gewatec.py`.

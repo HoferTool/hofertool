@@ -1,4 +1,4 @@
-# FA-Buchungen aus dem Gewatec (seit 1.1131.0): daten.fertig_gw an der FA-Position zählt bei
+# FA-Buchungen aus dem Gewatec (seit 1.1132.0): daten.fertig_gw an der FA-Position zählt bei
 # eingebucht/offen mit und steht unter „Bisher eingebucht“, ohne den Lagerbestand zu ändern
 import time
 from pruefstand import server_starten, FAKE, CH, PORT
