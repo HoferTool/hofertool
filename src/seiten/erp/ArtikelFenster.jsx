@@ -28,6 +28,7 @@ import { ArtikelZertifikate } from "./Zertifikate.jsx";
 import { erpNachHoco, feldName } from "../../daten/hocoErp.js";
 import { istHand, neueHandKennung, handAbgleichen, herkunftText } from "../../daten/rkMassnahmen.js";
 import { kalkulationVonAussen } from "../Kalkulation.jsx";
+import { kalkPreiseText } from "../../daten/kalkulation.js";
 import { erpBereichDarf } from "../../daten/erpRechte.js";
 import { auswahlDialog } from "../../teile/Dialoge.jsx";
 
@@ -330,7 +331,8 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
   // übernommene (Herkunft der Preisliste) trägt ein Häkchen.
   const kalkAus = a && (a.kalkulation_id || pl.kalkulation_id);
   const kalkText = (k) => "🧮 " + (k.nr || "ohne Nr.") + " · " + (k.kunde || "ohne Kunde")
-    + (k.geaendert_am ? " · " + datumText(k.geaendert_am.slice(0, 10)) : "") + (k.id === kalkAus ? " ✓" : "");
+    + (k.geaendert_am ? " · " + datumText(k.geaendert_am.slice(0, 10)) : "")
+    + (kalkPreiseText(k.vorschau) ? " · " + kalkPreiseText(k.vorschau) : "") + (k.id === kalkAus ? " ✓" : "");
   const kalkOeffnen = (k) => {
     window.dispatchEvent(new CustomEvent("hofer-erp-reiter", { detail: "kalk" }));
     kalkulationVonAussen(k.id);

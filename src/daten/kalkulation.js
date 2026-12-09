@@ -435,7 +435,22 @@ export async function kalkulationLaden(id) {
 export function kalkVorschau(daten, rechnung) {
   const mengen = (daten.staffeln || []).map((s) => z(s.menge)).filter((m) => m > 0);
   const r = (rechnung || [])[0];
-  return { mengen, preis: r ? r.angebotPe : null, waehrung: r ? r.waehrung : null, pe: r ? r.pe : null };
+  // Preis je Staffel für die Liste der Kalkulationen (Wunsch Patrick 9. Dezember
+  // 2026), gleiche Reihenfolge wie „mengen“; „preis“ bleibt die erste Staffel
+  // für Sortieren, Artikelfenster und Auswahl.
+  const preise = (rechnung || []).map((x) => (x && x.angebotPe != null ? x.angebotPe : null));
+  return { mengen, preis: r ? r.angebotPe : null, preise, waehrung: r ? r.waehrung : null, pe: r ? r.pe : null };
+}
+
+// Staffeln mit Preis als eine Zeile Text, z. B. „8'000 Stk 3.80 · 2'500 Stk 3.92 CHF“
+// (Wunsch Patrick 9. Dezember 2026), für Listen früherer Kalkulationen eines
+// Artikels. Alte Vorschauen ohne „preise“ geben nur den ersten Preis.
+export function kalkPreiseText(v) {
+  if (!v || v.preis == null) return "";
+  const zusatz = " " + (v.waehrung || "CHF") + (v.pe > 1 ? " / " + v.pe + " Stk" : "");
+  const m = v.mengen || [];
+  if (!Array.isArray(v.preise) || !v.preise.length || v.preise.length !== m.length) return chf(v.preis) + zusatz;
+  return v.preise.map((p, i) => chf(m[i], 0) + " Stk " + (p != null ? chf(p) : "–")).join(" · ") + zusatz;
 }
 
 export async function maschinenLaden() {
