@@ -2353,3 +2353,10 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Zeitregler suchte seine Stelle Tag für Tag ab 2022 (rund 1'300 Rechnungen) bei jedem Laden und nach jedem seitlichen Rollen; jetzt halbierend (`stelleVonStart` in `Planwand.jsx`). Laden der Tafel im Prüfstand mit 700 Aufträgen: Skriptzeit 345 → 80 ms.
 - Ton-Freigabe für die Stempel-Animation (`stempelBild.jsx`) lief bei jedem Klick überall; jetzt nur bei Tipps auf die Stempelknöpfe und nur bis der Ton läuft.
 - Dauer-Animationen (Puls an der Heute-Linie, Mahnbalken, blinkender angewählter Balken) ruhen, solange ein Fenster offen ist, damit die Unschärfe dahinter nicht in jedem Bild neu gerechnet wird.
+
+## 1.1130.0 (9. Dezember 2026) Unterpositionen im Auftrag (HOFER-ERP)
+
+- Wunsch Patrick: „im gewatec haben wir die möglichkeit unterpositionen zu erstellen. z.B. für einmalige werkzeugkosten … beim beliefern von mehreren fälligkeit pro auftragsposition nur einmal verrechnet“. Gab es im HOFER-ERP nicht, auch aus dem Gewatec nicht übernommen.
+- Auftragsposition hat `daten.unterpos` (Text, Menge, Preis, pro, Art „einmalig“ oder „pro gelieferte Einheit“). Ansicht unter der Position mit „verrechnet (RE …)“ / „noch nicht verrechnet“, im Bearbeiten „+ Unterposition“. Auftragssumme und Auftragsbestätigung (1.1, 1.2 …) zählen sie mit.
+- Rechnung aus Lieferscheinen (HOFER-ERP und Gewatec): einmalige kommen nur mit der ersten Rechnung (Rechnungsposition `daten.up` {auf, k}, stornierte zählen nicht, im Gewatec schon verrechnete `berechnet`), „pro Einheit“ mit jeder Lieferung.
+- Gewatec-Takt holt `vAuftragsUnterPosition` und ruft danach `gewatec_unterpos()` (`sql/erp-unterpositionen.sql`, eingespielt); bestehende Aufträge einmal aus dem Export vom 29.11. nachgezogen (4 Positionen). Prüfstand `erp_unterpositionen.py`.

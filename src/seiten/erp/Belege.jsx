@@ -19,7 +19,7 @@ import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
   partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
-  artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt,
+  artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -862,7 +862,8 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
               key: p.id, klick: () => { if (starten) { fokusId.current = p.id; starten(); } else positionOeffnen(d, aussen, b, p, frisch); },
               zellen: [p.pos, <>{a ? <b>{artikelIdxText(a, posIdx(d, p))}</b> : p.text}{a && a.zeichnung && <small> · Zeichnung {a.zeichnung}{posIdx(d, p) ? " Ind. " + posIdx(d, p) : ""}</small>}
                 {a && p.text && <><br /><small>{p.text}</small></>}{p.daten && p.daten.charge && <><br /><small>Charge {p.daten.charge}</small></>}{p.daten && p.daten.schmelze && <><br /><small>Schmelze {p.daten.schmelze}</small></>}
-                {(p.daten.abrufe || []).length > 0 && <Lieferplan d={d} p={p} />}</>,
+                {(p.daten.abrufe || []).length > 0 && <Lieferplan d={d} p={p} />}
+                {typ === "auftrag" && <UnterposAnsicht d={d} p={p} preis={preis} />}</>,
               mengeText(p.menge) + " " + (p.einheit || ""), terminText(p)]
                 .concat(preis ? [p.preis != null ? chf(p.preis) + (posPe(p) > 1 ? " " + peKurz(posPe(p)) : "") : "", chf(posBetrag(p))] : [])
                 .concat([posStand(d, b, p)]),
@@ -909,6 +910,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
             <Feld f={{ name: "text", label: "Text (ohne Artikel: freie Position)", breit: true }} wert={p.text} setzen={(w) => setzen(i, "text", w)} />
             {typ === "bestellung" && <Feld f={{ name: "vorschrift", label: "Bearbeitungsvorschrift", typ: "textarea", breit: true }}
               wert={p.daten.vorschrift || ""} setzen={(w) => setzen(i, "daten", { ...p.daten, vorschrift: w })} />}
+            {typ === "auftrag" && <UnterposEdit d={d} p={p} setzen={(liste) => setzen(i, "daten", { ...p.daten, unterpos: liste })} />}
             {(rahmen || (p.daten.abrufe || []).length > 0) && <div className="erp-feld--breit"><div className="lp-legende">Lieferplan</div>
               <LieferplanAnsicht d={d} aussen={aussen} p={p}
                 zeilen={(p.daten.abrufe || []).map((x) => ({ ...x, kw: x.kw || (x.termin ? kwText(x.termin) : ""), menge: x.menge ?? "" }))}
@@ -921,6 +923,46 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
         + Position</button>
     </fieldset>
   );
+}
+
+// Unterpositionen einer Auftragsposition (seit 1.1130.0, wie im Gewatec, z. B. einmalige
+// Werkzeugkosten): in der Ansicht unter der Position, mit „verrechnet“ bzw. „offen“
+function UnterposAnsicht({ d, p, preis }) {
+  const l = unterpos(p);
+  if (!l.length) return null;
+  return <div className="erp-up" data-erp-up="">{l.map((u, i) => {
+    const v = p.id ? upVerrechnet(d, p, u) : "";
+    return <div key={i} className="erp-up__zeile" data-erp-up-zeile={u.art || "einmalig"}>
+      <span>↳ {u.text || "Unterposition"}</span>
+      <small>{u.art === "einheit" ? "pro gelieferte Einheit" : "einmalig"}
+        {preis && u.preis != null && u.preis !== "" ? " · " + (u.art === "einheit" ? "" : mengeText(u.menge ?? 1) + " × ") + chf(u.preis) + (peZahl(u.pe) > 1 ? " " + peKurz(u.pe) : "")
+          + (u.art === "einheit" ? " je Stk" : " = " + chf(upBetrag(u, p.menge))) : ""}
+        {u.art !== "einheit" && <> · {v ? <b className="erp-up--gut">verrechnet{v !== "Gewatec" ? " (RE " + v + ")" : " (Gewatec)"}</b> : <b className="erp-up--offen">noch nicht verrechnet</b>}</>}
+      </small>
+    </div>;
+  })}</div>;
+}
+function UnterposEdit({ d, p, setzen }) {
+  const l = unterpos(p);
+  const aendern2 = (i, name, w) => setzen(l.map((u, j) => (j === i ? { ...u, [name]: w } : u)));
+  const nr = () => l.reduce((m, u) => Math.max(m, zahl(u.nr)), 0) + 1;
+  return <div className="erp-feld--breit erp-up erp-up--edit" data-erp-up-edit="">
+    {l.length > 0 && <div className="lp-legende">Unterpositionen</div>}
+    {l.map((u, i) => {
+      const v = p.id ? upVerrechnet(d, p, u) : "";
+      return <div key={i} className="erp-liste__zeile" data-erp-up-edit-zeile={i}>
+        <Feld f={{ name: "up_text", label: "Unterposition" }} wert={u.text || ""} setzen={(w) => aendern2(i, "text", w)} />
+        <Feld f={{ name: "up_art", label: "Verrechnen", auswahl: UP_ARTEN }} wert={u.art || "einmalig"} setzen={(w) => aendern2(i, "art", w)} />
+        <Feld f={{ name: "up_menge", label: u.art === "einheit" ? "Menge je Stk" : "Menge", typ: "zahl" }} wert={u.menge ?? 1} setzen={(w) => aendern2(i, "menge", w)} />
+        <Feld f={{ name: "up_preis", label: "Preis CHF", typ: "zahl" }} wert={u.preis ?? ""} setzen={(w) => aendern2(i, "preis", w)} />
+        {u.art !== "einheit" && <span className="klein erp-up__stand">{v ? "verrechnet" + (v !== "Gewatec" ? " (RE " + v + ")" : " (Gewatec)") : "noch nicht verrechnet"}</span>}
+        <button type="button" className="knopf knopf--klein knopf--gefahr" title="Unterposition entfernen" data-erp-up-weg=""
+          onClick={() => setzen(l.filter((_, j) => j !== i))}>✕</button>
+      </div>;
+    })}
+    <button type="button" className="knopf knopf--klein" data-erp-up-neu="" title="z. B. einmalige Werkzeugkosten, kommen nur mit der ersten Rechnung"
+      onClick={() => setzen(l.concat([{ nr: nr(), text: "Werkzeugkosten", menge: 1, preis: "", pe: 1, art: "einmalig" }]))}>+ Unterposition</button>
+  </div>;
 }
 
 export function geliefert(d, p) {
@@ -1732,7 +1774,7 @@ function MaterialFenster({ d, b, zu, fertig }) {
   );
 }
 
-// Fertigmeldung eines FA (umgebaut 1.1129.0, Patrick 9. Dezember 2026): zwei Knöpfe.
+// Fertigmeldung eines FA (umgebaut 1.1130.0, Patrick 9. Dezember 2026): zwei Knöpfe.
 // „Teilfertigmeldung“ bucht ein und lässt den FA offen, „Fertig melden“ bucht ein und
 // schliesst ihn ab. Solange die Gesamtmenge mit dieser Buchung nicht erreicht ist, ist die
 // Teilfertigmeldung der Hauptknopf; ab der Gesamtmenge das Fertigmelden (Teilfertigmeldung
@@ -1840,6 +1882,17 @@ function gwVerrechnet(d) {
   d.belege.forEach((b) => { if (b.typ === "rechnung" && b.status !== "storniert") ((b.daten || {}).gw_ls || []).forEach((n) => s.add(String(n))); });
   return s;
 }
+// Auftragsposition im HOFER-ERP zu einer Lieferschein-Zeile aus dem Gewatec (Bezug = Auftragsnummer,
+// dort die Position mit derselben Nummer und demselben Artikel), für die Unterpositionen
+function gwAuftragsPos(d, z) {
+  if (!z.bezug) return null;
+  const au = d.belege.find((b) => b.typ === "auftrag" && String(b.nr) === String(z.bezug));
+  if (!au) return null;
+  const l = (d.posJe.get(au.id) || []).filter((p) => unterpos(p).length);
+  const pnr = z.daten && z.daten.pos;
+  return l.find((p) => (!z.artikel_id || p.artikel_id === z.artikel_id) && (pnr == null || Number(p.pos) === Number(pnr)))
+    || l.find((p) => z.artikel_id && p.artikel_id === z.artikel_id) || null;
+}
 function AusLsFenster({ d, zu, neu }) {
   const liste = lsOffen(d).sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
   const [an, setAn] = useState(() => new Set(liste.map((b) => b.id)));
@@ -1865,6 +1918,7 @@ function AusLsFenster({ d, zu, neu }) {
       gruppen.get(k).push(x);
     });
     let d2 = d, n = 0;
+    const upSchon = new Set();
     for (const teil of gruppen.values()) {
       const x0 = teil[0];
       const p = d.partnerMap.get(x0.partner_id);
@@ -1894,6 +1948,11 @@ function AusLsFenster({ d, zu, neu }) {
               : (() => { const vp = preisFuerMenge(a, lp.menge); return { preis: vp ? vp.preis : null, daten: { charge: lp.daten.charge, ls: ls.nr, pe: vp ? vp.pe : 1 } }; })()),
             bezug_id: lp.id });
           i += 1;
+          // Unterpositionen der Auftragsposition: einmalige nur mit der ersten Rechnung
+          for (const z of upRechnungZeilen(d, auf, lp.menge, upSchon)) {
+            await einfuegen("erp_positionen", { beleg_id: re.id, pos: i, artikel_id: null, ...z, daten: { ...z.daten, ls: ls.nr } });
+            i += 1;
+          }
         }
       }
       // Gewatec-Lieferscheine: Preis aus der Gewatec-Auftragsposition, sonst aus der Preisliste
@@ -1906,6 +1965,10 @@ function AusLsFenster({ d, zu, neu }) {
             preis: z.preis != null ? Number(z.preis) : vp ? vp.preis : null,
             daten: { charge: z.charge || "", ls: g.nr, gw_ls: g.nr, pe: z.preis != null ? Number(z.preis_pro) || 1 : vp ? vp.pe : 1, ...(a ? { idx: a.idx || "" } : {}) } });
           i += 1;
+          for (const u of upRechnungZeilen(d, gwAuftragsPos(d, z), Number(z.menge) || 0, upSchon)) {
+            await einfuegen("erp_positionen", { beleg_id: re.id, pos: i, artikel_id: null, ...u, daten: { ...u.daten, ls: g.nr } });
+            i += 1;
+          }
         }
       }
       n++;

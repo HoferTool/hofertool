@@ -433,6 +433,48 @@ export function posBetrag(p) {
   const grund = pd.pauschal ? zahl(p.preis) : zahl(p.menge) * zahl(p.preis) / posPe(p);
   return grund * (1 + zahl(pd.tz) / 100) * (1 - zahl(pd.rabatt) / 100) + zahl(pd.porto);
 }
+// ---------- Unterpositionen im Auftrag (seit 1.1130.0) ----------
+// Wie im Gewatec hängen an einer Auftragsposition Unterpositionen, z. B. einmalige
+// Werkzeugkosten (Wunsch Patrick 9. Dezember 2026: „werden beim beliefern von mehreren
+// fälligkeiten pro auftragsposition nur einmal verrechnet“). Sie stehen in
+// daten.unterpos [{nr, text, menge, preis, pe, rabatt, art, berechnet, gw}]:
+// art „einmalig“ kommt mit der ersten Rechnung, „einheit“ mit jeder Lieferung je Stück.
+export const UP_ARTEN = [["einmalig", "einmalig"], ["einheit", "pro gelieferte Einheit"]];
+export const unterpos = (p) => ((p && p.daten && p.daten.unterpos) || []).filter((u) => u && typeof u === "object");
+export const upSchluessel = (u) => (u.gw ? "gw" + u.gw : "n" + (u.nr ?? ""));
+// Betrag einer Unterposition; bei „pro gelieferte Einheit“ für die gegebene Stückzahl
+export function upBetrag(u, stueck) {
+  const m = u.art === "einheit" ? zahl(stueck) * (zahl(u.menge) || 1) : zahl(u.menge ?? 1);
+  return m * zahl(u.preis) / (peZahl(u.pe) || 1) * (1 - zahl(u.rabatt) / 100);
+}
+// Schon verrechnet? Im Gewatec (berechnet) oder auf einer Rechnung im HOFER-ERP, die nicht storniert ist
+export function upVerrechnet(d, auf, u) {
+  if (u.berechnet) return "Gewatec";
+  const k = upSchluessel(u);
+  for (const b of d.belege) {
+    if (b.typ !== "rechnung" || b.status === "storniert") continue;
+    if ((d.posJe.get(b.id) || []).some((x) => x.daten && x.daten.up && x.daten.up.auf === auf.id && x.daten.up.k === k)) return b.nr;
+  }
+  return "";
+}
+// Rechnungspositionen der Unterpositionen zu einer gelieferten Auftragsposition.
+// „schon“ (Set) verhindert, dass dieselbe einmalige in einem Durchgang doppelt kommt.
+export function upRechnungZeilen(d, auf, stueck, schon) {
+  if (!auf) return [];
+  const raus = [];
+  for (const u of unterpos(auf)) {
+    const k = auf.id + ":" + upSchluessel(u);
+    if (u.art !== "einheit") {
+      if (schon.has(k) || upVerrechnet(d, auf, u)) continue;
+      schon.add(k);
+    }
+    raus.push({ text: (u.text || "Unterposition") + (u.art === "einheit" ? "" : " (einmalig)"),
+      menge: u.art === "einheit" ? zahl(stueck) * (zahl(u.menge) || 1) : zahl(u.menge ?? 1),
+      einheit: "Stk", preis: u.preis == null || u.preis === "" ? null : zahl(u.preis),
+      daten: { pe: peZahl(u.pe) || 1, ...(zahl(u.rabatt) ? { rabatt: zahl(u.rabatt) } : {}), up: { auf: auf.id, k: upSchluessel(u) } } });
+  }
+  return raus;
+}
 export function preisliste(a) {
   const pl = a && a.daten && a.daten.preisliste;
   const staffeln = ((pl && pl.staffeln) || []).filter((x) => x && String(x.preis ?? "").trim() !== "")
@@ -476,7 +518,9 @@ export function belegNebenkosten(d, beleg) {
 
 export function belegSumme(d, beleg) {
   const pos = d.posJe.get(beleg.id) || [];
-  const waren = pos.reduce((s, p) => s + posBetrag(p), 0);
+  // Im Auftrag zählen die Unterpositionen mit (einmalige ganz, „pro Einheit“ für die Auftragsmenge)
+  const waren = pos.reduce((s, p) => s + posBetrag(p)
+    + (beleg.typ === "auftrag" ? unterpos(p).reduce((t, u) => t + upBetrag(u, p.menge), 0) : 0), 0);
   const neben = belegNebenkosten(d, beleg);
   const netto = waren + neben;
   const satz = beleg.daten && beleg.daten.mwst != null && beleg.daten.mwst !== "" ? zahl(beleg.daten.mwst) : MWST;

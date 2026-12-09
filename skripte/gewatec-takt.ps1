@@ -160,6 +160,12 @@ function LesenPPS {
     $offAU = New-Object 'System.Collections.Generic.HashSet[string]'
     foreach ($z in $AP) { if ($offAP.Contains((Feld $z "AuftragsPosition"))) { [void]$offAU.Add((Feld $z "Auftrag")) } }
     $erg["vAuftragsPosition"] = @($AP | Where-Object { $offAU.Contains((Feld $_ "Auftrag")) -or (AbTag $_ "Auftragsdatum" 60) })
+    # Unterpositionen der Auftragspositionen (z. B. einmalige Werkzeugkosten), seit 9.12.2026 (Patrick:
+    # „im gewatec haben wir die möglichkeit unterpositionen zu erstellen … beim beliefern von mehreren
+    # fälligkeiten pro auftragsposition nur einmal verrechnet“). Der Abgleich hängt sie an die Position.
+    $apNr = Menge $erg["vAuftragsPosition"] "AuftragsPosition"
+    $woUP = 'AuftragsPosition IN (SELECT p.AuftragsPosition FROM "DBA"."vAuftragsPosition" p WHERE p.Auftrag IN (' + $offenAU + ') OR p.Auftragsdatum >= ' + (Tag 60) + ')'
+    $erg["vAuftragsUnterPosition"] = @(Holen $verb $tr "vAuftragsUnterPosition" $woUP | Where-Object { $apNr.Contains((Feld $_ "AuftragsPosition")) })
     $erg["vAuftrag"] = @(Holen $verb $tr "vAuftrag" ("Auftrag IN (" + $offenAU + ") OR Auftragsdatum >= " + (Tag 120)) | Where-Object { $offAU.Contains((Feld $_ "Auftrag")) -or (AbTag $_ "Auftragsdatum" 120) })
     $BK = @(Holen $verb $tr "vBestellung"); $BP = @(Holen $verb $tr "vBestellPosition")
     $neuB = Menge @($BK | Where-Object { AbTag $_ "Bestelldatum" 120 }) "Bestellung"
@@ -761,6 +767,9 @@ try {
     try {
       $erg = Rpc "gewatec_abgleich" "{}"
       $stand.abgleich = (Get-Date).ToString("o", $kultur); StandSichern
+      # Unterpositionen an die Auftragspositionen hängen (sql/erp-unterpositionen.sql); fehlt die
+      # Funktion noch, läuft alles andere weiter
+      try { $up = Rpc "gewatec_unterpos" "{}"; Schreibe ("Unterpositionen: " + ($up | ConvertTo-Json -Compress)) } catch { Schreibe ("Unterpositionen nicht abgeglichen: " + $_.Exception.Message) }
       Schreibe ("Abgleich: " + ($erg.zahlen | ConvertTo-Json -Compress) + $(if ($erg.hinweise) { " " + ($erg.hinweise -join "; ") } else { "" }))
     } catch {
       $f = $_.Exception.Message

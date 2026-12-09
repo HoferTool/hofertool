@@ -19511,3 +19511,13 @@ body.dunkel .pbi-tipp { background: #4a3f14; }
 body:has(.dialog-huelle) .pw-heutelinie::after,
 body:has(.dialog-huelle) .stk-mahnung__balken,
 body:has(.dialog-huelle) .pw-balken--angewaehlt { animation-play-state: paused; }
+
+/* 1.1130.0 Unterpositionen im Auftrag (HOFER-ERP) */
+.erp-up { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+.erp-up__zeile { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 0.92em; }
+.erp-up--gut { color: #1d7a3a; font-weight: 600; }
+.erp-up--offen { color: #b25b00; font-weight: 600; }
+.erp-up--edit { gap: 6px; }
+.erp-up__stand { align-self: center; }
+body.dunkel .erp-up--gut { color: #6fd08f !important; }
+body.dunkel .erp-up--offen { color: #ffb15c !important; }

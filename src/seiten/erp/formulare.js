@@ -18,7 +18,7 @@ import { briefkopfHtml, BRIEF_CSS } from "../../teile/briefkopf.js";
 import { schreibenPruefen } from "../../daten/erpRechte.js";
 import { vsPunkte } from "./faDaten.js";
 import { adresseText, chf, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
-  posBetrag, kwText, hauptAdresse, folgePositionen, BELEGTYP } from "../../daten/erp.js";
+  posBetrag, kwText, hauptAdresse, folgePositionen, BELEGTYP, unterpos, upBetrag } from "../../daten/erp.js";
 
 const esc = (t) => alt.esc(t == null ? "" : String(t));
 const n = (v) => { const m = /-?\d[\d']*(?:[.,]\d+)?/.exec(String(v ?? "")); return m ? Number(m[0].replace(/'/g, "").replace(",", ".")) || 0 : 0; };
@@ -599,7 +599,14 @@ function abDruckenBlatt(d, b) {
       + "<tr><td colspan='2'></td><td></td><td colspan='4' style='padding-top:6pt'>"
       + det([["Werkstoff", ai.werkstoff], ["Werkst. ID", ai.wnr], ["Zeichnung", ai.zeichnung], ["Ident-Nr.", ai.ident], ["Artikel-Code", ai.code],
         ["Zolltarif-Nr.", ai.zoll], x.text && a ? ["Bemerkung", x.text] : null], 62, 16)
-      + lieferplan(x) + "</td></tr></table>";
+      + lieferplan(x) + "</td></tr>"
+      // Unterpositionen (z. B. einmalige Werkzeugkosten) wie im Gewatec als 1.1, 1.2 …
+      + unterpos(x).map((u, k) => "<tr><td style='padding-top:6pt'>" + (i + 1) + "." + (k + 1) + "</td><td class='r nw' style='padding-top:6pt'>"
+        + (u.art === "einheit" ? "" : mengeText(u.menge ?? 1) + " Stk") + "</td><td></td><td style='padding-top:6pt'>" + esc(u.text || "Unterposition")
+        + " <i>(" + (u.art === "einheit" ? "pro gelieferte Einheit" : "einmalig") + ")</i></td><td class='nw' style='padding-top:6pt'>"
+        + (u.preis != null && u.preis !== "" ? chf(u.preis).replace(".", ",") : "") + "</td><td style='padding:6pt 0 0 4pt'>" + peZahl({ daten: { pe: u.pe } })
+        + "</td><td class='r' style='padding-top:6pt'>" + chf(upBetrag(u, x.menge)) + "</td></tr>").join("")
+      + "</table>";
   }).join("");
   const schluss = "<div class='linie' style='margin-top:2pt'></div>"
     + "<table style='margin:4pt 0 0 auto' class='b'><tr><td>Netto-Warenwert in CHF :</td><td class='r' style='width:90pt'>" + chf(s.netto) + "</td></tr></table>"
