@@ -1529,8 +1529,7 @@ export function chargenWahl(d, artikelId, idx) {
 // „will auswählen welche fälligkeit ich beliefern will“). Eine Lieferschein-Position mit
 // gewählter Fälligkeit (daten.faelligkeit = { i, termin }) deckt zuerst diese; alles andere
 // wird wie bisher der Reihe nach angerechnet. Gibt je Fälligkeit die gelieferte Menge.
-// ohneGw (seit 1.1155.2): Lieferungen aus dem Gewatec nicht anrechnen, für die Umsatzentwicklung (siehe dort)
-export function abrufVerteilung(d, p, liste, ohneGw) {
+export function abrufVerteilung(d, p, liste) {
   const abr = liste || ((p.daten || {}).abrufe || []);
   const da = abr.map(() => 0);
   let frei = 0;
@@ -1546,7 +1545,7 @@ export function abrufVerteilung(d, p, liste, ohneGw) {
     frei += m;
   }
   // Lieferungen aus dem Gewatec ohne Gegenstück im HOFER-ERP (seit 1.1070.0)
-  if (!ohneGw) frei += gwGeliefert(d, p);
+  frei += gwGeliefert(d, p);
   // Im Gewatec erledigte Fälligkeiten (erledigt, seit 1.1070.0) zuerst: sie gelten als ganz geliefert und
   // nehmen, was im Gewatec darauf geliefert wurde (geliefert); Mehrlieferung bleibt Überlieferung wie im
   // Gewatec und deckt keine offene Fälligkeit (2026006819: 2 × 260 auf 2 × 250, die 500 bleiben offen)

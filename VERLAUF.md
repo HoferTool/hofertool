@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1155.3 (9. Dezember 2026): Umsatzentwicklung rechnet Teillieferungen richtig
+- 1.1155.2 zurückgenommen (Patrick: „Richtig rechnen“): Teillieferungen aus dem Gewatec auf eine offene Fälligkeit werden im Auftragsbestand wieder abgezogen. Das Gewatec-Blatt zählt sie doppelt (geliefert/fakturiert und im Bestand), das HOFER-ERP nicht; darum liegt der Bestand bewusst tiefer als im Gewatec.
+
 ## 1.1155.2 (9. Dezember 2026): Umsatzentwicklung, Auftragsbestand wie Gewatec
 - Teillieferungen aus dem Gewatec auf eine noch offene Fälligkeit werden im Auftragsbestand der Umsatzentwicklung nicht mehr abgezogen (`journalZeilen(d, typ, ohneGw)`, `abrufVerteilung(…, ohneGw)`); das Gewatec-Blatt zählt die offene Fälligkeit voll. Seit 1.1155.1 kamen die Lieferungen auch an Positionen mit FA, Dezember fiel auf 174'551 statt 276'358. Auftragsjournal und Lieferplan unverändert.
 
