@@ -16,7 +16,8 @@ TEST.daten.erp_belege_gewatec.push({ gw_key:'RE9', typ:'rechnung', nr:'202600877
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE10', typ:'rechnung', nr:'2026008779', datum:'2026-05-10', partner_id:'k1', partner:'Muster AG', artikel_id:null,
   artikelcode:'10007-0589', text:'Bolzen', menge:1, einheit:'Stk', preis:500, preis_pro:1, betrag:500, erledigt:null, charge:'GW-77', bezug:'', ihre_nr:'', daten:{} });
 // 1.1158.0: alte Gewatec-FAs (Ansicht erp_fa_gewatec) mit Maschine von der Planwand
-TEST.daten.erp_fa_gewatec = [{ fa:'2026008001', artikelcode:'10009-0001', artikel_id:null, erste:'2026-05-20', letzte:'2026-06-01', maschine_nr:'307', maschine:'Index C100' }];
+TEST.daten.erp_fa_gewatec = [{ fa:'2026009001', artikelcode:'10009-0005', artikel_id:null, erste:'2026-02-01', letzte:'2026-03-01', maschine_nr:'121', maschine:'SW-20' },
+  { fa:'2026009002', artikelcode:'10009-0005', artikel_id:null, erste:'2026-06-01', letzte:'2026-06-01', maschine_nr:'307', maschine:'Index C100' },{ fa:'2026008001', artikelcode:'10009-0001', artikel_id:null, erste:'2026-05-20', letzte:'2026-06-01', maschine_nr:'307', maschine:'Index C100' }];
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE11', typ:'rechnung', nr:'2026008780', datum:'2026-06-10', partner_id:'k1', partner:'Muster AG', artikel_id:null,
   artikelcode:'10009-0001', text:'Hülse', menge:1, einheit:'Stk', preis:700, preis_pro:1, betrag:700, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 // 1.1159.0: Baugruppe mit Stückliste (Teil 10009-0001) ohne eigenen FA/Arbeitsplan → Maschine des Teils
@@ -42,6 +43,13 @@ TEST.daten.erp_artikel.push({ id:'a14', art:'hofer', nr:'10009-0004', idx:'A', b
   arbeitsplan:[{ pos:10, bez:'Drehen', maschine:'108 10-14h SR-20' }] });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE17', typ:'rechnung', nr:'2026008786', datum:'2026-11-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'10009-0004', text:'Schlitzknopf', menge:1, einheit:'Stk', preis:777, preis_pro:1, betrag:777, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
+// 1.1159.5: ERP-FA auf der Planwand seit 2025 (124), im Gewatec erst ab Mai gebucht → zählt ab Mai
+TEST.daten.erp_artikel.push({ id:'a15', art:'hofer', nr:'10009-0005', idx:'A', bezeichnung:'Welle', einheit:'Stk', aktiv:true, daten:{}, arbeitsplan:[] });
+TEST.daten.erp_belege.push({ id:'fa2', typ:'fertigung', nr:'2026009003', partner_id:null, art:'einzel', status:'offen', datum:'2025-01-05',
+  daten:{ planwand:{ job_id:'j2', maschine_nr:'124', maschine:'Star SR-32', artikel_id:'a15' } } });
+TEST.daten.erp_fa_gewatec.push({ fa:'2026009003', artikelcode:'10009-0005', artikel_id:null, erste:'2026-07-01', letzte:'2026-08-01', maschine_nr:'124', maschine:'Star SR-32' });
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE18', typ:'rechnung', nr:'2026008787', datum:'2026-12-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
+  artikelcode:'10009-0005', text:'Welle', menge:1, einheit:'Stk', preis:888, preis_pro:1, betrag:888, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE12', typ:'rechnung', nr:'2026008781', datum:'2026-03-20', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'10009-0001', text:'Hülse', menge:1, einheit:'Stk', preis:90, preis_pro:1, betrag:90, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 """
@@ -102,6 +110,9 @@ with sync_playwright() as p:
     waehle(["ohne Maschine: frühere Maschine (nur Arbeitsplan)"])
     f = zeile("Umsatz (fakt.)")
     pruefe(f[11] == "777", "Arbeitsplan mit Maschine 108 (gibt es nicht mehr) in eigener Zeile (Nov 777): %s" % f[:13])
+    waehle(["124 Star SR-32"])
+    f = zeile("Umsatz (fakt.)")
+    pruefe(f[12] == "888", "lange laufender Planwand-FA zählt ab erster Gewatec-Buchung (Dez 888 zu 124): %s" % f[:13])
     waehle(["121 SW-20"])
     f = zeile("Umsatz (fakt.)")
     pruefe(leer(f[6]), "Maschine 121 aus dem Arbeitsplan bekommt die Juni-Rechnung nicht mehr: %s" % f[:8])

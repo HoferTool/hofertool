@@ -281,6 +281,7 @@ const faNrAus = (ch) => { const t = String(ch || "").trim(); const m = t.match(/
 // zur Maschine im Arbeitsplan. FAs aus dem HOFER-ERP (daten.planwand) gehen vor.
 export function maschinenIndex(d, altFa) {
   const jeFa = new Map(), jeAuftragPos = new Map(), jeArtikel = new Map();
+  const altErste = new Map((altFa || []).map((z) => [String(z.fa), z.erste || ""]));
   d.belege.forEach((b) => {
     if (b.typ !== "fertigung" || b.status === "storniert") return;
     const m = maschineText((b.daten || {}).planwand);
@@ -288,7 +289,12 @@ export function maschinenIndex(d, altFa) {
     jeFa.set(String(b.nr), m);
     const pw = (b.daten || {}).planwand || {};
     const aid = pw.artikel_id || ((d.posJe.get(b.id) || [])[0] || {}).artikel_id;
-    if (aid) { if (!jeArtikel.has(aid)) jeArtikel.set(aid, []); jeArtikel.get(aid).push({ datum: b.datum || "", m }); }
+    // Seit 1.1159.5 (Patrick 9. Dezember 2026: „Maschine 202 hat jetzt gar keinen umsatz mehr“): ein FA, der auf
+    // der Planwand schon lange läuft (2025008079 seit 2023 auf 202), zählt ab seiner ersten Gewatec-Buchung,
+    // sonst gewinnen ältere Gewatec-FAs desselben Artikels, die danach begannen
+    const gwErste = altErste.get(String(b.nr)) || "";
+    const datum = [b.datum || "", gwErste].sort().pop();
+    if (aid) { if (!jeArtikel.has(aid)) jeArtikel.set(aid, []); jeArtikel.get(aid).push({ datum, m }); }
     const ka = (b.daten || {}).kunde_auftrag;
     if (ka && ka.position_id && !jeAuftragPos.has(ka.position_id)) jeAuftragPos.set(ka.position_id, m);
   });
