@@ -175,6 +175,10 @@ function LesenPPS {
     $erg["vBestellPosition"] = @($BP | Where-Object { (Feld $_ "Erledigt") -eq "0" -or $neuB.Contains((Feld $_ "Bestellung")) })
     $erg["vBestellLieferFaelligkeit"] = @(Holen $verb $tr "vBestellLieferFaelligkeit" "Aktuell = 1 AND Erledigt = 0" | Where-Object {
       (Feld $_ "Aktuell") -eq "1" -and (Feld $_ "Erledigt") -eq "0" -and $offBP.Contains((Feld $_ "BestellPosition")) })
+    # Lagerbewegungen der letzten 60 Tage (seit 9.12.2026, Patrick: „kannst du aus dem gewatec ziehen, was
+    # über die FAs schon gebucht wurde?“). Der Server führt damit den Gewatec-Verlauf nach und hängt die
+    # Fertigmeldungen an die Fertigungsaufträge (gewatec_fa_buchungen, sql/gewatec-fa-buchungen.sql)
+    $erg["vLagerbewegung"] = @(Holen $verb $tr "vLagerbewegung" ("Buchung >= " + (Tag 60)) | Where-Object { AbTag $_ "Buchung" 60 })
     $erg["vLagerbestand"] = @(Holen $verb $tr "vLagerbestand" "Rest > 0" | Where-Object { $r = 0.0
       [double]::TryParse((Feld $_ "Rest"), [Globalization.NumberStyles]::Float, $kultur, [ref]$r) -and $r -gt 0 })
     # Dazu ältere Lieferscheine, die noch nicht verrechnet sind (Position ohne FaktuDatum): die zählt die
@@ -770,6 +774,8 @@ try {
       # Unterpositionen an die Auftragspositionen hängen (sql/erp-unterpositionen.sql); fehlt die
       # Funktion noch, läuft alles andere weiter
       try { $up = Rpc "gewatec_unterpos" "{}"; Schreibe ("Unterpositionen: " + ($up | ConvertTo-Json -Compress)) } catch { Schreibe ("Unterpositionen nicht abgeglichen: " + $_.Exception.Message) }
+      # Fertigmeldungen aus dem Gewatec an die Fertigungsaufträge (sql/gewatec-fa-buchungen.sql)
+      try { $fb = Rpc "gewatec_fa_buchungen" "{}"; Schreibe ("FA-Buchungen: " + ($fb | ConvertTo-Json -Compress)) } catch { Schreibe ("FA-Buchungen nicht abgeglichen: " + $_.Exception.Message) }
       Schreibe ("Abgleich: " + ($erg.zahlen | ConvertTo-Json -Compress) + $(if ($erg.hinweise) { " " + ($erg.hinweise -join "; ") } else { "" }))
     } catch {
       $f = $_.Exception.Message

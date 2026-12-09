@@ -17,7 +17,7 @@ import { beilagenFragen } from "./Beilagen.jsx";
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
-  partnerText, datumText, terminText, bestand, buchen, gebucht, folgePositionen, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
+  partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN,
 } from "../../daten/erp.js";
@@ -1787,7 +1787,9 @@ export function FertigFenster({ d, b, zu, fertig }) {
   const [w, setW] = useState({ menge: String(offen), charge: b.nr, ...lagerStart(d, a) });
   const namen = useNamen();
   const erreicht = p && schon + (zahl(w.menge) || 0) >= zahl(p.menge) - 1e-9;
-  const bisher = p ? d.bewegungen.filter((x) => x.position_id === p.id && x.art === "fertig")
+  // Dazu die Fertigmeldungen aus dem Gewatec (daten.fertig_gw), Wer = „Gewatec (Kürzel)“, Lager = Lagerort im Gewatec
+  const bisher = p ? [...d.bewegungen.filter((x) => x.position_id === p.id && x.art === "fertig"),
+    ...gwFertig(d, p.id).map((g) => ({ id: "gw" + g.gw, am: g.am, menge: g.menge, charge: g.charge || "", gw: g }))]
     .sort((x, y) => String(x.am || "").localeCompare(String(y.am || ""))) : [];
   const zeit = (iso) => (iso ? datumText(String(iso).slice(0, 10)) + " " + String(new Date(iso).toTimeString()).slice(0, 5) : "");
   const los = (abschliessen) => async () => {
@@ -1828,7 +1830,9 @@ export function FertigFenster({ d, b, zu, fertig }) {
       <div data-erp-fm-liste="">
         <Tabelle kopf={["Wann", "Menge", "Charge", "Lager", "Wer"]} leer="Noch nichts eingebucht."
           zeilen={bisher.map((x) => ({ key: x.id, sort: { 0: x.am || "" },
-            zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), x.charge, lagerText(d, x.lager_id), namen.get(x.von) || ""] }))} />
+            zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), x.charge,
+              x.gw ? (x.gw.lager || "") : lagerText(d, x.lager_id),
+              x.gw ? "Gewatec" + (x.gw.wer ? " (" + x.gw.wer + ")" : "") : namen.get(x.von) || ""] }))} />
       </div>
       {/* Reihenfolge nach Patrick (9. Dezember 2026): Hauptknopf vorne und grösser, dann der
           andere Buchungsknopf, dann „Fertig ohne Lagerbuchung“, Abbrechen immer zuletzt */}
