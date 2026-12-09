@@ -1305,7 +1305,10 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
           // Rüsten nur noch im Einrichten mit der Kostenstelle „Maschine rüsten“ (seit 1.955.0);
           // bei einer Maschine stehen die Rüstfelder nur noch, solange noch Werte drin sind
           const einrichten = !ext && istEinrichten(a) && istRuestStelle(mm);
-          const ohneRuest = !ext && istMaschine(mm) && !(z(a.erst) > 0 || z(a.folge) > 0);
+          // „Drehen komplett“ ohne Rüsten und feste Sätze (Wunsch Patrick 9. Dezember 2026: Rüsten
+          // steht im Einrichten); ein Feld mit Wert bleibt, damit nichts unsichtbar mitrechnet
+          const drehen = !ext && DREHEN_AG.test(String(a.bez || ""));
+          const ohneRuest = !ext && (istMaschine(mm) || drehen) && !(z(a.erst) > 0 || z(a.folge) > 0);
           const materialBereit = !ext && /^\s*material\s+bereit/i.test(String(a.bez || ""));
           const waschen = !ext && WASCHEN_AG.test(String(a.bez || ""));
           const nurFelder = ext ? null : materialBereit ? [] : waschen ? ["erst"] : KONTROLLE_AG.test(String(a.bez || "")) ? KONTROLLE_FELDER : null;
@@ -1428,13 +1431,13 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     <F label="FGK pauschal" einheit="CHF" id={"kalk-ag-fgkp-" + i} {...f("fgkPausch")} />
                     {/* Feste Sätze aus WinKalk (leer = Satz der Maschine), seit 1.1124.0 */}
                     {/* Beim Einrichten nur der Rüstsatz (Wunsch Patrick 9. Dezember 2026), ausser es steht schon ein Wert drin */}
-                    {(!istEinrichten(a) || z(a.satzFix) > 0) && <F label="Satz fix fest" einheit="CHF/h" id={"kalk-ag-sf-" + i} {...f("satzFix")} platz="Maschine" />}
-                    {(!istEinrichten(a) || z(a.satzVar) > 0) && <F label="Satz var fest" einheit="CHF/h" id={"kalk-ag-sv-" + i} {...f("satzVar")} platz="Maschine" />}
-                    <F label="Rüstsatz fest" einheit="CHF/h" id={"kalk-ag-sr-" + i} {...f("satzRuest")} platz="Maschine" />
+                    {((!istEinrichten(a) && !drehen) || z(a.satzFix) > 0) && <F label="Satz fix fest" einheit="CHF/h" id={"kalk-ag-sf-" + i} {...f("satzFix")} platz="Maschine" />}
+                    {((!istEinrichten(a) && !drehen) || z(a.satzVar) > 0) && <F label="Satz var fest" einheit="CHF/h" id={"kalk-ag-sv-" + i} {...f("satzVar")} platz="Maschine" />}
+                    {(!drehen || z(a.satzRuest) > 0) && <F label="Rüstsatz fest" einheit="CHF/h" id={"kalk-ag-sr-" + i} {...f("satzRuest")} platz="Maschine" />}
                     <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
                       onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Werte</label>
                     {a.multi && <JeStaffel a={a} i={i} k={k} setK={setK} maschinen={maschinen} rechnung={rechnung}
-                      felder={einrichten ? EINRICHTEN_FELDER : istEinrichten(a) ? ["laufTag", "te", "erst", "folge", "fgk", "werkz", "werkzPausch", "fgkPausch", "satzRuest"] : null} />}
+                      felder={einrichten ? EINRICHTEN_FELDER : drehen ? DREHEN_FELDER : istEinrichten(a) ? ["laufTag", "te", "erst", "folge", "fgk", "werkz", "werkzPausch", "fgkPausch", "satzRuest"] : null} />}
                   </div>)}
               {offen && r && !r.extern && (r.laufH > 0 || r.ruestChf > 0) &&
                 <div className="kalk-ag__fuss">Fix {chf(r.fix / r0.menge * pe, 4)} · Variabel {chf(r.var / r0.menge * pe, 4)} CHF/{peText(pe)}
@@ -1466,6 +1469,9 @@ const WASCHEN_AG = /^\s*waschen/i;
 // Maschine einrichten je Staffel: nur was die Maske zeigt (ohne Lauf, Stückzeit, Werkzeug)
 const EINRICHTEN_FELDER = ["erst", "folge", "fgk", "fgkPausch", "satzRuest"];
 const WASCHEN_NAMEN = { erst: ["Anzahl Waschchargen", "Chargen"] };
+// „Drehen komplett“: ohne Erst-/Folgerüsten und feste Sätze (Wunsch Patrick 9. Dezember 2026)
+const DREHEN_AG = /^\s*drehen\s+komplett/i;
+const DREHEN_FELDER = ["laufTag", "te", "fgk", "werkz", "werkzPausch", "fgkPausch"];
 const KURZ_NAMEN = { werkz: ["Aufwand pro Einheit", "CHF/Stk"], satzRuest: ["Rüstsatz", "CHF/h"] };
 
 const LAUFZEITEN = [8, 10, 12, 14, 16, 18, 20, 22, 24];
@@ -1584,7 +1590,7 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung, waschen, felder, namen 
           {zeig("te") && <tr className="kalk-blass"><td>Stundensatz var</td>{wert((r) => r.satz.var)}</tr>}
           {zeig("te") && <tr className="kalk-blass"><td>Stundensatz eff</td>{wert((r) => r.satz.eff)}</tr>}
           {zeig("te") && <tr><td>Zeit je Stück <span className="kalk-einheit">Sek.</span></td>{feld("te")}</tr>}
-          {zeigeRuest && <tr className="kalk-blass"><td>Rüstsatz</td>{wert((r) => r.satz.ruest)}</tr>}
+          {zeigeRuest && (zeig("erst") || zeig("folge")) && <tr className="kalk-blass"><td>Rüstsatz</td>{wert((r) => r.satz.ruest)}</tr>}
           {zeigeRuest && zeig("erst") && <tr><td>Rüstzeit Erstrüsten <span className="kalk-einheit">Std</span></td>{feld("erst")}</tr>}
           {zeigeRuest && zeig("folge") && <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>}
           {zeig("fgk") && <tr><td>FGK <span className="kalk-einheit">%</span></td>{feld("fgk")}</tr>}

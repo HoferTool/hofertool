@@ -82,7 +82,7 @@ with sync_playwright() as p:
         # Erstteilprüfung (jetzt AG 20): nur sechs Felder, Werkzeugverschleiss heisst „Aufwand pro Einheit“
         pg.click("[data-ag-auf='1']"); pg.wait_for_timeout(300)
         ids = pg.eval_on_selector_all("[data-ag='1'] .kalk-reihe input, [data-ag='1'] .kalk-reihe select", "l => l.map(x => x.id)")
-        pruefe(ids == ["kalk-ag-er-1", "kalk-ag-fr-1", "kalk-ag-fgk-1", "kalk-ag-wz-1", "kalk-ag-fgkp-1", "kalk-ag-sr-1"], "Erstteilprüfung nur sechs Felder: %s" % ids)
+        pruefe(ids == ["kalk-ag-er-1", "kalk-ag-fr-1", "kalk-ag-fgk-1", "kalk-ag-wz-1", "kalk-ag-fgkp-1", "kalk-ag-sr-1", "kalk-ag-multi-1"], "Erstteilprüfung nur sechs Felder: %s" % ids)
         pruefe("Aufwand pro Einheit" in pg.inner_text("[data-ag='1'] .kalk-reihe"), "Aufwand pro Einheit statt Werkzeugverschleiss")
         pg.click("[data-ag-auf='4']"); pg.wait_for_timeout(300)
         ids = pg.eval_on_selector_all("[data-ag='4'] .kalk-reihe input", "l => l.map(x => x.id)")

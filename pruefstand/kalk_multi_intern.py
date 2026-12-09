@@ -57,7 +57,10 @@ with sync_playwright() as p:
     z = zeilen(nr["Waschen fettfrei"])
     pruefe(any("Waschchargen" in t for t in z) and not any("FGK" in t for t in z), "Waschen nur Chargen: %s" % z)
     z = zeilen(nr["Drehen komplett"])
-    pruefe(any("Satz fix fest" in t for t in z) and any("Zeit je Stück" in t for t in z), "Drehen weiter alle Felder")
+    # 1.1154.0: ohne Folgerüsten und feste Sätze; Erstrüsten hat hier einen Wert und bleibt
+    pruefe(not any("Satz fix fest" in t or "Folgerüsten" in t or "Rüstsatz fest" in t for t in z)
+           and any("Erstrüsten" in t for t in z) and any("Zeit je Stück" in t for t in z),
+           "Drehen je Staffel ohne Folgerüsten und feste Sätze: %s" % z)
     # Wert je Staffel rechnet: Endkontrolle Staffel 2 mehr Erstrüsten -> Preis steigt
     i = nr["Endkontrolle"]
     vorher = pg.locator("#kalk-band .kalk-band__staffel b").all_inner_texts()
