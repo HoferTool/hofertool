@@ -59,14 +59,17 @@ export function offeneZaAnlegen(d) {
   return z.sort((x, y) => String(y.fa.nr).localeCompare(String(x.fa.nr)));
 }
 
-// Offene FAs, deren Teile noch nicht ganz eingelagert (fertig gemeldet) sind (seit 1.927.0)
+// Offene FAs zum Einlagern (seit 1.927.0; seit 1.1135.1 alle nicht abgeschlossenen, nicht nur mit offener Menge)
 export function offeneEinlagern(d) {
   const z = [];
   d.belege.filter((b) => b.typ === "fertigung" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((b) => {
     (d.posJe.get(b.id) || []).filter((p) => p.artikel_id).forEach((p) => {
       const ein = gebucht(d, p.id, "fertig");
       const offen = Math.max(0, zahl(p.menge) - ein);
-      if (offen > 0) z.push({ b, p, ein, offen, pw: (b.daten || {}).planwand || null });
+      // Jeder offene FA gehört in die Liste, auch ohne Sollmenge (Langläufer, z. B. FA 2025008079 mit Menge 0)
+      // oder wenn die Menge schon erreicht ist: mehr als geplant ist erlaubt, fertig ist er erst, wenn er
+      // abgeschlossen ist (Patrick 9. Dezember 2026: „der ist nicht abgeschlossen … und läuft auf Maschine 202“)
+      z.push({ b, p, ein, offen, pw: (b.daten || {}).planwand || null });
     });
   });
   // Laufende und rüstende Aufträge der Planwand zuerst, dann neueste FA-Nr.
