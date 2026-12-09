@@ -1,4 +1,4 @@
-# Spaltenbreite je Person am Spaltenrand ziehen, gemerkt (1.1144.0,
+# Spaltenbreite je Person am Spaltenrand ziehen, gemerkt (1.1145.0,
 # Patrick 9. Dezember 2026). Getrennt vom Verschieben der Spalte.
 import time
 from pruefstand import server_starten, FAKE, CH, PORT

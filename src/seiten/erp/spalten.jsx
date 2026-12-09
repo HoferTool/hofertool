@@ -9,7 +9,7 @@
 // Gespeichert als Einstellung „spalten.<liste>“ = {"r":[Titel …],"aus":[Titel …],
 // "b":{Titel: Breite px}, "bh":{…}}.
 //
-// Spaltenbreite (seit 1.1144.0, Wunsch Patrick 9. Dezember 2026: „ich will in
+// Spaltenbreite (seit 1.1145.0, Wunsch Patrick 9. Dezember 2026: „ich will in
 // allen suchreitern die spaltenbreite einstellen können, und es soll den
 // benutzer merken“): am rechten Rand eines Spaltenkopfs ziehen, Doppelklick
 // auf den Rand gibt der Spalte wieder ihre selbstständige Breite. Gemerkt nur

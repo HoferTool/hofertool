@@ -1407,6 +1407,13 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     <F label="FGK" einheit="%" id={"kalk-ag-fgk-" + i} {...f("fgk")} />
                     {!einrichten && <F label="Werkzeugverschleiss" einheit={"CHF/" + peText(pe)} id={"kalk-ag-wz-" + i} {...f("werkz")} pe={pe} />}
                     {!einrichten && <F label="Werkzeugkosten pauschal" einheit="CHF" id={"kalk-ag-wzp-" + i} {...f("werkzPausch")} />}
+                    {/* Wahl: in den Stückpreis eingerechnet oder als eigene einmalige Position im Angebot (Wunsch Patrick 9. Dezember 2026) */}
+                    {!einrichten && <label className="feld kalk-feld"><span>Werkzeugkosten pauschal</span>
+                      <select id={"kalk-ag-wzsep-" + i} value={a.werkzSeparat ? "separat" : "preis"}
+                        onChange={(e) => setze("ags." + i + ".werkzSeparat", e.target.value === "separat")}>
+                        <option value="preis">im Stückpreis eingerechnet</option>
+                        <option value="separat">separat im Angebot (einmalig)</option>
+                      </select></label>}
                     <F label="FGK pauschal" einheit="CHF" id={"kalk-ag-fgkp-" + i} {...f("fgkPausch")} />
                     {/* Feste Sätze aus WinKalk (leer = Satz der Maschine), seit 1.1124.0 */}
                     {/* Beim Einrichten nur der Rüstsatz (Wunsch Patrick 9. Dezember 2026), ausser es steht schon ein Wert drin */}
@@ -1723,6 +1730,8 @@ function Preis({ k, setze, setK, rechnung }) {
               <tr><td>Angebotspreis <span className="kalk-einheit">{w}/{peText(k.preis.pe)}</span> <small>leer = VK gerundet</small></td>{rechnung.map((r, i) => SF("angebot", i, "kalk-angebot-" + i, chf(Math.round(r.vk * r.faktor * r.pe / (z(k.preis.rundung) || 0.01)) * (z(k.preis.rundung) || 0.01))))}</tr>
               <tr><td>Zielpreis <span className="kalk-einheit">{w}/{peText(k.preis.pe)}</span></td>{rechnung.map((r, i) => SF("ziel", i, "kalk-ziel-" + i))}</tr>
               <tr className="kalk-fett kalk-hervor"><td>Angebotspreis gilt <span className="kalk-einheit">{w}/{peText(k.preis.pe)}</span></td>{rechnung.map((r, i) => <td key={i} className="rechts" data-kalk-gilt={i}>{chf(r.angebotPe)}</td>)}</tr>
+              {rechnung.some((r) => r.werkzEinmalig > 0) &&
+                <Zeile titel="Werkzeugkosten einmalig (separat im Angebot)" einheit={w} werte={rechnung.map((r) => chf(r.werkzEinmaligAus))} />}
               {/* nur mit Zielpreis, spart sonst eine Zeile */}
               {rechnung.some((r) => r.ziel > 0) &&
                 <Zeile titel="Abstand zum Zielpreis" einheit={w + "/" + peText(k.preis.pe)} werte={rechnung.map((r) => (r.zielPe > 0 ? chf(r.angebotPe - r.zielPe, 4) : "–"))} klein />}
@@ -1771,6 +1780,7 @@ function Ergebnis({ k, rechnung }) {
           <Zeile titel="Deckungsbeitrag" einheit="%" werte={R((r) => r.dbPct, 1)} />
           <Zeile titel="Materialanteil" einheit="%" werte={R((r) => (r.angebot > 0 ? r.matStk / r.angebot * 100 : 0), 1)} klein />
           <tr className="kalk-abschnitt"><td colSpan={rechnung.length + 1}>Auftrag</td></tr>
+          {rechnung.some((r) => r.werkzEinmalig > 0) && <Zeile titel="Werkzeugkosten einmalig (separat)" einheit={rechnung[0].waehrung} werte={R((r) => r.werkzEinmaligAus)} />}
           <Zeile titel="Gewinn" einheit="CHF" werte={R((r) => r.gewinnAuftrag)} />
           <tr className="kalk-fett kalk-hervor"><td>Umsatz CHF</td>{rechnung.map((r, i) => <td key={i} className="rechts">{chf(r.umsatz)}</td>)}</tr>
           {rechnung[0].waehrung !== "CHF" && <tr className="kalk-fett"><td>Umsatz {rechnung[0].waehrung}</td>{rechnung.map((r, i) => <td key={i} className="rechts">{chf(r.umsatzAus)}</td>)}</tr>}
@@ -1791,7 +1801,7 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
     try {
       const { angebotDrucken } = await import("./erp/formulare.js");
       angebotDrucken({ k, nr, datumText, adresse: [k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n"),
-        zeilen: angebotZeilen(rechnung) });
+        zeilen: angebotZeilen(rechnung), werkz: werkzZeilen(rechnung) });
     }
     catch (e) { alt.meldung(alt.fehlertext(e), "fehler"); }
     setLaeuft(false);
@@ -1805,13 +1815,13 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
   async function sammelPdf() {
     setLaeuft(true);
     try {
-      const teile = [{ k, nr, zeilen: angebotZeilen(rechnung) }];
+      const teile = [{ k, nr, zeilen: angebotZeilen(rechnung), werkz: werkzZeilen(rechnung) }];
       for (const x of andere) {
         const e = await kalkulationLaden(x.id);
         if (!e || !e.daten) continue;
         const kk = mitVorgaben(e.daten);
         const r = kk.staffeln.filter((st) => z(st.menge) > 0).map((st) => staffelRechnen(kk, st, maschinen || []));
-        teile.push({ k: kk, nr: e.nr, zeilen: angebotZeilen(r) });
+        teile.push({ k: kk, nr: e.nr, zeilen: angebotZeilen(r), werkz: werkzZeilen(r) });
       }
       teile.sort((a, b) => String(a.nr || "").localeCompare(String(b.nr || "")));
       const { angebotDrucken } = await import("./erp/formulare.js");
@@ -1865,6 +1875,7 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
           <tbody>{rechnung.map((r, i) => <tr key={i}><td>{i + 1}</td><td className="rechts">{chf(r.menge, 0)}</td><td>Stk</td>
             <td className="rechts">{chf(r.angebotPe)} {r.waehrung}</td><td className="rechts">{chf(r.pe, 0)}</td></tr>)}</tbody>
         </table>
+        {werkzZeilen(rechnung).map((x, i) => <p key={i} className="kalk-blatt__werkz" data-kalk-werkz={i}>{x.text}: <b>{x.preis} {x.waehrung}</b> (einmalig)</p>)}
         <dl className="kalk-blatt__teil">
           <dt>Lieferzeit</dt><dd>{k.angebot.lieferzeit}</dd>
           <dt>Lieferbedingung</dt><dd>{k.angebot.lieferbed}</dd>
@@ -2050,6 +2061,15 @@ function kopfAusListe(x) { return (x && (x.kopf || (x.daten && x.daten.kopf))) |
 
 function angebotZeilen(rechnung) {
   return rechnung.map((r) => ({ menge: chf(r.menge, 0), preis: chf(r.angebotPe), waehrung: r.waehrung, pe: chf(r.pe || 1, 0) }));
+}
+// Einmalige Werkzeugkosten als eigene Angebotszeile: gleich für alle Staffeln eine
+// Zeile, sonst eine je Staffelmenge (bei „Multimaschinell“ kann der Betrag je Staffel abweichen)
+function werkzZeilen(rechnung) {
+  const mit = rechnung.filter((r) => r.werkzEinmalig > 0);
+  if (!mit.length) return [];
+  const gleich = mit.every((r) => r.werkzEinmaligAus === mit[0].werkzEinmaligAus) && mit.length === rechnung.length;
+  return gleich ? [{ text: "Werkzeugkosten", preis: chf(mit[0].werkzEinmaligAus), waehrung: mit[0].waehrung }]
+    : mit.map((r) => ({ text: "Werkzeugkosten bei " + chf(r.menge, 0) + " Stk", preis: chf(r.werkzEinmaligAus), waehrung: r.waehrung }));
 }
 
 // Höchste Artikel-Nr. (Muster Kunden-Nr.-laufende Nr., z. B. 10332-0706) eines

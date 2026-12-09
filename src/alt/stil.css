@@ -19589,7 +19589,7 @@ body.dunkel .erp-spalten-knopf--an { color: #7fb4ff !important; }
 .kalk-artikel-da__eintrag:hover, .kalk-artikel-da__eintrag:focus-visible { background: var(--marke-hell); }
 .kalk-artikel-da__preise { display: block; font-variant-numeric: tabular-nums; font-size: .9em; }
 
-/* Spaltenbreite je Person (spalten.jsx, seit 1.1144.0): Griff am rechten Rand
+/* Spaltenbreite je Person (spalten.jsx, seit 1.1145.0): Griff am rechten Rand
    jedes Spaltenkopfs. Spalten mit eigener Breite dürfen den Titel umbrechen,
    sonst liesse sich die Spalte nicht schmaler als ihr Titel ziehen. */
 th[data-spalte] { position: relative; }
@@ -19607,3 +19607,5 @@ body.erp-breite-zieht, body.erp-breite-zieht * { cursor: col-resize !important; 
 }
 body.dunkel .erp-breite-griff:hover::after, body.dunkel.erp-breite-zieht .erp-breite-griff::after { background: #7fb4ff; }
 .erp-breite-platz { display: block; height: 0; overflow: hidden; pointer-events: none; }
+/* Kalkulation: einmalige Werkzeugkosten in der Angebotsvorschau (1.1144.0) */
+.kalk-blatt__werkz { margin: 4px 0 0; }

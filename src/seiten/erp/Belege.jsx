@@ -847,6 +847,18 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
       if (vp && (leer || (n.daten && n.daten.preisAuto))) {
         n.preis = vp.preis;
         n.daten = { ...n.daten, pe: vp.pe, preisAuto: true };
+        // Einmalige Werkzeugkosten aus der Kalkulation („separat im Angebot“) kommen als
+        // einmalige Unterposition dazu (seit 1.1144.0); die so angelegte (auto) folgt
+        // Artikel und Menge, eine von Hand geänderte bleibt stehen
+        if (typ === "auftrag") {
+          const l = unterpos(n);
+          const auto = l.findIndex((u) => u.auto);
+          if (vp.werkz > 0) {
+            const u = { text: "Werkzeugkosten", menge: 1, preis: vp.werkz, pe: 1, art: "einmalig", auto: true };
+            n.daten = { ...n.daten, unterpos: auto >= 0 ? l.map((x, j) => (j === auto ? { ...x, preis: vp.werkz } : x))
+              : l.concat([{ nr: l.reduce((m, x) => Math.max(m, zahl(x.nr)), 0) + 1, ...u }]) };
+          } else if (auto >= 0) n.daten = { ...n.daten, unterpos: l.filter((_, j) => j !== auto) };
+        }
       }
     }
     return n;
@@ -944,7 +956,7 @@ function UnterposAnsicht({ d, p, preis }) {
 }
 function UnterposEdit({ d, p, setzen }) {
   const l = unterpos(p);
-  const aendern2 = (i, name, w) => setzen(l.map((u, j) => (j === i ? { ...u, [name]: w } : u)));
+  const aendern2 = (i, name, w) => setzen(l.map((u, j) => (j === i ? { ...u, [name]: w, auto: false } : u)));
   const nr = () => l.reduce((m, u) => Math.max(m, zahl(u.nr)), 0) + 1;
   return <div className="erp-feld--breit erp-up erp-up--edit" data-erp-up-edit="">
     {l.length > 0 && <div className="lp-legende">Unterpositionen</div>}
