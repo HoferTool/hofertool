@@ -2401,3 +2401,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1135.1 (9. Dezember 2026)
 
 - Fertigung einlagern / abschliessen: zeigt jeden nicht abgeschlossenen FA, auch ohne Sollmenge (Langläufer wie FA 2025008079) oder mit schon erreichter Menge; vorher fielen diese heraus.
+
+## 1.1136.0 (9. Dezember 2026)
+
+- HOFER-ERP für alle ERP-Nutzer (nicht nur Admins): Knopf „⚙ Meine Einstellungen“ oben im ERP-Kopf (die ERP-App hat keinen Kopf mit dem Bild, Nicht-Admins kamen dort nicht an Startfenster und Bereiche), Gewatec-Stand mit Liste der letzten Abgleiche für alle mit ERP-Zugang, „Testdaten zurücksetzen“ für alle mit ERP-Zugang (Stand merken weiter nur Admins; `sql/erp-teststand-alle.sql`, live eingespielt). Druckeinstellungen heissen „🖨 Druck“ und bleiben bei Admins. Test `pruefstand/erp_nutzer_einstellungen.py`.

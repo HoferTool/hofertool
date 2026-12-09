@@ -271,14 +271,32 @@ function ErpHeld() {
         </div>
         <div className="erp-held__rechts">
           <div className="erp-held__status"><span className="erp-held__punkt" />System online</div>
-          {erpBereichDarf("gewatec") && <GewatecStand />}
+          {/* Gewatec-Stand, eigene Anzeige und Testdaten zurücksetzen für alle
+              ERP-Nutzer (Patrick 9. Dezember 2026: „die benutzer müssen die
+              einstellungen für die anzeigen und die spaltensortierungen etc.
+              machen können … auch testdaten zurücksetzen und den abgleich
+              kontrollieren“). Die ERP-App hat keinen Kopf mit dem Bild für die
+              Einstellungen, darum hier ein eigener Knopf. */}
+          <GewatecStand />
+          <button type="button" className="erp-held__status erp-held__test" data-erp-meine-einst=""
+            onClick={meineEinstellungen} title="Startfenster und sichtbare Bereiche, Darstellung, Abmelden">⚙ Meine Einstellungen</button>
           {alt.istAdmin && alt.istAdmin() && <button type="button" className="erp-held__status erp-held__test" data-erp-druckeinst-knopf=""
-            onClick={druckEinstellungenOeffnen} title="Drucker, Fach, Kopien und Vorschau je Formular, Gruppe und Person">🖨 Einstellungen</button>}
-          {alt.istAdmin && alt.istAdmin() && <TeststandKnopf />}
+            onClick={druckEinstellungenOeffnen} title="Drucker, Fach, Kopien und Vorschau je Formular, Gruppe und Person">🖨 Druck</button>}
+          <TeststandKnopf />
         </div>
       </div>
     </div>
   );
+}
+
+// Einstellungen im Reiter „Allgemein“ öffnen und gleich zum ERP-Teil rollen
+function meineEinstellungen() {
+  if (alt.einst) alt.einst.reiter = "allgemein";
+  alt.einstellungenOeffnen();
+  setTimeout(() => {
+    const g = document.querySelector("[data-erp-start]");
+    if (g && g.scrollIntoView) g.scrollIntoView({ block: "center" });
+  }, 300);
 }
 
 // Letzter Gewatec-Abgleich (skripte/gewatec-takt.ps1 auf Patricks PC, alle
@@ -327,6 +345,8 @@ function TeststandKnopf() {
     window.addEventListener("hofer-erp-teststand", laden);
     return () => window.removeEventListener("hofer-erp-teststand", laden);
   }, []);
+  // Ohne gemerkten Stand gibt es für Nicht-Admins nichts zu tun: merken dürfen nur Admins
+  if (!gemerkt && !(alt.istAdmin && alt.istAdmin())) return null;
   return (
     <button type="button" className="erp-held__status erp-held__test" data-erp-teststand-knopf="" onClick={teststandOeffnen}
       title="Teststand merken und Testdaten zurücksetzen">{gemerkt ? "↺ Testdaten zurücksetzen" : "🧪 Teststand merken"}</button>

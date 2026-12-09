@@ -1,7 +1,7 @@
 // HOFER-ERP: Teststand merken und zurücksetzen (Wunsch Patrick 29. November 2026:
 // „im hofer erp testen, aber nichts dauerhaft verändern, da ja gewatec immer
 // aktualisiert … button, welcher testbewegungen und änderungen zurücksetzt“).
-// Die Arbeit macht der Server (sql/erp-teststand.sql), nur für Admins. Nach dem
+// Die Arbeit macht der Server (sql/erp-teststand.sql); merken nur Admins, zurücksetzen alle mit ERP-Zugang (sql/erp-teststand-alle.sql). Nach dem
 // Zurücksetzen läuft gleich der Gewatec-Abgleich, damit nichts aus dem Gewatec fehlt.
 import { useState, useEffect } from "react";
 import { alt } from "../../bruecke.jsx";
@@ -73,8 +73,10 @@ function Teststand({ zu }) {
           : <p><b>Noch kein Stand gemerkt.</b></p>}
         {zurueck && <p className="erp-teststand__klein">Zuletzt zurückgesetzt: {zeit(zurueck.am)}</p>}
         <div className="erp-teststand__knoepfe">
-          <button type="button" className="knopf" data-erp-teststand-merken="" disabled={!!laeuft} onClick={merken}>
-            {laeuft === "merken" ? "Merkt …" : stand ? "Stand neu merken" : "Stand jetzt merken"}</button>
+          {/* Den Stand merken (und damit festlegen, wohin alle zurücksetzen) nur Admins;
+              zurücksetzen dürfen seit 1.1136.0 alle mit ERP-Zugang (Patrick 9. Dezember 2026) */}
+          {alt.istAdmin && alt.istAdmin() && <button type="button" className="knopf" data-erp-teststand-merken="" disabled={!!laeuft} onClick={merken}>
+            {laeuft === "merken" ? "Merkt …" : stand ? "Stand neu merken" : "Stand jetzt merken"}</button>}
           <button type="button" className="knopf knopf--gefahr" data-erp-teststand-zurueck="" disabled={!!laeuft || !stand} onClick={zuruecksetzen}>
             {laeuft === "zurueck" ? "Setzt zurück …" : "Auf gemerkten Stand zurücksetzen"}</button>
         </div>
