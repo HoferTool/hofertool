@@ -208,7 +208,7 @@ const KACHELN = [
   { id: "we-za", titel: "Wareneingang ZA extern", text: "Teile von der Zusatzarbeit beim Lieferanten zurück einbuchen",
     zeichen: "📦", zahl: (d) => offeneZaPositionen(d).length, einheit: "offen",
     warn: (d) => offeneZaPositionen(d).filter((x) => x.p.termin && x.p.termin < heute()).length, warnText: "überfällig" },
-  { id: "einlagern", titel: "Fertigung einlagern", text: "Fertige Teile aus der Fertigung ins Lager buchen",
+  { id: "einlagern", titel: "Fertigung einlagern / abschliessen", text: "Fertige Teile ins Lager buchen, Teilmengen melden oder FA abschliessen",
     zeichen: "🏭", zahl: (d) => offeneEinlagern(d).length, einheit: "offen" },
   { id: "wbg", titel: "WBG drucken", text: "Werkbegleitschein der offenen FAs auf dem Drucker der Spedition",
     zeichen: "🖨️", zahl: (d) => wbgFas(d).length, einheit: "FAs" },
@@ -438,7 +438,7 @@ function Einlagern({ d, neu }) {
   return (
     <section className="logi-funktion" data-logi-funktion="einlagern">
       <div className="mat-kopf">
-        <h2 className="logi-funktion__titel">Fertigung einlagern</h2>
+        <h2 className="logi-funktion__titel">Fertigung einlagern / abschliessen</h2>
         <Suche wert={suche} setzen={setSuche} platzhalter="FA, Kunde, Artikel, Maschine …" />
       </div>
       <p className="klein">Zeile antippen meldet Teile des FA fertig und lagert sie ein: Menge, Lagerart und Lagerplatz eingeben. Die FA-Nummer öffnet den FA.</p>

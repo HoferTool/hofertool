@@ -2360,3 +2360,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Auftragsposition hat `daten.unterpos` (Text, Menge, Preis, pro, Art „einmalig“ oder „pro gelieferte Einheit“). Ansicht unter der Position mit „verrechnet (RE …)“ / „noch nicht verrechnet“, im Bearbeiten „+ Unterposition“. Auftragssumme und Auftragsbestätigung (1.1, 1.2 …) zählen sie mit.
 - Rechnung aus Lieferscheinen (HOFER-ERP und Gewatec): einmalige kommen nur mit der ersten Rechnung (Rechnungsposition `daten.up` {auf, k}, stornierte zählen nicht, im Gewatec schon verrechnete `berechnet`), „pro Einheit“ mit jeder Lieferung.
 - Gewatec-Takt holt `vAuftragsUnterPosition` und ruft danach `gewatec_unterpos()` (`sql/erp-unterpositionen.sql`, eingespielt); bestehende Aufträge einmal aus dem Export vom 29.11. nachgezogen (4 Positionen). Prüfstand `erp_unterpositionen.py`.
+
+## 1.1130.1 (9. Dezember 2026)
+
+- ERP Logistik: Kachel „Fertigung einlagern“ heisst jetzt „Fertigung einlagern / abschliessen“ (auch Seitentitel und Kachel-Text), passend zum Fertig-Fenster aus 1.1129.0.
