@@ -18,6 +18,7 @@ const BESCHREIBUNG = {
   modell3d: "SketchUp-Modell (.dae, .glb, .obj …) in 3D ansehen",
   bildschirme: "Infoboard, Empfang und Pausenraum",
   rechner: "Drehzahl, Winkel und Fase",
+  werkzeuge: "508 Werkzeuge der Macodel: vorbereiten, bestücken, Liste",
   reihen: "Reihen üben im Affenwald",
 };
 

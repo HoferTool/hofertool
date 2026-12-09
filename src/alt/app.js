@@ -12,6 +12,8 @@ import { lokalZurueck } from "../teile/lokalZurueck.js";
 import { WERKSTOFFE } from "../daten/schnittwerte.js";
 import { materialAusNotizEntfernen, materialOhneBestellung } from "../daten/materialBestellung.js";
 import { aehnlicheTreffer } from "../daten/aehnlich.js";
+// Symbol der Kachel Werkzeuge (Datei von Patrick, 9. Dezember 2026)
+import werkzeugeIcon from "./werkzeuge-icon.svg?raw";
 import { hocoNachErp } from "../daten/hocoErp.js";
 import { abwesenheit } from "../daten/abwesenheit.js";
 import NcFunktionen, { ncAnsicht } from "../seiten/NcFunktionen.jsx";
@@ -185,7 +187,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1152.0";
+const APP_VERSION = "1.1153.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -3489,6 +3491,7 @@ function seiteSichtbar(pfad) {
   if (pfad === "rechner") return neuerLook() && !istExtern();
   if (pfad === "planer") return neuerLook() && istAdmin() && !istExtern();
   if (pfad === "wz508") return neuerLook() && !istExtern() && meineRolle() !== "dienst";
+  if (pfad === "werkzeuge") return neuerLook() && !istExtern() && meineRolle() !== "dienst";
   if (pfad === "kalkulation") return kalkulationSehen(profil) && !istExtern();
   // HOFER-ERP seit 1.995.0 nur noch in der eigenen App …/erp/, nicht mehr als Reiter
   // im HoferTool (Wunsch Patrick 1. Dezember 2026); in der Archiv-Fassung bleibt es
@@ -11283,6 +11286,11 @@ SYM.rechner = svg('<path d="M3 19.5h18"/><path d="M3 19.5L17 5"/>'
   + '<path d="M11 19.5a8 8 0 0 0-2.4-5.7"/><circle cx="3" cy="19.5" r="1.1"'
   + ' fill="currentColor" stroke="none"/>');
 
+// Werkzeuge (seit 1.1153.0): Werkzeugset, unten rechts eine Plakette mit dem
+// Willemin-Macodel-Logo (Datei von Patrick), weil die Kachel zur Werkzeugseite
+// der Macodel (508 Werkzeuge im Pad Mode) führt. Linien in currentColor.
+SYM.werkzeuge = werkzeugeIcon;
+
 // Temp: Ordner mit Pfeil nach oben (vom Handy hinein)
 // Material: Stangen im Bund
 SYM.material = svg('<circle cx="7" cy="9" r="3"/><circle cx="17" cy="9" r="3"/><circle cx="12" cy="17" r="3"/>'
@@ -11523,6 +11531,10 @@ const SEITEN = [
   { pfad: "pausenraum",   titel: "Pausenraum",   gruppe: "bildschirme", zeichen: SYM.pausenraum, zeige: reactSeite(Pausenraum) },
   // Nur im neuen Look als eigene Seiten (sonst Reiter von NC-PRO, seit 1.731.0)
   { pfad: "rechner",      titel: "Rechner",      gruppe: "hilfsprogramme", zeichen: SYM.rechner, zeige: reactSeite(RechnerSeite) },
+  // Werkzeuge (seit 1.1153.0, Wunsch Patrick 9. Dezember 2026): Kachel neben
+  // Rechner, öffnet die Werkzeugseite der Macodel aus dem Pad Mode (508
+  // Werkzeuge: Vorbereiten, Bestücken, Liste). zeichneSeite leitet um.
+  { pfad: "werkzeuge",    titel: "Werkzeuge",    gruppe: "hilfsprogramme", zeichen: SYM.werkzeuge, zeige: reactSeite(Hilfsprogramme) },
   // Planer als Unterpunkt der Planwand, nur im neuen Look (seit 1.736.0)
   { pfad: "planer",       titel: "Planer",       gruppe: "planwand", zeichen: SYM.planer, zeige: reactSeite(PlanerSeite) },
   { pfad: "wz508",        titel: "508 Werkzeuge", gruppe: "maschinen", zeichen: SYM.maschinen, zeige: reactSeite(Wz508Seite) },
@@ -12068,6 +12080,18 @@ function zeichneSeite() {
     if (document.getElementById("pad")) { pad.wo = "planer"; padZeichnen(); }
     else padOeffnen({ wo: "planer" });
     kombiLeisteAnwenden();
+    return;
+  }
+  // Werkzeuge unter Hilfsprogramme (seit 1.1153.0): öffnet die Seite
+  // „508 Werkzeuge“ des Pad Mode. Die Adresse bleibt auf Hilfsprogramme,
+  // damit beim Schliessen des Pads wieder die Kacheln dastehen; „Zurück“
+  // im Pad schliesst es direkt (wz508Von "zu").
+  if (roh === "werkzeuge" && !ARCHIV && neuerLook()) {
+    if (!profil) return;
+    try { history.replaceState(history.state, "", "#/hilfsprogramme"); } catch (f) { /* egal */ }
+    if (!seiteSichtbar("werkzeuge")) { zeichneSeite(); return; }
+    if (document.getElementById("pad")) { pad.wo = "wz508"; pad.wz508Von = "zu"; padZeichnen(); }
+    else padOeffnen({ wo: "wz508", wz508Von: "zu" });
     return;
   }
   kombiLeisteAnwenden();

@@ -58,6 +58,8 @@ function sichtVon(p) {
 // Ein Schritt zurück. In der Zeichnung oder WBG einer Maschine auf ihre
 // Übersicht, nicht gleich zur Liste aller Maschinen.
 export function padZurueck() {
+  // Über die Kachel Werkzeuge (Hilfsprogramme) geöffnet: zurück heisst zu
+  if (alt.pad.wo === "wz508" && alt.pad.wz508Von === "zu") { delete alt.pad.wz508Von; alt.padSchliessen(); return; }
   gehe((p) => {
     // Von der Macodel oder ihrem Park aus geöffnet: genau dorthin zurück
     if (p.wo === "wz508" && p.wz508Von) { p.wo = p.wz508Von; delete p.wz508Von; }
