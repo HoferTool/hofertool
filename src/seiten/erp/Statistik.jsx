@@ -4,7 +4,7 @@
 // Liefertermin (Termin oder Abruf) mit offener Menge und offenem Wert, unten die Summen.
 // Zeilen anhaken ergibt „Summe offen (markiert)“. Drucken und CSV für Excel.
 // Erledigtes kann den Gewatec-Verlauf (erp_belege_gewatec) mitnehmen; der hat keine Termine.
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { alt } from "../../bruecke.jsx";
 import { useGemerkt } from "../../bruecke.jsx";
 import { teilMerken } from "../../teile/wiederherstellen.js";
@@ -249,6 +249,17 @@ async function budgetLaden() {
 // offene Aufträge über den verknüpften FA (daten.kunde_auftrag.position_id). Gewatec-Verlauf über seine Charge.
 // Was keiner Maschine zuzuordnen ist, läuft als „ohne Maschine“, damit die Summen aufgehen.
 export const OHNE_MASCHINE = "(ohne Maschine)";
+// Seit 1.1156.0 (Patrick 9. Dezember 2026: „kannst du ohne maschine aufsplitten in unterkategorien?“):
+// was keiner Maschine gehört, läuft in eine dieser Gruppen; jede ist einzeln wählbar, zusammen = „ohne Maschine“.
+export const OHNE_TEILE = [
+  ["porto", "ohne Maschine: Porto und Verpackung"],
+  ["einmal", "ohne Maschine: Werkzeug-/Einmalkosten"],
+  ["hofer", "ohne Maschine: HOCO-Artikel ohne FA/Arbeitsplan"],
+  ["handel", "ohne Maschine: Handelsware (Werkzeug, Material)"],
+  ["frei", "ohne Maschine: Freitext / Artikel unbekannt"],
+];
+const OHNE = Object.fromEntries(OHNE_TEILE);
+const OHNE_KEYS = OHNE_TEILE.map(([, t]) => t);
 const maschineText = (pw) => (pw ? [pw.maschine_nr, pw.maschine].filter(Boolean).join(" ") : "");
 // FA-Nr. aus einer Charge: ganz, sonst die ersten 6 Ziffern (FA-Nummernkreis 6-stellig, Charge „123456-1“ o. ä.)
 const faNrAus = (ch) => { const t = String(ch || "").trim(); const m = t.match(/^\d{6}/); return [t, m ? m[0] : ""]; };
@@ -275,6 +286,12 @@ export function maschinenIndex(d) {
   const liste = [...new Set(jeFa.values())].sort((x, y) => x.localeCompare(y, "de", { numeric: true }));
   // Arbeitsplan-Maschine („128“) auf den vollen Namen von der Planwand („128 Star SW-20“) bringen
   const vollName = (t) => { const k = String(t || "").trim(); if (!k) return ""; return liste.find((x) => x === k || x.startsWith(k + " ")) || k; };
+  // Seit 1.1156.0: auch Arbeitsplan-Maschinen ohne FA in die Liste, sonst fehlte ihr Umsatz, wenn alle
+  // Maschinen markiert sind, und die Summe ginge nicht mehr auf den Gesamtumsatz auf
+  const ausPlan = new Set();
+  d.artikel.forEach((a) => { const ag = ((a && a.arbeitsplan) || []).find((x) => !x.extern && String(x.maschine || "").trim()); if (ag) ausPlan.add(vollName(ag.maschine)); });
+  ausPlan.forEach((m) => { if (m && !liste.includes(m)) liste.push(m); });
+  liste.sort((x, y) => x.localeCompare(y, "de", { numeric: true }));
   const artikelNr = new Map();
   // Gleiche HOCO Nr. mehrfach (alte Indexe): der Artikel mit FA bzw. Arbeitsplan gewinnt
   const gewicht = (a) => (jeArtikel.has(a.id) ? 2 : 0) + (((a.arbeitsplan || []).length) ? 1 : 0);
@@ -297,53 +314,89 @@ export function maschinenIndex(d) {
   };
   const ausCharge = (ch) => { const [a, b] = faNrAus(ch); return jeFa.get(a) || (b && jeFa.get(b)) || ""; };
   const lsPos = (p, datum) => (p ? ausCharge(chargeJePos.get(p.id) || (p.daten || {}).charge) || ausArtikel(p.artikel_id, "", datum) : "");
-  return { ausCharge, lsPos, ausArtikel, liste,
+  const artikelId = (id, code) => id || (code && artikelNr.get(String(code).trim().split(/\s+/)[0])) || null;
+  return { ausCharge, lsPos, ausArtikel, liste, artikelId,
     gw: (g) => ausCharge(g.charge) || ausArtikel(g.artikel_id, g.artikelcode, g.datum),
     auftragPos: (p, datum) => jeAuftragPos.get(p.id) || ausArtikel(p.artikel_id, "", datum) };
 }
-const UMSATZ_FILTER_LEER = { kunde: "", artikel: "", maschine: "" };
-const filterAktiv = (f) => !!(f && (f.kunde.trim() || f.artikel.trim() || f.maschine));
-// Prüft eine Umsatzzeile {partner, artikel, maschine} gegen den Filter
+// Seit 1.1156.0 (Wunsch Patrick 9. Dezember 2026: „in der maschinenauswahl maschinen markieren können.
+// Dann sollen die markierten maschinen in der umsatzentwicklung aufgelistet sein“): mehrere Maschinen
+// markieren, auch „(ohne Maschine)“. Keine markiert = alle ohne Aufteilung. Jeder Umsatz gehört genau
+// einer Maschine (oder „ohne“), Porto/Verpackung des Kopfes zählt zu „ohne Maschine“; darum ergibt
+// alles markiert exakt den Gesamtumsatz.
+const UMSATZ_FILTER_LEER = { kunde: "", artikel: "", maschinen: [] };
+// Gemerkter Filter von früher hatte eine einzelne Maschine (Text)
+const filterLaden = (g) => { const f = { ...UMSATZ_FILTER_LEER, ...(g || {}) };
+  if (!Array.isArray(f.maschinen)) f.maschinen = [];
+  if (typeof f.maschine === "string" && f.maschine && !f.maschinen.length) f.maschinen = [f.maschine];
+  // „(ohne Maschine)“ als Ganzes (frühere Wahl) = alle Untergruppen
+  if (f.maschinen.includes(OHNE_MASCHINE)) f.maschinen = f.maschinen.filter((m) => m !== OHNE_MASCHINE).concat(OHNE_KEYS.filter((k) => !f.maschinen.includes(k)));
+  delete f.maschine; return f; };
+const filterAktiv = (f) => !!(f && (f.kunde.trim() || f.artikel.trim() || (f.maschinen || []).length));
+// Prüft eine Umsatzzeile {partner, artikel} gegen den Filter Kunde/Artikel (Maschine separat)
 function umsatzPasst(d, f, x) {
   const pa = (x.partner_id && d.partnerMap.get(x.partner_id)) || {};
   const a = (x.artikel_id && d.artikelMap.get(x.artikel_id)) || {};
   return enthaelt([pa.nr, pa.name, x.partner].filter(Boolean).join(" "), f.kunde)
-    && enthaelt([a.nr, a.bezeichnung, a.zeichnung, (a.daten || {}).kunden_nr, x.artikel].filter(Boolean).join(" "), f.artikel)
-    && (!f.maschine || (x.maschine || OHNE_MASCHINE) === f.maschine);
+    && enthaelt([a.nr, a.bezeichnung, a.zeichnung, (a.daten || {}).kunden_nr, x.artikel].filter(Boolean).join(" "), f.artikel);
 }
 
 function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
   const filt = filterAktiv(f) ? f : null;
-  const mi = filt && filt.maschine ? maschinenIndex(d) : null;
-  const passt = (x) => !filt || umsatzPasst(d, filt, x);
+  const mset = filt && filt.maschinen.length ? new Set(filt.maschinen) : null;
+  const mi = mset ? maschinenIndex(d) : null;
   const leer = () => Array(12).fill(0);
   const fakt = leer(), lief = leer(), best = leer();
+  // Je markierter Maschine dieselben drei Reihen
+  const jeM = {};
+  if (mset) mset.forEach((m) => { jeM[m] = { fakt: leer(), lief: leer(), best: leer() }; });
+  // passt(x, maschine): prüft Kunde/Artikel und die markierten Maschinen; gibt die Maschine (bzw. true ohne
+  // Maschinenfilter) zurück oder false. buche(art, monat, betrag, m) zählt ins Total und zur Maschine.
+  // Untergruppe von „ohne Maschine“: Porto/Verpackung (Kopf oder Gewatec-Zeile ohne Artikel), Unterpositionen
+  // (Werkzeugkosten u. ä.), sonst nach dem Artikel: HOCO-Artikel, Handelsware oder gar kein Artikel
+  const ohneGruppe = (x) => {
+    if (x.neben) return OHNE.porto;
+    if (x.up) return OHNE.einmal;
+    const aid = mi.artikelId(x.artikel_id, x.code);
+    const a = aid && d.artikelMap.get(aid);
+    if (!a && /porto|verpackung|fracht|versand/i.test(x.text || "")) return OHNE.porto;
+    if (!a && /werkzeug|einricht|einmal|muster/i.test(x.text || "")) return OHNE.einmal;
+    if (!a) return OHNE.frei;
+    return a.art === "hofer" ? OHNE.hofer : OHNE.handel;
+  };
+  const passt = (x, m) => {
+    if (filt && !umsatzPasst(d, filt, x)) return false;
+    if (!mset) return true;
+    const k = m || ohneGruppe(x);
+    return mset.has(k) ? k : false;
+  };
+  const reihe = { fakt, lief, best };
+  const buche = (art, mo, w, k) => { reihe[art][mo] += w; if (mset && jeM[k]) jeM[k][art][mo] += w; };
   const imJahr = (iso) => iso && iso.slice(0, 4) === String(jahr);
   const monat = (iso) => Number(iso.slice(5, 7)) - 1;
   const echteRe = new Set();
   d.belege.filter((b) => (b.typ === "rechnung" || b.typ === "gutschrift") && b.status !== "storniert").forEach((b) => {
     echteRe.add(b.typ + ":" + b.nr);
     if (!imJahr(b.datum)) return;
-    let n = 0;
-    if (!filt) n = belegSumme(d, b).netto;
-    else {
-      // Je Position; Nebenkosten des Kopfes (Porto, Verpackung …) gehören zu keinem Artikel und keiner Maschine
-      const mitPos = (d.posJe.get(b.id) || []).filter((p) => {
-        const ls = p.bezug_id && d.posMap.get(p.bezug_id);
-        return passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, maschine: mi ? mi.lsPos(ls, b.datum) || mi.ausArtikel(p.artikel_id, "", b.datum) : "" });
-      });
-      n = mitPos.reduce((s2, p) => s2 + posBetrag(p), 0);
-      if (!filt.artikel.trim() && (!filt.maschine || filt.maschine === OHNE_MASCHINE) && passt({ partner_id: b.partner_id }))
-        n += belegSumme(d, b).neben;
+    const vz = (n) => (b.typ === "gutschrift" ? -Math.abs(n) : n);
+    if (!filt) { buche("fakt", monat(b.datum), vz(belegSumme(d, b).netto)); return; }
+    // Je Position; Nebenkosten des Kopfes (Porto, Verpackung …) gehören zu keinem Artikel und keiner Maschine
+    (d.posJe.get(b.id) || []).forEach((p) => {
+      const ls = p.bezug_id && d.posMap.get(p.bezug_id);
+      const k = passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, text: p.text, up: !!(p.daten && p.daten.up) }, mi ? mi.lsPos(ls, b.datum) || mi.ausArtikel(p.artikel_id, "", b.datum) : "");
+      if (k) buche("fakt", monat(b.datum), vz(posBetrag(p)), k);
+    });
+    if (!filt.artikel.trim()) {
+      const k = passt({ partner_id: b.partner_id, neben: true }, "");
+      if (k) buche("fakt", monat(b.datum), vz(belegSumme(d, b).neben), k);
     }
-    fakt[monat(b.datum)] += b.typ === "gutschrift" ? -Math.abs(n) : n;
   });
   gwZeilen.forEach((g) => {
     if ((g.typ !== "rechnung" && g.typ !== "gutschrift") || echteRe.has(g.typ + ":" + g.nr) || !imJahr(g.datum) || (g.daten && g.daten.storniert)) return;
-    if (filt && !passt({ partner_id: g.partner_id, partner: g.partner, artikel_id: g.artikel_id, artikel: [g.artikelcode, g.text].filter(Boolean).join(" "),
-      maschine: mi ? mi.gw(g) : "" })) return;
+    const k = passt({ partner_id: g.partner_id, partner: g.partner, artikel_id: g.artikel_id, artikel: [g.artikelcode, g.text].filter(Boolean).join(" "), code: g.artikelcode, text: g.text }, mi ? mi.gw(g) : "");
+    if (!k) return;
     const w = zahl(g.betrag);
-    fakt[monat(g.datum)] += g.typ === "gutschrift" ? -Math.abs(w) : w;
+    buche("fakt", monat(g.datum), g.typ === "gutschrift" ? -Math.abs(w) : w, k);
   });
   // Lieferscheine ohne Rechnung
   const verrechnet = new Set();
@@ -356,11 +409,12 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
   d.belege.filter((b) => b.typ === "lieferschein" && !ausGw(b) && b.status !== "storniert" && b.status !== "abgeschlossen" && imJahr(b.datum)).forEach((b) => {
     (d.posJe.get(b.id) || []).forEach((p) => {
       if (verrechnet.has(p.id)) return;
-      if (filt && !passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, maschine: mi ? mi.lsPos(p, b.datum) : "" })) return;
+      const k = passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, text: p.text, up: !!(p.daten && p.daten.up) }, mi ? mi.lsPos(p, b.datum) : "");
+      if (!k) return;
       const ap = p.bezug_id && posMap.get(p.bezug_id);
       const quelle = p.preis != null ? p : ap;
       if (!quelle || quelle.preis == null) return;
-      lief[monat(b.datum)] += zahl(p.menge) * zahl(quelle.preis) / (posPe(quelle) || 1) * (1 - zahl((quelle.daten || {}).rabatt) / 100);
+      buche("lief", monat(b.datum), zahl(p.menge) * zahl(quelle.preis) / (posPe(quelle) || 1) * (1 - zahl((quelle.daten || {}).rabatt) / 100), k);
     });
   });
   // Gewatec-Lieferscheine, die dort noch nicht verrechnet sind (wie die Gewatec-Umsatzentwicklung:
@@ -369,24 +423,57 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
   const echteLs = new Set(d.belege.filter((b) => b.typ === "lieferschein" && !ausGw(b)).map((b) => b.nr));
   (gwLs || []).forEach((g) => {
     if (g.typ !== "lieferschein" || g.erledigt !== false || echteLs.has(g.nr) || !imJahr(g.datum)) return;
-    if (filt && !passt({ partner_id: g.partner_id, partner: g.partner, artikel_id: g.artikel_id, artikel: [g.artikelcode, g.text].filter(Boolean).join(" "),
-      maschine: mi ? mi.gw(g) : "" })) return;
-    lief[monat(g.datum)] += zahl(g.betrag);
+    const k = passt({ partner_id: g.partner_id, partner: g.partner, artikel_id: g.artikel_id, artikel: [g.artikelcode, g.text].filter(Boolean).join(" "), code: g.artikelcode, text: g.text }, mi ? mi.gw(g) : "");
+    if (k) buche("lief", monat(g.datum), zahl(g.betrag), k);
   });
   // Auftragsbestand
-  journalZeilen(d, "auftrag").filter((z) => z.offen > 0 && z.b.status !== "abgeschlossen"
-    && (!filt || passt({ partner_id: z.b.partner_id, artikel_id: z.p.artikel_id, artikel: z.p.text, maschine: mi ? mi.auftragPos(z.p, z.termin || z.datum) : "" }))).forEach((z) => {
+  journalZeilen(d, "auftrag").filter((z) => z.offen > 0 && z.b.status !== "abgeschlossen").forEach((z) => {
+    const k = passt({ partner_id: z.b.partner_id, artikel_id: z.p.artikel_id, artikel: z.p.text, text: z.p.text }, mi ? mi.auftragPos(z.p, z.termin || z.datum) : "");
+    if (!k) return;
     // Wie das Gewatec (Abgleich mit Patricks Blatt 28. November 2026): Termine anderer Jahre zählen
     // nicht, Abrufe gar nicht (Patrick: „die abrufe dürfen nicht zählen“), ohne Datum im Dezember
     // Seit 1.968.1: ein Abruf mit Datum im gewählten Jahr zählt in seinem Monat wie im Gewatec (Abruf bis
     // 31.12.2026 = 671 im Dezember, Vergleich mit der Gewatec-Umsatzentwicklung 29. November 2026); Abrufe
     // ohne Datum oder mit Datum in späteren Jahren (die meisten, 31.12.2027) zählen weiterhin nicht
-    if (z.abruf) { if (z.termin && imJahr(z.termin)) best[monat(z.termin)] += z.wert; return; }
+    if (z.abruf) { if (z.termin && imJahr(z.termin)) buche("best", monat(z.termin), z.wert, k); return; }
     const t = z.termin;
-    if (!t) { best[11] += z.wert; return; }
-    if (imJahr(t)) best[monat(t)] += z.wert;
+    if (!t) { buche("best", 11, z.wert, k); return; }
+    if (imJahr(t)) buche("best", monat(t), z.wert, k);
   });
-  return { fakt, lief, best };
+  return { fakt, lief, best, jeM };
+}
+
+// Mehrfachauswahl der Maschinen (seit 1.1156.0): Knopf mit Klappliste und Häkchen, „alle“/„keine“
+// zum schnellen Umschalten. Escape oder Klick daneben schliesst nur die Klappliste.
+function MaschinenWahl({ liste, wahl, setWahl }) {
+  const [offen, setOffen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!offen) return;
+    const weg = (e) => { if (ref.current && !ref.current.contains(e.target)) setOffen(false); };
+    const taste = (e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); setOffen(false); } };
+    document.addEventListener("mousedown", weg); document.addEventListener("keydown", taste, true);
+    return () => { document.removeEventListener("mousedown", weg); document.removeEventListener("keydown", taste, true); };
+  }, [offen]);
+  const alle = [...liste, ...OHNE_KEYS];
+  const umschalten = (m) => setWahl(wahl.includes(m) ? wahl.filter((x) => x !== m) : [...wahl, m]);
+  // „(ohne Maschine)“ schaltet alle Untergruppen zusammen
+  const ohneAlle = OHNE_KEYS.every((k) => wahl.includes(k)), ohneTeil = !ohneAlle && OHNE_KEYS.some((k) => wahl.includes(k));
+  const ohneUmschalten = () => setWahl(ohneAlle ? wahl.filter((x) => !OHNE_KEYS.includes(x)) : [...wahl.filter((x) => !OHNE_KEYS.includes(x)), ...OHNE_KEYS]);
+  const text = !wahl.length ? "alle (ohne Aufteilung)" : wahl.length === alle.length ? "alle markiert" : wahl.length === 1 ? wahl[0] : wahl.length + " markiert";
+  return <div className="gf-f umsatz-mw" ref={ref}>
+    <span className="gf-l">Maschine</span>
+    <button type="button" className="umsatz-mw__knopf" data-umsatz-filter="maschine" onClick={() => setOffen(!offen)}>{text} ▾</button>
+    {offen && <div className="umsatz-mw__liste" data-umsatz-maschinen-liste="">
+      <div className="umsatz-mw__schnell">
+        <button type="button" className="knopf knopf--klein" data-umsatz-maschinen-alle="" onClick={() => setWahl(alle)}>alle markieren</button>
+        <button type="button" className="knopf knopf--klein" data-umsatz-maschinen-keine="" onClick={() => setWahl([])}>keine</button>
+      </div>
+      {liste.map((m) => <label key={m} className="umsatz-mw__zeile"><input type="checkbox" checked={wahl.includes(m)} onChange={() => umschalten(m)} data-umsatz-maschine-wahl={m} /> {m}</label>)}
+      <label className="umsatz-mw__zeile umsatz-mw__ohne"><input type="checkbox" checked={ohneAlle} ref={(el) => { if (el) el.indeterminate = ohneTeil; }} onChange={ohneUmschalten} data-umsatz-maschine-wahl={OHNE_MASCHINE} /> {OHNE_MASCHINE}</label>
+      {OHNE_KEYS.map((m) => <label key={m} className="umsatz-mw__zeile umsatz-mw__unter"><input type="checkbox" checked={wahl.includes(m)} onChange={() => umschalten(m)} data-umsatz-maschine-wahl={m} /> {m.replace("ohne Maschine: ", "")}</label>)}
+    </div>}
+  </div>;
 }
 
 function Umsatz({ d }) {
@@ -398,7 +485,7 @@ function Umsatz({ d }) {
   // Vergleich mit Vorjahren (Wunsch Patrick 28. November 2026: „option mit vergleich zu vorjahren“):
   // fakturierter Umsatz der gewählten Vorjahre je Monat und die Abweichung dazu
   const [vergleich, setVergleich] = useState(gemerkt.umsatzVergleich || 0);
-  const [uf, setUf] = useState(() => ({ ...UMSATZ_FILTER_LEER, ...(gemerkt.umsatzFilter || {}) }));
+  const [uf, setUf] = useState(() => filterLaden(gemerkt.umsatzFilter));
   useGemerkt(gemerkt, { umsatzJahr: jahr, umsatzVergleich: vergleich, umsatzFilter: uf });
   const setU = (n) => (e) => { const v = e.target.value; setUf((x) => ({ ...x, [n]: v })); };
   const mitFilter = filterAktiv(uf);
@@ -410,7 +497,7 @@ function Umsatz({ d }) {
   const nVj = Math.max(0, Math.min(vergleich, jahr - ERSTES_JAHR));
   const gw = useGewatecBelege({ an: true, typen: ["rechnung", "gutschrift"], von: (jahr - nVj) + "-01-01", bis: jahr + "-12-31", anzahl: 20000 * (nVj + 1), suche: "" });
   const gwLs = useGewatecBelege({ an: true, typen: ["lieferschein"], offen: true, von: jahr + "-01-01", bis: jahr + "-12-31", anzahl: 5000, suche: "" });
-  const { fakt, lief, best } = useMemo(() => umsatzRechnen(d, jahr, gw.zeilen, gwLs.zeilen, uf), [d, jahr, gw.zeilen, gwLs.zeilen, uf]);
+  const { fakt, lief, best, jeM } = useMemo(() => umsatzRechnen(d, jahr, gw.zeilen, gwLs.zeilen, uf), [d, jahr, gw.zeilen, gwLs.zeilen, uf]);
   const vorjahre = useMemo(() => Array.from({ length: nVj }, (x, k) => jahr - 1 - k)
     .map((y) => ({ y, fakt: umsatzRechnen(d, y, gw.zeilen, null, uf).fakt })), [d, jahr, nVj, gw.zeilen, uf]);
   // Das Budget gilt für den ganzen Betrieb: mit Filter Kunde/Artikel/Maschine ohne Budget und Differenz
@@ -431,8 +518,14 @@ function Umsatz({ d }) {
   };
   const zeilen = [["Umsatz (fakt.)", (i) => fakt[i]], ["Umsatz (geliefert)", (i) => lief[i]], ["Umsatz Auftr. Best.", (i) => best[i]]];
   const jahre = []; for (let j = jetzt + 1; j >= ERSTES_JAHR; j--) jahre.push(j);
-  const filterText = [uf.kunde.trim() && "Kunde: " + uf.kunde.trim(), uf.artikel.trim() && "Artikel: " + uf.artikel.trim(), uf.maschine && "Maschine: " + uf.maschine].filter(Boolean).join(" · ");
-  const drucken = () => umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre.map(({ y, fakt: vf }) => [y, (i) => vf[i], (i) => fakt[i] - vf[i]]), filterText);
+  const mAuswahl = uf.maschinen;
+  // Markierte Maschinen in der Reihenfolge der Liste, „ohne Maschine“ zuletzt
+  const mZeilen = [...maschinen, ...OHNE_KEYS].filter((m) => mAuswahl.includes(m))
+    .concat(mAuswahl.filter((m) => !OHNE_KEYS.includes(m) && !maschinen.includes(m)))
+    .map((m) => [m, (i) => (jeM[m] ? jeM[m].fakt[i] + jeM[m].lief[i] + jeM[m].best[i] : 0)]);
+  const filterText = [uf.kunde.trim() && "Kunde: " + uf.kunde.trim(), uf.artikel.trim() && "Artikel: " + uf.artikel.trim(),
+    mAuswahl.length && (mAuswahl.length === maschinen.length + OHNE_KEYS.length ? "Maschinen: alle" : (mAuswahl.length > 1 ? "Maschinen: " : "Maschine: ") + mZeilen.map(([m]) => m).join(", "))].filter(Boolean).join(" · ");
+  const drucken = () => umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre.map(({ y, fakt: vf }) => [y, (i) => vf[i], (i) => fakt[i] - vf[i]]), filterText, mZeilen);
   return <div className="umsatz" data-umsatz={jahr}>
     <div className="mat-kopf">
       <label className="gf-f"><span className="gf-l">Jahr</span>
@@ -450,17 +543,14 @@ function Umsatz({ d }) {
       <datalist id="umsatz-kunden">{kunden.map((k) => <option key={k} value={k} />)}</datalist>
       <label className="gf-f"><span className="gf-l">Artikel</span>
         <input value={uf.artikel} onChange={setU("artikel")} data-umsatz-filter="artikel" placeholder="Nr., Bezeichnung, Zeichnung" style={{ maxWidth: 200 }} /></label>
-      <label className="gf-f"><span className="gf-l">Maschine</span>
-        <select value={uf.maschine} onChange={setU("maschine")} data-umsatz-filter="maschine">
-          <option value="">alle</option>{maschinen.map((m) => <option key={m} value={m}>{m}</option>)}<option value={OHNE_MASCHINE}>{OHNE_MASCHINE}</option>
-        </select></label>
+      <MaschinenWahl liste={maschinen} wahl={mAuswahl} setWahl={(w) => setUf((x) => ({ ...x, maschinen: w }))} />
       {mitFilter && <button className="knopf knopf--klein" data-umsatz-filter-weg="" onClick={() => setUf({ ...UMSATZ_FILTER_LEER })}>Filter weg</button>}
       {alt.istAdmin && alt.istAdmin() && <button className="knopf knopf--klein" data-umsatz-budget="" onClick={budgetAendern}>Budget {jahr}</button>}
       <button className="knopf knopf--klein" onClick={drucken}>Drucken</button>
       {gw.laedt && <span className="klein">Gewatec lädt …</span>}
       {gw.fehlt && <span className="klein">Gewatec-Verlauf auf dem Server noch nicht eingerichtet, frühere Jahre fehlen.</span>}
     </div>
-    {uf.maschine && <div className="klein" data-umsatz-maschine-hinweis="">Maschine über die Charge (FA-Nr.) der Lieferung bzw. den verknüpften FA, sonst über den letzten FA des Artikels bzw. seinen Arbeitsplan; Umsätze ohne Zuordnung stehen unter „{OHNE_MASCHINE}“.</div>}
+    {mAuswahl.length > 0 && <div className="klein" data-umsatz-maschine-hinweis="">Maschine über die Charge (FA-Nr.) der Lieferung bzw. den verknüpften FA, sonst über den letzten FA des Artikels bzw. seinen Arbeitsplan; Umsätze ohne Zuordnung stehen unter „{OHNE_MASCHINE}“, aufgeteilt in Porto/Verpackung, Werkzeug-/Einmalkosten, HOCO-Artikel ohne FA/Arbeitsplan, Handelsware und Freitext.</div>}
     {mitFilter && <div className="klein">Gefiltert: Budget und Differenz gelten nur für den ganzen Umsatz und fehlen darum.</div>}
     {vorjahre.length > 0 && <UmsatzGrafik jahr={jahr} fakt={fakt} vorjahre={vorjahre} monate={monate} bud={bud} />}
     <div className="gf-tab-huelle">
@@ -469,6 +559,8 @@ function Umsatz({ d }) {
         <tbody>
           {zeilen.map(([t, fn]) => <tr key={t} data-umsatz-zeile={t}><td>{t}</td>{monate.map((i) => <td key={i} className="rechts">{rund(fn(i))}</td>)}<td className="rechts"><b>{rund(summe(fn))}</b></td></tr>)}
           <tr className="umsatz__gesamt" data-umsatz-zeile="gesamt"><td><b>Umsatz gesamt</b></td>{monate.map((i) => <td key={i} className="rechts"><b>{rund(gesamt(i))}</b></td>)}<td className="rechts"><b>{rund(summe(gesamt))}</b></td></tr>
+          {mZeilen.length > 0 && <tr className="umsatz__mkopf"><td colSpan={monate.length + 2}><b>Umsatz gesamt je Maschine</b></td></tr>}
+          {mZeilen.map(([m, fn]) => <tr key={"m" + m} className="umsatz__maschine" data-umsatz-maschine={m}><td>{m}</td>{monate.map((i) => <td key={i} className="rechts">{rund(fn(i))}</td>)}<td className="rechts"><b>{rund(summe(fn))}</b></td></tr>)}
           {!mitFilter && <tr><td>Budget</td>{monate.map((i) => <td key={i} className="rechts">{rund(bud[i] || 0)}</td>)}<td className="rechts"><b>{rund(summe((i) => bud[i] || 0))}</b></td></tr>}
           {!mitFilter && <tr data-umsatz-zeile="differenz"><td>Differenz</td>{monate.map((i) => { const n = gesamt(i) - (bud[i] || 0); return <td key={i} className={"rechts " + diffKlasse(n)}>{rund(n)}</td>; })}
             <td className={"rechts " + diffKlasse(summe(gesamt) - summe((i) => bud[i] || 0))}><b>{rund(summe(gesamt) - summe((i) => bud[i] || 0))}</b></td></tr>}
@@ -482,7 +574,7 @@ function Umsatz({ d }) {
   </div>;
 }
 
-function umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre, filterText) {
+function umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre, filterText, mZeilen) {
   const esc = alt.esc;
   const zelle = (n, fett, farbe) => "<td class='r" + (farbe ? (n < 0 ? " minus" : " plus") : "") + "'>" + (fett ? "<b>" : "") + esc(rund(n)) + (fett ? "</b>" : "") + "</td>";
   const tot = (fn) => monate.reduce((s, i) => s + fn(i), 0);
@@ -496,6 +588,8 @@ function umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre, filterText) 
     + "<table><thead><tr><th>Umsätze</th>" + monate.map((i) => "<th class='r'>" + MONATE[i] + (i === 11 ? "<br>(auf Abruf)" : "") + "</th>").join("") + "</tr></thead><tbody>"
     + zeilen.map(([t, fn]) => "<tr><td>" + esc(t) + "</td>" + monate.map((i) => zelle(fn(i), true)).join("") + "</tr>").join("")
     + "<tr class='g'><td><b>Umsatz gesamt</b></td>" + monate.map((i) => zelle(gesamt(i), true)).join("") + "</tr>"
+    + ((mZeilen || []).length ? "<tr class='g'><td colspan='" + (monate.length + 1) + "'><b>Umsatz gesamt je Maschine</b></td></tr>"
+      + mZeilen.map(([m, fn]) => "<tr><td>" + esc(m) + "</td>" + monate.map((i) => zelle(fn(i))).join("") + "</tr>").join("") : "")
     + (filterText ? "" : "<tr><td>Budget</td>" + monate.map((i) => zelle(b(i), true)).join("") + "</tr>"
     + "<tr><td>Differenz</td>" + monate.map((i) => zelle(gesamt(i) - b(i), true, true)).join("") + "</tr>")
     + (vorjahre || []).map(([y, vf, ab]) => "<tr class='g'><td>Umsatz (fakt.) " + y + "</td>" + monate.map((i) => zelle(vf(i))).join("") + "</tr>"
@@ -503,7 +597,8 @@ function umsatzDrucken(jahr, monate, zeilen, gesamt, bud, vorjahre, filterText) 
     + "</tbody></table>"
     + "<h2>Jahreswerte " + jahr + "</h2><table class='j' style='width:auto'>"
     + zeilen.map(([t, fn]) => "<tr><td>" + esc(t) + "</td>" + zelle(tot(fn)) + "</tr>").join("")
-    + "<tr class='g'><td><b>Umsatz gesamt</b></td>" + zelle(tot(gesamt), true) + "</tr>" + (filterText ? "" : "<tr><td>Budget</td>" + zelle(tot(b), true) + "</tr>"
+    + "<tr class='g'><td><b>Umsatz gesamt</b></td>" + zelle(tot(gesamt), true) + "</tr>"
+    + (mZeilen || []).map(([m, fn]) => "<tr><td>" + esc(m) + "</td>" + zelle(tot(fn)) + "</tr>").join("") + (filterText ? "" : "<tr><td>Budget</td>" + zelle(tot(b), true) + "</tr>"
     + "<tr><td>Differenz</td>" + zelle(tot(gesamt) - tot(b), true, true) + "</tr>")
     + (vorjahre || []).map(([y, vf, ab]) => "<tr><td>Umsatz (fakt.) " + y + "</td>" + zelle(tot(vf)) + "</tr><tr><td>Abweichung fakt. zu " + y + "</td>" + zelle(tot(ab), false, true) + "</tr>").join("")
     + "</table>"
