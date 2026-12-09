@@ -26,7 +26,7 @@ import { useSortierung, sortiert, sortPfeil } from "../teile/sortieren.js";
 import { useSpalten } from "./erp/spalten.jsx";
 import { winkalkBauen, vonWinkalk } from "../daten/winkalkBau.js";
 import {
-  z, chf, stundensatz, staffelRechnen, leereKalkulation, kalkulationenLaden, kalkulationLaden, kalkVorschau, maschinenLaden,
+  z, chf, stundensatz, staffelRechnen, leereKalkulation, kalkulationenLaden, kalkulationLaden, kalkVorschau, kalkPreiseText, maschinenLaden,
   kalkulationSpeichern, maschineSpeichern, BEISPIEL_MASCHINEN, beispielKalkulation, START_MASCHINEN, startArbeitsplan, kostenstelleFuer, WAEHRUNGEN, kursHolen, PREISEINHEITEN, peWert, peText, EXTERN_NEBEN, istRuestStelle, istMaschine, istEinrichten, einrichtenDoppeltWeg, ruestStelleSichern, ruestStelleOffen, ruestenUmbauen, standardStelle, einrichtenAbgleichen, FGK_DREHEN, SPEZ_GEWICHT, PREIS_JE_STAFFEL, preisInStaffeln, adresseVon, adresseZeilen, MAT_FORMEN,
 } from "../daten/kalkulation.js";
 
@@ -340,8 +340,8 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
                     <td key="nr" className="kalk-liste__nr"><b>{k.nr || "–"}</b></td>,
                     <td key="kunde" className="kalk-liste__kunde">{k.kunde || "–"}</td>,
                     <td key="artikel" className="kalk-liste__artikel">{k.artikel || ""}{k.kopf && k.kopf.bezeichnung ? <span className="kalk-klein">{k.kopf.bezeichnung}</span> : null}</td>,
-                    <td key="staffeln" className="kalk-liste__staffeln">{(v.mengen || []).map((m) => chf(m, 0)).join(" / ")}</td>,
-                    <td key="preis" className="rechts kalk-liste__preis">{v.preis != null ? chf(v.preis) + (v.waehrung && v.waehrung !== "CHF" ? " " + v.waehrung : "") + (v.pe > 1 ? " / " + peText(v.pe) : "") : "–"}</td>,
+                    <td key="staffeln" className={"kalk-liste__staffeln" + (kalkMitStaffelpreisen(v) ? " kalk-liste__staffeln--doppelt" : "")}>{(v.mengen || []).map((m) => chf(m, 0)).join(" / ")}</td>,
+                    <td key="preis" className="rechts kalk-liste__preis">{kalkPreisZelle(v)}</td>,
                     <td key="datum" className="kalk-liste__datum">{alt.datumZeitKurz ? alt.datumZeitKurz(k.geaendert_am) : ""}</td>,
                   ];
                   return (
@@ -572,6 +572,27 @@ function useBildschirmHoch() {
     return () => { window.removeEventListener("resize", passen); if (ro) ro.disconnect(); };
   });
   return ref;
+}
+
+// Preis-Zelle der Liste: bei mehreren Staffeln je Zeile „Menge Stk  Preis“
+// (Wunsch Patrick 9. Dezember 2026), damit jede Staffel ihren Preis zeigt und
+// die Zuordnung auch stimmt, wenn jemand die Spalten umstellt. Ältere
+// Vorschauen ohne „preise“ zeigen weiter nur den ersten Preis.
+function kalkMitStaffelpreisen(v) {
+  return Array.isArray(v.preise) && v.preise.length > 1 && v.preise.length === (v.mengen || []).length;
+}
+function kalkPreisZelle(v) {
+  const zusatz = (v.waehrung && v.waehrung !== "CHF" ? " " + v.waehrung : "") + (v.pe > 1 ? " / " + peText(v.pe) : "");
+  if (!kalkMitStaffelpreisen(v)) return v.preis != null ? chf(v.preis) + zusatz : "–";
+  return (
+    <span className="kalk-staffelpreise">
+      {v.preise.map((p, i) => (
+        <span key={i} className="kalk-staffelpreis" data-staffelpreis={i}>
+          <span className="kalk-staffelpreis__menge">{chf(v.mengen[i], 0)} Stk</span>
+          <span className="kalk-staffelpreis__preis">{p != null ? chf(p) : "–"}</span>
+        </span>))}
+      {zusatz && <span className="kalk-staffelpreis__zusatz">{zusatz.trim()}</span>}
+    </span>);
 }
 
 function mitVorgaben(d) {
@@ -907,9 +928,15 @@ function Kopf({ k, setze, setK, nr, setNr, maschinen, liste, eigeneId }) {
             {stammAp.length ? ", Arbeitsplan mit " + stammAp.length + " Arbeitsgängen" : ", ohne Arbeitsplan"}.</p>}
           {fruehere.length > 0 && <><p>{fruehere.length === 1 ? "Schon 1 Kalkulation" : "Schon " + fruehere.length + " Kalkulationen"} mit diesem Artikel:</p>
             <ul className="kalk-artikel-da__liste">{fruehere.slice(0, 20).map((x) => (
-              <li key={x.id} data-kalk-frueher={x.id}><b>{x.nr || "ohne Nr."}</b>{x.kunde ? " · " + x.kunde : ""}
+              // Klick öffnet die Kalkulation (Wunsch Patrick 9. Dezember 2026); ist an der
+              // offenen etwas geändert, fragt die App wie sonst nach dem Speichern
+              <li key={x.id} data-kalk-frueher={x.id} className="kalk-artikel-da__eintrag" role="button" tabIndex={0}
+                title="Kalkulation öffnen"
+                onClick={() => window.dispatchEvent(new CustomEvent("hofer-kalk-oeffnen", { detail: x.id }))}
+                onKeyDown={(e) => { if (e.key === "Enter") window.dispatchEvent(new CustomEvent("hofer-kalk-oeffnen", { detail: x.id })); }}>
+                <b>{x.nr || "ohne Nr."}</b>{x.kunde ? " · " + x.kunde : ""}
                 {x.geaendert_am ? " · " + datumText(String(x.geaendert_am).slice(0, 10)) : ""}
-                {x.vorschau && x.vorschau.preis != null ? " · " + chf(x.vorschau.preis) + " " + (x.vorschau.waehrung || "CHF") + (x.vorschau.pe > 1 ? " / " + x.vorschau.pe + " Stk" : "") : ""}</li>))}
+                {kalkPreiseText(x.vorschau) ? <span className="kalk-artikel-da__preise">{kalkPreiseText(x.vorschau)}</span> : null}</li>))}
             </ul></>}
           {(stammAp.length > 0 || fruehere.length > 0) && <button type="button" className="knopf knopf--klein" id="kalk-ap-uebernehmen" onClick={apFragen}>Arbeitsplan übernehmen …</button>}
         </div>}

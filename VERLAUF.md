@@ -2409,3 +2409,8 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1137.0 (9. Dezember 2026)
 
 - HOFER-ERP für alle ERP-Nutzer (nicht nur Admins): Knopf „⚙ Meine Einstellungen“ oben im ERP-Kopf (die ERP-App hat keinen Kopf mit dem Bild, Nicht-Admins kamen dort nicht an Startfenster und Bereiche), Gewatec-Stand mit Liste der letzten Abgleiche für alle mit ERP-Zugang, „Testdaten zurücksetzen“ für alle mit ERP-Zugang (Stand merken weiter nur Admins; `sql/erp-teststand-alle.sql`, live eingespielt). Druckeinstellungen heissen „🖨 Druck“ und bleiben bei Admins. Test `pruefstand/erp_nutzer_einstellungen.py`.
+
+## 1.1138.0 (9. Dezember 2026)
+
+- Kalkulationsliste: Spalte „Preis“ zeigt je Staffel „Menge Stk  Preis“ statt nur den ersten Preis (Vorschau speichert neu `preise`, gleiche Reihenfolge wie `mengen`). 7'194 von 7'384 bestehenden Kalkulationen einmalig nachgetragen; 190, deren gespeicherter Preis nicht mehr zur heutigen Rechnung passt, zeigen bis zum nächsten Speichern nur den ersten Preis. Auf dem Handy stehen die Mengen nur noch beim Preis.
+- Frühere Kalkulationen eines Artikels (Reiter Kopfdaten): alle Staffeln mit Preis (`kalkPreiseText`), Klick öffnet die Kalkulation (fragt bei Änderungen wie sonst). Auch im ERP-Artikel im Kalkulationsmenü. Test `pruefstand/kalk_staffelpreise.py`.

@@ -19571,3 +19571,20 @@ body.dunkel .erp-spalten-fenster { background: #1f2834; border-color: #3a4656; }
 body.dunkel .erp-spalten-fenster li button { background: #2a3544; border-color: #3a4656; }
 body.dunkel .erp-spalten-fenster__fuss { border-top-color: #3a4656; }
 body.dunkel .erp-spalten-knopf--an { color: #7fb4ff !important; }
+
+/* ---------- Kalkulationsliste: Preis je Staffel (seit 1.1138.0, Wunsch
+   Patrick 9. Dezember 2026). Je Staffel eine Zeile „Menge Stk  Preis“,
+   Mengen und Preise in eigenen Spalten bündig. */
+.kalk-staffelpreise { display: inline-grid; grid-template-columns: auto auto; gap: 0 10px; justify-items: end;
+  font-variant-numeric: tabular-nums; }
+.kalk-staffelpreis { display: contents; }
+.kalk-staffelpreis__menge { color: var(--gedaempft); font-weight: 400; font-size: .85em; align-self: center; }
+.kalk-staffelpreis__zusatz { grid-column: 1 / -1; color: var(--gedaempft); font-weight: 400; font-size: .8em; }
+@media (max-width: 620px) {
+  /* Auf dem Handy stehen die Mengen schon beim Preis */
+  .kalk-liste .kalk-liste__zeile td.kalk-liste__staffeln--doppelt { display: none; }
+}
+/* Frühere Kalkulationen eines Artikels: anklickbar, Staffelpreise darunter */
+.kalk-artikel-da__eintrag { cursor: pointer; border-radius: 4px; padding: 2px 4px; }
+.kalk-artikel-da__eintrag:hover, .kalk-artikel-da__eintrag:focus-visible { background: var(--marke-hell); }
+.kalk-artikel-da__preise { display: block; font-variant-numeric: tabular-nums; font-size: .9em; }
