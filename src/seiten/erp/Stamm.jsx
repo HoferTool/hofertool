@@ -140,7 +140,7 @@ export function GTabelle({ kopf, zeilen, leer, wahl, setWahl, rechts, max, name 
   return (
     <div className="gf-tab-huelle">
       <table className="gf-tab">
-        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} className={rechts && rechts.includes(i) ? "rechts" : ""} attr={sp.kopfAttr(i)} />)}{sp.knopf}</tr></thead>
+        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} className={rechts && rechts.includes(i) ? "rechts" : ""} attr={sp.kopfAttr(i)} griff={sp.griff(i)} />)}{sp.knopf}</tr></thead>
         <tbody>
           {!zeilen.length && <tr><td colSpan={sp.reihe.length + 1} className="gf-tab__leer">{leer || "Keine Einträge."}</td></tr>}
           {reihe.map((z) => (

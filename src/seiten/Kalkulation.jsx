@@ -332,7 +332,7 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
              !gefunden.length ? <p className="hinweis" id="kalk-nichts">Keine Kalkulation gefunden.</p> :
             <table className="tabelle kalk-liste">
               <thead><tr>{sp.reihe.map((i) => { const [t, kl] = KOPF[i]; return <th key={t} className={(kl ? kl + " " : "") + "erp-sortkopf" + (sort && sort.spalte === i ? " erp-sortkopf--an" : "")}
-                {...sp.kopfAttr(i)} data-erp-sort={i} title="Antippen sortiert" onClick={() => sortKlick(i)}>{t}{sortPfeil(sort, i)}</th>; })}{sp.knopf}</tr></thead>
+                {...sp.kopfAttr(i)} data-erp-sort={i} title="Antippen sortiert" onClick={() => sortKlick(i)}>{t}{sortPfeil(sort, i)}{sp.griff(i)}</th>; })}{sp.knopf}</tr></thead>
               <tbody>
                 {reihe.slice(0, 200).map((k) => {
                   const v = k.vorschau || {};

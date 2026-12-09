@@ -2434,3 +2434,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 - Kalkulationsliste: Spalte „Preis“ zeigt je Staffel „Menge Stk  Preis“ statt nur den ersten Preis (Vorschau speichert neu `preise`, gleiche Reihenfolge wie `mengen`). 7'194 von 7'384 bestehenden Kalkulationen einmalig nachgetragen; 190, deren gespeicherter Preis nicht mehr zur heutigen Rechnung passt, zeigen bis zum nächsten Speichern nur den ersten Preis. Auf dem Handy stehen die Mengen nur noch beim Preis.
 - Frühere Kalkulationen eines Artikels (Reiter Kopfdaten): alle Staffeln mit Preis (`kalkPreiseText`), Klick öffnet die Kalkulation (fragt bei Änderungen wie sonst). Auch im ERP-Artikel im Kalkulationsmenü. Test `pruefstand/kalk_staffelpreise.py`.
+
+## 1.1144.0 (9. Dezember 2026)
+
+- ERP-Listen (alle mit ⋮ im Spaltenkopf, auch Kalkulationsliste und Journale): Spaltenbreite am rechten Rand des Spaltenkopfs ziehen, je Person gemerkt (alle Geräte; Handy merkt eigene Breiten). Doppelklick auf den Rand macht die Spalte wieder automatisch, „Zurücksetzen“ im ⋮ setzt auch die Breiten zurück. Ziehen am Kopf verschiebt weiterhin die Spalte. Test `pruefstand/erp_spalten_breite.py`.

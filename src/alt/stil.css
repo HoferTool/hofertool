@@ -19588,3 +19588,22 @@ body.dunkel .erp-spalten-knopf--an { color: #7fb4ff !important; }
 .kalk-artikel-da__eintrag { cursor: pointer; border-radius: 4px; padding: 2px 4px; }
 .kalk-artikel-da__eintrag:hover, .kalk-artikel-da__eintrag:focus-visible { background: var(--marke-hell); }
 .kalk-artikel-da__preise { display: block; font-variant-numeric: tabular-nums; font-size: .9em; }
+
+/* Spaltenbreite je Person (spalten.jsx, seit 1.1144.0): Griff am rechten Rand
+   jedes Spaltenkopfs. Spalten mit eigener Breite dürfen den Titel umbrechen,
+   sonst liesse sich die Spalte nicht schmaler als ihr Titel ziehen. */
+th[data-spalte] { position: relative; }
+th[data-breite] { white-space: normal !important; overflow-wrap: anywhere; }
+.erp-breite-griff { position: absolute; top: 0; right: -4px; bottom: 0; width: 9px; cursor: col-resize; z-index: 2;
+  touch-action: none; user-select: none; -webkit-user-select: none; }
+.erp-breite-griff::after { content: ""; position: absolute; top: 20%; bottom: 20%; left: 4px; width: 1px; background: currentColor; opacity: 0; transition: opacity .12s; }
+th[data-spalte]:hover .erp-breite-griff::after, .erp-breite-griff:hover::after { opacity: .35; }
+.erp-breite-griff:hover::after, body.erp-breite-zieht .erp-breite-griff::after { opacity: .8; width: 2px; background: #1f6fd1; }
+body.erp-breite-zieht, body.erp-breite-zieht * { cursor: col-resize !important; user-select: none !important; }
+/* Finger: breiterer Griff, Trennstrich immer leicht sichtbar */
+@media (pointer: coarse) {
+  .erp-breite-griff { width: 18px; right: -9px; }
+  .erp-breite-griff::after { left: 8px; opacity: .25; }
+}
+body.dunkel .erp-breite-griff:hover::after, body.dunkel.erp-breite-zieht .erp-breite-griff::after { background: #7fb4ff; }
+.erp-breite-platz { display: block; height: 0; overflow: hidden; pointer-events: none; }
