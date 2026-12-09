@@ -15,6 +15,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 ## 1.1140.0 (9. Dezember 2026): Gridfinity als STEP
 - Knopf „STEP“ neben „STL speichern“ bei Box und Grundplatte (`step.js`): jedes Teil des Netzes ein eigener fester Körper aus ebenen Dreiecksflächen (AP214, mm); flache Dreiecke werden vorher durch Teilen des Nachbarn entfernt, damit die Hülle geschlossen ist.
 
+## 1.1144.0 (9. Dezember 2026): Werkzeugkosten pauschal wahlweise separat im Angebot
+- Kalkulation, interner Arbeitsgang (z. B. Drehen komplett): Auswahl „Werkzeugkosten pauschal: im Stückpreis eingerechnet / separat im Angebot (einmalig)“ (`ag.werkzSeparat`). Separat zählen sie nicht in die Stückkosten, sondern stehen als `werkzEinmalig` (CHF, ohne Zuschläge) im Reiter Preis, Ergebnis, in der Angebotsvorschau und im Angebot (Zeile „1 Psch … Werkzeugkosten einmalig“, je Staffel, wenn die Beträge abweichen).
+- „Artikel ins ERP“ nimmt den Betrag je Staffel in die Preisliste (`staffeln[].werkz`); im Auftrag legt die automatische Preisübernahme eine einmalige Unterposition „Werkzeugkosten“ an (`auto: true`, folgt Artikel und Menge, bis sie von Hand geändert wird). Prüfstand `kalk_werkz_separat.py`.
+
 ## 1.1142.0 (9. Dezember 2026): Bruttogewicht beim Hinzufügen von Lieferscheinpositionen
 
 - ERP-Lieferschein „Positionen hinzufügen“: Feld „Gesamtgewicht brutto kg“ kommt wieder (vorbelegt mit dem Wert aus dem Kopf), darunter das Nettogewicht gesamt aus bisherigen und neu gewählten Positionen. Gespeichert wird es gleich im Lieferscheinkopf (Wunsch Patrick). Test in `erp_ls_faellig.py`.
@@ -2435,6 +2439,9 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Kalkulationsliste: Spalte „Preis“ zeigt je Staffel „Menge Stk  Preis“ statt nur den ersten Preis (Vorschau speichert neu `preise`, gleiche Reihenfolge wie `mengen`). 7'194 von 7'384 bestehenden Kalkulationen einmalig nachgetragen; 190, deren gespeicherter Preis nicht mehr zur heutigen Rechnung passt, zeigen bis zum nächsten Speichern nur den ersten Preis. Auf dem Handy stehen die Mengen nur noch beim Preis.
 - Frühere Kalkulationen eines Artikels (Reiter Kopfdaten): alle Staffeln mit Preis (`kalkPreiseText`), Klick öffnet die Kalkulation (fragt bei Änderungen wie sonst). Auch im ERP-Artikel im Kalkulationsmenü. Test `pruefstand/kalk_staffelpreise.py`.
 
-## 1.1144.0 (9. Dezember 2026)
+## 1.1145.0 (9. Dezember 2026)
+
+- ERP-Listen (alle mit ⋮ im Spaltenkopf, auch Kalkulationsliste und Journale): Spaltenbreite am rechten Rand des Spaltenkopfs ziehen, je Person gemerkt (alle Geräte; Handy merkt eigene Breiten). Doppelklick auf den Rand macht die Spalte wieder automatisch, „Zurücksetzen“ im ⋮ setzt auch die Breiten zurück. Ziehen am Kopf verschiebt weiterhin die Spalte. Test `pruefstand/erp_spalten_breite.py`.
+## 1.1146.0 (9. Dezember 2026)
 
 - ERP-Listen: Spalten „Lagerbestand“ und „Lagerplatz“ des Artikels in allen Suchreitern mit Artikeln (Angebote, Aufträge, Lieferscheine, Rechnungen, Bestellungen, Fertigung samt Gewatec-Zeilen, Logistik-Listen, Artikel, Arbeitspläne, Artikel beim Partner, Kalkulationsliste). Über ⋮ ausblendbar und verschiebbar. Mehrere Plätze: grösster zuerst, höchstens zwei, dann „+n“, alle mit Menge im Hinweis beim Darüberfahren. Belege mit mehreren Artikeln: „Nr: Menge“ nur der Artikel mit Bestand. Gerechnet einmal je Datenstand (`src/seiten/erp/lagerSpalten.jsx`, Zeilen geben `artikel` mit, Tabelle/GTabelle mit `lager={d}`); Kalkulation lädt Bewegungen, Plätze und Artikel-Nr. schlank nach, erst wenn die Liste etwas zeigt. Im Artikel-Stamm ersetzt „Lagerbestand“ die alte Spalte „Bestand“. Test `pruefstand/erp_lager_spalten.py`.

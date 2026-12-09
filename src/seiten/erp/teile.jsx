@@ -159,7 +159,7 @@ export function Tabelle({ kopf: kopf0, zeilen: zeilen0, leer, max, name, lager }
   return (
     <div className="erp-tabelle-huelle">
       <table className="erp-tabelle">
-        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} attr={sp.kopfAttr(i)} />)}{sp.knopf}</tr></thead>
+        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} attr={sp.kopfAttr(i)} griff={sp.griff(i)} />)}{sp.knopf}</tr></thead>
         <tbody>{reihe.map((z) => (
           <tr key={z.key} className={(z.klick ? "erp-klick" : "") + (z.klasse ? " " + z.klasse : "")}
             onClick={z.klick} data-erp-zeile={z.key}>
@@ -174,10 +174,11 @@ export const sortText = (z, i) => (z.sort && z.sort[i] != null ? String(z.sort[i
 
 // Spaltenkopf zum Antippen; ohne Titel (z. B. Häkchen-Spalte) nicht sortierbar
 // attr: zusätzliche Eigenschaften, z. B. zum Ziehen der Spalte (spalten.jsx)
-export function SortKopf({ k, i, sort, klick, className, attr }) {
-  if (!zellText(k).trim()) return <th className={className} {...(attr || {})}>{k}</th>;
+// griff: Rand zum Einstellen der Spaltenbreite (spalten.jsx)
+export function SortKopf({ k, i, sort, klick, className, attr, griff }) {
+  if (!zellText(k).trim()) return <th className={className} {...(attr || {})}>{k}{griff}</th>;
   return <th className={(className ? className + " " : "") + "erp-sortkopf" + (sort && sort.spalte === i ? " erp-sortkopf--an" : "")}
-    {...(attr || {})} data-erp-sort={i} title="Antippen sortiert" onClick={() => klick(i)}>{k}{sortPfeil(sort, i)}</th>;
+    {...(attr || {})} data-erp-sort={i} title="Antippen sortiert" onClick={() => klick(i)}>{k}{sortPfeil(sort, i)}{griff}</th>;
 }
 
 export function Suche({ wert, setzen, platzhalter, fokus }) {

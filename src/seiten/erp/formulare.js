@@ -722,7 +722,7 @@ function beDruckenBlatt(d, b) {
 // =================================================================
 const SP_AN = [42, 51, 8, 42, 102, 6, 59, 20, 151];
 export const angebotDrucken = sicher(angebotDruckenBlatt);
-function angebotDruckenBlatt({ k, nr, zeilen, adresse, datumText: dt, teile, sammel }) {
+function angebotDruckenBlatt({ k, nr, zeilen, adresse, datumText: dt, teile, sammel, werkz }) {
   const sb = sachbearbeiter();
   const kopf = k.kopf || {};
   platz = { nr: nr || "", datum: dt(new Date().toISOString().slice(0, 10)), name: sb.name, kunde: String(adresse || "").split("\n")[0] };
@@ -737,9 +737,13 @@ function angebotDruckenBlatt({ k, nr, zeilen, adresse, datumText: dt, teile, sam
   };
   // pos: beim Sammelangebot steht die Nummer der Position nur in der ersten
   // Staffelzeile, sonst wie bisher 1, 2, 3 je Staffel
-  const preiseVon = (zz, pos) => "<table class='sp'>" + colgroup(SP_AN)
+  // Einmalige Werkzeugkosten, wenn in der Kalkulation „separat im Angebot“ gewählt ist
+  // (seit 1.1144.0): eigene Zeile unter den Staffelpreisen, Menge 1 pauschal
+  const preiseVon = (zz, pos, wz) => "<table class='sp'>" + colgroup(SP_AN)
     + zz.map((r, i) => "<tr style='height:25.5pt'><td>" + (pos ? (i === 0 ? pos : "") : i + 1) + "</td><td class='r'>" + esc(r.menge) + "</td><td></td><td>Stk</td>"
       + "<td class='r'>" + esc(r.preis) + "</td><td></td><td>" + esc(r.waehrung) + "</td><td class='r'>" + esc(r.pe) + "</td><td></td></tr>").join("")
+    + (wz || []).map((w) => "<tr class='an-werkz' style='height:25.5pt'><td></td><td class='r'>1</td><td></td><td>Psch</td>"
+      + "<td class='r'>" + esc(w.preis) + "</td><td></td><td>" + esc(w.waehrung) + "</td><td colspan='2' class='nw'>" + esc(w.text) + " einmalig</td></tr>").join("")
     + "</table>";
   const kopfZeile = "<table class='sp sp9' style='margin:2pt 0'>" + colgroup(SP_AN) + "<tr><th>POS</th><th class='r'>MENGE</th><th></th><th>ME</th>"
     + "<th colspan='3' style='padding-left:44pt'>Preis (exkl. MwSt.)</th><th>PRO</th><th></th></tr></table>";
@@ -749,11 +753,11 @@ function angebotDruckenBlatt({ k, nr, zeilen, adresse, datumText: dt, teile, sam
   // derselben Sammelnummer als Positionen in einem Angebot
   const mitte = teile && teile.length
     ? "<div class='linie'></div>" + kopfZeile + "<div class='linie'></div>"
-      + teile.map((t, i) => "<div style='padding:6pt 0 2pt;break-inside:avoid'>" + teilVon(t.k) + "<div style='padding-top:3pt'>" + preiseVon(t.zeilen, i + 1) + "</div></div>").join("<div class='linie'></div>")
+      + teile.map((t, i) => "<div style='padding:6pt 0 2pt;break-inside:avoid'>" + teilVon(t.k) + "<div style='padding-top:3pt'>" + preiseVon(t.zeilen, i + 1, t.werkz) + "</div></div>").join("<div class='linie'></div>")
       + "<div class='linie' style='margin-top:4pt'></div>"
     : "<div class='linie'></div><div style='padding:6pt 0 4pt'>" + teilVon(k) + "</div><div class='linie'></div>"
       + kopfZeile + "<div class='linie'></div>"
-      + "<div style='padding-top:3pt'>" + preiseVon(zeilen) + "</div><div class='linie' style='margin-top:4pt'></div>";
+      + "<div style='padding-top:3pt'>" + preiseVon(zeilen, 0, werkz) + "</div><div class='linie' style='margin-top:4pt'></div>";
   const inhalt = (anfrageText ? "<p class='b' style='margin:0 0 15pt'>" + esc(anfrageText) + "</p>" : "<div style='height:27pt'></div>")
     + mitte
     + "<div style='margin-top:30pt'>" + det([["Lieferfrist", ag.lieferzeit], ["Lieferbedingung", ag.lieferbed], ["Versandbedingung", ag.versand], ["Zahlungsbedingung", ag.zahlung]], 89, 12) + "</div>"

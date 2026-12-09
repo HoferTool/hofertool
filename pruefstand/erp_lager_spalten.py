@@ -1,4 +1,4 @@
-# Lagerbestand und Lagerplatz in allen ERP-Listen (1.1144.0, Patrick 9. Dezember 2026:
+# Lagerbestand und Lagerplatz in allen ERP-Listen (1.1146.0, Patrick 9. Dezember 2026:
 # „ich will auch in allen suchreitern, den lagerbestand und den lagerplatz sehen“). Erfundene Daten.
 import time, re, os
 from pruefstand import server_starten, FAKE, CH, PORT

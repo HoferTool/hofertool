@@ -220,7 +220,7 @@ export function Artikel({ d, neu }) {
   gemerkt.artArt = art;
   const [listeAn, listeHaken] = useListeAnzeigen("artikel-" + art);
   const ohneSuche = (s) => ohneSuche0(s) && !listeAn;
-  // Lagerbestand und Lagerplatz wie in allen Listen (lagerSpalten.jsx, seit 1.1144.0); früher nur „Bestand“
+  // Lagerbestand und Lagerplatz wie in allen Listen (lagerSpalten.jsx, seit 1.1146.0); früher nur „Bestand“
   const lz = (a) => lagerZellen(d, a.id);
   const lzSort = (a, bei) => { const s = []; const l = lz(a); s[bei] = l.sort[0]; s[bei + 1] = l.sort[1]; return s; };
   const ohneBegriff = !String(suche || "").trim();

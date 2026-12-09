@@ -282,11 +282,16 @@ export function staffelRechnen(k, staffel, maschinen) {
     // kommt danach dazu; beide sind variabel (Grenzkosten), wie WinKalk sie
     // unter „Fertigungseinzelkosten intern var“ führt (Kalkulation 20267595)
     // Werkzeugkosten pauschal je Staffel wie im WinKalk (seit 1.1124.0)
-    const werkzChf = menge * z(ag.werkz) + z(ag.werkzPausch);
+    // Wahlweise kommen die Werkzeugkosten pauschal nicht in den Stückpreis, sondern als
+    // eigene einmalige Position ins Angebot (Wunsch Patrick 9. Dezember 2026: „ob es mir
+    // die werkzeugkosten pauschal in den preis einrechnet, oder ob ich diese position
+    // separat im angebot aufführen will“). Sie gehen dann ohne Zuschläge ins Angebot.
+    const werkzSeparat = ag.werkzSeparat ? z(ag.werkzPausch) : 0;
+    const werkzChf = menge * z(ag.werkz) + (ag.werkzSeparat ? 0 : z(ag.werkzPausch));
     const fgkPausch = z(ag.fgkPausch);
     const kosten = (laufH * s.eff + werkzChf + ruestChf) * fgk + fgkPausch;
     const vari = laufH * s.var + werkzChf + fgkPausch;
-    return { ag, extern: false, laufH, ruestH, ruestChf, ruestMitFgk: ruestChf * fgk, werkzChf, fgkPausch, kosten, var: vari, fix: kosten - vari, satz: s };
+    return { ag, extern: false, laufH, ruestH, ruestChf, ruestMitFgk: ruestChf * fgk, werkzChf, fgkPausch, kosten, var: vari, fix: kosten - vari, satz: s, werkzSeparat };
   });
   const intern = ags.filter((a) => !a.extern).reduce((s, a) => s + a.kosten, 0);
   const extern = ags.filter((a) => a.extern).reduce((s, a) => s + a.kosten, 0);
@@ -331,7 +336,11 @@ export function staffelRechnen(k, staffel, maschinen) {
   const umsatz = angebot * menge;
   const zielPe = z(staffel.ziel);
   const ziel = zielPe / pe;
+  // Einmalige Werkzeugkosten (separat im Angebot), in CHF und in der Ausgabewährung
+  const werkzEinmalig = ags.reduce((s, a) => s + (a.werkzSeparat || 0), 0);
+  const werkzEinmaligAus = Math.round(werkzEinmalig * faktor * 100) / 100;
   return {
+    werkzEinmalig, werkzEinmaligAus,
     menge, lose, lieferlose, mat, ags, waehrung, faktor, angebotAus, umsatzAus: angebotAus * menge, pe, angebotPe, zielPe,
     matStk: mat.jeStk, internStk: proStk(intern), externStk: proStk(extern), ruestStk: proStk(ruest),
     herstell, selbst, zins, selbstVerz, transport, verpackung, fracht, vk, angebot, angebotHand, umsatz, ziel,
