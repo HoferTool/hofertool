@@ -291,8 +291,9 @@ export function maschinenIndex(d) {
   // „121 10-14h SW-20“ gehören über die Nummer zur Maschine „121 …“ der Planwand.
   const vollName = (t) => {
     const k = String(t || "").trim(); if (!k) return "";
+    // Nur echte Maschinen-Nummern 100–999 (Planwand); „1“, Lieferanten-Namen und Arbeitsplätze ab 1000 nicht (1.1157.2)
     const nr = (k.match(/^(\d+)\b/) || [])[1];
-    if (nr && Number(nr) >= 1000) return "";
+    if (!nr || Number(nr) < 100 || Number(nr) >= 1000) return "";
     const ohneZeit = k.replace(/\s+\d+-\d+h\b/, "");
     return liste.find((x) => x === k || x === ohneZeit || x.startsWith(k + " ") || (nr && (x === nr || x.startsWith(nr + " ")))) || ohneZeit;
   };

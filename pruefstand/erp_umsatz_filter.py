@@ -8,7 +8,7 @@ TEST.daten.erp_belege.push({ id:'fa1', typ:'fertigung', nr:'123456', partner_id:
 TEST.daten.erp_bewegungen = (TEST.daten.erp_bewegungen || []).concat([{ id:'bwl', artikel_id:'a1', charge:'123456', lager_id:'lg1', menge:-1000, art:'lieferung',
   beleg_id:'ls1', position_id:'p3', am:'2026-02-05T08:00:00Z' }]);
 TEST.daten.erp_artikel.push({ id:'a9', art:'hofer', nr:'10009-0001', idx:'A', bezeichnung:'Hülse', einheit:'Stk', aktiv:true, daten:{},
-  arbeitsplan:[{ pos:10, bez:'Erstteilprüfung', maschine:'1000 Kontrolle' }, { pos:20, bez:'Drehen', maschine:'121 10-14h SW-20' }, { pos:30, bez:'Waschen', maschine:'1002 Reinigungsanlage' }] });
+  arbeitsplan:[{ pos:10, bez:'Erstteilprüfung', maschine:'1000 Kontrolle' }, { pos:20, bez:'Drehen', maschine:'121 10-14h SW-20' }, { pos:30, bez:'Waschen', maschine:'1002 Reinigungsanlage' }, { pos:40, bez:'X', maschine:'1' }, { pos:50, bez:'Galv', maschine:'Galvano AG' }] });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE8', typ:'rechnung', nr:'2026008777', datum:'2026-03-10', partner_id:null, partner:'Andere GmbH', artikel_id:null,
   artikelcode:'99999-0001', text:'Fremdteil', menge:10, einheit:'Stk', preis:40, preis_pro:1, betrag:400, erledigt:null, charge:'123456-1', bezug:'', ihre_nr:'', daten:{} });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE9', typ:'rechnung', nr:'2026008778', datum:'2026-04-10', partner_id:'k1', partner:'Muster AG', artikel_id:null,
@@ -34,7 +34,7 @@ with sync_playwright() as p:
         pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     pg.click("[data-umsatz-filter='maschine']")
     opt = [x.strip() for x in pg.locator("[data-umsatz-maschine-wahl]").evaluate_all("l => l.map(e => e.dataset.umsatzMaschineWahl)")]
-    pruefe(not any(o.startswith("100") for o in opt) and "121 SW-20" in opt, "Arbeitsplätze ab 1000 sind keine Maschinen, 121 10-14h SW-20 = 121 SW-20: %s" % opt)
+    pruefe(not any(o.startswith("100") or o in ("1", "Galvano AG") for o in opt) and "121 SW-20" in opt, "Arbeitsplätze ab 1000 sind keine Maschinen, 121 10-14h SW-20 = 121 SW-20: %s" % opt)
     # 1.1156.0: alle markiert (mit „ohne Maschine“) = exakt der Gesamtumsatz, je Maschine eine Zeile
     pg.click("[data-umsatz-maschinen-alle]"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     pruefe(pg.locator("[data-umsatz-maschinen-liste]").count() == 0, "Escape schliesst die Klappliste")

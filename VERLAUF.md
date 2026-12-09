@@ -2492,3 +2492,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1156.0 Umsatzentwicklung: Maschinen mehrfach markieren (Klappliste mit Häkchen, alle/keine), Zeile je Maschine (auch im Druck), „ohne Maschine“ in 5 Untergruppen; alles markiert = Gesamtumsatz; Arbeitsplan-Maschinen ohne FA neu in der Liste.
 - 1.1157.0 HOFER-ERP Kopf: unter „System online“ steht der Softwarestand (Version) mit Datum und Uhrzeit, wann er gebaut wurde (`__BAUZEIT__` aus vite.config.js); Test `erp_softwarestand.py`.
 - 1.1157.1 Umsatzentwicklung: Arbeitsplätze ab Nr. 1000 (Kontrolle, Einrichten, Reinigung, Spedition) gelten nicht mehr als Maschine; Arbeitsplan-Varianten wie „121 10-14h SW-20“ über die Nummer zur Planwand-Maschine.
+- 1.1157.2 Umsatzentwicklung: als Maschine aus dem Arbeitsplan nur Nummern 100–999 (nicht „1“, Lieferanten, Arbeitsplätze ab 1000).
