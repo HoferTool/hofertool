@@ -30,10 +30,10 @@ TEST.daten.kalkulationen = [
     staffeln: [{ menge: '100', lose: '1' }],
     ags: [ag({ bez: 'Maschine einrichten' }), ag({ bez: 'Drehen komplett', masch: 'm4', te: '60', erst: '2', folge: '2', fgk: '56' })] } },
   // Gewatec: Platzhalter mit Rüsten, aber ohne Maschine (1.986.1)
-  { id: 'r4', nr: '20220004', kunde: 'D', artikel: '4', geaendert_am: '2026-01-04T00:00:00Z', daten: { kopf: { kunde: 'D' }, material: {}, preis: { pe: '1', rundung: '0.01', gewinn: '30' },
+  { id: 'r4', nr: '20220004', kunde: 'D', artikel: '4', geaendert_am: '2026-01-04T00:00:00Z', daten: { kopf: { kunde: 'D' }, material: {}, preis: { pe: '100', rundung: '0.01', gewinn: '30' },
     staffeln: [{ menge: '100', lose: '1' }],
     ags: [ag({ key: 'w1', bez: 'Material bereitstellen', erst: '' }), ag({ key: 'w2', bez: 'Maschine einrichten', erst: '5', folge: '' }),
-      ag({ key: 'w3', bez: 'Erstteilprüfung', masch: 'm3', erst: '0.5' }), ag({ key: 'w4', bez: 'Drehen komplett', masch: 'm2', te: '50', erst: '5', folge: '', fgk: '56' }),
+      ag({ key: 'w3', bez: 'Erstteilprüfung', masch: 'm3', erst: '0.5' }), ag({ key: 'w4', bez: 'Drehen komplett', masch: 'm2', te: '50', erst: '5', folge: '', fgk: '56', werkz: '0.05' }),
       ag({ key: 'w5', bez: 'Waschen fettfrei', masch: 'm3', erst: '2', folge: '' })] } }];
 TEST.eigenesFenster = true;
 TEST.daten.erp_artikel = [{ id: 'ea1', art: 'hofer', nr: '10001-0001', idx: '', aktiv: true, daten: {},
@@ -88,6 +88,15 @@ with sync_playwright() as p:
         ids = pg.eval_on_selector_all("[data-ag='4'] .kalk-reihe input", "l => l.map(x => x.id)")
         t = pg.inner_text("[data-ag='4'] .kalk-reihe")
         pruefe(ids == ["kalk-ag-er-4"] and "Anzahl Waschchargen" in t and "Eine Charge kostet 64.00 CHF" in t, "Waschen nur Anzahl Waschchargen: %s / %s" % (ids, t.replace(chr(10), " ")))
+        # Pro 100 Stk: Werkzeugverschleiss 0.05 CHF/Stk steht als 5 CHF/100 Stk, Eingabe 7 speichert 0.07 je Stk
+        pg.click("[data-ag-auf='3']"); pg.wait_for_timeout(300)
+        wz = pg.locator("#kalk-ag-wz-3")
+        lab = pg.inner_text("label:has(#kalk-ag-wz-3)")
+        pruefe(wz.input_value() == "5" and "100 Stk" in lab, "Werkzeugverschleiss je 100 Stk: %s / %s" % (wz.input_value(), lab.replace(chr(10), " ")))
+        wz.fill("7"); pg.wait_for_timeout(200); pg.locator("#kalk-ag-wz-3").blur(); pg.wait_for_timeout(200)
+        pruefe(wz.input_value() == "7", "Eingabe 7 bleibt 7: %s" % wz.input_value())
+        lab1 = pg.inner_text("label:has(#kalk-ag-wz-1)")
+        pruefe("Aufwand pro Einheit" in lab1 and "100 Stk" in lab1, "Aufwand pro Einheit je 100 Stk: %s" % lab1.replace(chr(10), " "))
         pg = hp; pruefe(not pf, "keine Seitenfehler: %s" % pf)
         pruefe(len(ctx.pages) == 2, 'Kalkulation im eigenen Browserfenster'); ctx.close()
     br.close()

@@ -10,6 +10,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 ## 1.1140.0 (9. Dezember 2026): Gridfinity als STEP
 - Knopf „STEP“ neben „STL speichern“ bei Box und Grundplatte (`step.js`): jedes Teil des Netzes ein eigener fester Körper aus ebenen Dreiecksflächen (AP214, mm); flache Dreiecke werden vorher durch Teilen des Nachbarn entfernt, damit die Hülle geschlossen ist.
+## 1.1141.0 (9. Dezember 2026): Arbeitsgänge in der eingestellten Preiseinheit
+Werkzeugverschleiss / Aufwand pro Einheit und die Nebenkosten externer Arbeitsgänge stehen und werden eingegeben je eingestellter Preiseinheit (Stk, 100, 1'000), auch in den Tabellen je Staffel (`PeEingabe`); gespeichert bleibt CHF je Stück. Neue externe Arbeitsgänge haben den Kostensatz vorgewählt in der Preiseinheit.
+
 ## 1.1139.0 (9. Dezember 2026): Arbeitsgänge wieder verschiebbar, kürzere Arbeitsgänge in der Kalkulation
 Kalkulation und Artikelfenster gehen seit 1.886.0 im eigenen Browserfenster auf; `ZiehListe` horchte auf Mausbewegungen aber im Hauptfenster, darum liess sich nichts ziehen. Jetzt am Fenster der Liste. Dazu weniger Felder bei Material bereitstellen (nur Kommentar), Maschine einrichten, Prüfen/Versand und Waschen (Anzahl Waschchargen). Prüfstand `kalk_ag_ziehen.py`.
 
