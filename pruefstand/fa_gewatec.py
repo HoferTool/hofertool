@@ -40,7 +40,7 @@ with sync_playwright() as p:
     liste = pg.inner_text(".dialog[data-erp-fenster='fertig'] [data-erp-fm-liste]")
     print(liste)
     pruefe("Liste mit zwei Gewatec-Buchungen", pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-fm-liste] tbody tr").count() == 2
-      and "Gewatec (jfe)" in liste and "FL" in liste and "300" in liste)
+      and "Gewatec (jfe)" in liste and "FL" in liste and "300" in liste and "2026008600" in liste)
     pruefe("keine Lagerbuchung angelegt", pg.evaluate("TEST.daten.erp_bewegungen.length") == 0)
     pg.context.close()
     br.close()

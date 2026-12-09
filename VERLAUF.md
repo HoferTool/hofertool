@@ -2381,3 +2381,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1132.1 (9. Dezember 2026)
 
 - Fenster Fertig melden: Knöpfe stehen über der Liste „Bisher eingebucht“ (Wunsch Patrick).
+
+## 1.1133.1 (9. Dezember 2026)
+
+- Fertig melden, Bisher eingebucht: Gewatec-Fertigmeldungen ohne Charge zeigen die FA Nr. als Charge (wie im HOFER-ERP).

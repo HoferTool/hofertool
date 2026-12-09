@@ -1787,9 +1787,11 @@ export function FertigFenster({ d, b, zu, fertig }) {
   const [w, setW] = useState({ menge: String(offen), charge: b.nr, ...lagerStart(d, a) });
   const namen = useNamen();
   const erreicht = p && schon + (zahl(w.menge) || 0) >= zahl(p.menge) - 1e-9;
+  // Das Gewatec führt bei Fertigmeldungen fast nie eine Charge; wie im HOFER-ERP gilt dann die FA Nr. als Charge
+  // (Patrick 9. Dezember 2026: „warum steht die charge nicht?“).
   // Dazu die Fertigmeldungen aus dem Gewatec (daten.fertig_gw), Wer = „Gewatec (Kürzel)“, Lager = Lagerort im Gewatec
   const bisher = p ? [...d.bewegungen.filter((x) => x.position_id === p.id && x.art === "fertig"),
-    ...gwFertig(d, p.id).map((g) => ({ id: "gw" + g.gw, am: g.am, menge: g.menge, charge: g.charge || "", gw: g }))]
+    ...gwFertig(d, p.id).map((g) => ({ id: "gw" + g.gw, am: g.am, menge: g.menge, charge: g.charge || b.nr, gw: g }))]
     .sort((x, y) => String(x.am || "").localeCompare(String(y.am || ""))) : [];
   const zeit = (iso) => (iso ? datumText(String(iso).slice(0, 10)) + " " + String(new Date(iso).toTimeString()).slice(0, 5) : "");
   const los = (abschliessen) => async () => {
