@@ -192,6 +192,9 @@ function faceDateien() {
 export default defineConfig({
   // Relative Pfade: Die App liegt auf GitHub Pages unter /hofertool/
   base: "./",
+  // Zeitpunkt des Bauens: zeigt im HOFER-ERP-Kopf, von wann der Softwarestand ist
+  // (Patrick 9. Dezember 2026). GitHub baut bei jedem Push auf main neu.
+  define: { __BAUZEIT__: JSON.stringify(new Date().toISOString()) },
   plugins: [react(), pdfjsWasm(), tesseractDateien(), occtDateien(), faceDateien(), offlineListe(), safariPruefen()],
   build: {
     outDir: "dist",

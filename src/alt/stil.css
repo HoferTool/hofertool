@@ -19636,3 +19636,6 @@ body.dunkel .umsatz-mw__zeile:hover { background: #2c3a4c; }
 .umsatz-mw__ohne { margin-top: 4px; padding-top: 6px; border-top: 1px solid #ddd; }
 .umsatz-mw__unter { padding-left: 26px; }
 @media (max-width: 600px) { .umsatz-mw__liste { position: fixed; left: 8px; right: 8px; top: auto; min-width: 0; max-width: none; } }
+
+/* HOFER-ERP Kopf: Softwarestand mit Datum unter „System online“ (1.1157.0) */
+.erp-held__stand { font-size: 11px; cursor: default; font-variant-numeric: tabular-nums; }

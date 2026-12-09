@@ -271,6 +271,10 @@ function ErpHeld() {
         </div>
         <div className="erp-held__rechts">
           <div className="erp-held__status"><span className="erp-held__punkt" />System online</div>
+          {/* Softwarestand mit Datum (Patrick 9. Dezember 2026: „zeige mir im erp
+              oben bei system online den software stand an und von wann er ist“) */}
+          <div className="erp-held__status erp-held__stand" data-erp-softwarestand=""
+            title="Version der App und Zeitpunkt, an dem dieser Stand gebaut wurde">Software {alt.APP_VERSION} · {bauZeitText()}</div>
           {/* Gewatec-Stand, eigene Anzeige und Testdaten zurücksetzen für alle
               ERP-Nutzer (Patrick 9. Dezember 2026: „die benutzer müssen die
               einstellungen für die anzeigen und die spaltensortierungen etc.
@@ -287,6 +291,15 @@ function ErpHeld() {
       </div>
     </div>
   );
+}
+
+// Bauzeit kommt aus vite.config.js; im Prüfstand ohne Vite fehlt sie
+function bauZeitText() {
+  const iso = typeof __BAUZEIT__ !== "undefined" ? __BAUZEIT__ : "";
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d)) return "Datum unbekannt";
+  return d.toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit", year: "numeric" })
+    + " " + d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
 }
 
 // Einstellungen im Reiter „Allgemein“ öffnen und gleich zum ERP-Teil rollen
