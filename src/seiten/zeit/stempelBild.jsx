@@ -23,7 +23,14 @@ function audio() {
 // Ein wirklich gespielter, leiser Ton beim Tipp gibt den Ton sicher frei. Der
 // Stummschalter am Handy gilt bewusst weiter (Patrick 24. November 2026).
 if (typeof document !== "undefined") {
-  const frei = () => {
+  // Einmal freigegeben genügt (seit 1.1128.2): vorher lief das bei jedem
+  // Klick überall in der App (auch auf der Planwand) und weckte den Ton jedes Mal.
+  // Nur bei Tipps auf die Stempelknöpfe: ein Ton-Gerät anzulegen kostet beim
+  // ersten Klick spürbar Zeit, das gehört nicht auf die Planwand.
+  const frei = (e) => {
+    if (ctx && ctx.state === "running") return;
+    const ziel = e && e.target && e.target.closest ? e.target : null;
+    if (!ziel || !ziel.closest("#sn2-stempel, .ze-knopf, .ze-panel button, .ze-panel")) return;
     const c = audio(); if (!c) return;
     try {
       const q = c.createBufferSource(); q.buffer = c.createBuffer(1, 1, c.sampleRate);

@@ -2341,3 +2341,9 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Dateien ab 20 MB gehen nach dem TUS-Verfahren in Stücken von 6 MB hoch (`tempStueckweise`), mit Prozentanzeige und bis zu fünf Wiederholungen je Stück; so stört die Cloudflare-Grenze von 100 MB je Anfrage nicht. Die Adresse für die Stücke baut die App selbst aus der Kennung (der Server meldet hinter dem Tunnel eine innere Adresse).
 - Der Server selbst liess bis dahin nur 50 MB zu (`Tus-Max-Size: 52428800`, `FILE_SIZE_LIMIT` beim Dienst storage in `/opt/supabase`); das muss Patrick auf der VM hochsetzen.
 - Prüfstand `temp_ordner.py` (grosse Datei mit nachgebildetem Server, ein Stück scheitert einmal); `fake-supabase.js` gibt der Sitzung ein `access_token`.
+
+## 1.1128.2 (9. Dezember 2026): Planwand schneller
+
+- Zeitregler suchte seine Stelle Tag für Tag ab 2022 (rund 1'300 Rechnungen) bei jedem Laden und nach jedem seitlichen Rollen; jetzt halbierend (`stelleVonStart` in `Planwand.jsx`). Laden der Tafel im Prüfstand mit 700 Aufträgen: Skriptzeit 345 → 80 ms.
+- Ton-Freigabe für die Stempel-Animation (`stempelBild.jsx`) lief bei jedem Klick überall; jetzt nur bei Tipps auf die Stempelknöpfe und nur bis der Ton läuft.
+- Dauer-Animationen (Puls an der Heute-Linie, Mahnbalken, blinkender angewählter Balken) ruhen, solange ein Fenster offen ist, damit die Unschärfe dahinter nicht in jedem Bild neu gerechnet wird.

@@ -132,11 +132,18 @@ function zeitreglerEinrichten(zeitregler, marke, von, bis, b) {
   zeitregler.max = spanne;
 
   // Position des aktuellen Starts auf der Skala
+  // Halbierend gesucht (seit 1.1128.2): vorher Tag für Tag von 2022 an,
+  // rund 1'300 Rechnungen bei jedem Laden und nach jedem seitlichen
+  // Rollen; das machte die Planwand spürbar träge. Die Daten steigen mit
+  // i, darum findet die Halbierung dieselbe Stelle in rund elf Schritten.
   const stelleVonStart = () => {
-    for (let i = 0; i <= spanne; i++) {
-      if (alt.arbeitstagePlus(nullpunkt, i) >= plan.start) return i;
+    if (alt.arbeitstagePlus(nullpunkt, spanne) < plan.start) return zurueck;
+    let lo = 0, hi = spanne;
+    while (lo < hi) {
+      const mitte = (lo + hi) >> 1;
+      if (alt.arbeitstagePlus(nullpunkt, mitte) >= plan.start) hi = mitte; else lo = mitte + 1;
     }
-    return zurueck;
+    return lo;
   };
   const beschriften = () => {
     const v = alt.arbeitstagePlus(nullpunkt, Number(zeitregler.value));

@@ -19505,3 +19505,9 @@ video.ze-bestaetigt__video[data-ze-stempelbild="dominik"] { aspect-ratio: 576 / 
 /* das Protokoll-Blatt bleibt hell (hell-bleibt), nur das Wahlfenster wird dunkel */
 body.dunkel .pbi-zeile:hover { background: #24384f; }
 body.dunkel .pbi-tipp { background: #4a3f14; }
+/* 1.1128.2: Dauer-Animationen (Puls an der Heute-Linie, roter Mahnbalken)
+   ruhen, solange ein Fenster offen ist. Hinter dem unscharfen Schleier
+   musste der Browser sonst die ganze Unschärfe in jedem Bild neu rechnen. */
+body:has(.dialog-huelle) .pw-heutelinie::after,
+body:has(.dialog-huelle) .stk-mahnung__balken,
+body:has(.dialog-huelle) .pw-balken--angewaehlt { animation-play-state: paused; }
