@@ -2389,3 +2389,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 9. Dezember 2026: Gewatec-Bestand mit Charge = FA Nr. (nur Datenbank)
 
 - `sql/gewatec-bestand-fa-charge.sql` (eingespielt): der Bestand aus dem Gewatec steht nicht mehr als Charge GEWATEC, sondern je FA (neuste Einlagerungen zuerst); 777 Korrekturen „Gewatec FA“, Gesamtmenge unverändert, 396 FA-Chargen, 21 Reste ohne FA bleiben GEWATEC. Läuft nach jedem Gewatec-Abgleich.
+
+## 1.1134.0 (9. Dezember 2026)
+
+- Fertig melden: über „Bisher eingebucht“ die Aufsummierung (Total eingebucht von Gesamtmenge, „Fehlt noch“ bzw. „Voll“), in der Liste Spalte „Total“ mit der laufenden Summe (Wunsch Patrick).

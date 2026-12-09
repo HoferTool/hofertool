@@ -19539,3 +19539,10 @@ body.dunkel .erp-up--offen { color: #ffb15c !important; }
 /* Auf dunklem Grund wirkt Durchsichtigkeit stärker, darum dort etwas weniger blass */
 body.dunkel .erp-kacheln:has(.erp-kachel.aktiv) .erp-kachel:not(.aktiv) { opacity: .5; filter: saturate(.45); }
 body.dunkel .erp-kachel.aktiv { box-shadow: 0 0 16px rgba(124,196,255,.45); }
+
+/* 1.1134.0 Fertig melden: Aufsummierung über „Bisher eingebucht“ */
+.erp-fm-summe { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 8px 12px; margin: 0 0 8px;
+  border-radius: 8px; background: #eef3fa; font-size: 1.05em; }
+.erp-fm-fehlt b { color: #b45309; }
+.erp-fm-voll { color: #15803d; font-weight: 600; }
+body.dunkel .erp-fm-summe { background: #1e293b; }
