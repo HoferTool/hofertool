@@ -29,6 +29,9 @@ TEST.daten.erp_artikel.push({ id:'a11', art:'hofer', nr:'10009-0003', idx:'A', b
   arbeitsplan:[{ pos:10, bez:'Einkauf Handelsteil', ag_code:'EINKHT', extern:true, maschine:'Peba AG' }, { pos:20, bez:'Endkontrolle', maschine:'1000 Kontrolle' }] });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE14', typ:'rechnung', nr:'2026008783', datum:'2026-08-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'10009-0003', text:'Clipshülse', menge:1, einheit:'Stk', preis:444, preis_pro:1, betrag:444, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
+TEST.daten.erp_artikel.push({ id:'a12', art:'hofer', nr:'Pauschal', idx:'', bezeichnung:'Pauschal', einheit:'Stk', aktiv:true, daten:{}, arbeitsplan:[] });
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE15', typ:'rechnung', nr:'2026008784', datum:'2026-09-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
+  artikelcode:'Pauschal', text:'Maschinenstunden Prototyp', menge:1, einheit:'Stk', preis:555, preis_pro:1, betrag:555, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE12', typ:'rechnung', nr:'2026008781', datum:'2026-03-20', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'10009-0001', text:'Hülse', menge:1, einheit:'Stk', preis:90, preis_pro:1, betrag:90, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 """
@@ -62,7 +65,7 @@ with sync_playwright() as p:
     tot = sum(int(zahl(mz.nth(k).locator("td").last.inner_text()) or 0) for k in range(mz.count()))
     pruefe(str(tot) == gesamt0[-1], "Summe der Maschinenzeilen = Total: %s / %s" % (tot, gesamt0[-1]))
     waehle(["124 Star SR-32", "(ohne Maschine)"])
-    pruefe(mz.count() == 7, "124 und ohne Maschine: 1 + 6 Zeilen: %d" % mz.count())
+    pruefe(mz.count() == 8, "124 und ohne Maschine: 1 + 7 Zeilen: %d" % mz.count())
     waehle(["124 Star SR-32", "ohne Maschine: Porto und Verpackung"])
     pruefe(mz.count() == 2, "einzelne Untergruppe wählbar: %d" % mz.count())
     pruefe("124 Star SR-32" in opt and "(ohne Maschine)" in opt, "Maschinen zur Wahl: %s" % opt)
@@ -81,6 +84,9 @@ with sync_playwright() as p:
     waehle(["ohne Maschine: HOCO-Handelsteile (eingekauft)"])
     f = zeile("Umsatz (fakt.)")
     pruefe(f[8] == "444" and leer(f[7]), "Handelsteil in eigener Zeile (Aug 444): %s" % f[:10])
+    waehle(["ohne Maschine: Dienstleistungen (Pauschal, Muster, Personal)"])
+    f = zeile("Umsatz (fakt.)")
+    pruefe(f[9] == "555" and leer(f[8]), "Pauschal als Dienstleistung (Sep 555): %s" % f[:11])
     waehle(["121 SW-20"])
     f = zeile("Umsatz (fakt.)")
     pruefe(leer(f[6]), "Maschine 121 aus dem Arbeitsplan bekommt die Juni-Rechnung nicht mehr: %s" % f[:8])

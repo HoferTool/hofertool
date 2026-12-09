@@ -258,10 +258,15 @@ export const OHNE_TEILE = [
   // Seit 1.1159.0 (Patrick 9. Dezember 2026: „Für handelsteile mach eine separate zeile“): HOCO-Artikel, die
   // eingekauft und nur kontrolliert werden (Arbeitsgang EINKHT „Einkauf Handelsteil“)
   ["handelsteil", "ohne Maschine: HOCO-Handelsteile (eingekauft)"],
+  // Seit 1.1159.0 (Patrick 9. Dezember 2026: „Pauschal und muster sind dienstleistungen z.b. auch vermietung von
+  // personal und pauschal verkaufte maschinenstunden für prototyping“)
+  ["dienst", "ohne Maschine: Dienstleistungen (Pauschal, Muster, Personal)"],
   ["handel", "ohne Maschine: Handelsware (Werkzeug, Material)"],
   ["frei", "ohne Maschine: Freitext / Artikel unbekannt"],
 ];
 const OHNE = Object.fromEntries(OHNE_TEILE);
+// Dienstleistungen ohne Maschine: Pauschalen, Muster, Personalvermietung, verkaufte Maschinenstunden (Prototyping)
+const DIENST = /pauschal|muster|vermiet|personal|maschinenstunde|prototyp|dienstleist/i;
 const OHNE_KEYS = OHNE_TEILE.map(([, t]) => t);
 const maschineText = (pw) => (pw ? [pw.maschine_nr, pw.maschine].filter(Boolean).join(" ") : "");
 // FA-Nr. aus einer Charge: ganz, sonst die ersten 6 Ziffern (FA-Nummernkreis 6-stellig, Charge „123456-1“ o. ä.)
@@ -398,8 +403,10 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f, altFa) {
     const aid = mi.artikelId(x.artikel_id, x.code);
     const a = aid && d.artikelMap.get(aid);
     if (!a && /porto|verpackung|fracht|versand/i.test(x.text || "")) return OHNE.porto;
-    if (!a && /werkzeug|einricht|einmal|muster/i.test(x.text || "")) return OHNE.einmal;
+    if (!a && DIENST.test(x.text || "")) return OHNE.dienst;
+    if (!a && /werkzeug|einricht|einmal/i.test(x.text || "")) return OHNE.einmal;
     if (!a) return OHNE.frei;
+    if (/^pauschal/i.test(a.nr || "") || DIENST.test(a.bezeichnung || "")) return OHNE.dienst;
     if (a.art === "hofer" && (a.arbeitsplan || []).some((g) => /^EINKHT$/i.test(String(g.ag_code || g.code || "").trim()) || /handelsteil/i.test(g.bez || ""))) return OHNE.handelsteil;
     return a.art === "hofer" ? OHNE.hofer : OHNE.handel;
   };
