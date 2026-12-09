@@ -389,8 +389,20 @@ export async function buchen(zeile) {
 
 // Wie viel einer Position schon gebucht ist (Lieferung, Wareneingang, Fertigmeldung)
 export function gebucht(d, positionId, art) {
-  return d.bewegungen.filter((b) => b.position_id === positionId && (!art || b.art === art))
+  const erp = d.bewegungen.filter((b) => b.position_id === positionId && (!art || b.art === art))
     .reduce((s, b) => s + Math.abs(Number(b.menge) || 0), 0);
+  // Fertigmeldungen aus dem Gewatec zählen mit (Patrick 9. Dezember 2026: „was über die FAs schon gebucht
+  // wurde“); sie stehen nur an der Position, am Bestand ändern sie nichts (der kommt über den Lagerabgleich)
+  if (art && art !== "fertig") return erp;
+  return erp + gwFertig(d, positionId).reduce((s, g) => s + (Number(g.menge) || 0), 0);
+}
+
+// Fertigmeldungen einer FA-Position aus dem Gewatec (daten.fertig_gw: gw, am, menge, lager, idx, charge, wer;
+// geschrieben von gewatec_fa_buchungen(), sql/gewatec-fa-buchungen.sql)
+export function gwFertig(d, positionId) {
+  const p = d.posMap ? d.posMap.get(positionId) : (d.positionen || []).find((x) => x.id === positionId);
+  const l = p && p.daten && p.daten.fertig_gw;
+  return Array.isArray(l) ? l : [];
 }
 
 // Positionen, die auf eine andere zeigen (Lieferscheinpositionen eines Auftrags …)

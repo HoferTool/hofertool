@@ -19527,3 +19527,15 @@ body.dunkel .erp-up--offen { color: #ffb15c !important; }
 .erp-fm-knoepfe .knopf { flex: 1 1 0; }
 .erp-fm-knoepfe .knopf--haupt { flex: 2 1 0; font-size: 1.05em; min-height: 48px; }
 @media (max-width: 620px) { .dialog__knoepfe.erp-fm-knoepfe { flex-direction: column; } }
+
+/* 1.1131.0: Im HOFER-ERP die nicht aktiven Kacheln blasser, damit die offene sofort auffällt
+   (Patrick 9. Dezember 2026: „man soll besser sehen, was aktiv ist“). Nur wenn eine Kachel aktiv ist;
+   beim Darüberfahren werden sie wieder kräftig, damit man sieht, wohin man klickt. */
+.erp-kacheln:has(.erp-kachel.aktiv) .erp-kachel:not(.aktiv) { opacity: .55; filter: saturate(.45); box-shadow: none;
+  transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease, filter .15s ease; }
+.erp-kacheln:has(.erp-kachel.aktiv) .erp-kachel:not(.aktiv):hover,
+.erp-kacheln:has(.erp-kachel.aktiv) .erp-kachel:not(.aktiv):focus-visible { opacity: .9; filter: none; }
+.erp-kachel.aktiv { box-shadow: 0 4px 14px rgba(27,95,174,.45); }
+/* Auf dunklem Grund wirkt Durchsichtigkeit stärker, darum dort etwas weniger blass */
+body.dunkel .erp-kacheln:has(.erp-kachel.aktiv) .erp-kachel:not(.aktiv) { opacity: .5; filter: saturate(.45); }
+body.dunkel .erp-kachel.aktiv { box-shadow: 0 0 16px rgba(124,196,255,.45); }

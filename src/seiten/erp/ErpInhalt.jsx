@@ -95,7 +95,7 @@ export default function ErpInhalt({ auffrischen }) {
   useEffect(() => { gruppenLaden().then(() => setGruppenDa(true)); }, [auffrischen]);
   const [reihe, setReihe] = useState(reiheLesen);
   const reiterErlaubt = reihe.map((id) => REITER.find(([w]) => w === id)).filter((r) => r && reiterDarf(r[0]));
-  // In den Einstellungen ausgeblendete Bereiche fallen aus den Kacheln (seit 1.1131.0)
+  // In den Einstellungen ausgeblendete Bereiche fallen aus den Kacheln (seit 1.1133.0)
   const [aus, setAus] = useState(reiterAus);
   useEffect(() => { const f = () => setAus(reiterAus()); window.addEventListener("hofer-erp-ansicht", f); window.addEventListener("focus", f); return () => { window.removeEventListener("hofer-erp-ansicht", f); window.removeEventListener("focus", f); }; }, []);
   const [reiterWahl, setReiter] = useState(() => reiterAusAdresse() || ersterReiter());

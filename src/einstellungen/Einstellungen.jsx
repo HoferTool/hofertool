@@ -483,7 +483,7 @@ function AuftragFensterWahl() {
 }
 
 // HOFER-ERP: welcher Bereich beim Öffnen kommt und welche Kacheln oben stehen
-// (1.1131.0, Patrick 9. Dezember 2026: „in den einstellungen, soll
+// (1.1133.0, Patrick 9. Dezember 2026: „in den einstellungen, soll
 // benutzerdefiniert das startfenster und die angezeigten bereiche eingestellt
 // werden können“). Nur Bereiche, die man sehen darf. Gilt auf allen Geräten.
 function ErpAnsichtWahl() {

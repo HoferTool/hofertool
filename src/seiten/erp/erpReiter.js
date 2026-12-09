@@ -25,7 +25,7 @@ export const REITER = [
 export const reiterDarf = (w) => w === "reklamation" ? !!(alt.istAdmin && alt.istAdmin())
   : w === "qms" ? !!(alt.seiteSichtbar && alt.seiteSichtbar("qmalt")) : erpBereichDarf(w);
 
-// Wahl je Person in den Einstellungen → Allgemein (seit 1.1131.0, Patrick
+// Wahl je Person in den Einstellungen → Allgemein (seit 1.1133.0, Patrick
 // 9. Dezember 2026: „in den einstellungen, soll benutzerdefiniert das
 // startfenster und die angezeigten bereiche eingestellt werden können“).
 // Ausgeblendet ist nur eine Frage der Anzeige: die Rechte bleiben, und ein

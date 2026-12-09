@@ -1,4 +1,4 @@
-# HOFER-ERP: Startfenster und sichtbare Bereiche je Person in den Einstellungen (1.1131.0)
+# HOFER-ERP: Startfenster und sichtbare Bereiche je Person in den Einstellungen (1.1133.0)
 import os; os.chdir(os.path.dirname(os.path.abspath(__file__)))
 exec(open("erp_test.py").read().split("def oben(pg)")[0])
 
