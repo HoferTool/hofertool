@@ -91,7 +91,16 @@ with sync_playwright() as p:
     pruefe(zl.count() == 1 and not zl.locator("input[type=checkbox]").first.is_checked(), "offene Position des Kunden zur Auswahl, nicht vorgewählt")
     zl.locator("input[type=checkbox]").first.check()
     zl.locator("[data-erp-lsteil='0'] input").first.fill("100")
+    # 1.1142.0: Bruttogewicht auch beim Hinzufügen, Netto über alle Positionen zusammengezählt
+    nt2 = dlg.locator("[data-erp-ls-netto]").inner_text()
+    pruefe("gesamt" in nt2 and "2.4 kg" not in nt2 and "–" not in nt2.split(":")[-1][:3], "Netto gesamt mit bisherigen Positionen: %s" % nt2)
+    bf = dlg.locator("[data-erp-ls-versand] [name='gewicht_brutto'], [data-erp-ls-versand] [data-erp-feld='gewicht_brutto']").first
+    pruefe(bf.input_value() in ("14.2", "14.20"), "Brutto aus dem Kopf vorbelegt: %s" % bf.input_value())
+    pg.screenshot(path="/tmp/ls_brutto_hinzu.png")
+    bf.fill("21.7")
     dlg.locator("[data-erp-ja]").click(); pg.wait_for_timeout(1500)
+    lsd2 = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")
+    pruefe(str(lsd2.get("gewicht_brutto")) == "21.7" and lsd2.get("verpackung") == "Renfer TA00522", "Brutto im Kopf nachgeführt, Rest bleibt: %s" % lsd2.get("gewicht_brutto"))
     lsid = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).id")
     lp = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.beleg_id === '%s').map(p => [p.pos, p.menge]).sort((a, b) => a[0] - b[0])" % lsid)
     pruefe(len(lp) == 3 and lp[2] == [3, 100], "Position 3 mit 100 Stk. angehängt (Gewatec-Zählweise 1, 2, 3): %s" % lp)

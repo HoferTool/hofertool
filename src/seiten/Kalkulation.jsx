@@ -607,12 +607,28 @@ function mitVorgaben(d) {
 }
 
 // Ein Eingabefeld; Zahlen als Text, damit Komma und Apostroph gehen
-function F({ label, wert, setzen, einheit, id, text, mehrzeilig, hinweis, typ, platz, liste, breit, wahl, verlassen, gesperrt }) {
+// Beträge je Stück in der eingestellten Preiseinheit zeigen und eingeben
+// (Wunsch Patrick 9. Dezember 2026: „du musst alles in der eingestellten
+// Einheit rechnen und anzeigen“). Gespeichert bleibt CHF je Stück, damit die
+// Rechnung und alte Kalkulationen unverändert stimmen; nur die Anzeige und die
+// Eingabe rechnen mit pe um. Während des Tippens bleibt der getippte Text stehen.
+const peZeigen = (w, pe) => (String(w ?? "").trim() ? String(Number((z(w) * pe).toPrecision(12))) : "");
+const peSpeichern = (t, pe) => (String(t).trim() === "" ? "" : String(Number((z(t) / pe).toPrecision(12))));
+function PeEingabe({ wert, setzen, pe, platz, ...rest }) {
+  const [text, setText] = useState(null);
+  return <input type="text" inputMode="decimal" {...rest} value={text ?? peZeigen(wert, pe)}
+    placeholder={platz != null && String(platz).trim() && !isNaN(z(platz)) && /\d/.test(String(platz)) ? peZeigen(platz, pe) : platz}
+    onFocus={() => setText(peZeigen(wert, pe))} onBlur={() => setText(null)}
+    onChange={(e) => { setText(e.target.value); setzen(peSpeichern(e.target.value, pe)); }} />;
+}
+
+function F({ label, wert, setzen, einheit, id, text, mehrzeilig, hinweis, typ, platz, liste, breit, wahl, verlassen, gesperrt, pe }) {
   return (
     <label className={"feld kalk-feld" + (breit ? " kalk-feld--breit" : "") + (wahl ? " kalk-feld--wahl" : "")}>
       <span>{label}{einheit ? <em> {einheit}</em> : null}</span>
       {mehrzeilig
         ? <textarea id={id} rows={3} value={wert || ""} onChange={(e) => setzen(e.target.value)} />
+        : pe ? <PeEingabe id={id} wert={wert} setzen={setzen} pe={pe} platz={platz} />
         : <input id={id} type={typ || "text"} inputMode={text || typ ? undefined : "decimal"} value={wert == null ? "" : wert} readOnly={gesperrt || undefined}
             placeholder={platz} list={liste} autoComplete={wahl ? "off" : undefined}
             onFocus={wahl ? () => wahl.auf(true) : undefined} onBlur={wahl || verlassen ? () => { if (wahl) setTimeout(() => wahl.auf(false), 200); if (verlassen) verlassen(); } : undefined}
@@ -1249,7 +1265,7 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
     const key = schluessel();
     setAuf((x) => new Set(x).add(key));
     setK((x) => ({ ...x, ags: [...x.ags, art === "extern"
-      ? { key, bez: "", art: "extern", je: "stk", extern: "", ruestPausch: "" }
+      ? { key, bez: "", art: "extern", je: pe === 1000 ? "1000stk" : pe === 100 ? "100stk" : "stk", extern: "", ruestPausch: "" }
       : { key, bez: "", art: "intern", masch: "", te: "", erst: "", folge: "", fgk: "" }] }));
   };
   // Jeder Arbeitsgang braucht einen festen Schlüssel fürs Ziehen
@@ -1339,11 +1355,11 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                         hinweis="Postensatz statt Kostensatz bis zu diesem Gewicht, leer = immer" />
                     </div>
                     {mitStaffeln ? <ExternJeStaffel a={a} i={i} k={k} setK={setK} setze={setze} rechnung={rechnung} /> : <table className="kalk-extern__neben">
-                      <thead><tr><th></th><th>CHF je Stk</th><th>CHF pauschal</th><th></th></tr></thead>
+                      <thead><tr><th></th><th>CHF je {peText(pe)}</th><th>CHF pauschal</th><th></th></tr></thead>
                       <tbody>{EXTERN_NEBEN.map(([n, titel, verr]) => (
                         <tr key={n}><td>{titel}</td>
-                          <td><input type="text" inputMode="decimal" id={"kalk-ag-" + n + "stk-" + i} value={a[n + "Stk"] || ""}
-                            onChange={(e) => setze("ags." + i + "." + n + "Stk", e.target.value)} /></td>
+                          <td><PeEingabe id={"kalk-ag-" + n + "stk-" + i} pe={pe} wert={a[n + "Stk"] || ""}
+                            setzen={(w) => setze("ags." + i + "." + n + "Stk", w)} /></td>
                           <td><input type="text" inputMode="decimal" id={"kalk-ag-" + n + "p-" + i}
                             value={(n === "ruest" && a.ruestPausch == null ? a.externRuest : a[n + "Pausch"]) || ""}
                             onChange={(e) => setze("ags." + i + "." + n + "Pausch", e.target.value)} /></td>
@@ -1361,8 +1377,8 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     {materialBereit && <F label="Kommentar" id={"kalk-ag-kom-" + i} text mehrzeilig breit {...f("kommentar")} />}
                     {MB_FELDER.filter(([n]) => nurFelder.includes(n) || z(a[n]) > 0).map(([n, label, einheit, id]) =>
                       <F key={n} label={nurFelder.includes(n) && kurzNamen[n] ? kurzNamen[n][0] : label}
-                        einheit={nurFelder.includes(n) && kurzNamen[n] ? kurzNamen[n][1] : einheit}
-                        id={"kalk-ag-" + id + "-" + i} {...f(n)} platz={n.startsWith("satz") ? "Maschine" : undefined} />)}
+                        einheit={n === "werkz" ? "CHF/" + peText(pe) : nurFelder.includes(n) && kurzNamen[n] ? kurzNamen[n][1] : einheit}
+                        id={"kalk-ag-" + id + "-" + i} {...f(n)} platz={n.startsWith("satz") ? "Maschine" : undefined} pe={n === "werkz" ? pe : undefined} />)}
                     {/* Waschen: eine Charge kostet den Rüstsatz der Anlage (Wunsch Patrick 9. Dezember 2026) */}
                     {waschen && <p className="hinweis" id={"kalk-ag-wasch-" + i}>{r && r.satz
                       ? <>Eine Charge kostet {chf(r.satz.ruest)} CHF (Rüstsatz {mm ? mm.name : "der Anlage"}).</>
@@ -1386,7 +1402,7 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     {!ohneRuest && <F label="Erstrüsten" einheit="Std" id={"kalk-ag-er-" + i} {...f("erst")} />}
                     {!ohneRuest && <F label="Folgerüsten" einheit="Std" id={"kalk-ag-fr-" + i} {...f("folge")} />}
                     <F label="FGK" einheit="%" id={"kalk-ag-fgk-" + i} {...f("fgk")} />
-                    {!einrichten && <F label="Werkzeugverschleiss" einheit="CHF/Stk" id={"kalk-ag-wz-" + i} {...f("werkz")} />}
+                    {!einrichten && <F label="Werkzeugverschleiss" einheit={"CHF/" + peText(pe)} id={"kalk-ag-wz-" + i} {...f("werkz")} pe={pe} />}
                     {!einrichten && <F label="Werkzeugkosten pauschal" einheit="CHF" id={"kalk-ag-wzp-" + i} {...f("werkzPausch")} />}
                     <F label="FGK pauschal" einheit="CHF" id={"kalk-ag-fgkp-" + i} {...f("fgkPausch")} />
                     {/* Feste Sätze aus WinKalk (leer = Satz der Maschine), seit 1.1124.0 */}
@@ -1513,10 +1529,13 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
   // Aufbau wie die Maske im Gewatec: je Staffel eine Spalte, Werte untereinander
   const spalten = idx.map((j, n) => ({ j, menge: rechnung[n] ? rechnung[n].menge : z(k.staffeln[j].menge),
     eigen: ((k.staffeln[j].ag || {})[a.key]) || {}, r: rechnung[n] && rechnung[n].ags[i] }));
-  const feld = (name) => spalten.map(({ j, eigen }) => (
-    <td key={j} className="rechts"><input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-s" + j + "-" + name + "-" + i}
-      placeholder={a[name] || ""} value={eigen[name] || ""} onChange={(e) => setzen(j, name, e.target.value)} /></td>));
   const pe = peWert(k.preis.pe);
+  const feld = (name, jePe) => spalten.map(({ j, eigen }) => (
+    <td key={j} className="rechts">{jePe
+      ? <PeEingabe className="kalk-zelle" id={"kalk-ag-s" + j + "-" + name + "-" + i} pe={pe}
+          platz={a[name] || ""} wert={eigen[name] || ""} setzen={(w) => setzen(j, name, w)} />
+      : <input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-s" + j + "-" + name + "-" + i}
+          placeholder={a[name] || ""} value={eigen[name] || ""} onChange={(e) => setzen(j, name, e.target.value)} />}</td>));
   const mJe = maschinen.find((q) => q.id === a.masch);
   const zeigeRuest = !istMaschine(mJe) || z(a.erst) > 0 || z(a.folge) > 0 || spalten.some(({ eigen }) => z(eigen.erst) > 0 || z(eigen.folge) > 0);
   const wert = (fn, st) => spalten.map(({ j, r, menge }) => <td key={j} className="rechts">{r && menge ? chf(fn(r, menge), st) : "–"}</td>);
@@ -1535,7 +1554,7 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
           {zeigeRuest && <tr><td>Rüstzeit Erstrüsten <span className="kalk-einheit">Std</span></td>{feld("erst")}</tr>}
           {zeigeRuest && <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>}
           <tr><td>FGK <span className="kalk-einheit">%</span></td>{feld("fgk")}</tr>
-          <tr><td>Werkzeugverschleiss <span className="kalk-einheit">CHF/Stk</span></td>{feld("werkz")}</tr>
+          <tr><td>Werkzeugverschleiss <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{feld("werkz", true)}</tr>
           <tr><td>Werkzeugkosten pauschal <span className="kalk-einheit">CHF</span></td>{feld("werkzPausch")}</tr>
           <tr><td>FGK pauschal <span className="kalk-einheit">CHF</span></td>{feld("fgkPausch")}</tr>
           <tr><td>Satz fix fest <span className="kalk-einheit">CHF/h, leer = Maschine</span></td>{feld("satzFix")}</tr>
@@ -1565,9 +1584,11 @@ function ExternJeStaffel({ a, i, k, setK, setze, rechnung }) {
     eigen: ((k.staffeln[j].ag || {})[a.key]) || {} }));
   const pe = peWert(k.preis.pe);
   const wert = (eigen, feld) => (String(eigen[feld] ?? "").trim() ? eigen[feld] : a[feld] || "");
-  const zelle = (feld, idTeil) => sp.map(({ j, eigen }) => (
-    <td key={j} className="rechts"><input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-s" + j + "-" + idTeil + "-" + i}
-      value={wert(eigen, feld)} onChange={(e) => setzen(j, e.target.value, feld)} /></td>));
+  const zelle = (feld, idTeil, jePe) => sp.map(({ j, eigen }) => (
+    <td key={j} className="rechts">{jePe
+      ? <PeEingabe className="kalk-zelle" id={"kalk-ag-s" + j + "-" + idTeil + "-" + i} pe={pe} wert={wert(eigen, feld)} setzen={(w) => setzen(j, w, feld)} />
+      : <input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-s" + j + "-" + idTeil + "-" + i}
+          value={wert(eigen, feld)} onChange={(e) => setzen(j, e.target.value, feld)} />}</td>));
   return (
     <div className="kalk-jestaffel kalk-rolle">
       <table className="kalk-tab kalk-extern__staffeln">
@@ -1576,7 +1597,7 @@ function ExternJeStaffel({ a, i, k, setK, setze, rechnung }) {
             <td className="rechts">CHF pauschal</td><td></td></tr>
           <tr><td>Kostensatz <span className="kalk-einheit">CHF {jeText}</span></td>{zelle("extern", "extern")}<td></td><td></td></tr>
           {EXTERN_NEBEN.map(([nb, titel, verr]) => (
-            <tr key={nb}><td>{titel} <span className="kalk-einheit">CHF je Stk</span></td>{zelle(nb + "Stk", nb + "stk")}
+            <tr key={nb}><td>{titel} <span className="kalk-einheit">CHF je {peText(pe)}</span></td>{zelle(nb + "Stk", nb + "stk", true)}
               <td className="rechts"><input className="kalk-zelle" type="text" inputMode="decimal" id={"kalk-ag-" + nb + "p-" + i}
                 value={(nb === "ruest" && a.ruestPausch == null ? a.externRuest : a[nb + "Pausch"]) || ""}
                 onChange={(e) => setze("ags." + i + "." + nb + "Pausch", e.target.value)} /></td>

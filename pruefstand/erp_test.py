@@ -297,7 +297,7 @@ with sync_playwright() as p:
     pruefe(pg.locator(".dialog:has-text('ertig')").count() >= 1, "Fertigmeldung geht auf")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     if pg.locator(".dialog-huelle [data-ja]").count(): pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(300)
-    # Auftragsnummer in der Liste zeigt den Lieferplan des Auftrags (seit 1.1141.0)
+    # Auftragsnummer in der Liste zeigt den Lieferplan des Auftrags (seit 1.1143.0)
     au = pg.locator("[data-logi-funktion='einlagern'] [data-logi-auftrag]")
     pruefe(au.count() >= 1, "Fertigung einlagern: Spalte Auftrag mit Nummer")
     if au.count():
