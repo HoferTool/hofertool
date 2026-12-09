@@ -450,7 +450,7 @@ export function plattePruefen(p) {
     nx: Math.round(z(p.nx, 1, 20, 4)), ny: Math.round(z(p.ny, 1, 20, 3)),
     breite: z(p.breite, 42, 1000, 300), tiefe: z(p.tiefe, 42, 1000, 200),
     magnete: !!p.magnete, magD: z(p.magD, 3, 7, 6.5), magH: z(p.magH, 1, 4, 2.4),
-    anschluss: !!p.anschluss, distanz: !!p.distanz,
+    anschluss: !!p.anschluss, distanz: !!p.distanz, distanzKlipp: !!p.distanzKlipp,
     distanzArt: p.distanzArt === "rand" ? "rand" : "ecken", schenkel: z(p.schenkel, 20, 400, 40),
   };
 }
@@ -468,7 +468,8 @@ export function platteMasse(p) {
     // Rest füllen lose Leisten; dann geht auch „Anschliessbar“
     if (p.distanz) {
       const gx = Math.max(0, (W - nx * GF.raster) / 2), gy = Math.max(0, (D - ny * GF.raster) / 2);
-      return { nx, ny, W: nx * GF.raster, D: ny * GF.raster, H, zs, anschluss: p.anschluss, gx, gy, innenB: W, innenT: D };
+      // Distanzstücke anklipsen (seit 1.1150.0): dafür braucht die Platte die Schienen
+      return { nx, ny, W: nx * GF.raster, D: ny * GF.raster, H, zs, anschluss: p.anschluss || p.distanzKlipp, gx, gy, innenB: W, innenT: D };
     }
     return { nx, ny, W: Math.max(W, nx * GF.raster), D: Math.max(D, ny * GF.raster), H, zs, anschluss: false };
   }
@@ -664,7 +665,9 @@ export function distanzPlan(eingabe, druckerId = "x1c") {
   if (gx < 1) gx = 0; if (gy < 1) gy = 0;
   if (!gx && !gy) return leer;
   const bett = DRUCKER[druckerId] || DRUCKER.x1c;
-  const B = m.innenB / 2, T = m.innenT / 2;
+  // Angeklipst (seit 1.1150.0) liegen die Stücke dicht an der Platte, die
+  // 0.2 mm Luft sind dann zur Schubladenwand hin
+  const B = m.innenB / 2 - (p.distanzKlipp && gx ? 0.2 : 0), T = m.innenT / 2 - (p.distanzKlipp && gy ? 0.2 : 0);
   // Winkel muss aufs Bett passen (Rand 2 mm schon abgezogen) und darf die
   // Seitenmitte nicht erreichen, sonst stossen zwei Winkel zusammen
   const schenkelMax = Math.floor(Math.max(10, Math.min(
@@ -680,7 +683,10 @@ export function distanzPlan(eingabe, druckerId = "x1c") {
     // Ein Körper in L-Form (Slicer „in Objekte teilen“ trennt ihn nicht)
     const roh = gx && gy ? [[0, 0], [gx + L, 0], [gx + L, gy], [gx, gy], [gx, gy + L], [0, gy + L]]
       : gx ? rechteck(0, 0, gx, L) : rechteck(0, 0, L, gy);
-    teile.push({ art: "winkel", umriss: roh.map((q) => spiegeln(sx, sy, q)), h: m.H });
+    // zweites Rechteck überlappt nur 0.01 mm, sonst teilen beide Ecken dieselben Punkte
+    const re = gx && gy ? [[0, 0, gx + L, gy], [0, gy - 0.01, gx, gy + L]] : gx ? [[0, 0, gx, L]] : [[0, 0, L, gy]];
+    teile.push({ art: "winkel", umriss: roh.map((q) => spiegeln(sx, sy, q)), h: m.H,
+      rechtecke: re.map(([a, b, c, d]) => { const P = spiegeln(sx, sy, [a, b]), Q = spiegeln(sx, sy, [c, d]); return [Math.min(P[0], Q[0]), Math.min(P[1], Q[1]), Math.max(P[0], Q[0]), Math.max(P[1], Q[1])]; }) });
   }
   if (p.distanzArt === "rand") {
     const luft = 0.5;
@@ -693,14 +699,82 @@ export function distanzPlan(eingabe, druckerId = "x1c") {
     };
     if (gx) for (const sx of [-1, 1]) reihe(-T + gy + L + luft, T - gy - L - luft, (a, b, l) => {
       const x0 = sx < 0 ? -B : B - gx;
-      teile.push({ art: "leiste", umriss: rechteck(x0, a, x0 + gx, b), h: m.H, lang: l, breit: gx });
+      teile.push({ art: "leiste", umriss: rechteck(x0, a, x0 + gx, b), h: m.H, lang: l, breit: gx, rechtecke: [[x0, a, x0 + gx, b]] });
     });
     if (gy) for (const sy of [-1, 1]) reihe(-B + gx + L + luft, B - gx - L - luft, (a, b, l) => {
       const y0 = sy < 0 ? -T : T - gy;
-      teile.push({ art: "leiste", umriss: rechteck(a, y0, b, y0 + gy), h: m.H, lang: l, breit: gy });
+      teile.push({ art: "leiste", umriss: rechteck(a, y0, b, y0 + gy), h: m.H, lang: l, breit: gy, rechtecke: [[a, y0, b, y0 + gy]] });
     });
   }
-  return { teile, schenkel: L, schenkelMax, leisteMax, gx, gy };
+  // Taschen für die Klammern: wo ein Stück an einem Randfeld der Platte
+  // anliegt, gegenüber der Aussparung der Platte (Feldmitte ± BUCHT)
+  let klammern = 0;
+  if (p.distanzKlipp) for (const t of teile) {
+    t.taschen = [];
+    t.rechtecke.forEach(([x0, y0, x1, y1], ri) => {
+      const seiten = [
+        // [liegt an, Fläche, Richtung ins Stück, längs von, längs bis, Feldmitten, längs ist y]
+        [Math.abs(x1 + m.W / 2) < 0.05, x1, -1, y0, y1, m.ny, true],
+        [Math.abs(x0 - m.W / 2) < 0.05, x0, 1, y0, y1, m.ny, true],
+        [Math.abs(y1 + m.D / 2) < 0.05, y1, -1, x0, x1, m.nx, false],
+        [Math.abs(y0 - m.D / 2) < 0.05, y0, 1, x0, x1, m.nx, false],
+      ];
+      for (const [liegt, f, dir, u0, u1, nf, laengsY] of seiten) {
+        if (!liegt) continue;
+        const dicke = laengsY ? x1 - x0 : y1 - y0;
+        if (dicke < TASCHE_TIEF + 1) continue;
+        for (let k = 0; k < nf; k++) {
+          const c = (k - (nf - 1) / 2) * GF.raster;
+          if (c - BUCHT - 1 < u0 || c + BUCHT + 1 > u1) continue;
+          t.taschen.push({ ri, f, dir, c, laengsY });
+        }
+      }
+    });
+    klammern += t.taschen.length;
+  }
+  return { teile, schenkel: L, schenkelMax, leisteMax, gx, gy, klammern, klipp: p.distanzKlipp };
+}
+// Tasche am Distanzstück: so tief, dass die Klammer (halb 2.15 mm) Platz hat
+const TASCHE_TIEF = 2.6;
+// Ein Distanzstück bauen; abb(x, y) verschiebt bzw. dreht es (spiegelt
+// abb, werden die Dreiecke umgedreht). Ohne Taschen ein Prisma wie bisher.
+function distanzKoerper(n, s, abb = (x, y) => [x, y], gespiegelt = false) {
+  if (!s.taschen || !s.taschen.length) { prisma(n, s.umriss.map((q) => abb(q[0], q[1])), 0, s.h); return; }
+  // eigenes Netz, danach abgebildet übernommen
+  const m = neuesNetz();
+  const box = (x0, y0, z0, x1, y1, z1) => quader(m, Math.min(x0, x1), Math.min(y0, y1), z0, Math.max(x0, x1), Math.max(y0, y1), z1);
+  s.rechtecke.forEach(([x0, y0, x1, y1], ri) => {
+    const ta = s.taschen.filter((t) => t.ri === ri);
+    // Sockel unten ganz (0 … 0.72), darüber ohne die Taschen
+    box(x0, y0, 0, x1, y1, ta.length ? 0.72 : s.h);
+    if (!ta.length) return;
+    const { f, dir, laengsY } = ta[0];
+    const [u0, u1] = laengsY ? [y0, y1] : [x0, x1];
+    // Punkt aus (d ab Fläche ins Stück, u längs) in (x, y)
+    const xy = (d, u) => (laengsY ? [f + dir * d, u] : [u, f + dir * d]);
+    const dicke = laengsY ? x1 - x0 : y1 - y0;
+    // hinterer Streifen über die ganze Länge
+    { const [a, b] = [xy(TASCHE_TIEF - 0.01, u0), xy(dicke, u1)]; box(a[0], a[1], 0.7, b[0], b[1], s.h); }
+    // vorderer Streifen zwischen den Taschen
+    const grenzen = [u0, ...ta.flatMap((t) => [t.c - BUCHT, t.c + BUCHT]).sort((a, b) => a - b), u1];
+    for (let i = 0; i < grenzen.length; i += 2) {
+      if (grenzen[i + 1] - grenzen[i] < 0.05) continue;
+      const [a, b] = [xy(0, grenzen[i]), xy(TASCHE_TIEF, grenzen[i + 1])]; box(a[0], a[1], 0.7, b[0], b[1], s.h);
+    }
+    // Leiste in der Tasche: gleiches Profil wie die Schiene der Platte
+    // (SCHIENE, unten 1.0, oben 1.3 mm dick), in Stufen so fein wie eine
+    // Druckschicht; die Klammer greift über beide Leisten
+    for (const t of ta) for (const [za, ze, d] of [[0.68, 1.12, 1.0], [1.1, 1.32, 1.1], [1.3, 1.52, 1.2], [1.5, 2.0, 1.3]]) {
+      const [a, b] = [xy(0, t.c - BUCHT - 0.02), xy(d, t.c + BUCHT + 0.02)];
+      box(a[0], a[1], za, b[0], b[1], ze);
+    }
+  });
+  const off = n.pos.length / 3;
+  for (let i = 0; i < m.pos.length; i += 3) { const [x, y] = abb(m.pos[i], m.pos[i + 1]); n.pos.push(x, y, m.pos[i + 2]); }
+  for (let i = 0; i < m.tri.length; i += 3) {
+    if (gespiegelt) n.tri.push(m.tri[i] + off, m.tri[i + 2] + off, m.tri[i + 1] + off);
+    else n.tri.push(m.tri[i] + off, m.tri[i + 1] + off, m.tri[i + 2] + off);
+  }
 }
 export function distanzTeile(eingabe, druckerId) { return distanzPlan(eingabe, druckerId).teile; }
 const umriss = (s) => [Math.min(...s.umriss.map((q) => q[0])), Math.min(...s.umriss.map((q) => q[1])),
@@ -722,7 +796,7 @@ export function distanzNetz(eingabe, t = null, druckerId) {
   for (const s of teile) {
     const [x0, y0, x1, y1] = umriss(s);
     const dx = verschub((x0 + x1) / 2, nx, t ? t.xs : []), dy = verschub((y0 + y1) / 2, ny, t ? t.ys : []);
-    prisma(n, s.umriss.map((q) => [q[0] + dx, q[1] + dy]), 0, s.h);
+    distanzKoerper(n, s, (x, y) => [x + dx, y + dy]);
   }
   return fertig(n, { distanz: true, anzahl: teile.length });
 }
@@ -737,10 +811,11 @@ export function distanzDruck(eingabe, druckerId) {
     const w = drehen ? y1 - y0 : x1 - x0, d = drehen ? x1 - x0 : y1 - y0;
     if (x > 0 && x + w > bett.a) { x = 0; y += reiheT + 5; reiheT = 0; }
     const n = neuesNetz();
-    prisma(n, s.umriss.map((q) => {
-      const a = [q[0] - x0, q[1] - y0], b = drehen ? [a[1], a[0]] : a;
-      return [b[0] + x, b[1] + y];
-    }), 0, s.h);
+    const xx = x, yy = y;
+    distanzKoerper(n, s, (px, py) => {
+      const a = [px - x0, py - y0], b = drehen ? [a[1], a[0]] : a;
+      return [b[0] + xx, b[1] + yy];
+    }, drehen);
     x += w + 5; reiheT = Math.max(reiheT, d);
     return fertig(n, {});
   });

@@ -395,7 +395,9 @@ export default function Werkzeug() {
   const zuGross = !geteilt && !passt(breit, tief);
   const arten = geteilt ? stueckArten(teilung) : [];
   // Klammern: je Schnitt eine je Feld entlang des Stosses
-  const klammern = geteilt ? (teilung.xs.length - 1) * pm.ny + (teilung.ys.length - 1) * pm.nx : 0;
+  const klammernStoss = geteilt ? (teilung.xs.length - 1) * pm.ny + (teilung.ys.length - 1) * pm.nx : 0;
+  // dazu je Tasche eine Klammer, wenn die Distanzstücke angeklipst werden (seit 1.1150.0)
+  const klammern = klammernStoss + (platte.art === "schublade" && platte.distanz ? dp.klammern || 0 : 0);
 
   // Bambu-Studio-Projekt (seit 1.1071.0): alles für diesen Druck in einer
   // Datei, mit Profil; geteilte Platten mit Distanzstücken und Klammern
@@ -429,7 +431,7 @@ export default function Werkzeug() {
     const sch = schubladePruefen(roh);
     const p = plattePruefen({ ...stand.platte, art: "schublade", breite: sch.breite, tiefe: sch.tiefe, distanz: true });
     const m = platteMasse(p), tl = aufteilen(m.nx, m.ny, drucker);
-    const kl = tl.geteilt ? (tl.xs.length - 1) * m.ny + (tl.ys.length - 1) * m.nx : 0;
+    const kl = (tl.geteilt ? (tl.xs.length - 1) * m.ny + (tl.ys.length - 1) * m.nx : 0) + (distanzPlan(p, drucker).klammern || 0);
     const teile = plattenTeile(p, tl.geteilt ? tl : null, kl);
     const geo = new Map();
     for (const t of sch.teile) {
@@ -779,6 +781,13 @@ export default function Werkzeug() {
                     className={"gfn-wahl__knopf" + (platte.distanzArt === w ? " aktiv" : "")} onClick={() => p("distanzArt")(w)}>{t}</button>
                 ))}
               </div>}
+              {platte.distanz && dp.teile.length > 0 && <>
+                <Schalter titel="An die Platte klipsen" name="distanzKlipp" an={platte.distanzKlipp} setzen={p("distanzKlipp")}
+                  text="Die Distanzstücke liegen dicht an der Platte und werden mit denselben Klammern festgemacht wie die Plattenstücke. Die Platte bekommt dafür die Schienen am Rand." />
+                {platte.distanzKlipp && <p className="gfn-text" data-gf-distanzklipp>{dp.klammern
+                  ? <>{dp.klammern} {dp.klammern === 1 ? "Klammer" : "Klammern"} für die Distanzstücke, eine je Feld, an dem ein Stück anliegt. Stück an die Platte legen, Klammer von oben über beide Schienen drücken.</>
+                  : <>Keine Klammer möglich: Die Stücke sind zu dünn (unter {mm(3.6)} mm) oder zu kurz für eine Klammer. Längere Winkel oder „Ganzer Rand“ wählen.</>}</p>}
+              </>}
               {platte.distanz && dp.teile.length > 0 &&
                 <Zahl titel="Winkel Schenkel" name="schenkel" wert={Math.min(platte.schenkel, dp.schenkelMax)} setzen={p("schenkel")} min={20} max={dp.schenkelMax} schritt={5} einheit="mm" hinweis={"höchstens " + dp.schenkelMax + " mm"} />}
               {platte.distanz && <p className="gfn-text" data-gf-distanz>{dp.teile.length
@@ -793,7 +802,7 @@ export default function Werkzeug() {
               <h3>Aufteilen</h3>
               {!geteilt && passt(pm.W, pm.D) && <p className="gfn-text">Passt in einem Stück auf den {bett.name}.</p>}
               {geteilt ? <div data-gf-stuecke>
-                <p className="gfn-text">Zu gross für ein Mal: {teilung.stuecke.length} Stücke, mit {klammern} Klammern verbunden.</p>
+                <p className="gfn-text">Zu gross für ein Mal: {teilung.stuecke.length} Stücke, mit {klammernStoss} Klammern verbunden.</p>
                 {arten.map((a) => (
                   <div key={a.nx + "x" + a.ny} className="gfn-stueck">
                     <span>{a.anzahl} × {a.nx} × {a.ny} Felder</span>

@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1150.0 (9. Dezember 2026): Gridfinity Distanzstücke anklipsen
+- Schalter „An die Platte klipsen“ bei den Distanzstücken: Stücke liegen dicht an der Platte (Luft 0.2 mm zur Schubladenwand), je anliegendem Randfeld eine Tasche mit Schiene wie an der Platte (`distanzKoerper`, `TASCHE_TIEF` 2.6 mm, ab 3.6 mm Dicke); die Platte bekommt die Schienen (`anschluss`), die Klammern zählen mit (Bambu-Projekt, ganze Schublade).
+
 ## 1.1148.1 (9. Dezember 2026): Auswahl im richtigen eigenen Fenster
 
 - Sind mehrere eigene Browserfenster offen (Auftrag, daraus Lieferschein), kommt ein neues Fenster in das zuletzt bediente statt ins zuerst geöffnete (`zuletzt` in `src/teile/eigenesFenster.js`). Vorher ging „Positionen hinzufügen“ im Auftragsfenster auf und danach stand der Auftrag vorne. Prüfstand `erp_ls_eigenes_fenster.py`.
