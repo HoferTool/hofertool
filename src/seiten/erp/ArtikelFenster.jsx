@@ -704,6 +704,15 @@ export const AG_FORM = [
   { name: "pruef", label: "Prüfung / Hinweis", typ: "textarea", zeilen: 2, breit: true },
 ];
 
+// „Material bereitstellen“ braucht keine Eingabefelder ausser einem Kommentar
+// (Wunsch Patrick 9. Dezember 2026); Felder mit Wert bleiben, damit nichts verloren geht
+export const istMaterialBereit = (x) => !!x && !x.extern && /^\s*material\s+bereit/i.test(String(x.bez || ""));
+export function agFelder(x) {
+  if (!istMaterialBereit(x)) return AG_FORM;
+  return AG_FORM.filter((f) => ["code", "bez"].includes(f.name) || (f.name !== "pruef" && f.typ !== "haken" && String(x[f.name] || "").trim()))
+    .concat([{ name: "pruef", label: "Kommentar", typ: "textarea", zeilen: 3, breit: true }]);
+}
+
 function ArbeitsplanReiter({ w, setW, set, roh }) {
   const [wahl, setWahl] = useState(null);
   const ap = w.arbeitsplan;
@@ -713,7 +722,7 @@ function ArbeitsplanReiter({ w, setW, set, roh }) {
     // Aus dem Gewatec übernommene Arbeitspläne haben den AG-Code in ag_code
     const x = x0 && !x0.code && x0.ag_code ? { ...x0, code: x0.ag_code } : x0;
     formular({ titel: i == null ? (x.extern ? "Neuer Arbeitsgang extern" : "Neuer Arbeitsgang intern") : "Arbeitsgang " + ((i + 1) * 10),
-      felder: AG_FORM, wert: x, breit: true,
+      felder: agFelder(x), wert: x, breit: true,
       speichern: (neuW) => {
         if (!String(neuW.bez || "").trim()) throw new Error("Beschreibung fehlt.");
         if (i == null) { setAp(ap.concat([{ ...neuW, _k: agKey() }])); setWahl(ap.length); } else setAp(ap.map((y, j) => (j === i ? { ...neuW, _k: y._k } : y)));

@@ -34,10 +34,10 @@ export function ZiehListe({ eintraege, darf, ordnen, id, className, nurGriff }) 
   function aufraeumen() {
     const z = zug.current;
     if (!z) return;
-    window.removeEventListener("pointermove", z.bewegen);
-    window.removeEventListener("pointerup", z.los);
-    window.removeEventListener("pointercancel", z.abbrechen);
-    document.body.classList.remove("zieh-laeuft");
+    z.win.removeEventListener("pointermove", z.bewegen);
+    z.win.removeEventListener("pointerup", z.los);
+    z.win.removeEventListener("pointercancel", z.abbrechen);
+    z.win.document.body.classList.remove("zieh-laeuft");
     zug.current = null;
   }
 
@@ -53,7 +53,7 @@ export function ZiehListe({ eintraege, darf, ordnen, id, className, nurGriff }) 
 
   function aktivieren(z) {
     z.aktiv = true;
-    document.body.classList.add("zieh-laeuft");
+    z.win.document.body.classList.add("zieh-laeuft");
     z.keys.forEach((k, i) => {
       const el = zeilen.current[k];
       if (!el) return;
@@ -92,7 +92,12 @@ export function ZiehListe({ eintraege, darf, ordnen, id, className, nurGriff }) 
     const keys = sichtbar.slice();
     const rects = keys.map((k) => zeilen.current[k].getBoundingClientRect());
     const abstand = rects.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 0;
-    const z = { key, keys, rects, abstand, von: keys.indexOf(key), ziel: keys.indexOf(key), y0: e.clientY, aktiv: false };
+    // Steht die Liste in einem eigenen Browserfenster (Artikelfenster im ERP,
+    // Kalkulation), kommen Mausbewegungen und Loslassen nur dort an, nicht im
+    // Hauptfenster: darum am Fenster der Liste horchen (Patrick 9. Dezember
+    // 2026: „arbeitsgänge können nicht verschoben werden“)
+    const win = (e.currentTarget && e.currentTarget.ownerDocument && e.currentTarget.ownerDocument.defaultView) || window;
+    const z = { key, keys, rects, abstand, von: keys.indexOf(key), ziel: keys.indexOf(key), y0: e.clientY, aktiv: false, win };
     z.bewegen = (ev) => {
       const dy = ev.clientY - z.y0;
       if (!z.aktiv) { if (Math.abs(dy) < SCHWELLE) return; aktivieren(z); }
@@ -110,9 +115,9 @@ export function ZiehListe({ eintraege, darf, ordnen, id, className, nurGriff }) 
       if (ziel !== z.ziel) { z.ziel = ziel; verschieben(z); }
     };
     z.los = () => {
-      window.removeEventListener("pointermove", z.bewegen);
-      window.removeEventListener("pointerup", z.los);
-      window.removeEventListener("pointercancel", z.abbrechen);
+      win.removeEventListener("pointermove", z.bewegen);
+      win.removeEventListener("pointerup", z.los);
+      win.removeEventListener("pointercancel", z.abbrechen);
       if (!z.aktiv) { aufraeumen(); return; }
       keinKlick.current = true;
       setTimeout(() => { keinKlick.current = false; }, 50);
@@ -135,9 +140,9 @@ export function ZiehListe({ eintraege, darf, ordnen, id, className, nurGriff }) 
     z.abbrechen = () => { alleZuruecksetzen(z, true); aufraeumen(); };
     zug.current = z;
     if (amGriff) { e.preventDefault(); aktivieren(z); }
-    window.addEventListener("pointermove", z.bewegen, { passive: false });
-    window.addEventListener("pointerup", z.los);
-    window.addEventListener("pointercancel", z.abbrechen);
+    win.addEventListener("pointermove", z.bewegen, { passive: false });
+    win.addEventListener("pointerup", z.los);
+    win.addEventListener("pointercancel", z.abbrechen);
   }
 
   return (

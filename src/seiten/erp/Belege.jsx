@@ -23,7 +23,7 @@ import {
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
-import { artikelFensterOeffnen, AG_FORM } from "./ArtikelFenster.jsx";
+import { artikelFensterOeffnen, agFelder } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { useNamen } from "./Bewegungen.jsx";
 import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, ZertLinks } from "./Zertifikate.jsx";
@@ -1344,7 +1344,7 @@ function Arbeitsgaenge({ d, b, frisch }) {
   // Arbeitsplan-Positionen nicht öffnen“); Änderungen gelten nur für diesen FA
   const oeffnen = (i) => {
     const x = ap[i];
-    formular({ titel: "Arbeitsgang " + (x.pos || (i + 1) * 10) + " · FA " + b.nr, felder: AG_FORM, breit: true,
+    formular({ titel: "Arbeitsgang " + (x.pos || (i + 1) * 10) + " · FA " + b.nr, felder: agFelder(x), breit: true,
       wert: { ...x, code: x.code || x.ag_code || "" },
       speichern: async (w) => {
         const neu = ap.map((y, j) => (j === i ? { ...y, ...w } : y));

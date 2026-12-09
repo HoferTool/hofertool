@@ -1257,6 +1257,10 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
           // bei einer Maschine stehen die Rüstfelder nur noch, solange noch Werte drin sind
           const einrichten = !ext && istEinrichten(a) && istRuestStelle(mm);
           const ohneRuest = !ext && istMaschine(mm) && !(z(a.erst) > 0 || z(a.folge) > 0);
+          const materialBereit = !ext && /^\s*material\s+bereit/i.test(String(a.bez || ""));
+          const waschen = !ext && WASCHEN_AG.test(String(a.bez || ""));
+          const nurFelder = ext ? null : materialBereit ? [] : waschen ? ["erst"] : KONTROLLE_AG.test(String(a.bez || "")) ? KONTROLLE_FELDER : null;
+          const kurzNamen = waschen ? WASCHEN_NAMEN : KURZ_NAMEN;
           return { key: a.key, inhalt:
             <div className={"kalk-ag" + (ext ? " kalk-ag--extern" : "") + (offen ? " kalk-ag--auf" : "")} data-ag={i}
               onPointerDown={(e) => { if (e.target.closest("input, select, textarea, button")) e.stopPropagation(); }}>
@@ -1321,6 +1325,22 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                         </tr>))}</tbody>
                     </table>}
                   </div>
+                : nurFelder
+                ? <div className="kalk-reihe">
+                    {/* Wunsch Patrick 9. Dezember 2026: „Material bereitstellen“ nur ein
+                        Kommentar; Erstteilprüfung, Zwischen-, Endkontrolle und Versand/Einlagern
+                        nur Rüsten, FGK, Aufwand pro Einheit, FGK pauschal und Rüstsatz. Andere
+                        Felder mit einem Wert bleiben stehen, damit nichts unsichtbar mitrechnet. */}
+                    {materialBereit && <F label="Kommentar" id={"kalk-ag-kom-" + i} text mehrzeilig breit {...f("kommentar")} />}
+                    {MB_FELDER.filter(([n]) => nurFelder.includes(n) || z(a[n]) > 0).map(([n, label, einheit, id]) =>
+                      <F key={n} label={nurFelder.includes(n) && kurzNamen[n] ? kurzNamen[n][0] : label}
+                        einheit={nurFelder.includes(n) && kurzNamen[n] ? kurzNamen[n][1] : einheit}
+                        id={"kalk-ag-" + id + "-" + i} {...f(n)} platz={n.startsWith("satz") ? "Maschine" : undefined} />)}
+                    {/* Waschen: eine Charge kostet den Rüstsatz der Anlage (Wunsch Patrick 9. Dezember 2026) */}
+                    {waschen && <p className="hinweis" id={"kalk-ag-wasch-" + i}>{r && r.satz
+                      ? <>Eine Charge kostet {chf(r.satz.ruest)} CHF (Rüstsatz {mm ? mm.name : "der Anlage"}).</>
+                      : "Eine Charge kostet den Rüstsatz der Anlage."}</p>}
+                  </div>
                 : <div className="kalk-reihe">
                     {einrichten ? <p className="hinweis kalk-ruest-stelle" id={"kalk-ag-stelle-" + i}>Kostenstelle <b>{mm.name}</b>
                       {r && r.satz ? <>, Rüstsatz {chf(r.satz.ruest)} CHF/h</> : null}. Ändern unter „Stundensätze der Maschinen“.</p>
@@ -1343,8 +1363,9 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     {!einrichten && <F label="Werkzeugkosten pauschal" einheit="CHF" id={"kalk-ag-wzp-" + i} {...f("werkzPausch")} />}
                     <F label="FGK pauschal" einheit="CHF" id={"kalk-ag-fgkp-" + i} {...f("fgkPausch")} />
                     {/* Feste Sätze aus WinKalk (leer = Satz der Maschine), seit 1.1124.0 */}
-                    <F label="Satz fix fest" einheit="CHF/h" id={"kalk-ag-sf-" + i} {...f("satzFix")} platz="Maschine" />
-                    <F label="Satz var fest" einheit="CHF/h" id={"kalk-ag-sv-" + i} {...f("satzVar")} platz="Maschine" />
+                    {/* Beim Einrichten nur der Rüstsatz (Wunsch Patrick 9. Dezember 2026), ausser es steht schon ein Wert drin */}
+                    {(!istEinrichten(a) || z(a.satzFix) > 0) && <F label="Satz fix fest" einheit="CHF/h" id={"kalk-ag-sf-" + i} {...f("satzFix")} platz="Maschine" />}
+                    {(!istEinrichten(a) || z(a.satzVar) > 0) && <F label="Satz var fest" einheit="CHF/h" id={"kalk-ag-sv-" + i} {...f("satzVar")} platz="Maschine" />}
                     <F label="Rüstsatz fest" einheit="CHF/h" id={"kalk-ag-sr-" + i} {...f("satzRuest")} platz="Maschine" />
                     <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
                       onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Werte</label>
@@ -1365,6 +1386,20 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
     </>
   );
 }
+
+// Felder der kurzen Arbeitsgänge (Wunsch Patrick 9. Dezember 2026): bei
+// „Material bereitstellen“ keines (nur Kommentar), bei Prüfen und Versand nur
+// KONTROLLE_FELDER; die übrigen stehen nur, wenn schon ein Wert drin ist.
+// [Name, Beschriftung, Einheit, Kürzel der id wie im vollen Arbeitsgang]
+const MB_FELDER = [["te", "Stückzeit", "Sek.", "te"], ["erst", "Erstrüsten", "Std", "er"], ["folge", "Folgerüsten", "Std", "fr"],
+  ["fgk", "FGK", "%", "fgk"], ["werkz", "Werkzeugverschleiss", "CHF/Stk", "wz"], ["werkzPausch", "Werkzeugkosten pauschal", "CHF", "wzp"],
+  ["fgkPausch", "FGK pauschal", "CHF", "fgkp"], ["satzFix", "Satz fix fest", "CHF/h", "sf"], ["satzVar", "Satz var fest", "CHF/h", "sv"],
+  ["satzRuest", "Rüstsatz fest", "CHF/h", "sr"]];
+const KONTROLLE_AG = /^\s*(erstteil|zwischenkontroll|endkontroll|versand|einlager)/i;
+const KONTROLLE_FELDER = ["erst", "folge", "fgk", "werkz", "fgkPausch", "satzRuest"];
+const WASCHEN_AG = /^\s*waschen/i;
+const WASCHEN_NAMEN = { erst: ["Anzahl Waschchargen", "Chargen"] };
+const KURZ_NAMEN = { werkz: ["Aufwand pro Einheit", "CHF/Stk"], satzRuest: ["Rüstsatz", "CHF/h"] };
 
 const LAUFZEITEN = [8, 10, 12, 14, 16, 18, 20, 22, 24];
 
