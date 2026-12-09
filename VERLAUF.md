@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1143.0 (9. Dezember 2026): Auftragsnummer bei Fertigung einlagern
+
+- Fertigung einlagern / abschliessen: neue Spalte „Auftrag“ (anordenbar wie alle ERP-Spalten). Klick auf die Auftragsnummer zeigt den Lieferplan der Auftragsposition, Klick auf die Zeile meldet wie bisher fertig. FAs ohne Auftrag (Gewatec) zeigen „–“. Suche findet auch die Auftragsnummer. Test in `pruefstand/erp_test.py`.
+
 ## 1.1140.0 (9. Dezember 2026): Gridfinity als STEP
 - Knopf „STEP“ neben „STL speichern“ bei Box und Grundplatte (`step.js`): jedes Teil des Netzes ein eigener fester Körper aus ebenen Dreiecksflächen (AP214, mm); flache Dreiecke werden vorher durch Teilen des Nachbarn entfernt, damit die Hülle geschlossen ist.
 
@@ -15,7 +19,7 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 - ERP-Lieferschein „Positionen hinzufügen“: Feld „Gesamtgewicht brutto kg“ kommt wieder (vorbelegt mit dem Wert aus dem Kopf), darunter das Nettogewicht gesamt aus bisherigen und neu gewählten Positionen. Gespeichert wird es gleich im Lieferscheinkopf (Wunsch Patrick). Test in `erp_ls_faellig.py`.
 
-## 1.1142.1 (9. Dezember 2026): Waschen multimaschinell
+## 1.1143.1 (9. Dezember 2026): Waschen multimaschinell
 Bei „Waschen …“ wieder der Haken Multimaschinell; die Tabelle je Staffel zeigt dort nur Kosten je Charge und Anzahl Waschchargen.
 
 ## 1.1141.0 (9. Dezember 2026): Arbeitsgänge in der eingestellten Preiseinheit
