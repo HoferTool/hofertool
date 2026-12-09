@@ -1,5 +1,5 @@
 # ERP-Nutzer ohne Admin (z. B. Ferrari, Gruppe Logistik): eigene Einstellungen,
-# Spalten, Gewatec-Stand und Testdaten zurücksetzen (1.1136.0, Patrick 9. Dezember 2026)
+# Spalten, Gewatec-Stand und Testdaten zurücksetzen (1.1137.0, Patrick 9. Dezember 2026)
 import os, time; os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright

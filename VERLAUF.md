@@ -2404,4 +2404,8 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 ## 1.1136.0 (9. Dezember 2026)
 
+- Fertigung einlagern / Fertig melden, „Bisher eingebucht“: neue Spalte „Lagerplatz“, „Lager“ zeigt nur noch die Lagerart (Wunsch Patrick). Gewatec-Fertigmeldungen kennen im Gewatec keinen Platz; angezeigt wird der Platz, an dem der Bestand mit Charge = FA Nr. liegt, sonst die Plätze des Artikels im selben Lagerort. Test `pruefstand/fa_lagerplatz.py`.
+
+## 1.1137.0 (9. Dezember 2026)
+
 - HOFER-ERP für alle ERP-Nutzer (nicht nur Admins): Knopf „⚙ Meine Einstellungen“ oben im ERP-Kopf (die ERP-App hat keinen Kopf mit dem Bild, Nicht-Admins kamen dort nicht an Startfenster und Bereiche), Gewatec-Stand mit Liste der letzten Abgleiche für alle mit ERP-Zugang, „Testdaten zurücksetzen“ für alle mit ERP-Zugang (Stand merken weiter nur Admins; `sql/erp-teststand-alle.sql`, live eingespielt). Druckeinstellungen heissen „🖨 Druck“ und bleiben bei Admins. Test `pruefstand/erp_nutzer_einstellungen.py`.

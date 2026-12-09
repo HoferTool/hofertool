@@ -74,7 +74,7 @@ function Teststand({ zu }) {
         {zurueck && <p className="erp-teststand__klein">Zuletzt zurückgesetzt: {zeit(zurueck.am)}</p>}
         <div className="erp-teststand__knoepfe">
           {/* Den Stand merken (und damit festlegen, wohin alle zurücksetzen) nur Admins;
-              zurücksetzen dürfen seit 1.1136.0 alle mit ERP-Zugang (Patrick 9. Dezember 2026) */}
+              zurücksetzen dürfen seit 1.1137.0 alle mit ERP-Zugang (Patrick 9. Dezember 2026) */}
           {alt.istAdmin && alt.istAdmin() && <button type="button" className="knopf" data-erp-teststand-merken="" disabled={!!laeuft} onClick={merken}>
             {laeuft === "merken" ? "Merkt …" : stand ? "Stand neu merken" : "Stand jetzt merken"}</button>}
           <button type="button" className="knopf knopf--gefahr" data-erp-teststand-zurueck="" disabled={!!laeuft || !stand} onClick={zuruecksetzen}>
