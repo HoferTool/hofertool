@@ -101,7 +101,7 @@ table.lp th{font-weight:700;font-size:9pt}
 .bank td:first-child{width:66pt}.bank td:nth-child(2){width:46pt}
 .unten{position:fixed;left:57pt;right:57pt;bottom:4pt}
 .test{color:#b00;font-weight:bold;position:absolute;right:57pt;top:0}
-@media print{.test{display:none}}
+@media print{.test{display:none}.unten.letzte{position:static;margin:-20pt 57pt 0;break-inside:avoid;page-break-inside:avoid}}
 @media screen{body{background:#e9edf2}table.seite{width:210mm;margin:0 auto;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.25)}.bank,.unten{position:static;padding:8pt 0}}
 `;
 
@@ -171,10 +171,16 @@ function sicher(fn, extra) {
 const vorText = (bd) => (String((bd || {}).vortext || "").trim() ? "<p class='vortext' style='white-space:pre-line;margin:0 0 10pt'>" + esc(String(bd.vortext).trim()) + "</p>" : "");
 function blattOeffnen({ titel, kopf, spalten, inhalt, fuss, fussHoehe = 0, form, vor = "" }) {
   const sg = Number(einst(form).schrift) || 10;
+  const abst = kopf && typeof kopf === "object" ? (Number(kopf.oben) || 0) + (Number(kopf.adrOben) || 0) : 0;
   const html = "<!doctype html><html><head><meta charset='utf-8'><title>" + esc(titel) + "</title><style>" + CSS
     + (sg !== 10 ? "body{font-size:" + sg + "pt;line-height:" + (sg * 1.2).toFixed(1) + "pt}" : "") + "</style></head><body>"
-    + "<table class='seite'><thead><tr><td>" + briefkopfHtml() + "</td></tr></thead>"
-    + "<tbody><tr><td><div class='innen' style='position:relative'><p class='test'>TESTVERSION ERP</p>" + (typeof kopf === "string" ? kopf : kopfHtml(kopf)) + vor
+    // Folgeseiten beginnen auf der Höhe der Anschrift von Seite 1 (Patrick 9. Dezember
+    // 2026: „auf 2ter seite fängt der text zu nahe beim briefkopf an. dort starten wo
+    // bei der ersten seite die anschrift startet“). Dafür steht im wiederholten
+    // Tabellenkopf unter dem Briefkopf ein leerer Abstand; auf Seite 1 zieht ein
+    // gleich grosser negativer Rand den Formularkopf wieder hoch, dort bleibt alles wie bisher.
+    + "<table class='seite'><thead><tr><td>" + briefkopfHtml() + (abst ? "<div class='folgeabstand' style='height:" + abst + "pt'></div>" : "") + "</td></tr></thead>"
+    + "<tbody><tr><td><div class='innen' style='position:relative" + (abst ? ";margin-top:-" + abst + "pt" : "") + "'><p class='test'>TESTVERSION ERP</p>" + (typeof kopf === "string" ? kopf : kopfHtml(kopf)) + vor
     // Spaltenköpfe im eigenen Tabellenkopf: der Browser wiederholt sie auf
     // jeder Folgeseite (der ganze Formularkopf ist dafür zu hoch, Chrome
     // wiederholt nur niedrige Tabellenköpfe)
@@ -559,7 +565,9 @@ function lsDruckenBlatt(d, b) {
     + ursprung("ls", b.datum, sb.name)
     + (bd.text ? "<p style='white-space:pre-line;margin:8pt 0 0'>" + esc(bd.text) + "</p>" : "");
   const quittung = text("ls", "quittung");
-  const unten = quittung == null ? "" : "<div class='unten'><table>" + colgroup([105, 162, 162])
+  // „Ware erhalten / Datum / Unterschrift“ nur auf der letzten Seite (Patrick 9. Dezember 2026);
+  // Klasse „letzte“: formularSeiten.js setzt sie nur dort unten hin, im Druckfenster folgt sie dem Inhalt
+  const unten = quittung == null ? "" : "<div class='unten letzte'><table>" + colgroup([105, 162, 162])
     + "<tr><td>" + quittung + "</td><td>____________________________</td><td>____________________________</td></tr>"
     + "<tr><td></td><td>Datum:</td><td>Unterschrift:</td></tr></table></div>";
   const spalten = "<div class='linie'></div><table class='sp' style='margin:3pt 0'>" + colgroup(SP_LS) + "<tr><th style='padding-left:3pt'>POS</th><th style='padding-left:14pt'>MENGE</th><th></th>"

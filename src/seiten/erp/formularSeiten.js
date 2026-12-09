@@ -72,6 +72,10 @@ export async function formularSeiten(html) {
     const rumpf = seite.querySelector(":scope > tbody");
     const fussPlatz = seite.querySelector(":scope > tfoot");
     const kopfH = kopf ? kopf.getBoundingClientRect().height : 0;
+    // Auf Folgeseiten nur der Briefkopf, darunter der leere Abstand bis zur Höhe der
+    // Anschrift (.folgeabstand); auf Seite 1 ragt dort der Formularkopf hinein
+    const brief = kopf && kopf.querySelector(".hbrief");
+    const briefH = brief ? brief.getBoundingClientRect().bottom - kopf.getBoundingClientRect().top : kopfH;
     const fussPlatzH = fussPlatz ? fussPlatz.getBoundingClientRect().height : 0;
     const oben0 = rumpf.getBoundingClientRect().top;
     const rumpfH = rumpf.getBoundingClientRect().height;
@@ -90,7 +94,7 @@ export async function formularSeiten(html) {
       const b = el.getBoundingClientRect();
       // Abstand zum unteren Seitenrand wie im Formular-CSS (.bank bottom 6pt, .unten 4pt)
       const unten = (el.classList.contains("bank") ? 6 : 4) * PT;
-      return { y: b.top, h: b.height, unten };
+      return { y: b.top, h: b.height, unten, letzte: el.classList.contains("letzte") };
     });
     // Ganzes Formular einmal als Bild, dann in Seiten schneiden
     const ganzH = Math.ceil(doc.documentElement.scrollHeight);
@@ -122,10 +126,11 @@ export async function formularSeiten(html) {
       g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
       const teil = (sy, sh, dy) => { if (sh > 0) g.drawImage(bild, 0, sy * MASS, bild.width, sh * MASS, 0, dy * MASS, c.width, sh * MASS); };
       let y = 0;
-      if (kopfH) { teil(kopf.getBoundingClientRect().top, kopfH, 0); y = kopfH; }
+      if (kopfH) { teil(kopf.getBoundingClientRect().top, i > 0 ? briefH : kopfH, 0); y = kopfH; }
       if (i > 0 && spaltenR) { teil(spaltenR.top, spaltenR.height, y); y += spaltenR.height; }
       teil(oben0 + brueche[i], brueche[i + 1] - brueche[i], y);
-      for (const fu of fuesse) teil(fu.y, fu.h, H - RAND_UNTEN - fu.unten - fu.h);
+      // Quittung („letzte“) nur auf der letzten Seite
+      for (const fu of fuesse) if (!fu.letzte || i === anzahl - 1) teil(fu.y, fu.h, H - RAND_UNTEN - fu.unten - fu.h);
       // „Seite x / y“ wie @bottom-right im Formular (8 pt, 57 pt vom rechten Rand)
       g.fillStyle = "#000";
       g.font = Math.round(8 * PT * MASS) + "px Arial, Helvetica, sans-serif";

@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1153.1 (9. Dezember 2026): Lieferschein mehrseitig
+- „Ware erhalten / Datum / Unterschrift“ nur noch auf der letzten Seite (Seitenbilder: unten auf der letzten Seite; Druckfenster des Browsers: nach dem Inhalt).
+- Folgeseiten aller ERP-Formulare (LS, Rechnung, AB, Bestellung, Angebot) beginnen auf der Höhe der Anschrift von Seite 1 statt direkt unter dem Briefkopf (Abstand `.folgeabstand` im wiederholten Tabellenkopf, auf Seite 1 mit negativem Rand ausgeglichen). Test `pruefstand/erp_ls_mehrseitig.py`.
+
 ## 1.1150.0 (9. Dezember 2026): Gridfinity Distanzstücke anklipsen
 - Schalter „An die Platte klipsen“ bei den Distanzstücken: Stücke liegen dicht an der Platte (Luft 0.2 mm zur Schubladenwand), je anliegendem Randfeld eine Tasche mit Schiene wie an der Platte (`distanzKoerper`, `TASCHE_TIEF` 2.6 mm, ab 3.6 mm Dicke); die Platte bekommt die Schienen (`anschluss`), die Klammern zählen mit (Bambu-Projekt, ganze Schublade).
 
