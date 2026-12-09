@@ -108,6 +108,13 @@ with sync_playwright() as p:
         vorn2 = [p for p in vs if p[1] < -20.5 and p[2] > 24]
         pruefe(kanten_geschlossen(ts) == 0 and masse(vs) == masse(v) and not weg and min(abs(p[0]) for p in vorn2) > 30, "Fingerloch %s: geschlossen %d, Seite offen (%d), Masse %s" % (seite, kanten_geschlossen(ts), len(weg), masse(vs)))
     pg.click("[data-gf-griffseite-wahl='vorne']"); pg.wait_for_timeout(300)
+    # STEP (1.1139.0): Datei fürs CAD, jede Kante genau einmal je Richtung (Hülle geschlossen)
+    with pg.expect_download() as d: pg.click("[data-gf-export='step']")
+    st = open(d.value.path(), encoding="ascii").read()
+    kn = {}
+    for k, o in re.findall(r"ORIENTED_EDGE\('',\*,\*,(#\d+),\.(T|F)\.", st): kn.setdefault(k, []).append(o)
+    pruefe(d.value.suggested_filename.endswith(".step") and st.startswith("ISO-10303-21;") and "MANIFOLD_SOLID_BREP" in st and kn and all(sorted(v) == ["F", "T"] for v in kn.values()),
+           "STEP: %s, %d Kanten, geschlossen" % (d.value.suggested_filename, len(kn)))
     pg.click("[data-gf='griff']"); pg.wait_for_timeout(300)
     pruefe(masse(v) == [83.5, 41.5, 24.9], "STL Masse %s" % masse(v))
     pruefe(kanten_geschlossen(tri) == 0 and volumen(v, tri) > 0, "Box geschlossen, Flächen nach aussen (Volumen %.0f mm³)" % volumen(v, tri))

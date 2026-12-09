@@ -490,8 +490,7 @@ export default function Werkzeug() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schaetzSchluessel, !!netz]);
 
-  function speichern(verbinder = false, stueck = null) {
-    const format = "stl";
+  async function speichern(verbinder = false, stueck = null, format = "stl") {
     let nz, name;
     if (stueck) {
       nz = platteNetz({ ...platte, art: "felder", nx: stueck.nx, ny: stueck.ny, anschluss: true });
@@ -504,9 +503,15 @@ export default function Werkzeug() {
     else { nz = netz; name = dateiName; }
     if (!nz) return;
     // Mehrere Teile (Distanzstücke) als ein STL; im Slicer „In Objekte teilen“
-    if (Array.isArray(nz)) nz = netzeVereinen(nz);
-    const daten = stlBinaer(nz, name);
-    const blob = new Blob([daten], { type: "model/stl" });
+    // STEP (seit 1.1139.0) für das CAD: jedes Teil ein eigener Körper
+    let blob;
+    if (format === "step") {
+      const { stepText } = await import("./step.js");
+      blob = new Blob([stepText(nz, name)], { type: "model/step" });
+    } else {
+      if (Array.isArray(nz)) nz = netzeVereinen(nz);
+      blob = new Blob([stlBinaer(nz, name)], { type: "model/stl" });
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name + "." + format;
@@ -816,6 +821,7 @@ export default function Werkzeug() {
             <div className="gfn-export">
               {!geteilt && <>
                 <button className="knopf" data-gf-export="haupt" disabled={!netz} onClick={() => speichern()}>STL speichern</button>
+                <button className="knopf" data-gf-export="step" disabled={!netz} title="Für das CAD (z. B. SolidWorks, Inventor, Fusion)" onClick={() => speichern(false, null, "step")}>STEP</button>
               </>}
               {stand.art === "platte" && (pm.anschluss || geteilt) &&
                 <button className="knopf" data-gf-export="verbinder" title="Klammer als STL" onClick={() => speichern(true)}>STL</button>}

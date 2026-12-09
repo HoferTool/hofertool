@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1139.0 (9. Dezember 2026): Gridfinity als STEP
+- Knopf „STEP“ neben „STL speichern“ bei Box und Grundplatte (`step.js`): jedes Teil des Netzes ein eigener fester Körper aus ebenen Dreiecksflächen (AP214, mm); flache Dreiecke werden vorher durch Teilen des Nachbarn entfernt, damit die Hülle geschlossen ist.
+
 ## 1.1130.2 (9. Dezember 2026): FA Fertigmeldung Knopfreihenfolge
 Hauptknopf vorne und grösser, dann der andere Buchungsknopf, dann „Fertig ohne Lagerbuchung“, Abbrechen zuletzt (auch auf dem Handy).
 
