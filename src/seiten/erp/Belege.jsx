@@ -1787,10 +1787,14 @@ export function FertigFenster({ d, b, zu, fertig }) {
   const [w, setW] = useState({ menge: String(offen), charge: b.nr, ...lagerStart(d, a) });
   const namen = useNamen();
   const erreicht = p && schon + (zahl(w.menge) || 0) >= zahl(p.menge) - 1e-9;
+  // Das Gewatec führt bei Fertigmeldungen fast nie eine Charge; wie im HOFER-ERP gilt dann die FA Nr. als Charge
+  // (Patrick 9. Dezember 2026: „warum steht die charge nicht?“).
   // Dazu die Fertigmeldungen aus dem Gewatec (daten.fertig_gw), Wer = „Gewatec (Kürzel)“, Lager = Lagerort im Gewatec
   const bisher = p ? [...d.bewegungen.filter((x) => x.position_id === p.id && x.art === "fertig"),
-    ...gwFertig(d, p.id).map((g) => ({ id: "gw" + g.gw, am: g.am, menge: g.menge, charge: g.charge || "", gw: g }))]
+    ...gwFertig(d, p.id).map((g) => ({ id: "gw" + g.gw, am: g.am, menge: g.menge, charge: g.charge || b.nr, gw: g }))]
     .sort((x, y) => String(x.am || "").localeCompare(String(y.am || ""))) : [];
+  let lauf = 0;
+  const summen = bisher.map((x) => (lauf += Math.abs(Number(x.menge) || 0)));
   const zeit = (iso) => (iso ? datumText(String(iso).slice(0, 10)) + " " + String(new Date(iso).toTimeString()).slice(0, 5) : "");
   const los = (abschliessen) => async () => {
     if (!p || !a) throw new Error("Der Fertigungsauftrag hat keinen Artikel.");
@@ -1835,10 +1839,20 @@ export function FertigFenster({ d, b, zu, fertig }) {
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
       </div>
       <h3 className="erp-fm-titel">Bisher eingebucht</h3>
+      {/* Aufsummierung zuoberst (Patrick 9. Dezember 2026: „zuoberst die aufsummierte summe und was noch fehlt
+          bis voll“), dazu je Zeile die laufende Summe */}
+      {p && (
+        <div className="erp-fm-summe" data-erp-fm-summe="">
+          <span>Total eingebucht <b>{mengeText(schon)} {p.einheit || ""}</b> von {mengeText(p.menge)}</span>
+          {zahl(p.menge) - schon > 1e-9
+            ? <span className="erp-fm-fehlt">Fehlt noch <b>{mengeText(zahl(p.menge) - schon)} {p.einheit || ""}</b></span>
+            : <span className="erp-fm-voll">Voll{schon - zahl(p.menge) > 1e-9 ? " (+" + mengeText(schon - zahl(p.menge)) + " mehr)" : ""}</span>}
+        </div>
+      )}
       <div data-erp-fm-liste="">
-        <Tabelle kopf={["Wann", "Menge", "Charge", "Lager", "Wer"]} leer="Noch nichts eingebucht."
-          zeilen={bisher.map((x) => ({ key: x.id, sort: { 0: x.am || "" },
-            zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), x.charge,
+        <Tabelle kopf={["Wann", "Menge", "Total", "Charge", "Lager", "Wer"]} leer="Noch nichts eingebucht."
+          zeilen={bisher.map((x, i) => ({ key: x.id, sort: { 0: x.am || "", 2: summen[i] },
+            zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), mengeText(summen[i]), x.charge,
               x.gw ? (x.gw.lager || "") : lagerText(d, x.lager_id),
               x.gw ? "Gewatec" + (x.gw.wer ? " (" + x.gw.wer + ")" : "") : namen.get(x.von) || ""] }))} />
       </div>

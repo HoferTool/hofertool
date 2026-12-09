@@ -2382,6 +2382,18 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 - Fenster Fertig melden: Knöpfe stehen über der Liste „Bisher eingebucht“ (Wunsch Patrick).
 
+## 1.1133.1 (9. Dezember 2026)
+
+- Fertig melden, Bisher eingebucht: Gewatec-Fertigmeldungen ohne Charge zeigen die FA Nr. als Charge (wie im HOFER-ERP).
+
+## 9. Dezember 2026: Gewatec-Bestand mit Charge = FA Nr. (nur Datenbank)
+
+- `sql/gewatec-bestand-fa-charge.sql` (eingespielt): der Bestand aus dem Gewatec steht nicht mehr als Charge GEWATEC, sondern je FA (neuste Einlagerungen zuerst); 777 Korrekturen „Gewatec FA“, Gesamtmenge unverändert, 396 FA-Chargen, 21 Reste ohne FA bleiben GEWATEC. Läuft nach jedem Gewatec-Abgleich.
+
 ## 1.1134.0 (9. Dezember 2026)
+
+- Fertig melden: über „Bisher eingebucht“ die Aufsummierung (Total eingebucht von Gesamtmenge, „Fehlt noch“ bzw. „Voll“), in der Liste Spalte „Total“ mit der laufenden Summe (Wunsch Patrick).
+
+## 1.1135.0 (9. Dezember 2026)
 
 - ERP-Listen: Spalten je Person selbst anordnen (am Spaltenkopf ziehen oder ⋮ ganz rechts im Kopf, dort ▲▼ und Ziehen) und ausblenden (Häkchen), mit „Zurücksetzen“. Gilt für alle Listen über `Tabelle`/`GTabelle` (`src/seiten/erp/spalten.jsx`), das Auftrags- und Bestelljournal und die Kalkulationsliste. Gemerkt als Einstellung `spalten.<liste>` am Konto (alle Geräte); Spalten erkannt am Titel. Test `pruefstand/erp_spalten.py`.

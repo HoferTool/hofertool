@@ -15,7 +15,9 @@
 --  - Am Lagerbestand ändert sich NICHTS: der Bestand aus dem Gewatec kommt
 --    schon über den Lagerbestand-Abgleich. Darum keine Buchung in
 --    erp_bewegungen. Eigene Buchungen im HOFER-ERP bleiben unberührt.
---  - Der Gewatec-Takt ruft die Funktion nach jedem Abgleich auf.
+--  - Der Gewatec-Takt ruft die Funktion nach jedem Abgleich auf. Seit 1.1133.2
+--    ordnet sie danach auch den Gewatec-Bestand den FAs zu (Charge = FA Nr.,
+--    sql/gewatec-bestand-fa-charge.sql).
 --
 --  Gefahrlos mehrfach ausführbar.
 -- =================================================================
@@ -106,9 +108,16 @@ revoke all on function public.gw_fa_buchungen_rechnen() from public, anon, authe
 -- Aufruf vom Gewatec-Takt (Dienstkonto)
 create or replace function public.gewatec_fa_buchungen()
 returns jsonb language plpgsql security definer set search_path = public as $$
+declare erg jsonb;
 begin
   if not (select gw_darf()) then raise exception 'keine Berechtigung'; end if;
-  return gw_fa_buchungen_rechnen();
+  erg := gw_fa_buchungen_rechnen();
+  -- danach den Gewatec-Bestand den FAs zuordnen (sql/gewatec-bestand-fa-charge.sql, seit 1.1133.2);
+  -- fehlt die Funktion noch, bleibt es bei den FA-Buchungen
+  if exists (select 1 from pg_proc where proname = 'gw_bestand_fa_charge') then
+    erg := erg || gw_bestand_fa_charge();
+  end if;
+  return erg;
 end $$;
 revoke all on function public.gewatec_fa_buchungen() from public, anon;
 grant execute on function public.gewatec_fa_buchungen() to authenticated;

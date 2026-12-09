@@ -19540,7 +19540,13 @@ body.dunkel .erp-up--offen { color: #ffb15c !important; }
 body.dunkel .erp-kacheln:has(.erp-kachel.aktiv) .erp-kachel:not(.aktiv) { opacity: .5; filter: saturate(.45); }
 body.dunkel .erp-kachel.aktiv { box-shadow: 0 0 16px rgba(124,196,255,.45); }
 
-/* Spalten je Liste anordnen und ausblenden (spalten.jsx, seit 1.1134.0) */
+/* 1.1134.0 Fertig melden: Aufsummierung über „Bisher eingebucht“ */
+.erp-fm-summe { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 8px 12px; margin: 0 0 8px;
+  border-radius: 8px; background: #eef3fa; font-size: 1.05em; }
+.erp-fm-fehlt b { color: #b45309; }
+.erp-fm-voll { color: #15803d; font-weight: 600; }
+body.dunkel .erp-fm-summe { background: #1e293b; }
+/* Spalten je Liste anordnen und ausblenden (spalten.jsx, seit 1.1135.0) */
 th.erp-spalten-kopf { width: 1%; padding: 0 2px !important; text-align: right; }
 td.erp-spalten-rest { width: 1%; padding: 0 !important; }
 .erp-spalten-knopf { border: 0; background: transparent; cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 8px; border-radius: 6px; color: inherit; opacity: .55; }
