@@ -15,6 +15,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 - ERP-Lieferschein „Positionen hinzufügen“: Feld „Gesamtgewicht brutto kg“ kommt wieder (vorbelegt mit dem Wert aus dem Kopf), darunter das Nettogewicht gesamt aus bisherigen und neu gewählten Positionen. Gespeichert wird es gleich im Lieferscheinkopf (Wunsch Patrick). Test in `erp_ls_faellig.py`.
 
+## 1.1142.1 (9. Dezember 2026): Waschen multimaschinell
+Bei „Waschen …“ wieder der Haken Multimaschinell; die Tabelle je Staffel zeigt dort nur Kosten je Charge und Anzahl Waschchargen.
+
 ## 1.1141.0 (9. Dezember 2026): Arbeitsgänge in der eingestellten Preiseinheit
 Werkzeugverschleiss / Aufwand pro Einheit und die Nebenkosten externer Arbeitsgänge stehen und werden eingegeben je eingestellter Preiseinheit (Stk, 100, 1'000), auch in den Tabellen je Staffel (`PeEingabe`); gespeichert bleibt CHF je Stück. Neue externe Arbeitsgänge haben den Kostensatz vorgewählt in der Preiseinheit.
 
