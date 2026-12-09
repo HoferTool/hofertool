@@ -91,7 +91,7 @@ with sync_playwright() as p:
     pruefe(zl.count() == 1 and not zl.locator("input[type=checkbox]").first.is_checked(), "offene Position des Kunden zur Auswahl, nicht vorgewählt")
     zl.locator("input[type=checkbox]").first.check()
     zl.locator("[data-erp-lsteil='0'] input").first.fill("100")
-    # 1.1141.0: Bruttogewicht auch beim Hinzufügen, Netto über alle Positionen zusammengezählt
+    # 1.1142.0: Bruttogewicht auch beim Hinzufügen, Netto über alle Positionen zusammengezählt
     nt2 = dlg.locator("[data-erp-ls-netto]").inner_text()
     pruefe("gesamt" in nt2 and "2.4 kg" not in nt2 and "–" not in nt2.split(":")[-1][:3], "Netto gesamt mit bisherigen Positionen: %s" % nt2)
     bf = dlg.locator("[data-erp-ls-versand] [name='gewicht_brutto'], [data-erp-ls-versand] [data-erp-feld='gewicht_brutto']").first

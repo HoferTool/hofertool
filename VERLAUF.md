@@ -10,6 +10,11 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 ## 1.1140.0 (9. Dezember 2026): Gridfinity als STEP
 - Knopf „STEP“ neben „STL speichern“ bei Box und Grundplatte (`step.js`): jedes Teil des Netzes ein eigener fester Körper aus ebenen Dreiecksflächen (AP214, mm); flache Dreiecke werden vorher durch Teilen des Nachbarn entfernt, damit die Hülle geschlossen ist.
+
+## 1.1142.0 (9. Dezember 2026): Bruttogewicht beim Hinzufügen von Lieferscheinpositionen
+
+- ERP-Lieferschein „Positionen hinzufügen“: Feld „Gesamtgewicht brutto kg“ kommt wieder (vorbelegt mit dem Wert aus dem Kopf), darunter das Nettogewicht gesamt aus bisherigen und neu gewählten Positionen. Gespeichert wird es gleich im Lieferscheinkopf (Wunsch Patrick). Test in `erp_ls_faellig.py`.
+
 ## 1.1141.0 (9. Dezember 2026): Arbeitsgänge in der eingestellten Preiseinheit
 Werkzeugverschleiss / Aufwand pro Einheit und die Nebenkosten externer Arbeitsgänge stehen und werden eingegeben je eingestellter Preiseinheit (Stk, 100, 1'000), auch in den Tabellen je Staffel (`PeEingabe`); gespeichert bleibt CHF je Stück. Neue externe Arbeitsgänge haben den Kostensatz vorgewählt in der Preiseinheit.
 
@@ -2422,7 +2427,3 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 - Kalkulationsliste: Spalte „Preis“ zeigt je Staffel „Menge Stk  Preis“ statt nur den ersten Preis (Vorschau speichert neu `preise`, gleiche Reihenfolge wie `mengen`). 7'194 von 7'384 bestehenden Kalkulationen einmalig nachgetragen; 190, deren gespeicherter Preis nicht mehr zur heutigen Rechnung passt, zeigen bis zum nächsten Speichern nur den ersten Preis. Auf dem Handy stehen die Mengen nur noch beim Preis.
 - Frühere Kalkulationen eines Artikels (Reiter Kopfdaten): alle Staffeln mit Preis (`kalkPreiseText`), Klick öffnet die Kalkulation (fragt bei Änderungen wie sonst). Auch im ERP-Artikel im Kalkulationsmenü. Test `pruefstand/kalk_staffelpreise.py`.
-
-## 1.1141.0 (9. Dezember 2026)
-
-- ERP-Lieferschein „Positionen hinzufügen“: Feld „Gesamtgewicht brutto kg“ kommt wieder (vorbelegt mit dem Wert aus dem Kopf), darunter das Nettogewicht gesamt aus bisherigen und neu gewählten Positionen. Gespeichert wird es gleich im Lieferscheinkopf (Wunsch Patrick). Test in `erp_ls_faellig.py`.
