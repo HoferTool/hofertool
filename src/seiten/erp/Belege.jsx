@@ -172,7 +172,7 @@ export function bestellArt(d, b) {
 }
 
 // Aktuelle Stückzahl je Planwand-Auftrag: letzter Zählerstand (production_records.quantity ist der
-// Gesamtzähler seit Auftragsbeginn), wie in „Fertigung einlagern“. null = lädt noch.
+// Gesamtzähler seit Auftragsbeginn), wie in „Fertigung einlagern / abschliessen“. null = lädt noch.
 export function useStueckzahlen(jobIds, an = true) {
   const [stk, setStk] = useState(null);
   const schluessel = an ? jobIds.join(",") : "";
