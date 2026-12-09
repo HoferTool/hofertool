@@ -36,6 +36,12 @@ TEST.daten.erp_artikel.push({ id:'a13', art:'hofer', nr:'10009-0001/1', idx:'A',
   arbeitsplan:[{ pos:10, bez:'Eloxieren', extern:true, maschine:'Elox AG' }] });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE16', typ:'rechnung', nr:'2026008785', datum:'2026-10-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'10009-0001/1', text:'Hülse eloxiert', menge:1, einheit:'Stk', preis:666, preis_pro:1, betrag:666, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
+// 1.1159.3: nur vorhandene Maschinen; Arbeitsplan mit früherer Maschine 108 → eigene Untergruppe
+TEST.daten.machines = [{ id:'m121', machine_number:'121', name:'Star SW-20' }, { id:'m124', machine_number:'124', name:'Star SR-32' }, { id:'m307', machine_number:'307', name:'Index C100' }];
+TEST.daten.erp_artikel.push({ id:'a14', art:'hofer', nr:'10009-0004', idx:'A', bezeichnung:'Schlitzknopf', einheit:'Stk', aktiv:true, daten:{},
+  arbeitsplan:[{ pos:10, bez:'Drehen', maschine:'108 10-14h SR-20' }] });
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE17', typ:'rechnung', nr:'2026008786', datum:'2026-11-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
+  artikelcode:'10009-0004', text:'Schlitzknopf', menge:1, einheit:'Stk', preis:777, preis_pro:1, betrag:777, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE12', typ:'rechnung', nr:'2026008781', datum:'2026-03-20', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'10009-0001', text:'Hülse', menge:1, einheit:'Stk', preis:90, preis_pro:1, betrag:90, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 """
@@ -69,9 +75,10 @@ with sync_playwright() as p:
     tot = sum(int(zahl(mz.nth(k).locator("td").last.inner_text()) or 0) for k in range(mz.count()))
     pruefe(str(tot) == gesamt0[-1], "Summe der Maschinenzeilen = Total: %s / %s" % (tot, gesamt0[-1]))
     waehle(["124 Star SR-32", "(ohne Maschine)"])
-    pruefe(mz.count() == 8, "124 und ohne Maschine: 1 + 7 Zeilen: %d" % mz.count())
+    pruefe(mz.count() == 9, "124 und ohne Maschine: 1 + 8 Zeilen: %d" % mz.count())
     waehle(["124 Star SR-32", "ohne Maschine: Porto und Verpackung"])
     pruefe(mz.count() == 2, "einzelne Untergruppe wählbar: %d" % mz.count())
+    pruefe(not any(o.startswith("108") for o in opt), "Maschine 108 nicht mehr zur Wahl: %s" % opt)
     pruefe("124 Star SR-32" in opt and "(ohne Maschine)" in opt, "Maschinen zur Wahl: %s" % opt)
     waehle(["124 Star SR-32"])
     f = zeile("Umsatz (fakt.)"); l = zeile("Umsatz (geliefert)"); b = zeile("Umsatz Auftr. Best.")
@@ -92,6 +99,9 @@ with sync_playwright() as p:
     waehle(["ohne Maschine: Dienstleistungen (Pauschal, Muster, Personal)"])
     f = zeile("Umsatz (fakt.)")
     pruefe(f[9] == "555" and leer(f[8]), "Pauschal als Dienstleistung (Sep 555): %s" % f[:11])
+    waehle(["ohne Maschine: frühere Maschine (nur Arbeitsplan)"])
+    f = zeile("Umsatz (fakt.)")
+    pruefe(f[11] == "777", "Arbeitsplan mit Maschine 108 (gibt es nicht mehr) in eigener Zeile (Nov 777): %s" % f[:13])
     waehle(["121 SW-20"])
     f = zeile("Umsatz (fakt.)")
     pruefe(leer(f[6]), "Maschine 121 aus dem Arbeitsplan bekommt die Juni-Rechnung nicht mehr: %s" % f[:8])

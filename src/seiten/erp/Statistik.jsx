@@ -261,6 +261,7 @@ export const OHNE_TEILE = [
   // Seit 1.1159.0 (Patrick 9. Dezember 2026: „Pauschal und muster sind dienstleistungen z.b. auch vermietung von
   // personal und pauschal verkaufte maschinenstunden für prototyping“)
   ["dienst", "ohne Maschine: Dienstleistungen (Pauschal, Muster, Personal)"],
+  ["frueher", "ohne Maschine: frühere Maschine (nur Arbeitsplan)"],
   ["handel", "ohne Maschine: Handelsware (Werkzeug, Material)"],
   ["frei", "ohne Maschine: Freitext / Artikel unbekannt"],
 ];
@@ -311,11 +312,16 @@ export function maschinenIndex(d, altFa) {
   // reinigungsanlage/ 1003 spedition?“): im Arbeitsplan stehen auch Arbeitsplätze ab Nr. 1000 (Kontrolle,
   // Einrichten, Reinigung, Spedition); das sind keine Maschinen und zählen nicht. Kalkulations-Varianten wie
   // „121 10-14h SW-20“ gehören über die Nummer zur Maschine „121 …“ der Planwand.
+  // Seit 1.1159.3 (Patrick 9. Dezember 2026: „Maschine 107/108/109/110/112/118 gibt es nicht mehr“): nur Maschinen,
+  // die es in der Maschinenliste noch gibt. Arbeitspläne mit einer früheren Maschine kommen in die Untergruppe
+  // „frühere Maschine (nur Arbeitsplan)“, sofern weder FA noch Stückliste/Grundartikel eine Maschine liefern.
+  const vorhanden = altFa && Array.isArray(altFa.maschinen) && altFa.maschinen.length ? new Set(altFa.maschinen) : null;
   const vollName = (t) => {
     const k = String(t || "").trim(); if (!k) return "";
     // Nur echte Maschinen-Nummern 100–999 (Planwand); „1“, Lieferanten-Namen und Arbeitsplätze ab 1000 nicht (1.1157.2)
     const nr = (k.match(/^(\d+)\b/) || [])[1];
     if (!nr || Number(nr) < 100 || Number(nr) >= 1000) return "";
+    if (vorhanden && !vorhanden.has(nr)) return "";
     const ohneZeit = k.replace(/\s+\d+-\d+h\b/, "");
     return liste.find((x) => x === k || x === ohneZeit || x.startsWith(k + " ") || (nr && (x === nr || x.startsWith(nr + " ")))) || ohneZeit;
   };
@@ -364,7 +370,11 @@ export function maschinenIndex(d, altFa) {
   const ausCharge = (ch) => { const [a, b] = faNrAus(ch); return jeFa.get(a) || (b && jeFa.get(b)) || ""; };
   const lsPos = (p, datum) => (p ? ausCharge(chargeJePos.get(p.id) || (p.daten || {}).charge) || ausArtikel(p.artikel_id, "", datum) : "");
   const artikelId = (id, code) => id || (code && artikelNr.get(String(code).trim().split(/\s+/)[0])) || null;
-  return { ausCharge, lsPos, ausArtikel, liste, artikelId,
+  const fruehereMaschine = (a) => !!vorhanden && ((a && a.arbeitsplan) || []).some((x) => {
+    const nr = (String(x.maschine || "").trim().match(/^(\d+)\b/) || [])[1];
+    return !x.extern && nr && Number(nr) >= 100 && Number(nr) < 1000 && !vorhanden.has(nr);
+  });
+  return { ausCharge, lsPos, ausArtikel, liste, artikelId, fruehereMaschine,
     gw: (g) => ausCharge(g.charge) || ausArtikel(g.artikel_id, g.artikelcode, g.datum),
     auftragPos: (p, datum) => jeAuftragPos.get(p.id) || ausArtikel(p.artikel_id, "", datum) };
 }
@@ -413,6 +423,7 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f, altFa) {
     if (!a && /werkzeug|einricht|einmal/i.test(x.text || "")) return OHNE.einmal;
     if (!a) return OHNE.frei;
     if (/^pauschal/i.test(a.nr || "") || DIENST.test(a.bezeichnung || "")) return OHNE.dienst;
+    if (mi.fruehereMaschine(a)) return OHNE.frueher;
     if (a.art === "hofer" && (a.arbeitsplan || []).some((g) => /^EINKHT$/i.test(String(g.ag_code || g.code || "").trim()) || /handelsteil/i.test(g.bez || ""))) return OHNE.handelsteil;
     return a.art === "hofer" ? OHNE.hofer : OHNE.handel;
   };
@@ -509,6 +520,12 @@ function alteFaLaden() {
       alle.push(...(r.data || []));
       if (!r.data || r.data.length < 1000) break;
     }
+    // Seit 1.1159.3: Nummern der vorhandenen Maschinen (Tabelle machines) als Eigenschaft der Liste; Maschinen
+    // aus alten Arbeitsplänen, die es nicht mehr gibt (107, 108 …), zählen dann nicht als Maschine
+    try {
+      const m = await alt.zeitlimit(alt.db.from("machines").select("machine_number"), 15000, "Maschinen lesen");
+      if (!m.error && m.data && m.data.length) alle.maschinen = m.data.map((x) => String(x.machine_number || "").trim()).filter(Boolean);
+    } catch { /* ohne Liste wie bisher */ }
     return alle;
   })().catch(() => []);
   return alteFaCache;
