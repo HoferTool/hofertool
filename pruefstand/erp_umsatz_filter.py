@@ -15,6 +15,12 @@ TEST.daten.erp_belege_gewatec.push({ gw_key:'RE9', typ:'rechnung', nr:'202600877
   artikelcode:'55555-0001', text:'Unbekannt', menge:1, einheit:'Stk', preis:300, preis_pro:1, betrag:300, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE10', typ:'rechnung', nr:'2026008779', datum:'2026-05-10', partner_id:'k1', partner:'Muster AG', artikel_id:null,
   artikelcode:'10007-0589', text:'Bolzen', menge:1, einheit:'Stk', preis:500, preis_pro:1, betrag:500, erledigt:null, charge:'GW-77', bezug:'', ihre_nr:'', daten:{} });
+// 1.1158.0: alte Gewatec-FAs (Ansicht erp_fa_gewatec) mit Maschine von der Planwand
+TEST.daten.erp_fa_gewatec = [{ fa:'2026008001', artikelcode:'10009-0001', artikel_id:null, erste:'2026-05-20', letzte:'2026-06-01', maschine_nr:'307', maschine:'Index C100' }];
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE11', typ:'rechnung', nr:'2026008780', datum:'2026-06-10', partner_id:'k1', partner:'Muster AG', artikel_id:null,
+  artikelcode:'10009-0001', text:'Hülse', menge:1, einheit:'Stk', preis:700, preis_pro:1, betrag:700, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE12', typ:'rechnung', nr:'2026008781', datum:'2026-03-20', partner_id:null, partner:'Dritte AG', artikel_id:null,
+  artikelcode:'10009-0001', text:'Hülse', menge:1, einheit:'Stk', preis:90, preis_pro:1, betrag:90, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 """
 with sync_playwright() as p:
     br, pg, pf = start(p, True)
@@ -25,7 +31,7 @@ with sync_playwright() as p:
     def zeile(n): return [zahl(x) for x in pg.locator("[data-umsatz-zeile='%s'] td" % n).all_inner_texts()]
     def leer(x): return x in ("", "0")
     f = zeile("Umsatz (fakt.)")
-    pruefe(f[2] == "2000" and f[3] == "400" and f[4] == "300" and f[5] == "500", "ohne Filter: Feb 2'000, Mär 400, Apr 300, Mai 500: %s" % f[:6])
+    pruefe(f[2] == "2000" and f[3] == "490" and f[4] == "300" and f[5] == "500", "ohne Filter: Feb 2'000, Mär 400, Apr 300, Mai 500: %s" % f[:6])
     gesamt0 = zeile("gesamt")
     def waehle(ms):
         if pg.locator("[data-umsatz-maschinen-liste]").count() == 0: pg.click("[data-umsatz-filter='maschine']")
@@ -57,6 +63,13 @@ with sync_playwright() as p:
     pruefe(b[11] == "600" and b[12] == "2200" and l[11] == "150" and l[10] == "200", "Maschine 124: Bestand und geliefert über den Artikel: %s %s %s" % (b[11], b[12], l[10:12]))
     pruefe(pg.locator("[data-umsatz-zeile='differenz']").count() == 0, "mit Filter ohne Budget und Differenz")
     pruefe(pg.locator("[data-umsatz-maschine-hinweis]").count() == 1, "Hinweis, woher die Maschine kommt")
+    waehle(["307 Index C100"])
+    f = zeile("Umsatz (fakt.)")
+    pruefe(f[6] == "700", "alter Gewatec-FA: Rechnung Juni zur Maschine 307 statt Arbeitsplan 121: %s" % f[:8])
+    pruefe(f[3] == "90", "Rechnung vor dem ersten alten FA: nächster FA danach (307): %s" % f[:8])
+    waehle(["121 SW-20"])
+    f = zeile("Umsatz (fakt.)")
+    pruefe(leer(f[6]), "Maschine 121 aus dem Arbeitsplan bekommt die Juni-Rechnung nicht mehr: %s" % f[:8])
     waehle(["(ohne Maschine)"])
     f = zeile("Umsatz (fakt.)"); l = zeile("Umsatz (geliefert)"); b = zeile("Umsatz Auftr. Best.")
     pruefe(leer(f[2]) and leer(f[3]) and f[4] == "300" and leer(f[5]) and leer(b[12]) and leer(l[11]), "ohne Maschine: nur der unbekannte Artikel (Apr 300): %s %s %s" % (f[:6], b[12], l[10:12]))

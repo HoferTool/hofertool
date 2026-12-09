@@ -266,7 +266,11 @@ const faNrAus = (ch) => { const t = String(ch || "").trim(); const m = t.match(/
 // Seit 1.1060.1 (Patrick 4. Dezember 2026 mit Bildschirmfoto: Maschine 128 überall 0): die Gewatec-Rechnungen
 // und -Lieferscheine tragen keine FA-Nr. als Charge. Darum zweiter Weg über den Artikel: der FA dieses Artikels,
 // der zuletzt vor dem Belegdatum begann (sonst der nächste danach), sonst die Maschine im Arbeitsplan des Artikels.
-export function maschinenIndex(d) {
+// Seit 1.1158.0 (Patrick 9. Dezember 2026: „Ja mach das“, alte Gewatec-FAs übernehmen): zweiter Parameter
+// altFa = Zeilen der Ansicht erp_fa_gewatec (sql/erp-fa-gewatec.sql), je alter Gewatec-FA die Maschine von der
+// Planwand. Damit zählt ein Gewatec-Umsatz zur Maschine des letzten FA dieses Artikels vor dem Beleg statt
+// zur Maschine im Arbeitsplan. FAs aus dem HOFER-ERP (daten.planwand) gehen vor.
+export function maschinenIndex(d, altFa) {
   const jeFa = new Map(), jeAuftragPos = new Map(), jeArtikel = new Map();
   d.belege.forEach((b) => {
     if (b.typ !== "fertigung" || b.status === "storniert") return;
@@ -278,6 +282,16 @@ export function maschinenIndex(d) {
     if (aid) { if (!jeArtikel.has(aid)) jeArtikel.set(aid, []); jeArtikel.get(aid).push({ datum: b.datum || "", m }); }
     const ka = (b.daten || {}).kunde_auftrag;
     if (ka && ka.position_id && !jeAuftragPos.has(ka.position_id)) jeAuftragPos.set(ka.position_id, m);
+  });
+  // Alte Gewatec-FAs: Artikel über die ID, sonst über die HOCO Nr. (Artikelcode); Datum = erste Buchung
+  const nrZuId = new Map();
+  d.artikel.forEach((a) => { if (a.nr && !nrZuId.has(a.nr)) nrZuId.set(a.nr, a.id); });
+  (altFa || []).forEach((z) => {
+    const m = [z.maschine_nr, z.maschine].filter(Boolean).join(" ");
+    if (!m || !z.fa || jeFa.has(String(z.fa))) return;
+    jeFa.set(String(z.fa), m);
+    const aid = (z.artikel_id && d.artikelMap.has(z.artikel_id) && z.artikel_id) || nrZuId.get(String(z.artikelcode || "").trim());
+    if (aid) { if (!jeArtikel.has(aid)) jeArtikel.set(aid, []); jeArtikel.get(aid).push({ datum: z.erste || z.letzte || "", m }); }
   });
   // Charge je Lieferschein-Position aus den Lieferbuchungen
   const chargeJePos = new Map();
@@ -353,10 +367,10 @@ function umsatzPasst(d, f, x) {
     && enthaelt([a.nr, a.bezeichnung, a.zeichnung, (a.daten || {}).kunden_nr, x.artikel].filter(Boolean).join(" "), f.artikel);
 }
 
-function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
+function umsatzRechnen(d, jahr, gwZeilen, gwLs, f, altFa) {
   const filt = filterAktiv(f) ? f : null;
   const mset = filt && filt.maschinen.length ? new Set(filt.maschinen) : null;
-  const mi = mset ? maschinenIndex(d) : null;
+  const mi = mset ? maschinenIndex(d, altFa) : null;
   const leer = () => Array(12).fill(0);
   const fakt = leer(), lief = leer(), best = leer();
   // Je markierter Maschine dieselben drei Reihen
@@ -455,6 +469,30 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
   return { fakt, lief, best, jeM };
 }
 
+// Alte Gewatec-FAs mit Maschine (Ansicht erp_fa_gewatec, seit 1.1158.0) einmal je Sitzung laden. Fehlt die
+// Ansicht oder geht das Lesen schief, rechnet die Umsatzentwicklung wie vorher (Arbeitsplan).
+let alteFaCache = null;
+function alteFaLaden() {
+  if (alteFaCache) return alteFaCache;
+  alteFaCache = (async () => {
+    const alle = [];
+    for (let ab = 0; ab < 50000; ab += 1000) {
+      const r = await alt.zeitlimit(alt.db.from("erp_fa_gewatec").select("fa, artikelcode, artikel_id, erste, letzte, maschine_nr, maschine")
+        .not("maschine_nr", "is", null).order("fa").range(ab, ab + 999), 20000, "Alte FAs lesen");
+      if (r.error) { alt.fehlerMerken && alt.fehlerMerken("Alte Gewatec-FAs", r.error.message); break; }
+      alle.push(...(r.data || []));
+      if (!r.data || r.data.length < 1000) break;
+    }
+    return alle;
+  })().catch(() => []);
+  return alteFaCache;
+}
+function useAlteFa() {
+  const [z, setZ] = useState(null);
+  useEffect(() => { let weg = false; alteFaLaden().then((x) => { if (!weg) setZ(x); }); return () => { weg = true; }; }, []);
+  return z;
+}
+
 // Mehrfachauswahl der Maschinen (seit 1.1156.0): Knopf mit Klappliste und Häkchen, „alle“/„keine“
 // zum schnellen Umschalten. Escape oder Klick daneben schliesst nur die Klappliste.
 function MaschinenWahl({ liste, wahl, setWahl }) {
@@ -501,7 +539,8 @@ function Umsatz({ d }) {
   useGemerkt(gemerkt, { umsatzJahr: jahr, umsatzVergleich: vergleich, umsatzFilter: uf });
   const setU = (n) => (e) => { const v = e.target.value; setUf((x) => ({ ...x, [n]: v })); };
   const mitFilter = filterAktiv(uf);
-  const maschinen = useMemo(() => maschinenIndex(d).liste, [d]);
+  const altFa = useAlteFa();
+  const maschinen = useMemo(() => maschinenIndex(d, altFa).liste, [d, altFa]);
   // Vorschläge zum Tippen: Kunden und Hofer-Artikel aus den Stammdaten
   const kunden = useMemo(() => d.partner.filter((p) => p.art === "kunde").map((p) => p.nr + " " + p.name), [d]);
   useEffect(() => { let weg = false; budgetLaden().then((b) => { if (!weg) setBudget(b); }); return () => { weg = true; }; }, []);
@@ -509,9 +548,9 @@ function Umsatz({ d }) {
   const nVj = Math.max(0, Math.min(vergleich, jahr - ERSTES_JAHR));
   const gw = useGewatecBelege({ an: true, typen: ["rechnung", "gutschrift"], von: (jahr - nVj) + "-01-01", bis: jahr + "-12-31", anzahl: 20000 * (nVj + 1), suche: "" });
   const gwLs = useGewatecBelege({ an: true, typen: ["lieferschein"], offen: true, von: jahr + "-01-01", bis: jahr + "-12-31", anzahl: 5000, suche: "" });
-  const { fakt, lief, best, jeM } = useMemo(() => umsatzRechnen(d, jahr, gw.zeilen, gwLs.zeilen, uf), [d, jahr, gw.zeilen, gwLs.zeilen, uf]);
+  const { fakt, lief, best, jeM } = useMemo(() => umsatzRechnen(d, jahr, gw.zeilen, gwLs.zeilen, uf, altFa), [d, jahr, gw.zeilen, gwLs.zeilen, uf, altFa]);
   const vorjahre = useMemo(() => Array.from({ length: nVj }, (x, k) => jahr - 1 - k)
-    .map((y) => ({ y, fakt: umsatzRechnen(d, y, gw.zeilen, null, uf).fakt })), [d, jahr, nVj, gw.zeilen, uf]);
+    .map((y) => ({ y, fakt: umsatzRechnen(d, y, gw.zeilen, null, uf, altFa).fakt })), [d, jahr, nVj, gw.zeilen, uf, altFa]);
   // Das Budget gilt für den ganzen Betrieb: mit Filter Kunde/Artikel/Maschine ohne Budget und Differenz
   const bud = mitFilter ? [] : ((budget || {})[jahr] || []).map(zahl);
   const monate = MONATE.map((m, i) => i).filter((i) => i + 1 >= von && i + 1 <= bis);
