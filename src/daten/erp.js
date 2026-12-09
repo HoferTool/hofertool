@@ -490,7 +490,7 @@ export function upRechnungZeilen(d, auf, stueck, schon) {
 export function preisliste(a) {
   const pl = a && a.daten && a.daten.preisliste;
   const staffeln = ((pl && pl.staffeln) || []).filter((x) => x && String(x.preis ?? "").trim() !== "")
-    .map((x) => ({ ab: zahl(x.ab), preis: zahl(x.preis) })).sort((x, y) => x.ab - y.ab);
+    .map((x) => ({ ab: zahl(x.ab), preis: zahl(x.preis), ...(zahl(x.werkz) > 0 ? { werkz: zahl(x.werkz) } : {}) })).sort((x, y) => x.ab - y.ab);
   return { ...(pl || {}), pe: peZahl(pl ? pl.pe : 1), staffeln };
 }
 // Preis für eine Menge: grösste Staffel „ab“ bis zur Menge, darunter die
@@ -502,7 +502,8 @@ export function preisFuerMenge(a, menge) {
     const m = zahl(menge);
     let st = pl.staffeln[0];
     for (const x of pl.staffeln) if (x.ab <= m) st = x;
-    return { preis: st.preis, pe: pl.pe, ab: st.ab };
+    // werkz: einmalige Werkzeugkosten aus der Kalkulation (separat im Angebot, seit 1.1143.0)
+    return { preis: st.preis, pe: pl.pe, ab: st.ab, werkz: st.werkz || 0 };
   }
   return a.preis != null ? { preis: Number(a.preis), pe: 1, ab: 0 } : null;
 }
