@@ -139,7 +139,9 @@ export const BOX_VORGABE = { nx: 2, ny: 1, u: 3, wand: 1.2, boden: 1.2, fx: 1, f
 // fester y-Stelle (läuft quer). p, von, bis als Anteil 0..1 der Innenmasse,
 // damit die Aufteilung beim Ändern der Boxgrösse mitwächst. s (+1/−1) ist
 // die Seite, auf der Leiste oder Scoop an ihrer Linie hängt.
-export function elementeRaster(fx, fy, scoop = true) {
+// Seit 1.1153.2 ohne Scoop (Patrick: „wieso macht es bei jedem Fach einen
+// Scoop rein“): nur die Wände, Scoops kommen über „Hinzufügen“.
+export function elementeRaster(fx, fy, scoop = false) {
   const w = [];
   for (let k = 1; k < fx; k++) w.push({ typ: "wand", a: "x", p: k / fx, von: 0, bis: 1, s: 1 });
   for (let k = 1; k < fy; k++) w.push({ typ: "wand", a: "y", p: k / fy, von: 0, bis: 1, s: 1 });

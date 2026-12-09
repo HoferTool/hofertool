@@ -138,7 +138,8 @@ with sync_playwright() as p:
     pruefe(pg.input_value("[data-gf='fx']") == pg.input_value("[data-gf='nx']") and pg.input_value("[data-gf='fy']") == pg.input_value("[data-gf='ny']"), "Ein Fach je Feld")
     name, v, tri = lade_stl(pg)
     mit = volumen(v, tri)
-    pruefe(kanten_geschlossen(tri) == 0 and mit > 0, "Fächer mit Scoop geschlossen")
+    pruefe(kanten_geschlossen(tri) == 0 and mit > 0, "Fächer geschlossen")
+    pruefe("Scoop" not in pg.inner_text("[data-gf-elemente]"), "Fächer als Vorlage ohne Scoop (1.1153.2)")
     # Elemente (1.911.0): Hinzufügen Wand, Leiste, Scoop; anklicken und ziehen in der Vorschau
     vorher = pg.locator("[data-gf-element]").count()
     for t in ("wand", "leiste", "scoop"):

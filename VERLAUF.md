@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1153.2 (9. Dezember 2026): Gridfinity Fächer ohne Scoop
+- „Fächer als Vorlage“ und „Ein Fach je Feld“ setzen nur noch Wände (`elementeRaster` ohne Scoop); Scoops nur über „Hinzufügen“.
+
 ## 1.1153.1 (9. Dezember 2026): Lieferschein mehrseitig
 - „Ware erhalten / Datum / Unterschrift“ nur noch auf der letzten Seite (Seitenbilder: unten auf der letzten Seite; Druckfenster des Browsers: nach dem Inhalt).
 - Folgeseiten aller ERP-Formulare (LS, Rechnung, AB, Bestellung, Angebot) beginnen auf der Höhe der Anschrift von Seite 1 statt direkt unter dem Briefkopf (Abstand `.folgeabstand` im wiederholten Tabellenkopf, auf Seite 1 mit negativem Rand ausgeglichen). Test `pruefstand/erp_ls_mehrseitig.py`.
