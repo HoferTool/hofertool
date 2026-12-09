@@ -24,6 +24,7 @@ import { artikelAusKalkulation } from "./erp/KalkTab.jsx";
 import { useListeAnzeigen } from "./erp/teile.jsx";
 import { useSortierung, sortiert, sortPfeil } from "../teile/sortieren.js";
 import { useSpalten } from "./erp/spalten.jsx";
+import { useLagerSchlank, lagerZellen } from "./erp/lagerSpalten.jsx";
 import { winkalkBauen, vonWinkalk } from "../daten/winkalkBau.js";
 import {
   z, chf, stundensatz, staffelRechnen, leereKalkulation, kalkulationenLaden, kalkulationLaden, kalkVorschau, kalkPreiseText, maschinenLaden,
@@ -219,14 +220,18 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
   });
   // Spaltenkopf antippen sortiert alle Treffer, nicht nur die gezeigten 200 (seit 1.898.0)
   const [sort, sortKlick] = useSortierung();
+  const ld = useLagerSchlank(gefunden.length > 0);
+  const lagerVon = (k) => (ld ? lagerZellen(ld, ld.nachNr.get(String(k.artikel || "").trim()) || []) : { zellen: ["…", ""], sort: ["", ""] });
   const kalkSortText = (k, i) => {
     const v = k.vorschau || {};
     return i === 0 ? k.nr || "" : i === 1 ? k.kunde || "" : i === 2 ? (k.artikel || "") + " " + ((k.kopf && k.kopf.bezeichnung) || "")
       : i === 3 ? String((v.mengen || [])[0] ?? "") : i === 4 ? (v.preis != null ? String(v.preis) : "")
-      : k.geaendert_am ? String(Date.parse(k.geaendert_am) || "") : "";
+      : i === 5 ? (k.geaendert_am ? String(Date.parse(k.geaendert_am) || "") : "") : lagerVon(k).sort[i - 6];
   };
   const reihe = sortiert(gefunden, sort, kalkSortText);
-  const KOPF = [["Nr."], ["Kunde"], ["Artikel"], ["Staffeln"], ["Preis", "rechts"], ["Geändert"]];
+  // Lagerbestand und Lagerplatz des Artikels im HOFER-ERP (seit 1.1146.0, wie in allen Listen);
+  // schlank nachgeladen, erst wenn die Liste etwas zeigt
+  const KOPF = [["Nr."], ["Kunde"], ["Artikel"], ["Staffeln"], ["Preis", "rechts"], ["Geändert"], ["Lagerbestand", "rechts"], ["Lagerplatz"]];
   // Eigene Spaltenordnung je Person (spalten.jsx); vor jedem frühen return
   const sp = useSpalten("kalkulation", KOPF.map((k) => k[0]));
 
@@ -332,7 +337,7 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
              !gefunden.length ? <p className="hinweis" id="kalk-nichts">Keine Kalkulation gefunden.</p> :
             <table className="tabelle kalk-liste">
               <thead><tr>{sp.reihe.map((i) => { const [t, kl] = KOPF[i]; return <th key={t} className={(kl ? kl + " " : "") + "erp-sortkopf" + (sort && sort.spalte === i ? " erp-sortkopf--an" : "")}
-                {...sp.kopfAttr(i)} data-erp-sort={i} title="Antippen sortiert" onClick={() => sortKlick(i)}>{t}{sortPfeil(sort, i)}</th>; })}{sp.knopf}</tr></thead>
+                {...sp.kopfAttr(i)} data-erp-sort={i} title="Antippen sortiert" onClick={() => sortKlick(i)}>{t}{sortPfeil(sort, i)}{sp.griff(i)}</th>; })}{sp.knopf}</tr></thead>
               <tbody>
                 {reihe.slice(0, 200).map((k) => {
                   const v = k.vorschau || {};
@@ -343,6 +348,7 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
                     <td key="staffeln" className={"kalk-liste__staffeln" + (kalkMitStaffelpreisen(v) ? " kalk-liste__staffeln--doppelt" : "")}>{(v.mengen || []).map((m) => chf(m, 0)).join(" / ")}</td>,
                     <td key="preis" className="rechts kalk-liste__preis">{kalkPreisZelle(v)}</td>,
                     <td key="datum" className="kalk-liste__datum">{alt.datumZeitKurz ? alt.datumZeitKurz(k.geaendert_am) : ""}</td>,
+                    ...(() => { const l = lagerVon(k); return [<td key="lb" className="rechts kalk-liste__lager">{l.zellen[0]}</td>, <td key="lp" className="kalk-liste__lager">{l.zellen[1]}</td>]; })(),
                   ];
                   return (
                     // Die Klassen je Zelle braucht das Handy: dort wird jede Zeile ein Kärtchen (seit 1.237.1)

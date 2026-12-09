@@ -370,7 +370,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
       const ix = x && posIdx(d, x);
       const k = x ? kundenNummern(d, [x]) : { bz: [], ka: [], zn: [], mat: [] };
       return {
-        key: b.id + ":" + (x ? x.id : ""), klasse: stand[1] + (i ? " erp-pos-folge" : ""), klick: () => belegOeffnen(d, neu, b),
+        key: b.id + ":" + (x ? x.id : ""), artikel: x ? x.artikel_id : null, klasse: stand[1] + (i ? " erp-pos-folge" : ""), klick: () => belegOeffnen(d, neu, b),
         zellen: [<b>{b.nr}</b>, x ? x.pos ?? "" : "", datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
           x ? (a ? a.nr + (ix ? " " + ix : "") : x.text || "") : "",
           <span data-erp-bezeichnung="">{k.bz.join(", ")}</span>, <span data-erp-kunden-art="">{k.ka.join(", ")}</span>,
@@ -387,7 +387,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     return pos.map((z, i) => {
       const k = kundenNummern(d, [z]);
       return {
-        key: b.key + ":" + i, klasse: "erp-gewatec" + (i ? " erp-pos-folge" : ""), klick: () => gwBelegOeffnen(d, b.typ, b.nr),
+        key: b.key + ":" + i, artikel: z.artikel_id, klasse: "erp-gewatec" + (i ? " erp-pos-folge" : ""), klick: () => gwBelegOeffnen(d, b.typ, b.nr),
         zellen: [<b>{b.nr}</b>, (z.daten && z.daten.pos) || "", datumText(b.datum), gwPartner(d, b), gwArtikel(d, z) || "",
           k.bz.join(", "), k.ka.join(", "), k.zn.join(", "), k.mat.join(", "), kurzListe(posBest({}, z)),
           mengeText(Number(z.menge) || 0) + (z.einheit ? " " + z.einheit : ""), chf(gwBetrag(z) || 0), stand],
@@ -414,10 +414,10 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
           <label className="feld-haken" data-erp-fa-filter="verp" title="Ohne Gebinde HoCo und Stulpschachtel"><input type="checkbox" checked={zf.verp} onChange={(e) => zfUm("verp", e.target.checked)} /><span>Mit Spez. Verpackung</span></label></span>}
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
-      {mitKunde ? <Tabelle name={"belege.pos." + typ} kopf={posKopf}
+      {mitKunde ? <Tabelle name={"belege.pos." + typ} kopf={posKopf} lager={d}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.flatMap(({ b, stand }) => posZeilenHt(b, stand)).concat(gwListe.flatMap(posZeilenGw))} /> :
-      <Tabelle name={"belege." + typ} kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(zusatzKopf).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
+      <Tabelle name={"belege." + typ} lager={d} kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(zusatzKopf).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
           .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
@@ -425,7 +425,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
           const art = pos.map((x) => { const a = d.artikelMap.get(x.artikel_id); const ix = posIdx(d, x); return a ? a.nr + (ix ? " " + ix : "") : x.text; })
             .filter(Boolean);
           return mitZert({
-            key: b.id, klasse: stand[1], klick: () => belegOeffnen(d, neu, b),
+            key: b.id, artikel: pos.map((x) => x.artikel_id), klasse: stand[1], klick: () => belegOeffnen(d, neu, b),
             zellen: [<b>{b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)) + (b.art === "rahmen" ? " · Rahmen" : ""),
               art.slice(0, 3).join(", ") + (art.length > 3 ? " …" : ""),
               ...zusatzZellen(b, pos),
@@ -1592,7 +1592,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
     return { id: p.id, an: !zuLs && offen > 0 && ch.length > 0, faellig: fw.length ? fw[0][0] : "", teile: chargenVorschlag(ch, Math.min(vor, lager)) };
   }));
   const [laeuft, setLaeuft] = useState(false);
-  // Suche in der Liste (seit 1.1145.0, Patrick 9. Dezember 2026: „beim lieferschein position hinzufügen, will ich in
+  // Suche in der Liste (seit 1.1147.0, Patrick 9. Dezember 2026: „beim lieferschein position hinzufügen, will ich in
   // der liste suchen können. wenn es viele aufträge hat, ist es unübersichtlich“). Die Auswahl hängt an w, nicht an
   // der Anzeige: Gefilterte Zeilen behalten ihren Haken, angehakte bleiben immer sichtbar.
   const [suche, setSuche] = useState("");

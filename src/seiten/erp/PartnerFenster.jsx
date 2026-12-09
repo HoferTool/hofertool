@@ -200,8 +200,8 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
 
       {reiter === "belege" && <PartnerBelege d={d} p={p} belege={belege} aussen={aussen} />}
 
-      {reiter === "artikel" && <GTabelle kopf={["Artikel", "Index", "Matchcode", "Zeichnung"]} leer="Noch keine Artikel."
-        zeilen={artikel.map((a) => ({ key: a.id, klick: () => artikelFensterOeffnen(d, aussen, a),
+      {reiter === "artikel" && <GTabelle lager={d} kopf={["Artikel", "Index", "Matchcode", "Zeichnung"]} leer="Noch keine Artikel."
+        zeilen={artikel.map((a) => ({ key: a.id, artikel: a.id, klick: () => artikelFensterOeffnen(d, aussen, a),
           zellen: [<b>{a.nr}</b>, a.idx || "–", a.bezeichnung || "", a.zeichnung || ""] }))} />}
     </GFenster>
   );

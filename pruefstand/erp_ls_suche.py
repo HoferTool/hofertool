@@ -1,4 +1,4 @@
-# Suche im Fenster „Positionen zu Lieferschein“ (1.1145.0, Patrick 9. Dezember 2026: „beim lieferschein position
+# Suche im Fenster „Positionen zu Lieferschein“ (1.1147.0, Patrick 9. Dezember 2026: „beim lieferschein position
 # hinzufügen, will ich in der liste suchen können“). Angehakte Positionen bleiben beim Filtern erhalten und sichtbar.
 # Erfundene Daten.
 import time, re, os, struct, zlib

@@ -8,7 +8,7 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1145.0 (9. Dezember 2026): Suche beim Lieferschein „Positionen hinzufügen“
+## 1.1147.0 (9. Dezember 2026): Suche beim Lieferschein „Positionen hinzufügen“
 
 - Fenster „Positionen zu Lieferschein“ (und „Lieferschein aus Auftrag“ mit mehreren Positionen): Suchfeld oben filtert nach Auftragsnr., Bestellnr. Kunde, Artikelnr., Bezeichnung, Kunden-Art.-Nr., Zeichnung, Material und Lieferplan-Bemerkungen. Angehakte Positionen bleiben immer sichtbar und behalten Menge und Charge; daneben „x von y angezeigt, z angehakt“. Prüfstand `erp_ls_suche.py`.
 
@@ -2442,3 +2442,10 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 - Kalkulationsliste: Spalte „Preis“ zeigt je Staffel „Menge Stk  Preis“ statt nur den ersten Preis (Vorschau speichert neu `preise`, gleiche Reihenfolge wie `mengen`). 7'194 von 7'384 bestehenden Kalkulationen einmalig nachgetragen; 190, deren gespeicherter Preis nicht mehr zur heutigen Rechnung passt, zeigen bis zum nächsten Speichern nur den ersten Preis. Auf dem Handy stehen die Mengen nur noch beim Preis.
 - Frühere Kalkulationen eines Artikels (Reiter Kopfdaten): alle Staffeln mit Preis (`kalkPreiseText`), Klick öffnet die Kalkulation (fragt bei Änderungen wie sonst). Auch im ERP-Artikel im Kalkulationsmenü. Test `pruefstand/kalk_staffelpreise.py`.
+
+## 1.1145.0 (9. Dezember 2026)
+
+- ERP-Listen (alle mit ⋮ im Spaltenkopf, auch Kalkulationsliste und Journale): Spaltenbreite am rechten Rand des Spaltenkopfs ziehen, je Person gemerkt (alle Geräte; Handy merkt eigene Breiten). Doppelklick auf den Rand macht die Spalte wieder automatisch, „Zurücksetzen“ im ⋮ setzt auch die Breiten zurück. Ziehen am Kopf verschiebt weiterhin die Spalte. Test `pruefstand/erp_spalten_breite.py`.
+## 1.1146.0 (9. Dezember 2026)
+
+- ERP-Listen: Spalten „Lagerbestand“ und „Lagerplatz“ des Artikels in allen Suchreitern mit Artikeln (Angebote, Aufträge, Lieferscheine, Rechnungen, Bestellungen, Fertigung samt Gewatec-Zeilen, Logistik-Listen, Artikel, Arbeitspläne, Artikel beim Partner, Kalkulationsliste). Über ⋮ ausblendbar und verschiebbar. Mehrere Plätze: grösster zuerst, höchstens zwei, dann „+n“, alle mit Menge im Hinweis beim Darüberfahren. Belege mit mehreren Artikeln: „Nr: Menge“ nur der Artikel mit Bestand. Gerechnet einmal je Datenstand (`src/seiten/erp/lagerSpalten.jsx`, Zeilen geben `artikel` mit, Tabelle/GTabelle mit `lager={d}`); Kalkulation lädt Bewegungen, Plätze und Artikel-Nr. schlank nach, erst wenn die Liste etwas zeigt. Im Artikel-Stamm ersetzt „Lagerbestand“ die alte Spalte „Bestand“. Test `pruefstand/erp_lager_spalten.py`.

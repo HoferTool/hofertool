@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useSortierung, sortiert, zellText, sortPfeil } from "../../teile/sortieren.js";
 import { alt } from "../../bruecke.jsx";
+import { mitLager } from "./lagerSpalten.jsx";
 import { useSpalten } from "./spalten.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
@@ -148,15 +149,17 @@ function Formular({ titel, felder, wert, speichern, loeschen, zu, breit, gross }
 // höchste Nr., Patrick 4. Dezember 2026).
 // name: Kennung der Liste für die eigene Spaltenordnung (spalten.jsx);
 // ohne Namen gilt eine aus den ersten Spaltentiteln.
-export function Tabelle({ kopf, zeilen, leer, max, name }) {
+export function Tabelle({ kopf: kopf0, zeilen: zeilen0, leer, max, name, lager }) {
   const [sort, sortKlick] = useSortierung();
+  // Lagerbestand und Lagerplatz des Artikels je Zeile (lagerSpalten.jsx)
+  const [kopf, zeilen] = mitLager(lager, kopf0, zeilen0);
   const sp = useSpalten(name, kopf);
   if (!zeilen.length) return <div className="karte karte--hinweis"><p>{leer || "Noch keine Einträge."}</p></div>;
   const reihe = max != null ? sortiert(zeilen, sort, sortText).slice(0, max) : sortiert(zeilen, sort, sortText);
   return (
     <div className="erp-tabelle-huelle">
       <table className="erp-tabelle">
-        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} attr={sp.kopfAttr(i)} />)}{sp.knopf}</tr></thead>
+        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} attr={sp.kopfAttr(i)} griff={sp.griff(i)} />)}{sp.knopf}</tr></thead>
         <tbody>{reihe.map((z) => (
           <tr key={z.key} className={(z.klick ? "erp-klick" : "") + (z.klasse ? " " + z.klasse : "")}
             onClick={z.klick} data-erp-zeile={z.key}>
@@ -171,10 +174,11 @@ export const sortText = (z, i) => (z.sort && z.sort[i] != null ? String(z.sort[i
 
 // Spaltenkopf zum Antippen; ohne Titel (z. B. Häkchen-Spalte) nicht sortierbar
 // attr: zusätzliche Eigenschaften, z. B. zum Ziehen der Spalte (spalten.jsx)
-export function SortKopf({ k, i, sort, klick, className, attr }) {
-  if (!zellText(k).trim()) return <th className={className} {...(attr || {})}>{k}</th>;
+// griff: Rand zum Einstellen der Spaltenbreite (spalten.jsx)
+export function SortKopf({ k, i, sort, klick, className, attr, griff }) {
+  if (!zellText(k).trim()) return <th className={className} {...(attr || {})}>{k}{griff}</th>;
   return <th className={(className ? className + " " : "") + "erp-sortkopf" + (sort && sort.spalte === i ? " erp-sortkopf--an" : "")}
-    {...(attr || {})} data-erp-sort={i} title="Antippen sortiert" onClick={() => klick(i)}>{k}{sortPfeil(sort, i)}</th>;
+    {...(attr || {})} data-erp-sort={i} title="Antippen sortiert" onClick={() => klick(i)}>{k}{sortPfeil(sort, i)}{griff}</th>;
 }
 
 export function Suche({ wert, setzen, platzhalter, fokus }) {

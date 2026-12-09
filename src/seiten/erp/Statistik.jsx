@@ -172,7 +172,7 @@ function Journal({ d, neu, typ }) {
     </div>
     <div className="gf-tab-huelle journal__tabelle">
       <table className="gf-tab">
-        <thead><tr><th></th>{sp.reihe.map((i) => <SortKopf key={i} k={spalten[i][0]} i={i + 1} sort={sort} klick={sortKlick} className={RECHTS.includes(i) ? "rechts" : ""} attr={sp.kopfAttr(i)} />)}{sp.knopf}</tr></thead>
+        <thead><tr><th></th>{sp.reihe.map((i) => <SortKopf key={i} k={spalten[i][0]} i={i + 1} sort={sort} klick={sortKlick} className={RECHTS.includes(i) ? "rechts" : ""} attr={sp.kopfAttr(i)} griff={sp.griff(i)} />)}{sp.knopf}</tr></thead>
         <tbody>
           {!reihe.length && <tr><td colSpan={sp.reihe.length + 2} className="gf-tab__leer">Keine Zeilen für diese Filter.</td></tr>}
           {reihe.slice(0, 2000).map((z) => <tr key={z.key} className={"erp-klick" + (z.echt ? "" : " erp-gewatec") + (mark.has(z.key) ? " gewaehlt" : "")}

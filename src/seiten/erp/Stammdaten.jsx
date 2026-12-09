@@ -1,5 +1,6 @@
 // Test ERP: Stammdaten (Lieferanten, Kunden, Artikel mit Index, Betriebsmittel,
 // Prüfmittel, Liefer- und Zahlungsbedingungen, Lager, Arbeitspläne)
+import { lagerZellen, LAGER_KOPF } from "./lagerSpalten.jsx";
 import { lbKatText } from "../../daten/lieferantenListe.js";
 import { useState } from "react";
 import { alt, useDaten } from "../../bruecke.jsx";
@@ -219,8 +220,9 @@ export function Artikel({ d, neu }) {
   gemerkt.artArt = art;
   const [listeAn, listeHaken] = useListeAnzeigen("artikel-" + art);
   const ohneSuche = (s) => ohneSuche0(s) && !listeAn;
-  const best = new Map();
-  bestand(d).forEach((e) => best.set(e.artikel_id, (best.get(e.artikel_id) || 0) + e.menge));
+  // Lagerbestand und Lagerplatz wie in allen Listen (lagerSpalten.jsx, seit 1.1146.0); früher nur „Bestand“
+  const lz = (a) => lagerZellen(d, a.id);
+  const lzSort = (a, bei) => { const s = []; const l = lz(a); s[bei] = l.sort[0]; s[bei + 1] = l.sort[1]; return s; };
   const ohneBegriff = !String(suche || "").trim();
   const liste = ohneSuche(suche) ? [] : d.artikel.filter((a) => a.art === art)
     // Ohne Suchbegriff bei Hofer-Artikeln nur 10000-0001 bis 10900-9999, mit Suche alle (Wunsch Patrick 4. Dezember 2026)
@@ -241,19 +243,19 @@ export function Artikel({ d, neu }) {
         {listeHaken}
       </div>
       {!ohneSuche(suche) && <p className="klein" data-erp-art-anzahl="">{alt.zahlText(liste.length)} Artikel{ohneBegriff && art === "hofer" ? " (Nr. 10000-0001 bis 10900-9999, Suche zeigt alle)" : ""}</p>}
-      <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunden-Art.-Nr.", "Material", "Kunde", "Preis", "Bestand", "AP", ""]
-        : ["Artikel-Nr.", "Bezeichnung", "Werkstoff", "Einheit", "Preis", "Bestand"]}
+      <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunden-Art.-Nr.", "Material", "Kunde", "Preis", ...LAGER_KOPF, "AP", ""]
+        : ["Artikel-Nr.", "Bezeichnung", "Werkstoff", "Einheit", "Preis", ...LAGER_KOPF]}
         max={anzahl} zeilen={liste.map((a) => ({ key: a.id, klasse: a.aktiv ? "" : "erp-blass",
-          klick: () => artikelFensterOeffnen(d, neu, a),
+          klick: () => artikelFensterOeffnen(d, neu, a), sort: lzSort(a, art === "hofer" ? 8 : 5),
           zellen: art === "hofer"
             // Kunden-Art.-Nr. und Material als Spalte, weil die Suche sie findet (seit 1.1054.0, Patrick 3. Dezember 2026)
             ? [<b>{a.nr}</b>, a.idx || "–", a.bezeichnung || "", a.zeichnung || "",
               <span data-erp-art-kundennr="">{(a.daten || {}).kunden_nr || (a.daten || {}).ident || ""}</span>, <span data-erp-art-material="">{artikelMaterial(d, a)}</span>, (d.partnerMap.get(a.kunde_id) || {}).name || "",
               a.preis != null ? <>{chf(a.preis)} <small>{peKurz((a.daten || {}).pe)}</small>{((a.daten || {}).preisliste || {}).kalkulation_nr ? <small> · {a.daten.preisliste.kalkulation_nr}</small> : null}</> : "",
-              mengeText(best.get(a.id) || 0), (a.arbeitsplan || []).length || "",
+              ...lz(a).zellen, (a.arbeitsplan || []).length || "",
               <button className="knopf knopf--klein" title="Neuen Index setzen, der Artikel bleibt derselbe"
                 onClick={(e) => { e.stopPropagation(); neuerIndex(d, a, neu); }}>Neuer Index</button>]
-            : [<b>{a.nr}</b>, a.bezeichnung || "", [...new Set([(a.daten || {}).material, (a.daten || {}).werkstoff, (a.daten || {}).wkst_nr].filter(Boolean))].join(" · "), a.einheit, a.preis != null ? chf(a.preis) : "", mengeText(best.get(a.id) || 0)] }))} />
+            : [<b>{a.nr}</b>, a.bezeichnung || "", [...new Set([(a.daten || {}).material, (a.daten || {}).werkstoff, (a.daten || {}).wkst_nr].filter(Boolean))].join(" · "), a.einheit, a.preis != null ? chf(a.preis) : "", ...lz(a).zellen] }))} />
       {liste.length > anzahl && <button className="knopf" onClick={() => setAnzahl(anzahl + 200)}>Mehr zeigen</button>}
     </>
   );
@@ -481,9 +483,9 @@ function Arbeitsplaene({ d, neu }) {
   return (
     <>
       <div className="mat-kopf"><Suche wert={suche} setzen={setSuche} platzhalter="Artikel suchen, um einen Arbeitsplan anzulegen …" /></div>
-      <Tabelle kopf={["Artikel", "Index", "Bezeichnung", "Arbeitsgänge", "Aus Kalkulation"]}
+      <Tabelle lager={d} kopf={["Artikel", "Index", "Bezeichnung", "Arbeitsgänge", "Aus Kalkulation"]}
         leer="Noch keine Arbeitspläne. In der offenen Kalkulation „Artikel und Arbeitsplan übernehmen“ oder hier einen Artikel suchen."
-        zeilen={liste.map((a) => ({ key: a.id, klick: () => artikelFensterOeffnen(d, neu, a, { reiter: "arbeitsplan" }),
+        zeilen={liste.map((a) => ({ key: a.id, artikel: a.id, klick: () => artikelFensterOeffnen(d, neu, a, { reiter: "arbeitsplan" }),
           zellen: [<b>{a.nr}</b>, a.idx || "–", a.bezeichnung || "", (a.arbeitsplan || []).map((x) => x.bez).join(" → "), a.kalkulation_id ? "ja" : ""] }))} />
     </>
   );

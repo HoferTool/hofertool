@@ -334,10 +334,10 @@ function WareneingangZa({ d, neu }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="Bestellung, Lieferant, Artikel …" />
       </div>
       <p className="klein">Zeile antippen bucht den Wareneingang: Menge, Charge und Lagerplatz eingeben. Die Bestellnummer öffnet die Bestellung.</p>
-      <Tabelle kopf={["Fällig", "Bestellung", "Lieferant", "Artikel", "Bestellt", "Eingegangen", "Offen"]}
+      <Tabelle lager={d} kopf={["Fällig", "Bestellung", "Lieferant", "Artikel", "Bestellt", "Eingegangen", "Offen"]}
         leer="Keine offenen Bestellungen ZA extern."
         zeilen={liste.map(({ b, p, ein, offen }) => ({
-          key: p.id, klasse: p.termin && p.termin < heute() ? "erp-rot" : "", klick: () => buchen(b),
+          key: p.id, artikel: p.artikel_id, klasse: p.termin && p.termin < heute() ? "erp-rot" : "", klick: () => buchen(b),
           sort: [p.termin || ""],
           zellen: [p.termin ? datumText(p.termin) : "–",
             <a href="#" data-logi-beleg={b.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, b); }}>{b.nr}</a>,
@@ -362,10 +362,10 @@ function ZaAnlegen({ d, neu }) {
           onClick={() => fensterOeffnen((zu) => <ZaAusArbeitsplan d={d} neu={neu} zu={zu} />)}>Ohne FA: aus Arbeitsplan</button>
       </div>
       <p className="klein">Zeile antippen öffnet eine neue Bestellung ZA extern, ausgefüllt aus dem FA und dem Arbeitsplan: Lieferant, Artikel, Menge und Termin aus der Pauschalzeit. Prüfen und speichern. Die FA-Nummer öffnet den FA. Nur im Einzelfall ohne FA: „Ohne FA: aus Arbeitsplan“.</p>
-      <Tabelle kopf={["FA", "Artikel", "Menge", "Arbeitsgang", "Lieferant", "Pauschal", "Termin"]}
+      <Tabelle lager={d} kopf={["FA", "Artikel", "Menge", "Arbeitsgang", "Lieferant", "Pauschal", "Termin"]}
         leer="Keine offenen externen Arbeitsgänge."
         zeilen={liste.map((x) => ({
-          key: x.fa.id + "|" + x.pos, klick: () => zaNeu(d, neu, x),
+          key: x.fa.id + "|" + x.pos, artikel: x.p && x.p.artikel_id, klick: () => zaNeu(d, neu, x),
           zellen: [<a href="#" data-logi-fa={x.fa.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, x.fa); }}>{x.fa.nr}</a>,
             x.p ? artikelText(d.artikelMap.get(x.p.artikel_id)) + (posIdx(d, x.p) ? " · Index " + posIdx(d, x.p) : "") : "–",
             x.p ? mengeText(x.p.menge) : "–",
@@ -400,9 +400,9 @@ function ZaAusArbeitsplan({ d, neu, zu }) {
       <p className="klein">Hofer-Artikel suchen (mindestens 2 Zeichen), dann den externen Arbeitsgang antippen. Die Menge trägst du in der Bestellung ein.</p>
       <Suche wert={suche} setzen={setSuche} platzhalter="Artikel-Nr. oder Bezeichnung …" fokus />
       {listeHaken}
-      <Tabelle kopf={["Artikel", "Arbeitsgang", "Lieferant", "Pauschal"]}
+      <Tabelle lager={d} kopf={["Artikel", "Arbeitsgang", "Lieferant", "Pauschal"]}
         leer={suche.trim().length >= 2 || listeAn ? "Kein Artikel mit externem Arbeitsgang gefunden." : "Suchbegriff eingeben oder „Liste anzeigen“ anhaken."}
-        zeilen={z.map((x) => ({ key: x.a.id + "|" + x.pos, klick: () => { zu(); zaNeu(d, neu, x); },
+        zeilen={z.map((x) => ({ key: x.a.id + "|" + x.pos, artikel: x.a.id, klick: () => { zu(); zaNeu(d, neu, x); },
           zellen: [artikelText(x.a), x.pos + " " + [x.ag.code || x.ag.ag_code, x.ag.bez].filter(Boolean).join(" "),
             x.lief ? partnerText(x.lief) : (x.ag.maschine || "–"), x.ag.pauschal ? x.ag.pauschal + " " + (x.ag.pauschal_einheit || "") : "–"] }))} />
       <div className="dialog-knoepfe"><button type="button" className="knopf knopf--still" onClick={zu}>Schliessen</button></div>
@@ -455,10 +455,10 @@ function Einlagern({ d, neu }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="FA, Kunde, Artikel, Maschine …" />
       </div>
       <p className="klein">Zeile antippen meldet Teile des FA fertig und lagert sie ein: Menge, Lagerart und Lagerplatz eingeben. Die FA-Nummer öffnet den FA, die Auftragsnummer zeigt den Lieferplan.</p>
-      <Tabelle kopf={["FA", "Auftrag", "Kunde", "Artikel", "Stand", "Planwand", "Soll", "Stückzahl", "Eingelagert", "Offen"]}
+      <Tabelle lager={d} kopf={["FA", "Auftrag", "Kunde", "Artikel", "Stand", "Planwand", "Soll", "Stückzahl", "Eingelagert", "Offen"]}
         leer="Keine offenen Fertigungsaufträge."
         zeilen={liste.map(({ b, p, ein, offen, pw }) => ({
-          key: p.id, klick: () => buchen(b),
+          key: p.id, artikel: p.artikel_id, klick: () => buchen(b),
           zellen: [<a href="#" data-logi-fa={b.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, b); }}>{b.nr}</a>,
             (() => { const au = b.bezug_id && d.belegMap.get(b.bezug_id); return au
               ? <a href="#" data-logi-auftrag={au.nr} title="Lieferplan zeigen" onClick={(e) => { e.preventDefault(); e.stopPropagation(); lieferplan(b, p); }}>{au.nr}</a> : "–"; })(),
@@ -526,14 +526,14 @@ function WbgDrucken({ d, neu }) {
       </div>
       <p className="klein">Mit − und + die Anzahl wählen, „Drucken“ schickt die WBG sofort an den Drucker der Spedition. Zeile antippen zeigt die WBG zuerst an.
         {spedi === "" && <b className="erp-rot"> Kein Drucker Spedition gewählt (Einstellungen → Dokumente).</b>}</p>
-      <Tabelle kopf={["FA", "Kunde", "Artikel", "Planwand", "WBG", "Anzahl / Drucken"]}
+      <Tabelle lager={d} kopf={["FA", "Kunde", "Artikel", "Planwand", "WBG", "Anzahl / Drucken"]}
         leer="Keine offenen FAs mit Auftrag auf der Planwand."
         zeilen={liste.map((b) => {
           const p = (d.posJe.get(b.id) || []).find((x) => x.artikel_id);
           const pw = b.daten.planwand;
           const url = wbg && wbg.get(pw.job_id);
           return {
-            key: b.id, klick: url ? () => ansehen(b, url) : undefined,
+            key: b.id, artikel: p && p.artikel_id, klick: url ? () => ansehen(b, url) : undefined,
             zellen: [<a href="#" data-logi-fa={b.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, b); }}>{b.nr}</a>,
               partnerText(d.partnerMap.get(b.partner_id)),
               p ? artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : "") : "–",
@@ -576,10 +576,10 @@ function LieferscheinAnlegen({ d, neu }) {
       </div>
       <p className="klein">Zeile antippen erstellt den Lieferschein für diese Position: Menge und Charge wählen, speichern. Die Auftragsnummer öffnet den Auftrag.</p>
       {/* Bestellnr. Kunde als Spalte, weil die Suche sie findet (seit 1.1054.0) */}
-      <Tabelle kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Bestellnr. Kunde", "Offen", "Am Lager"]}
+      <Tabelle lager={d} kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Bestellnr. Kunde", "Offen", "Am Lager"]}
         leer={alle ? "Keine offenen Auftragspositionen." : "Nichts lieferbar: keine offene Position mit Teilen am Lager."}
         zeilen={liste.map(({ b, p, offen, faellig, lager }) => ({
-          key: p.id, klasse: faellig && faellig < heute() ? "erp-rot" : (lager > 0 ? "" : "erp-blass"),
+          key: p.id, artikel: p.artikel_id, klasse: faellig && faellig < heute() ? "erp-rot" : (lager > 0 ? "" : "erp-blass"),
           klick: lager > 0 ? () => liefern(b, p) : undefined, sort: [faellig || ""],
           zellen: [faellig ? datumText(faellig) : "auf Abruf / –",
             <a href="#" data-logi-beleg={b.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, b); }}>{b.nr}</a>,
@@ -628,12 +628,12 @@ function Vorschriften({ d, neu }) {
         {listeHaken}
       </div>
       <p className="klein">Zeile antippen öffnet den Artikel im Reiter Vorschriften.</p>
-      <Tabelle kopf={["Artikel", "Kunde", "Verpackung", "Liefervorschriften", "Beilagen"]}
+      <Tabelle lager={d} kopf={["Artikel", "Kunde", "Verpackung", "Liefervorschriften", "Beilagen"]}
         leer={leer ? sucheLeer("Artikel mit Vorschriften") : "Kein Artikel mit Vorschriften gefunden."}
         zeilen={liste.map((a) => {
           const v = (a.daten || {}).vorschriften || {}, b = beilagenVon(d, a);
           return {
-            key: a.id, klick: () => artikelFensterOeffnen(d, neu, a, { reiter: "vorschriften" }), sort: [a.nr],
+            key: a.id, artikel: a.id, klick: () => artikelFensterOeffnen(d, neu, a, { reiter: "vorschriften" }), sort: [a.nr],
             zellen: [<b>{a.nr}</b>, kunde(a), kurz(v.verpackung), kurz(v.liefer),
               [b.materialattest && "Materialattest", b.pruefbericht && "Prüfbericht"].filter(Boolean).join(", ")],
           };
@@ -691,10 +691,10 @@ function AktuellExtern({ d, neu }) {
       </div>
       <p className="klein">Teile bei Lieferanten für Zusatzarbeit (ZA extern): bestellt minus schon zurück. Im Lager wird dabei nichts gebucht. Zeile antippen öffnet die Bestellung.
         {summe.size > 0 && <> Total: {[...summe.entries()].map(([id, n]) => (d.partnerMap.get(id) || {}).name + " " + mengeText(n)).join(" · ")}</>}</p>
-      <Tabelle kopf={["Lieferant", "Bestellung", "FA", "Artikel", "Arbeitsgang", "Draussen", "Seit", "Zurück erwartet"]}
+      <Tabelle lager={d} kopf={["Lieferant", "Bestellung", "FA", "Artikel", "Arbeitsgang", "Draussen", "Seit", "Zurück erwartet"]}
         leer="Im Moment ist nichts extern."
         zeilen={liste.map(({ b, p, offen }) => ({
-          key: p.id, klick: () => belegOeffnen(d, neu, b), klasse: p.termin && p.termin < heute() ? "erp-rot" : "", sort: [null, null, null, null, null, null, b.datum || "", p.termin || ""],
+          key: p.id, artikel: p.artikel_id, klick: () => belegOeffnen(d, neu, b), klasse: p.termin && p.termin < heute() ? "erp-rot" : "", sort: [null, null, null, null, null, null, b.datum || "", p.termin || ""],
           zellen: [lief(b), b.nr, (b.daten || {}).fa_nr || "–",
             artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : ""),
             p.text || "", <b>{mengeText(offen)}</b>, b.datum ? datumText(b.datum) : "–", p.termin ? datumText(p.termin) : "–"],

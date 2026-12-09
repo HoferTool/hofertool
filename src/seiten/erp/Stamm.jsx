@@ -11,6 +11,7 @@ import { createContext, useContext, useRef, useState, useEffect } from "react";
 import { speichernFragen } from "../../teile/Dialoge.jsx";
 import { useSortierung, sortiert } from "../../teile/sortieren.js";
 import { SortKopf, sortText } from "./teile.jsx";
+import { mitLager } from "./lagerSpalten.jsx";
 import { useSpalten } from "./spalten.jsx";
 
 const MenueKontext = createContext(null);
@@ -132,15 +133,17 @@ export function Gruppe({ titel, children, klasse }) {
 // Kleine Tabelle in einem Reiter, Zeilen anwählbar
 // Spaltenkopf antippen sortiert (seit 1.898.0)
 // max: erst sortieren, dann kürzen (sonst sortiert der Kopf nur die gezeigten Zeilen)
-export function GTabelle({ kopf, zeilen, leer, wahl, setWahl, rechts, max, name }) {
+export function GTabelle({ kopf: kopf0, zeilen: zeilen0, leer, wahl, setWahl, rechts, max, name, lager }) {
   const [sort, sortKlick] = useSortierung();
+  // Lagerbestand und Lagerplatz des Artikels je Zeile (lagerSpalten.jsx)
+  const [kopf, zeilen] = mitLager(lager, kopf0, zeilen0);
   // Eigene Spaltenordnung je Person (spalten.jsx)
   const sp = useSpalten(name, kopf);
   const reihe = max != null ? sortiert(zeilen, sort, sortText).slice(0, max) : sortiert(zeilen, sort, sortText);
   return (
     <div className="gf-tab-huelle">
       <table className="gf-tab">
-        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} className={rechts && rechts.includes(i) ? "rechts" : ""} attr={sp.kopfAttr(i)} />)}{sp.knopf}</tr></thead>
+        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} className={rechts && rechts.includes(i) ? "rechts" : ""} attr={sp.kopfAttr(i)} griff={sp.griff(i)} />)}{sp.knopf}</tr></thead>
         <tbody>
           {!zeilen.length && <tr><td colSpan={sp.reihe.length + 1} className="gf-tab__leer">{leer || "Keine Einträge."}</td></tr>}
           {reihe.map((z) => (
