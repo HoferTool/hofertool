@@ -2401,3 +2401,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1135.1 (9. Dezember 2026)
 
 - Fertigung einlagern / abschliessen: zeigt jeden nicht abgeschlossenen FA, auch ohne Sollmenge (Langläufer wie FA 2025008079) oder mit schon erreichter Menge; vorher fielen diese heraus.
+
+## 1.1136.0 (9. Dezember 2026)
+
+- Fertigung einlagern / Fertig melden, „Bisher eingebucht“: neue Spalte „Lagerplatz“, „Lager“ zeigt nur noch die Lagerart (Wunsch Patrick). Gewatec-Fertigmeldungen kennen im Gewatec keinen Platz; angezeigt wird der Platz, an dem der Bestand mit Charge = FA Nr. liegt, sonst die Plätze des Artikels im selben Lagerort. Test `pruefstand/fa_lagerplatz.py`.

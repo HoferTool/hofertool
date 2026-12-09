@@ -1774,6 +1774,29 @@ function MaterialFenster({ d, b, zu, fertig }) {
   );
 }
 
+// Lagerplatz einer Gewatec-Fertigmeldung (1.1136.0, Patrick 9. Dezember 2026: „zeig mir … unter bisher
+// eingebucht auch die lagerplätze der buchungen an“). Die Gewatec-Lagerbewegung kennt nur den Lagerort (FL …),
+// keinen Platz. Der Gewatec-Bestand steht aber seit 1.1133.2 je FA als Charge an seinem Platz; darum die Plätze,
+// an denen von diesem FA noch etwas liegt. Ist davon nichts mehr da, die Plätze des Artikels in diesem Lagerort.
+function gwPlatz(d, a, x, pos) {
+  if (!a) return "–";
+  const lart = x.gw.lager || "";
+  const plaetze = (nurCharge) => {
+    const je = new Map();
+    d.bewegungen.forEach((m) => {
+      if (m.artikel_id !== a.id || (nurCharge && m.charge !== x.charge)) return;
+      // eigene Fertigmeldungen im HOFER-ERP haben ihre eigene Zeile mit ihrem Platz
+      if (m.art === "fertig" && pos && m.position_id === pos.id) return;
+      const l = d.lagerMap.get(m.lager_id);
+      if (!l || !l.platz || (lart && l.lagerart !== lart)) return;
+      je.set(l.platz, (je.get(l.platz) || 0) + (Number(m.menge) || 0));
+    });
+    return [...je].filter(([, n]) => n > 1e-9).map(([pl]) => pl).sort();
+  };
+  const fa = plaetze(true);
+  return (fa.length ? fa : plaetze(false)).join(", ") || "–";
+}
+
 // Fertigmeldung eines FA (umgebaut 1.1130.0, Patrick 9. Dezember 2026): zwei Knöpfe.
 // „Teilfertigmeldung“ bucht ein und lässt den FA offen, „Fertig melden“ bucht ein und
 // schliesst ihn ab. Solange die Gesamtmenge mit dieser Buchung nicht erreicht ist, ist die
@@ -1850,10 +1873,11 @@ export function FertigFenster({ d, b, zu, fertig }) {
         </div>
       )}
       <div data-erp-fm-liste="">
-        <Tabelle kopf={["Wann", "Menge", "Total", "Charge", "Lager", "Wer"]} leer="Noch nichts eingebucht."
+        <Tabelle kopf={["Wann", "Menge", "Total", "Charge", "Lager", "Lagerplatz", "Wer"]} leer="Noch nichts eingebucht."
           zeilen={bisher.map((x, i) => ({ key: x.id, sort: { 0: x.am || "", 2: summen[i] },
             zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), mengeText(summen[i]), x.charge,
-              x.gw ? (x.gw.lager || "") : lagerText(d, x.lager_id),
+              x.gw ? (x.gw.lager || "") : ((d.lagerMap.get(x.lager_id) || {}).lagerart || "–"),
+              x.gw ? gwPlatz(d, a, x, p) : ((d.lagerMap.get(x.lager_id) || {}).platz || "–"),
               x.gw ? "Gewatec" + (x.gw.wer ? " (" + x.gw.wer + ")" : "") : namen.get(x.von) || ""] }))} />
       </div>
     </div>
