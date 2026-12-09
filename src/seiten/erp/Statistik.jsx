@@ -11,6 +11,7 @@ import { teilMerken } from "../../teile/wiederherstellen.js";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { useSortierung, sortiert } from "../../teile/sortieren.js";
 import { SortKopf } from "./teile.jsx";
+import { useSpalten } from "./spalten.jsx";
 import { belegOeffnen, geliefert, bestellArt, abrufVerteilung } from "./Belege.jsx";
 import { useGewatecBelege, gwBelegOeffnen, gwBestellArt } from "./GewatecBelege.jsx";
 import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, belegSumme } from "../../daten/erp.js";
@@ -122,6 +123,8 @@ function Journal({ d, neu, typ }) {
     [auftrag ? "Offener Auftragswert" : "Offener Bestellwert", (z) => chf(z.wert), (z) => z.wert],
   ];
   const RECHTS = [8, 9, 10, 12];
+  // Eigene Spaltenordnung je Person, getrennt für Auftrags- und Bestelljournal
+  const sp = useSpalten("journal." + typ, spalten.map((s) => s[0]));
   const textVon = (z, i) => { const s = spalten[i - 1]; return s ? String(s[2] ? s[2](z) : s[1](z)) : ""; };
   const reihe = sortiert(zeilen, sort, textVon);
   const summeOffen = zeilen.reduce((s, z) => s + z.offen, 0);
@@ -169,14 +172,14 @@ function Journal({ d, neu, typ }) {
     </div>
     <div className="gf-tab-huelle journal__tabelle">
       <table className="gf-tab">
-        <thead><tr><th></th>{spalten.map(([k], i) => <SortKopf key={i} k={k} i={i + 1} sort={sort} klick={sortKlick} className={RECHTS.includes(i) ? "rechts" : ""} />)}</tr></thead>
+        <thead><tr><th></th>{sp.reihe.map((i) => <SortKopf key={i} k={spalten[i][0]} i={i + 1} sort={sort} klick={sortKlick} className={RECHTS.includes(i) ? "rechts" : ""} attr={sp.kopfAttr(i)} />)}{sp.knopf}</tr></thead>
         <tbody>
-          {!reihe.length && <tr><td colSpan={spalten.length + 1} className="gf-tab__leer">Keine Zeilen für diese Filter.</td></tr>}
+          {!reihe.length && <tr><td colSpan={sp.reihe.length + 2} className="gf-tab__leer">Keine Zeilen für diese Filter.</td></tr>}
           {reihe.slice(0, 2000).map((z) => <tr key={z.key} className={"erp-klick" + (z.echt ? "" : " erp-gewatec") + (mark.has(z.key) ? " gewaehlt" : "")}
             data-journal-zeile={z.nr} onDoubleClick={() => oeffnen(z)}>
             <td><input type="checkbox" checked={mark.has(z.key)} onChange={() => markUm(z.key)} aria-label="markieren" /></td>
-            {spalten.map(([, fn], i) => <td key={i} className={RECHTS.includes(i) ? "rechts" : ""} onClick={i === 6 ? () => oeffnen(z) : undefined}>
-              {i === 6 ? <b className="journal__nr">{fn(z)}</b> : fn(z)}</td>)}
+            {sp.reihe.map((i) => { const fn = spalten[i][1]; return <td key={i} className={RECHTS.includes(i) ? "rechts" : ""} onClick={i === 6 ? () => oeffnen(z) : undefined}>
+              {i === 6 ? <b className="journal__nr">{fn(z)}</b> : fn(z)}</td>; })}<td className="erp-spalten-rest" />
           </tr>)}
         </tbody>
       </table>

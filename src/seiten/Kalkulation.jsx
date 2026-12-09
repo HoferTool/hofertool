@@ -23,6 +23,7 @@ import { naechsteNummer, nummernLaden, seitenweise } from "../daten/erp.js";
 import { artikelAusKalkulation } from "./erp/KalkTab.jsx";
 import { useListeAnzeigen } from "./erp/teile.jsx";
 import { useSortierung, sortiert, sortPfeil } from "../teile/sortieren.js";
+import { useSpalten } from "./erp/spalten.jsx";
 import { winkalkBauen, vonWinkalk } from "../daten/winkalkBau.js";
 import {
   z, chf, stundensatz, staffelRechnen, leereKalkulation, kalkulationenLaden, kalkulationLaden, kalkVorschau, maschinenLaden,
@@ -226,6 +227,8 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
   };
   const reihe = sortiert(gefunden, sort, kalkSortText);
   const KOPF = [["Nr."], ["Kunde"], ["Artikel"], ["Staffeln"], ["Preis", "rechts"], ["Geändert"]];
+  // Eigene Spaltenordnung je Person (spalten.jsx); vor jedem frühen return
+  const sp = useSpalten("kalkulation", KOPF.map((k) => k[0]));
 
   // Einmal alle Kalkulationen umbauen: Rüsten von der Maschine ins „Maschine
   // einrichten“ (Wunsch Patrick 28. November 2026, auch die aus dem Gewatec)
@@ -328,20 +331,23 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
              !liste ? <p className="hinweis laedt" id="kalk-laedt">Kalkulationen werden geladen …</p> :
              !gefunden.length ? <p className="hinweis" id="kalk-nichts">Keine Kalkulation gefunden.</p> :
             <table className="tabelle kalk-liste">
-              <thead><tr>{KOPF.map(([t, kl], i) => <th key={t} className={(kl ? kl + " " : "") + "erp-sortkopf" + (sort && sort.spalte === i ? " erp-sortkopf--an" : "")}
-                data-erp-sort={i} title="Antippen sortiert" onClick={() => sortKlick(i)}>{t}{sortPfeil(sort, i)}</th>)}</tr></thead>
+              <thead><tr>{sp.reihe.map((i) => { const [t, kl] = KOPF[i]; return <th key={t} className={(kl ? kl + " " : "") + "erp-sortkopf" + (sort && sort.spalte === i ? " erp-sortkopf--an" : "")}
+                {...sp.kopfAttr(i)} data-erp-sort={i} title="Antippen sortiert" onClick={() => sortKlick(i)}>{t}{sortPfeil(sort, i)}</th>; })}{sp.knopf}</tr></thead>
               <tbody>
                 {reihe.slice(0, 200).map((k) => {
                   const v = k.vorschau || {};
+                  const zellen = [
+                    <td key="nr" className="kalk-liste__nr"><b>{k.nr || "–"}</b></td>,
+                    <td key="kunde" className="kalk-liste__kunde">{k.kunde || "–"}</td>,
+                    <td key="artikel" className="kalk-liste__artikel">{k.artikel || ""}{k.kopf && k.kopf.bezeichnung ? <span className="kalk-klein">{k.kopf.bezeichnung}</span> : null}</td>,
+                    <td key="staffeln" className="kalk-liste__staffeln">{(v.mengen || []).map((m) => chf(m, 0)).join(" / ")}</td>,
+                    <td key="preis" className="rechts kalk-liste__preis">{v.preis != null ? chf(v.preis) + (v.waehrung && v.waehrung !== "CHF" ? " " + v.waehrung : "") + (v.pe > 1 ? " / " + peText(v.pe) : "") : "–"}</td>,
+                    <td key="datum" className="kalk-liste__datum">{alt.datumZeitKurz ? alt.datumZeitKurz(k.geaendert_am) : ""}</td>,
+                  ];
                   return (
                     // Die Klassen je Zelle braucht das Handy: dort wird jede Zeile ein Kärtchen (seit 1.237.1)
                     <tr key={k.id} data-kalk={k.id} className="kalk-liste__zeile" onClick={() => oeffnen(k.id)}>
-                      <td className="kalk-liste__nr"><b>{k.nr || "–"}</b></td>
-                      <td className="kalk-liste__kunde">{k.kunde || "–"}</td>
-                      <td className="kalk-liste__artikel">{k.artikel || ""}{k.kopf && k.kopf.bezeichnung ? <span className="kalk-klein">{k.kopf.bezeichnung}</span> : null}</td>
-                      <td className="kalk-liste__staffeln">{(v.mengen || []).map((m) => chf(m, 0)).join(" / ")}</td>
-                      <td className="rechts kalk-liste__preis">{v.preis != null ? chf(v.preis) + (v.waehrung && v.waehrung !== "CHF" ? " " + v.waehrung : "") + (v.pe > 1 ? " / " + peText(v.pe) : "") : "–"}</td>
-                      <td className="kalk-liste__datum">{alt.datumZeitKurz ? alt.datumZeitKurz(k.geaendert_am) : ""}</td>
+                      {sp.reihe.map((i) => zellen[i])}<td className="erp-spalten-rest" />
                     </tr>);
                 })}
               </tbody>

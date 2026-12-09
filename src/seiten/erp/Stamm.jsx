@@ -11,6 +11,7 @@ import { createContext, useContext, useRef, useState, useEffect } from "react";
 import { speichernFragen } from "../../teile/Dialoge.jsx";
 import { useSortierung, sortiert } from "../../teile/sortieren.js";
 import { SortKopf, sortText } from "./teile.jsx";
+import { useSpalten } from "./spalten.jsx";
 
 const MenueKontext = createContext(null);
 
@@ -131,21 +132,23 @@ export function Gruppe({ titel, children, klasse }) {
 // Kleine Tabelle in einem Reiter, Zeilen anwählbar
 // Spaltenkopf antippen sortiert (seit 1.898.0)
 // max: erst sortieren, dann kürzen (sonst sortiert der Kopf nur die gezeigten Zeilen)
-export function GTabelle({ kopf, zeilen, leer, wahl, setWahl, rechts, max }) {
+export function GTabelle({ kopf, zeilen, leer, wahl, setWahl, rechts, max, name }) {
   const [sort, sortKlick] = useSortierung();
+  // Eigene Spaltenordnung je Person (spalten.jsx)
+  const sp = useSpalten(name, kopf);
   const reihe = max != null ? sortiert(zeilen, sort, sortText).slice(0, max) : sortiert(zeilen, sort, sortText);
   return (
     <div className="gf-tab-huelle">
       <table className="gf-tab">
-        <thead><tr>{kopf.map((k, i) => <SortKopf key={i} k={k} i={i} sort={sort} klick={sortKlick} className={rechts && rechts.includes(i) ? "rechts" : ""} />)}</tr></thead>
+        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} className={rechts && rechts.includes(i) ? "rechts" : ""} attr={sp.kopfAttr(i)} />)}{sp.knopf}</tr></thead>
         <tbody>
-          {!zeilen.length && <tr><td colSpan={kopf.length} className="gf-tab__leer">{leer || "Keine Einträge."}</td></tr>}
+          {!zeilen.length && <tr><td colSpan={sp.reihe.length + 1} className="gf-tab__leer">{leer || "Keine Einträge."}</td></tr>}
           {reihe.map((z) => (
             <tr key={z.key} className={(wahl === z.key ? "gewaehlt " : "") + (z.klasse || "") + (z.klick || setWahl ? " erp-klick" : "")}
               data-erp-zeile={z.key}
               onClick={() => { if (setWahl) setWahl(z.key); if (z.klick && !setWahl) z.klick(); }}
               onDoubleClick={z.klick && setWahl ? z.klick : undefined}>
-              {z.zellen.map((c, i) => <td key={i} className={rechts && rechts.includes(i) ? "rechts" : ""}>{c}</td>)}</tr>))}
+              {sp.reihe.map((i) => <td key={i} className={rechts && rechts.includes(i) ? "rechts" : ""}>{z.zellen[i]}</td>)}<td className="erp-spalten-rest" /></tr>))}
         </tbody>
       </table>
     </div>

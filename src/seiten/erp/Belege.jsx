@@ -414,10 +414,10 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
           <label className="feld-haken" data-erp-fa-filter="verp" title="Ohne Gebinde HoCo und Stulpschachtel"><input type="checkbox" checked={zf.verp} onChange={(e) => zfUm("verp", e.target.checked)} /><span>Mit Spez. Verpackung</span></label></span>}
       </div>
       {hinweis && <p className="klein">{hinweis}</p>}
-      {mitKunde ? <Tabelle kopf={posKopf}
+      {mitKunde ? <Tabelle name={"belege.pos." + typ} kopf={posKopf}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.flatMap(({ b, stand }) => posZeilenHt(b, stand)).concat(gwListe.flatMap(posZeilenGw))} /> :
-      <Tabelle kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(zusatzKopf).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
+      <Tabelle name={"belege." + typ} kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(zusatzKopf).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
           .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
@@ -855,7 +855,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
     const s = b ? belegSumme(d, b) : null;
     return (
       <>
-        <Tabelle kopf={["Pos", "Artikel", "Menge", "Termin"].concat(preis ? ["Preis", "Betrag"] : []).concat(["Stand"])}
+        <Tabelle name="beleg.positionen" kopf={["Pos", "Artikel", "Menge", "Termin"].concat(preis ? ["Preis", "Betrag"] : []).concat(["Stand"])}
           zeilen={(d.posJe.get(b.id) || []).map((p) => {
             const a = d.artikelMap.get(p.artikel_id);
             return {

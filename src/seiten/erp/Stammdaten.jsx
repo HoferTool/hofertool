@@ -322,7 +322,7 @@ function Nummernkreise({ d, neu }) {
         das Jahr vorne, die laufende Nummer geht weiter, wo sie im alten Jahr aufgehört hat (20260145 → 20270146).
         Für den Wechsel vom alten ERP hier den <b>Startwert</b> eintragen: die nächste Nummer ist dann
         mindestens dieser Wert (sind schon höhere vergeben, geht es dort weiter). Leer = ab 1.</p>
-      <Tabelle kopf={["Nummernkreis", "Beispiel", ...jahre.map((j) => "Startwert " + j), "Nächste Nummer", "Ab 1. Januar " + (jahr + 1)]}
+      <Tabelle name="nummernkreise" kopf={["Nummernkreis", "Beispiel", ...jahre.map((j) => "Startwert " + j), "Nächste Nummer", "Ab 1. Januar " + (jahr + 1)]}
         zeilen={NUMMERNKREISE.map((k) => ({
           key: k.typ,
           zellen: [<b>{k.name}</b>, <span className="klein">{nummerText(k, jahr, 1)}</span>,

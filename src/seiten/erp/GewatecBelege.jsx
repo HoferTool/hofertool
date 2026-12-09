@@ -157,7 +157,7 @@ function GwBelegFenster({ d, typ, nr, zu }) {
     fuss={<><span className="klein">Aus dem Gewatec übernommen, nur zum Ansehen.</span><button className="knopf" onClick={zu}>Schliessen</button></>}>
     <Gruppe titel="Positionen">
       {pos === null ? <p className="klein">Lädt …</p> :
-        <GTabelle kopf={["Pos", "Artikel", "Text", "Menge"].concat(preis ? ["Preis", "Betrag CHF"] : []).concat(["Charge"])} rechts={preis ? [3, 4, 5] : [3]}
+        <GTabelle name="gewatec.positionen" kopf={["Pos", "Artikel", "Text", "Menge"].concat(preis ? ["Preis", "Betrag CHF"] : []).concat(["Charge"])} rechts={preis ? [3, 4, 5] : [3]}
           zeilen={p.map((z) => ({ key: z.gw_key, klick: z.artikel_id && d.artikelMap.get(z.artikel_id) ? () => import("./ArtikelFenster.jsx").then((m) => m.artikelFensterOeffnen(d, null, d.artikelMap.get(z.artikel_id), { reiter: "belege" })) : undefined,
             zellen: [(z.daten && z.daten.pos) || "", gwArtikel(d, z), z.text, mengeText(z.menge) + " " + (z.einheit || "")]
               .concat(preis ? [z.preis != null ? chf(z.preis) + (Number(z.preis_pro) > 1 ? " / " + z.preis_pro : "") : "", gwBetrag(z) != null ? chf(gwBetrag(z)) : ""] : [])

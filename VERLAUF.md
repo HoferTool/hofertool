@@ -2381,3 +2381,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1132.1 (9. Dezember 2026)
 
 - Fenster Fertig melden: Knöpfe stehen über der Liste „Bisher eingebucht“ (Wunsch Patrick).
+
+## 1.1134.0 (9. Dezember 2026)
+
+- ERP-Listen: Spalten je Person selbst anordnen (am Spaltenkopf ziehen oder ⋮ ganz rechts im Kopf, dort ▲▼ und Ziehen) und ausblenden (Häkchen), mit „Zurücksetzen“. Gilt für alle Listen über `Tabelle`/`GTabelle` (`src/seiten/erp/spalten.jsx`), das Auftrags- und Bestelljournal und die Kalkulationsliste. Gemerkt als Einstellung `spalten.<liste>` am Konto (alle Geräte); Spalten erkannt am Titel. Test `pruefstand/erp_spalten.py`.

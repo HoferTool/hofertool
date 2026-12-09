@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useSortierung, sortiert, zellText, sortPfeil } from "../../teile/sortieren.js";
 import { alt } from "../../bruecke.jsx";
+import { useSpalten } from "./spalten.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { adresseText, chf, datumText, mengeText, terminText, belegSumme, BELEGTYP, artikelText, artikelIdxText, posIdx, posPe, posBetrag, peKurz, kwText, folgePositionen,
@@ -145,18 +146,21 @@ function Formular({ titel, felder, wert, speichern, loeschen, zu, breit, gross }
 // max: zeigt nur so viele Zeilen, aber erst NACH dem Sortieren; sonst sortiert
 // der Spaltenkopf nur die ersten 200 (Artikel absteigend zeigte 10007-0006 als
 // höchste Nr., Patrick 4. Dezember 2026).
-export function Tabelle({ kopf, zeilen, leer, max }) {
+// name: Kennung der Liste für die eigene Spaltenordnung (spalten.jsx);
+// ohne Namen gilt eine aus den ersten Spaltentiteln.
+export function Tabelle({ kopf, zeilen, leer, max, name }) {
   const [sort, sortKlick] = useSortierung();
+  const sp = useSpalten(name, kopf);
   if (!zeilen.length) return <div className="karte karte--hinweis"><p>{leer || "Noch keine Einträge."}</p></div>;
   const reihe = max != null ? sortiert(zeilen, sort, sortText).slice(0, max) : sortiert(zeilen, sort, sortText);
   return (
     <div className="erp-tabelle-huelle">
       <table className="erp-tabelle">
-        <thead><tr>{kopf.map((k, i) => <SortKopf key={i} k={k} i={i} sort={sort} klick={sortKlick} />)}</tr></thead>
+        <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} attr={sp.kopfAttr(i)} />)}{sp.knopf}</tr></thead>
         <tbody>{reihe.map((z) => (
           <tr key={z.key} className={(z.klick ? "erp-klick" : "") + (z.klasse ? " " + z.klasse : "")}
             onClick={z.klick} data-erp-zeile={z.key}>
-            {z.zellen.map((c, i) => <td key={i}>{c}</td>)}</tr>))}</tbody>
+            {sp.reihe.map((i) => <td key={i}>{z.zellen[i]}</td>)}<td className="erp-spalten-rest" /></tr>))}</tbody>
       </table>
     </div>
   );
@@ -166,10 +170,11 @@ export function Tabelle({ kopf, zeilen, leer, max }) {
 export const sortText = (z, i) => (z.sort && z.sort[i] != null ? String(z.sort[i]) : zellText(z.zellen[i]));
 
 // Spaltenkopf zum Antippen; ohne Titel (z. B. Häkchen-Spalte) nicht sortierbar
-export function SortKopf({ k, i, sort, klick, className }) {
-  if (!zellText(k).trim()) return <th className={className}>{k}</th>;
+// attr: zusätzliche Eigenschaften, z. B. zum Ziehen der Spalte (spalten.jsx)
+export function SortKopf({ k, i, sort, klick, className, attr }) {
+  if (!zellText(k).trim()) return <th className={className} {...(attr || {})}>{k}</th>;
   return <th className={(className ? className + " " : "") + "erp-sortkopf" + (sort && sort.spalte === i ? " erp-sortkopf--an" : "")}
-    data-erp-sort={i} title="Antippen sortiert" onClick={() => klick(i)}>{k}{sortPfeil(sort, i)}</th>;
+    {...(attr || {})} data-erp-sort={i} title="Antippen sortiert" onClick={() => klick(i)}>{k}{sortPfeil(sort, i)}</th>;
 }
 
 export function Suche({ wert, setzen, platzhalter, fokus }) {
