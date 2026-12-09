@@ -285,11 +285,22 @@ export function maschinenIndex(d) {
   jeArtikel.forEach((l) => l.sort((x, y) => String(x.datum).localeCompare(String(y.datum))));
   const liste = [...new Set(jeFa.values())].sort((x, y) => x.localeCompare(y, "de", { numeric: true }));
   // Arbeitsplan-Maschine („128“) auf den vollen Namen von der Planwand („128 Star SW-20“) bringen
-  const vollName = (t) => { const k = String(t || "").trim(); if (!k) return ""; return liste.find((x) => x === k || x.startsWith(k + " ")) || k; };
+  // Seit 1.1157.1 (Patrick 9. Dezember 2026: „Wie kommst du … auf 1000 kontrolle/ 1001 maschine einrichten/ 1002
+  // reinigungsanlage/ 1003 spedition?“): im Arbeitsplan stehen auch Arbeitsplätze ab Nr. 1000 (Kontrolle,
+  // Einrichten, Reinigung, Spedition); das sind keine Maschinen und zählen nicht. Kalkulations-Varianten wie
+  // „121 10-14h SW-20“ gehören über die Nummer zur Maschine „121 …“ der Planwand.
+  const vollName = (t) => {
+    const k = String(t || "").trim(); if (!k) return "";
+    const nr = (k.match(/^(\d+)\b/) || [])[1];
+    if (nr && Number(nr) >= 1000) return "";
+    const ohneZeit = k.replace(/\s+\d+-\d+h\b/, "");
+    return liste.find((x) => x === k || x === ohneZeit || x.startsWith(k + " ") || (nr && (x === nr || x.startsWith(nr + " ")))) || ohneZeit;
+  };
+  const planAg = (a) => ((a && a.arbeitsplan) || []).find((x) => !x.extern && vollName(x.maschine));
   // Seit 1.1156.0: auch Arbeitsplan-Maschinen ohne FA in die Liste, sonst fehlte ihr Umsatz, wenn alle
   // Maschinen markiert sind, und die Summe ginge nicht mehr auf den Gesamtumsatz auf
   const ausPlan = new Set();
-  d.artikel.forEach((a) => { const ag = ((a && a.arbeitsplan) || []).find((x) => !x.extern && String(x.maschine || "").trim()); if (ag) ausPlan.add(vollName(ag.maschine)); });
+  d.artikel.forEach((a) => { const ag = planAg(a); if (ag) ausPlan.add(vollName(ag.maschine)); });
   ausPlan.forEach((m) => { if (m && !liste.includes(m)) liste.push(m); });
   liste.sort((x, y) => x.localeCompare(y, "de", { numeric: true }));
   const artikelNr = new Map();
@@ -309,7 +320,7 @@ export function maschinenIndex(d) {
       return (vor.length ? vor[vor.length - 1] : l[0]).m;
     }
     const a = d.artikelMap.get(aid);
-    const ag = ((a && a.arbeitsplan) || []).find((x) => !x.extern && String(x.maschine || "").trim());
+    const ag = planAg(a);
     return ag ? vollName(ag.maschine) : "";
   };
   const ausCharge = (ch) => { const [a, b] = faNrAus(ch); return jeFa.get(a) || (b && jeFa.get(b)) || ""; };
