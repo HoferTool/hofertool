@@ -8,7 +8,7 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1138.0 (9. Dezember 2026): Arbeitsgänge wieder verschiebbar, kürzere Arbeitsgänge in der Kalkulation
+## 1.1139.0 (9. Dezember 2026): Arbeitsgänge wieder verschiebbar, kürzere Arbeitsgänge in der Kalkulation
 Kalkulation und Artikelfenster gehen seit 1.886.0 im eigenen Browserfenster auf; `ZiehListe` horchte auf Mausbewegungen aber im Hauptfenster, darum liess sich nichts ziehen. Jetzt am Fenster der Liste. Dazu weniger Felder bei Material bereitstellen (nur Kommentar), Maschine einrichten, Prüfen/Versand und Waschen (Anzahl Waschchargen). Prüfstand `kalk_ag_ziehen.py`.
 
 ## 1.1130.2 (9. Dezember 2026): FA Fertigmeldung Knopfreihenfolge

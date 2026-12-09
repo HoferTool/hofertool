@@ -1,5 +1,5 @@
 # Arbeitsgänge in der Kalkulation am Griff umsortieren, auch im eigenen
-# Browserfenster, in dem die Kalkulation seit 1.886.0 aufgeht (1.1137.1, Patrick 9. Dezember 2026:
+# Browserfenster, in dem die Kalkulation seit 1.886.0 aufgeht (1.1139.0, Patrick 9. Dezember 2026:
 # „in der kalkulation können die arbeitsgänge nicht verschoben werden“)
 import time, os
 from pruefstand import server_starten, FAKE, CH, PORT
