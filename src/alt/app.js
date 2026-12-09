@@ -187,7 +187,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1159.2";
+const APP_VERSION = "1.1159.3";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -537,7 +537,9 @@ const rueckStand = (m, d, s, j) => ({ a: "stand", m: m, d: d, s: s, j: j });
 async function rueckSichern(t, wo) {
   if (rueckLeer(wo)) return [];
   try {
-    const r = await rueckFilter(db.from(t).select("*"), wo);
+    // Mit Zeitlimit: hing diese Leseanfrage, blieb Speichern für immer grau
+    // (Patrick 9. Dezember 2026, Lieferschein gleich nach dem Erstellen)
+    const r = await zeitlimit(rueckFilter(db.from(t).select("*"), wo), 10000, t);
     // Als Kopie, damit spätere Änderungen sie nicht mitverändern
     return (r && !r.error && Array.isArray(r.data)) ? JSON.parse(JSON.stringify(r.data)) : [];
   } catch (f) { return []; }
@@ -1594,13 +1596,18 @@ function fehlerAlsDatei() {
 function meldung(text, art) {
   if (art === "fehler") fehlerMerken("Meldung", text);
   stempelAuffrischen();
-  let box = document.querySelector(".toast-bereich");
+  // Arbeitet man gerade in einem eigenen Browserfenster, kommt die Meldung
+  // dorthin; sonst blieb z. B. ein Fehler beim Speichern unsichtbar hinter
+  // dem Fenster (Patrick 9. Dezember 2026: „bei speichern passiert nichts“)
+  let dok = document;
+  try { dok = (window.__hoferMeldungDok && window.__hoferMeldungDok()) || document; } catch (f) { dok = document; }
+  let box = dok.querySelector(".toast-bereich");
   if (!box) {
-    box = document.createElement("div");
+    box = dok.createElement("div");
     box.className = "toast-bereich";
-    document.body.appendChild(box);
+    dok.body.appendChild(box);
   }
-  const t = document.createElement("div");
+  const t = dok.createElement("div");
   t.className = "toast toast--" + (art || "ok");
   t.textContent = text;
   box.appendChild(t);
