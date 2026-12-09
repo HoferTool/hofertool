@@ -2367,3 +2367,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1130.1 (9. Dezember 2026)
 
 - ERP Logistik: Kachel „Fertigung einlagern“ heisst jetzt „Fertigung einlagern / abschliessen“ (auch Seitentitel und Kachel-Text), passend zum Fertig-Fenster aus 1.1129.0.
+
+- 1.1131.0 (9. Dezember 2026): HOFER-ERP, nicht aktive Kacheln oben blasser (hell und dunkel), aktive klar erkennbar; beim Darüberfahren wieder kräftig.

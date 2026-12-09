@@ -45,8 +45,15 @@ with sync_playwright() as p:
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     pruefe(pg.locator("[data-erp-reiter='statistik'].aktiv").count() == 1, "Escape geht auf die erste Kachel")
+    # 1.1131.0: nicht aktive Kacheln blasser, aktive voll
+    pg.mouse.move(5, 880); pg.wait_for_timeout(300)
+    op = lambda sel: float(pg.evaluate("getComputedStyle(document.querySelector(%r)).opacity" % sel))
+    pruefe(op(".erp-kachel.aktiv") == 1, "aktive Kachel voll sichtbar")
+    pruefe(op(".erp-kachel:not(.aktiv)") < 0.6, "nicht aktive Kacheln blasser: %s" % op(".erp-kachel:not(.aktiv)"))
+    pg.screenshot(path="/tmp/erp-kacheln-hell.png", clip={"x": 0, "y": 0, "width": 1440, "height": 420})
     # Dunkler Modus
     pg.evaluate("document.body.classList.add('dunkel')"); pg.wait_for_timeout(200)
+    pruefe(op(".erp-kachel:not(.aktiv)") < 0.6, "dunkel: nicht aktive Kacheln blasser")
     pg.screenshot(path="/tmp/erp-kacheln-dunkel.png", clip={"x": 0, "y": 0, "width": 1440, "height": 420})
     br.close()
 pruefe(not PFL, "keine Seitenfehler: %s" % PFL[:3])
