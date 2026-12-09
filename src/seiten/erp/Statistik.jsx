@@ -44,18 +44,22 @@ const terminAnzeige = (x) => (x.abruf ? "Abruf" + (x.bis ? " bis " + datumText(x
 
 // Eine Zeile je Liefertermin. Bei Rahmen mit Lieferplan wird die gelieferte bzw.
 // eingegangene Menge der Reihe nach auf die Termine verteilt (wie im Lieferplan).
-function journalZeilen(d, typ) {
+// ohneGw (seit 1.1155.2, nur Umsatzentwicklung): Teillieferungen aus dem Gewatec auf eine noch offene
+// Fälligkeit nicht abziehen. Das Gewatec-Blatt zählt eine offene Fälligkeit im Auftragsbestand voll
+// (Patrick 9. Dezember 2026: 2026007039 Pos. 1, Fälligkeit 3'500 offen, 2'430 schon geliefert, Gewatec
+// zählt 3'500; HOFER-ERP zeigte Dezember 174'551 statt 276'358). Erledigte Fälligkeiten zählen weiter nicht.
+function journalZeilen(d, typ, ohneGw) {
   const z = [];
   d.belege.filter((b) => b.typ === typ && b.status !== "storniert").forEach((b) => {
     const partner = d.partnerMap.get(b.partner_id) || {};
     (d.posJe.get(b.id) || []).forEach((p, pi) => {
       const a = d.artikelMap.get(p.artikel_id) || {};
       const pd = p.daten || {};
-      const da = typ === "auftrag" ? geliefert(d, p) : gebucht(d, p.id, "eingang") + zahl(pd.geliefert_gewatec);
+      const da = typ === "auftrag" ? (ohneGw && (b.daten || {}).gewatec ? geliefert(d, { ...p, daten: { ...(p.daten || {}), lieferungen_gw: [] } }) : geliefert(d, p)) : gebucht(d, p.id, "eingang") + zahl(pd.geliefert_gewatec);
       // Wert je Stück wie im Beleg (mit Rabatt und Teuerung)
       const preis = zahl(p.menge) > 0 ? posBetrag(p) / zahl(p.menge) : p.preis != null ? zahl(p.preis) / (posPe(p) || 1) : 0;
       // Gewählte Fälligkeiten der Lieferscheine zuerst (abrufVerteilung), nur bei Aufträgen
-      const ver = typ === "auftrag" ? abrufVerteilung(d, p) : null;
+      const ver = typ === "auftrag" ? abrufVerteilung(d, p, null, ohneGw && !!(b.daten || {}).gewatec) : null;
       const abrufe = (pd.abrufe || []).map((x, k) => (ver ? { ...x, _da: ver[k] } : x)).filter((x) => zahl(x.menge) > 0);
       const termine = abrufe.length ? abrufe : [{ termin: p.termin || "", kw: p.termin_kw ? (p.termin ? kwText(p.termin) : p.termin_kw) : "", menge: zahl(p.menge) }];
       let rest = da;
@@ -374,7 +378,7 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f) {
     lief[monat(g.datum)] += zahl(g.betrag);
   });
   // Auftragsbestand
-  journalZeilen(d, "auftrag").filter((z) => z.offen > 0 && z.b.status !== "abgeschlossen"
+  journalZeilen(d, "auftrag", true).filter((z) => z.offen > 0 && z.b.status !== "abgeschlossen"
     && (!filt || passt({ partner_id: z.b.partner_id, artikel_id: z.p.artikel_id, artikel: z.p.text, maschine: mi ? mi.auftragPos(z.p, z.termin || z.datum) : "" }))).forEach((z) => {
     // Wie das Gewatec (Abgleich mit Patricks Blatt 28. November 2026): Termine anderer Jahre zählen
     // nicht, Abrufe gar nicht (Patrick: „die abrufe dürfen nicht zählen“), ohne Datum im Dezember

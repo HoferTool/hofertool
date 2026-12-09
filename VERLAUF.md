@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1155.2 (9. Dezember 2026): Umsatzentwicklung, Auftragsbestand wie Gewatec
+- Teillieferungen aus dem Gewatec auf eine noch offene Fälligkeit werden im Auftragsbestand der Umsatzentwicklung nicht mehr abgezogen (`journalZeilen(d, typ, ohneGw)`, `abrufVerteilung(…, ohneGw)`); das Gewatec-Blatt zählt die offene Fälligkeit voll. Seit 1.1155.1 kamen die Lieferungen auch an Positionen mit FA, Dezember fiel auf 174'551 statt 276'358. Auftragsjournal und Lieferplan unverändert.
+
 ## 1.1155.1 (9. Dezember 2026): Gewatec-Termine auch mit Fertigungsauftrag
 - Der Abgleich (`gewatec_abgleich`) führte Menge, Termin und Lieferplan einer Auftragsposition nicht mehr nach, sobald im HOFER-ERP ein Folgebeleg bestand, auch nur ein Fertigungsauftrag (2026006876 Gysin stand auf KW 41/26, Gewatec 15.01.2027). Jetzt sperren nur Lieferscheine/Rechnungen aus dem HOFER-ERP (`qb.typ <> 'fertigung'`), `sql/gewatec-termine-mit-fa.sql`, eingespielt, 47 Positionen nachgezogen.
 
