@@ -1,4 +1,4 @@
-# Werkzeugkosten pauschal wahlweise separat im Angebot (1.1143.0, Wunsch Patrick 9. Dezember 2026):
+# Werkzeugkosten pauschal wahlweise separat im Angebot (1.1144.0, Wunsch Patrick 9. Dezember 2026):
 # im Arbeitsgang „Drehen komplett“ wählbar, ob sie im Stückpreis stecken oder als einmalige
 # Position ins Angebot kommen; im Auftrag als einmalige Unterposition. Erfundene Daten.
 import time, re, os

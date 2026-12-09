@@ -14,7 +14,7 @@ import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
 import { teilegewichtFragen } from "../../daten/teilegewicht.js";
-import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung, auftragOffen } from "./Belege.jsx";
+import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung, auftragOffen, lieferplanOeffnen } from "./Belege.jsx";
 import { allesLaden, gebucht, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
 
 // Beim Wechsel in den Reiter ist unten nichts offen (Wunsch Patrick 27. November 2026); nur nach
@@ -432,8 +432,18 @@ function Einlagern({ d, neu }) {
   }, [jobIds.join(",")]);
   const liste = offeneEinlagern(d).filter(({ b, p, pw }) => {
     const k = d.partnerMap.get(b.partner_id) || {};
-    return passt(suche, [b.nr, k.nr, k.name, artikelText(d.artikelMap.get(p.artikel_id)), pw && pw.maschine].join(" "));
+    const au = b.bezug_id ? d.belegMap.get(b.bezug_id) : null;
+    return passt(suche, [b.nr, au && au.nr, k.nr, k.name, artikelText(d.artikelMap.get(p.artikel_id)), pw && pw.maschine].join(" "));
   });
+  // Auftrag zum FA (bezug_id am Kopf, an der Position die Auftragsposition); Klick zeigt dessen
+  // Lieferplan (Wunsch Patrick 9. Dezember 2026). Gewatec-FAs ohne Auftrag zeigen „–“.
+  const lieferplan = async (b, p) => {
+    const n = await allesLaden();
+    const au = n.belegMap.get(b.bezug_id);
+    const ap = (p.bezug_id && n.posMap.get(p.bezug_id)) || (au && (n.posJe.get(au.id) || []).find((x) => x.artikel_id === p.artikel_id));
+    if (!au || !ap) { alt.meldung("Zu diesem FA gibt es keine Auftragsposition mit Lieferplan.", "warn"); return; }
+    lieferplanOeffnen(n, neu, au, ap, async () => { neu(); });
+  };
   const buchen = async (b) => {
     const n = await allesLaden();
     fensterOeffnen((zu) => <FertigFenster d={n} b={n.belegMap.get(b.id) || b} zu={zu} fertig={async () => { neu(); }} />);
@@ -444,12 +454,14 @@ function Einlagern({ d, neu }) {
         <h2 className="logi-funktion__titel">Fertigung einlagern / abschliessen</h2>
         <Suche wert={suche} setzen={setSuche} platzhalter="FA, Kunde, Artikel, Maschine …" />
       </div>
-      <p className="klein">Zeile antippen meldet Teile des FA fertig und lagert sie ein: Menge, Lagerart und Lagerplatz eingeben. Die FA-Nummer öffnet den FA.</p>
-      <Tabelle kopf={["FA", "Kunde", "Artikel", "Stand", "Planwand", "Soll", "Stückzahl", "Eingelagert", "Offen"]}
+      <p className="klein">Zeile antippen meldet Teile des FA fertig und lagert sie ein: Menge, Lagerart und Lagerplatz eingeben. Die FA-Nummer öffnet den FA, die Auftragsnummer zeigt den Lieferplan.</p>
+      <Tabelle kopf={["FA", "Auftrag", "Kunde", "Artikel", "Stand", "Planwand", "Soll", "Stückzahl", "Eingelagert", "Offen"]}
         leer="Keine offenen Fertigungsaufträge."
         zeilen={liste.map(({ b, p, ein, offen, pw }) => ({
           key: p.id, klick: () => buchen(b),
           zellen: [<a href="#" data-logi-fa={b.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, b); }}>{b.nr}</a>,
+            (() => { const au = b.bezug_id && d.belegMap.get(b.bezug_id); return au
+              ? <a href="#" data-logi-auftrag={au.nr} title="Lieferplan zeigen" onClick={(e) => { e.preventDefault(); e.stopPropagation(); lieferplan(b, p); }}>{au.nr}</a> : "–"; })(),
             partnerText(d.partnerMap.get(b.partner_id)),
             artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : ""),
             belegStand(d, b)[0], planwandZelle(b) || "–",

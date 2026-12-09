@@ -738,7 +738,7 @@ function angebotDruckenBlatt({ k, nr, zeilen, adresse, datumText: dt, teile, sam
   // pos: beim Sammelangebot steht die Nummer der Position nur in der ersten
   // Staffelzeile, sonst wie bisher 1, 2, 3 je Staffel
   // Einmalige Werkzeugkosten, wenn in der Kalkulation „separat im Angebot“ gewählt ist
-  // (seit 1.1143.0): eigene Zeile unter den Staffelpreisen, Menge 1 pauschal
+  // (seit 1.1144.0): eigene Zeile unter den Staffelpreisen, Menge 1 pauschal
   const preiseVon = (zz, pos, wz) => "<table class='sp'>" + colgroup(SP_AN)
     + zz.map((r, i) => "<tr style='height:25.5pt'><td>" + (pos ? (i === 0 ? pos : "") : i + 1) + "</td><td class='r'>" + esc(r.menge) + "</td><td></td><td>Stk</td>"
       + "<td class='r'>" + esc(r.preis) + "</td><td></td><td>" + esc(r.waehrung) + "</td><td class='r'>" + esc(r.pe) + "</td><td></td></tr>").join("")

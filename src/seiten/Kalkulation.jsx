@@ -1380,6 +1380,9 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                         einheit={n === "werkz" ? "CHF/" + peText(pe) : nurFelder.includes(n) && kurzNamen[n] ? kurzNamen[n][1] : einheit}
                         id={"kalk-ag-" + id + "-" + i} {...f(n)} platz={n.startsWith("satz") ? "Maschine" : undefined} pe={n === "werkz" ? pe : undefined} />)}
                     {/* Waschen: eine Charge kostet den Rüstsatz der Anlage (Wunsch Patrick 9. Dezember 2026) */}
+                    {waschen && <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
+                      onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Anzahl Chargen</label>}
+                    {waschen && a.multi && <JeStaffel a={a} i={i} k={k} setK={setK} maschinen={maschinen} rechnung={rechnung} waschen />}
                     {waschen && <p className="hinweis" id={"kalk-ag-wasch-" + i}>{r && r.satz
                       ? <>Eine Charge kostet {chf(r.satz.ruest)} CHF (Rüstsatz {mm ? mm.name : "der Anlage"}).</>
                       : "Eine Charge kostet den Rüstsatz der Anlage."}</p>}
@@ -1525,7 +1528,7 @@ const AG_VORLAGEN_EXTERN = [
 let zaehler = 0;
 // Multimaschinell: je Staffel eine Zeile mit Laufzeit, Stückzeit,
 // Rüsten und FGK; leer gelassen gilt der Wert des Arbeitsgangs darüber
-function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
+function JeStaffel({ a, i, k, setK, maschinen, rechnung, waschen }) {
   const idx = k.staffeln.map((s, j) => (z(s.menge) > 0 ? j : -1)).filter((j) => j >= 0);
   if (!idx.length) return <p className="hinweis">Zuerst unter „Staffeln und Material“ eine Menge eintragen.</p>;
   const setzen = (j, name, wert) => setK((x) => {
@@ -1552,6 +1555,11 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
         <tbody>
           <tr className="kalk-fett"><td>Menge</td>{spalten.map(({ j, menge }) => <td key={j} className="rechts">{chf(menge, 0)} Stk</td>)}</tr>
           <tr><td>Fertigungslose</td>{spalten.map(({ j, r }, n) => <td key={j} className="rechts">{rechnung[n] ? rechnung[n].lose : "–"}</td>)}</tr>
+          {/* Waschen: nur die Anzahl Chargen je Staffel (Wunsch Patrick 9. Dezember 2026) */}
+          {waschen ? <>
+            <tr className="kalk-blass"><td>Kosten je Charge <span className="kalk-einheit">CHF</span></td>{wert((r) => r.satz.ruest)}</tr>
+            <tr><td>Anzahl Waschchargen</td>{feld("erst")}</tr>
+          </> : <>
           <tr><td>Auslastung <span className="kalk-einheit">Std/Tag</span></td>{feld("laufTag")}</tr>
           <tr className="kalk-blass"><td>Stundensatz fix</td>{wert((r) => r.satz.fix)}</tr>
           <tr className="kalk-blass"><td>Stundensatz var</td>{wert((r) => r.satz.var)}</tr>
@@ -1567,6 +1575,7 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung }) {
           <tr><td>Satz fix fest <span className="kalk-einheit">CHF/h, leer = Maschine</span></td>{feld("satzFix")}</tr>
           <tr><td>Satz var fest <span className="kalk-einheit">CHF/h</span></td>{feld("satzVar")}</tr>
           <tr><td>Rüstsatz fest <span className="kalk-einheit">CHF/h</span></td>{feld("satzRuest")}</tr>
+          </>}
           <tr><td>Fixkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.fix / m * pe, 4)}</tr>
           <tr><td>Varkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.var / m * pe, 4)}</tr>
           <tr className="kalk-fett kalk-hervor"><td>Vollkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.kosten / m * pe, 4)}</tr>

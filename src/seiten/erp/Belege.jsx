@@ -848,7 +848,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
         n.preis = vp.preis;
         n.daten = { ...n.daten, pe: vp.pe, preisAuto: true };
         // Einmalige Werkzeugkosten aus der Kalkulation („separat im Angebot“) kommen als
-        // einmalige Unterposition dazu (seit 1.1143.0); die so angelegte (auto) folgt
+        // einmalige Unterposition dazu (seit 1.1144.0); die so angelegte (auto) folgt
         // Artikel und Menge, eine von Hand geänderte bleibt stehen
         if (typ === "auftrag") {
           const l = unterpos(n);

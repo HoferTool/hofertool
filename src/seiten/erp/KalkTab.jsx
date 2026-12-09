@@ -40,7 +40,7 @@ export async function artikelAusKalkulation(k, maschinen) {
   const waehrung = staffeln.length ? staffeln[0].waehrung : "CHF";
   const rund = (n) => Math.round(n * 10000) / 10000;
   // Einmalige Werkzeugkosten (in der Kalkulation „separat im Angebot“) je Staffel mitnehmen,
-  // damit ein neuer Auftrag sie als einmalige Unterposition bekommt (seit 1.1143.0)
+  // damit ein neuer Auftrag sie als einmalige Unterposition bekommt (seit 1.1144.0)
   const liste = staffeln.map((r) => ({ ab: r.menge, preis: rund(waehrung === "CHF" ? r.angebotPe : r.angebot * pe),
     ...(r.werkzEinmalig > 0 ? { werkz: Math.round(r.werkzEinmalig * 100) / 100 } : {}) }))
     .filter((x) => Number.isFinite(x.preis));

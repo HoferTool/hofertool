@@ -87,7 +87,10 @@ with sync_playwright() as p:
         pg.click("[data-ag-auf='4']"); pg.wait_for_timeout(300)
         ids = pg.eval_on_selector_all("[data-ag='4'] .kalk-reihe input", "l => l.map(x => x.id)")
         t = pg.inner_text("[data-ag='4'] .kalk-reihe")
-        pruefe(ids == ["kalk-ag-er-4"] and "Anzahl Waschchargen" in t and "Eine Charge kostet 64.00 CHF" in t, "Waschen nur Anzahl Waschchargen: %s / %s" % (ids, t.replace(chr(10), " ")))
+        pruefe(ids == ["kalk-ag-er-4", "kalk-ag-multi-4"] and "Anzahl Waschchargen" in t and "Eine Charge kostet 64.00 CHF" in t, "Waschen nur Anzahl Waschchargen: %s / %s" % (ids, t.replace(chr(10), " ")))
+        pg.check("#kalk-ag-multi-4"); pg.wait_for_timeout(300)
+        t = pg.inner_text("[data-ag='4'] .kalk-jestaffel")
+        pruefe(pg.locator("#kalk-ag-s0-erst-4").count() == 1 and "Anzahl Waschchargen" in t and "Auslastung" not in t, "Waschen multimaschinell: Chargen je Staffel: %s" % t.replace(chr(10), " ")[:200])
         # Pro 100 Stk: Werkzeugverschleiss 0.05 CHF/Stk steht als 5 CHF/100 Stk, Eingabe 7 speichert 0.07 je Stk
         pg.click("[data-ag-auf='3']"); pg.wait_for_timeout(300)
         wz = pg.locator("#kalk-ag-wz-3")

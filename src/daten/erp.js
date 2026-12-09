@@ -502,7 +502,7 @@ export function preisFuerMenge(a, menge) {
     const m = zahl(menge);
     let st = pl.staffeln[0];
     for (const x of pl.staffeln) if (x.ab <= m) st = x;
-    // werkz: einmalige Werkzeugkosten aus der Kalkulation (separat im Angebot, seit 1.1143.0)
+    // werkz: einmalige Werkzeugkosten aus der Kalkulation (separat im Angebot, seit 1.1144.0)
     return { preis: st.preis, pe: pl.pe, ab: st.ab, werkz: st.werkz || 0 };
   }
   return a.preis != null ? { preis: Number(a.preis), pe: 1, ab: 0 } : null;

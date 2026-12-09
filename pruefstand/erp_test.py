@@ -297,6 +297,15 @@ with sync_playwright() as p:
     pruefe(pg.locator(".dialog:has-text('ertig')").count() >= 1, "Fertigmeldung geht auf")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     if pg.locator(".dialog-huelle [data-ja]").count(): pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(300)
+    # Auftragsnummer in der Liste zeigt den Lieferplan des Auftrags (seit 1.1143.0)
+    au = pg.locator("[data-logi-funktion='einlagern'] [data-logi-auftrag]")
+    pruefe(au.count() >= 1, "Fertigung einlagern: Spalte Auftrag mit Nummer")
+    if au.count():
+        au.first.click(); pg.wait_for_timeout(800)
+        pruefe(pg.locator("[data-erp-lieferplan]").count() >= 1 and pg.locator(".dialog:has-text('ertig gemeldet')").count() == 0,
+               "Klick auf Auftragsnummer zeigt den Lieferplan (nicht die Fertigmeldung)")
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+        if pg.locator(".dialog-huelle [data-ja]").count(): pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(300)
     # Ohne FA über den Arbeitsplan des Artikels
     pg.click("[data-logi-kachel='za-neu']"); pg.wait_for_timeout(300)
     pg.click("[data-logi-za-ap]"); pg.wait_for_selector("[data-logi-ap-fenster] input")
