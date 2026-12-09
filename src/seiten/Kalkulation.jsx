@@ -1389,6 +1389,11 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     {waschen && <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
                       onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Anzahl Chargen</label>}
                     {waschen && a.multi && <JeStaffel a={a} i={i} k={k} setK={setK} maschinen={maschinen} rechnung={rechnung} waschen />}
+                    {/* Multimaschinell auch bei Prüfen und Versand (Wunsch Patrick 9. Dezember 2026), je Staffel nur die Felder von oben */}
+                    {!waschen && !materialBereit && <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
+                      onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Werte</label>}
+                    {!waschen && !materialBereit && a.multi && <JeStaffel a={a} i={i} k={k} setK={setK} maschinen={maschinen} rechnung={rechnung}
+                      felder={nurFelder} namen={kurzNamen} />}
                     {waschen && <p className="hinweis" id={"kalk-ag-wasch-" + i}>{r && r.satz
                       ? <>Eine Charge kostet {chf(r.satz.ruest)} CHF (Rüstsatz {mm ? mm.name : "der Anlage"}).</>
                       : "Eine Charge kostet den Rüstsatz der Anlage."}</p>}
@@ -1428,7 +1433,8 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     <F label="Rüstsatz fest" einheit="CHF/h" id={"kalk-ag-sr-" + i} {...f("satzRuest")} platz="Maschine" />
                     <label className="kalk-haken kalk-multi"><input type="checkbox" id={"kalk-ag-multi-" + i} checked={!!a.multi}
                       onChange={(e) => setze("ags." + i + ".multi", e.target.checked)} /> Multimaschinell: je Staffel eigene Werte</label>
-                    {a.multi && <JeStaffel a={a} i={i} k={k} setK={setK} maschinen={maschinen} rechnung={rechnung} />}
+                    {a.multi && <JeStaffel a={a} i={i} k={k} setK={setK} maschinen={maschinen} rechnung={rechnung}
+                      felder={einrichten ? EINRICHTEN_FELDER : istEinrichten(a) ? ["laufTag", "te", "erst", "folge", "fgk", "werkz", "werkzPausch", "fgkPausch", "satzRuest"] : null} />}
                   </div>)}
               {offen && r && !r.extern && (r.laufH > 0 || r.ruestChf > 0) &&
                 <div className="kalk-ag__fuss">Fix {chf(r.fix / r0.menge * pe, 4)} · Variabel {chf(r.var / r0.menge * pe, 4)} CHF/{peText(pe)}
@@ -1457,6 +1463,8 @@ const MB_FELDER = [["te", "Stückzeit", "Sek.", "te"], ["erst", "Erstrüsten", "
 const KONTROLLE_AG = /^\s*(erstteil|zwischenkontroll|endkontroll|versand|einlager)/i;
 const KONTROLLE_FELDER = ["erst", "folge", "fgk", "werkz", "fgkPausch", "satzRuest"];
 const WASCHEN_AG = /^\s*waschen/i;
+// Maschine einrichten je Staffel: nur was die Maske zeigt (ohne Lauf, Stückzeit, Werkzeug)
+const EINRICHTEN_FELDER = ["erst", "folge", "fgk", "fgkPausch", "satzRuest"];
 const WASCHEN_NAMEN = { erst: ["Anzahl Waschchargen", "Chargen"] };
 const KURZ_NAMEN = { werkz: ["Aufwand pro Einheit", "CHF/Stk"], satzRuest: ["Rüstsatz", "CHF/h"] };
 
@@ -1534,7 +1542,10 @@ const AG_VORLAGEN_EXTERN = [
 let zaehler = 0;
 // Multimaschinell: je Staffel eine Zeile mit Laufzeit, Stückzeit,
 // Rüsten und FGK; leer gelassen gilt der Wert des Arbeitsgangs darüber
-function JeStaffel({ a, i, k, setK, maschinen, rechnung, waschen }) {
+// felder: nur diese Werte zeigen (wie die Maske darüber, Wunsch Patrick
+// 9. Dezember 2026); ein Feld mit Wert bleibt sichtbar, damit nichts
+// unsichtbar mitrechnet. Ohne felder alle. namen: kürzere Beschriftungen.
+function JeStaffel({ a, i, k, setK, maschinen, rechnung, waschen, felder, namen }) {
   const idx = k.staffeln.map((s, j) => (z(s.menge) > 0 ? j : -1)).filter((j) => j >= 0);
   if (!idx.length) return <p className="hinweis">Zuerst unter „Staffeln und Material“ eine Menge eintragen.</p>;
   const setzen = (j, name, wert) => setK((x) => {
@@ -1554,6 +1565,8 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung, waschen }) {
           placeholder={a[name] || ""} value={eigen[name] || ""} onChange={(e) => setzen(j, name, e.target.value)} />}</td>));
   const mJe = maschinen.find((q) => q.id === a.masch);
   const zeigeRuest = !istMaschine(mJe) || z(a.erst) > 0 || z(a.folge) > 0 || spalten.some(({ eigen }) => z(eigen.erst) > 0 || z(eigen.folge) > 0);
+  const zeig = (n) => !felder || felder.includes(n) || z(a[n]) > 0 || spalten.some(({ eigen }) => z(eigen[n]) > 0);
+  const name = (n, lang) => (namen && namen[n] && felder && felder.includes(n) ? namen[n][0] : lang);
   const wert = (fn, st) => spalten.map(({ j, r, menge }) => <td key={j} className="rechts">{r && menge ? chf(fn(r, menge), st) : "–"}</td>);
   return (
     <div className="kalk-jestaffel kalk-rolle">
@@ -1566,21 +1579,21 @@ function JeStaffel({ a, i, k, setK, maschinen, rechnung, waschen }) {
             <tr className="kalk-blass"><td>Kosten je Charge <span className="kalk-einheit">CHF</span></td>{wert((r) => r.satz.ruest)}</tr>
             <tr><td>Anzahl Waschchargen</td>{feld("erst")}</tr>
           </> : <>
-          <tr><td>Auslastung <span className="kalk-einheit">Std/Tag</span></td>{feld("laufTag")}</tr>
-          <tr className="kalk-blass"><td>Stundensatz fix</td>{wert((r) => r.satz.fix)}</tr>
-          <tr className="kalk-blass"><td>Stundensatz var</td>{wert((r) => r.satz.var)}</tr>
-          <tr className="kalk-blass"><td>Stundensatz eff</td>{wert((r) => r.satz.eff)}</tr>
-          <tr><td>Zeit je Stück <span className="kalk-einheit">Sek.</span></td>{feld("te")}</tr>
+          {zeig("laufTag") && <tr><td>Auslastung <span className="kalk-einheit">Std/Tag</span></td>{feld("laufTag")}</tr>}
+          {zeig("te") && <tr className="kalk-blass"><td>Stundensatz fix</td>{wert((r) => r.satz.fix)}</tr>}
+          {zeig("te") && <tr className="kalk-blass"><td>Stundensatz var</td>{wert((r) => r.satz.var)}</tr>}
+          {zeig("te") && <tr className="kalk-blass"><td>Stundensatz eff</td>{wert((r) => r.satz.eff)}</tr>}
+          {zeig("te") && <tr><td>Zeit je Stück <span className="kalk-einheit">Sek.</span></td>{feld("te")}</tr>}
           {zeigeRuest && <tr className="kalk-blass"><td>Rüstsatz</td>{wert((r) => r.satz.ruest)}</tr>}
-          {zeigeRuest && <tr><td>Rüstzeit Erstrüsten <span className="kalk-einheit">Std</span></td>{feld("erst")}</tr>}
-          {zeigeRuest && <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>}
-          <tr><td>FGK <span className="kalk-einheit">%</span></td>{feld("fgk")}</tr>
-          <tr><td>Werkzeugverschleiss <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{feld("werkz", true)}</tr>
-          <tr><td>Werkzeugkosten pauschal <span className="kalk-einheit">CHF</span></td>{feld("werkzPausch")}</tr>
-          <tr><td>FGK pauschal <span className="kalk-einheit">CHF</span></td>{feld("fgkPausch")}</tr>
-          <tr><td>Satz fix fest <span className="kalk-einheit">CHF/h, leer = Maschine</span></td>{feld("satzFix")}</tr>
-          <tr><td>Satz var fest <span className="kalk-einheit">CHF/h</span></td>{feld("satzVar")}</tr>
-          <tr><td>Rüstsatz fest <span className="kalk-einheit">CHF/h</span></td>{feld("satzRuest")}</tr>
+          {zeigeRuest && zeig("erst") && <tr><td>Rüstzeit Erstrüsten <span className="kalk-einheit">Std</span></td>{feld("erst")}</tr>}
+          {zeigeRuest && zeig("folge") && <tr><td>Rüstzeit Folgerüsten <span className="kalk-einheit">Std</span></td>{feld("folge")}</tr>}
+          {zeig("fgk") && <tr><td>FGK <span className="kalk-einheit">%</span></td>{feld("fgk")}</tr>}
+          {zeig("werkz") && <tr><td>{name("werkz", "Werkzeugverschleiss")} <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{feld("werkz", true)}</tr>}
+          {zeig("werkzPausch") && <tr><td>Werkzeugkosten pauschal <span className="kalk-einheit">CHF</span></td>{feld("werkzPausch")}</tr>}
+          {zeig("fgkPausch") && <tr><td>FGK pauschal <span className="kalk-einheit">CHF</span></td>{feld("fgkPausch")}</tr>}
+          {zeig("satzFix") && <tr><td>Satz fix fest <span className="kalk-einheit">CHF/h, leer = Maschine</span></td>{feld("satzFix")}</tr>}
+          {zeig("satzVar") && <tr><td>Satz var fest <span className="kalk-einheit">CHF/h</span></td>{feld("satzVar")}</tr>}
+          {zeig("satzRuest") && <tr><td>{name("satzRuest", "Rüstsatz fest")} <span className="kalk-einheit">CHF/h, leer = Maschine</span></td>{feld("satzRuest")}</tr>}
           </>}
           <tr><td>Fixkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.fix / m * pe, 4)}</tr>
           <tr><td>Varkosten <span className="kalk-einheit">CHF/{peText(pe)}</span></td>{wert((r, m) => r.var / m * pe, 4)}</tr>
