@@ -2385,3 +2385,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1133.1 (9. Dezember 2026)
 
 - Fertig melden, Bisher eingebucht: Gewatec-Fertigmeldungen ohne Charge zeigen die FA Nr. als Charge (wie im HOFER-ERP).
+
+## 9. Dezember 2026: Gewatec-Bestand mit Charge = FA Nr. (nur Datenbank)
+
+- `sql/gewatec-bestand-fa-charge.sql` (eingespielt): der Bestand aus dem Gewatec steht nicht mehr als Charge GEWATEC, sondern je FA (neuste Einlagerungen zuerst); 777 Korrekturen „Gewatec FA“, Gesamtmenge unverändert, 396 FA-Chargen, 21 Reste ohne FA bleiben GEWATEC. Läuft nach jedem Gewatec-Abgleich.
