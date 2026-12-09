@@ -8,7 +8,7 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
-## 1.1129.1 (9. Dezember 2026): FA Fertigmeldung Knopfreihenfolge
+## 1.1130.2 (9. Dezember 2026): FA Fertigmeldung Knopfreihenfolge
 Hauptknopf vorne und grösser, dann der andere Buchungsknopf, dann „Fertig ohne Lagerbuchung“, Abbrechen zuletzt (auch auf dem Handy).
 
 ## 1.1129.0 (9. Dezember 2026): FA Teilfertigmeldung, Fertig ohne Lagerbuchung, Buchungsliste
