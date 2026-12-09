@@ -19591,3 +19591,7 @@ body.dunkel .erp-spalten-knopf--an { color: #7fb4ff !important; }
 
 /* Kalkulation: einmalige Werkzeugkosten in der Angebotsvorschau (1.1144.0) */
 .kalk-blatt__werkz { margin: 4px 0 0; }
+
+/* Suche im Fenster „Positionen zu Lieferschein“ (1.1145.0): Feld breit genug für Auftrags- und Bestellnummern */
+.erp-ls-suche { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0.6rem; }
+.erp-ls-suche .erp-suche { flex: 1 1 18rem; max-width: 36rem; min-width: 0; }

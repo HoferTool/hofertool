@@ -1592,6 +1592,20 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
     return { id: p.id, an: !zuLs && offen > 0 && ch.length > 0, faellig: fw.length ? fw[0][0] : "", teile: chargenVorschlag(ch, Math.min(vor, lager)) };
   }));
   const [laeuft, setLaeuft] = useState(false);
+  // Suche in der Liste (seit 1.1145.0, Patrick 9. Dezember 2026: „beim lieferschein position hinzufügen, will ich in
+  // der liste suchen können. wenn es viele aufträge hat, ist es unübersichtlich“). Die Auswahl hängt an w, nicht an
+  // der Anzeige: Gefilterte Zeilen behalten ihren Haken, angehakte bleiben immer sichtbar.
+  const [suche, setSuche] = useState("");
+  const posSuchText = (p) => {
+    const au = auftragJe.get(p.id) || b || {};
+    const k = kundenNummern(d, [p]);
+    return [au.nr, (au.daten || {}).ihre_nr, p.pos, artikelText(d.artikelMap.get(p.artikel_id)), artikelIdxText(d.artikelMap.get(p.artikel_id), posIdx(d, p)),
+      p.text, k.ka.join(" "), k.zn.join(" "), k.bz.join(" "), k.mt,
+      ((p.daten || {}).abrufe || []).map((x) => (x.bemerkung || "") + " " + lpText(x)).join(" ")].join(" ");
+  };
+  const ohneS = !suche.trim();
+  const zeigen = pos.map((p, i) => ohneS || (w[i] && w[i].an) || passt(suche, posSuchText(p)));
+  const angehakt = w.filter((x) => x.an).length;
   // Teilegewicht fehlt im Artikel (seit 1.1065.0, Wunsch Patrick 4. Dezember 2026): beim Öffnen für die
   // angehakten Positionen nachfragen, damit das Nettogewicht gleich stimmt; beim Erstellen für später
   // angehakte. Jeder Artikel wird in diesem Fenster nur einmal gefragt („Später“ hält nichts auf).
@@ -1682,7 +1696,13 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       <h2>{zuLs ? "Positionen zu Lieferschein " + zuLs.nr : <>Lieferschein aus {b.nr}{nurPos && pos[0] ? ", Position " + pos[0].pos : ""}</>}</h2>
       {zuLs && !pos.length && <p data-erp-ls-keine="">Keine offenen Auftragspositionen bei diesem Kunden.</p>}
       <p className="klein">Geliefert wird nur aus Bestand desselben Artikels mit demselben Index. Ohne Bestand zuerst einen Fertigungsauftrag fertig melden.</p>
+      {pos.length > 1 && <div className="erp-ls-suche" data-erp-ls-suche="">
+        <Suche wert={suche} setzen={setSuche} fokus={!!zuLs} platzhalter="Auftrag, Artikel, Bezeichnung, Bestellnr. Kunde, Zeichnung …" />
+        <small> {ohneS ? pos.length + " Positionen" : zeigen.filter(Boolean).length + " von " + pos.length + " angezeigt"}{angehakt ? ", " + angehakt + " angehakt" : ""}</small>
+      </div>}
+      {pos.length > 1 && !ohneS && !zeigen.some(Boolean) && <p className="klein" data-erp-ls-nichts="">Keine Position passt zur Suche.</p>}
       {pos.map((p, i) => {
+        if (!zeigen[i]) return null;
         const a = d.artikelMap.get(p.artikel_id);
         const ch = chargenWahl(d, p.artikel_id, posIdx(d, p));
         const lager = ch.reduce((s2, c) => s2 + c[2].menge, 0);

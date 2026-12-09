@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1145.0 (9. Dezember 2026): Suche beim Lieferschein „Positionen hinzufügen“
+
+- Fenster „Positionen zu Lieferschein“ (und „Lieferschein aus Auftrag“ mit mehreren Positionen): Suchfeld oben filtert nach Auftragsnr., Bestellnr. Kunde, Artikelnr., Bezeichnung, Kunden-Art.-Nr., Zeichnung, Material und Lieferplan-Bemerkungen. Angehakte Positionen bleiben immer sichtbar und behalten Menge und Charge; daneben „x von y angezeigt, z angehakt“. Prüfstand `erp_ls_suche.py`.
+
 ## 1.1143.0 (9. Dezember 2026): Auftragsnummer bei Fertigung einlagern
 
 - Fertigung einlagern / abschliessen: neue Spalte „Auftrag“ (anordenbar wie alle ERP-Spalten). Klick auf die Auftragsnummer zeigt den Lieferplan der Auftragsposition, Klick auf die Zeile meldet wie bisher fertig. FAs ohne Auftrag (Gewatec) zeigen „–“. Suche findet auch die Auftragsnummer. Test in `pruefstand/erp_test.py`.
