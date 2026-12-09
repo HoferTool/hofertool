@@ -353,6 +353,12 @@ export function maschinenIndex(d, altFa) {
       const m = ausArtikel(t.artikel_id && d.artikelMap.has(t.artikel_id) ? t.artikel_id : null, t.nr, datum, tiefe + 1);
       if (m) return m;
     }
+    // Seit 1.1159.2 (Patrick 9. Dezember 2026: „Such bei nur fremdbearbeitung nach einem fa oder einem arbeitsplan,
+    // wo der artikel auch drehen drinn hatte und nimm die letzte maschine wo er gedreht wurde“): eigene frühere FAs
+    // mit Maschine zählen oben schon (jeArtikel). Variante „10156-0026/1“ (nur Fremdbearbeitung, ab HFL-Teilen am
+    // Lager) zählt zur letzten Maschine des gedrehten Grundartikels „10156-0026“ vor dem Belegdatum.
+    const grund = a && a.nr && a.nr.includes("/") ? a.nr.split("/")[0].trim() : "";
+    if (grund && tiefe < 3) return ausArtikel(null, grund, datum, tiefe + 1);
     return "";
   };
   const ausCharge = (ch) => { const [a, b] = faNrAus(ch); return jeFa.get(a) || (b && jeFa.get(b)) || ""; };

@@ -32,6 +32,10 @@ TEST.daten.erp_belege_gewatec.push({ gw_key:'RE14', typ:'rechnung', nr:'20260087
 TEST.daten.erp_artikel.push({ id:'a12', art:'hofer', nr:'Pauschal', idx:'', bezeichnung:'Pauschal', einheit:'Stk', aktiv:true, daten:{}, arbeitsplan:[] });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE15', typ:'rechnung', nr:'2026008784', datum:'2026-09-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'Pauschal', text:'Maschinenstunden Prototyp', menge:1, einheit:'Stk', preis:555, preis_pro:1, betrag:555, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
+TEST.daten.erp_artikel.push({ id:'a13', art:'hofer', nr:'10009-0001/1', idx:'A', bezeichnung:'Hülse eloxiert', einheit:'Stk', aktiv:true, daten:{},
+  arbeitsplan:[{ pos:10, bez:'Eloxieren', extern:true, maschine:'Elox AG' }] });
+TEST.daten.erp_belege_gewatec.push({ gw_key:'RE16', typ:'rechnung', nr:'2026008785', datum:'2026-10-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
+  artikelcode:'10009-0001/1', text:'Hülse eloxiert', menge:1, einheit:'Stk', preis:666, preis_pro:1, betrag:666, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE12', typ:'rechnung', nr:'2026008781', datum:'2026-03-20', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'10009-0001', text:'Hülse', menge:1, einheit:'Stk', preis:90, preis_pro:1, betrag:90, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
 """
@@ -79,6 +83,7 @@ with sync_playwright() as p:
     waehle(["307 Index C100"])
     f = zeile("Umsatz (fakt.)")
     pruefe(f[6] == "700", "alter Gewatec-FA: Rechnung Juni zur Maschine 307 statt Arbeitsplan 121: %s" % f[:8])
+    pruefe(f[10] == "666", "nur Fremdbearbeitung /1: letzte Maschine des Grundartikels (307): %s" % f[:12])
     pruefe(f[7] == "333", "Baugruppe über ihre Stückliste zur Maschine des Teils (307): %s" % f[:9])
     pruefe(f[3] == "90", "Rechnung vor dem ersten alten FA: nächster FA danach (307): %s" % f[:8])
     waehle(["ohne Maschine: HOCO-Handelsteile (eingekauft)"])
