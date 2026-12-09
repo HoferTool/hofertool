@@ -1830,10 +1830,12 @@ export function FertigFenster({ d, b, zu, fertig }) {
           zeilen={bisher.map((x) => ({ key: x.id, sort: { 0: x.am || "" },
             zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), x.charge, lagerText(d, x.lager_id), namen.get(x.von) || ""] }))} />
       </div>
-      <div className="dialog__knoepfe">
-        <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
+      {/* Reihenfolge nach Patrick (9. Dezember 2026): Hauptknopf vorne und grösser, dann der
+          andere Buchungsknopf, dann „Fertig ohne Lagerbuchung“, Abbrechen immer zuletzt */}
+      <div className="dialog__knoepfe erp-fm-knoepfe">
+        {erreicht ? [fertigKnopf, teilKnopf] : [teilKnopf, fertigKnopf]}
         <button className="knopf" data-erp-fm="ohne" onClick={() => tun(ohneBuchung)}>Fertig ohne Lagerbuchung</button>
-        {erreicht ? [teilKnopf, fertigKnopf] : [fertigKnopf, teilKnopf]}
+        <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
       </div>
     </div>
   );

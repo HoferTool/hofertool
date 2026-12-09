@@ -104,6 +104,7 @@ with sync_playwright() as p:
     fm_oeffnen()
     pruefe("Liste mit zwei Buchungen", pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-fm-liste] tbody tr").count() == 2)
     pg.fill(".dialog[data-erp-fenster='fertig'] [data-erp-feld='menge']", "80")
+    pruefe("Knopfreihenfolge", pg.evaluate("[...document.querySelectorAll(\".dialog[data-erp-fenster='fertig'] .dialog__knoepfe .knopf\")].map(k => k.innerText).join('|')") == "Fertig melden|Teilfertigmeldung|Fertig ohne Lagerbuchung|Abbrechen")
     pruefe("Volle Menge: Hauptknopf Fertig melden", pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").inner_text() == "Fertig melden"
       and pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-fm='teil']").count() == 1 and "Fertig melden" in pg.inner_text(".dialog[data-erp-fenster='fertig'] h2"))
     pg.fill(".dialog[data-erp-fenster='fertig'] [data-erp-feld='lplatz']", "R1")

@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1129.1 (9. Dezember 2026): FA Fertigmeldung Knopfreihenfolge
+Hauptknopf vorne und grösser, dann der andere Buchungsknopf, dann „Fertig ohne Lagerbuchung“, Abbrechen zuletzt (auch auf dem Handy).
+
 ## 1.1129.0 (9. Dezember 2026): FA Teilfertigmeldung, Fertig ohne Lagerbuchung, Buchungsliste
 Fenster „Fertig melden“ eines FA: Knöpfe „Teilfertigmeldung“ (bucht ein, FA bleibt offen) und „Fertig melden“ (bucht ein, schliesst FA ab). Hauptknopf ist die Teilfertigmeldung, bis die Gesamtmenge mit dieser Buchung erreicht ist, danach Fertig melden (Teilfertigmeldung bleibt für Überproduktion). Neu „Fertig ohne Lagerbuchung“ schliesst nur ab. Unten die Liste „Bisher eingebucht“ (wann, Menge, Charge, Lager, wer). Die frühere Frage „FA abschliessen?“ entfällt.
 

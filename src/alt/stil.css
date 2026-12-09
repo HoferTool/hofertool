@@ -19521,3 +19521,9 @@ body:has(.dialog-huelle) .pw-balken--angewaehlt { animation-play-state: paused; 
 .erp-up__stand { align-self: center; }
 body.dunkel .erp-up--gut { color: #6fd08f !important; }
 body.dunkel .erp-up--offen { color: #ffb15c !important; }
+
+/* FA Fertigmeldung (1.1129.1): Hauptknopf vorne und doppelt so breit; auf dem Handy
+   untereinander in derselben Reihenfolge (sonst dreht column-reverse sie um) */
+.erp-fm-knoepfe .knopf { flex: 1 1 0; }
+.erp-fm-knoepfe .knopf--haupt { flex: 2 1 0; font-size: 1.05em; min-height: 48px; }
+@media (max-width: 620px) { .dialog__knoepfe.erp-fm-knoepfe { flex-direction: column; } }
