@@ -873,7 +873,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
             return {
               key: p.id, klick: () => { if (starten) { fokusId.current = p.id; starten(); } else positionOeffnen(d, aussen, b, p, frisch); },
               zellen: [p.pos, <>{a ? <b>{artikelIdxText(a, posIdx(d, p))}</b> : p.text}{a && a.zeichnung && <small> · Zeichnung {a.zeichnung}{posIdx(d, p) ? " Ind. " + posIdx(d, p) : ""}</small>}
-                {a && p.text && <><br /><small>{p.text}</small></>}{p.daten && p.daten.charge && <><br /><small>Charge {p.daten.charge}</small></>}{p.daten && p.daten.schmelze && <><br /><small>Schmelze {p.daten.schmelze}</small></>}
+                {a && p.text && <><br /><small>{p.text}</small></>}{p.daten && p.daten.charge && <><br /><small>Charge {p.daten.charge}</small></>}{p.daten && p.daten.schmelze && <><br /><small>Schmelze {p.daten.schmelze}</small></>}{p.daten && p.daten.verpackungsinfo && <><br /><small>Verpackungsinfo {p.daten.verpackungsinfo}</small></>}
                 {(p.daten.abrufe || []).length > 0 && <Lieferplan d={d} p={p} />}
                 {typ === "auftrag" && <UnterposAnsicht d={d} p={p} preis={preis} />}</>,
               mengeText(p.menge) + " " + (p.einheit || ""), terminText(p)]
@@ -1026,7 +1026,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
   const start = { artikel_id: p.artikel_id || "", menge: String(p.menge ?? ""), einheit: p.einheit || "Stk", preis: p.preis == null ? "" : String(p.preis),
     pe: String(posPe(p)), termin: p.termin || "", termin_kw: p.termin_kw || "", text: p.text || "",
     // Schmelze-Nr. vom Rohmaterialzertifikat (Wunsch Patrick 1. Dezember 2026), nur im Lieferschein
-    ...(b.typ === "lieferschein" ? { schmelze: (p.daten || {}).schmelze || "" } : {}) };
+    ...(b.typ === "lieferschein" ? { schmelze: (p.daten || {}).schmelze || "", verpackungsinfo: (p.daten || {}).verpackungsinfo || "" } : {}) };
   const [w, setW] = useState(start);
   const [laeuft, setLaeuft] = useState(false);
   const geaendert = standText(w) !== standText(start);
@@ -1054,7 +1054,11 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
   const speichern = async () => {
     if (!(zahl(w.menge) > 0) && b.typ !== "proforma") throw new Error("Menge fehlt.");
     const daten = { ...(p.daten || {}), pe: peZahl(w.pe) };
-    if (b.typ === "lieferschein") { if (w.schmelze.trim()) daten.schmelze = w.schmelze.trim(); else delete daten.schmelze; }
+    if (b.typ === "lieferschein") {
+      if (w.schmelze.trim()) daten.schmelze = w.schmelze.trim(); else delete daten.schmelze;
+      // Verpackungsinfo wie die Schmelze je Position (Wunsch Patrick 9. Dezember 2026)
+      if (w.verpackungsinfo.trim()) daten.verpackungsinfo = w.verpackungsinfo.trim(); else delete daten.verpackungsinfo;
+    }
     if (w.preis !== start.preis || w.pe !== start.pe) daten.preisAuto = false;
     const neuArt = w.artikel_id !== start.artikel_id;
     if (neuArt) {
@@ -1130,6 +1134,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
           {preis && <KF label="Wert CHF" nurLesen rechts wert={chf(wert)} />}
           {terminFelder(w, kw, (name, x) => set(name)(x), ({ key, ...r }) => <KF key={key} {...r} />)}
           {b.typ === "lieferschein" && <KF label="Schmelze-Nr." name="schmelze" wert={w.schmelze} setzen={set("schmelze")} />}
+          {b.typ === "lieferschein" && <KF label="Verpackungsinfo" name="verpackungsinfo" wert={w.verpackungsinfo} setzen={set("verpackungsinfo")} />}
         </div>
         <div>
           {istText && <KF label={istText} nurLesen rechts wert={mengeText(ist) + " " + (p.einheit || "")} />}
@@ -1671,7 +1676,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       for (const t of x.teile.filter((t) => zahl(t.menge) > 0)) {
         const [charge, lager] = t.charge.split("|");
         const lp = await einfuegen("erp_positionen", { beleg_id: ls.id, pos: n, artikel_id: x.p.artikel_id, text: x.p.text, menge: zahl(t.menge),
-          einheit: x.p.einheit, bezug_id: x.p.id, daten: { charge, idx: posIdx(d, x.p), ...(faelligkeit ? { faelligkeit } : {}), ...((t.schmelze || "").trim() ? { schmelze: t.schmelze.trim() } : {}) } });
+          einheit: x.p.einheit, bezug_id: x.p.id, daten: { charge, idx: posIdx(d, x.p), ...(faelligkeit ? { faelligkeit } : {}), ...((t.schmelze || "").trim() ? { schmelze: t.schmelze.trim() } : {}), ...((t.verpackungsinfo || "").trim() ? { verpackungsinfo: t.verpackungsinfo.trim() } : {}) } });
         await buchen({ artikel_id: x.p.artikel_id, idx: posIdx(d, x.p), lager_id: lager || null, charge, menge: -zahl(t.menge), art: "lieferung",
           beleg_id: ls.id, position_id: lp.id, herkunft: "LS " + ls.nr });
         n += lsSchritt;
@@ -1722,6 +1727,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
                   <Feld f={{ name: "charge", label: "Charge / Lagerplatz", auswahl: ch.length ? ch.map(([kk, tt]) => [kk, tt]) : [["", "kein Bestand mit Index " + (posIdx(d, p) || "–")]] }}
                     wert={t.charge} setzen={(v) => teilSetzen(i, k, "charge", v)} />
                   <Feld f={{ name: "schmelze", label: "Schmelze-Nr." }} wert={t.schmelze || ""} setzen={(v) => teilSetzen(i, k, "schmelze", v)} />
+                  <Feld f={{ name: "verpackungsinfo", label: "Verpackungsinfo" }} wert={t.verpackungsinfo || ""} setzen={(v) => teilSetzen(i, k, "verpackungsinfo", v)} />
                   {w[i].teile.length > 1 && <button type="button" className="knopf knopf--klein knopf--still" title="Diese Charge weglassen"
                     onClick={() => setzen(i, "teile", w[i].teile.filter((_, m) => m !== k))}>✕</button>}
                 </div>))}

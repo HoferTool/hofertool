@@ -72,6 +72,8 @@ with sync_playwright() as p:
     pruefe("2.4 kg" in nt, "Nettogewicht aus Teilegewicht × Menge (200 × 12 g): %s" % nt)
     # 1.993.0: Schmelze-Nr. je Charge, nur gedruckt wenn ausgefüllt
     pg.locator("[data-erp-lsteil='0'] [name='schmelze'], [data-erp-lsteil='0'] [data-erp-feld='schmelze']").first.fill("S-98765")
+    # 1.1149.0: Verpackungsinfo je Charge neben der Schmelze
+    pg.locator("[data-erp-lsteil='0'] [name='verpackungsinfo'], [data-erp-lsteil='0'] [data-erp-feld='verpackungsinfo']").first.fill("Kiste 3, je 50 Stk.")
     vsf("verpackung").fill("Renfer TA00522"); vsf("verp_kosten").fill("12.50"); vsf("porto").fill("8.00"); vsf("gewicht_brutto").fill("14.2")
     pg.locator(".dialog:has([data-erp-lspos]) [data-erp-ja]").click(); pg.wait_for_timeout(1500)
     lsd = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")
@@ -80,12 +82,19 @@ with sync_playwright() as p:
     pruefe(sorted(ls) == [[50, "2026FA02", 1], [150, "2026FA01", 1]], "zwei LS-Positionen mit Fälligkeit 2: %s" % ls)
     sm = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.bezug_id === 'ap9').map(p => [p.daten.charge, p.daten.schmelze || ''])")
     pruefe(sorted(sm) == [["2026FA01", "S-98765"], ["2026FA02", ""]], "Schmelze-Nr. nur bei der ersten Charge: %s" % sm)
+    vi = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.bezug_id === 'ap9').map(p => [p.daten.charge, p.daten.verpackungsinfo || ''])")
+    pruefe(sorted(vi) == [["2026FA01", "Kiste 3, je 50 Stk."], ["2026FA02", ""]], "Verpackungsinfo nur bei der ersten Charge: %s" % vi)
     bw = pg.evaluate("TEST.daten.erp_bewegungen.filter(b => b.art === 'lieferung').map(b => b.menge).sort((a, b) => a - b)")
     pruefe(bw == [-150, -50], "Lager je Charge abgebucht: %s" % bw)
     # 1.991.0: neuer LS geht gleich auf; dort weitere Positionen hinzufügen
     lsw = pg.locator("[data-erp-typ='lieferschein']")
     pruefe(lsw.count() == 1, "Neuer Lieferschein geht gleich auf")
     pruefe(lsw.locator("[data-erp-ansicht-neupos]").count() == 0, "kein „+ Position“ im Lieferschein (1.1148.0)")
+    lsw.locator("[data-erp-drucken]").first.click(); pg.wait_for_timeout(1500)
+    if pg.locator("[data-erp-beilagen-drucken]").count(): pg.locator("[data-erp-beilagen-drucken]").click()
+    pg.wait_for_selector("[data-erp-vorschau-seiten]", timeout=20000)
+    pruefe(pg.locator(".erp-vorschau__seite").count() >= 1, "Lieferschein-Druck mit Verpackungsinfo: Vorschau da")
+    pg.locator("[data-erp-vorschau] [data-nein]").click(); pg.wait_for_timeout(300)
     lsw.locator("[data-erp-aktion='lspos']").click(); pg.wait_for_selector("h2:has-text('Positionen zu Lieferschein')", timeout=8000)
     dlg = pg.locator(".dialog:has(h2:has-text('Positionen zu Lieferschein'))")
     zl = dlg.locator("[data-erp-lspos]", has_text="2026000700")

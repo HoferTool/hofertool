@@ -2457,3 +2457,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1146.0 (9. Dezember 2026)
 
 - ERP-Listen: Spalten „Lagerbestand“ und „Lagerplatz“ des Artikels in allen Suchreitern mit Artikeln (Angebote, Aufträge, Lieferscheine, Rechnungen, Bestellungen, Fertigung samt Gewatec-Zeilen, Logistik-Listen, Artikel, Arbeitspläne, Artikel beim Partner, Kalkulationsliste). Über ⋮ ausblendbar und verschiebbar. Mehrere Plätze: grösster zuerst, höchstens zwei, dann „+n“, alle mit Menge im Hinweis beim Darüberfahren. Belege mit mehreren Artikeln: „Nr: Menge“ nur der Artikel mit Bestand. Gerechnet einmal je Datenstand (`src/seiten/erp/lagerSpalten.jsx`, Zeilen geben `artikel` mit, Tabelle/GTabelle mit `lager={d}`); Kalkulation lädt Bewegungen, Plätze und Artikel-Nr. schlank nach, erst wenn die Liste etwas zeigt. Im Artikel-Stamm ersetzt „Lagerbestand“ die alte Spalte „Bestand“. Test `pruefstand/erp_lager_spalten.py`.
+
+## 1.1149.0 (9. Dezember 2026)
+
+- Lieferschein: neues Feld „Verpackungsinfo“ je Position neben der Schmelze-Nr. (Erstellen, Positionen hinzufügen, Position bearbeiten); auf dem Lieferschein unter der Schmelze gedruckt, nur wenn ausgefüllt. Keine neue Datenbank-Spalte (steht in `daten`).

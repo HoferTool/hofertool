@@ -537,7 +537,9 @@ function lsDruckenBlatt(d, b) {
       + det([["Werkstoff", ai.werkstoff], ["Werkst. ID", ai.wnr], ["Zeichnung", ai.zeichnung], ["Ident - Nr.", ai.ident], ["Artikel-Code", ai.code],
         ["Zolltarif-Nr.", ai.zoll], x.daten && x.daten.charge ? ["Charge", x.daten.charge] : null,
         // Schmelze-Nr. nur, wenn eingetragen (Wunsch Patrick 1. Dezember 2026)
-        x.daten && x.daten.schmelze ? ["Schmelze-Nr.", x.daten.schmelze] : null], 61, 17)
+        x.daten && x.daten.schmelze ? ["Schmelze-Nr.", x.daten.schmelze] : null,
+        // Verpackungsinfo unter der Schmelze, nur wenn eingetragen (Wunsch Patrick 9. Dezember 2026)
+        x.daten && x.daten.verpackungsinfo ? ["Verpackungsinfo", x.daten.verpackungsinfo] : null], 61, 17)
       + "<table style='margin:6pt 0 4pt -1pt'>" + (ap ? mz("Gesamtmenge", gesamt) : "") + mz("Gelieferte Menge", gel) + "</table>"
       + "</td></tr></table>";
   }).join("");
