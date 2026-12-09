@@ -123,7 +123,7 @@ begin
               || case when a.lieferungen is not null then jsonb_build_object('lieferungen_gw', a.lieferungen) else '{}'::jsonb end
     from t_ap a, erp_belege b
     where b.id = p.beleg_id and b.typ = 'auftrag' and b.daten ? 'gewatec' and p.daten->'gewatec'->>'AuftragsPosition' = a.ap
-      and not exists (select 1 from erp_positionen q join erp_belege qb on qb.id = q.beleg_id where q.bezug_id = p.id and not qb.daten ? 'gewatec')
+      and not exists (select 1 from erp_positionen q join erp_belege qb on qb.id = q.beleg_id where q.bezug_id = p.id and not qb.daten ? 'gewatec' and qb.typ <> 'fertigung')
       and (p.menge is distinct from a.menge or p.termin is distinct from a.termin or p.daten->'abrufe' is distinct from a.abrufe
            or (a.lieferungen is not null and p.daten->'lieferungen_gw' is distinct from a.lieferungen)
            or p.daten ? 'erledigt_gewatec')
@@ -138,13 +138,13 @@ begin
     where b.id = p.beleg_id and b.typ = 'auftrag' and b.status = 'offen' and b.daten ? 'gewatec'
       and (p.daten ? 'abrufe' or not p.daten ? 'erledigt_gewatec')
       and p.daten->'gewatec' ? 'AuftragsPosition' and not exists (select 1 from t_ap a where a.ap = p.daten->'gewatec'->>'AuftragsPosition')
-      and not exists (select 1 from erp_positionen q join erp_belege qb on qb.id = q.beleg_id where q.bezug_id = p.id and not qb.daten ? 'gewatec');
+      and not exists (select 1 from erp_positionen q join erp_belege qb on qb.id = q.beleg_id where q.bezug_id = p.id and not qb.daten ? 'gewatec' and qb.typ <> 'fertigung');
     with x as (update erp_belege b set status = 'abgeschlossen', daten = b.daten || '{"verlauf": true}'::jsonb, geaendert_am = now()
     where b.typ = 'auftrag' and b.status = 'offen' and b.daten ? 'gewatec'
       and exists (select 1 from erp_positionen p where p.beleg_id = b.id and p.daten->'gewatec' ? 'AuftragsPosition')
       and not exists (select 1 from erp_positionen p join t_ap a on a.ap = p.daten->'gewatec'->>'AuftragsPosition' where p.beleg_id = b.id)
       and not exists (select 1 from erp_positionen p join erp_positionen q on q.bezug_id = p.id join erp_belege qb on qb.id = q.beleg_id
-                      where p.beleg_id = b.id and not qb.daten ? 'gewatec')
+                      where p.beleg_id = b.id and not qb.daten ? 'gewatec' and qb.typ <> 'fertigung')
       returning b.nr as e)
     select count(*), coalesce(jsonb_agg(x.e), '[]') into n, liste from x;
     z := z || jsonb_build_object('auftraege_abgeschlossen', n); if n > 0 then det := det || jsonb_build_object('auftraege_abgeschlossen', liste); end if;
