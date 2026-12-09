@@ -1736,15 +1736,19 @@ export function FertigFenster({ d, b, zu, fertig }) {
   const a = p && d.artikelMap.get(p.artikel_id);
   const offen = p ? Math.max(0, zahl(p.menge) - gebucht(d, p.id, "fertig")) : 0;
   const [w, setW] = useState({ menge: String(offen), charge: b.nr, ...lagerStart(d, a) });
+  // Weniger als offen = Teilmenge: Titel und Knopf sagen dann „Teilmenge einbuchen“, damit
+  // niemand meint, der FA werde fertig gemeldet (Patrick 9. Dezember 2026); der FA bleibt offen
+  const teil = zahl(w.menge) > 0 && zahl(w.menge) < offen - 1e-9;
+  const titel = teil ? "Teilmenge einbuchen" : "Fertig melden";
   const los = async () => {
     if (!p || !a) throw new Error("Der Fertigungsauftrag hat keinen Artikel.");
     if (!(zahl(w.menge) > 0)) throw new Error("Menge fehlt.");
     if (!d.bewegungen.some((x) => x.beleg_id === b.id && x.art === "entnahme")
-      && !(await alt.nachfragen({ titel: "Ohne Material?", text: "Für diesen Fertigungsauftrag ist noch kein Material entnommen. Die Charge hat dann keine Herkunft. Trotzdem fertig melden?", bestaetigen: "Trotzdem" }))) return;
+      && !(await alt.nachfragen({ titel: "Ohne Material?", text: "Für diesen Fertigungsauftrag ist noch kein Material entnommen. Die Charge hat dann keine Herkunft. Trotzdem " + (teil ? "einbuchen" : "fertig melden") + "?", bestaetigen: "Trotzdem" }))) return;
     const lagerId = await lagerAus(d, a, w);
     await buchen({ artikel_id: a.id, idx: posIdx(d, p), lager_id: lagerId, charge: w.charge.trim() || b.nr, menge: zahl(w.menge), art: "fertig",
       beleg_id: b.id, position_id: p.id, herkunft: "FA " + b.nr });
-    alt.meldung("Fertig gemeldet, " + mengeText(w.menge) + " " + (p.einheit || "") + " an Lager.", "gut");
+    alt.meldung((teil ? "Teilmenge eingebucht, " : "Fertig gemeldet, ") + mengeText(w.menge) + " " + (p.einheit || "") + " an Lager.", "gut");
     // Volle Menge erreicht: fragen, ob der FA abgeschlossen wird (seit 1.987.3, Patrick 1. Dezember
     // 2026); Nein lässt ihn offen, es darf auch mehr als geplant eingelagert werden
     const total = gebucht(d, p.id, "fertig") + zahl(w.menge);
@@ -1759,15 +1763,15 @@ export function FertigFenster({ d, b, zu, fertig }) {
     await fertig();
   };
   return (
-    <div className="dialog erp-fenster" role="dialog">
-      <h2>Fertig melden {b.nr}</h2>
+    <div className="dialog erp-fenster" role="dialog" data-erp-fenster="fertig">
+      <h2>{titel} {b.nr}</h2>
       <p>{artikelIdxText(a, posIdx(d, p))} · offen {mengeText(offen)}</p>
       <Feld f={{ name: "menge", label: "Menge gut", typ: "zahl" }} wert={w.menge} setzen={(v) => setW((x) => ({ ...x, menge: v }))} />
       <Feld f={{ name: "charge", label: "Charge" }} wert={w.charge} setzen={(v) => setW((x) => ({ ...x, charge: v }))} />
       <LagerEingabe d={d} artikel={a} w={w} id="fertig" setzen={(n, v) => setW((x) => ({ ...x, [n]: v }))} />
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
-        <button className="knopf knopf--haupt" data-erp-ja="" onClick={() => tun(los)}>Fertig melden</button>
+        <button className="knopf knopf--haupt" data-erp-ja="" onClick={() => tun(los)}>{titel}</button>
       </div>
     </div>
   );

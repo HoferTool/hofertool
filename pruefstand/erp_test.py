@@ -133,13 +133,13 @@ with sync_playwright() as p:
     pg.locator(".dialog:has-text('Material für') [data-erp-ja]").click(); pg.wait_for_timeout(800)
     ent = [x for x in tabelle(pg, "erp_bewegungen") if x["art"] == "entnahme"]
     pruefe(len(ent) == 1 and ent[0]["menge"] == -30 and ent[0]["artikel_id"] == "r1", "Material entnommen: %s" % ent)
-    oben(pg).locator("[data-erp-aktion='fertig']").click(); pg.wait_for_selector(".dialog:has-text('Fertig melden') input")
+    oben(pg).locator("[data-erp-aktion='fertig']").click(); pg.wait_for_selector(".dialog[data-erp-fenster='fertig'] input")
     # Hofer + Co Artikel: Lagerart wählen, Platz frei eintippen (seit 1.796.0)
-    pruefe(pg.locator(".dialog:has-text('Fertig melden') [data-erp-feld='lart']").input_value() == "FL", "Lagerart FL vorgewählt")
-    pg.locator(".dialog:has-text('Fertig melden') [data-erp-ja]").click(); pg.wait_for_timeout(600)
+    pruefe(pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-feld='lart']").input_value() == "FL", "Lagerart FL vorgewählt")
+    pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").click(); pg.wait_for_timeout(600)
     pruefe(not [x for x in tabelle(pg, "erp_bewegungen") if x["art"] == "fertig"], "ohne Lagerplatz nicht gebucht")
-    pg.fill(".dialog:has-text('Fertig melden') [data-erp-feld='lplatz']", "Regal 7")
-    pg.locator(".dialog:has-text('Fertig melden') [data-erp-ja]").click(); pg.wait_for_timeout(800)
+    pg.fill(".dialog[data-erp-fenster='fertig'] [data-erp-feld='lplatz']", "Regal 7")
+    pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").click(); pg.wait_for_timeout(800)
     fl = [x for x in tabelle(pg, "erp_lager") if x.get("lagerart") == "FL" and x.get("platz") == "Regal 7"]
     pruefe(len(fl) == 1, "Lagerplatz FL Regal 7 beim Buchen angelegt: %s" % fl)
     fm = [x for x in tabelle(pg, "erp_bewegungen") if x["art"] == "fertig"]

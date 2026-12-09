@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1128.3 (9. Dezember 2026): FA Teilmenge einbuchen
+Im Fenster „Fertig melden“ eines Fertigungsauftrags heissen Titel und Knopf „Teilmenge einbuchen“, sobald weniger als die offene Menge eingetragen ist; Meldung entsprechend. Buchung unverändert: der FA bleibt offen, die Frage zum Abschliessen kommt erst bei voller Menge.
+
 ## 1.1128.1 (9. Dezember 2026): Prüfstand einstellungen nachgeführt
 
 - `einstellungen` erwartet nicht mehr genau `blur(8px)` hinter dem Einstellungsfenster; seit 1.1116.0 sind alle Fenster einheitlich mit `blur(5px)` hinterlegt. In der App ändert sich nichts.
