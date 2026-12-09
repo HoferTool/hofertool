@@ -312,7 +312,7 @@ export function maschinenIndex(d, altFa) {
   // reinigungsanlage/ 1003 spedition?“): im Arbeitsplan stehen auch Arbeitsplätze ab Nr. 1000 (Kontrolle,
   // Einrichten, Reinigung, Spedition); das sind keine Maschinen und zählen nicht. Kalkulations-Varianten wie
   // „121 10-14h SW-20“ gehören über die Nummer zur Maschine „121 …“ der Planwand.
-  // Seit 1.1159.3 (Patrick 9. Dezember 2026: „Maschine 107/108/109/110/112/118 gibt es nicht mehr“): nur Maschinen,
+  // Seit 1.1159.4 (Patrick 9. Dezember 2026: „Maschine 107/108/109/110/112/118 gibt es nicht mehr“): nur Maschinen,
   // die es in der Maschinenliste noch gibt. Arbeitspläne mit einer früheren Maschine kommen in die Untergruppe
   // „frühere Maschine (nur Arbeitsplan)“, sofern weder FA noch Stückliste/Grundartikel eine Maschine liefern.
   const vorhanden = altFa && Array.isArray(altFa.maschinen) && altFa.maschinen.length ? new Set(altFa.maschinen) : null;
@@ -520,7 +520,7 @@ function alteFaLaden() {
       alle.push(...(r.data || []));
       if (!r.data || r.data.length < 1000) break;
     }
-    // Seit 1.1159.3: Nummern der vorhandenen Maschinen (Tabelle machines) als Eigenschaft der Liste; Maschinen
+    // Seit 1.1159.4: Nummern der vorhandenen Maschinen (Tabelle machines) als Eigenschaft der Liste; Maschinen
     // aus alten Arbeitsplänen, die es nicht mehr gibt (107, 108 …), zählen dann nicht als Maschine
     try {
       const m = await alt.zeitlimit(alt.db.from("machines").select("machine_number"), 15000, "Maschinen lesen");

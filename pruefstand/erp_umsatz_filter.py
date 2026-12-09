@@ -36,7 +36,7 @@ TEST.daten.erp_artikel.push({ id:'a13', art:'hofer', nr:'10009-0001/1', idx:'A',
   arbeitsplan:[{ pos:10, bez:'Eloxieren', extern:true, maschine:'Elox AG' }] });
 TEST.daten.erp_belege_gewatec.push({ gw_key:'RE16', typ:'rechnung', nr:'2026008785', datum:'2026-10-10', partner_id:null, partner:'Dritte AG', artikel_id:null,
   artikelcode:'10009-0001/1', text:'Hülse eloxiert', menge:1, einheit:'Stk', preis:666, preis_pro:1, betrag:666, erledigt:null, charge:'', bezug:'', ihre_nr:'', daten:{} });
-// 1.1159.3: nur vorhandene Maschinen; Arbeitsplan mit früherer Maschine 108 → eigene Untergruppe
+// 1.1159.4: nur vorhandene Maschinen; Arbeitsplan mit früherer Maschine 108 → eigene Untergruppe
 TEST.daten.machines = [{ id:'m121', machine_number:'121', name:'Star SW-20' }, { id:'m124', machine_number:'124', name:'Star SR-32' }, { id:'m307', machine_number:'307', name:'Index C100' }];
 TEST.daten.erp_artikel.push({ id:'a14', art:'hofer', nr:'10009-0004', idx:'A', bezeichnung:'Schlitzknopf', einheit:'Stk', aktiv:true, daten:{},
   arbeitsplan:[{ pos:10, bez:'Drehen', maschine:'108 10-14h SR-20' }] });

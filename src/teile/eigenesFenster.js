@@ -27,6 +27,9 @@ const offen = new Set();
 // zu sich: „Positionen hinzufügen“ im Lieferschein ging im Auftragsfenster auf,
 // und nach dem Hinzufügen stand der Auftrag vorne (Patrick 9. Dezember 2026).
 let zuletzt = null;
+// Dokument des eigenen Fensters, in dem gerade gearbeitet wird (für meldung in app.js)
+let zuletztDok = null;
+window.__hoferMeldungDok = () => (zuletztDok ? zuletztDok() : null);
 
 function lageLesen() {
   try { return JSON.parse(localStorage.getItem(LAGE) || "null"); } catch (f) { return null; }
@@ -167,7 +170,9 @@ export function inEigenesFenster(huelle, zu, { titel, lage, still } = {}) {
   let hier = Date.now(), dort = 0;
   const ich = {};
   zuletzt = ich;
-  const merkHier = () => { hier = Date.now(); zuletzt = ich; };
+  const meinDok = () => (!w.closed && zuletzt === ich && hier >= dort ? d : null);
+  zuletztDok = meinDok;
+  const merkHier = () => { hier = Date.now(); zuletzt = ich; zuletztDok = meinDok; };
   const merkDort = () => { dort = Date.now(); };
   ["pointerdown", "keydown"].forEach((art) => {
     d.addEventListener(art, merkHier, { capture: true, passive: true });
@@ -205,6 +210,7 @@ export function inEigenesFenster(huelle, zu, { titel, lage, still } = {}) {
       fertig = true;
       offen.delete(eintrag);
       if (zuletzt === ich) zuletzt = null;
+      if (zuletztDok === meinDok) zuletztDok = null;
       neue.disconnect();
       ["pointerdown", "keydown"].forEach((art) => document.removeEventListener(art, merkDort, { capture: true }));
       wache.disconnect();

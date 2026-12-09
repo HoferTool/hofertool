@@ -533,9 +533,11 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       if (p.id) await aendern("erp_positionen", p.id, w); else await einfuegen("erp_positionen", w);
     }
     alt.meldung(t.name + " " + bel.nr + " gespeichert.", "gut");
-    // Erst frisch laden, dann Ansicht: sonst zeigt die Ansicht einen neuen Beleg, den sie noch nicht kennt
-    await frisch(bel.id);
-    setBearbeiten(false);
+    // Erst frisch laden, dann Ansicht: sonst zeigt die Ansicht einen neuen Beleg, den sie noch nicht kennt.
+    // Gespeichert ist aber schon: klappt das Nachladen nicht, geht ein bestehender Beleg trotzdem
+    // in die Ansicht zurück (sonst blieb er im Bearbeiten stehen, Patrick 9. Dezember 2026)
+    try { await frisch(bel.id); setBearbeiten(false); }
+    catch (e) { if (b) { setBearbeiten(false); alt.meldung("Gespeichert, aber neu laden ging nicht: " + alt.fehlertext(e), "warn"); } else throw e; }
   };
 
   const belegLoeschen = async () => {
@@ -611,7 +613,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
     <button className="knopf knopf--still" data-nein="" onClick={bearbeiten ? abbrechen : zu}>{bearbeiten && b ? "Abbrechen" : "Beenden"}</button>
     {bearbeiten
       ? <button className="knopf knopf--haupt" disabled={laeuft} data-erp-speichern="" onClick={async () => {
-        setLaeuft(true); await tun(speichern); setLaeuft(false);
+        setLaeuft(true); try { await tun(speichern); } finally { setLaeuft(false); }
       }}>Speichern</button>
       : <button className="knopf knopf--haupt" data-erp-bearbeiten="" onClick={bearbeitenStarten}>Bearbeiten</button>}
   </>;
