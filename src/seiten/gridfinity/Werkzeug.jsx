@@ -12,7 +12,7 @@ import { useEntwurfZurueck } from "../../teile/lokalZurueck.js";
 import Schublade, { SCHUBLADE_VORGABE, schubladePruefen } from "./Schublade.jsx";
 import {
   BOX_VORGABE, PLATTE_VORGABE, boxPruefen, plattePruefen, boxMasse, platteMasse,
-  boxNetz, platteNetz, verbinderNetz, distanzNetz, distanzPlan, distanzDruck, stlBinaer, netzeVereinen, GF,
+  boxNetz, platteNetz, verbinderNetz, klammernDruck, distanzNetz, distanzPlan, distanzDruck, stlBinaer, netzeVereinen, GF,
   DRUCKER, aufteilen, stueckArten, stueckeVorschau, elementeLage, EINLAGE_Z, griffMasse, GRIFF_SEITEN,
 } from "./geometrie.js";
 
@@ -501,6 +501,9 @@ export default function Werkzeug() {
       // jeder Klotz ein eigenes Teil in der Datei, nicht mit der Platte verbunden
       nz = distanzDruck(platte, drucker); if (!nz.length) return;
       name = `gridfinity-distanz-${Math.round(platte.breite)}x${Math.round(platte.tiefe)}mm`;
+    } else if (verbinder === "alle") {
+      if (!klammern) return;
+      nz = klammernDruck(klammern, drucker); name = `gridfinity-klammern-${klammern}stk`;
     } else if (verbinder) { nz = verbinderNetz(platte); name = "gridfinity-klammer"; }
     else { nz = netz; name = dateiName; }
     if (!nz) return;
@@ -787,6 +790,7 @@ export default function Werkzeug() {
                 {platte.distanzKlipp && <p className="gfn-text" data-gf-distanzklipp>{dp.klammern
                   ? <>{dp.klammern} {dp.klammern === 1 ? "Klammer" : "Klammern"} für die Distanzstücke, eine je Feld, an dem ein Stück anliegt. Stück an die Platte legen, Klammer von oben über beide Schienen drücken.</>
                   : <>Keine Klammer möglich: Die Stücke sind zu dünn (unter {mm(3.6)} mm) oder zu kurz für eine Klammer. Längere Winkel oder „Ganzer Rand“ wählen.</>}</p>}
+                {platte.distanzKlipp && klammern > 0 && <button className="knopf" data-gf-export="klammern" onClick={() => speichern("alle")}>Alle {klammern} Klammern STL</button>}
               </>}
               {platte.distanz && dp.teile.length > 0 &&
                 <Zahl titel="Winkel Schenkel" name="schenkel" wert={Math.min(platte.schenkel, dp.schenkelMax)} setzen={p("schenkel")} min={20} max={dp.schenkelMax} schritt={5} einheit="mm" hinweis={"höchstens " + dp.schenkelMax + " mm"} />}
@@ -803,6 +807,7 @@ export default function Werkzeug() {
               {!geteilt && passt(pm.W, pm.D) && <p className="gfn-text">Passt in einem Stück auf den {bett.name}.</p>}
               {geteilt ? <div data-gf-stuecke>
                 <p className="gfn-text">Zu gross für ein Mal: {teilung.stuecke.length} Stücke, mit {klammernStoss} Klammern verbunden.</p>
+                {!(platte.distanz && platte.distanzKlipp) && klammern > 0 && <div className="gfn-elementknoepfe"><button className="knopf" data-gf-export="klammern" onClick={() => speichern("alle")}>Alle {klammern} Klammern STL</button></div>}
                 {arten.map((a) => (
                   <div key={a.nx + "x" + a.ny} className="gfn-stueck">
                     <span>{a.anzahl} × {a.nx} × {a.ny} Felder</span>

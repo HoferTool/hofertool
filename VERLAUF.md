@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1155.0 (9. Dezember 2026): Gridfinity alle Klammern herunterladen
+- Knopf „Alle N Klammern STL“ beim Aufteilen und bei „An die Platte klipsen“ (`klammernDruck`): so viele Klammern wie gebraucht in einer STL, in Reihen so breit wie das Druckbett.
+
 ## 1.1154.0 (9. Dezember 2026): Drehen komplett ohne Rüsten und feste Sätze
 Im Arbeitsgang „Drehen komplett“ fallen Erstrüsten, Folgerüsten (stehen im Arbeitsgang „Maschine einrichten“), Satz fix fest, Satz var fest und Rüstsatz fest weg, auch in der Tabelle je Staffel (Wunsch Patrick). Ein Feld mit Wert bleibt sichtbar, damit nichts unsichtbar mitrechnet. Werkzeugkosten-Wahl bleibt. Prüfstand `kalk_drehen_felder.py`.
 

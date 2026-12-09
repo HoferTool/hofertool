@@ -907,6 +907,19 @@ export function verbinderNetz() {
   return fertig(n, { verbinder: true });
 }
 
+// Alle Klammern auf einmal (seit 1.1155.0, Patrick: „eine Funktion für die
+// Clips, dass sie herunterladbar sind“): anzahl Klammern nebeneinander,
+// 3 mm Abstand, in Reihen so breit wie das Druckbett; jede ein eigener Körper
+export function klammernDruck(anzahl, druckerId) {
+  const bett = DRUCKER[druckerId] || DRUCKER.x1c, k = verbinderNetz(), liste = [];
+  const bx = 4.3 + 3, by = 3.674 + 3, jeReihe = Math.max(1, Math.floor((bett.a + 3) / bx));
+  for (let i = 0; i < anzahl; i++) {
+    const dx = (i % jeReihe) * bx, dy = Math.floor(i / jeReihe) * by;
+    liste.push({ pos: Array.from(k.pos, (v, j) => v + (j % 3 === 0 ? dx : j % 3 === 1 ? dy : 0)), tri: Array.from(k.tri) });
+  }
+  return liste;
+}
+
 // ---------- Abschluss ----------
 function fertig(n, info) {
   const pos = new Float32Array(n.pos), tri = new Uint32Array(n.tri);

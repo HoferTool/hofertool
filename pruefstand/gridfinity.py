@@ -334,6 +334,7 @@ with sync_playwright() as p:
     v, tri = lies_stl(d.value.path())
     pruefe(masse(v)[:2] == [210.0, 168.0] and kanten_geschlossen(tri) == 0 and d.value.suggested_filename == "gridfinity-platte-5x4-stueck.stl", "Stück 5×4 %s %s" % (masse(v), d.value.suggested_filename))
     pg.screenshot(path=BILD + "/gf-geteilt.png")
+    pruefe("Alle 17 Klammern STL" in pg.inner_text("[data-gf-stuecke]"), "Knopf alle Klammern beim Aufteilen")
     # Bambu-Studio-Projekt (1.1071.0): alle Stücke, Distanzstücke, Klammern, mit Profil
     def bambu():
         with pg.expect_download(timeout=60000) as d: pg.click("[data-gf-export='bambu']")
@@ -352,6 +353,11 @@ with sync_playwright() as p:
     t = pg.inner_text("[data-gf-distanzklipp]")
     pruefe("8 Klammern" in t, "Anklipsen: " + t)
     pg.screenshot(path=BILD + "/gf-distanz-klipp.png")
+    # Alle Klammern herunterladen (1.1155.0): 17 am Stoss + 8 für die Distanzstücke
+    with pg.expect_download() as d: pg.click("[data-gf-export='klammern']")
+    vk, tk = lies_stl(d.value.path())
+    pruefe(teile_zaehlen(tk) == 25 and kanten_geschlossen(tk) == 0 and masse(vk)[0] <= 252 and d.value.suggested_filename == "gridfinity-klammern-25stk.stl",
+           "Alle Klammern: %d Stück %s %s" % (teile_zaehlen(tk), masse(vk), d.value.suggested_filename))
     n, pr, ms, liste = bambu()
     teile = len([x for x in liste if x.startswith("3D/Objects/")])
     pruefe(teile == 4 + 4 + 17 + 8, "Bambu mit angeklipsten Distanzstücken: %d Teile" % teile)
