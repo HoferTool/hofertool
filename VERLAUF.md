@@ -2419,3 +2419,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 
 - Kalkulationsliste: Spalte „Preis“ zeigt je Staffel „Menge Stk  Preis“ statt nur den ersten Preis (Vorschau speichert neu `preise`, gleiche Reihenfolge wie `mengen`). 7'194 von 7'384 bestehenden Kalkulationen einmalig nachgetragen; 190, deren gespeicherter Preis nicht mehr zur heutigen Rechnung passt, zeigen bis zum nächsten Speichern nur den ersten Preis. Auf dem Handy stehen die Mengen nur noch beim Preis.
 - Frühere Kalkulationen eines Artikels (Reiter Kopfdaten): alle Staffeln mit Preis (`kalkPreiseText`), Klick öffnet die Kalkulation (fragt bei Änderungen wie sonst). Auch im ERP-Artikel im Kalkulationsmenü. Test `pruefstand/kalk_staffelpreise.py`.
+
+## 1.1141.0 (9. Dezember 2026)
+
+- ERP-Lieferschein „Positionen hinzufügen“: Feld „Gesamtgewicht brutto kg“ kommt wieder (vorbelegt mit dem Wert aus dem Kopf), darunter das Nettogewicht gesamt aus bisherigen und neu gewählten Positionen. Gespeichert wird es gleich im Lieferscheinkopf (Wunsch Patrick). Test in `erp_ls_faellig.py`.

@@ -1538,6 +1538,22 @@ function chargenVorschlag(ch, menge) {
   return t.length ? t : [{ charge: ch.length ? ch[0][0] : "", menge: "0" }];
 }
 
+// Bruttogewicht-Feld mit Nettogewicht als Hilfe. Beim Hinzufügen weiterer Positionen (bisher = schon erstellte
+// Positionen des Lieferscheins) zählt das Netto alles zusammen, damit bei der letzten Position das ganze Brutto
+// eingegeben werden kann (Patrick 9. Dezember 2026).
+function BruttoNetto({ d, pos, w, summe, vs, vsSetzen, bisher }) {
+  // Nettogewicht = Teilegewicht des Artikels × Menge (Patrick 1. Dezember 2026)
+  let kg = 0, fehlt = 0;
+  const gew = (id) => Number((((d.artikelMap.get(id) || {}).daten) || {}).gewicht) || 0;
+  (bisher || []).filter((p) => p.artikel_id).forEach((p) => { const g = gew(p.artikel_id); if (!g) fehlt++; kg += g * zahl(p.menge); });
+  pos.forEach((p, i) => { if (!w[i].an) return; const g = gew(p.artikel_id); if (!g) fehlt++; kg += g * summe(w[i]); });
+  return <>
+    <Feld f={{ name: "gewicht_brutto", label: "Gesamtgewicht brutto kg", typ: "zahl" }} wert={vs.gewicht_brutto} setzen={(v) => vsSetzen("gewicht_brutto", v)} />
+    <p className="klein erp-feld--breit" data-erp-ls-netto="">{bisher ? "Nettogewicht gesamt (bisherige und neue Positionen)" : "Nettogewicht"}: <b>{kg ? (Math.round(kg * 10) / 10).toFixed(1) + " kg" : "–"}</b>
+      {fehlt ? " (bei " + fehlt + " Position" + (fehlt > 1 ? "en" : "") + " fehlt das Teilegewicht im Artikel)" : ""}</p>
+  </>;
+}
+
 export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) {
   // Aus einer Position: nur diese; aus dem Kopf: alle zur Auswahl. Mit zuLs (seit 1.991.0, Patrick 1. Dezember
   // 2026: „ich will in einem lieferschein auch lieferscheinpositionen hinzufügen können“): alle offenen
@@ -1583,7 +1599,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
   // im lieferschein anlegen können, vor dem drucken“). Verpackung vorgeschlagen aus den Vorschriften der Artikel.
   const [vs, setVs] = useState(() => ({
     verpackung: [...new Set(pos.map((p) => vsZeile((((d.artikelMap.get(p.artikel_id) || {}).daten || {}).vorschriften || {}).verpackung)).filter(Boolean))].join(" / "),
-    verp_kosten: "", porto: "", gewicht_brutto: "" }));
+    verp_kosten: "", porto: "", gewicht_brutto: zuLs ? String(((zuLs.daten || {}).gewicht_brutto) || "") : "" }));
   const vsSetzen = (k, v) => setVs((x) => ({ ...x, [k]: v }));
   const setzen = (i, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, [name]: v } : x)));
   const teilSetzen = (i, k, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, teile: x.teile.map((t, m) => (m === k ? { ...t, [name]: v } : t)) } : x)));
@@ -1633,6 +1649,16 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
         n += lsSchritt;
       }
     }
+    // Bruttogewicht beim Hinzufügen gleich in den Kopf (Patrick 9. Dezember 2026: „das bruttogewicht bei der
+    // letzten position eingeben, ohne dass ich danach im kopf noch separat das bruttogewicht eingeben muss“)
+    if (zuLs) {
+      const br = String(vs.gewicht_brutto || "").trim();
+      if (br !== String(((zuLs.daten || {}).gewicht_brutto) || "").trim()) {
+        const daten = { ...(zuLs.daten || {}) };
+        if (br) daten.gewicht_brutto = br; else delete daten.gewicht_brutto;
+        await aendern("erp_belege", zuLs.id, { daten });
+      }
+    }
     alt.meldung(zuLs ? "Positionen zu Lieferschein " + ls.nr + " hinzugefügt." : "Lieferschein " + ls.nr + " erstellt.", "gut");
     zu(); await fertig(ls);
     // Neuer Lieferschein gleich im Vordergrund (Patrick 1. Dezember 2026: „wenn ich den lieferschein erstellt
@@ -1675,15 +1701,10 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
         <Feld f={{ name: "verpackung", label: "Verpackung" }} wert={vs.verpackung} setzen={(v) => vsSetzen("verpackung", v)} />
         <Feld f={{ name: "verp_kosten", label: "Verpackungskosten CHF" }} wert={vs.verp_kosten} setzen={(v) => vsSetzen("verp_kosten", v)} />
         <Feld f={{ name: "porto", label: "Porto CHF" }} wert={vs.porto} setzen={(v) => vsSetzen("porto", v)} />
-        <Feld f={{ name: "gewicht_brutto", label: "Gesamtgewicht brutto kg", typ: "zahl" }} wert={vs.gewicht_brutto} setzen={(v) => vsSetzen("gewicht_brutto", v)} />
-        {(() => {
-          // Nettogewicht = Teilegewicht des Artikels × Menge (Patrick 1. Dezember 2026), als Hilfe fürs Brutto
-          let kg = 0, fehlt = 0;
-          pos.forEach((p, i) => { if (!w[i].an) return; const g = Number((((d.artikelMap.get(p.artikel_id) || {}).daten) || {}).gewicht) || 0;
-            if (!g) fehlt++; kg += g * summe(w[i]); });
-          return <p className="klein erp-feld--breit" data-erp-ls-netto="">Nettogewicht: <b>{kg ? (Math.round(kg * 10) / 10).toFixed(1) + " kg" : "–"}</b>
-            {fehlt ? " (bei " + fehlt + " Position" + (fehlt > 1 ? "en" : "") + " fehlt das Teilegewicht im Artikel)" : ""}</p>;
-        })()}
+        <BruttoNetto d={d} pos={pos} w={w} summe={summe} vs={vs} vsSetzen={vsSetzen} />
+      </div>}
+      {zuLs && pos.length > 0 && <div className="erp-formular erp-ls-versand" data-erp-ls-versand="">
+        <BruttoNetto d={d} pos={pos} w={w} summe={summe} vs={vs} vsSetzen={vsSetzen} bisher={d.posJe.get(zuLs.id) || []} />
       </div>}
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
