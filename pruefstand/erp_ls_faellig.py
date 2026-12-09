@@ -27,6 +27,8 @@ TEST.daten.erp_bewegungen = [
   { id: 'bw1', artikel_id: 'a2', idx: 'A', lager_id: 'L1', charge: '2026FA01', menge: 150, art: 'fertig', datum: '2026-11-20' },
   { id: 'bw2', artikel_id: 'a2', idx: 'A', lager_id: 'L1', charge: '2026FA02', menge: 400, art: 'fertig', datum: '2026-11-21' }];
 TEST.daten.druckauftraege = [];
+TEST.daten.erp_bedingungen = (TEST.daten.erp_bedingungen || []).concat([
+  { id: 'vs1', art: 'versand', code: '30', text: 'per DHL' }, { id: 'vs2', art: 'versand', code: '29', text: 'abgeholt' }]);
 (TEST.daten.erp_artikel.find(x => x.id === 'a2') || {}).daten = { ...((TEST.daten.erp_artikel.find(x => x.id === 'a2') || {}).daten || {}), gewicht: 0.012 };
 """
 
@@ -75,9 +77,15 @@ with sync_playwright() as p:
     # 1.1149.0: Verpackungsinfo je Charge neben der Schmelze
     pg.locator("[data-erp-lsteil='0'] [name='verpackungsinfo'], [data-erp-lsteil='0'] [data-erp-feld='verpackungsinfo']").first.fill("Kiste 3, je 50 Stk.")
     vsf("verpackung").fill("Renfer TA00522"); vsf("verp_kosten").fill("12.50"); vsf("porto").fill("8.00"); vsf("gewicht_brutto").fill("14.2")
+    # 1.1151.0: Endverpackung und Versandbedingung (Auswahl) beim Erstellen
+    vsf("endverpackung").fill("2 Kartons")
+    vo = pg.locator("[data-erp-ls-versand] select[data-erp-feld='versand'] option").all_inner_texts()
+    pruefe("per DHL" in vo and "abgeholt" in vo, "Versandbedingung als Auswahl: %s" % vo)
+    vsf("versand").select_option("per DHL")
     pg.locator(".dialog:has([data-erp-lspos]) [data-erp-ja]").click(); pg.wait_for_timeout(1500)
     lsd = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")
     pruefe(lsd.get("verpackung") == "Renfer TA00522" and lsd.get("verp_kosten") == "12.50" and lsd.get("porto") == "8.00" and str(lsd.get("gewicht_brutto")) in ("14.2", "14.20"), "Versanddaten gespeichert: %s" % {k: lsd.get(k) for k in ("verpackung", "verp_kosten", "porto", "gewicht_brutto")})
+    pruefe(lsd.get("endverpackung") == "2 Kartons" and lsd.get("versand") == "per DHL", "Endverpackung und Versand gespeichert: %s, %s" % (lsd.get("endverpackung"), lsd.get("versand")))
     ls = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.bezug_id === 'ap9').map(p => [p.menge, p.daten.charge, (p.daten.faelligkeit || {}).i])")
     pruefe(sorted(ls) == [[50, "2026FA02", 1], [150, "2026FA01", 1]], "zwei LS-Positionen mit Fälligkeit 2: %s" % ls)
     sm = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.bezug_id === 'ap9').map(p => [p.daten.charge, p.daten.schmelze || ''])")
@@ -108,9 +116,24 @@ with sync_playwright() as p:
     pruefe(bf.input_value() in ("14.2", "14.20"), "Brutto aus dem Kopf vorbelegt: %s" % bf.input_value())
     pg.screenshot(path="/tmp/ls_brutto_hinzu.png")
     bf.fill("21.7")
+    # 1.1151.0: beim Hinzufügen wieder Verpackungskosten und Porto (addiert), Endverpackung, Versand
+    dv = lambda n: dlg.locator("[data-erp-ls-versand] [data-erp-feld='%s']" % n).first
+    pruefe(dv("endverpackung").input_value() == "2 Kartons" and dv("versand").input_value() == "per DHL", "Endverpackung und Versand vorbelegt")
+    pruefe(dv("verp_kosten").input_value() == "" and dv("porto").input_value() == "", "Kosten und Porto leer (werden dazugezählt)")
+    dv("verp_kosten").fill("7.50"); dv("porto").fill("2"); dv("endverpackung").fill("1 EW Palette 80x60x50cm"); dv("versand").select_option("abgeholt")
+    pg.screenshot(path="/tmp/ls_hinzu_versand.png")
     dlg.locator("[data-erp-ja]").click(); pg.wait_for_timeout(1500)
     lsd2 = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")
     pruefe(str(lsd2.get("gewicht_brutto")) == "21.7" and lsd2.get("verpackung") == "Renfer TA00522", "Brutto im Kopf nachgeführt, Rest bleibt: %s" % lsd2.get("gewicht_brutto"))
+    pruefe(lsd2.get("verp_kosten") == "20.00" and lsd2.get("porto") == "10.00", "Kosten und Porto summiert: %s / %s" % (lsd2.get("verp_kosten"), lsd2.get("porto")))
+    pruefe(lsd2.get("endverpackung") == "1 EW Palette 80x60x50cm" and lsd2.get("versand") == "abgeholt", "Endverpackung und Versand nachgeführt")
+    lsw.locator("[data-erp-drucken]").first.click(); pg.wait_for_timeout(1500)
+    if pg.locator("[data-erp-beilagen-drucken]").count(): pg.locator("[data-erp-beilagen-drucken]").click()
+    pg.wait_for_selector("[data-erp-vorschau-seiten]", timeout=20000); pg.wait_for_timeout(800)
+    # Die Vorschau besteht aus Bildern; Inhalt (Verpackung = Endverpackung, CHF 20.00, CHF 10.00, abgeholt) im Bild geprüft
+    pruefe(pg.locator(".erp-vorschau__seite").count() >= 1, "Druck nach dem Hinzufügen: Vorschau da (/tmp/ls_druck_versand.png)")
+    pg.locator(".erp-vorschau__seite").last.screenshot(path="/tmp/ls_druck_versand.png")
+    pg.locator("[data-erp-vorschau] [data-nein]").click(); pg.wait_for_timeout(300)
     lsid = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).id")
     lp = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.beleg_id === '%s').map(p => [p.pos, p.menge]).sort((a, b) => a[0] - b[0])" % lsid)
     pruefe(len(lp) == 3 and lp[2] == [3, 100], "Position 3 mit 100 Stk. angehängt (Gewatec-Zählweise 1, 2, 3): %s" % lp)

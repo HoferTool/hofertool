@@ -552,7 +552,8 @@ function lsDruckenBlatt(d, b) {
   const portoK = n(bd.porto) || n(gw.SummePorto);
   const gewicht = [brutto ? brutto.toFixed(1) + " kg brutto" : "", netto ? netto.toFixed(1) + " kg netto" : ""].filter(Boolean).join(" / ");
   const schluss = "<div class='linie' style='margin-top:2pt;padding-top:3pt'></div>"
-    + det([["Verpackung", bd.verpackung || " "], ["Verpackungskosten", verpK ? "CHF    " + chf(verpK) : " "],
+    // Bei „Verpackung :“ steht die Endverpackung, sonst wie bisher die Verpackung (Patrick 9. Dezember 2026)
+    + det([["Verpackung", bd.endverpackung || bd.verpackung || " "], ["Verpackungskosten", verpK ? "CHF    " + chf(verpK) : " "],
       ["Porto", portoK ? "CHF    " + chf(portoK) : " "], ["Gesamtgewicht", gewicht || " "],
       ["Versandbedingung", bed.versand || " "], ["Lieferbedingung", bed.liefer || " "]], 142, 17)
     + ursprung("ls", b.datum, sb.name)

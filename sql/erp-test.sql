@@ -47,7 +47,7 @@ create table if not exists public.erp_partner (
 
 create table if not exists public.erp_bedingungen (
   id uuid primary key default gen_random_uuid(),
-  art text not null check (art in ('liefer', 'zahlung')),
+  art text not null check (art in ('liefer', 'zahlung', 'versand')),
   code text not null,
   text text not null,
   tage integer,

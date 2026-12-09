@@ -2464,3 +2464,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1149.0 (9. Dezember 2026)
 
 - Lieferschein: neues Feld „Verpackungsinfo“ je Position neben der Schmelze-Nr. (Erstellen, Positionen hinzufügen, Position bearbeiten); auf dem Lieferschein unter der Schmelze gedruckt, nur wenn ausgefüllt. Keine neue Datenbank-Spalte (steht in `daten`).
+- 1.1151.0 Lieferschein: beim „Positionen hinzufügen“ wieder Verpackungskosten und Porto (zu den bisherigen addiert), neues Feld „Endverpackung“ (gedruckt bei „Verpackung :“, sonst wie bisher die Verpackung) und Versandbedingung als Auswahl, beim Erstellen und Hinzufügen und im Kopf. Versandbedingungen (28 Texte aus WinKalk tblTEXTVERSAND, Gewatec-Tabelle nicht lesbar) als `erp_bedingungen` mit Art `versand` (`sql/erp-versandbedingungen.sql`, eingespielt), Stammdaten-Reiter „Versandbedingungen“.

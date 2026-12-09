@@ -21,7 +21,7 @@ import { hocoAbgleichOeffnen } from "./HocoAbgleich.jsx";
 
 export const STAMM_REITER = [
   ["lieferant", "Lieferanten"], ["kunde", "Kunden"], ["artikel", "Artikel"], ["betriebsmittel", "Betriebsmittel"],
-  ["liefer", "Lieferbedingungen"], ["zahlung", "Zahlungsbedingungen"],
+  ["liefer", "Lieferbedingungen"], ["zahlung", "Zahlungsbedingungen"], ["versand", "Versandbedingungen"],
   ["lager", "Lager"], ["arbeitsplan", "Arbeitspläne"], ["nummern", "Nummernkreise"], ["formulare", "Formulare"],
 ];
 
@@ -39,7 +39,7 @@ export default function Stammdaten({ d, neu }) {
       {(reiter === "lieferant" || reiter === "kunde") && <Partner d={d} neu={neu} art={reiter} />}
       {reiter === "artikel" && <Artikel d={d} neu={neu} />}
       {reiter === "betriebsmittel" && <Betriebsmittel />}
-      {(reiter === "liefer" || reiter === "zahlung") && <Bedingungen d={d} neu={neu} art={reiter} />}
+      {(reiter === "liefer" || reiter === "zahlung" || reiter === "versand") && <Bedingungen d={d} neu={neu} art={reiter} />}
       {reiter === "lager" && <Lager d={d} neu={neu} />}
       {reiter === "arbeitsplan" && <Arbeitsplaene d={d} neu={neu} />}
       {reiter === "nummern" && <Nummernkreise d={d} neu={neu} />}
@@ -347,7 +347,7 @@ function Nummernkreise({ d, neu }) {
 function Bedingungen({ d, neu, art }) {
   const liste = d.bedingungen.filter((b) => b.art === art).sort((a, b) => a.code.localeCompare(b.code));
   const bearbeiten = (b) => formular({
-    titel: (art === "liefer" ? "Lieferbedingung" : "Zahlungsbedingung") + (b ? " " + b.code : " neu"),
+    titel: ({ liefer: "Lieferbedingung", zahlung: "Zahlungsbedingung", versand: "Versandbedingung" }[art]) + (b ? " " + b.code : " neu"),
     wert: b ? { code: b.code, text: b.text, tage: b.tage ?? "", skonto_pct: b.skonto_pct ?? "", skonto_tage: b.skonto_tage ?? "" }
       : { code: "", text: "", tage: "", skonto_pct: "", skonto_tage: "" },
     felder: [{ name: "code", label: "Kürzel" }, { name: "text", label: "Text", breit: true },

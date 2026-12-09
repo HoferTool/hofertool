@@ -317,6 +317,7 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 
 - **LS Schmelze-Nr.** (1.993.0, Patrick 1. Dezember 2026): Feld je LS-Position (`daten.schmelze`), auf dem Lieferschein nur gedruckt, wenn etwas drin steht.
 - **LS Verpackungsinfo** (1.1149.0, Patrick 9. Dezember 2026): Feld neben der Schmelze je LS-Position (`daten.verpackungsinfo`, getrennt von der Kopf-Verpackung `daten.verpackung`), beim Erstellen, Hinzufügen und in der Positionsbearbeitung; gedruckt direkt unter der Schmelze-Nr., nur wenn etwas drin steht.
+- **LS Endverpackung, Versand, Kosten summiert** (1.1151.0, Patrick 9. Dezember 2026): `daten.endverpackung` wird bei „Verpackung :“ gedruckt (leer = `daten.verpackung`, die Vorschrift); Versandbedingung als Text in `daten.versand`, gewählt aus `erp_bedingungen` Art `versand` (Liste aus WinKalk, Gewatec `tblVersandbedingung` ohne Zugriff); beim Hinzufügen werden Verpackungskosten und Porto zu den bisherigen im Kopf addiert, Endverpackung und Versand überschrieben.
 - **FA-Übersicht ZA extern** (1.993.0): Spalte zeigt alle ZA-Arbeitsgänge in Arbeitsplan-Reihenfolge, der nächste offene markiert (erledigt laut faStandAus).
 
 - **Formularnummern** (1.996.1, Patrick 1. Dezember 2026): immer Jahr + 6 Stellen = 10 Stellen wie im Gewatec, für alle Belegtypen (`NUMMERNKREISE` in src/daten/erp.js). Kalkulationen bleiben Jahr + 4.

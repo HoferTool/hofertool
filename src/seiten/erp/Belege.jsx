@@ -635,6 +635,18 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   );
 }
 
+// Versandbedingung als Auswahl aus der Liste aus WinKalk/Gewatec (Patrick 9. Dezember 2026). Gespeichert
+// wird der Text wie bisher; ein Text, der nicht in der Liste steht (ältere Belege), bleibt als Wahl stehen.
+// Ohne Liste in der Datenbank ein freies Textfeld.
+function versandFeld(d, wert) {
+  const liste = d.bedingungen.filter((x) => x.art === "versand").sort((a, b) => a.text.localeCompare(b.text, "de"));
+  if (!liste.length) return { name: "versand", label: "Versandbedingung" };
+  const w = String(wert || "");
+  const wahl = [["", "—"]].concat(liste.map((x) => [x.text, x.text]));
+  if (w && !wahl.some((x) => x[0] === w)) wahl.push([w, w]);
+  return { name: "versand", label: "Versandbedingung", auswahl: wahl };
+}
+
 function bedAuswahl(d, art) {
   return [["", "—"]].concat(d.bedingungen.filter((x) => x.art === art).map((x) => [x.id, x.code + " · " + x.text]));
 }
@@ -685,8 +697,9 @@ function KopfFelder({ d, kopf, setKopf, setDaten, teil }) {
           wahl={anschriften(partner, "rechnung")} wert={kopf.daten.rechnung_an} setzen={(a) => setDaten("rechnung_an", a)} />}
       </>}
       {typ === "lieferschein" && <>
-        <Feld f={{ name: "versand", label: "Versandbedingung" }} wert={kopf.daten.versand} setzen={(w) => setDaten("versand", w)} />
-        <Feld f={{ name: "verpackung", label: "Verpackung" }} wert={kopf.daten.verpackung} setzen={(w) => setDaten("verpackung", w)} />
+        <Feld f={versandFeld(d, kopf.daten.versand)} wert={kopf.daten.versand} setzen={(w) => setDaten("versand", w)} />
+        <Feld f={{ name: "verpackung", label: "Verpackung (Vorschrift)" }} wert={kopf.daten.verpackung} setzen={(w) => setDaten("verpackung", w)} />
+        <Feld f={{ name: "endverpackung", label: "Endverpackung (gedruckt bei Verpackung)" }} wert={kopf.daten.endverpackung} setzen={(w) => setDaten("endverpackung", w)} />
         <Feld f={{ name: "verp_kosten", label: "Verpackungskosten" }} wert={kopf.daten.verp_kosten} setzen={(w) => setDaten("verp_kosten", w)} />
         <Feld f={{ name: "porto", label: "Porto" }} wert={kopf.daten.porto} setzen={(w) => setDaten("porto", w)} />
         <Feld f={{ name: "gewicht_brutto", label: "Gesamtgewicht brutto kg", typ: "zahl" }} wert={kopf.daten.gewicht_brutto} setzen={(w) => setDaten("gewicht_brutto", w)} />
@@ -742,6 +755,7 @@ function KopfAnsicht({ d, b }) {
     bd.zeichen && ["Ihr Zeichen", bd.zeichen],
     bd.versand && ["Versandbedingung", bd.versand],
     bd.verpackung && ["Verpackung", bd.verpackung],
+    bd.endverpackung && ["Endverpackung", bd.endverpackung],
     bd.gewicht_brutto && ["Gesamtgewicht brutto", bd.gewicht_brutto + " kg"],
     bd.anschrift && [b.typ === "rechnung" || b.typ === "gutschrift" || b.typ === "proforma" ? "Rechnungsanschrift" : "Lieferanschrift", anschriftKurz(bd.anschrift)],
     bd.rechnung_an && ["Rechnungsanschrift", anschriftKurz(bd.rechnung_an)],
@@ -1632,6 +1646,10 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
   // im lieferschein anlegen können, vor dem drucken“). Verpackung vorgeschlagen aus den Vorschriften der Artikel.
   const [vs, setVs] = useState(() => ({
     verpackung: [...new Set(pos.map((p) => vsZeile((((d.artikelMap.get(p.artikel_id) || {}).daten || {}).vorschriften || {}).verpackung)).filter(Boolean))].join(" / "),
+    // Endverpackung (gedruckt bei „Verpackung :“) und Versandbedingung (Patrick 9. Dezember 2026); beim
+    // Hinzufügen aus dem bestehenden Lieferschein vorgeschlagen, Kosten und Porto dort leer: sie werden addiert
+    endverpackung: zuLs ? String(((zuLs.daten || {}).endverpackung) || "") : "",
+    versand: String(((zuLs || b).daten || {}).versand || (!zuLs && ((d.partnerMap.get(b.partner_id) || {}).daten || {}).versand) || ""),
     verp_kosten: "", porto: "", gewicht_brutto: zuLs ? String(((zuLs.daten || {}).gewicht_brutto) || "") : "" }));
   const vsSetzen = (k, v) => setVs((x) => ({ ...x, [k]: v }));
   const setzen = (i, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, [name]: v } : x)));
@@ -1683,14 +1701,21 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       }
     }
     // Bruttogewicht beim Hinzufügen gleich in den Kopf (Patrick 9. Dezember 2026: „das bruttogewicht bei der
-    // letzten position eingeben, ohne dass ich danach im kopf noch separat das bruttogewicht eingeben muss“)
+    // letzten position eingeben, ohne dass ich danach im kopf noch separat das bruttogewicht eingeben muss“).
+    // Ebenso Endverpackung und Versandbedingung; Verpackungskosten und Porto werden zu den bisherigen addiert
+    // (Patrick 9. Dezember 2026: „wenn bei mehreren positionen verpackung und porto eingegeben wird, soll es summieren“)
     if (zuLs) {
-      const br = String(vs.gewicht_brutto || "").trim();
-      if (br !== String(((zuLs.daten || {}).gewicht_brutto) || "").trim()) {
-        const daten = { ...(zuLs.daten || {}) };
-        if (br) daten.gewicht_brutto = br; else delete daten.gewicht_brutto;
-        await aendern("erp_belege", zuLs.id, { daten });
+      const alt0 = zuLs.daten || {};
+      const daten = { ...alt0 };
+      for (const k of ["gewicht_brutto", "endverpackung", "versand"]) {
+        const v = String(vs[k] || "").trim();
+        if (v) daten[k] = v; else delete daten[k];
       }
+      for (const k of ["verp_kosten", "porto"]) {
+        if (!String(vs[k] || "").trim()) continue;
+        daten[k] = (Math.round((zahl(alt0[k]) + zahl(vs[k])) * 100) / 100).toFixed(2);
+      }
+      if (JSON.stringify(daten) !== JSON.stringify(alt0)) await aendern("erp_belege", zuLs.id, { daten });
     }
     alt.meldung(zuLs ? "Positionen zu Lieferschein " + ls.nr + " hinzugefügt." : "Lieferschein " + ls.nr + " erstellt.", "gut");
     zu(); await fertig(ls);
@@ -1738,12 +1763,20 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
           </div>);
       })}
       {!zuLs && <div className="erp-formular erp-ls-versand" data-erp-ls-versand="">
-        <Feld f={{ name: "verpackung", label: "Verpackung" }} wert={vs.verpackung} setzen={(v) => vsSetzen("verpackung", v)} />
+        <Feld f={{ name: "verpackung", label: "Verpackung (Vorschrift)" }} wert={vs.verpackung} setzen={(v) => vsSetzen("verpackung", v)} />
+        <Feld f={{ name: "endverpackung", label: "Endverpackung (gedruckt)", platzhalter: "z.B. 1 EW Palette 80x60x50cm" }} wert={vs.endverpackung} setzen={(v) => vsSetzen("endverpackung", v)} />
         <Feld f={{ name: "verp_kosten", label: "Verpackungskosten CHF" }} wert={vs.verp_kosten} setzen={(v) => vsSetzen("verp_kosten", v)} />
         <Feld f={{ name: "porto", label: "Porto CHF" }} wert={vs.porto} setzen={(v) => vsSetzen("porto", v)} />
+        <Feld f={versandFeld(d, vs.versand)} wert={vs.versand} setzen={(v) => vsSetzen("versand", v)} />
         <BruttoNetto d={d} pos={pos} w={w} summe={summe} vs={vs} vsSetzen={vsSetzen} />
       </div>}
       {zuLs && pos.length > 0 && <div className="erp-formular erp-ls-versand" data-erp-ls-versand="">
+        <Feld f={{ name: "endverpackung", label: "Endverpackung (gedruckt)", platzhalter: "z.B. 1 EW Palette 80x60x50cm" }} wert={vs.endverpackung} setzen={(v) => vsSetzen("endverpackung", v)} />
+        <Feld f={{ name: "verp_kosten", label: "Verpackungskosten CHF (dazu)", platzhalter: (zuLs.daten || {}).verp_kosten ? "bisher " + (zuLs.daten || {}).verp_kosten : "" }} wert={vs.verp_kosten} setzen={(v) => vsSetzen("verp_kosten", v)} />
+        <Feld f={{ name: "porto", label: "Porto CHF (dazu)", platzhalter: (zuLs.daten || {}).porto ? "bisher " + (zuLs.daten || {}).porto : "" }} wert={vs.porto} setzen={(v) => vsSetzen("porto", v)} />
+        <Feld f={versandFeld(d, vs.versand)} wert={vs.versand} setzen={(v) => vsSetzen("versand", v)} />
+        {((zuLs.daten || {}).verp_kosten || (zuLs.daten || {}).porto) && <p className="klein erp-feld--breit" data-erp-ls-bisher="">Bisher auf dem Lieferschein:
+          {(zuLs.daten || {}).verp_kosten ? " Verpackungskosten CHF " + (zuLs.daten || {}).verp_kosten : ""}{(zuLs.daten || {}).porto ? " · Porto CHF " + (zuLs.daten || {}).porto : ""}. Eingegebene Beträge werden dazugezählt.</p>}
         <BruttoNetto d={d} pos={pos} w={w} summe={summe} vs={vs} vsSetzen={vsSetzen} bisher={d.posJe.get(zuLs.id) || []} />
       </div>}
       <div className="dialog__knoepfe">
