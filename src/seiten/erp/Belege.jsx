@@ -883,12 +883,14 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
           })} />
         {preis && s && <div className="erp-summe"><span>Netto {chf(s.netto)}</span><span>MWST {s.satz} % {chf(s.steuer)}</span><b>Total CHF {chf(s.brutto)}</b></div>}
         {/* Neue Position direkt in der Ansicht, ohne zuerst „Bearbeiten“ (Wunsch Patrick 25. November 2026) */}
-        <div><button type="button" className="knopf knopf--klein" data-erp-ansicht-neupos=""
+        {/* Im Lieferschein nicht: dort nur „Positionen hinzufügen“ mit Lagerbuchung (Patrick 9. Dezember 2026:
+            „nimm den knopf beim lieferschein weg“) */}
+        {typ !== "lieferschein" && <div><button type="button" className="knopf knopf--klein" data-erp-ansicht-neupos=""
           onClick={() => {
             const alle = d.posJe.get(b.id) || [];
             const naechste = naechstePos(b.typ, alle.map((x) => x.pos));
             positionOeffnen(d, aussen, b, { neu: true, pos: naechste, artikel_id: "", menge: "", einheit: "Stk", preis: null, text: "", daten: {} }, frisch);
-          }}>+ Position</button></div>
+          }}>+ Position</button></div>}
       </>
     );
   }
@@ -930,9 +932,9 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
           </div>
         );
       })}
-      <button type="button" className="knopf knopf--klein" data-erp-neupos=""
+      {typ !== "lieferschein" && <button type="button" className="knopf knopf--klein" data-erp-neupos=""
         onClick={() => setPos((l) => l.concat([{ artikel_id: "", text: "", menge: "", einheit: "Stk", preis: "", termin: "", termin_kw: "", daten: {} }]))}>
-        + Position</button>
+        + Position</button>}
     </fieldset>
   );
 }

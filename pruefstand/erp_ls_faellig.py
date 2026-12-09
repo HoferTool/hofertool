@@ -85,6 +85,7 @@ with sync_playwright() as p:
     # 1.991.0: neuer LS geht gleich auf; dort weitere Positionen hinzufügen
     lsw = pg.locator("[data-erp-typ='lieferschein']")
     pruefe(lsw.count() == 1, "Neuer Lieferschein geht gleich auf")
+    pruefe(lsw.locator("[data-erp-ansicht-neupos]").count() == 0, "kein „+ Position“ im Lieferschein (1.1148.0)")
     lsw.locator("[data-erp-aktion='lspos']").click(); pg.wait_for_selector("h2:has-text('Positionen zu Lieferschein')", timeout=8000)
     dlg = pg.locator(".dialog:has(h2:has-text('Positionen zu Lieferschein'))")
     zl = dlg.locator("[data-erp-lspos]", has_text="2026000700")

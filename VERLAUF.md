@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1148.0 (9. Dezember 2026): Kein „+ Position“ im Lieferschein
+
+- Im ERP-Lieferschein ist der Knopf „+ Position“ weg (Ansicht und Bearbeiten), damit Teile nur über „Positionen hinzufügen“ mit Lagerbuchung kommen (Wunsch Patrick).
+
 ## 1.1147.0 (9. Dezember 2026): Suche beim Lieferschein „Positionen hinzufügen“
 
 - Fenster „Positionen zu Lieferschein“ (und „Lieferschein aus Auftrag“ mit mehreren Positionen): Suchfeld oben filtert nach Auftragsnr., Bestellnr. Kunde, Artikelnr., Bezeichnung, Kunden-Art.-Nr., Zeichnung, Material und Lieferplan-Bemerkungen. Angehakte Positionen bleiben immer sichtbar und behalten Menge und Charge; daneben „x von y angezeigt, z angehakt“. Prüfstand `erp_ls_suche.py`.
