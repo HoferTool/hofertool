@@ -25,6 +25,7 @@ import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, AG_FORM } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
+import { useNamen } from "./Bewegungen.jsx";
 import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, ZertLinks } from "./Zertifikate.jsx";
 import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN,
   gwPartner, gwBetrag, gwStand, gwBelegOeffnen } from "./GewatecBelege.jsx";
@@ -1731,47 +1732,66 @@ function MaterialFenster({ d, b, zu, fertig }) {
   );
 }
 
+// Fertigmeldung eines FA (umgebaut 1.1129.0, Patrick 9. Dezember 2026): zwei Knöpfe.
+// „Teilfertigmeldung“ bucht ein und lässt den FA offen, „Fertig melden“ bucht ein und
+// schliesst ihn ab. Solange die Gesamtmenge mit dieser Buchung nicht erreicht ist, ist die
+// Teilfertigmeldung der Hauptknopf; ab der Gesamtmenge das Fertigmelden (Teilfertigmeldung
+// bleibt, damit überproduziert werden kann). Darunter die bisherigen Einbuchungen.
 export function FertigFenster({ d, b, zu, fertig }) {
   const p = (d.posJe.get(b.id) || [])[0];
   const a = p && d.artikelMap.get(p.artikel_id);
-  const offen = p ? Math.max(0, zahl(p.menge) - gebucht(d, p.id, "fertig")) : 0;
+  const schon = p ? gebucht(d, p.id, "fertig") : 0;
+  const offen = p ? Math.max(0, zahl(p.menge) - schon) : 0;
   const [w, setW] = useState({ menge: String(offen), charge: b.nr, ...lagerStart(d, a) });
-  // Weniger als offen = Teilmenge: Titel und Knopf sagen dann „Teilmenge einbuchen“, damit
-  // niemand meint, der FA werde fertig gemeldet (Patrick 9. Dezember 2026); der FA bleibt offen
-  const teil = zahl(w.menge) > 0 && zahl(w.menge) < offen - 1e-9;
-  const titel = teil ? "Teilmenge einbuchen" : "Fertig melden";
-  const los = async () => {
+  const namen = useNamen();
+  const erreicht = p && schon + (zahl(w.menge) || 0) >= zahl(p.menge) - 1e-9;
+  const bisher = p ? d.bewegungen.filter((x) => x.position_id === p.id && x.art === "fertig")
+    .sort((x, y) => String(x.am || "").localeCompare(String(y.am || ""))) : [];
+  const zeit = (iso) => (iso ? datumText(String(iso).slice(0, 10)) + " " + String(new Date(iso).toTimeString()).slice(0, 5) : "");
+  const los = (abschliessen) => async () => {
     if (!p || !a) throw new Error("Der Fertigungsauftrag hat keinen Artikel.");
     if (!(zahl(w.menge) > 0)) throw new Error("Menge fehlt.");
     if (!d.bewegungen.some((x) => x.beleg_id === b.id && x.art === "entnahme")
-      && !(await alt.nachfragen({ titel: "Ohne Material?", text: "Für diesen Fertigungsauftrag ist noch kein Material entnommen. Die Charge hat dann keine Herkunft. Trotzdem " + (teil ? "einbuchen" : "fertig melden") + "?", bestaetigen: "Trotzdem" }))) return;
+      && !(await alt.nachfragen({ titel: "Ohne Material?", text: "Für diesen Fertigungsauftrag ist noch kein Material entnommen. Die Charge hat dann keine Herkunft. Trotzdem einbuchen?", bestaetigen: "Trotzdem" }))) return;
     const lagerId = await lagerAus(d, a, w);
     await buchen({ artikel_id: a.id, idx: posIdx(d, p), lager_id: lagerId, charge: w.charge.trim() || b.nr, menge: zahl(w.menge), art: "fertig",
       beleg_id: b.id, position_id: p.id, herkunft: "FA " + b.nr });
-    alt.meldung((teil ? "Teilmenge eingebucht, " : "Fertig gemeldet, ") + mengeText(w.menge) + " " + (p.einheit || "") + " an Lager.", "gut");
-    // Volle Menge erreicht: fragen, ob der FA abgeschlossen wird (seit 1.987.3, Patrick 1. Dezember
-    // 2026); Nein lässt ihn offen, es darf auch mehr als geplant eingelagert werden
-    const total = gebucht(d, p.id, "fertig") + zahl(w.menge);
+    const total = schon + zahl(w.menge);
     zu();
-    if (zahl(p.menge) > 0 && total >= zahl(p.menge) - 1e-9 && b.status === "offen"
-      && await alt.nachfragen({ titel: "FA " + b.nr + " abschliessen?",
-        text: "Eingelagert sind jetzt " + mengeText(total) + " von " + mengeText(p.menge) + " " + (p.einheit || "") + ". Soll der Fertigungsauftrag abgeschlossen werden? Mit „Offen lassen“ kann weiter eingelagert werden.",
-        bestaetigen: "Abschliessen", abbrechen: "Offen lassen" })) {
+    if (abschliessen && b.status === "offen") {
       await aendern("erp_belege", b.id, { status: "abgeschlossen" });
-      alt.meldung("FA " + b.nr + " abgeschlossen.", "gut");
+      alt.meldung("Fertig gemeldet, " + mengeText(w.menge) + " " + (p.einheit || "") + " an Lager. FA " + b.nr + " abgeschlossen.", "gut");
+    } else {
+      alt.meldung("Teilfertigmeldung, " + mengeText(w.menge) + " " + (p.einheit || "") + " an Lager (total " + mengeText(total) + " von " + mengeText(p.menge) + ").", "gut");
     }
     await fertig();
   };
+  // FA abschliessen ohne Lagerbuchung (Patrick 9. Dezember 2026), z. B. wenn die Teile direkt
+  // geliefert wurden oder der Rest nicht mehr gefertigt wird
+  const ohneBuchung = async () => {
+    await aendern("erp_belege", b.id, { status: "abgeschlossen" });
+    zu(); alt.meldung("FA " + b.nr + " abgeschlossen, ohne Lagerbuchung.", "gut");
+    await fertig();
+  };
+  const teilKnopf = <button key="teil" className={"knopf " + (erreicht ? "" : "knopf--haupt")} data-erp-ja={erreicht ? undefined : ""} data-erp-fm="teil" onClick={() => tun(los(false))}>Teilfertigmeldung</button>;
+  const fertigKnopf = <button key="fertig" className={"knopf " + (erreicht ? "knopf--haupt" : "")} data-erp-ja={erreicht ? "" : undefined} data-erp-fm="fertig" onClick={() => tun(los(true))}>Fertig melden</button>;
   return (
     <div className="dialog erp-fenster" role="dialog" data-erp-fenster="fertig">
-      <h2>{titel} {b.nr}</h2>
-      <p>{artikelIdxText(a, posIdx(d, p))} · offen {mengeText(offen)}</p>
+      <h2>{erreicht ? "Fertig melden" : "Teilfertigmeldung"} {b.nr}</h2>
+      <p>{artikelIdxText(a, posIdx(d, p))} · Gesamtmenge {mengeText(p ? p.menge : 0)} · eingebucht {mengeText(schon)} · offen {mengeText(offen)}</p>
       <Feld f={{ name: "menge", label: "Menge gut", typ: "zahl" }} wert={w.menge} setzen={(v) => setW((x) => ({ ...x, menge: v }))} />
       <Feld f={{ name: "charge", label: "Charge" }} wert={w.charge} setzen={(v) => setW((x) => ({ ...x, charge: v }))} />
       <LagerEingabe d={d} artikel={a} w={w} id="fertig" setzen={(n, v) => setW((x) => ({ ...x, [n]: v }))} />
+      <h3 className="erp-fm-titel">Bisher eingebucht</h3>
+      <div data-erp-fm-liste="">
+        <Tabelle kopf={["Wann", "Menge", "Charge", "Lager", "Wer"]} leer="Noch nichts eingebucht."
+          zeilen={bisher.map((x) => ({ key: x.id, sort: { 0: x.am || "" },
+            zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), x.charge, lagerText(d, x.lager_id), namen.get(x.von) || ""] }))} />
+      </div>
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
-        <button className="knopf knopf--haupt" data-erp-ja="" onClick={() => tun(los)}>{titel}</button>
+        <button className="knopf" data-erp-fm="ohne" onClick={() => tun(ohneBuchung)}>Fertig ohne Lagerbuchung</button>
+        {erreicht ? [teilKnopf, fertigKnopf] : [fertigKnopf, teilKnopf]}
       </div>
     </div>
   );

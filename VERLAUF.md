@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1129.0 (9. Dezember 2026): FA Teilfertigmeldung, Fertig ohne Lagerbuchung, Buchungsliste
+Fenster „Fertig melden“ eines FA: Knöpfe „Teilfertigmeldung“ (bucht ein, FA bleibt offen) und „Fertig melden“ (bucht ein, schliesst FA ab). Hauptknopf ist die Teilfertigmeldung, bis die Gesamtmenge mit dieser Buchung erreicht ist, danach Fertig melden (Teilfertigmeldung bleibt für Überproduktion). Neu „Fertig ohne Lagerbuchung“ schliesst nur ab. Unten die Liste „Bisher eingebucht“ (wann, Menge, Charge, Lager, wer). Die frühere Frage „FA abschliessen?“ entfällt.
+
 ## 1.1128.3 (9. Dezember 2026): FA Teilmenge einbuchen
 Im Fenster „Fertig melden“ eines Fertigungsauftrags heissen Titel und Knopf „Teilmenge einbuchen“, sobald weniger als die offene Menge eingetragen ist; Meldung entsprechend. Buchung unverändert: der FA bleibt offen, die Frage zum Abschliessen kommt erst bei voller Menge.
 

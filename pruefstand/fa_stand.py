@@ -86,18 +86,28 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#/erp'"); pg.wait_for_selector("[data-erp-reiter='fertigung']")
     pg.click("[data-erp-reiter='fertigung']"); pg.wait_for_timeout(800)
     pg.locator("tr:has-text('2026008600')").first.click(); pg.wait_for_selector("[data-erp-aktion='fertig']")
-    pg.locator("[data-erp-beleg]").last.locator("[data-erp-aktion='fertig']").click(); pg.wait_for_selector(".dialog[data-erp-fenster='fertig'] input")
+    def fm_oeffnen():
+        pg.locator("[data-erp-beleg]").last.locator("[data-erp-aktion='fertig']").click(); pg.wait_for_selector(".dialog[data-erp-fenster='fertig'] input")
+    def ohne_material():
+        pg.wait_for_timeout(600)
+        if pg.locator(".dialog-huelle:has-text('Ohne Material') [data-ja]").count(): pg.locator(".dialog-huelle:has-text('Ohne Material') [data-ja]").click()
+        pg.wait_for_timeout(1000)
+    fm_oeffnen()
+    pruefe("Liste bisher eingebucht", "30" in pg.inner_text(".dialog[data-erp-fenster='fertig'] [data-erp-fm-liste]"))
     pg.fill(".dialog[data-erp-fenster='fertig'] [data-erp-feld='menge']", "10")
-    pruefe("Teilmenge beschriftet", pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").inner_text() == "Teilmenge einbuchen"
-      and "Teilmenge einbuchen" in pg.inner_text(".dialog[data-erp-fenster='fertig'] h2"))
-    pg.fill(".dialog[data-erp-fenster='fertig'] [data-erp-feld='menge']", "80")
-    pruefe("Volle Menge beschriftet", pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").inner_text() == "Fertig melden")
+    pruefe("Teilmenge: Hauptknopf Teilfertigmeldung", pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").inner_text() == "Teilfertigmeldung"
+      and pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-fm='fertig']").count() == 1 and pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-fm='ohne']").count() == 1)
     pg.fill(".dialog[data-erp-fenster='fertig'] [data-erp-feld='lplatz']", "R1")
-    pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").click(); pg.wait_for_timeout(600)
-    if pg.locator(".dialog-huelle:has-text('Ohne Material') [data-ja]").count(): pg.locator(".dialog-huelle:has-text('Ohne Material') [data-ja]").click()
-    pg.wait_for_selector(".dialog-huelle:has-text('abschliessen?')", timeout=8000)
-    pruefe("Frage nach dem Abschliessen", "110 von 100" in pg.inner_text(".dialog-huelle:has-text('abschliessen?')"))
-    pg.locator(".dialog-huelle:has-text('abschliessen?') [data-ja]").click(); pg.wait_for_timeout(1000)
+    pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").click(); ohne_material()
+    print(pg.evaluate("JSON.stringify([TEST.daten.erp_belege.find(b => b.id === 'f1').status, TEST.daten.erp_bewegungen.filter(b => b.art === 'fertig').map(b=>b.menge)])")); pruefe("FA bleibt offen nach Teilfertigmeldung", pg.evaluate("TEST.daten.erp_belege.find(b => b.id === 'f1').status") == "offen"
+      and pg.evaluate("TEST.daten.erp_bewegungen.filter(b => b.art === 'fertig' && b.position_id === 'p1').length") == 2)
+    fm_oeffnen()
+    pruefe("Liste mit zwei Buchungen", pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-fm-liste] tbody tr").count() == 2)
+    pg.fill(".dialog[data-erp-fenster='fertig'] [data-erp-feld='menge']", "80")
+    pruefe("Volle Menge: Hauptknopf Fertig melden", pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").inner_text() == "Fertig melden"
+      and pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-fm='teil']").count() == 1 and "Fertig melden" in pg.inner_text(".dialog[data-erp-fenster='fertig'] h2"))
+    pg.fill(".dialog[data-erp-fenster='fertig'] [data-erp-feld='lplatz']", "R1")
+    pg.locator(".dialog[data-erp-fenster='fertig'] [data-erp-ja]").click(); ohne_material()
     pruefe("FA abgeschlossen", pg.evaluate("TEST.daten.erp_belege.find(b => b.id === 'f1').status") == "abgeschlossen")
     pg.context.close()
     br.close()

@@ -111,7 +111,7 @@ const ART_TEXT = { eingang: "Wareneingang", fertig: "Fertigmeldung", lieferung: 
 
 // Namen derer, die gebucht haben, einmal je Laden geholt
 let namenVorrat = null;
-function useNamen() {
+export function useNamen() {
   const [namen, setNamen] = useState(namenVorrat || new Map());
   useEffect(() => {
     if (namenVorrat) return;
