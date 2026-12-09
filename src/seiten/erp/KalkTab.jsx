@@ -54,7 +54,7 @@ export async function artikelAusKalkulation(k, maschinen) {
   const arbeitsplan = (kd.ags || []).map((ag, i) => {
     const m = maschinen.find((x) => x.id === ag.masch);
     return { pos: (i + 1) * 10, bez: ag.bez || "", maschine: ag.art === "extern" ? ag.lieferant || "" : m ? m.name : "",
-      te: ag.te || "", ruest: ag.erst || "", extern: ag.art === "extern", pruef: "",
+      te: ag.te || "", ruest: ag.erst || "", extern: ag.art === "extern", pruef: ag.kommentar || "",
       satz: m ? Math.round(stundensatz(m, ag.laufTag).eff * 100) / 100 : null };
   });
   const preisliste = { kalkulation_id: k.id, kalkulation_nr: k.nr, uebernommen_am: new Date().toISOString(), pe, waehrung: "CHF",

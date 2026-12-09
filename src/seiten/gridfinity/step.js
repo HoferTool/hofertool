@@ -1,5 +1,5 @@
 // =================================================================
-//  GRIDFINITY: STEP-Datei schreiben (seit 1.1139.0, Patrick: „baue noch
+//  GRIDFINITY: STEP-Datei schreiben (seit 1.1140.0, Patrick: „baue noch
 //  die Möglichkeit für eine STEP-Datei ein“), damit Boxen und Platten im
 //  CAD weiterbearbeitet werden können.
 //  Das Netz besteht aus Dreiecken und aus mehreren sich überlappenden,

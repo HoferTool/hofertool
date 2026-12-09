@@ -108,7 +108,7 @@ with sync_playwright() as p:
         vorn2 = [p for p in vs if p[1] < -20.5 and p[2] > 24]
         pruefe(kanten_geschlossen(ts) == 0 and masse(vs) == masse(v) and not weg and min(abs(p[0]) for p in vorn2) > 30, "Fingerloch %s: geschlossen %d, Seite offen (%d), Masse %s" % (seite, kanten_geschlossen(ts), len(weg), masse(vs)))
     pg.click("[data-gf-griffseite-wahl='vorne']"); pg.wait_for_timeout(300)
-    # STEP (1.1139.0): Datei fürs CAD, jede Kante genau einmal je Richtung (Hülle geschlossen)
+    # STEP (1.1140.0): Datei fürs CAD, jede Kante genau einmal je Richtung (Hülle geschlossen)
     with pg.expect_download() as d: pg.click("[data-gf-export='step']")
     st = open(d.value.path(), encoding="ascii").read()
     kn = {}

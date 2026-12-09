@@ -503,7 +503,7 @@ export default function Werkzeug() {
     else { nz = netz; name = dateiName; }
     if (!nz) return;
     // Mehrere Teile (Distanzstücke) als ein STL; im Slicer „In Objekte teilen“
-    // STEP (seit 1.1139.0) für das CAD: jedes Teil ein eigener Körper
+    // STEP (seit 1.1140.0) für das CAD: jedes Teil ein eigener Körper
     let blob;
     if (format === "step") {
       const { stepText } = await import("./step.js");
