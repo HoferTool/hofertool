@@ -16,6 +16,7 @@ import { gewatecLogOeffnen } from "./GewatecLog.jsx";
 import { teststandOeffnen } from "./Teststand.jsx";
 import { druckEinstellungenOeffnen } from "./DruckEinstellungen.jsx";
 import { erpBereichDarf, erpDarfSchreiben, gruppenLaden } from "../../daten/erpRechte.js";
+import { REITER, reiterDarf, reiterAus, startReiter } from "./erpReiter.js";
 // Reklamationsmanagement seit 1.1004.0 im HOFER-ERP statt unter QS (Wunsch
 // Patrick 2. Dezember 2026: „nimm das reklamationsmanagement ins erp“).
 // Erst beim Öffnen geladen, damit das ERP schnell bleibt.
@@ -24,19 +25,6 @@ const Reklamationen = lazy(() => import("../qs/Reklamationen.jsx"));
 // auch ins erp“): dieselbe Seite wie im Menü, nicht doppelt gebaut.
 const Qms = lazy(() => import("../QmAlternativ.jsx"));
 
-// Reihenfolge: zuerst Kalkulation, Stammdaten gleich nach Rechnungen
-// (Wunsch Patrick 21. November 2026; 27. November 2026: Artikel nach Kalkulation,
-// Stammdaten nach Rechnungen, kein Lagerjournal mehr; 28. November 2026: Fibu unter
-// Rechnungen, neu Statistik mit Auftrags- und Bestelljournal)
-// Seit 1.1061.0 als kleine Kacheln mit Zeichen wie in Logistik, alle in einer Linie,
-// Reihenfolge je Person ziehbar (Patrick 4. Dezember 2026: „mach mir für die hauptreiter
-// im erp auch kacheln wie bei logistik. aber nicht so gross. es müssen alle auf einer
-// linie platz haben … diese sollen auch benutzer definiert angeordnet werden können“)
-const REITER = [
-  ["kalk", "Kalkulation", "🧮"], ["artikel", "Artikel", "🔩"],
-  ["auftrag", "Aufträge", "📝"], ["fertigung", "Fertigung", "⚙️"], ["bestellung", "Bestellungen", "🛒"], ["logistik", "Logistik", "🚚"], ["lieferschein", "Lieferscheine", "📄"],
-  ["rechnung", "Rechnungen", "💰"], ["reklamation", "Reklamationen", "⚠️"], ["qms", "QMS", "✅"], ["stamm", "Stammdaten", "🗂️"], ["statistik", "Statistik", "📊"],
-];
 // Eigene Reihenfolge je Person in den Einstellungen (wie erpLogistikReihe);
 // unbekannte fallen weg, neue Reiter kommen hinten dazu
 const REIHE = "erpReiterReihe";
@@ -44,17 +32,21 @@ function reiheLesen() {
   const r = String((alt.einstellungWert && alt.einstellungWert(REIHE, "")) || "").split(",").filter(Boolean);
   return r.filter((id) => REITER.some(([w]) => w === id)).concat(REITER.map(([w]) => w).filter((id) => !r.includes(id)));
 }
-// Reklamationen sehen wie bisher nur Admins (die Datenbank lässt nur sie
-// lesen, bin_admin()); darum kein Gruppenrecht, Externe nie
-// QMS sieht, wer es auch im Menü sieht (Admins oder Vermerk qmSehen, nie Externe,
-// die Datenbank prüft qm_darf())
-const reiterDarf = (w) => w === "reklamation" ? !!(alt.istAdmin && alt.istAdmin())
-  : w === "qms" ? !!(alt.seiteSichtbar && alt.seiteSichtbar("qmalt")) : erpBereichDarf(w);
 const gemerkt = { reiter: "kalk", kalk: "modul" };
 // Reiter je Belegart, damit hinter einem geöffneten Beleg die passende Liste steht
 const BELEG_REITER = { auftrag: "auftrag", proforma: "auftrag", fertigung: "fertigung", bestellung: "bestellung", lieferschein: "lieferschein", rechnung: "rechnung", gutschrift: "rechnung" };
 // Nach dem Neuladen wieder im selben Reiter und Unterreiter (Wunsch Patrick 25. November 2026)
-teilMerken("erp", () => ({ ...gemerkt }), (z) => { Object.assign(gemerkt, z); });
+// Nach dem Neuladen gilt der gemerkte Bereich, sonst der Startbereich aus den Einstellungen
+let wiederDa = false, startGenommen = false;
+teilMerken("erp", () => ({ ...gemerkt }), (z) => { Object.assign(gemerkt, z); wiederDa = true; });
+// Startbereich nur beim ersten Öffnen nach dem Laden; danach wie zuletzt
+function ersterReiter() {
+  const s = !wiederDa && !startGenommen ? startReiter() : "";
+  startGenommen = true;
+  if (s) return s;
+  // Zuletzt offen, aber inzwischen ausgeblendet: dann der erste sichtbare
+  return reiterAus().includes(gemerkt.reiter) ? "" : gemerkt.reiter;
+}
 
 // Reiter aus der Adresse (#/erp/kalk), z. B. vom alten Verweis auf die Kalkulation
 // oder aus den Stammdaten; danach steht wieder nur #/erp in der Adresse
@@ -102,11 +94,17 @@ export default function ErpInhalt({ auffrischen }) {
   const [gruppenDa, setGruppenDa] = useState(false);
   useEffect(() => { gruppenLaden().then(() => setGruppenDa(true)); }, [auffrischen]);
   const [reihe, setReihe] = useState(reiheLesen);
-  const reiterFrei = reihe.map((id) => REITER.find(([w]) => w === id)).filter((r) => r && reiterDarf(r[0]));
-  const [reiterWahl, setReiter] = useState(() => reiterAusAdresse() || gemerkt.reiter);
+  const reiterErlaubt = reihe.map((id) => REITER.find(([w]) => w === id)).filter((r) => r && reiterDarf(r[0]));
+  // In den Einstellungen ausgeblendete Bereiche fallen aus den Kacheln (seit 1.1131.0)
+  const [aus, setAus] = useState(reiterAus);
+  useEffect(() => { const f = () => setAus(reiterAus()); window.addEventListener("hofer-erp-ansicht", f); window.addEventListener("focus", f); return () => { window.removeEventListener("hofer-erp-ansicht", f); window.removeEventListener("focus", f); }; }, []);
+  const [reiterWahl, setReiter] = useState(() => reiterAusAdresse() || ersterReiter());
   // „Zur Kalkulation“ in den Stammdaten wechselt den Reiter (seit 1.995.0 ist das ERP eine eigene App)
   useEffect(() => { const f = (e) => setReiter(e.detail); window.addEventListener("hofer-erp-reiter", f); return () => window.removeEventListener("hofer-erp-reiter", f); }, []);
-  const reiter = reiterFrei.some(([w]) => w === reiterWahl) ? reiterWahl : (reiterFrei[0] || [""])[0];
+  const sichtbar = reiterErlaubt.filter(([w]) => !aus.includes(w));
+  const reiter = reiterErlaubt.some(([w]) => w === reiterWahl) ? reiterWahl : ((sichtbar[0] || reiterErlaubt[0]) || [""])[0];
+  // Ein ausgeblendeter Bereich, der über einen Verweis offen ist, zeigt seine Kachel solange dazu
+  const reiterFrei = reiterErlaubt.filter(([w]) => !aus.includes(w) || w === reiter);
   const kalk = "modul";
   useGemerkt(gemerkt, { reiter, kalk });
   const { daten: d, fehler, neu } = useDaten(allesLaden, [auffrischen]);
@@ -171,7 +169,7 @@ export default function ErpInhalt({ auffrischen }) {
     <div className="erp">
       <ErpHeld />
       <ErpKacheln liste={reiterFrei} reiter={reiter} waehlen={setReiter} reihe={reihe} setReihe={setReihe} />
-      {gruppenDa && !reiterFrei.length && <div className="karte" data-erp-nichts=""><p>Für dich ist im HOFER-ERP noch kein Bereich freigegeben. Bitte beim Admin melden.</p></div>}
+      {gruppenDa && !reiterErlaubt.length && <div className="karte" data-erp-nichts=""><p>Für dich ist im HOFER-ERP noch kein Bereich freigegeben. Bitte beim Admin melden.</p></div>}
       {reiter && reiter !== "reklamation" && reiter !== "qms" && !erpDarfSchreiben(reiter) && erpBereichDarf(reiter) && <div className="erp-nurlesen" data-erp-nurlesen="">👁 Nur lesen: hier kannst du nichts ändern.</div>}
       {fehler && <div className="karte karte--fehler"><p>{String(fehler.message || fehler)}</p></div>}
       {!d && !fehler && <div className="laedt">HOFER-ERP lädt …</div>}

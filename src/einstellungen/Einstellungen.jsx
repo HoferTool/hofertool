@@ -34,6 +34,8 @@ import { Gruppe, Zeile, SchalterZeile, ReiterZeichen } from "./teile.jsx";
 import { Mailkonto } from "./Mailkonto.jsx";
 import { menueFestAnwenden, menueFest } from "../huelle/Geruest.jsx";
 import { todosSichtbar } from "../pad/planerTab.js";
+import { REITER as ERP_REITER, reiterDarf as erpReiterDarf, reiterAus as erpReiterAus, startReiter as erpStartReiter, AUS as ERP_AUS, START as ERP_START } from "../seiten/erp/erpReiter.js";
+import { erpZugang, gruppenLaden as erpGruppenLaden } from "../daten/erpRechte.js";
 
 // Wer nicht Admin ist, sieht nur „Allgemein“ (Wunsch Patrick,
 // 7. Oktober 2026: „für alle nicht Admins nur Allgemein sichtbar“).
@@ -142,6 +144,7 @@ function Allgemein({ bin }) {
       <Darstellung />
       {!alt.istExtern() && alt.meineRolle() !== "dienst" && <PlanInfoWahl />}
       {!alt.istExtern() && alt.meineRolle() !== "dienst" && <AuftragFensterWahl />}
+      {erpZugang(alt.profil) && <ErpAnsichtWahl />}
       {bin && <AnmeldeMeldungen />}
       {(bin || alt.darfDokumenteUndSicherung()) && <Bestellmail />}
       {bin && <Betriebsferien />}
@@ -471,6 +474,51 @@ function AuftragFensterWahl() {
               <input type="checkbox" data-auftragwahl={k} checked={!aus.includes(k)}
                 onChange={(e) => ablegen(e.target.checked ? aus.filter((x) => x !== k) : [...aus, k])} />
               <span>{name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </Gruppe>
+  );
+}
+
+// HOFER-ERP: welcher Bereich beim Öffnen kommt und welche Kacheln oben stehen
+// (1.1131.0, Patrick 9. Dezember 2026: „in den einstellungen, soll
+// benutzerdefiniert das startfenster und die angezeigten bereiche eingestellt
+// werden können“). Nur Bereiche, die man sehen darf. Gilt auf allen Geräten.
+function ErpAnsichtWahl() {
+  const [, setGeladen] = useState(false);
+  useEffect(() => { erpGruppenLaden().then(() => setGeladen(true)); }, []);
+  const [aus, setAus] = useState(erpReiterAus);
+  const [start, setStart] = useState(erpStartReiter);
+  const frei = ERP_REITER.filter(([w]) => erpReiterDarf(w));
+  const melden = () => window.dispatchEvent(new Event("hofer-erp-ansicht"));
+  const ausAblegen = (neu) => {
+    if (frei.length && frei.every(([w]) => neu.includes(w))) { alt.meldung("Mindestens ein Bereich muss sichtbar bleiben.", "warn"); return; }
+    setAus(neu); alt.einstellungSetzenWert(ERP_AUS, neu.join(","));
+    // Ein ausgeblendeter Startbereich wäre verwirrend: dann wieder „wie zuletzt“
+    if (start && neu.includes(start)) { setStart(""); alt.einstellungSetzenWert(ERP_START, ""); }
+    melden();
+  };
+  const startAblegen = (w) => { setStart(w); alt.einstellungSetzenWert(ERP_START, w); melden(); };
+  if (!frei.length) return null;
+  return (
+    <Gruppe titel="HOFER-ERP: Start und Bereiche"
+      text="Wähle, welcher Bereich beim Öffnen des ERP kommt und welche Kacheln oben stehen. Ausgeblendete Bereiche gehen über Verweise (etwa einen Beleg aus der Planwand) trotzdem auf. Gilt auf allen deinen Geräten."
+      aktionen={<button type="button" className="knopf knopf--klein" data-erpansicht-standard onClick={() => { ausAblegen([]); startAblegen(""); }}>Alles zeigen</button>}>
+      <Zeile titel="Startfenster" text="Dieser Bereich ist offen, wenn du das ERP öffnest.">
+        <select className="auswahl" data-erp-start value={start} onChange={(e) => startAblegen(e.target.value)}>
+          <option value="">Wie zuletzt geöffnet</option>
+          {frei.filter(([w]) => !aus.includes(w)).map(([w, t, z]) => <option key={w} value={w}>{z} {t}</option>)}
+        </select>
+      </Zeile>
+      <ul className="planinfo-wahl">
+        {frei.map(([w, t, z]) => (
+          <li key={w} className={"planinfo-wahl__zeile" + (aus.includes(w) ? " planinfo-wahl__zeile--aus" : "")}>
+            <label className="planinfo-wahl__name">
+              <input type="checkbox" data-erp-bereich={w} checked={!aus.includes(w)}
+                onChange={(e) => ausAblegen(e.target.checked ? aus.filter((x) => x !== w) : [...aus, w])} />
+              <span>{z} {t}</span>
             </label>
           </li>
         ))}
