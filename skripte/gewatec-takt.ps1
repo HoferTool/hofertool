@@ -410,12 +410,55 @@ function WoopTexte {
   [IO.File]::WriteAllText((Join-Path $Ziel "suche_woop.000.json"), (ConvertTo-Json -InputObject @($befund.ToArray()) -Compress -Depth 3), $utf8)
 }
 
+# Einmal: Überblick über alle Dokumente im Gewatec (vDoku), weil die Suche nach Zertifikaten an
+# Bestellungen (ModulName mit „Bestell“) nichts fand (Patrick 10. Dezember 2026: „hol die zertifikate“).
+# Je DokuTyp/Modul/ModulName/Endung die Anzahl und drei Beispiele, dazu alle Tabellen/Ansichten mit
+# Doku, Zert, Attest oder Anhang im Namen (kleine ganz). Nur lesen. Quelle „suche_doku“ in gewatec_roh;
+# danach gewatec-doku.hochgeladen, dann nie mehr.
+function DokuUeberblick {
+  if (Test-Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen")) { return }
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $befund = New-Object System.Collections.Generic.List[object]
+  $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=PPS"); $verb.Open()
+  $tr = $verb.BeginTransaction()
+  try {
+    $gruppen = [ordered]@{}
+    foreach ($z in (Holen $verb $tr "vDoku")) {
+      $sch = (Feld $z "DokuTyp") + "|" + (Feld $z "Modul") + "|" + (Feld $z "ModulName") + "|" + (Feld $z "Extension")
+      if (-not $gruppen.Contains($sch)) { $gruppen[$sch] = [ordered]@{ art = "gruppe"; schluessel = $sch; anzahl = 0; beispiele = (New-Object System.Collections.Generic.List[object]) } }
+      $g = $gruppen[$sch]; $g.anzahl++
+      if ($g.beispiele.Count -lt 3 -or ($g.anzahl % 500) -eq 0 -and $g.beispiele.Count -lt 6) { $g.beispiele.Add($z) }
+    }
+    foreach ($g in $gruppen.Values) { $g.beispiele = @($g.beispiele.ToArray()); $befund.Add($g) }
+    $bef = $verb.CreateCommand(); $bef.Transaction = $tr; $bef.CommandTimeout = 120
+    $bef.CommandText = "SELECT table_name FROM SYS.SYSTABLE WHERE table_name LIKE '%Doku%' OR table_name LIKE '%Zert%' OR table_name LIKE '%Attest%' OR table_name LIKE '%Anhang%' OR table_name LIKE '%Dokument%'"
+    $namen = New-Object System.Collections.Generic.List[string]
+    try { $rd = $bef.ExecuteReader(); while ($rd.Read()) { $namen.Add([string]$rd.GetValue(0)) }; $rd.Close() }
+    catch { $befund.Add([ordered]@{ art = "katalog-fehler"; text = $_.Exception.Message }) }
+    $befund.Add([ordered]@{ art = "tabellen"; namen = ($namen -join ", ") })
+    foreach ($n in $namen) {
+      if ($n -eq "vDoku") { continue }
+      try {
+        $z = @(Holen $verb $tr $n)
+        $befund.Add([ordered]@{ art = "tabelle"; name = $n; anzahl = $z.Count; zeilen = @($z | Select-Object -First $(if ($z.Count -le 300) { 300 } else { 5 })) })
+      } catch { $befund.Add([ordered]@{ art = "tabelle-fehler"; name = $n; text = $_.Exception.Message }) }
+    }
+  } finally { $tr.Rollback(); $verb.Close() }
+  $k = 0; $liste = $befund.ToArray()
+  for ($i = 0; $i -lt $liste.Count; $i += 20) {
+    $json = ConvertTo-Json -InputObject @($liste[$i..([Math]::Min($i + 19, $liste.Count - 1))]) -Compress -Depth 5
+    [IO.File]::WriteAllText((Join-Path $Ziel ("suche_doku." + $k.ToString("000") + ".json")), $json, $utf8)
+    $k++
+  }
+}
+
 if ($Teil) {
   # Kind-Lauf in 32 Bit: lesen und je Ansicht eine JSON-Datei in $Ziel schreiben
   try {
     $script:faZeilen = $null
     $script:zertZeilen = $null; $script:zertModule = ""
     if ($Teil -eq "Woop") { WoopTexte; exit 0 }
+    if ($Teil -eq "Doku") { DokuUeberblick; exit 0 }
     if ($Teil -eq "Suche") {
       if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen"))) { SucheTexte }
       AvgTexte; exit 0
@@ -700,6 +743,7 @@ try {
   # durchsucht, liest der Teil nur noch die Treffer-Datei, das geht schnell
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen")) -or -not (Test-Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen"))) { $teile += "Suche" }
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-woop.hochgeladen"))) { $teile += "Woop" }
+  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen"))) { $teile += "Doku" }
   foreach ($t in $teile) {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
@@ -732,6 +776,7 @@ try {
       Schreibe ("Textsuche hochgeladen: " + $sg.Name + " (" + $sg.Count + " Stücke)")
       if ($sg.Name -eq "suche_texte" -and (Test-Path (Join-Path $ordnerHier "gewatec-suche2.fertig"))) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_woop") { Set-Content -Path (Join-Path $ordnerHier "gewatec-woop.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
+      if ($sg.Name -eq "suche_doku") { Set-Content -Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_avg") { Set-Content -Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
     } catch { Schreibe ("Textsuche nicht hochgeladen (" + $sg.Name + "): " + $_.Exception.Message) }
   }
