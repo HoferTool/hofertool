@@ -2,6 +2,7 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+- **1.1163.0** (10. Dezember 2026): Test ERP, Artikel, Reiter Verkauf zeigt unter der Preisliste „Bisherige Preise aus Aufträgen“: alle Auftragspositionen des Artikels (HoferTool und Gewatec, schon übernommene nicht doppelt), älteste zuerst, mit Datum, Auftrag, Kunde, Menge, Preis, Preiseinheit und Preis je Stk; Antippen öffnet den Auftrag. Der Reiter war leer, weil nur 11 von 2'696 Hofer-Artikeln eine Preisliste aus der Kalkulation haben.
 - **1.1162.1** (10. Dezember 2026): HOFERTIME, Stundenlöhner ohne Feriensaldo (Kachel, Panel, Profil, PDF Tagessummen, Auswertung); Abwesend eintragen bleibt für Planwand und Outlook.
 - **1.1162.0** (10. Dezember 2026): HOFERTIME, Stunden-Saldo der Stundenlöhner läuft über die Monate weiter und sinkt nur mit „Auszahlung Stundenlohn“ (vorher jeden Monat ab 0); Profil zeigt auch beim Stundenlohn „Zählen ab“ und Übertrag; Catherine Affolter Übertrag −0:35 h per 18.11. und Auszahlung 115 h am 17.11. aus dem alten System eingetragen.
 

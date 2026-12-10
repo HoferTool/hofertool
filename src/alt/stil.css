@@ -19695,3 +19695,8 @@ body.dunkel .erp-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
   .erp-held .seitentitel { font-size: 22px; }
   .erp-held__titel { padding-left: 12px; }
 }
+
+/* Artikel, Reiter Verkauf: bisherige Preise aus Aufträgen (1.1163.0) */
+.erp-auftragspreise { margin-top: 18px; }
+.erp-auftragspreise h4 { margin: 0 0 6px; }
+.erp-auftragspreise tr.erp-storno td { text-decoration: line-through; opacity: .6; }

@@ -16,13 +16,13 @@ import { tun, formular } from "./teile.jsx";
 import { GFenster, KF, Gruppe, GTabelle, BildFlaeche, schliessenFragen, standText } from "./Stamm.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, artikelText, chf, mengeText, datumText, preisliste, peKurz, peZahl, zahl,
-  PE_AUSWAHL, ARTIKELART, HOFER_NR, BELEGTYP, bestand, partnerText,
+  PE_AUSWAHL, ARTIKELART, HOFER_NR, BELEGTYP, bestand, partnerText, posPe,
 } from "../../daten/erp.js";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { belegOeffnen, belegStand } from "./Belege.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { umbuchenOeffnen, BewegungListe } from "./Bewegungen.jsx";
-import { useGewatecBelege, gwReiterZeilen, gwPositionen, GwHaken, GwHinweis, GW_TYPEN } from "./GewatecBelege.jsx";
+import { useGewatecBelege, gwReiterZeilen, gwPositionen, GwHaken, GwHinweis, GW_TYPEN, gwPartner, gwBelegOeffnen } from "./GewatecBelege.jsx";
 import { ZiehListe } from "../../teile/ZiehListe.jsx";
 import { ArtikelZertifikate } from "./Zertifikate.jsx";
 import { erpNachHoco, feldName } from "../../daten/hocoErp.js";
@@ -427,7 +427,7 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
         </div>
       </div>}
 
-      {reiter === "verkauf" && <Verkauf d={d} a={a} w={w} setW={setW} />}
+      {reiter === "verkauf" && <><Verkauf d={d} a={a} w={w} setW={setW} /><AuftragsPreise d={d} a={a} aussen={aussen} /></>}
 
       {reiter === "vorschriften" && hofer && <div className="gf-spalten" data-erp-art-vorschriften="">
         {[VORSCHRIFTEN.slice(0, 2), VORSCHRIFTEN.slice(2)].map((teil, i) => <div key={i}>
@@ -851,6 +851,37 @@ function Verkauf({ d, a, w, setW }) {
         onClick={() => setW((v) => ({ ...v, staffeln: v.staffeln.concat([{ ab: "", preis: "" }]) }))}>+ Staffel</button>
     </div>
   );
+}
+
+// Bisherige Verkaufspreise aus den Aufträgen (seit 1.1163.0, Wunsch Patrick
+// 10. Dezember 2026: „führe dort alle staffelmengen mit bisherigen preisen aus
+// den aufträgen chronologisch auf“). Der Reiter war leer, weil nur 11 von rund
+// 2'700 Artikeln eine Preisliste aus der Kalkulation haben; die Preise der
+// Kunden stehen aber in den Aufträgen. Hier alle Auftragspositionen des
+// Artikels, echte und aus dem Gewatec übernommene, älteste zuerst, nur zum Ansehen.
+function AuftragsPreise({ d, a, aussen }) {
+  const gw = useGewatecBelege({ an: !!a, typen: ["auftrag"], artikelId: a && a.id, anzahl: 3000 });
+  if (!a) return null;
+  const echte = d.positionen.filter((p) => p.artikel_id === a.id).map((p) => ({ p, b: d.belegMap.get(p.beleg_id) }))
+    .filter((x) => x.b && x.b.typ === "auftrag")
+    .map(({ p, b }) => ({ datum: b.datum || "", nr: b.nr, kunde: partnerText(d.partnerMap.get(b.partner_id)), menge: p.menge,
+      einheit: p.einheit, preis: p.preis, pe: posPe(p), storno: b.status === "storniert", klick: () => belegOeffnen(d, aussen, b), key: p.id }));
+  const alte = gwPositionen(d, gw.zeilen).map((z) => ({ datum: z.datum || "", nr: z.nr, kunde: gwPartner(d, z), menge: z.menge,
+    einheit: z.einheit, preis: z.preis, pe: Number(z.preis_pro) || 1, storno: !!(z.daten && z.daten.storniert), gw: true,
+    klick: () => gwBelegOeffnen(d, "auftrag", z.nr), key: "gw" + z.gw_key }));
+  const liste = echte.concat(alte).sort((x, y) => x.datum.localeCompare(y.datum) || String(x.nr).localeCompare(String(y.nr)));
+  const peText = (pe) => (pe === 1 ? "Stk" : mengeText(pe) + " Stk");
+  const zeilen = liste.map((x) => ({ key: x.key, klick: x.klick, datum: x.datum, klasse: x.storno ? "erp-storno" : "",
+    zellen: [datumText(x.datum), <b>{x.nr}</b>, x.kunde, mengeText(x.menge) + " " + (x.einheit || ""),
+      x.preis != null ? chf(x.preis) : "", x.preis != null ? peText(x.pe) : "",
+      x.preis != null ? (Number(x.preis) / x.pe).toFixed(4) : "", (x.gw ? "Gewatec" : "HoferTool") + (x.storno ? " · storniert" : "")] }));
+  return <div className="erp-auftragspreise" data-erp-auftragspreise="">
+    <h4>Bisherige Preise aus Aufträgen{gw.laedt ? " …" : " (" + liste.length + ")"}</h4>
+    <GTabelle name="erp-auftragspreise" kopf={["Datum", "Auftrag", "Kunde", "Menge", "Preis CHF", "pro", "je Stk", "Herkunft"]}
+      rechts={[3, 4, 6]} leer={gw.laedt ? "Lädt …" : "Noch in keinem Auftrag."} zeilen={zeilen} />
+    {gw.fehlt && <GwHinweis st={gw} />}
+    {gw.mehr && <p className="klein">Es gibt mehr als 3'000 alte Auftragspositionen, gezeigt sind die neusten.</p>}
+  </div>;
 }
 
 // Wunsch Patrick 4. Dezember 2026: „zeig mir im artikel den lagerbestand schon im
