@@ -162,3 +162,56 @@ export function zeilenLesen(text) {
       notiz: !art && t[3] ? t[3] : null };
   }).filter((x) => x.bezeichnung);
 }
+
+// =================================================================
+//  PRÜFPROTOKOLL, n.i.O., AUSSCHEIDEN, PRÜFANWEISUNG (seit 1.1178.0)
+//  ISO 9001 7.1.5, Wunsch Patrick 10. Dezember 2026. Tabellen aus
+//  sql/pruefmittel-iso.sql: pruefmittel_pruefungen (eine Zeile je
+//  Prüfung; die Datenbank setzt bei i.O. „Zuletzt geprüft“ und sperrt
+//  bei n.i.O.), pruefmittel_einsatz, pruefmittel_nio_entscheide,
+//  pruefmittel_anweisungen. Fehlen sie, läuft die Seite wie vorher.
+// =================================================================
+
+export const ERGEBNIS = [["io", "i.O."], ["nio", "n.i.O."]];
+export const ENTSCHEIDE = [["unkritisch", "Unkritisch"], ["nachpruefen", "Nachprüfen / Kunde informieren"]];
+export const GRUENDE = ["Verschlissen", "Verloren", "n.i.O.", "Defekt", "Ersetzt"];
+
+// Gesperrt wegen n.i.O.: darf nicht mehr ausgebucht werden
+export const istNio = (p) => !!(p && p.nio_seit);
+
+// Unter diesem Namen steht die Prüfanweisung (Typ aus dem Gewatec, sonst Art)
+export const anweisungTyp = (p) => (p && (p.typ || (p.art && p.art !== "anderes" ? artText(p.art) : ""))) || "Allgemein";
+
+// Vorschlag Messwerte: Lehren mit Gut- und Ausschussseite, sonst ein Prüfmass
+export const messwerteVorschlag = (p) => gruppeVon(p) === "lehre" || gruppeVon(p) === "stift"
+  ? [{ merkmal: "Gutseite", soll: "", ist: "" }, { merkmal: "Ausschussseite", soll: "", ist: "" }]
+  : [{ merkmal: "Prüfmass", soll: "", ist: "" }];
+
+export async function pruefungenLaden(id) {
+  const r = await alt.zeitlimit(alt.db.from("pruefmittel_pruefungen").select("*")
+    .eq("pruefmittel_id", id).order("am", { ascending: false }).order("erstellt_am", { ascending: false }).limit(100), 8000, "Prüfprotokoll");
+  if (r.error) { if (fehltTabelle(r.error)) return null; throw r.error; }
+  return r.data || [];
+}
+
+export async function betroffenLaden(pruefungId) {
+  const [a, b] = await Promise.all([
+    alt.zeitlimit(alt.db.rpc("pruefmittel_betroffen", { p_pruefung: pruefungId }), 10000, "Betroffene Aufträge"),
+    alt.zeitlimit(alt.db.from("pruefmittel_nio_entscheide").select("*").eq("pruefung_id", pruefungId), 8000, "Entscheide"),
+  ]);
+  if (a.error) throw a.error;
+  if (b.error) throw b.error;
+  return { auftraege: a.data || [], entscheide: b.data || [] };
+}
+
+export async function anweisungLaden(typ) {
+  const r = await alt.db.from("pruefmittel_anweisungen").select("text").eq("typ", typ).maybeSingle();
+  if (r.error) { if (fehltTabelle(r.error)) return null; throw r.error; }
+  return (r.data && r.data.text) || "";
+}
+
+export async function anweisungSpeichern(typ, text) {
+  const r = await alt.db.from("pruefmittel_anweisungen")
+    .upsert({ typ, text: text || "", geaendert_am: new Date().toISOString() });
+  if (r.error) throw r.error;
+}
