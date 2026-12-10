@@ -766,7 +766,10 @@ try {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
     $null = $p.Handle
-    if (-not $p.WaitForExit($(if ($t -eq "Suche" -or $t -eq "Woop") { 15 } else { 10 }) * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"; continue }
+    if (-not $p.WaitForExit($(if ($t -eq "Suche" -or $t -eq "Woop") { 15 } else { 10 }) * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"
+      # Der Dokumente-Überblick ist nur eine Nachschau: bricht er ab, nicht jeden Takt wieder 10 Minuten warten
+      if ($t -eq "Doku") { Set-Content -Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen") -Value "abgebrochen" -Encoding UTF8 }
+      continue }
     if ($p.ExitCode -ne 0) { Schreibe "$t lesen fehlgeschlagen (siehe oben)" } elseif ($t -eq "PPS") { $ppsGut = $true }
     elseif ($t -eq "Suche") { Schreibe "Textsuche im Gewatec: Stand wird als suche_texte hochgeladen" }
   }
