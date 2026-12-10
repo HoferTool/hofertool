@@ -21,6 +21,7 @@ import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { materialZerlegen, werkstoffGenau } from "../daten/material.js";
 import { naechsteNummer, nummernLaden, seitenweise } from "../daten/erp.js";
 import { artikelAusKalkulation } from "./erp/KalkTab.jsx";
+import { stueckzeitMeldungenLaden } from "../daten/stueckzahl.js";
 import { useListeAnzeigen } from "./erp/teile.jsx";
 import { useSortierung, sortiert, sortPfeil } from "../teile/sortieren.js";
 import { useSpalten } from "./erp/spalten.jsx";
@@ -1260,6 +1261,89 @@ function Zeile({ titel, einheit, werte, fett, klein }) {
   );
 }
 
+// Gemeldete Stückzeiten neben „Drehen komplett“ (Wunsch Patrick 10. Dezember
+// 2026): bei einem bestehenden Artikel steht neben der Stückzeit ein Feld mit
+// der letzten Meldung. Beim Darüberfahren (am Tablet: Antippen) geht ein
+// Fenster wie in der Planwand auf, mit allen auf den Maschinen gemeldeten
+// Stückzeiten chronologisch samt FA und Auftragsdaten.
+function useGemeldeteStueckzeiten(hoco, noetig) {
+  const [liste, setListe] = useState([]);
+  useEffect(() => {
+    if (!noetig || !/^\d{4,6}-\d{3,4}$/.test(hoco)) { setListe([]); return undefined; }
+    let weg = false;
+    const zeit = setTimeout(() => {
+      stueckzeitMeldungenLaden(hoco).then((l) => { if (!weg) setListe(l); }, () => { if (!weg) setListe([]); });
+    }, 400);
+    return () => { weg = true; clearTimeout(zeit); };
+  }, [hoco, noetig]);
+  return liste;
+}
+
+const tagText = (t) => (t ? new Date(t).toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+const GEMELDET_MAX = 20;
+
+function GemeldeteStueckzeiten({ liste, i, hoco }) {
+  const knopf = useRef(null);
+  const fenster = useRef(null);
+  const [offen, setOffen] = useState(false);
+  // Wie die Vorschau der Planwand: fest, neben dem Feld, nie über den Bildschirmrand
+  useLayoutEffect(() => {
+    if (!offen || !knopf.current || !fenster.current) return;
+    const r = knopf.current.getBoundingClientRect(), f = fenster.current;
+    const rechts = r.right + 8 + f.offsetWidth <= window.innerWidth - 8;
+    f.style.left = (rechts ? r.right + 8 : Math.max(8, Math.min(window.innerWidth - f.offsetWidth - 8, r.left))) + "px";
+    const oben = rechts ? r.top + r.height / 2 - f.offsetHeight / 2 : r.bottom + 6;
+    f.style.top = Math.max(8, Math.min(window.innerHeight - f.offsetHeight - 8, oben)) + "px";
+  }, [offen, liste]);
+  // Am Tablet zu, sobald irgendwo anders getippt oder gerollt wird
+  useEffect(() => {
+    if (!offen) return undefined;
+    const zu = (e) => { if (!knopf.current || !knopf.current.contains(e.target)) setOffen(false); };
+    const rollen = () => setOffen(false);
+    document.addEventListener("pointerdown", zu, true);
+    window.addEventListener("scroll", rollen, true);
+    return () => { document.removeEventListener("pointerdown", zu, true); window.removeEventListener("scroll", rollen, true); };
+  }, [offen]);
+  // Ohne Meldungen steht das Feld trotzdem da, das Fenster sagt „Noch keine Daten“ (Wunsch Patrick 10. Dezember 2026)
+  const letzte = liste[liste.length - 1];
+  const gezeigt = liste.slice(-GEMELDET_MAX);
+  return (
+    <label className="feld kalk-feld kalk-gemeldet"><span>Gemeldet</span>
+      <button type="button" ref={knopf} id={"kalk-ag-gemeldet-" + i} className="kalk-gemeldet__knopf"
+        onMouseEnter={() => setOffen(true)} onMouseLeave={() => setOffen(false)}
+        onClick={(e) => { e.preventDefault(); setOffen((x) => !x); }}>
+        {letzte ? <><b>{alt.zahlText(Number(letzte.sekunden))} s</b>
+          <span>{liste.length === 1 ? "1 Meldung" : liste.length + " Meldungen"}</span></> : <span>–</span>}
+      </button>
+      {offen && createPortal(
+        <div className="pw-info kalk-gemeldet__fenster" ref={fenster} id={"kalk-gemeldet-fenster-" + i}>
+          <div className="pw-info__kopf"><span className="pw-info__nr">{hoco || "Artikel"}</span>
+            <span className="pw-info__was">Gemeldete Stückzeiten</span></div>
+          {liste.length > gezeigt.length && <div className="pw-info__zeile pw-info__zeile--klein">
+            {liste.length - gezeigt.length} ältere Meldungen nicht gezeigt</div>}
+          {!liste.length && <div className="pw-info__zeile" id={"kalk-gemeldet-leer-" + i}>Noch keine Daten</div>}
+          {gezeigt.map((x) => {
+            const a = x.auftrag || {};
+            const fa = x.fa_nr || a.fa_nr;
+            const lauf = [tagText(a.started_at), tagText(a.ended_at)].filter(Boolean).join(" – ");
+            return (
+              <div className="kalk-gemeldet__eintrag" key={x.id} data-gemeldet={x.sekunden}>
+                <div className="pw-info__zeile pw-info__zeile--stark">
+                  <span className="kalk-gemeldet__zeit">{alt.zahlText(Number(x.sekunden))} s</span>
+                  {" "}{tagText(x.am)} · {x.maschine || "Maschine unbekannt"}</div>
+                <div className="pw-info__zeile pw-info__zeile--klein">
+                  {[fa ? "FA " + fa : (x.quelle === "bisher" ? "Stand vor dem Verlauf, ohne FA" : "ohne FA"),
+                    a.target_quantity ? alt.zahlText(a.target_quantity) + " Stk." : "",
+                    lauf ? "lief " + lauf : "",
+                    x.quelle === "pad" ? "im Pad geändert" : ""].filter(Boolean).join(" · ")}</div>
+              </div>
+            );
+          })}
+        </div>, document.body)}
+    </label>
+  );
+}
+
 function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
   const r0 = rechnung[0];
   // Kosten je Preiseinheit wie bei „Preis pro“ gewählt (Wunsch Patrick 26. November 2026)
@@ -1277,6 +1361,8 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
   // Jeder Arbeitsgang braucht einen festen Schlüssel fürs Ziehen
   const ags = k.ags.map((a, i) => (a.key ? a : { ...a, key: "ag" + i }));
   const mitStaffeln = k.staffeln.some((q) => z(q.menge) > 0);
+  const gemeldet = useGemeldeteStueckzeiten((k.kopf.artikel || "").trim(),
+    k.ags.some((a) => a.art !== "extern" && DREHEN_AG.test(String(a.bez || ""))));
 
   return (
     <>
@@ -1416,6 +1502,7 @@ function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
                     {!einrichten && <F label="Laufzeit" einheit="Std/Tag" id={"kalk-ag-lt-" + i} {...f("laufTag")}
                       platz={(() => { const mm = maschinen.find((q) => q.id === a.masch); return mm && mm.daten && mm.daten.laufTag ? String(mm.daten.laufTag) : ""; })()} />}
                     {!einrichten && <F label="Stückzeit" einheit="Sek." id={"kalk-ag-te-" + i} {...f("te")} />}
+                    {!einrichten && drehen && <GemeldeteStueckzeiten liste={gemeldet} i={i} hoco={(k.kopf.artikel || "").trim()} />}
                     {!ohneRuest && <F label="Erstrüsten" einheit="Std" id={"kalk-ag-er-" + i} {...f("erst")} />}
                     {!ohneRuest && <F label="Folgerüsten" einheit="Std" id={"kalk-ag-fr-" + i} {...f("folge")} />}
                     <F label="FGK" einheit="%" id={"kalk-ag-fgk-" + i} {...f("fgk")} />

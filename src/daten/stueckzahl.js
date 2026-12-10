@@ -128,6 +128,47 @@ export async function stueckzeitSetzen(hocoNr, typId, sekunden) {
   if (error) throw error;
 }
 
+// ---------- Gemeldete Stückzeiten (Verlauf) ----------
+// (Wunsch Patrick 10. Dezember 2026) hoco_type_data kennt nur den letzten
+// Wert. Jede Meldung an der Maschine (Beenden, Art. Info im Pad) kommt
+// darum zusätzlich in stueckzeit_meldungen, damit die Kalkulation zeigen
+// kann, was bisher gemeldet wurde. Fehlt die Tabelle (sql/stueckzeit-
+// meldungen.sql), geht nichts verloren ausser dem Verlaufseintrag.
+export async function stueckzeitMelden({ hoco, typId, maschineId, auftragId, faNr, sekunden, quelle }) {
+  if (!hoco || !(Number(sekunden) > 0)) return;
+  try {
+    const { error } = await alt.db.from("stueckzeit_meldungen").insert({ hoco_nr: hoco, type_id: typId || null,
+      machine_id: maschineId || null, job_id: auftragId || null, fa_nr: faNr || null,
+      sekunden: Number(sekunden), quelle: quelle || "beenden" });
+    if (error) throw error;
+  } catch (f) {
+    if (!/stueckzeit_meldungen/.test((f && f.message) || "")) alt.fehlerMerken("Stückzeit-Verlauf", alt.fehlertext(f));
+  }
+}
+
+// Alle Meldungen einer HOCO Nr., älteste zuerst, mit Maschinenname.
+// Ohne Tabelle eine leere Liste.
+export async function stueckzeitMeldungenLaden(hoco) {
+  const r = await alt.db.from("stueckzeit_meldungen").select("id, am, machine_id, type_id, job_id, fa_nr, sekunden, quelle")
+    .eq("hoco_nr", hoco).order("am", { ascending: true }).limit(200);
+  if (r.error) return [];
+  const zeilen = r.data || [];
+  const ids = [...new Set(zeilen.map((x) => x.machine_id).filter(Boolean))];
+  const typIds = [...new Set(zeilen.filter((x) => !x.machine_id && x.type_id).map((x) => x.type_id))];
+  const jobIds = [...new Set(zeilen.map((x) => x.job_id).filter(Boolean))];
+  const [m, t, j] = await Promise.all([
+    ids.length ? alt.db.from("machines").select("id, name").in("id", ids) : { data: [] },
+    typIds.length ? alt.db.from("machine_types").select("id, name").in("id", typIds) : { data: [] },
+    // Auftragsdaten für das Fenster beim Darüberfahren (Wunsch Patrick 10. Dezember 2026)
+    jobIds.length ? alt.db.from("jobs").select("id, fa_nr, target_quantity, started_at, ended_at, planned_from, customer_number")
+      .in("id", jobIds) : { data: [] },
+  ]);
+  const name = new Map([...((m && m.data) || []), ...((t && t.data) || [])].map((x) => [x.id, x.name]));
+  const auftrag = new Map(((j && j.data) || []).map((x) => [x.id, x]));
+  return zeilen.map((x) => ({ ...x, maschine: name.get(x.machine_id) || name.get(x.type_id) || "",
+    auftrag: auftrag.get(x.job_id) || null }));
+}
+
 // Zifferblock für die Stückzeit. Liefert die Sekunden, 0 zum Leeren
 // oder null bei Abbruch. Ein vorhandener Wert steht da und lässt sich
 // mit „Eintragen“ übernehmen, die erste Ziffer ersetzt ihn.
@@ -270,5 +311,8 @@ export async function stueckzeitVorDemBeenden(j) {
   if (mitZeit && !w.zeit) throw new Error("Ohne Stückzeit kann der Auftrag nicht beendet werden.");
   if (mitLaenge && !w.laenge) throw new Error("Ohne Länge kann der Auftrag nicht beendet werden.");
   if (mitZeit && w.zeit !== Number(da || 0)) await stueckzeitSetzen(j.job_number, maschine.type_id, w.zeit);
+  // Jede Meldung beim Beenden in den Verlauf, auch eine bestätigte
+  if (mitZeit) await stueckzeitMelden({ hoco: j.job_number, typId: maschine.type_id, maschineId: j.machine_id,
+    auftragId: j.id, faNr: j.fa_nr, sekunden: w.zeit, quelle: "beenden" });
   if (mitLaenge && (w.laenge !== Number(laenge.mm || 0) || !laenge.sicher)) await laengeSetzen(j.job_number, w.laenge);
 }

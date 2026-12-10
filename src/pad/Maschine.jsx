@@ -33,7 +33,7 @@ import { useWaschprog, useWbgIndex } from "../daten/waschprog.js";
 import { mahnBilder, escobarDarf } from "../daten/mahnbilder.js";
 import { wetterFensterOeffnen } from "./Wetter.jsx";
 import { useQsMeldungen, useProbleme, PadMeldungen } from "./QsMeldung.jsx";
-import { standTagWaehlen, standTagHinweis, stueckzeitText, stueckzeitSetzen, artInfoFragen, laengeText,
+import { standTagWaehlen, standTagHinweis, stueckzeitText, stueckzeitSetzen, stueckzeitMelden, artInfoFragen, laengeText,
   laengeSetzen } from "../daten/stueckzahl.js";
 import { laengeVersuchen } from "../daten/material.js";
 import { PpQsKachel, useFreigabeWache } from "./PpQs.jsx";
@@ -205,6 +205,9 @@ async function artInfoBearbeiten(j, m, blattDaten, teil) {
   }
   try {
     if (w.zeit !== da) await stueckzeitSetzen(j.job_number, m.type_id, w.zeit || null);
+    // Neue Stückzeit an der Maschine in den Verlauf für die Kalkulation (seit 1.1165.0)
+    if (w.zeit && w.zeit !== da) await stueckzeitMelden({ hoco: j.job_number, typId: m.type_id, maschineId: m.id,
+      auftragId: j.id, faNr: j.fa_nr, sekunden: w.zeit, quelle: "pad" });
     if (laenge && w.laenge && (w.laenge !== Number(laenge.mm || 0) || !laenge.sicher))
       await laengeSetzen(j.job_number, w.laenge);
     alt.meldung("Gespeichert.");

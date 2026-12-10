@@ -19700,3 +19700,14 @@ body.dunkel .erp-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
 .erp-auftragspreise { margin-top: 18px; }
 .erp-auftragspreise h4 { margin: 0 0 6px; }
 .erp-auftragspreise tr.erp-storno td { text-decoration: line-through; opacity: .6; }
+
+/* Gemeldete Stückzeiten neben „Drehen komplett“ in der Kalkulation (seit 1.1165.0):
+   Feld zum Darüberfahren, das Fenster sieht aus wie die Vorschau der Planwand */
+.kalk-gemeldet__knopf { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 8px 10px;
+  border: 1px dashed var(--linie-stark); border-radius: var(--radius); background: var(--flaeche); color: var(--tinte);
+  font: inherit; text-align: left; cursor: help; }
+.kalk-gemeldet__knopf span { color: var(--gedaempft); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kalk-gemeldet__fenster { width: 340px; max-height: calc(100vh - 16px); overflow: hidden; z-index: 3000; }
+.kalk-gemeldet__eintrag { padding: 4px 0; }
+.kalk-gemeldet__eintrag + .kalk-gemeldet__eintrag { border-top: 1px solid var(--linie); }
+.kalk-gemeldet__zeit { display: inline-block; min-width: 4.2em; }
