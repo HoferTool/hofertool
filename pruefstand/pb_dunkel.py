@@ -127,8 +127,8 @@ with sync_playwright() as p:
     pg.click("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb3]"); pg.wait_for_timeout(1200)
     messen(pg, "Erstteil Checkliste", "/tmp/dk/b_check.png")
     # Masse-Blatt der Stammdaten (Anpassen) als weisses A4-Blatt
-    if pg.locator("#pb-check-anpassen").count():
-        pg.click("#pb-check-anpassen"); pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000)
+    if pg.locator("#pb-check-vorlage").count():
+        pg.click("#pb-check-vorlage"); pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000)
         pg.locator("[data-pstblatt] tbody tr").nth(1).locator("td").first.click(); pg.wait_for_timeout(300)
         messen(pg, "Masse-Blatt", "/tmp/dk/b_masse.png")
         pg.click("#pst-blatt-zu"); pg.wait_for_timeout(300)

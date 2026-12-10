@@ -70,9 +70,10 @@ export async function ppQsDrucken(j, m) {
     const [masse, stamm] = await Promise.all([masseLaden(j.job_number), stammMitMassen(j.job_number).catch(() => null)]);
     const k = (stamm && stamm.kopf) || {};
     const [{ leerProtokollDrucken }, { materialText }] = await Promise.all([import("../seiten/qs/leerProtokoll.js"), import("../daten/pruefbericht.js")]);
-    // Material des Auftrags mit Durchmesser (rd …) in die Material-Zeile (seit 1.1125.1)
-    await leerProtokollDrucken({ titel: "Erstteilprüfung" + (k.index ? " · Index " + k.index : ""), zeilen: masse || [], material: materialText(j),
-      felder: [["HOCO Nr.", j.job_number], ["Artikel", k.bezeichnung], ["FA Nr.", j.fa_nr], ["Maschine", m && m.name], ["Zeichnung", k.zeichnung], ["Allg. Toleranz", k.alltol]],
+    // Material des Auftrags mit Durchmesser (rd …) in die Material-Zeile (seit 1.1125.1).
+    // Index als eigenes Feld, nicht im Titel (seit 1.1170.0, Patrick 10. Dezember 2026)
+    await leerProtokollDrucken({ titel: "Erstteilprüfung", zeilen: masse || [], material: materialText(j),
+      felder: [["HOCO Nr.", j.job_number], ["Artikel", k.bezeichnung], ["FA Nr.", j.fa_nr], ["Maschine", m && m.name], ["Zeichnung", k.zeichnung], ["Index", k.index], ["Allg. Toleranz", k.alltol]],
       datei: "Erstteilprüfung " + j.job_number + ".pdf" });
   } catch (f) { alt.meldung("Drucken ging nicht: " + alt.fehlertext(f), "fehler"); }
 }
