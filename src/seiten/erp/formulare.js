@@ -17,6 +17,7 @@ import { alt } from "../../bruecke.jsx";
 import { briefkopfHtml, BRIEF_CSS } from "../../teile/briefkopf.js";
 import { schreibenPruefen } from "../../daten/erpRechte.js";
 import { vsPunkte } from "./faDaten.js";
+import { agArt } from "../../daten/faStand.js";
 import { adresseText, chf, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
   posBetrag, kwText, hauptAdresse, folgePositionen, BELEGTYP, unterpos, upBetrag } from "../../daten/erp.js";
 
@@ -140,7 +141,7 @@ function kopfHtml(k) {
 // mehr auf: das fertige Blatt kommt in die Vorschau bzw. direkt auf den
 // Drucker, der für dieses Formular und diese Person eingestellt ist.
 let fangen = null;
-function sicher(fn, extra) {
+function sicher(fn, extra, opt) {
   return async (...args) => {
     const fehler = (e) => {
       const text = (e && e.message) || String(e);
@@ -159,7 +160,10 @@ function sicher(fn, extra) {
     if (!blatt) return null;
     try {
       const [{ formularDrucken }, { druckEinstLaden, druckFuer }] = await Promise.all([import("./DruckVorschau.jsx"), import("./druckEinst.js")]);
-      await formularDrucken({ html: blatt.html, titel: blatt.titel, druck: druckFuer(await druckEinstLaden(), blatt.form), extra });
+      const druck = druckFuer(await druckEinstLaden(), blatt.form);
+      // opt.vorschau: immer erst ansehen, drucken aus der Vorschau (FA im Pad und in der Planwand,
+      // Patrick 10. Dezember 2026: „soll … gedruckt und geöffnet werden können“)
+      await formularDrucken({ html: blatt.html, titel: blatt.titel, druck: opt && opt.vorschau ? { ...druck, vorschau: true } : druck, extra });
     } catch (e) { return fehler(e); }
     return true;
   };
@@ -240,7 +244,8 @@ table.fb-ag tr.ext td:first-child{border-left:2.5pt solid #e08a00}
 export const begleitblattDrucken = sicher(begleitblattBlatt);
 // Ganzer FA mit allen Arbeitsgängen (seit 1.1046.0, Knopf „FA drucken“ im Auftragsfenster der Planwand,
 // Patrick 3. Dezember 2026: „struktur gleich wie beim begleitblatt in der logistik, nur mit allen arbeitsgängen“)
-export const faBlattDrucken = sicher((d, b, f) => begleitblattBlatt(d, b, f, true));
+// Seit 1.1163.0 im Aufbau des Gewatec-FA (faAuftragBlatt), immer mit Vorschau
+export const faBlattDrucken = sicher((d, b, f) => faAuftragBlatt(f), undefined, { vorschau: true });
 function begleitblattBlatt(d, b, f, alle) {
   const z = (l, w, fett) => "<td class='fb-l'>" + esc(l) + "</td><td" + (fett ? " class='b'" : "") + ">" + (w || "–") + "</td>";
   const tage = (ag) => (ag.pauschal ? "Pauschal " + ag.pauschal + " " + (ag.pauschal_einheit || "Tage") : "");
@@ -288,8 +293,178 @@ function begleitblattBlatt(d, b, f, alle) {
   return blattOeffnen({ titel: "FA " + f.nr + (alle ? " " + f.hoco : " Weiterbearbeitung"), kopf, inhalt, form: "fa" });
 }
 
+// =================================================================
+//  FERTIGUNGSAUFTRAG WIE IM GEWATEC (seit 1.1163.0)
+//  Patrick 10. Dezember 2026 mit Bild des Gewatec-FA: „baue mir den
+//  fertigungsauftrag so auf, ohne strichcodes. die vorschriften aus den
+//  artikeln sollen geeignet an der richtigen stelle angegeben werden. in
+//  der spalte datum visum sollen elektronische signaturen zu sehen sein,
+//  nach abschluss der arbeitsgänge. bei drehen komplett dort auch die
+//  gemeldete stückzahl“.
+//  Aufbau: Kopf (FA, Kundenauftrag, Fertigungsmenge, Gewicht, Kunde,
+//  Bestellung, Artikel, geplanter Start und Ende, Liefertermin), Material
+//  mit Bedarf, Arbeitsgänge (Pos., Leitzahl = AG-Code, Beschreibung und
+//  Arbeitsplatz, Laufzeit/Vorgabe, Datum/Visum), Bemerkungen.
+//  Vorschriften des Artikels gelb beim passenden Arbeitsgang:
+//    Drehen komplett          Fertigungshinweise
+//    Waschen                  Waschprogramm
+//    Zwischen-/Endkontrolle   Prüfvorgaben; bei der Endkontrolle Beilagen (Attest, Prüfbericht)
+//    Versand/Einlagern        Verpackung, Liefervorschriften
+//  Was keinen passenden Arbeitsgang findet, steht unter Bemerkungen.
+//  „Material Infos“ bleiben wie abgemacht nur im Planwand-Auftrag.
+// =================================================================
+const FA_CSS = `
+.fa{border:1.2pt solid #000;font-size:9pt;line-height:11pt;margin-top:8pt}
+.fa table{width:100%;border-collapse:collapse;table-layout:fixed}
+.fa td{padding:2pt 4pt;vertical-align:top}
+.fa .rl{border-right:1pt solid #000}
+.fa .ul{border-bottom:1pt solid #000}
+.fa .ol{border-top:1.2pt solid #000}
+.fa .gross{font-size:14pt;line-height:17pt;font-weight:700}
+.fa .blau{color:#0b3aa8}
+.fa .klein{font-size:7.5pt;line-height:9pt}
+.fa .gelb{background:#fff35c;font-weight:700;padding:0 2pt;display:inline-block;margin:1pt 0}
+.fa .rot{color:#c00;font-weight:700}
+.fa table.kv td{padding:0 2pt 1pt 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fa table.kv td.w{white-space:normal}
+.fa table.ag th{font-weight:400;font-size:7.5pt;line-height:9pt;text-align:left;padding:3pt 4pt;border-bottom:1pt solid #000}
+.fa table.ag td{border-bottom:.8pt solid #000;padding:3pt 4pt;height:36pt}
+.fa table.ag td.f{border-left:.8pt solid #000}
+.fa table.ag tr{page-break-inside:avoid;break-inside:avoid}
+.fa table.ag tr.ext td{background:#fff4d6}
+.fa .sig{font-size:8pt;line-height:10pt}
+.fa .sig b{display:block;font-size:8.5pt}
+.fa .sig .ok{color:#0a7a2c;font-weight:700;display:block}
+.fa .sig .st{display:block;margin-top:2pt;font-weight:700;font-size:9pt}
+.fa .bem{min-height:46pt}
+`;
+function faAuftragBlatt(f) {
+  const vs = f.vs || {};
+  const zt = (iso) => { if (!iso) return ""; const t = new Date(iso); if (isNaN(t)) return ""; const z = (x) => String(x).padStart(2, "0");
+    return z(t.getDate()) + "." + z(t.getMonth() + 1) + "." + String(t.getFullYear()).slice(2) + " " + z(t.getHours()) + ":" + z(t.getMinutes()); };
+  const kw = (iso) => (iso ? "KW " + kwText(iso) : "");
+  const zahl1 = (x, st) => alt.zahlText(Math.round(x * Math.pow(10, st)) / Math.pow(10, st));
+  const gelb = (t) => "<span class='gelb'>" + esc(t) + "</span>";
+  const gelbListe = (punkte, vor) => vsPunkte(punkte).map((t) => "<div>" + gelb((vor || "- ") + t) + "</div>").join("");
+  const job = f.job || {};
+  const pw = f.pw || {};
+  const start = job.planned_from || pw.start || "";
+  const ende = job.planned_to || (start && (job.planned_days || pw.tage) ? plusTage(start, Number(job.planned_days || pw.tage) - 1) : "") || f.termin || "";
+  // Liefertermin aus dem verknüpften Kundenauftrag (nächste offene Fälligkeit), sonst Lager-FA
+  const kp = f.kaPos;
+  let liefer = "";
+  if (kp) {
+    const ab = ((kp.daten || {}).abrufe || []).filter((x) => x && (x.termin || x.abruf));
+    const offen = ab.filter((x) => !x.erledigt);
+    const n = offen[0] || ab[0];
+    if (n && n.abruf) liefer = "auf Abruf";
+    else if (n && n.termin) liefer = kw(n.termin) + " (" + datumText(n.termin) + ")" + (n.menge ? " · " + mengeText(n.menge) + " Stk" : "");
+    else if (kp.termin) liefer = kw(kp.termin) + " (" + datumText(kp.termin) + ")";
+    if (offen.length > 1) liefer += " · " + (offen.length - 1) + " weitere Fälligkeiten";
+  }
+  const gewicht = Number((f.ad || {}).gewicht) || 0;
+  const kv = (zeilen, l) => "<table class='kv'>" + colgroup([l, 10, 0]).replace("width:0pt", "width:auto")
+    + zeilen.filter(Boolean).map(([a, w, cls]) => "<tr><td>" + esc(a) + "</td><td>" + (a ? ":" : "") + "</td><td class='w" + (cls ? " " + cls : "") + "'>" + w + "</td></tr>").join("") + "</table>";
+
+  // ---------- Vorschriften den Arbeitsgängen zuordnen ----------
+  const ag = f.alleAg || [];
+  const arten = ag.map((x) => agArt(x));
+  const ersteVon = (...a) => arten.findIndex((x) => a.includes(x));
+  const iDreh = ersteVon("drehen");
+  const iWasch = ersteVon("waschen");
+  const iEnd = arten.lastIndexOf("end") >= 0 ? arten.lastIndexOf("end") : arten.lastIndexOf("zwischen");
+  const iVers = ersteVon("versand");
+  const beim = ag.map(() => []);
+  const rest = [];
+  const hin = (i, html) => (i >= 0 ? beim[i].push(html) : rest.push(html));
+  if (vsPunkte(vs.fertigung).length) hin(iDreh, gelbListe(vs.fertigung));
+  if (f.waschprog && iWasch >= 0) beim[iWasch].push("<div>" + gelb("Progr. Nr. " + f.waschprog) + "</div>");
+  if (vsPunkte(vs.pruef).length) {
+    // Prüfvorgaben bei jeder Zwischen- und der Endkontrolle
+    const kontr = arten.map((x, i) => (x === "zwischen" || x === "end" ? i : -1)).filter((i) => i >= 0);
+    if (kontr.length) kontr.forEach((i) => beim[i].push(gelbListe(vs.pruef))); else rest.push(gelbListe(vs.pruef));
+  }
+  const beil = [vs.materialattest && "Mat.-Attest beilegen", vs.pruefbericht && "Prüfbericht beilegen"].filter(Boolean);
+  if (beil.length) hin(iEnd >= 0 ? iEnd : iVers, gelbListe(beil));
+  if (vsPunkte(vs.verpackung).length) hin(iVers, gelbListe(vs.verpackung, "Verp. Art: "));
+  if (vsPunkte(vs.liefer).length) hin(iVers, gelbListe(vs.liefer));
+
+  // ---------- Arbeitsgänge ----------
+  const sigs = f.sig || [];
+  const zeilen = ag.map((x, i) => {
+    const art = arten[i];
+    const platz = art === "drehen" && f.maschine ? f.maschine : x.maschine || "";
+    const prog = art !== "waschen" && String(x.cnc || "").trim() ? "Programm " + String(x.cnc).trim() : "";
+    const best = x.extern && f.zaBest ? f.zaBest(x.pos) : null;
+    // Laufzeit / Vorgabe
+    const lz = [];
+    if (art === "drehen" && Number(x.te) > 0) {
+      lz.push("Stk.-Zeit " + zahl1(Number(x.te), 1) + " s");
+      const tage = Number(job.planned_days || pw.tage) || 0;
+      if (tage > 0 && f.menge) {
+        const proTag = f.menge / tage;
+        lz.push(zahl1(proTag, 0) + " Stk./Tag", zahl1(proTag * Number(x.te) / 3600, 1) + " h/Tag", zahl1(tage, 1) + " Tage geplant");
+      } else if (f.menge) lz.push(zahl1(f.menge * Number(x.te) / 3600, 1) + " h Laufzeit");
+    } else if (Number(x.te) > 0) lz.push("Zeit " + zahl1(Number(x.te), 1) + " s/Stk");
+    if (Number(x.ruest) > 0) lz.push("Rüsten " + zahl1(Number(x.ruest), 2) + " h");
+    if (x.pauschal) lz.push("Pauschal " + x.pauschal + " " + (x.pauschal_einheit || "Tage"));
+    // Datum / Visum: elektronische Signatur nach Abschluss
+    const s = sigs[i] || {};
+    let sig = "";
+    if (s.fertig) {
+      sig = "<span class='ok'>✓ erledigt</span>" + (s.wer ? "<b>" + esc(s.wer) + "</b>" : "") + (s.am ? "<div>" + esc(zt(s.am)) + "</div>" : "")
+        + (s.stueck ? "<span class='st'>Gemeldet: " + esc(mengeText(s.stueck)) + " " + esc(f.einheit || "Stk") + "</span>" : "");
+    } else if (s.bisher) sig = "<span class='klein'>bisher gemeldet</span><span class='st'>" + esc(mengeText(s.stueck)) + " " + esc(f.einheit || "Stk") + "</span>";
+    return "<tr" + (x.extern ? " class='ext'" : "") + "><td>" + esc(x.pos) + "</td><td class='klein'>" + esc(x.ag_code || x.code || "") + "</td>"
+      + "<td><b>" + esc(x.bez || x.ag_code || "") + "</b>" + (x.extern ? " <span class='klein'>(ZA extern)</span>" : "")
+      + (platz ? "<div class='klein'>" + esc(platz) + "</div>" : "")
+      + (prog ? "<div class='klein'>" + esc(prog) + "</div>" : "")
+      + (x.pruef ? "<div class='klein'>" + esc(x.pruef) + "</div>" : "")
+      + (best ? "<div class='klein'>Bestellung " + esc(best.nr) + "</div>" : "")
+      + beim[i].join("") + "</td>"
+      + "<td class='klein'>" + lz.map(esc).join("<br>") + "</td>"
+      + "<td class='f sig'>" + sig + "</td></tr>";
+  }).join("");
+
+  // ---------- Kopf ----------
+  const kopf = "<style>" + FA_CSS + "</style><div class='fa'>"
+    + "<table>" + colgroup([272, 0]).replace("width:0pt", "width:auto") + "<tr>"
+    + "<td class='rl ul'><div class='gross'>FERTIGUNGS-AUFTRAG &nbsp;" + esc(f.nr) + "</div>"
+    + "<div><b style='font-size:11pt'>Kundenauftrag &nbsp;" + esc(f.kAuftragKurz || (f.lagerFa ? "Lager-FA" : "–")) + "</b></div></td>"
+    + "<td class='ul'><div class='gross blau'>Fertigungsmenge &nbsp;" + esc(mengeText(f.menge)) + " " + esc(f.einheit) + "</div>"
+    + (gewicht ? "<div><b>Gewicht: " + esc(zahl1(gewicht * 1000, 2)) + " g pro " + esc(f.einheit) + "</b></div>" : "") + "</td></tr>"
+    + "<tr><td class='rl ul'>"
+    + "<table>" + colgroup([0, 98]).replace("width:0pt", "width:auto") + "<tr><td style='padding:0'>"
+    + kv([["Kunden-Code", "<b>" + esc(f.kundeCode || "") + "</b>"], ["Auftrags-Nr.", "<b>" + esc(f.kAuftragKurz || "") + "</b>"], ["Kunde", esc(f.kunde || "")]], 62)
+    + "</td><td style='border-left:1pt solid #000;border-bottom:1pt solid #000;padding:0 0 2pt 3pt'><span class='klein'>Bestell-Nr. / Datum</span><br><b>" + esc(f.ihreNr || "") + "</b><br><b>" + esc(f.bestellDatum ? datumText(f.bestellDatum) : "") + "</b></td></tr></table>"
+    + "<div style='margin-top:4pt'>" + kv([["HoCo Art.-Nr.", "<b style='font-size:11pt'>" + esc(f.hoco) + "</b>"],
+      ["Kunden Art.-Nr.", "<b>" + esc(f.kArt || "") + "</b>"],
+      ["Zeichnungs-Nr.", "<b>" + esc(f.zNr || "") + (f.idx ? " &nbsp; Index : " + esc(f.idx) : "") + "</b>"],
+      ["Artikelbezeichnung", "<b>" + esc(f.bezeichnung) + "</b>"]], 82) + "</div></td>"
+    + "<td class='ul'>" + kv([["geplanter Start", start ? gelb(kw(start)) + " <span class='klein'>" + esc(datumText(start)) + "</span>" : "–"],
+      ["geplantes Ende", ende ? gelb(kw(ende)) + " <span class='klein'>" + esc(datumText(ende)) + "</span>" : "–"],
+      f.maschine ? ["Maschine", esc(f.maschine)] : null], 80)
+    + "<div style='margin-top:14pt'>" + kv([["Liefertermin", kp ? "<b class='rot'>" + esc(liefer || "steht im Auftrag") + "</b>" : "<b>" + (f.lagerFa ? "Lager-FA" : "–") + "</b>"]], 80) + "</div></td></tr>"
+    // Material
+    + "<tr><td class='rl ul'>" + kv([["Materialbez.", "<b style='font-size:10pt'>" + esc(f.material || "–") + "</b>"
+      + (f.wkstNr ? "<div><b>" + esc(f.wkstNr) + "</b></div>" : "")
+      + (f.rohZeilen || []).filter((z) => z !== f.material).map((z) => "<div><b>" + esc(z) + "</b></div>").join("")]], 62) + "</td>"
+    + "<td class='ul'>" + kv([["Materialbedarf", f.bedarf ? "<b>" + esc(zahl1(f.bedarf.kg, 2)) + " kg</b>"
+      + (f.bedarf.m ? "<div><b>" + esc(zahl1(f.bedarf.m, 2)) + " Meter</b></div>" : "")
+      + (f.bedarf.stangen ? "<div><b>" + esc(zahl1(f.bedarf.stangen, 2)) + " Stangen</b></div>" : "") : "–"]], 80) + "</td></tr>"
+    + "</table>"
+    + "<table class='ag'>" + colgroup([30, 64, 0, 108, 108]).replace("width:0pt", "width:auto")
+    + "<thead><tr><th>Pos.</th><th>Leitzahl</th><th>Arbeitsgangbeschreibung<br>Arbeitsplatz</th><th>Laufzeit<br>Vorgabe</th><th class='f'>Datum / Visum</th></tr></thead><tbody>"
+    + (zeilen || "<tr><td colspan='5'>Der FA hat keinen Arbeitsplan.</td></tr>") + "</tbody></table>"
+    + "<div style='padding:3pt 4pt' class='bem'><b>Bemerkungen:</b>"
+    + (String((f.bemerkung || "")).trim() ? "<div style='white-space:pre-line'>" + esc(f.bemerkung) + "</div>" : "")
+    + rest.join("") + "</div></div>";
+  return blattOeffnen({ titel: "FA " + f.nr + " " + f.hoco, kopf, inhalt: "", form: "fa" });
+}
+function plusTage(iso, n) { const t = new Date(String(iso).slice(0, 10) + "T12:00:00"); t.setDate(t.getDate() + (n || 0)); return t.toISOString().slice(0, 10); }
+
 // Druckeinstellungen auch für das Begleitblatt (nicht im Designer: es hat keine festen Texte)
-export const DRUCK_FORMULARE = [["re", "Rechnung"], ["ls", "Lieferschein"], ["ab", "Auftragsbestätigung"], ["be", "Bestellung"], ["an", "Angebot"], ["fa", "FA Begleitblatt"]];
+export const DRUCK_FORMULARE = [["re", "Rechnung"], ["ls", "Lieferschein"], ["ab", "Auftragsbestätigung"], ["be", "Bestellung"], ["an", "Angebot"], ["fa", "Fertigungsauftrag / Begleitblatt"]];
 
 // =================================================================
 //  DESIGNER (seit 1.936.0, Wunsch Patrick 27. November 2026: „Designer

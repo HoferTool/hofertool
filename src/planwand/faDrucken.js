@@ -43,17 +43,93 @@ async function faLaden(faNr) {
   let bewegungen = [];
   try { bewegungen = posIds.length ? await lesen(db.from("erp_bewegungen").select("*").in("position_id", posIds), "Buchungen lesen") : []; }
   catch (e) { /* ohne gemeldete Menge drucken */ }
+  // Seit 1.1163.0 für den neuen FA (Aufbau wie im Gewatec): Positionen und Wareneingänge der
+  // Bestellungen ZA extern (Stand und Signatur), Position des Kundenauftrags (Liefertermin)
+  const zaPos = zaBest.length ? await lesen(db.from("erp_positionen").select("*").in("beleg_id", zaBest.map((x) => x.id)), "Bestellpositionen lesen").catch(() => []) : [];
+  if (zaPos.length) {
+    try { bewegungen = bewegungen.concat(await lesen(db.from("erp_bewegungen").select("*").in("position_id", zaPos.map((p) => p.id)).eq("art", "eingang"), "Wareneingänge lesen")); }
+    catch (e) { /* ohne Wareneingang ZA */ }
+  }
+  let kaPos = [];
+  const kaPosId = (ka && ka.position_id) || (pos.find((p) => p.bezug_id) || {}).bezug_id;
+  if (kaPosId) { try { kaPos = await lesen(db.from("erp_positionen").select("*").eq("id", kaPosId), "Auftragsposition lesen"); } catch (e) { /* ohne Liefertermin */ } }
   const alleBelege = [b, ...weitere, ...zaBest];
   pos.sort((x, y) => x.pos - y.pos);
+  const posJe = new Map([[b.id, pos]]);
+  zaBest.forEach((x) => posJe.set(x.id, zaPos.filter((p) => p.beleg_id === x.id)));
+  const allePos = [...pos, ...zaPos, ...kaPos];
   const d = {
-    belege: alleBelege, positionen: pos, bewegungen, artikel, partner,
+    belege: alleBelege, positionen: allePos, bewegungen, artikel, partner,
     belegMap: new Map(alleBelege.map((x) => [x.id, x])),
     artikelMap: new Map(artikel.map((a) => [a.id, a])),
     partnerMap: new Map(partner.map((p) => [p.id, p])),
-    posJe: new Map([[b.id, pos]]),
-    posMap: new Map(pos.map((p) => [p.id, p])),
+    posJe,
+    posMap: new Map(allePos.map((p) => [p.id, p])),
   };
-  return { d, b };
+  return { d, b, kaPos: kaPos[0] || null, zaPos };
+}
+
+// Alles für Kopf, Stand und Signaturen des neuen FA (seit 1.1163.0). Fehlt etwas (Rechte,
+// Tabelle), druckt der FA ohne diesen Teil.
+async function faZusatz(geladen, f) {
+  const db = alt.db;
+  const { d, b } = geladen;
+  const nr = String(b.nr);
+  const pw = (b.daten && b.daten.planwand) || {};
+  const versuch = async (fn, leer) => { try { return await fn(); } catch (e) { return leer; } };
+  const [{ faStandAus, faPlanwandLaden }, { faSignaturen }, mat] = await Promise.all([
+    import("../daten/faStand.js"), import("../daten/faSignatur.js"), import("../daten/material.js")]);
+  // Auftrag der Planwand: zuerst der beim FA vermerkte, sonst über die FA Nr.
+  const jobs = await versuch(() => lesen(db.from("jobs").select("*").eq("fa_nr", nr), "Planwand lesen"), []);
+  const job = jobs.find((j) => j.id === pw.job_id) || jobs.find((j) => j.plan_status !== "fertig") || jobs[0] || null;
+  const pl = await versuch(() => faPlanwandLaden(db, [nr]), {});
+  d.jobJeFa = pl.jobJeFa; d.erstteilJeFa = pl.erstteilJeFa;
+  const stand = faStandAus(d, b);
+  const verlauf = job ? await versuch(() => lesen(db.from("auftrag_zustand_verlauf").select("von, nach, wer, am").eq("job_id", job.id), "Verlauf lesen"), []) : [];
+  const stueckZeilen = job ? await versuch(() => lesen(db.from("production_records").select("quantity").eq("job_id", job.id), "Stückzahl lesen"), []) : [];
+  const stueck = stueckZeilen.reduce((m, x) => Math.max(m, Number(x.quantity) || 0), 0);
+  const prot = (await versuch(() => lesen(db.from("pruefprotokolle").select("kopf, entscheid, visum, abgeschlossen_am, erstellt_am, erstellt_von, geaendert_von").eq("fa_nr", nr), "Prüfprotokolle lesen"), []))
+    .filter((p) => (p.kopf || {}).art === "erstteil")
+    .sort((x, y) => (y.entscheid === "freigabe") - (x.entscheid === "freigabe") || String(x.erstellt_am).localeCompare(String(y.erstellt_am)));
+  const posIds = new Set((d.posJe.get(b.id) || []).map((p) => p.id));
+  const einlagerungen = d.bewegungen.filter((x) => x.art === "fertig" && posIds.has(x.position_id)).map((x) => ({ am: x.am, von: x.von }));
+  (d.posJe.get(b.id) || []).forEach((p) => ((p.daten || {}).fertig_gw || []).forEach((g) => einlagerungen.push({ am: g.am, wer: g.wer })));
+  const zaEingaenge = [];
+  d.belege.filter((x) => x.typ === "bestellung").forEach((be) => (d.posJe.get(be.id) || []).forEach((p) =>
+    d.bewegungen.filter((x) => x.position_id === p.id && x.art === "eingang")
+      .forEach((x) => zaEingaenge.push({ ag_pos: (be.daten || {}).ag_pos ?? (p.daten || {}).ag_pos ?? null, am: x.am, von: x.von }))));
+  // Namen zu den Personen-IDs
+  const ids = [...new Set([...verlauf.map((x) => x.wer), job && job.ended_by, ...prot.flatMap((p) => [p.erstellt_von, p.geaendert_von]),
+    ...einlagerungen.map((x) => x.von), ...zaEingaenge.map((x) => x.von),
+    ...stand.ap.flatMap((x) => [x.erledigt_von, x.begonnen_von])].filter((x) => x && /^[0-9a-f-]{36}$/i.test(x)))];
+  const namen = new Map();
+  if (ids.length) (await versuch(() => lesen(db.from("profiles").select("id, full_name, initialen").in("id", ids), "Namen lesen"), []))
+    .forEach((p) => namen.set(p.id, p.full_name || p.initialen || ""));
+  f.sig = faSignaturen(stand, { verlauf, job, erstteil: prot[0] || null, stueck, einlagerungen, zaEingaenge,
+    name: (id) => (id ? namen.get(id) || (/^[0-9a-f-]{36}$/i.test(id) ? "" : id) : "") });
+  f.stand = stand;
+  f.pw = pw;
+  f.bemerkung = String(((b.daten || {}).text) || ((b.daten || {}).bemerkung) || "");
+  f.job = job;
+  f.kaPos = geladen.kaPos;
+  const kunde = d.partnerMap.get(b.partner_id) || (f.a && d.partnerMap.get(f.a.kunde_id)) || null;
+  f.kundeCode = kunde ? kunde.nr || "" : "";
+  const ka = (b.daten || {}).kunde_auftrag;
+  const au = (ka && d.belegMap.get(ka.id)) || (b.bezug_id && d.belegMap.get(b.bezug_id)) || null;
+  f.bestellDatum = (au && ((au.daten || {}).bestelldatum || (au.daten || {}).bestell_datum)) || "";
+  f.kAuftragKurz = au ? au.nr + (ka && ka.pos ? " - " + ka.pos : "") : "";
+  // Materialbedarf: kg je Teil aus dem Artikel, sonst aus dem Gewatec-Arbeitsplan (Menge je „ProTeile“)
+  const ad = f.ad || {};
+  const gw = ad.gewatec_arbeitsplan || {};
+  let kgTeil = Number(ad.materialbedarf) || 0;
+  if (!kgTeil && Number(gw.Menge) > 0 && /kg/i.test(gw.kuerzel || "kg")) kgTeil = Number(gw.Menge) / (Number(gw.ProTeile) || 1);
+  const roh = ad.rohmaterial_id ? d.artikelMap.get(ad.rohmaterial_id) : null;
+  const rohText = String((roh && roh.daten && roh.daten.text) || "");
+  const stangeMm = Number((/stangenl[äa]nge\s*(\d+)/i.exec(rohText) || [])[1]) || 3000;
+  const kgm = mat.kgJeMeter(f.material || (job && job.material_bez) || "");
+  const kg = kgTeil * (Number(f.menge) || 0);
+  f.bedarf = kg > 0 ? { kg, m: kgm ? kg / kgm : null, stangen: kgm ? kg / kgm * 1000 / stangeMm : null } : null;
+  f.rohZeilen = rohText.split("\n").map((x) => x.trim()).filter(Boolean);
 }
 
 export async function faDruckenAusPlanwand(faNr) {
@@ -65,7 +141,7 @@ export async function faDruckenAusPlanwand(faNr) {
   if (!geladen) { alt.meldung("Den FA " + nr + " gibt es im HOFER-ERP nicht (vielleicht ein FA aus dem Gewatec).", "warn"); return; }
   const [{ faBlattDrucken }, { faDaten }] = await Promise.all([import("../seiten/erp/formulare.js"), import("../seiten/erp/faDaten.js")]);
   let f;
-  try { f = faDaten(geladen.d, geladen.b); }
+  try { f = faDaten(geladen.d, geladen.b); await faZusatz(geladen, f); }
   catch (e) { alt.meldung("FA drucken ging nicht: " + ((e && e.message) || e), "fehler"); return; }
   await faBlattDrucken(geladen.d, geladen.b, f);
 }
