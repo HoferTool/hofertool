@@ -115,14 +115,21 @@ export function useFaKontrollen() {
     const visa = await visaLaden();
     const ich = String((alt.meineInitialen && alt.meineInitialen()) || "").trim().toUpperCase();
     const w = await alt.dialogFelder({
-      titel: (t.ag.bez || "Kontrolle") + " quittieren · FA " + t.fa.nr, bestaetigen: "Quittieren",
+      titel: (t.ag.bez || "Kontrolle") + " abschliessen · FA " + t.fa.nr, bestaetigen: "Erledigt",
       felder: [{ name: "visum", label: "Visum", pflicht: true, wert: visa.some((v) => v.k === ich) ? ich : "",
-        auswahl: [["", "– wählen –"], ...visa.map((v) => [v.k, v.k + (v.name ? " · " + v.name : "")])] }],
+        auswahl: [["", "– wählen –"], ...visa.map((v) => [v.k, v.k + (v.name ? " · " + v.name : "")])] },
+        // Freiwillige Beschreibung (seit 1.1175.0, Patrick 10. Dezember 2026: „man soll, wenn
+        // man will, eine Beschreibung reinschreiben können, muss man aber nicht“); steht danach
+        // am Arbeitsgang des FA (daten.ap[i].bemerkung)
+        { name: "bemerkung", label: "Beschreibung / Bemerkung (freiwillig)", typ: "textarea", zeilen: 3,
+          platzhalter: "z. B. was geprüft wurde, Auffälligkeiten …" }],
     });
     if (!w || !w.visum) return;
+    const bemerkung = String(w.bemerkung || "").trim();
     try {
       await agSetzen(t.fa, t.i, { erledigt_am: new Date().toISOString(), erledigt_von: alt.meineProfilId ? alt.meineProfilId() : null, visum: w.visum,
-        begonnen_am: t.ag.begonnen_am || new Date().toISOString() }, (t.ag.bez || "Kontrolle") + " für FA " + t.fa.nr + " quittiert.");
+        bemerkung: bemerkung || null,
+        begonnen_am: t.ag.begonnen_am || new Date().toISOString() }, (t.ag.bez || "Kontrolle") + " für FA " + t.fa.nr + " erledigt.");
       neu();
       // Endkontrolle: Massnahmen aus Reklamationen „über die gesamte Menge wirksam?“ (seit 1.1045.0)
       if (t.ag.art === "end" && t.job && t.job.job_number) {

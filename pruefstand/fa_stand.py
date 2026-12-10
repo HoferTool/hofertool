@@ -50,9 +50,15 @@ with sync_playwright() as p:
     pg.click("[data-pbfa-starten='2026008600']"); pg.wait_for_timeout(1000)
     pruefe("gestartet gemerkt", bool(ap(pg)[5].get("begonnen_am")))
     pg.click("[data-pbfa-quittieren='2026008600']"); pg.wait_for_selector(".dialog-huelle select")
-    pg.locator(".dialog-huelle select").last.select_option("T.E"); pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(1000)
+    pg.locator(".dialog-huelle select").last.select_option("T.E")
+    # Freiwillige Beschreibung und Knopf „Erledigt“ (seit 1.1175.0)
+    pruefe("Knopf heisst Erledigt", pg.locator(".dialog-huelle [data-ja]").last.inner_text().strip() == "Erledigt")
+    pg.locator(".dialog-huelle textarea").last.fill("Gewinde nachgemessen, alles i.O.")
+    pg.screenshot(path="/tmp/fa_erledigt.png")
+    pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(1000)
     a = ap(pg)[5]
     pruefe("quittiert mit Visum", bool(a.get("erledigt_am")) and a.get("visum") == "T.E")
+    pruefe("Beschreibung gespeichert", a.get("bemerkung") == "Gewinde nachgemessen, alles i.O.")
     pruefe("danach ZA extern: nichts in der QS", pg.locator("[data-pbfa='2026008600']").count() == 0)
     # ZA-Bestellung angelegt und voll eingegangen: Endkontrolle steht an
     pg.evaluate("""TEST.daten.erp_belege.push({ id: 'be1', typ: 'bestellung', nr: '20260001', status: 'offen', partner_id: 'l1', daten: { fremdleistung: true, fa_id: 'f1', fa_nr: '2026008600', ag_pos: 70 } });

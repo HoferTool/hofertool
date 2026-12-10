@@ -2,6 +2,7 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+- **1.1175.0** (10. Dezember 2026, Patrick): Zwischen- und Endkontrolle eines FA (QS → Prüfberichte, „Quittieren“): das Fenster hat ein freiwilliges Feld „Beschreibung / Bemerkung“ und den Knopf „Erledigt“; der Text steht am Arbeitsgang (`daten.ap[i].bemerkung`) und im Arbeitsplan des FA im HOFER-ERP hinter Datum und Visum. Prüfstand `fa_stand.py`.
 - **1.1174.0** (10. Dezember 2026): Oben in der Leiste ↶ Rückgängig und neu ↷ Wiederholen als Symbole; Strg + Y / Strg + Umschalt + Z wiederholt, auch in Entwürfen (Einrichtblatt, Prüfung, Rechner).
 - **1.1169.2** (10. Dezember 2026): Lieferschein anlegen: die Excel-Prüfbericht-Vorlage kommt auch ohne FA-Charge am Lager, über den Artikel der Zeile; die Vorlage erscheint je Zeile nur, wenn keines ihrer FAs ein Protokoll hat.
 - **1.1169.1** (10. Dezember 2026): FA Übersicht: auch alte Gewatec-FAs (nicht im ERP, nicht auf der Planwand) finden die Excel-Vorlage über den Artikel ihrer Position (`hocoVon` in `useZertifikateJeFa`).
