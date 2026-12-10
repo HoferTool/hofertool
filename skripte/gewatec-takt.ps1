@@ -240,6 +240,18 @@ function LesenPPS {
       $zert.Add(((Feld $z "Doku"), $nr, $pos, (Feld $z "Datum"), (Feld $z "PathFilename"), (Feld $z "Extension"), (Feld $z "Groesse"), (Feld $z "QuellKriterium1")) -join "`t")
     }
     $script:zertZeilen = $zert
+    # Zertifikate der Prüfmittel (Wunsch Patrick 10. Dezember 2026: „die zertifikate von den Prüfmittel
+    # holen und den prüfmitteln hinzufügen“). Hängen im Gewatec an „Prüfmittelverwaltung“ (Nr. in
+    # QuellKriterium1) oder „Prüfmittelüberwachung“ (dort Datum in QuellKriterium1, Nr. im DokumentName).
+    $pmz = New-Object System.Collections.Generic.List[string]
+    foreach ($z in (Holen $verb $tr "vDoku" "ModulName LIKE 'Pr%fmittel%'")) {
+      if ((Feld $z "ModulName") -notmatch "^Pr.fmittel") { continue }
+      $nr = ""
+      foreach ($k in @((Feld $z "QuellKriterium1"), (Feld $z "DokumentName"))) { if ($k.Trim() -match '^\d{2}\.\d{2,5}([ -]?[A-Za-z])?$') { $nr = $k.Trim(); break } }
+      $pmz.Add(((Feld $z "Doku"), $nr, (Feld $z "DokuTypText"), (Feld $z "Datum"), (Feld $z "PathFilename"), (Feld $z "Extension"),
+        (Feld $z "Groesse"), (Feld $z "DokumentName"), (Feld $z "GueltigBis"), (Feld $z "ModulName"), (Feld $z "QuellKriterium1")) -join "`t")
+    }
+    $script:pmZertZeilen = $pmz
     # Findet er keine, steht im Protokoll, welche Module es gibt (damit man die Zuordnung nachbessern kann)
     if (-not $zert.Count) { $script:zertModule = (($module.Keys | Sort-Object | ForEach-Object { "$_ ($($module[$_]))" }) -join ", ") }
   } finally { $tr.Rollback(); $verb.Close() }
@@ -475,6 +487,7 @@ if ($Teil) {
   try {
     $script:faZeilen = $null
     $script:zertZeilen = $null; $script:zertModule = ""
+    $script:pmZertZeilen = $null
     if ($Teil -eq "Woop") { WoopTexte; exit 0 }
     if ($Teil -eq "Doku") { DokuUeberblick; exit 0 }
     if ($Teil -eq "Suche") {
@@ -485,6 +498,7 @@ if ($Teil) {
     # Kontrolle als .txt (nicht .json, die werden alle hochgeladen); je Teil eine Datei
     [IO.File]::WriteAllLines((Join-Path $Ziel ("kontrolle-" + $Teil + ".txt")), [string[]]@($script:kontrolle), (New-Object System.Text.UTF8Encoding($false)))
     if ($script:faZeilen) { [IO.File]::WriteAllLines((Join-Path $Ziel "fas.txt"), [string[]]$script:faZeilen, (New-Object System.Text.UTF8Encoding($false))) }
+    if ($script:pmZertZeilen) { [IO.File]::WriteAllLines((Join-Path $Ziel "pm-zertifikate.txt"), [string[]]$script:pmZertZeilen, (New-Object System.Text.UTF8Encoding($false))) }
     if ($script:zertZeilen) { [IO.File]::WriteAllLines((Join-Path $Ziel "zertifikate.txt"), [string[]]$script:zertZeilen, (New-Object System.Text.UTF8Encoding($false))) }
     if ($script:zertModule) { [IO.File]::WriteAllLines((Join-Path $Ziel "zert-module.txt"), [string[]]@($script:zertModule), (New-Object System.Text.UTF8Encoding($false))) }
     # je Ansicht Stücke zu 400 Zeilen (q.000.json, q.001.json …); so muss der Hauptlauf nichts mehr umwandeln
@@ -748,6 +762,76 @@ function ZertifikateHochladen([string]$liste, [string]$moduleDatei) {
   if ($neu -gt 0 -or $fehlt -gt 0) { Schreibe ("Zertifikate: $neu hochgeladen" + $(if ($fehlt) { ", $fehlt Dateien nicht gefunden" } else { "" })) }
 }
 
+# ---------- Zertifikate der Prüfmittel (G:\Dokumente\<endung>\<Datei>) ----------
+# Wie die Materialzertifikate: Datei nach zeichnungen/gewatec-fa/pm-<Nr>-gw-<Doku>.<endung>,
+# Zeile in pruefmittel_zertifikate (Prüfmittel-Nr. = pruefmittel.nr). Stand in gewatec-pmzert-stand.txt.
+# Ohne erkennbare Nr. wird die Datei trotzdem geholt (pm_nr „?“), damit nichts verloren geht.
+$pmZertStandDatei = Join-Path $ordnerHier "gewatec-pmzert-stand.txt"
+function PmZertifikateHochladen([string]$liste) {
+  if (-not (Test-Path $liste)) { return }
+  if (-not (Test-Path -LiteralPath $FA_WURZEL)) { Schreibe ("Prüfmittel-Zertifikate: Ordner $FA_WURZEL nicht erreichbar, nächstes Mal wieder"); return }
+  $fertig = New-Object 'System.Collections.Generic.HashSet[string]'
+  if (Test-Path $pmZertStandDatei) {
+    foreach ($l in [IO.File]::ReadAllLines($pmZertStandDatei)) { if ($l) { [void]$fertig.Add($l) } }
+  } else {
+    try {
+      Anmelden
+      $r = @(Invoke-RestMethod -Uri "$U/rest/v1/pruefmittel_zertifikate?select=doku&limit=20000" `
+        -Headers @{ apikey = $KEY; Authorization = "Bearer " + $stand.token } -TimeoutSec 120)
+      foreach ($d in $r) { if ($d.doku) { [void]$fertig.Add([string]$d.doku) } }
+    } catch { Schreibe ("Prüfmittel-Zertifikate: Tabelle nicht lesbar (" + $_.Exception.Message + ")"); return }
+    [IO.File]::WriteAllLines($pmZertStandDatei, [string[]]@($fertig), (New-Object System.Text.UTF8Encoding($false)))
+  }
+  $start = Get-Date; $neu = 0; $fehlt = 0
+  foreach ($zeile in [IO.File]::ReadAllLines($liste, [Text.Encoding]::UTF8)) {
+    $f = $zeile.Split("`t"); if ($f.Count -lt 11) { continue }
+    $doku = $f[0]; if (-not $doku -or $fertig.Contains($doku)) { continue }
+    if (((Get-Date) - $start).TotalMinutes -ge 5) { break }
+    $endung = $f[5].ToLower(); if (-not $endung) { $endung = ".pdf" }
+    $datei = $null
+    foreach ($o in @($endung.TrimStart("."), "pdf", "jpg", "jpeg")) {
+      $k = [IO.Path]::Combine($FA_WURZEL, $o, $f[4])
+      if (Test-Path -LiteralPath $k) { $datei = $k; break }
+    }
+    if (-not $datei) { $fehlt++; continue }
+    $art = if ($endung -eq ".pdf") { "application/pdf" } elseif ($endung -match "jpe?g") { "image/jpeg" } elseif ($endung -eq ".png") { "image/png" } else { "application/octet-stream" }
+    $nr = $f[1]; if (-not $nr) { $nr = "?" }
+    $pfad = "gewatec-fa/pm-" + ($nr -replace '[^\w.-]', '') + "-gw-$doku$endung"
+    $schritt = "Datei"
+    try {
+      Anmelden
+      $h = @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; "x-upsert" = "true" }
+      $schritt = "Ablage"
+      Invoke-RestMethod -Method Post -Uri "$U/storage/v1/object/zeichnungen/$pfad" -Headers $h -ContentType $art -InFile $datei -TimeoutSec 300 | Out-Null
+      $schritt = "Tabelle"
+      # Name: steht im DokumentName etwas anderes als die Nr. (z. B. „Rapport 15.11.2023“), das; sonst die Dokumentart
+      $titel = if ($f[7] -and $f[7].Trim() -ne $nr) { $f[7].Trim() } elseif ($f[2]) { $f[2] } else { "Zertifikat" }
+      $gb = if ($f[8].Length -ge 10) { $f[8].Substring(0, 10) } else { $null }
+      $zeilenJson = @{ pm_nr = $nr; doku = $doku; art = $f[2]; name = ($titel + $endung)
+        url = "$U/storage/v1/object/public/zeichnungen/$pfad"; pfad = $pfad; gueltig_bis = $gb
+        notiz = ("Gewatec " + $f[9] + $(if ($f[1] -eq "") { ", " + $f[10] + " / " + $f[7] } else { "" })); erstellt_von = "Gewatec"
+        datum = $(if ($f[3]) { $f[3].Replace(" ", "T") } else { $null }) } | ConvertTo-Json -Compress
+      try {
+        Invoke-RestMethod -Method Post -Uri "$U/rest/v1/pruefmittel_zertifikate" -TimeoutSec 60 -ContentType "application/json; charset=utf-8" `
+          -Headers @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; Prefer = "return=minimal" } `
+          -Body ([Text.Encoding]::UTF8.GetBytes($zeilenJson)) | Out-Null
+      } catch {
+        # 409 = steht schon drin (gleiche Dokument-Nr.), das ist gut
+        if (-not ($_.Exception.Message -match "409")) { throw }
+      }
+      [void]$fertig.Add($doku); Add-Content -Path $pmZertStandDatei -Value $doku -Encoding ASCII
+      $neu++
+    } catch {
+      Schreibe ("Prüfmittel-Zertifikat $doku nicht hochgeladen ($schritt): " + $_.Exception.Message + $(if ($_.ErrorDetails -and $_.ErrorDetails.Message) { " " + $_.ErrorDetails.Message } else { "" }))
+      if ($_.Exception -is [UnauthorizedAccessException] -or $_.Exception -is [IO.IOException] -or $_.Exception.Message -match "Zugriff|verweigert|denied|being used") {
+        [void]$fertig.Add($doku); $fehlt++; continue
+      }
+      break
+    }
+  }
+  if ($neu -gt 0 -or $fehlt -gt 0) { Schreibe ("Prüfmittel-Zertifikate: $neu hochgeladen" + $(if ($fehlt) { ", $fehlt Dateien nicht gefunden" } else { "" })) }
+}
+
 $tmp = Join-Path $env:TEMP ("gewatec-takt-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $ps32 = Join-Path $env:windir "SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
@@ -854,6 +938,7 @@ try {
     }
   }
   ZertifikateHochladen (Join-Path $tmp "zertifikate.txt") (Join-Path $tmp "zert-module.txt")
+  PmZertifikateHochladen (Join-Path $tmp "pm-zertifikate.txt")
   FasHochladen (Join-Path $tmp "fas.txt")
 } finally {
   try { Remove-Item -Recurse -Force $tmp } catch { }

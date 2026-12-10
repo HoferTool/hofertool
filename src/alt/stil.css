@@ -19781,3 +19781,8 @@ body.archiv #vor-knopf { display: none !important; }
   .kopf__rueck.kopf__symbol { width: 30px; height: 34px; margin-left: 2px; }
   .kopf__rueck.kopf__vor { margin-left: -6px; margin-right: 2px; }
 }
+
+/* 1.1176.0: Zertifikate im Prüfmittel-Fenster (Gewatec), Tipp öffnet */
+.pm-zert__knopf { background: none; border: 0; padding: 0; cursor: pointer; color: var(--blau, #1a4f9c); text-align: left; font: inherit; flex: 1; min-width: 140px; overflow-wrap: anywhere; }
+.pm-zert__knopf:hover b { text-decoration: underline; }
+body.dunkel .pm-zert__knopf { color: #9cc3ff !important; }
