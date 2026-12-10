@@ -272,6 +272,17 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
   // Korrekturen und Auszahlungen sieht nur der Admin von HOFERTIME
   const sichtbar = admin ? (buchungen || []) : (buchungen || []).filter(buchungSichtbar);
   const gebuchtSicht = admin ? fe.gebucht : sichtbar.filter((b) => String(b.datum).startsWith(String(jahr))).reduce((x, b) => x + (Number(b.tage) || 0), 0);
+  // Liste der Buchungen: bei Monatslohn in der Ferien-Kachel, bei Stundenlohn
+  // in der Kachel Stunden-Saldo (dort gibt es kein Feriensaldo)
+  const buchungsListe = sichtbar.length > 0 && <div className="ze-buchungen klein" id="ze-buchungen">
+            {sichtbar.slice(-(admin ? 8 : 5)).map((b) => (
+              <span key={b.id} className={"ze-buchung" + (b.art ? " ze-buchung--admin" : "")} data-ze-buchung-art={b.art || "umbuchung"}>
+                {alt.kurzDatum(b.datum)}: {b.art ? buchungsartName(b.art) + " " : ""}
+                {buchungText(b)}
+                {b.notiz ? " · " + b.notiz : ""}
+                {(admin || (eigene && !b.art)) && <button className="knopf knopf--klein knopf--still" aria-label="Buchung löschen" data-ze-umbuchung-weg={b.id} onClick={() => umbuchungWeg(b, neu, !admin)}>✕</button>}
+              </span>))}
+          </div>;
   const ersterStempel = stempelAlle[0] && tagVon(stempelAlle[0].zeit);
   const fehlerListe = fehlerSuchen(tage, einst, abw, heute, (einst && einst.saldo_start_tag) || ersterStempel);
   const zumTag = (d) => { setAnsicht("woche"); setBezug(d); setOffen(d); };
@@ -342,28 +353,21 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
           <b className={"ze-kachel__zahl " + (saldo.min < 0 ? "ze-minus" : "ze-plus")} id="ze-gleitzeit">{dauerText(saldo.min)}</b>
           <span className="klein">{saldo.ab ? "seit " + alt.kurzDatum(saldo.ab) : ""}</span>
         </div>}
-        {stundenlohn && aufgelaufen.size > 0 && <div className="karte ze-kachel">
+        {stundenlohn && <div className="karte ze-kachel">
           <span className="klein">Stunden-Saldo</span>
-          <b className="ze-kachel__zahl" id="ze-stunden-saldo">{dauerText([...aufgelaufen.values()].pop())}</b>
-          <span className="klein">noch nicht ausbezahlt, seit {alt.kurzDatum([...aufgelaufen.keys()][0])}</span>
+          <b className="ze-kachel__zahl" id="ze-stunden-saldo">{dauerText(aufgelaufen.size ? [...aufgelaufen.values()].pop() : 0)}</b>
+          <span className="klein">noch nicht ausbezahlt{aufgelaufen.size ? ", seit " + alt.kurzDatum([...aufgelaufen.keys()][0]) : ""}</span>
+          {buchungsListe}
         </div>}
-        <div className="karte ze-kachel" id="ze-ferien">
+        {monatslohn && <div className="karte ze-kachel" id="ze-ferien">
           <span className="klein">Ferien {jahr}</span>
           <b className={"ze-kachel__zahl" + (fe.rest < 0 ? " ze-minus" : "")} id="ze-ferien-rest">{alt.zahlText(fe.rest)} Tage übrig</b>
           <span className="klein">Anspruch {alt.zahlText(fe.anspruch)}
             {fe.uebertrag ? " (Übertrag " + alt.zahlText(fe.uebertrag) + ")" : ""}
             {gebuchtSicht ? " (" + (admin ? "gebucht " : "umgebucht ") + (gebuchtSicht > 0 ? "+" : "") + alt.zahlText(gebuchtSicht) + ")" : ""}
             {" "}· bezogen {fe.bezogen} · geplant {fe.geplant}</span>
-          {sichtbar.length > 0 && <div className="ze-buchungen klein" id="ze-buchungen">
-            {sichtbar.slice(-(admin ? 8 : 5)).map((b) => (
-              <span key={b.id} className={"ze-buchung" + (b.art ? " ze-buchung--admin" : "")} data-ze-buchung-art={b.art || "umbuchung"}>
-                {alt.kurzDatum(b.datum)}: {b.art ? buchungsartName(b.art) + " " : ""}
-                {buchungText(b)}
-                {b.notiz ? " · " + b.notiz : ""}
-                {(admin || (eigene && !b.art)) && <button className="knopf knopf--klein knopf--still" aria-label="Buchung löschen" data-ze-umbuchung-weg={b.id} onClick={() => umbuchungWeg(b, neu, !admin)}>✕</button>}
-              </span>))}
-          </div>}
-        </div>
+          {buchungsListe}
+        </div>}
       </section>
 
       {saldo && <GleitzeitVerlauf verlauf={verlauf} liste={liste} heute={heute} zumTag={zumTag} />}

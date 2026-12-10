@@ -141,13 +141,16 @@ function Fenster({ zu, personId, name, einst, neu }) {
           </div>
         </fieldset>
         <fieldset className="ze-profil__teil">
-          <legend>Ferienguthaben</legend>
+          <legend>{monat ? "Ferienguthaben" : "Person"}</legend>
           <div className="ze-profil__zwei">
             <label className="feld"><span>Geburtstag</span>
               <input type="date" value={w.geburtstag} onChange={setz("geburtstag")} id="ze-p-geburtstag" /></label>
             <label className="feld"><span>Eintritt (für Dienstjubiläen)</span>
               <input type="date" value={w.eintritt} onChange={setz("eintritt")} id="ze-p-eintritt" /></label>
           </div>
+          {/* Stundenlöhner haben kein Feriensaldo (Patrick 10. Dezember 2026); der
+              Name für die Planwand bleibt, damit ihre Abwesenheiten dort erscheinen */}
+          {monat && <>
           <label className="schalter"><input type="checkbox" checked={w.auto} id="ze-p-auto"
             onChange={(ev) => setW({ ...w, auto: ev.target.checked })} /> Ferientage automatisch nach Alter und Pensum</label>
           {w.auto && <p className="klein" id="ze-p-auto-text">{!w.geburtstag ? "Ohne Geburtstag gelten die Ferientage unten."
@@ -160,6 +163,7 @@ function Fenster({ zu, personId, name, einst, neu }) {
             <label className="feld"><span>Übertrag aus dem Vorjahr (Tage, für {jahr})</span>
               <input inputMode="decimal" value={w.fuebertrag} onChange={setz("fuebertrag")} id="ze-p-fuebertrag" /></label>
           </div>
+          </>}
           <label className="feld"><span>Name bei den Ferien auf der Planwand (mit Komma, wenn mehrere)</span>
             <input value={w.namen} onChange={setz("namen")} id="ze-p-namen" /></label>
         </fieldset>

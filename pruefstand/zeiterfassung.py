@@ -183,6 +183,8 @@ with sync_playwright() as p:
     pruefe(z.count() == 1 and z.inner_text().strip() == "4:00 h", "Stundenlohn: Saldo heute %s (erwartet 4:00 h = 3 h Vormonat + 2 h − 1 h ausbezahlt)" % (z.inner_text().strip() if z.count() else "-"))
     k = pg.locator("#ze-stunden-saldo")
     pruefe(k.count() == 1 and k.inner_text().strip() == "4:00 h", "Stundenlohn: Kachel Stunden-Saldo %s" % (k.inner_text().strip() if k.count() else "-"))
+    pruefe(pg.locator("#ze-ferien").count() == 0, "Stundenlohn: kein Feriensaldo")
+    pruefe(pg.locator("#ze-buchungen [data-ze-buchung-art='auszahlung_stunden']").count() == 1, "Stundenlohn: Auszahlung in der Kachel Stunden-Saldo")
     pg.screenshot(path=BILD + "/zeit-stundenlohn.png", full_page=True)
     pruefe(not pf, "keine Fehler im Browser: %s" % pf)
     br.close()

@@ -162,7 +162,8 @@ export async function excelMachen(ergebnis, von, bis) {
   ]]).concat(ergebnis.map((r) => [
     r.name, r.abteilung, r.lohnart === "stunde" ? "Stundenlohn" : r.lohnart ? "Monatslohn" : "nicht eingestellt",
     h(r.ist), r.monatslohn ? h(r.soll) : null, r.monatslohn ? h(r.diff) : null, h(r.saldo),
-    r.ferien.anspruch, r.ferien.bezogen, r.ferien.geplant, r.ferien.rest, ...arten.map((a) => r.abw[a] || 0),
+    // Stundenlöhner haben kein Feriensaldo (Patrick 10. Dezember 2026)
+    ...(r.monatslohn ? [r.ferien.anspruch, r.ferien.bezogen, r.ferien.geplant, r.ferien.rest] : ["", "", "", ""]), ...arten.map((a) => r.abw[a] || 0),
   ]));
   const tage = kopf.concat([["Datum", "Wochentag", "Person", "Abteilung", "Stempelungen", "Ist (h)", "Soll (h)", "Differenz (h)", "Abwesenheit", "Fehler"]]);
   const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];

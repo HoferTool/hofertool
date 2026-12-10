@@ -203,7 +203,7 @@ export default function Auswertung({ auffrischen }) {
                 <td className="ze-zahl">{r.monatslohn ? dauerText(r.soll) : "–"}</td>
                 <td className={"ze-zahl " + (r.diff < 0 ? "ze-minus" : "ze-plus")}>{r.monatslohn ? dauerText(r.diff) : ""}</td>
                 <td className={"ze-zahl " + (r.saldo < 0 ? "ze-minus" : "ze-plus")}>{r.saldo !== null ? dauerText(r.saldo) : ""}</td>
-                <td className="ze-zahl">{alt.zahlText(r.ferien.rest)}</td>
+                <td className="ze-zahl">{r.monatslohn ? alt.zahlText(r.ferien.rest) : "–"}</td>
                 {arten.map((k) => <td key={k} className="ze-zahl">{r.abw[k] || ""}</td>)}
               </tr>))}</tbody>
           </table>

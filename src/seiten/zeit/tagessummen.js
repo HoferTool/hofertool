@@ -128,7 +128,7 @@ function blattHtml(t, erstes) {
     return "<tr class='" + (z.fehler ? "fehler" : z.frei ? "frei" : "") + "'><td>" + z.wt + "</td><td>" + d8(z.tag) + "</td>"
       + "<td class='r'>" + (t.monat && z.soll ? hm(z.soll) : "") + "</td><td class='r'>" + (z.ist ? hm(z.ist) : "") + "</td>"
       + "<td class='r'>" + (t.monat && z.diff !== null ? hm(z.diff, true) : "") + "</td>"
-      + "<td class='r'>" + (t.monat ? gzT : "") + "</td><td class='r'>" + feT + "</td><td>" + e(z.bem) + (z.fehler ? " (Stempelung fehlt)" : "") + "</td></tr>";
+      + "<td class='r'>" + (t.monat ? gzT : "") + "</td><td class='r'>" + (t.monat ? feT : "") + "</td><td>" + e(z.bem) + (z.fehler ? " (Stempelung fehlt)" : "") + "</td></tr>";
   }).join("");
   const arten = Object.entries(t.arten).sort((a, b) => b[1].tage - a[1].tage);
   return "<div class='ts" + (erstes ? "" : " pdf-neue-seite") + "'>"
@@ -138,12 +138,13 @@ function blattHtml(t, erstes) {
     + "<table><thead><tr><th colspan='2'>Datum</th><th class='r'>Soll</th><th class='r'>Ist</th><th class='r'>Diff.</th><th class='r'>GZ</th><th class='r'>Ferien</th><th>Bemerkungen</th></tr></thead><tbody>"
     + (rows || "<tr><td colspan='8'>Keine Tage im Zeitraum.</td></tr>")
     + "<tr class='ts-total'><td colspan='2'>Total:</td><td class='r'>" + (t.monat ? hm(t.soll) : "") + "</td><td class='r'>" + hm(t.ist) + "</td><td class='r'>"
-    + (t.monat ? hm(t.ist - t.soll, true) : "") + "</td><td></td><td class='r' colspan='2'>Ferienbezug: " + tg(t.ferienBezug) + " Tage</td></tr>"
+    + (t.monat ? hm(t.ist - t.soll, true) : "") + "</td><td></td><td class='r' colspan='2'>" + (t.monat ? "Ferienbezug: " + tg(t.ferienBezug) + " Tage" : "") + "</td></tr>"
     + "</tbody></table>"
     + "<table class='ts-saldo'><thead><tr><th>Saldo per</th><th class='r'>" + d10(alt.plusTage(t.von, -1)) + "</th><th class='r'>" + d10(t.ende) + "</th><th class='r'>Differenz</th></tr></thead><tbody>"
     + (t.monat ? "<tr><td>Gleitzeit (GZ)</td><td class='r'>" + hm(t.gzVor) + "</td><td class='r'>" + hm(t.gzEnde) + "</td><td class='r'>"
       + (t.gzVor !== null && t.gzEnde !== null ? hm(t.gzEnde - t.gzVor, true) : "") + "</td></tr>" : "")
-    + "<tr><td>Ferien (Tage übrig)</td><td class='r'>" + tg(t.ferienVor) + "</td><td class='r'>" + tg(t.ferienEnde) + "</td><td class='r'>" + tg(t.ferienEnde - t.ferienVor) + "</td></tr>"
+    // Stundenlöhner haben kein Feriensaldo (Patrick 10. Dezember 2026)
+    + (!t.monat ? "" : "<tr><td>Ferien (Tage übrig)</td><td class='r'>" + tg(t.ferienVor) + "</td><td class='r'>" + tg(t.ferienEnde) + "</td><td class='r'>" + tg(t.ferienEnde - t.ferienVor) + "</td></tr>")
     + "</tbody></table>"
     + "<h3>Summen pro Buchungsart</h3><table><tbody>"
     + arten.map(([a, v]) => "<tr><td>Abwesend " + e(ABW_NAMEN[a] || a) + "</td><td class='r'>" + v.tage + (v.tage === 1 ? " Tag" : " Tage") + "</td><td class='r'>" + hm(v.min) + "</td></tr>").join("")

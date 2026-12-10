@@ -247,7 +247,8 @@ async function saldoHolen(person) {
   for (let i = 0; i < 7; i++) { const t = tage.get(alt.isoDatum(tagePlus(alt.ausIso(mo), i))); woche += t ? t.minuten : 0; }
   return {
     saldo: saldoRechnen(einst, stempel, ferien, null, buchungen),
-    ferien: einst ? ferienStand(einst, abw, new Date().getFullYear(), heute, { stufen, buchungen }) : null,
+    // Stundenlöhner haben kein Feriensaldo (Patrick 10. Dezember 2026)
+    ferien: einst && einst.lohnart !== "stunde" ? ferienStand(einst, abw, new Date().getFullYear(), heute, { stufen, buchungen }) : null,
     heute: tage.get(heute) ? tage.get(heute).minuten : 0,
     woche,
     stunde: !!einst && einst.lohnart === "stunde",
