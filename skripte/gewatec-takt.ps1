@@ -938,9 +938,17 @@ try {
     }
   }
   ZertifikateHochladen (Join-Path $tmp "zertifikate.txt") (Join-Path $tmp "zert-module.txt")
-  PmZertifikateHochladen (Join-Path $tmp "pm-zertifikate.txt")
+  $pmListe = Join-Path $tmp "pm-zertifikate.txt"
+  Schreibe ("Prüfmittel-Zertifikate im Gewatec: " + $(if (Test-Path $pmListe) { @([IO.File]::ReadAllLines($pmListe)).Count } else { "keine Liste" }))
+  PmZertifikateHochladen $pmListe
   FasHochladen (Join-Path $tmp "fas.txt")
 } finally {
+  # Die letzten Zeilen des Protokolls in die Datenbank (gewatec_roh, Quelle takt_protokoll), damit man
+  # aus der Ferne sieht, was der Takt tut (10.12.2026: Prüfmittel-Zertifikate kamen nicht an, Protokoll nur am PC)
+  try {
+    $letzte = @(Get-Content -Path $protDatei -Encoding UTF8 -Tail 40 | ForEach-Object { @{ z = [string]$_ } })
+    Rpc "gewatec_hochladen" ('{"p_quelle":"takt_protokoll","p_neu":true,"p_zeilen":' + (ConvertTo-Json -InputObject $letzte -Compress) + '}') | Out-Null
+  } catch { }
   try { Remove-Item -Recurse -Force $tmp } catch { }
 }
 exit 0
