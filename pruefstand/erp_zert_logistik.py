@@ -17,6 +17,9 @@ TEST.daten.erp_positionen = [
   { id:'fp2', beleg_id:'fa2', pos:10, artikel_id:'a1', menge:100, einheit:'Stk', daten:{ idx:'B' } } ];
 TEST.daten.erp_bewegungen = [{ id:'bw1', artikel_id:'a1', idx:'B', lager_id:'lg1', charge:'260123', menge:1000, art:'fertig', beleg_id:'fa1', am:'2026-11-25T08:00:00Z' }];
 TEST.daten.material_zertifikate = [{ id:'mz1', be_nr:'2026008771', pos:10, name:'zert-rd12.pdf', url:'https://example.invalid/zert-rd12.pdf', charge:'S12345', erstellt_am:'2026-11-21T08:00:00Z' }];
+TEST.daten.pruefprotokolle = [
+  { id:'pq1', hoco_nr:'10007-0589', fa_nr:'260123', kopf:{ art:'erstteil', zeilen:[] }, werte:{}, entscheid:'i.O.', abgeschlossen_am:'2026-11-23T10:00:00Z', erstellt_am:'2026-11-22T09:00:00Z' },
+  { id:'pq2', hoco_nr:'10007-0589', fa_nr:'260123', kopf:{ art:'endkontrolle', zeilen:[] }, werte:{}, erstellt_am:'2026-11-24T09:00:00Z' }];
 TEST.daten.jobs = (TEST.daten.jobs || []).concat([{ id:'jz1', job_number:'10007-0589', fa_nr:'260123', machine_id:null,
   material_bez:'X8CrNiS18-9 rd 12', material_menge:'100 kg · Stahl AG 2026008771', plan_note:'', plan_status:'laeuft', planned_from:'2026-11-22', planned_days:3 }]);
 """
@@ -52,6 +55,15 @@ with sync_playwright() as p:
     pruefe("Zertifikat" in " ".join(spalte(pg, f)), "FA Übersicht: Spalte Zertifikat")
     pruefe(pg.locator(f + " [data-erp-zeile='fa1'] [data-erp-zert-link]").count() == 1 and pg.locator(f + " [data-erp-zeile='fa2'] [data-erp-zert-link]").count() == 0,
            "FA Übersicht: nur FA mit Bestellnummer hat den Link")
+    # Prüfberichte (1.1168.0): abgeschlossene und offene im aktuellen Stand
+    t = pg.locator(f + " [data-erp-zeile='fa1'] [data-erp-pruef-link]").all_inner_texts()
+    pruefe(t == ["📋 Erstteil", "📋 Endkontrolle (offen)"], "FA Übersicht: Prüfberichte beim FA: %s" % t)
+    pruefe(pg.locator(f + " [data-erp-zeile='fa2'] [data-erp-pruef-link]").count() == 0, "FA ohne Protokoll: kein Prüfbericht")
+    pg.locator(f + " [data-erp-zeile='fa1'] [data-erp-pruef-link]").nth(1).click(); pg.wait_for_timeout(3000)
+    pruefe(pg.locator(".betrachter, [data-betrachter], .bt-fenster").count() > 0, "Offener Prüfbericht öffnet als PDF")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
+    pg.click("[data-logi-kachel='einlagern']"); pg.wait_for_timeout(1200)
+    pruefe(pg.locator("[data-logi-funktion='einlagern'] [data-erp-pruef-link]").count() == 2, "Einlagern: Prüfberichte da")
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
     br.close()
 print("Fehler: " + ("; ".join(fehler) if fehler else "keine"))

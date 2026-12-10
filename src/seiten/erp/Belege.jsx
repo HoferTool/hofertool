@@ -421,7 +421,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.flatMap(({ b, stand }) => posZeilenHt(b, stand)).concat(gwListe.flatMap(posZeilenGw))} /> :
       <Tabelle name={"belege." + typ} lager={d} kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(zusatzKopf).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
-          .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt || mitFaZert ? ["Zertifikat"] : []).concat(["Stand"])}
+          .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : mitFaZert ? ["Zertifikat / Prüfbericht"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
           const pos = d.posJe.get(b.id) || [];

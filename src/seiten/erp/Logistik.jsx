@@ -336,7 +336,7 @@ function WareneingangZa({ d, neu }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="Bestellung, Lieferant, Artikel …" />
       </div>
       <p className="klein">Zeile antippen bucht den Wareneingang: Menge, Charge und Lagerplatz eingeben. Die Bestellnummer öffnet die Bestellung.</p>
-      <Tabelle lager={d} kopf={["Fällig", "Bestellung", "Lieferant", "Artikel", "Bestellt", "Eingegangen", "Offen", "Zertifikat"]}
+      <Tabelle lager={d} kopf={["Fällig", "Bestellung", "Lieferant", "Artikel", "Bestellt", "Eingegangen", "Offen", "Zertifikat / Prüfbericht"]}
         leer="Keine offenen Bestellungen ZA extern."
         zeilen={liste.map(({ b, p, ein, offen }) => ({
           key: p.id, artikel: p.artikel_id, klasse: p.termin && p.termin < heute() ? "erp-rot" : "", klick: () => buchen(b),
@@ -365,7 +365,7 @@ function ZaAnlegen({ d, neu }) {
           onClick={() => fensterOeffnen((zu) => <ZaAusArbeitsplan d={d} neu={neu} zu={zu} />)}>Ohne FA: aus Arbeitsplan</button>
       </div>
       <p className="klein">Zeile antippen öffnet eine neue Bestellung ZA extern, ausgefüllt aus dem FA und dem Arbeitsplan: Lieferant, Artikel, Menge und Termin aus der Pauschalzeit. Prüfen und speichern. Die FA-Nummer öffnet den FA. Nur im Einzelfall ohne FA: „Ohne FA: aus Arbeitsplan“.</p>
-      <Tabelle lager={d} kopf={["FA", "Artikel", "Menge", "Arbeitsgang", "Lieferant", "Pauschal", "Termin", "Zertifikat"]}
+      <Tabelle lager={d} kopf={["FA", "Artikel", "Menge", "Arbeitsgang", "Lieferant", "Pauschal", "Termin", "Zertifikat / Prüfbericht"]}
         leer="Keine offenen externen Arbeitsgänge."
         zeilen={liste.map((x) => ({
           key: x.fa.id + "|" + x.pos, artikel: x.p && x.p.artikel_id, klick: () => zaNeu(d, neu, x),
@@ -459,7 +459,7 @@ function Einlagern({ d, neu }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="FA, Kunde, Artikel, Maschine …" />
       </div>
       <p className="klein">Zeile antippen meldet Teile des FA fertig und lagert sie ein: Menge, Lagerart und Lagerplatz eingeben. Die FA-Nummer öffnet den FA, die Auftragsnummer zeigt den Lieferplan.</p>
-      <Tabelle lager={d} kopf={["FA", "Auftrag", "Kunde", "Artikel", "Stand", "Planwand", "Soll", "Stückzahl", "Eingelagert", "Offen", "Zertifikat"]}
+      <Tabelle lager={d} kopf={["FA", "Auftrag", "Kunde", "Artikel", "Stand", "Planwand", "Soll", "Stückzahl", "Eingelagert", "Offen", "Zertifikat / Prüfbericht"]}
         leer="Keine offenen Fertigungsaufträge."
         zeilen={liste.map(({ b, p, ein, offen, pw }) => ({
           key: p.id, artikel: p.artikel_id, klick: () => buchen(b),
@@ -531,7 +531,7 @@ function WbgDrucken({ d, neu }) {
       </div>
       <p className="klein">Mit − und + die Anzahl wählen, „Drucken“ schickt die WBG sofort an den Drucker der Spedition. Zeile antippen zeigt die WBG zuerst an.
         {spedi === "" && <b className="erp-rot"> Kein Drucker Spedition gewählt (Einstellungen → Dokumente).</b>}</p>
-      <Tabelle lager={d} kopf={["FA", "Kunde", "Artikel", "Planwand", "WBG", "Zertifikat", "Anzahl / Drucken"]}
+      <Tabelle lager={d} kopf={["FA", "Kunde", "Artikel", "Planwand", "WBG", "Zertifikat / Prüfbericht", "Anzahl / Drucken"]}
         leer="Keine offenen FAs mit Auftrag auf der Planwand."
         zeilen={liste.map((b) => {
           const p = (d.posJe.get(b.id) || []).find((x) => x.artikel_id);
@@ -600,7 +600,7 @@ function LieferscheinAnlegen({ d, neu }) {
       </div>
       <p className="klein">Zeile antippen erstellt den Lieferschein für diese Position: Menge und Charge wählen, speichern. Die Auftragsnummer öffnet den Auftrag.</p>
       {/* Bestellnr. Kunde als Spalte, weil die Suche sie findet (seit 1.1054.0) */}
-      <Tabelle lager={d} lagerNurPlatz kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Bestellnr. Kunde", "Offen", "Am Lager", "Zertifikat"]}
+      <Tabelle lager={d} lagerNurPlatz kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Bestellnr. Kunde", "Offen", "Am Lager", "Zertifikat / Prüfbericht"]}
         leer={alle ? "Keine offenen Auftragspositionen." : "Nichts lieferbar: keine offene Position mit Teilen am Lager."}
         zeilen={liste.map(({ b, p, offen, faellig, lager }) => ({
           key: p.id, artikel: p.artikel_id, klasse: faellig && faellig < heute() ? "erp-rot" : (lager > 0 ? "" : "erp-blass"),
@@ -716,7 +716,7 @@ function AktuellExtern({ d, neu }) {
       </div>
       <p className="klein">Teile bei Lieferanten für Zusatzarbeit (ZA extern): bestellt minus schon zurück. Im Lager wird dabei nichts gebucht. Zeile antippen öffnet die Bestellung.
         {summe.size > 0 && <> Total: {[...summe.entries()].map(([id, n]) => (d.partnerMap.get(id) || {}).name + " " + mengeText(n)).join(" · ")}</>}</p>
-      <Tabelle lager={d} kopf={["Lieferant", "Bestellung", "FA", "Artikel", "Arbeitsgang", "Draussen", "Seit", "Zurück erwartet", "Zertifikat"]}
+      <Tabelle lager={d} kopf={["Lieferant", "Bestellung", "FA", "Artikel", "Arbeitsgang", "Draussen", "Seit", "Zurück erwartet", "Zertifikat / Prüfbericht"]}
         leer="Im Moment ist nichts extern."
         zeilen={liste.map(({ b, p, offen }) => ({
           key: p.id, artikel: p.artikel_id, klick: () => belegOeffnen(d, neu, b), klasse: p.termin && p.termin < heute() ? "erp-rot" : "", sort: [null, null, null, null, null, null, b.datum || "", p.termin || ""],

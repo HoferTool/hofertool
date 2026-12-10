@@ -15,6 +15,7 @@ import { Gruppe, GTabelle } from "./Stamm.jsx";
 import { alleBestellungenLesen } from "../../daten/materialBestellung.js";
 import { datumText, artikelText } from "../../daten/erp.js";
 import { erpDarfSchreiben } from "../../daten/erpRechte.js";
+import { artName } from "../../daten/pruefbericht.js";
 
 const TABELLE = "material_zertifikate";
 const fehltTabelle = (e) => /material_zertifikate|schema cache|does not exist|42P01|PGRST205/i.test(String((e && (e.message || e.code)) || e));
@@ -282,12 +283,38 @@ export function useZertifikateJeBestellung(an) {
   return je;
 }
 
+// Prüfprotokoll als PDF wie in QS → Prüfberichte (ganze Zeile erst beim Antippen holen)
+let pdfLaeuft = false;
+async function pruefberichtZeigen(x) {
+  if (x.url) { alt.betrachter(x.url, x.name || "Prüfbericht", istPdf(x)); return; }
+  if (pdfLaeuft) return;
+  pdfLaeuft = true;
+  try {
+    alt.meldung("Prüfbericht wird als PDF erstellt …");
+    const r = await alt.zeitlimit(alt.db.from("pruefprotokolle").select("*").eq("id", x.pid), 15000, "Prüfbericht");
+    if (r.error) throw r.error;
+    const w = (r.data || [])[0];
+    if (!w) throw new Error("Prüfbericht nicht gefunden");
+    const { protokollPdf } = await import("../qs/Pruefberichte.jsx");
+    const blob = await protokollPdf(w);
+    const name = ("Prüfprotokoll " + (w.hoco_nr || "") + " " + artName(w.kopf).kurz + (w.fa_nr ? " FA " + w.fa_nr : "") + " " + (w.datum || "") + ".pdf").replace(/[\\/:*?"<>|]/g, "");
+    alt.betrachter(URL.createObjectURL(blob), name, true);
+  } catch (f) { alt.meldung("PDF ging nicht: " + alt.fehlertext(f), "fehler"); }
+  pdfLaeuft = false;
+}
+
 export function ZertLinks({ liste }) {
   if (!liste || !liste.length) return "";
+  const zert = liste.filter((z) => !z.art);
+  const pruef = liste.filter((z) => z.art);
   return <span className="erp-zert-links" data-erp-zert-links={liste.length}>
     {/* Mehrere, wenn der Lieferant mehrere Chargen liefert (Patrick): je eines mit Nummer */}
-    {liste.map((z, i) => <a key={z.id} href={z.url} title={(z.name || "Zertifikat") + (z.charge ? " · Charge " + z.charge : "")} data-erp-zert-link=""
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); ansehen(z); }}>{liste.length > 1 ? "📄 " + (z.charge || i + 1) : "📄 Zertifikat"}</a>)}
+    {zert.map((z, i) => <a key={z.id} href={z.url} title={(z.name || "Zertifikat") + (z.charge ? " · Charge " + z.charge : "")} data-erp-zert-link=""
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); ansehen(z); }}>{zert.length > 1 ? "📄 " + (z.charge || i + 1) : "📄 Zertifikat"}</a>)}
+    {/* Prüfberichte (1.1168.0): Protokolle der QS zur FA Nr. und spezielle Prüfberichte am FA */}
+    {pruef.map((x) => <a key={x.id} href={x.url || "#"} data-erp-pruef-link={x.art} className={x.offen ? "erp-pruef-offen" : ""}
+      title={x.titel + (x.offen ? " (noch offen)" : "")}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); pruefberichtZeigen(x); }}>{"📋 " + x.kurz + (x.offen ? " (offen)" : "")}</a>)}
   </span>;
 }
 
@@ -301,11 +328,11 @@ export function ZertLinks({ liste }) {
 export function useZertifikateJeFa(d, faNrn) {
   const nrn = [...new Set((faNrn || []).filter(Boolean).map(String))].sort();
   const schluessel = nrn.join(",");
-  const [st, setSt] = useState({ jobs: null, zert: null });
+  const [st, setSt] = useState({ jobs: null, zert: null, pruef: null });
   useEffect(() => {
     let weg = false;
     // Ohne FA nichts laden (z. B. Listen anderer Belegarten, die den Haken nicht brauchen)
-    if (!schluessel) { setSt({ jobs: new Map(), zert: new Map() }); return undefined; }
+    if (!schluessel) { setSt({ jobs: new Map(), zert: new Map(), pruef: new Map() }); return undefined; }
     const laden = async () => {
       const liste = schluessel ? schluessel.split(",") : [];
       const fa = (d.belege || []).filter((b) => b.typ === "fertigung" && liste.includes(String(b.nr)));
@@ -325,13 +352,27 @@ export function useZertifikateJeFa(d, faNrn) {
           nimm(await alt.zeitlimit(alt.db.from("jobs").select("id, fa_nr, material_bez, material_menge, plan_note").in("fa_nr", ohneJob.slice(i, i + 100)), 15000, "Planwand lesen"));
         }
       } catch { /* ohne Planwand nur die ERP-Buchungen */ }
+      // Prüfprotokolle der QS je FA Nr. (ohne Messwerte, die kommen erst beim Antippen)
+      const pruef = new Map();
+      try {
+        for (let i = 0; i < liste.length; i += 100) {
+          const r = await alt.zeitlimit(alt.db.from("pruefprotokolle").select("id, hoco_nr, fa_nr, kopf, abgeschlossen_am, entscheid, erstellt_am")
+            .in("fa_nr", liste.slice(i, i + 100)), 15000, "Prüfprotokolle");
+          if (r.error) throw r.error;
+          (r.data || []).sort((a, b) => String(a.erstellt_am).localeCompare(String(b.erstellt_am))).forEach((w) => {
+            const k = String(w.fa_nr || ""), a = artName(w.kopf);
+            pruef.set(k, (pruef.get(k) || []).concat([{ id: "p" + w.id, pid: w.id, art: "pruef", kurz: a.kurz,
+              titel: a.name + " " + (w.hoco_nr || "") + " FA " + k + (w.entscheid ? " · " + w.entscheid : ""), offen: !w.abgeschlossen_am }]));
+          });
+        }
+      } catch { /* ohne Tabelle keine Prüfberichte */ }
       let zert = new Map();
       try {
         const r = await alt.zeitlimit(alt.db.from(TABELLE).select("id, be_nr, name, url, charge").order("erstellt_am", { ascending: true }).limit(10000), 15000, "Zertifikate");
         if (r.error) throw r.error;
         (r.data || []).forEach((z) => { const k = String(z.be_nr || ""); if (k) zert.set(k, (zert.get(k) || []).concat([z])); });
       } catch { zert = new Map(); /* ohne Tabelle bleibt die Spalte leer */ }
-      if (!weg) setSt({ jobs, zert });
+      if (!weg) setSt({ jobs, zert, pruef });
     };
     laden();
     window.addEventListener("hofer-erp-neu", laden);
@@ -351,6 +392,13 @@ export function useZertifikateJeFa(d, faNrn) {
     fas.flat().filter(Boolean).forEach((f) => { [...((st.jobs && st.jobs.get(String(f))) || []), ...(faBuchung.get(String(f)) || [])].forEach((n) => be.add(n)); });
     const aus = [];
     be.forEach((n) => (st.zert.get(n) || []).forEach((z) => { if (!aus.some((y) => y.id === z.id)) aus.push(z); }));
+    // Dahinter die Prüfberichte: Protokolle der QS und spezielle Prüfberichte am FA (wie Lieferschein → Beilagen)
+    [...new Set(fas.flat().filter(Boolean).map(String))].forEach((f) => {
+      ((st.pruef && st.pruef.get(f)) || []).forEach((x) => aus.push(x));
+      const fa = (d.belege || []).find((b) => b.typ === "fertigung" && String(b.nr) === f);
+      (((fa && fa.daten) || {}).dokumente || []).forEach((x, i) => x && x.url && aus.push({ id: "s" + fa.id + "-" + i, art: "spezial",
+        kurz: "Prüfbericht", titel: (x.name || "Prüfbericht") + " · FA " + f, url: x.url, name: x.name || "Prüfbericht" }));
+    });
     return aus;
   };
 }

@@ -59,8 +59,11 @@ async function beilagenSuchen(d, ls) {
       try { const { llFertigeAbschliessen } = await import("../qs/Pruefberichte.jsx"); await llFertigeAbschliessen((r && r.data) || []); } catch (e) { /* bleibt offen */ }
       ((r && r.data) || []).sort((a, b) => String(a.erstellt_am).localeCompare(String(b.erstellt_am))).forEach((w) => liste.push({
         id: "p" + w.id, art: "pruef", titel: artName(w.kopf || {}).name + " FA " + w.fa_nr,
-        info: (w.abgeschlossen_am ? "abgeschlossen " + datum(w.abgeschlossen_am) : "noch offen") + (w.entscheid ? " · " + w.entscheid : ""),
-        protokoll: w, an: !!w.abgeschlossen_am }));
+        info: (w.abgeschlossen_am ? "abgeschlossen " + datum(w.abgeschlossen_am) : "noch offen, im aktuellen Stand") + (w.entscheid ? " · " + w.entscheid : ""),
+        // Auch noch nicht freigegebene gehen im aktuellen Stand mit (1.1168.0, Patrick 10. Dezember 2026:
+        // „kannst du sie auch anzeigen, wenn sie noch nicht fertig und freigegeben sind? einfach im
+        // aktuellen status zum anzeigen und drucken. dasselbe bei der lieferscheinerstellung vor dem drucken“)
+        protokoll: w, an: true }));
     } catch (e) { /* ohne Tabelle keine Protokolle */ }
   }
   // Spezielle Prüfberichte am FA oder am Auftrag
@@ -103,6 +106,17 @@ async function seitenVon(x) {
 async function pdfZuBildern(daten) {
   const { pdfjs } = await import("../../teile/PdfAnsicht.jsx");
   return pdfSeitenAlsJpg(await pdfjs(), daten);
+}
+
+// Eine Beilage vor dem Drucken ansehen (Prüfprotokoll so, wie es mitgedruckt wird)
+async function ansehen(x) {
+  try {
+    if (x.protokoll) {
+      const { protokollPdf } = await import("../qs/Pruefberichte.jsx");
+      const blob = await protokollPdf(x.protokoll, { kunde: true });
+      alt.betrachter(URL.createObjectURL(blob), x.titel + ".pdf", true);
+    } else alt.betrachter(x.url, x.titel, istPdf(x.url) || istPdf(x.titel));
+  } catch (e) { alt.meldung("Ansehen ging nicht: " + ((e && e.message) || e), "fehler"); }
 }
 
 const ARTEN = [["zert", "Rohmaterialzertifikate"], ["pruef", "Prüfberichte"], ["spezial", "Spezielle Prüfberichte"]];
@@ -150,6 +164,8 @@ function Beilagen({ d, ls, zu }) {
             {teil.length ? teil.map((x) => <label key={x.id} className="erp-beilagen__zeile" data-erp-beilage={x.id}>
               <input type="checkbox" checked={!!an[x.id]} onChange={(e) => setAn((a) => ({ ...a, [x.id]: e.target.checked }))} />
               <span><b>{x.titel}</b> <span className="erp-beilagen__info">{x.info}</span></span>
+              <button type="button" className="knopf knopf--klein erp-beilagen__ansehen" data-erp-beilage-ansehen={x.id}
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); ansehen(x); }}>Ansehen</button>
             </label>)
               : <p className="erp-beilagen__leer">{art === "spezial" ? "Keine am FA oder Auftrag angehängt." : "Keine zu " + (st.fas.length ? "FA " + st.fas.join(", ") : "diesem Lieferschein") + "."}</p>}
           </div>;

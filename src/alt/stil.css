@@ -19720,3 +19720,9 @@ body.dunkel .erp-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
 .statuswahl.auswahl-raster { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
 .statuswahl.auswahl-raster .knopf { min-width: 0; width: 100%; white-space: normal;
   overflow-wrap: break-word; line-height: 1.25; padding-left: 8px; padding-right: 8px; }
+
+/* 1.1168.0: Prüfberichte in den Logistik-Listen und Ansehen in den Lieferschein-Beilagen */
+.erp-zert-links a[data-erp-pruef-link] { text-decoration: none; }
+.erp-zert-links a.erp-pruef-offen { opacity: .75; font-style: italic; }
+.erp-beilagen__zeile > span { flex: 1; }
+.erp-beilagen__ansehen { flex: none; }
