@@ -290,3 +290,73 @@ export function ZertLinks({ liste }) {
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); ansehen(z); }}>{liste.length > 1 ? "📄 " + (z.charge || i + 1) : "📄 Zertifikat"}</a>)}
   </span>;
 }
+
+// ---------- Zertifikate in den Logistik-Listen (seit 1.1167.0) ----------
+// Patrick 10. Dezember 2026: „kannst du mir auch in der suchleiste für zu erstellende lieferscheine,
+// di zertifikate anzeigen? oder generell im bereich logistik in den suchleisten, wo zertifikate
+// verlinkt sein können?“ Jede Liste, deren Zeile an einem FA hängt, bekommt eine Spalte „Zertifikat“.
+// Weg wie beim FA (faBestellungen), nur für viele FAs auf einmal: Bestellnummern aus der Planwand
+// („Menge vorhanden oder bestellt“, Material, Notiz) und aus WE-Chargen der Material-Entnahmen,
+// dazu einmal alle Zertifikate. Gelesen wird in Stücken zu 100, damit die Anfragen kurz bleiben.
+export function useZertifikateJeFa(d, faNrn) {
+  const nrn = [...new Set((faNrn || []).filter(Boolean).map(String))].sort();
+  const schluessel = nrn.join(",");
+  const [st, setSt] = useState({ jobs: null, zert: null });
+  useEffect(() => {
+    let weg = false;
+    // Ohne FA nichts laden (z. B. Listen anderer Belegarten, die den Haken nicht brauchen)
+    if (!schluessel) { setSt({ jobs: new Map(), zert: new Map() }); return undefined; }
+    const laden = async () => {
+      const liste = schluessel ? schluessel.split(",") : [];
+      const fa = (d.belege || []).filter((b) => b.typ === "fertigung" && liste.includes(String(b.nr)));
+      const jobFa = new Map();
+      fa.forEach((b) => { const j = ((b.daten || {}).planwand || {}).job_id; if (j) jobFa.set(String(j), String(b.nr)); });
+      const jobs = new Map(); // FA-Nr. → Bestellnummern aus der Planwand
+      const dazu = (nr, n) => { if (nr) jobs.set(nr, [...new Set((jobs.get(nr) || []).concat(n))]); };
+      const nimm = (r) => ((r && r.data) || []).forEach((j) => dazu(jobFa.get(String(j.id)) || (j.fa_nr ? String(j.fa_nr) : ""),
+        beNrnAusText(j.material_menge, j.material_bez, j.plan_note)));
+      try {
+        const ids = [...jobFa.keys()];
+        for (let i = 0; i < ids.length; i += 100) {
+          nimm(await alt.zeitlimit(alt.db.from("jobs").select("id, fa_nr, material_bez, material_menge, plan_note").in("id", ids.slice(i, i + 100)), 15000, "Planwand lesen"));
+        }
+        const ohneJob = liste.filter((n) => !jobs.has(n));
+        for (let i = 0; i < ohneJob.length; i += 100) {
+          nimm(await alt.zeitlimit(alt.db.from("jobs").select("id, fa_nr, material_bez, material_menge, plan_note").in("fa_nr", ohneJob.slice(i, i + 100)), 15000, "Planwand lesen"));
+        }
+      } catch { /* ohne Planwand nur die ERP-Buchungen */ }
+      let zert = new Map();
+      try {
+        const r = await alt.zeitlimit(alt.db.from(TABELLE).select("id, be_nr, name, url, charge").order("erstellt_am", { ascending: true }).limit(10000), 15000, "Zertifikate");
+        if (r.error) throw r.error;
+        (r.data || []).forEach((z) => { const k = String(z.be_nr || ""); if (k) zert.set(k, (zert.get(k) || []).concat([z])); });
+      } catch { zert = new Map(); /* ohne Tabelle bleibt die Spalte leer */ }
+      if (!weg) setSt({ jobs, zert });
+    };
+    laden();
+    window.addEventListener("hofer-erp-neu", laden);
+    return () => { weg = true; window.removeEventListener("hofer-erp-neu", laden); };
+  }, [schluessel]);
+  // Material-Entnahmen im ERP (Charge WE-<BE-Nr>-<Pos>) je FA, ohne Server
+  const faBuchung = new Map();
+  if (schluessel) (d.bewegungen || []).forEach((x) => {
+    const n = beNrAusCharge(x.charge);
+    const b = n && d.belegMap && d.belegMap.get(x.beleg_id);
+    if (b && b.typ === "fertigung") faBuchung.set(String(b.nr), (faBuchung.get(String(b.nr)) || []).concat([n]));
+  });
+  // Zertifikate zu einer oder mehreren FA-Nummern, ohne doppelte; null = lädt noch
+  return (...fas) => {
+    if (!st.zert) return null;
+    const be = new Set();
+    fas.flat().filter(Boolean).forEach((f) => { [...((st.jobs && st.jobs.get(String(f))) || []), ...(faBuchung.get(String(f)) || [])].forEach((n) => be.add(n)); });
+    const aus = [];
+    be.forEach((n) => (st.zert.get(n) || []).forEach((z) => { if (!aus.some((y) => y.id === z.id)) aus.push(z); }));
+    return aus;
+  };
+}
+
+// Zelle „Zertifikat“: Links wie in der Bestellliste, „…“ solange geladen wird
+export function ZertZelle({ liste }) {
+  if (liste === null) return <span className="klein" data-zert-laedt="">…</span>;
+  return <ZertLinks liste={liste} />;
+}

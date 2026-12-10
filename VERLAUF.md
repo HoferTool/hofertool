@@ -2,6 +2,7 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+- **1.1167.0** (10. Dezember 2026): Materialzertifikate in den Logistik-Listen: Spalte „Zertifikat“ in Lieferschein anlegen (über die Chargen am Lager = FA, ohne Bestand die FAs zum Auftrag), Fertigung einlagern, WBG drucken, ZA extern anlegen, Wareneingang ZA extern, Aktuell extern und FA Übersicht/Fertigung (`useZertifikateJeFa`). Prüfstand `erp_zert_logistik.py`.
 - **1.1166.2** (10. Dezember 2026): Kalkulation, Pop-up der gemeldeten Stückzeiten kam nicht, wenn mehrere Kalkulationen offen waren (doppelte Id) oder die Kalkulation im eigenen Browserfenster lief; sucht das Feld jetzt direkt daneben und zeigt im richtigen Fenster.
 - **1.1166.0** (10. Dezember 2026): Kalkulation, gemeldete Stückzeiten als grosses Pop-up beim Darüberfahren über das Feld Stückzeit (Maschine, Auftrag, FA, Datum), Feld „Gemeldet“ entfernt.
 - **1.1165.0** (10. Dezember 2026): Kalkulation, beim „Drehen komplett“ Feld „Gemeldet“ neben der Stückzeit, Darüberfahren zeigt alle gemeldeten Stückzeiten chronologisch mit Maschine, FA und Auftragsdaten; neue Tabelle `stueckzeit_meldungen` (Beenden und Pad schreiben hinein, alter Stand nachgetragen).

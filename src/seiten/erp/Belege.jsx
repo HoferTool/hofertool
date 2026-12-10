@@ -26,7 +26,7 @@ import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, agFelder } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { useNamen } from "./Bewegungen.jsx";
-import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, ZertLinks } from "./Zertifikate.jsx";
+import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, useZertifikateJeFa, ZertLinks, ZertZelle } from "./Zertifikate.jsx";
 import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN,
   gwPartner, gwBetrag, gwStand, gwBelegOeffnen } from "./GewatecBelege.jsx";
 import { vsZeile } from "./faDaten.js";
@@ -267,7 +267,9 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const mitArt = typ === "bestellung";
   const zertJe = useZertifikateJeBestellung(mitArt);
   // Zertifikat-Spalte vor „Stand“ (letzte Spalte), auch bei den Gewatec-Zeilen
-  const mitZert = (zeile, nr) => (mitArt ? { ...zeile, zellen: zeile.zellen.slice(0, -1).concat([<ZertLinks liste={zertJe.get(String(nr))} />], zeile.zellen.slice(-1)) } : zeile);
+  // Bei den FAs (auch FA Übersicht in der Logistik) seit 1.1167.0 über die Bestellnummern der Planwand
+  const mitFaZert = typ === "fertigung";
+  const mitZert = (zeile, nr) => (mitArt || mitFaZert ? { ...zeile, zellen: zeile.zellen.slice(0, -1).concat([mitArt ? <ZertLinks liste={zertJe.get(String(nr))} /> : <ZertZelle liste={zertFa(nr)} />], zeile.zellen.slice(-1)) } : zeile);
   const [arten, setArten] = useState(() => new Set(beArten));
   const artUm = (w, an) => setArten((v) => { const n = new Set(v); if (an) n.add(w); else n.delete(w); beArten = [...n]; return n; });
   const t = BELEGTYP[typ];
@@ -341,6 +343,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     .filter((x) => !mitArt || arten.has(bestellArt(d, x.b)))
     // Neuste Nr. oben (Fertigung, Bestellungen)
     .sort((x, y) => (mitStand || mitArt || listeAn ? String(y.b.nr).localeCompare(String(x.b.nr)) : 0));
+  const zertFa = useZertifikateJeFa(d, mitFaZert ? liste.map((x) => x.b.nr).concat(gwListe.map((g) => g.nr)) : []);
   const stkAn = !!mitStk && typ === "fertigung";
   const stk = useStueckzahlen([...new Set(liste.map((x) => ((x.b.daten || {}).planwand || {}).job_id).filter(Boolean))].sort(), stkAn);
   const stkZelle = (b) => {
@@ -418,7 +421,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.flatMap(({ b, stand }) => posZeilenHt(b, stand)).concat(gwListe.flatMap(posZeilenGw))} /> :
       <Tabelle name={"belege." + typ} lager={d} kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(zusatzKopf).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
-          .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : []).concat(["Stand"])}
+          .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt || mitFaZert ? ["Zertifikat"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.map(({ b, stand }) => {
           const pos = d.posJe.get(b.id) || [];

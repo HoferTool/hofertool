@@ -15,6 +15,7 @@ import { briefBlatt } from "../../teile/briefkopf.js";
 import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
 import { teilegewichtFragen } from "../../daten/teilegewicht.js";
 import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung, auftragOffen, lieferplanOeffnen } from "./Belege.jsx";
+import { useZertifikateJeFa, ZertZelle } from "./Zertifikate.jsx";
 import { allesLaden, gebucht, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
 
 // Beim Wechsel in den Reiter ist unten nichts offen (Wunsch Patrick 27. November 2026); nur nach
@@ -322,6 +323,7 @@ function WareneingangZa({ d, neu }) {
     const l = d.partnerMap.get(b.partner_id) || {};
     return passt(suche, [b.nr, l.nr, l.name, artikelText(d.artikelMap.get(p.artikel_id)), p.text].join(" "));
   });
+  const zert = useZertifikateJeFa(d, liste.map(({ b }) => (b.daten || {}).fa_nr));
   // Frische Daten, damit kein Eingang doppelt gebucht wird
   const buchen = async (b) => {
     const n = await allesLaden();
@@ -334,7 +336,7 @@ function WareneingangZa({ d, neu }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="Bestellung, Lieferant, Artikel …" />
       </div>
       <p className="klein">Zeile antippen bucht den Wareneingang: Menge, Charge und Lagerplatz eingeben. Die Bestellnummer öffnet die Bestellung.</p>
-      <Tabelle lager={d} kopf={["Fällig", "Bestellung", "Lieferant", "Artikel", "Bestellt", "Eingegangen", "Offen"]}
+      <Tabelle lager={d} kopf={["Fällig", "Bestellung", "Lieferant", "Artikel", "Bestellt", "Eingegangen", "Offen", "Zertifikat"]}
         leer="Keine offenen Bestellungen ZA extern."
         zeilen={liste.map(({ b, p, ein, offen }) => ({
           key: p.id, artikel: p.artikel_id, klasse: p.termin && p.termin < heute() ? "erp-rot" : "", klick: () => buchen(b),
@@ -343,7 +345,7 @@ function WareneingangZa({ d, neu }) {
             <a href="#" data-logi-beleg={b.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, b); }}>{b.nr}</a>,
             partnerText(d.partnerMap.get(b.partner_id)),
             artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : ""),
-            mengeText(p.menge), mengeText(ein), <b>{mengeText(offen)}</b>],
+            mengeText(p.menge), mengeText(ein), <b>{mengeText(offen)}</b>, <ZertZelle liste={zert((b.daten || {}).fa_nr)} />],
         }))} />
     </section>
   );
@@ -353,6 +355,7 @@ function ZaAnlegen({ d, neu }) {
   const [suche, setSuche] = useState("");
   const liste = offeneZaAnlegen(d).filter(({ fa, p, ag, lief }) =>
     passt(suche, [fa.nr, p && artikelText(d.artikelMap.get(p.artikel_id)), ag.code, ag.ag_code, ag.bez, ag.maschine, lief && lief.name].join(" ")));
+  const zert = useZertifikateJeFa(d, liste.map((x) => x.fa.nr));
   return (
     <section className="logi-funktion" data-logi-funktion="za-neu">
       <div className="mat-kopf">
@@ -362,7 +365,7 @@ function ZaAnlegen({ d, neu }) {
           onClick={() => fensterOeffnen((zu) => <ZaAusArbeitsplan d={d} neu={neu} zu={zu} />)}>Ohne FA: aus Arbeitsplan</button>
       </div>
       <p className="klein">Zeile antippen öffnet eine neue Bestellung ZA extern, ausgefüllt aus dem FA und dem Arbeitsplan: Lieferant, Artikel, Menge und Termin aus der Pauschalzeit. Prüfen und speichern. Die FA-Nummer öffnet den FA. Nur im Einzelfall ohne FA: „Ohne FA: aus Arbeitsplan“.</p>
-      <Tabelle lager={d} kopf={["FA", "Artikel", "Menge", "Arbeitsgang", "Lieferant", "Pauschal", "Termin"]}
+      <Tabelle lager={d} kopf={["FA", "Artikel", "Menge", "Arbeitsgang", "Lieferant", "Pauschal", "Termin", "Zertifikat"]}
         leer="Keine offenen externen Arbeitsgänge."
         zeilen={liste.map((x) => ({
           key: x.fa.id + "|" + x.pos, artikel: x.p && x.p.artikel_id, klick: () => zaNeu(d, neu, x),
@@ -372,7 +375,7 @@ function ZaAnlegen({ d, neu }) {
             x.pos + " " + [x.ag.code || x.ag.ag_code, x.ag.bez].filter(Boolean).join(" "),
             x.lief ? partnerText(x.lief) : (x.ag.maschine || <span className="erp-rot">fehlt</span>),
             x.ag.pauschal ? x.ag.pauschal + " " + (x.ag.pauschal_einheit || "") : "–",
-            zaTermin(x.ag) ? datumText(zaTermin(x.ag)) : "–"],
+            zaTermin(x.ag) ? datumText(zaTermin(x.ag)) : "–", <ZertZelle liste={zert(x.fa.nr)} />],
         }))} />
     </section>
   );
@@ -437,6 +440,7 @@ function Einlagern({ d, neu }) {
   });
   // Auftrag zum FA (bezug_id am Kopf, an der Position die Auftragsposition); Klick zeigt dessen
   // Lieferplan (Wunsch Patrick 9. Dezember 2026). Gewatec-FAs ohne Auftrag zeigen „–“.
+  const zert = useZertifikateJeFa(d, liste.map(({ b }) => b.nr));
   const lieferplan = async (b, p) => {
     const n = await allesLaden();
     const au = n.belegMap.get(b.bezug_id);
@@ -455,7 +459,7 @@ function Einlagern({ d, neu }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="FA, Kunde, Artikel, Maschine …" />
       </div>
       <p className="klein">Zeile antippen meldet Teile des FA fertig und lagert sie ein: Menge, Lagerart und Lagerplatz eingeben. Die FA-Nummer öffnet den FA, die Auftragsnummer zeigt den Lieferplan.</p>
-      <Tabelle lager={d} kopf={["FA", "Auftrag", "Kunde", "Artikel", "Stand", "Planwand", "Soll", "Stückzahl", "Eingelagert", "Offen"]}
+      <Tabelle lager={d} kopf={["FA", "Auftrag", "Kunde", "Artikel", "Stand", "Planwand", "Soll", "Stückzahl", "Eingelagert", "Offen", "Zertifikat"]}
         leer="Keine offenen Fertigungsaufträge."
         zeilen={liste.map(({ b, p, ein, offen, pw }) => ({
           key: p.id, artikel: p.artikel_id, klick: () => buchen(b),
@@ -466,7 +470,7 @@ function Einlagern({ d, neu }) {
             artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : ""),
             belegStand(d, b)[0], planwandZelle(b) || "–",
             mengeText(p.menge), stk == null ? "…" : (pw && stk.has(pw.job_id) ? <span data-logi-stk="">{mengeText(stk.get(pw.job_id))}</span> : "–"),
-            mengeText(ein), <b>{mengeText(offen)}</b>],
+            mengeText(ein), <b>{mengeText(offen)}</b>, <ZertZelle liste={zert(b.nr)} />],
         }))} />
     </section>
   );
@@ -503,6 +507,7 @@ function WbgDrucken({ d, neu }) {
     const k = d.partnerMap.get(b.partner_id) || {};
     return passt(suche, [b.nr, k.nr, k.name, p && artikelText(d.artikelMap.get(p.artikel_id)), b.daten.planwand.maschine].join(" "));
   });
+  const zert = useZertifikateJeFa(d, liste.map((b) => b.nr));
   const drucken = async (b, url) => {
     if (!spedi) { alt.meldung("Unter Einstellungen → Dokumente ist kein „Drucker Spedition WBG“ gewählt.", "warn"); return; }
     setDruckt((x) => ({ ...x, [b.id]: true }));
@@ -526,7 +531,7 @@ function WbgDrucken({ d, neu }) {
       </div>
       <p className="klein">Mit − und + die Anzahl wählen, „Drucken“ schickt die WBG sofort an den Drucker der Spedition. Zeile antippen zeigt die WBG zuerst an.
         {spedi === "" && <b className="erp-rot"> Kein Drucker Spedition gewählt (Einstellungen → Dokumente).</b>}</p>
-      <Tabelle lager={d} kopf={["FA", "Kunde", "Artikel", "Planwand", "WBG", "Anzahl / Drucken"]}
+      <Tabelle lager={d} kopf={["FA", "Kunde", "Artikel", "Planwand", "WBG", "Zertifikat", "Anzahl / Drucken"]}
         leer="Keine offenen FAs mit Auftrag auf der Planwand."
         zeilen={liste.map((b) => {
           const p = (d.posJe.get(b.id) || []).find((x) => x.artikel_id);
@@ -539,6 +544,7 @@ function WbgDrucken({ d, neu }) {
               p ? artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : "") : "–",
               [pw.maschine, ({ geplant: "geplant", ruesten: "rüsten", laeuft: "läuft", fertig: "fertig" })[pw.stand] || pw.stand].filter(Boolean).join(" · "),
               wbg == null ? "…" : url ? "vorhanden" : <span className="erp-rot">keine WBG</span>,
+              <ZertZelle liste={zert(b.nr)} />,
               url ? <span className="logi-wbg-druck" onClick={(e) => e.stopPropagation()}>
                 <button type="button" className="knopf knopf--klein" aria-label="Weniger" disabled={kop(b) <= 1}
                   onClick={() => setKopien((x) => ({ ...x, [b.id]: kop(b) - 1 }))}>−</button>
@@ -553,6 +559,22 @@ function WbgDrucken({ d, neu }) {
   );
 }
 
+// FAs, aus denen ein Lieferschein liefert (für die Zertifikate, seit 1.1167.0): die Chargen am Lager
+// (Charge = FA-Nr. oder Fertigmeldung des FA mit Gewatec-Charge); ohne Bestand die FAs zum Auftrag
+export function lieferFas(d, b, p) {
+  const fas = new Set();
+  const faNr = new Map(d.belege.filter((x) => x.typ === "fertigung").map((x) => [String(x.nr), x]));
+  chargenWahl(d, p.artikel_id, posIdx(d, p)).forEach(([, , e]) => {
+    if (faNr.has(String(e.charge))) { fas.add(String(e.charge)); return; }
+    d.bewegungen.filter((x) => x.charge === e.charge && x.artikel_id === p.artikel_id && x.art === "fertig").forEach((x) => {
+      const f = d.belegMap.get(x.beleg_id); if (f && f.typ === "fertigung") fas.add(String(f.nr));
+    });
+  });
+  if (!fas.size) d.belege.filter((x) => x.typ === "fertigung" && x.bezug_id === b.id && (d.posJe.get(x.id) || []).some((q) => q.artikel_id === p.artikel_id))
+    .forEach((x) => fas.add(String(x.nr)));
+  return [...fas];
+}
+
 // Wunsch Patrick 27. November 2026: „eine Kachel Lieferschein anlegen“
 function LieferscheinAnlegen({ d, neu }) {
   const [suche, setSuche] = useState("");
@@ -562,6 +584,8 @@ function LieferscheinAnlegen({ d, neu }) {
     const k = d.partnerMap.get(b.partner_id) || {};
     return passt(suche, [b.nr, k.nr, k.name, artikelText(d.artikelMap.get(p.artikel_id)), (b.daten || {}).ihre_bestellung, (b.daten || {}).ihre_nr].join(" "));
   });
+  const lfa = new Map(liste.map(({ b, p }) => [p.id, lieferFas(d, b, p)]));
+  const zert = useZertifikateJeFa(d, [...lfa.values()].flat());
   const liefern = async (b, p) => {
     const n = await allesLaden();
     // Seit 1.991.0 geht der neue Lieferschein selbst im Vordergrund auf; die Beilagen fragt dort „Drucken“
@@ -576,7 +600,7 @@ function LieferscheinAnlegen({ d, neu }) {
       </div>
       <p className="klein">Zeile antippen erstellt den Lieferschein für diese Position: Menge und Charge wählen, speichern. Die Auftragsnummer öffnet den Auftrag.</p>
       {/* Bestellnr. Kunde als Spalte, weil die Suche sie findet (seit 1.1054.0) */}
-      <Tabelle lager={d} kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Bestellnr. Kunde", "Offen", "Am Lager"]}
+      <Tabelle lager={d} kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Bestellnr. Kunde", "Offen", "Am Lager", "Zertifikat"]}
         leer={alle ? "Keine offenen Auftragspositionen." : "Nichts lieferbar: keine offene Position mit Teilen am Lager."}
         zeilen={liste.map(({ b, p, offen, faellig, lager }) => ({
           key: p.id, artikel: p.artikel_id, klasse: faellig && faellig < heute() ? "erp-rot" : (lager > 0 ? "" : "erp-blass"),
@@ -586,7 +610,7 @@ function LieferscheinAnlegen({ d, neu }) {
             partnerText(d.partnerMap.get(b.partner_id)),
             artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : ""),
             (b.daten || {}).ihre_nr || (b.daten || {}).ihre_bestellung || "",
-            <b>{mengeText(offen)}</b>, mengeText(lager)],
+            <b>{mengeText(offen)}</b>, mengeText(lager), <ZertZelle liste={zert(lfa.get(p.id))} />],
         }))} />
     </section>
   );
@@ -681,6 +705,7 @@ function AktuellExtern({ d, neu }) {
   const liste = offeneZaPositionen(d).filter(({ b, p }) =>
     passt(suche, [lief(b), b.nr, (b.daten || {}).fa_nr, artikelText(d.artikelMap.get(p.artikel_id)), p.text].join(" ")))
     .sort((x, y) => lief(x.b).localeCompare(lief(y.b)) || String(x.p.termin || "9999").localeCompare(String(y.p.termin || "9999")));
+  const zert = useZertifikateJeFa(d, liste.map(({ b }) => (b.daten || {}).fa_nr));
   const summe = new Map();
   liste.forEach(({ b, offen }) => summe.set(b.partner_id, (summe.get(b.partner_id) || 0) + offen));
   return (
@@ -691,13 +716,13 @@ function AktuellExtern({ d, neu }) {
       </div>
       <p className="klein">Teile bei Lieferanten für Zusatzarbeit (ZA extern): bestellt minus schon zurück. Im Lager wird dabei nichts gebucht. Zeile antippen öffnet die Bestellung.
         {summe.size > 0 && <> Total: {[...summe.entries()].map(([id, n]) => (d.partnerMap.get(id) || {}).name + " " + mengeText(n)).join(" · ")}</>}</p>
-      <Tabelle lager={d} kopf={["Lieferant", "Bestellung", "FA", "Artikel", "Arbeitsgang", "Draussen", "Seit", "Zurück erwartet"]}
+      <Tabelle lager={d} kopf={["Lieferant", "Bestellung", "FA", "Artikel", "Arbeitsgang", "Draussen", "Seit", "Zurück erwartet", "Zertifikat"]}
         leer="Im Moment ist nichts extern."
         zeilen={liste.map(({ b, p, offen }) => ({
           key: p.id, artikel: p.artikel_id, klick: () => belegOeffnen(d, neu, b), klasse: p.termin && p.termin < heute() ? "erp-rot" : "", sort: [null, null, null, null, null, null, b.datum || "", p.termin || ""],
           zellen: [lief(b), b.nr, (b.daten || {}).fa_nr || "–",
             artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : ""),
-            p.text || "", <b>{mengeText(offen)}</b>, b.datum ? datumText(b.datum) : "–", p.termin ? datumText(p.termin) : "–"],
+            p.text || "", <b>{mengeText(offen)}</b>, b.datum ? datumText(b.datum) : "–", p.termin ? datumText(p.termin) : "–", <ZertZelle liste={zert((b.daten || {}).fa_nr)} />],
         }))} />
     </section>
   );
