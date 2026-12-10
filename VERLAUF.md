@@ -8,6 +8,11 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+
+## 1.1161.1 (10. Dezember 2026): Aktive ERP-Kachel ohne gelben Balken
+
+Patrick: blau hervorheben reicht. Der gelbe Balken unten an der aktiven Kachel ist weg, sonst bleibt die Hervorhebung aus 1.1160.0.
+
 ## 1.1161.0 (10. Dezember 2026): ERP-Kopf flacher
 
 Kopf im HOFER-ERP weniger hoch (kleineres Logo, Titel, Abstände); die ovalen Felder rechts (System online, Software, Gewatec, Meine Einstellungen, Druck, Teststand) stehen in zwei Reihen nebeneinander. Auf dem Handy fliessen sie in Zeilen. PC rund 78 px statt rund 200 px hoch.

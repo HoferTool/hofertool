@@ -19631,17 +19631,17 @@ body.dunkel .umsatz-mw__zeile:hover { background: #2c3a4c; }
 /* 1.1160.0: Im HOFER-ERP sind die nicht aktiven Kacheln wieder normal (nicht mehr blass), dafür hebt
    sich die aktive Kachel deutlich ab (Patrick 10. Dezember 2026: „die nicht aktiven nicht mehr blass,
    sondern die aktive stärker hervorheben“): heller, kräftiger Verlauf, angehoben, weisser Rand mit
-   blauem Ring, Leuchten und ein gelber Balken unten als klares Zeichen, auch ohne Farbsehen. */
+   blauem Ring und Leuchten. 1.1161.1: ohne gelben Balken unten (Patrick: „blau hervorheben reicht“). */
 .erp-kachel.aktiv { transform: translateY(-3px); z-index: 1; border: 2px solid #fff; outline: 3px solid #1b5fae; outline-offset: 0;
   background: linear-gradient(135deg, #1b6fd6 0%, #2f8fff 55%, #5cb3ff 100%);
-  box-shadow: inset 0 -5px 0 #ffc83d, 0 8px 20px rgba(27,111,214,.55), 0 0 0 6px rgba(47,143,255,.22); }
+  box-shadow: 0 8px 20px rgba(27,111,214,.55), 0 0 0 6px rgba(47,143,255,.22); }
 .erp-kachel.aktiv:hover { transform: translateY(-3px); }
 .erp-kachel.aktiv .erp-kachel__titel { font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
 .erp-kachel.aktiv .erp-kachel__zeichen { filter: drop-shadow(0 0 8px rgba(255,255,255,.85)); }
 /* Oben braucht die angehobene Kachel Platz, sonst schneidet der Ring ab */
 .erp-kacheln { padding-top: 6px; }
 body.dunkel .erp-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
-  box-shadow: inset 0 -5px 0 #ffc83d, 0 0 22px rgba(124,196,255,.7), 0 0 0 6px rgba(124,196,255,.25); }
+  box-shadow: 0 0 22px rgba(124,196,255,.7), 0 0 0 6px rgba(124,196,255,.25); }
 @media (prefers-reduced-motion: reduce) { .erp-kachel.aktiv, .erp-kachel.aktiv:hover { transform: none; } }
 
 /* HOFER-ERP Kopf flacher, ovale Felder rechts in 2 Reihen nebeneinander
