@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     pg.keyboard.press("Control+z"); pg.wait_for_timeout(400)
     pruefe("Strg + Z nimmt den Wechsel zurück", taet("T100") == "Abstechen" and taet("T200") == "Vordrehen")
-    # Wiederholen (seit 1.1173.0): Strg + Y und Knopf ↷ oben
+    # Wiederholen (seit 1.1174.0): Strg + Y und Knopf ↷ oben
     pruefe("Knopf ↷ oben frei", not pg.eval_on_selector("#vor-knopf", "k => k.disabled"))
     pg.keyboard.press("Control+y"); pg.wait_for_timeout(400)
     pruefe("Strg + Y wiederholt den Wechsel", taet("T200") == "Abstechen" and taet("T100") == "Vordrehen")

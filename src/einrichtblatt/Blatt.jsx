@@ -1149,7 +1149,7 @@ function BlattFenster({ hocoNr, typId, zu, daten: start, nurLesen, gleichBearbei
     alt.meldung("Zurückgenommen.");
     return true;
   };
-  // Wiederholen (Strg + Y, Knopf ↷ oben), seit 1.1173.0
+  // Wiederholen (Strg + Y, Knopf ↷ oben), seit 1.1174.0
   const entwurfVor = () => {
     const s = verlaufVor(verlauf.current);
     if (!s) return false;

@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 const stapel = [];
 
 // Die Knöpfe ↶ ↷ oben in der Leiste zeigen, ob es etwas zum Zurücknehmen
-// oder Wiederholen gibt; sie hören auf dieses Ereignis (seit 1.1173.0).
+// oder Wiederholen gibt; sie hören auf dieses Ereignis (seit 1.1174.0).
 export function lokalGeaendert() {
   try { window.dispatchEvent(new Event("hofer-lokal-verlauf")); } catch (e) { /* egal */ }
 }
@@ -30,7 +30,7 @@ export function lokalZurueck() {
   return false;
 }
 
-// Wiederholen (Strg + Y, Strg + Umschalt + Z, Knopf ↷), seit 1.1173.0,
+// Wiederholen (Strg + Y, Strg + Umschalt + Z, Knopf ↷), seit 1.1174.0,
 // Wunsch Patrick 10. Dezember 2026: „neben rückgängig auch vorgänig“
 export function lokalVor() {
   for (let i = stapel.length - 1; i >= 0; i--) {

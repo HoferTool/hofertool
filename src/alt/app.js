@@ -187,7 +187,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1173.0";
+const APP_VERSION = "1.1174.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -528,7 +528,7 @@ function rueckLeeren() {
   knopfRueckgaengigZeigen();
 }
 
-// Wiederholen (seit 1.1173.0, Wunsch Patrick 10. Dezember 2026: „neben
+// Wiederholen (seit 1.1174.0, Wunsch Patrick 10. Dezember 2026: „neben
 // rückgängig auch vorgänig, oben in der Leiste, beides als Symbole“).
 // Vor jedem Zurücknehmen liest die App, wie es jetzt ist, und legt die
 // Gegen-Schritte hier ab; Strg + Y, Strg + Umschalt + Z oder der Knopf ↷
@@ -836,7 +836,7 @@ function textfeldUnveraendert(el) {
   return textfeldStart.get(el) === el.value;
 }
 
-// Strg + Y bzw. Strg + Umschalt + Z: Wiederholen (seit 1.1173.0). In einem
+// Strg + Y bzw. Strg + Umschalt + Z: Wiederholen (seit 1.1174.0). In einem
 // Textfeld, in dem getippt wurde, wiederholt der Browser den Text.
 document.addEventListener("keydown", (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;

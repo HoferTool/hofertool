@@ -397,7 +397,7 @@ function Geruest() {
           aria-label="Rückgängig" onClick={() => alt.knopfZurueckDruck()}>
           {/* Gebogener Pfeil zurück im Strich der Suche statt des Schriftzeichens ↶,
               das je nach Gerät anders aussah (Wunsch 6. Oktober 2026).
-              Seit 1.1173.0 nur noch Symbole, daneben ↷ Wiederholen (Wunsch
+              Seit 1.1174.0 nur noch Symbole, daneben ↷ Wiederholen (Wunsch
               Patrick 10. Dezember 2026: „neben rückgängig auch vorgänig, sybole beides“) */}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

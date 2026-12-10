@@ -2,7 +2,7 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
-- **1.1173.0** (10. Dezember 2026): Oben in der Leiste ↶ Rückgängig und neu ↷ Wiederholen als Symbole; Strg + Y / Strg + Umschalt + Z wiederholt, auch in Entwürfen (Einrichtblatt, Prüfung, Rechner).
+- **1.1174.0** (10. Dezember 2026): Oben in der Leiste ↶ Rückgängig und neu ↷ Wiederholen als Symbole; Strg + Y / Strg + Umschalt + Z wiederholt, auch in Entwürfen (Einrichtblatt, Prüfung, Rechner).
 - **1.1169.2** (10. Dezember 2026): Lieferschein anlegen: die Excel-Prüfbericht-Vorlage kommt auch ohne FA-Charge am Lager, über den Artikel der Zeile; die Vorlage erscheint je Zeile nur, wenn keines ihrer FAs ein Protokoll hat.
 - **1.1169.1** (10. Dezember 2026): FA Übersicht: auch alte Gewatec-FAs (nicht im ERP, nicht auf der Planwand) finden die Excel-Vorlage über den Artikel ihrer Position (`hocoVon` in `useZertifikateJeFa`).
 - **1.1169.0** (10. Dezember 2026): Logistik-Listen: hat eine FA noch kein Prüfprotokoll, steht in der Spalte „Zertifikat / Prüfbericht“ die Excel-Prüfbericht-Vorlage der HOCO Nr. (📑 Vorlage, aus `pruefbericht_dateien`, HOCO Nr. aus Planwand-Auftrag oder Artikel des FA), Antippen zeigt sie im Excel-Betrachter.

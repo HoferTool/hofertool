@@ -1,4 +1,4 @@
-# Rückgängig ↶ und Wiederholen ↷ oben in der Leiste (seit 1.1173.0):
+# Rückgängig ↶ und Wiederholen ↷ oben in der Leiste (seit 1.1174.0):
 # Löschen, Zurücknehmen, Wiederholen, per Knopf und mit Strg + Y /
 # Strg + Umschalt + Z; eine neue Änderung leert Wiederholen.
 import time
