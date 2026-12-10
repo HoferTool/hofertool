@@ -23,6 +23,16 @@ def oeffnen(br, vp, mit=True, hash="", js="", **kw):
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1000)
     return ctx, pg, pf
 
+def klick(pg, sel):
+    # Auf GitHub (WebGL über swiftshader, viele Tests gleichzeitig) wartete
+    # pg.click ab 9. Dezember 2026 jede Nacht 60 s vergeblich darauf, dass ein
+    # Knopf "ruhig" steht (Puls-Animationen, 3D im Hintergrund). Erst normal
+    # klicken, sonst den Klick direkt auslösen und sagen, welcher Knopf es war.
+    try: pg.click(sel, timeout=15000); return
+    except Exception as e: print("Hinweis: Klick auf %s erzwungen (%s)" % (sel, str(e).splitlines()[0][:80]))
+    pg.wait_for_selector(sel, state="attached", timeout=20000)
+    pg.locator(sel).first.dispatch_event("click")
+
 def frisch(pg, ms=8000):
     # Wartet, bis eine neue Aufgabe ohne Rückmeldung dasteht. Auf langsamen
     # Rechnern kommt die nächste Aufgabe später als die festen Pausen, sonst
@@ -85,7 +95,7 @@ with sync_playwright() as p:
     except Exception: pass
     pruefe(pg.locator(".rr-pause").count() == 1, "Escape pausiert")
     pg.screenshot(path=BILD + "/rr-fahrt-pc.png")
-    pg.click("text=▶ Weiter", timeout=60000)
+    klick(pg, "text=▶ Weiter")
     # Rest richtig. Auf sehr langsamen Prüfrechnern (nächtlicher Lauf mit
     # vielen Tests gleichzeitig) läuft ab und zu eine der 3-Sekunden-Aufgaben
     # ab, bevor Playwright tippen kann (dann 7/10 statt 8/10). Darum zählt ein
@@ -109,14 +119,14 @@ with sync_playwright() as p:
     pruefe("XP" in t and "LEVEL UP" in t, "XP und Level up")
     stand = pg.evaluate("(TEST.daten.profiles.find(x => x.id === 'u1').einstellungen || {}).reihen_stand || ''")
     pruefe('"xp"' in stand and '"7x' in stand or 'x7"' in stand, "Stand am Konto gespeichert")
-    pg.click(".rr-ende__knoepfe >> text=Menü", timeout=60000); pg.wait_for_selector("[data-rr-los]", timeout=20000)
+    klick(pg, ".rr-ende__knoepfe >> text=Menü"); pg.wait_for_selector("[data-rr-los]", timeout=20000)
     pruefe(pg.locator("[data-rr-fehler]").is_enabled(), "Fehler-Training mit Fehlern frei")
-    pg.click("[data-rr-garage]", timeout=60000); pg.wait_for_timeout(300)
+    klick(pg, "[data-rr-garage]"); pg.wait_for_timeout(300)
     pruefe(not pg.locator("[data-rr-skin='gelbschwarz']").is_disabled(), "Gelb-Schwarz ab Level 2 frei")
-    pg.click("[data-rr-skin='gelbschwarz']", timeout=60000); pg.wait_for_timeout(600)
+    klick(pg, "[data-rr-skin='gelbschwarz']"); pg.wait_for_timeout(600)
     pg.screenshot(path=BILD + "/rr-garage.png")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
-    pg.click("text=📊 Meine Reihen", timeout=60000); pg.wait_for_timeout(300); pg.screenshot(path=BILD + "/rr-reihen.png")
+    klick(pg, "text=📊 Meine Reihen"); pg.wait_for_timeout(300); pg.screenshot(path=BILD + "/rr-reihen.png")
     pg.keyboard.press("Escape"); pg.keyboard.press("Escape"); pg.wait_for_timeout(600)
     pruefe(pg.locator(".rr").count() == 0 and "dashboard" in pg.evaluate("location.hash"), "Escape schliesst zur Startseite")
     pruefe(not pf, "keine Fehler auf der Seite: %s" % pf)

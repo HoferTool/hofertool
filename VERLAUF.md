@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1159.6 (10. Dezember 2026): Prüfung „reihen“ robuster
+
+Auf GitHub scheiterte `reihen` seit 9. Dezember jedes Mal, auch allein, mit einem Klick, der 60 s auf einen ruhig stehenden Knopf wartete (WebGL über swiftshader, Puls-Animationen). Die Knöpfe Weiter, Menü, Look, Gelb-Schwarz und Meine Reihen klickt der Test jetzt über `klick()`: erst normal mit 15 s, sonst den Klick direkt auslösen und einen Hinweis ausgeben. App unverändert.
+
 ## 1.1155.3 (9. Dezember 2026): Umsatzentwicklung rechnet Teillieferungen richtig
 - 1.1155.2 zurückgenommen (Patrick: „Richtig rechnen“): Teillieferungen aus dem Gewatec auf eine offene Fälligkeit werden im Auftragsbestand wieder abgezogen. Das Gewatec-Blatt zählt sie doppelt (geliefert/fakturiert und im Bestand), das HOFER-ERP nicht; darum liegt der Bestand bewusst tiefer als im Gewatec.
 
