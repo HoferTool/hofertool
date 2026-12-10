@@ -53,9 +53,10 @@ with sync_playwright() as p:
     if html:
         for t in ["FERTIGUNGS-AUFTRAG", "2026008700", "Drehen komplett", "Härten", "ZA extern", "Programm 4711", "Progr. Nr. 11/3", "Muster AG", "Lager-FA",
                   "gratfrei", "Keyence 100%", "Mat.-Attest beilegen", "Prüfbericht beilegen", "Verp. Art: Renfer TA00522", "chargenrein",
-                  "Tristan Muster", "Gemeldet: 5'500 Stk", "jfe", "Datum / Visum", "Leitzahl", "6.62 g", "CW400J", "Stangen", "Stk.-Zeit 80 s", "Maschine einrichten", "Erstteilprüfung", "1000 Kontrolle"]:
+                  "Tristan Muster", "Gemeldet: 5'500 Stk", "jfe", "Datum / Visum", "Leitzahl", "6.62 g", "CW400J", "Stangen", "Stk.-Zeit 80 s", "Rüsten 5 h", "Maschine einrichten", "Erstteilprüfung", "1000 Kontrolle"]:
             pruefe("Blatt enthält " + t, t in html)
         pruefe("Reihenfolge wie Arbeitsplan", html.index("Material bereitstellen") < html.index("Maschine einrichten") < html.index("Erstteilprüfung") < html.index("Drehen komplett"))
+        pruefe("Rüsten bei Einrichten, nicht bei Drehen", html.index("Maschine einrichten") < html.index("Rüsten 5 h") < html.index("Erstteilprüfung") and html.count("Rüsten") == 1)
         pruefe("keine Strichcodes", "<svg class='code39'" not in html)
         # Vorschriften beim richtigen Arbeitsgang: gratfrei nach Drehen, vor Härten; Verpackung nach Endkontrolle
         pruefe("gratfrei beim Drehen", html.index("Drehen komplett") < html.index("gratfrei<") < html.index("Härten"))

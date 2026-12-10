@@ -408,9 +408,15 @@ function faAuftragBlatt(f) {
         const proTag = f.menge / tage;
         lz.push(zahl1(proTag, 0) + " Stk./Tag · " + zahl1(proTag * Number(x.te) / 3600, 1) + " h/Tag", zahl1(tage, 1) + " Tage geplant");
       } else if (f.menge) lz.push(zahl1(f.menge * Number(x.te) / 3600, 1) + " h Laufzeit");
-    } else if (Number(x.te) > 0) lz.push("Zeit " + zahl1(Number(x.te), 1) + " s/Stk");
-    if (Number(x.ruest) > 0) lz.push("Rüsten " + zahl1(Number(x.ruest), 2) + " h");
-    if (x.pauschal) lz.push("Pauschal " + x.pauschal + " " + (x.pauschal_einheit || "Tage"));
+    }
+    // Zeiten nur bei Drehen komplett, Rüsten nur bei Maschine einrichten (Patrick 10. Dezember 2026:
+    // „vergiss das rüsten in drehen komplett. mach nur zeitangaben in drehen komplett, in den anderen
+    // arbeitsgängen nicht. ausser bei maschine einrichten das rüsten“). Im Gewatec-Arbeitsplan steht die
+    // Rüstzeit beim Drehen: hat Einrichten keine eigene, gilt die vom Drehen.
+    if (art === "einrichten") {
+      const r = Number(x.ruest) || Number((ag[iDreh] || {}).ruest) || 0;
+      if (r > 0) lz.push("Rüsten " + zahl1(r, 2) + " h");
+    }
     // Datum / Visum: elektronische Signatur nach Abschluss
     const s = sigs[i] || {};
     let sig = "";
