@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import { alt, useDaten, useGemerkt } from "../bruecke.jsx";
 import {
   paareRechnen, tageRechnen, stand, stempeln, stempelLaden, uhrzeit, dauerText, tagVon,
-  montag, tagePlus, ausFeldern, sollTag, abwesendeTage, freierTag, ferienStand, fehlerSuchen, feiertageEintragen, feiertageLaden, saldoRechnen, saldoVerlauf, ferienStufenLaden, buchungenLaden, minutenJeFerientag, jubilaeen, STEMPELARTEN, stempelartName, BUCHUNGSARTEN, buchungsartName, buchungSichtbar } from "../daten/zeit.js";
+  montag, tagePlus, ausFeldern, sollTag, abwesendeTage, freierTag, ferienStand, fehlerSuchen, feiertageEintragen, feiertageLaden, saldoRechnen, saldoVerlauf, stundenVerlauf, ferienStufenLaden, buchungenLaden, minutenJeFerientag, jubilaeen, STEMPELARTEN, stempelartName, BUCHUNGSARTEN, buchungsartName, buchungSichtbar } from "../daten/zeit.js";
 import { zeitApp, istTerminal, terminalSetzen } from "./zeit/app.js";
 import { feiertageOeffnen, stufenOeffnen } from "./zeit/Feiertage.jsx";
 import { profilOeffnen } from "./zeit/Profil.jsx";
@@ -225,24 +225,11 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
     if (d < heute) soll += sollTag(d, einst, abw);
   });
   const heuteMin = tage.get(heute) ? tage.get(heute).minuten : 0;
-  // Stundenlohn: aufgelaufene Stunden im Monat je Tag (seit 1.635.0,
-  // Wunsch Patrick 18. November 2026: „die Stundenlöhner sollen ihre
-  // aufgelaufenen Stunden auch sehen“). Zählt ab dem 1. des Monats, auch
-  // wenn die Woche vorher anfängt, und nur bis heute.
+  // Stundenlohn: Stunden-Saldo je Tag, läuft über die Monate weiter und
+  // sinkt nur mit „Auszahlung Stundenlohn“ (seit 1.1162.0, vorher ab dem
+  // 1. jedes Monats bei 0, Wunsch Patrick 10. Dezember 2026)
   const stundenlohn = !!einst && einst.lohnart === "stunde";
-  const aufgelaufen = new Map();
-  if (stundenlohn && liste.length) {
-    const ab = liste[0].slice(0, 8) + "01";
-    let summe = 0, monat = "";
-    for (let d = alt.ausIso(ab); alt.isoDatum(d) <= liste[liste.length - 1] && alt.isoDatum(d) <= heute; d = tagePlus(d, 1)) {
-      const iso = alt.isoDatum(d);
-      if (iso.slice(0, 7) !== monat) { monat = iso.slice(0, 7); summe = 0; }
-      summe += tage.get(iso) ? tage.get(iso).minuten : 0;
-      // Ausbezahlte Stunden (nur der Admin bucht sie) gehen an ihrem Tag weg
-      for (const b of buchungen || []) if (b.art === "auszahlung_stunden" && b.datum === iso) summe += Number(b.minuten) || 0;
-      if (iso >= liste[0]) aufgelaufen.set(iso, summe);
-    }
-  }
+  const aufgelaufen = stundenlohn ? stundenVerlauf(einst, stempelAlle, buchungen) : new Map();
   const spalte = saldo ? verlauf : aufgelaufen;
   const mitSpalte = !!saldo || stundenlohn;
   const zeileArt = saldo ? " ze-zeile--saldo" : (stundenlohn ? " ze-zeile--std" : "");
@@ -355,6 +342,11 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
           <b className={"ze-kachel__zahl " + (saldo.min < 0 ? "ze-minus" : "ze-plus")} id="ze-gleitzeit">{dauerText(saldo.min)}</b>
           <span className="klein">{saldo.ab ? "seit " + alt.kurzDatum(saldo.ab) : ""}</span>
         </div>}
+        {stundenlohn && aufgelaufen.size > 0 && <div className="karte ze-kachel">
+          <span className="klein">Stunden-Saldo</span>
+          <b className="ze-kachel__zahl" id="ze-stunden-saldo">{dauerText([...aufgelaufen.values()].pop())}</b>
+          <span className="klein">noch nicht ausbezahlt, seit {alt.kurzDatum([...aufgelaufen.keys()][0])}</span>
+        </div>}
         <div className="karte ze-kachel" id="ze-ferien">
           <span className="klein">Ferien {jahr}</span>
           <b className={"ze-kachel__zahl" + (fe.rest < 0 ? " ze-minus" : "")} id="ze-ferien-rest">{alt.zahlText(fe.rest)} Tage übrig</b>
@@ -376,14 +368,14 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
 
       {saldo && <GleitzeitVerlauf verlauf={verlauf} liste={liste} heute={heute} zumTag={zumTag} />}
       {stundenlohn && <GleitzeitVerlauf verlauf={aufgelaufen} liste={liste} heute={heute} zumTag={zumTag}
-        titel="Aufgelaufene Stunden im Monat" />}
+        titel="Stunden-Saldo (bis zur Auszahlung)" />}
 
       <section className="karte ze-tage">
         <div className={"ze-zeile ze-zeile--kopf klein" + zeileArt}>
           <span>Tag</span><span>Stempelungen</span><span className="ze-zahl">Ist</span>
           {monatslohn && <><span className="ze-zahl">Soll</span><span className="ze-zahl">Diff.</span></>}
           {saldo && <span className="ze-zahl">Gleitzeit</span>}
-          {stundenlohn && <span className="ze-zahl">Im Monat</span>}
+          {stundenlohn && <span className="ze-zahl">Saldo</span>}
         </div>
         {liste.map((d) => {
           const t = tage.get(d);
@@ -961,7 +953,7 @@ function buchungText(b) {
 
 // ---------- Buchungen nur für den Admin von HOFERTIME ----------
 // Auszahlung Überstunden (Gleitzeit weg), Auszahlung Stundenlohn (weg von
-// den aufgelaufenen Stunden im Monat), Korrektur Gleitzeit und Korrektur
+// dem Stunden-Saldo, der sonst weiterläuft), Korrektur Gleitzeit und Korrektur
 // Ferien (beides plus oder minus). Wunsch Patrick 19. November 2026; die
 // Person sieht sie nicht. Geschrieben direkt in zeit_buchungen, das darf
 // nur zeit_admin().

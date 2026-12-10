@@ -165,18 +165,24 @@ with sync_playwright() as p:
     pruefe(not pf, "keine Fehler im Browser: %s" % pf)
     br.close()
 
-    # Stundenlohn: aufgelaufene Stunden im Monat (seit 1.635.0)
-    sl = [{"id": "h1", "person_id": "u1", "art": "kommen", "zeit": iso(tag_fehlt, "07:00:00"), "quelle": "pc"},
-          {"id": "h2", "person_id": "u1", "art": "gehen", "zeit": iso(tag_fehlt, "11:00:00"), "quelle": "pc"},
-          {"id": "h3", "person_id": "u1", "art": "kommen", "zeit": iso(heute.replace(day=1).isoformat(), "08:00:00"), "quelle": "pc"},
-          {"id": "h4", "person_id": "u1", "art": "gehen", "zeit": iso(heute.replace(day=1).isoformat(), "10:00:00"), "quelle": "pc"}]
-    br, pg, pf = start(p, "admin", extra="TEST.daten.zeit_stempel = %s; TEST.daten.zeit_personen[0].lohnart = 'stunde';" % json.dumps(sl))
+    # Stundenlohn: Stunden-Saldo läuft über den Monat hinaus weiter und sinkt
+    # nur mit „Auszahlung Stundenlohn“ (seit 1.1162.0, vorher je Monat ab 0)
+    erster = heute.replace(day=1).isoformat()
+    vormonat = (heute.replace(day=1) - timedelta(days=5)).isoformat()
+    sl = [{"id": "h1", "person_id": "u1", "art": "kommen", "zeit": iso(vormonat, "07:00:00"), "quelle": "pc"},
+          {"id": "h2", "person_id": "u1", "art": "gehen", "zeit": iso(vormonat, "10:00:00"), "quelle": "pc"},
+          {"id": "h3", "person_id": "u1", "art": "kommen", "zeit": iso(erster, "08:00:00"), "quelle": "pc"},
+          {"id": "h4", "person_id": "u1", "art": "gehen", "zeit": iso(erster, "10:00:00"), "quelle": "pc"}]
+    bu = [{"id": "b1", "person_id": "u1", "datum": erster, "art": "auszahlung_stunden", "minuten": -60, "tage": 0}]
+    br, pg, pf = start(p, "admin", extra="TEST.daten.zeit_stempel = %s; TEST.daten.zeit_buchungen = %s; TEST.daten.zeit_personen[0].lohnart = 'stunde'; TEST.daten.zeit_personen[0].saldo_start_tag = '%s'; TEST.daten.zeit_personen[0].saldo_start_min = 0;"
+                       % (json.dumps(sl), json.dumps(bu), (heute.replace(day=1) - timedelta(days=10)).isoformat()))
     pg.evaluate("location.hash='#/zeit'"); pg.wait_for_selector("#ze-knopf")
     pg.click("#ze-monat"); pg.wait_for_timeout(600)
-    pruefe(pg.locator("section#ze-verlauf").count() == 1 and "Aufgelaufene Stunden" in pg.inner_text("section#ze-verlauf"), "Stundenlohn: Grafik aufgelaufene Stunden")
+    pruefe(pg.locator("section#ze-verlauf").count() == 1 and "Stunden-Saldo" in pg.inner_text("section#ze-verlauf"), "Stundenlohn: Grafik Stunden-Saldo")
     z = pg.locator("[data-ze-saldotag='%s']" % heute.isoformat())
-    erwartet = "6:00 h" if tag_fehlt >= heute.replace(day=1).isoformat() and tag_fehlt != heute.replace(day=1).isoformat() else ("4:00 h" if tag_fehlt >= heute.replace(day=1).isoformat() else "2:00 h")
-    pruefe(z.count() == 1 and z.inner_text().strip() == erwartet, "Stundenlohn: Im Monat heute %s (erwartet %s)" % (z.inner_text().strip() if z.count() else "-", erwartet))
+    pruefe(z.count() == 1 and z.inner_text().strip() == "4:00 h", "Stundenlohn: Saldo heute %s (erwartet 4:00 h = 3 h Vormonat + 2 h − 1 h ausbezahlt)" % (z.inner_text().strip() if z.count() else "-"))
+    k = pg.locator("#ze-stunden-saldo")
+    pruefe(k.count() == 1 and k.inner_text().strip() == "4:00 h", "Stundenlohn: Kachel Stunden-Saldo %s" % (k.inner_text().strip() if k.count() else "-"))
     pg.screenshot(path=BILD + "/zeit-stundenlohn.png", full_page=True)
     pruefe(not pf, "keine Fehler im Browser: %s" % pf)
     br.close()

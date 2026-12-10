@@ -466,6 +466,35 @@ export function saldoRechnen(einst, stempelAlle, ferien, name, buchungen) {
 }
 
 
+// Stunden-Saldo der Stundenlöhner (seit 1.1162.0, Wunsch Patrick
+// 10. Dezember 2026: „warum starten bei Stundenlöhnern die Stunden jeden
+// Monat von vorne? … ich werde die Buchung Auszahlung Stundenlohn selber
+// vornehmen“). Vorher zählten die „aufgelaufenen Stunden“ je Monat ab dem
+// 1. und fingen am Monatsanfang bei 0 an, weil man annahm, jeder Monat
+// werde ausbezahlt. Jetzt läuft der Stand durch: ab „Zählen ab“ im Profil
+// (sonst erste Stempelung) mit dem Übertrag, plus gearbeitete Stunden,
+// minus die Buchungen „Auszahlung Stundenlohn“ an ihrem Tag.
+// Liefert Map Datum → Minuten am Abend, bis heute.
+export function stundenVerlauf(einst, stempelAlle, buchungen) {
+  const aus = new Map();
+  if (!einst || einst.lohnart !== "stunde") return aus;
+  const heute = alt.isoDatum(new Date());
+  const erster = einst.saldo_start_tag || (stempelAlle[0] && tagVon(stempelAlle[0].zeit));
+  if (!erster) return aus;
+  const tage = tageRechnen(paareRechnen(stempelAlle), einst);
+  const jeTag = new Map();
+  for (const b of buchungen || []) {
+    if (b.art !== "auszahlung_stunden" || b.datum < erster || b.datum > heute) continue;
+    jeTag.set(b.datum, (jeTag.get(b.datum) || 0) + (Number(b.minuten) || 0));
+  }
+  let min = Number(einst.saldo_start_min) || 0;
+  for (let d = erster; d <= heute; d = alt.plusTage(d, 1)) {
+    min += (tage.get(d) ? tage.get(d).minuten : 0) + (jeTag.get(d) || 0);
+    aus.set(d, min);
+  }
+  return aus;
+}
+
 // Ferienstufen nach Alter und Umbuchungen einer Person
 export async function ferienStufenLaden() {
   const r = await alt.zeitlimit(alt.db.from("zeit_ferienstufen").select("ab_alter, tage").order("ab_alter"), 8000, "Ferienstufen")

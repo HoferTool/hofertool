@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { alt } from "../../bruecke.jsx";
 import {
-  uhrzeit, dauerText, saldoRechnen, ferienStand, abwesendeTage, feiertageEintragen, feiertageLaden,
+  uhrzeit, dauerText, saldoRechnen, stundenVerlauf, ferienStand, abwesendeTage, feiertageEintragen, feiertageLaden,
   tageRechnen, paareRechnen, montag, tagePlus,
 } from "../../daten/zeit.js";
 import { terminalSetzen } from "./app.js";
@@ -251,6 +251,8 @@ async function saldoHolen(person) {
     heute: tage.get(heute) ? tage.get(heute).minuten : 0,
     woche,
     stunde: !!einst && einst.lohnart === "stunde",
+    // Stunden-Saldo der Stundenlöhner, läuft bis zur Auszahlung weiter (1.1162.0)
+    stunden: [...stundenVerlauf(einst, stempel, buchungen).values()].pop() ?? null,
   };
 }
 
@@ -390,6 +392,11 @@ export default function Panel() {
             <span>Ferien übrig {new Date().getFullYear()}</span>
             <b id="ze-panel-ferien">{alt.zahlText(saldo.ferien.rest)} Tage</b>
             <span className="klein">bezogen {saldo.ferien.bezogen} · geplant {saldo.ferien.geplant}</span>
+          </div>}
+          {saldo.stunden != null && <div className="ze-panel__wert">
+            <span>Stunden-Saldo</span>
+            <b id="ze-panel-stunden">{dauerText(saldo.stunden)}</b>
+            <span className="klein">noch nicht ausbezahlt</span>
           </div>}
           <div className="ze-panel__wert"><span>Heute</span><b>{dauerText(saldo.heute)}</b></div>
           <div className="ze-panel__wert"><span>Diese Woche</span><b>{dauerText(saldo.woche)}</b></div>

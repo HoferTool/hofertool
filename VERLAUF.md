@@ -2,6 +2,7 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+- **1.1162.0** (10. Dezember 2026): HOFERTIME, Stunden-Saldo der Stundenlöhner läuft über die Monate weiter und sinkt nur mit „Auszahlung Stundenlohn“ (vorher jeden Monat ab 0); Profil zeigt auch beim Stundenlohn „Zählen ab“ und Übertrag; Catherine Affolter Übertrag −0:35 h per 18.11. und Auszahlung 115 h am 17.11. aus dem alten System eingetragen.
 
 
 

@@ -129,15 +129,17 @@ function Fenster({ zu, personId, name, einst, neu }) {
           <p className="klein" id="ze-p-summe">Woche: {dauerText(Math.round(summe * 60))}
             {eigeneTage ? " (je Tag eingetragen, Pensum zählt dann nicht)" : ""}</p>
         </fieldset>}
-        {monat && <fieldset className="ze-profil__teil">
-          <legend>Gleitzeit</legend>
+        {/* Auch beim Stundenlohn: Start und Übertrag des Stunden-Saldos
+            (seit 1.1162.0, läuft über die Monate weiter) */}
+        <fieldset className="ze-profil__teil">
+          <legend>{monat ? "Gleitzeit" : "Stunden-Saldo (bis zur Auszahlung)"}</legend>
           <div className="ze-profil__zwei">
             <label className="feld"><span>Saldo zählen ab (leer = 1. Januar)</span>
               <input type="date" value={w.start} onChange={setz("start")} id="ze-p-start" /></label>
             <label className="feld"><span>Übertrag an diesem Tag (Std., z.B. 12.5 oder -3)</span>
               <input inputMode="decimal" value={w.uebertrag} onChange={setz("uebertrag")} id="ze-p-uebertrag" /></label>
           </div>
-        </fieldset>}
+        </fieldset>
         <fieldset className="ze-profil__teil">
           <legend>Ferienguthaben</legend>
           <div className="ze-profil__zwei">
