@@ -60,6 +60,12 @@ with sync_playwright() as p:
     z = zellen(pg)
     pruefe(z and z[0].get("Lagerbestand") == "10099-0411: 400", "Bestellungen: Bestand: %s" % (z[:1],))
 
+    # Lieferschein anlegen: eigene Spalte „Am Lager“ (je Index), darum nur der Platz dazu (1.1166.5)
+    pg.click("[data-erp-reiter='logistik']"); pg.wait_for_timeout(400)
+    pg.click("[data-logi-kachel='ls-neu']"); pg.wait_for_timeout(500)
+    k = pg.evaluate("() => [...document.querySelectorAll(\"[data-logi-funktion='ls-neu'] thead th\")].map(x => x.innerText.replace(/[▲▼]/g, '').trim())")
+    pruefe("Am Lager" in k and "Lagerplatz" in k and "Lagerbestand" not in k, "Lieferschein anlegen: nur eine Bestandsspalte: %s" % k)
+
     # Artikel-Stamm: Bestand an alter Stelle, Platz daneben
     pg.click("[data-erp-reiter='stamm']"); pg.wait_for_timeout(300)
     pg.click("[data-erp-stamm='artikel']"); pg.wait_for_timeout(400)
