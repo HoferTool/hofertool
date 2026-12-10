@@ -119,10 +119,21 @@ with sync_playwright() as p:
     w = pg.evaluate("(jid) => { const r = (TEST.daten.prod_selbstpruefung || []).find(x => x.job_id === jid); return r && r.werte && r.werte._lehren; }", jid)
     if not w or len(w.get("liste", [])) != 2: fehler.append("Nicht gespeichert: " + str(w))
     elif w["liste"][0].get("pm_id") != "pm1" or w["liste"][1].get("pm_id"): fehler.append("Falsch gespeichert: " + str(w))
-    if "Prüfstift 2.95" not in k.inner_text(): fehler.append("Kachel zeigt Lehren nicht: " + k.inner_text())
+    if "2 Prüfmittel" not in k.inner_text(): fehler.append("Kachel zeigt Lehren nicht: " + k.inner_text())
     # Wieder öffnen: Auswahl ist noch da
     k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
     if "2.95" not in pg.inner_text("[data-pplgewaehlt]") or "4711" not in pg.inner_text("[data-pplreihewahl='0']"): fehler.append("Auswahl beim Wiederöffnen weg")
+    # Seit 1.1172.0: „✓ Ausgefüllt“ bestätigt das Blatt von Hand mit Visum
+    pg.click("[data-pplfertig]"); pg.wait_for_selector(".dialog-huelle select", timeout=5000)
+    sel = pg.locator(".dialog-huelle select").last
+    opts = [o for o in sel.locator("option").evaluate_all("os => os.map(o => o.value)") if o]
+    if opts: sel.select_option(opts[0])
+    pg.locator(".dialog-huelle button", has_text="Bestätigen").last.click(); pg.wait_for_timeout(1000)
+    r = pg.evaluate("(jid) => (TEST.daten.prod_selbstpruefung || []).find(x => x.job_id === jid)", jid)
+    if not opts: fehler.append("Keine Visa zur Wahl")
+    elif not r or not r.get("erledigt_am") or r.get("visum") != opts[0]: fehler.append("Ausgefüllt nicht gespeichert: " + str(r and {k: r.get(k) for k in ("visum", "erledigt_am")}))
+    if "Ausgefüllt" not in k.inner_text(): fehler.append("Kachel zeigt Ausgefüllt nicht: " + k.inner_text())
+    k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
     pg.click("[data-pplehren] [data-nein]"); pg.wait_for_timeout(300)
     pg.click("#pad [data-padzu]"); pg.wait_for_timeout(400)
     # QS stellt auf läuft: Meldung im Pad, Kachel wieder Art. Info

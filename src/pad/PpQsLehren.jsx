@@ -179,6 +179,7 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
         <button type="button" className="knopf knopf--still" data-nein="" onClick={() => fertig(null)}>Abbrechen</button>
         {mitProtokoll ? <button type="button" className="knopf" data-ppldruck="" onClick={() => ergebnis("drucken")}>🖨 Protokoll</button> : null}
         <button type="button" className="knopf knopf--haupt" data-pplok="" onClick={() => ergebnis("speichern")}>Speichern</button>
+        <button type="button" className="knopf knopf--haupt" data-pplfertig="" title="Das von Hand ausgefüllte Protokoll mit Visum bestätigen" onClick={() => ergebnis("fertig")}>✓ Ausgefüllt</button>
       </div>
     </div>
   );

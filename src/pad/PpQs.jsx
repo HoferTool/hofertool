@@ -32,9 +32,11 @@ export function PpQsKachel({ j, m }) {
   const masse = stamm ? prodMasse(stamm.zeilen || []) : null;
   const zahl = (masse || []).filter((z) => z.abschnitt === undefined).length;
   const lehren = (prod && prod.werte && prod.werte._lehren && prod.werte._lehren.liste) || [];
+  const fertig = !!(prod && prod.erledigt_am);
   let wert;
   if (!masse) wert = <span className="pad-leer">wird geladen …</span>;
   else if (laeuft) wert = <>wird erstellt …</>;
+  else if (fertig) wert = <>✓ Ausgefüllt</>;
   else if (lehren.length) wert = <>✓ Lehren angegeben</>;
   else if (!zahl) wert = <span className="pad-leer">keine Prüfmasse</span>;
   else wert = <>🖨 Protokoll</>;
@@ -54,14 +56,36 @@ export function PpQsKachel({ j, m }) {
           }
         }
         if (r.was === "drucken") await ppQsDrucken(j, m);
+        // „✓ Ausgefüllt“ (seit 1.1172.0, Patrick 10. Dezember 2026: „wie soll man bestätigen,
+        // dass man es ausgefüllt hat, weil wir es von Hand ausfüllen“): Visum wählen, gemerkt in
+        // prod_selbstpruefung (visum, erledigt_am); die QS sieht es beim Erstteil-Protokoll.
+        if (r.was === "fertig") await ausgefuellt(j, setProd);
         setLaeuft(false);
       }}>
-      <span className="pad-name">PP QS · antippen</span>
+      <span className="pad-name">PP QS</span>
       <span className="pad-wert">{wert}</span>
-      <span className="pad-artinfo-laenge">{lehren.length ? lehrenText(lehren)
-        : zahl ? "Erstteilprüfung: " + zahl + " Masse, Lehre angeben" : "Erstteilprüfung · Lehre angeben"}</span>
+      {/* Kurz (Patrick 10. Dezember 2026: „der Button hat zu viel Text“); die Lehren im Titel beim Darüberfahren */}
+      <span className="pad-artinfo-laenge" title={lehren.length ? lehrenText(lehren) : ""}>{fertig ? "Visum " + (prod.visum || "?")
+        : [zahl ? zahl + " Masse" : "", lehren.length ? lehren.length + " Prüfmittel" : ""].filter(Boolean).join(" · ") || "Erstteilprüfung"}</span>
     </div>
   );
+}
+
+// Bestätigt das von Hand ausgefüllte Protokoll mit Visum (eigenes Kürzel vorgewählt)
+async function ausgefuellt(j, setProd) {
+  if (!alt.darfSchreiben()) { alt.meldung("Nur mit Schreibrecht.", "warn"); return; }
+  const { visaLaden } = await import("../seiten/qs/FaKontrollen.jsx");
+  const visa = await visaLaden();
+  const ich = String((alt.meineInitialen && alt.meineInitialen()) || "").trim().toUpperCase();
+  const e = await alt.dialogFelder({ titel: "Protokoll ausgefüllt · " + j.job_number, bestaetigen: "✓ Bestätigen",
+    felder: [{ name: "visum", label: "Visum", pflicht: true, wert: visa.some((v) => v.k === ich) ? ich : "",
+      auswahl: [["", "– wählen –"], ...visa.map((v) => [v.k, v.k + (v.name ? " · " + v.name : "")])] }] });
+  if (!e || !e.visum) return;
+  try {
+    const { prodSpeichern } = await import("../daten/prodSelbst.js");
+    setProd(await prodSpeichern(j, { visum: e.visum, erledigt_am: new Date().toISOString() }));
+    alt.meldung("PP QS ausgefüllt, Visum " + e.visum + ".", "gut");
+  } catch (f) { alt.meldung((tabelleFehlt(f) ? "Tabelle für PP QS fehlt noch. " : "Speichern ging nicht: ") + alt.fehlertext(f), "fehler"); }
 }
 
 // Leeres Protokoll für ein Teil mit Notizfeld (leerProtokoll.js), öffnet im Betrachter
