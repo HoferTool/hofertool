@@ -20,6 +20,7 @@ import { GFenster } from "./Stamm.jsx";
 import { zertifikateLesen, faBestellungen } from "./Zertifikate.jsx";
 import { lsDruckenMit, lsDrucken } from "./formulare.js";
 import { pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
+import { endkontrolleStand } from "../../daten/endkontrolleStand.js";
 
 export function beilagenFragen(d, ls) {
   fensterOeffnen((zu) => <Beilagen d={d} ls={ls} zu={zu} />);
@@ -33,6 +34,7 @@ async function beilagenSuchen(d, ls) {
   const pos = (d.positionen || []).filter((p) => p.beleg_id === ls.id);
   const fas = [...new Set(pos.map((p) => (p.daten || {}).charge).filter(Boolean))];
   const liste = [];
+  let endHinweis = [];
   // Rohmaterialzertifikate
   const beNrn = new Set();
   for (const nr of fas) {
@@ -55,6 +57,8 @@ async function beilagenSuchen(d, ls) {
     try {
       const r = await alt.zeitlimit(alt.db.from("pruefprotokolle").select("*").in("fa_nr", fas), 15000, "Prüfprotokolle");
       const { artName } = await import("../../daten/pruefbericht.js");
+      // Hinweis QS (seit 1.1179.0): Endkontrolle je FA offen oder n.i.O.; sperrt nicht
+      endHinweis = fas.map((f) => [f, endkontrolleStand(((r && r.data) || []).filter((p) => String(p.fa_nr) === String(f)))]).filter(([, x]) => x.stand !== "ok");
       // Offene LL fertiger Aufträge sind erledigt und gehen gleich mit (seit 1.979.0)
       try { const { llFertigeAbschliessen } = await import("../qs/Pruefberichte.jsx"); await llFertigeAbschliessen((r && r.data) || []); } catch (e) { /* bleibt offen */ }
       ((r && r.data) || []).sort((a, b) => String(a.erstellt_am).localeCompare(String(b.erstellt_am))).forEach((w) => liste.push({
@@ -87,7 +91,7 @@ async function beilagenSuchen(d, ls) {
     if (x.art === "pruef" && kb.pruefbericht === false) x.an = false;
   });
   const gesetzt = kb.materialattest !== null || kb.pruefbericht !== null || kb.text;
-  return { fas, liste, kunde: gesetzt ? kb : null };
+  return { fas, liste, kunde: gesetzt ? kb : null, endHinweis };
 }
 
 // Seiten einer Beilage als Bilder
@@ -156,6 +160,7 @@ function Beilagen({ d, ls, zu }) {
         {st.kunde && <p className="erp-beilagen__kunde" data-erp-beilagen-kunde="">Verlangt (Artikel bzw. Kunde): {[
           st.kunde.materialattest && "Materialattest", st.kunde.pruefbericht && "Prüfbericht", st.kunde.text].filter(Boolean).join(", ") || "keine Beilagen"}</p>}
         {st.fehler && <p className="erp-vorschau__warn">{st.fehler}</p>}
+        {(st.endHinweis || []).length > 0 && <p className="erp-vorschau__warn" data-erp-beilagen-endkontrolle="">⚠ Hinweis QS: {st.endHinweis.map(([f, x]) => "FA " + f + ": " + x.text).join(" · ")}.</p>}
         {!st.fas.length && <p className="erp-beilagen__leer">Keine Charge mit FA-Nummer im Lieferschein, darum keine Beilagen.</p>}
         {ARTEN.map(([art, name]) => {
           const teil = st.liste.filter((x) => x.art === art);

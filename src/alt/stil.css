@@ -19823,3 +19823,11 @@ body.dunkel .pm-anweisung { background: #22301a; }
 .pm-betr__wahl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
 .pm-betr__wahl .knopf.aktiv { background: var(--blau, #1a4f9c); color: #fff; border-color: transparent; }
 .pm-betr__grund { flex: 1 1 240px; min-width: 0; }
+
+/* Änderungsverlauf der Prüfprotokolle (seit 1.1179.0): klein unter dem Blatt-Inhalt,
+   das Blatt bleibt auch im dunklen Modus hell (hell-bleibt) */
+.pb-verlauf { margin-top: 8px; border-top: 1px solid #c9d3dd; padding-top: 6px; font-size: 12px; }
+.pb-verlauf h3 { margin: 0 0 4px; font-size: 13px; }
+.pb-verlauf__tabelle { width: 100%; border-collapse: collapse; table-layout: auto; }
+.pb-verlauf__tabelle th, .pb-verlauf__tabelle td { text-align: left; vertical-align: top; padding: 2px 6px 2px 0; border-bottom: 1px solid #e6ebf0; overflow-wrap: anywhere; }
+.pb-verlauf__aend { line-height: 1.35; }
