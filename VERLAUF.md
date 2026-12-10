@@ -2,6 +2,7 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+- **1.1178.0** (10. Dezember 2026, Patrick): Prüfmittel nach ISO 9001 7.1.5: „✓ Prüfung erfassen“ statt „Heute geprüft“ (Datum, intern Person / externes Labor, i.O. / n.i.O., Messwerte wie Gut- und Ausschussseite, Zertifikat aus der Liste oder hochladen), Prüfprotokoll je Prüfmittel; n.i.O. sperrt sofort (nicht mehr ausbuchbar) und zeigt die Aufträge seit der letzten i.O.-Prüfung mit Entscheid „unkritisch“ / „nachprüfen / Kunde informieren“ samt Begründung; „Ausscheiden“ mit Datum, Grund und „ersetzt durch“; Prüfanweisung je Typ. `sql/pruefmittel-iso.sql` (eingespielt), `src/seiten/pruefmittel/Pruefung.jsx`, Prüfstand `pruefmittel_iso.py`.
 - **1.1175.0** (10. Dezember 2026, Patrick): Zwischen- und Endkontrolle eines FA (QS → Prüfberichte, „Quittieren“): das Fenster hat ein freiwilliges Feld „Beschreibung / Bemerkung“ und den Knopf „Erledigt“; der Text steht am Arbeitsgang (`daten.ap[i].bemerkung`) und im Arbeitsplan des FA im HOFER-ERP hinter Datum und Visum. Prüfstand `fa_stand.py`.
 - **1.1174.0** (10. Dezember 2026): Oben in der Leiste ↶ Rückgängig und neu ↷ Wiederholen als Symbole; Strg + Y / Strg + Umschalt + Z wiederholt, auch in Entwürfen (Einrichtblatt, Prüfung, Rechner).
 - **1.1169.2** (10. Dezember 2026): Lieferschein anlegen: die Excel-Prüfbericht-Vorlage kommt auch ohne FA-Charge am Lager, über den Artikel der Zeile; die Vorlage erscheint je Zeile nur, wenn keines ihrer FAs ein Protokoll hat.
@@ -2557,3 +2558,7 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1173.0** (10. Dezember 2026, Patrick): Erstteil- und Endkontrolle messen nur noch 2 Teile (`TEILE = 2`, Protokoll, PDF, Vorlage); ältere Protokolle mit Werten in Teil 3 bis 5 zeigen so viele Spalten wie gefüllt (`teileVon`).
 
 - **1.1176.0** (10. Dezember 2026, Patrick): Prüfmittel-Zertifikate aus dem Gewatec (Module Prüfmittelverwaltung/-überwachung, rund 800 Dokumente) holt der Gewatec-Takt in `pruefmittel_zertifikate`; im Prüfmittel-Fenster Abschnitt „Zertifikate“ zum Öffnen.
+
+- **1.1177.0** (10. Dezember 2026, Patrick): Handy und iPad bleiben in allen Apps angemeldet (keine Abmeldung nach 5 Minuten oder 4 Stunden, Anmeldung immer gemerkt); PC und Stempel-Terminal wie bisher. Prüfstand `mobil_angemeldet.py`.
+
+- **1.1179.0** (10. Dezember 2026, Patrick): Prüfprotokolle auditfest: Änderungsverlauf aus der Datenbank (wer, wann, alt → neu, Wieder-Öffnen, Löschen) unten im Protokoll; Löschen nur Admins, „Gelöschte Protokolle“ mit Wiederherstellen. Lieferschein und Beilagen zeigen einen Hinweis, wenn die Endkontrolle zum FA fehlt, offen oder n.i.O. ist (sperrt nicht). SQL `sql/pruefprotokoll-verlauf.sql` eingespielt. Prüfstand `pb_verlauf.py`, `erp_ls_endkontrolle.py`.

@@ -19786,3 +19786,48 @@ body.archiv #vor-knopf { display: none !important; }
 .pm-zert__knopf { background: none; border: 0; padding: 0; cursor: pointer; color: var(--blau, #1a4f9c); text-align: left; font: inherit; flex: 1; min-width: 140px; overflow-wrap: anywhere; }
 .pm-zert__knopf:hover b { text-decoration: underline; }
 body.dunkel .pm-zert__knopf { color: #9cc3ff !important; }
+
+/* 1.1178.0: Prüfmittel nach ISO 9001 – Prüfprotokoll, n.i.O., Ausscheiden, Prüfanweisung */
+.pm-gruen { color: #1d7a3a; font-weight: 650; }
+body.dunkel .pm-gruen { color: #7fd99a !important; }
+.pm-prot__rechts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pm-prot--nio { background: #fdf0ef; }
+body.dunkel .pm-prot--nio { background: #3a1a18; }
+.pm-banner { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: #eef2f7; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.pm-banner--rot { background: #fbe3e1; color: var(--gefahr); }
+body.dunkel .pm-banner { background: #24303d; }
+body.dunkel .pm-banner--rot { background: #4a1f1c; }
+.pm-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-wahl .knopf.aktiv { background: var(--blau, #1a4f9c); color: #fff; border-color: transparent; }
+.pm-ergebnis { display: flex; gap: 10px; margin: 12px 0; }
+.pm-ergebnis__knopf { flex: 1; padding: 14px; border-radius: 12px; border: 2px solid var(--linie); background: #fff; font: inherit; font-size: 1.15rem; font-weight: 700; cursor: pointer; }
+body.dunkel .pm-ergebnis__knopf { background: #1c2530; }
+.pm-ergebnis__knopf--io.aktiv { background: #1d7a3a; border-color: #1d7a3a; color: #fff; }
+.pm-ergebnis__knopf--nio.aktiv { background: #b3261e; border-color: #b3261e; color: #fff; }
+.pm-mw { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+.pm-mw th { text-align: left; font-size: .8rem; font-weight: 600; padding: 2px 4px; }
+.pm-mw td { padding: 2px 4px; }
+.pm-mw td input { width: 100%; min-width: 0; box-sizing: border-box; }
+.pm-mw td:last-child { width: 36px; }
+.pm-anweisung { margin: 8px 0 12px; padding: 10px 12px; border-radius: 10px; background: #f3f7ec; border-left: 4px solid #6a9a2b; }
+body.dunkel .pm-anweisung { background: #22301a; }
+.pm-anweisung__kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pm-anweisung__text { margin: 6px 0 0; white-space: pre-wrap; }
+.pm-anweisung textarea { width: 100%; box-sizing: border-box; margin-top: 6px; }
+.pm-anweisung__knoepfe { display: flex; gap: 6px; margin-top: 6px; }
+.pm-betroffen__liste { display: flex; flex-direction: column; gap: 8px; }
+.pm-betr { padding: 8px 10px; border: 1px solid var(--linie); border-radius: 10px; }
+.pm-betr--unkritisch { border-left: 4px solid #1d7a3a; }
+.pm-betr--nachpruefen { border-left: 4px solid #b3261e; }
+.pm-betr__kopf { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.pm-betr__wahl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.pm-betr__wahl .knopf.aktiv { background: var(--blau, #1a4f9c); color: #fff; border-color: transparent; }
+.pm-betr__grund { flex: 1 1 240px; min-width: 0; }
+
+/* Änderungsverlauf der Prüfprotokolle (seit 1.1179.0): klein unter dem Blatt-Inhalt,
+   das Blatt bleibt auch im dunklen Modus hell (hell-bleibt) */
+.pb-verlauf { margin-top: 8px; border-top: 1px solid #c9d3dd; padding-top: 6px; font-size: 12px; }
+.pb-verlauf h3 { margin: 0 0 4px; font-size: 13px; }
+.pb-verlauf__tabelle { width: 100%; border-collapse: collapse; table-layout: auto; }
+.pb-verlauf__tabelle th, .pb-verlauf__tabelle td { text-align: left; vertical-align: top; padding: 2px 6px 2px 0; border-bottom: 1px solid #e6ebf0; overflow-wrap: anywhere; }
+.pb-verlauf__aend { line-height: 1.35; }

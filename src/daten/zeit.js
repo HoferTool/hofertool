@@ -103,7 +103,9 @@ export function paareRechnen(stempel, jetzt = new Date()) {
 // arbeitet immer am Abend“): erstes Kommen des Tages ab 11:00 und letztes
 // Gehen nach 18:00, Tag ohne fehlende Stempelung → 2:30 h dazu. Nur für
 // Personen mit Häkchen im Profil (zeit_personen.spaet_gutschrift = true;
-// Patrick: „es können nur Gabriele, Sebastian, Tristan und Dominik sein“).
+// Patrick: „es können nur Gabriele, Sebastian, Tristan und Dominik sein“;
+// seit 10. Dezember 2026 auch Saheesan: „gehört auch zu denen, die
+// manchmal Spätschicht macht“).
 // Seit 1.862.0 nur, wenn die Person an diesem Tag gesamthaft mehr als 5 h
 // anwesend war (Summe der Arbeitspaare, Wunsch Patrick 29. November 2026,
 // gilt auch rückwirkend: die Gutschrift wird nie gespeichert, sondern

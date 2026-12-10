@@ -14,6 +14,7 @@ import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { BESTELLARTEN } from "./formulare.js";
 import { beilagenFragen } from "./Beilagen.jsx";
+import { faAusCharge, useEndkontrolleJeFa, endkontrolleProbleme } from "../../daten/endkontrolleStand.js";
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
@@ -1674,6 +1675,9 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
     setW((l) => l.map((x, j) => (j === i ? { ...x, faellig: v, teile: chargenVorschlag(ch, Math.min(f ? f[2] : offen, offen, lager)) } : x)));
   };
   const summe = (x) => x.teile.reduce((s2, t) => s2 + zahl(t.menge), 0);
+  // Hinweis QS (seit 1.1179.0): FAs der gewählten Chargen ohne freigegebene Endkontrolle; sperrt nicht
+  const ekFas = [...new Set(w.flatMap((x, i) => (x.an && pos[i] ? x.teile.filter((t) => zahl(t.menge) > 0).map((t) => faAusCharge(d, pos[i].artikel_id, t.charge)) : [])).filter(Boolean))];
+  const ekProbleme = endkontrolleProbleme(useEndkontrolleJeFa(ekFas), ekFas);
   const los = async () => {
     const wahl = w.map((x, i) => ({ ...x, p: pos[i] })).filter((x) => x.an && summe(x) > 0);
     if (!wahl.length) { alt.meldung("Keine Menge gewählt.", "warn"); return; }
@@ -1789,6 +1793,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
           {(zuLs.daten || {}).verp_kosten ? " Verpackungskosten CHF " + (zuLs.daten || {}).verp_kosten : ""}{(zuLs.daten || {}).porto ? " · Porto CHF " + (zuLs.daten || {}).porto : ""}. Eingegebene Beträge werden dazugezählt.</p>}
         <BruttoNetto d={d} pos={pos} w={w} summe={summe} vs={vs} vsSetzen={vsSetzen} bisher={d.posJe.get(zuLs.id) || []} />
       </div>}
+      {ekProbleme.length > 0 && <p className="erp-vorschau__warn" data-erp-ls-endkontrolle="">⚠ Hinweis QS: {ekProbleme.map(([f, x]) => "FA " + f + ": " + x.text).join(" · ")}. Der Lieferschein lässt sich trotzdem erstellen.</p>}
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
         <button className="knopf knopf--haupt" disabled={laeuft} data-erp-ja="" onClick={async () => { await tun(los); setLaeuft(false); }}>

@@ -443,10 +443,116 @@ async function protokollLoeschen(p) {
   const ok = await alt.nachfragen({ titel: "Protokoll löschen", text: artName(p.kopf).name + " " + p.hoco_nr + (p.fa_nr ? " · FA " + p.fa_nr : "") + " vom " + datumText(p.datum || p.erstellt_am) + " wird gelöscht.", bestaetigen: "Löschen", gefahr: true });
   if (!ok) return false;
   const vorher = await alt.rueckSichern("pruefprotokolle", { id: p.id });
-  const { error } = await alt.db.from("pruefprotokolle").delete().eq("id", p.id);
+  // Seit 1.1179.0 löschen nur Admins (Regel in der Datenbank); ohne Recht löscht sie still nichts
+  const { data, error } = await alt.db.from("pruefprotokolle").delete().eq("id", p.id).select("id");
   if (error) { alt.meldung(fehlerText(error), "fehler"); return false; }
+  if (Array.isArray(data) && !data.length) { alt.meldung("Prüfprotokolle löschen nur Admins.", "warn"); return false; }
   alt.merkeSchritt("Löschen des Prüfprotokolls", alt.rueckRein("pruefprotokolle", vorher));
   return true;
+}
+
+// =================================================================
+// ---------- Änderungsverlauf (seit 1.1179.0) ----------
+// Patrick 10. Dezember 2026 (Prüfung „Prüfberichte auf Vollständigkeit“): abgeschlossene
+// Protokolle auditfest, also wer, wann, alt → neu, auch Wieder-Öffnen und Löschen, sichtbar
+// im Protokoll; Löschen nur noch für Admins. Geschrieben wird nur von der Datenbank
+// (Trigger in sql/pruefprotokoll-verlauf.sql), die App liest bloss.
+const VERLAUF_WAS = { abgeschlossen: "Abgeschlossen", geoeffnet: "Wieder geöffnet", wieder_abgeschlossen: "Wieder abgeschlossen",
+  geaendert: "Nach dem Abschluss geändert", geloescht: "Gelöscht" };
+const VERLAUF_FELD = { hoco_nr: "HOCO Nr.", fa_nr: "FA Nr.", job_id: "Auftrag", entscheid: "Prüf-Entscheid", visum: "Visum", datum: "Datum",
+  bemerkung: "Bemerkung", abgeschlossen_am: "Abgeschlossen am", "kopf.maschine": "Maschine", "kopf.material": "Material",
+  "kopf.kontrolle": "Art der Kontrolle", "kopf.hinweis": "Hinweis", "kopf.zeilen": "Prüfmasse", "kopf.pm_ist": "Prüfmittel",
+  "kopf.checkliste": "Checkliste", "kopf.ohne_fa": "Ohne FA", "kopf.keyence": "Keyence-Berichte", "kopf.menge": "Menge" };
+
+export async function verlaufLaden(id) {
+  try {
+    const r = await alt.zeitlimit(alt.db.from("pruefprotokoll_verlauf").select("id, was, am, von_name, aenderungen")
+      .eq("protokoll_id", id).order("am", { ascending: true }).limit(500), 15000, "Änderungsverlauf");
+    return r.error ? [] : r.data || [];
+  } catch { return []; }
+}
+
+const verlaufWert = (feld, v) => {
+  if (v === null || v === undefined || v === "") return "leer";
+  if (feld === "entscheid") return entscheidText(v) || String(v);
+  if (feld === "abgeschlossen_am") return zeitText(v);
+  if (feld === "datum" && /^\d{4}-\d\d-\d\d$/.test(String(v))) return datumText(v);
+  if (typeof v === "boolean") return v ? "ja" : "nein";
+  if (typeof v === "object") return JSON.stringify(v).replace(/[{}"[\]]/g, "").replace(/,/g, ", ").replace(/:/g, ": ").slice(0, 120) || "leer";
+  return String(v);
+};
+
+// Eine Änderung als lesbare Zeilen: Messwerte je Teil („Mass 3, Teil 2: 10.02 → 10.03“)
+function verlaufZeilen(a, zeilen) {
+  const f = String(a.feld || "");
+  if (f.startsWith("werte.")) {
+    const id = f.slice(6);
+    const z = (zeilen || []).find((x) => x && String(x.id) === id);
+    const name = "Mass " + (z && z.nr != null && z.nr !== "" ? z.nr : id) + (z && z.soll ? " (" + z.soll + ")" : "");
+    if (Array.isArray(a.alt) || Array.isArray(a.neu)) {
+      const x = Array.isArray(a.alt) ? a.alt : [], y = Array.isArray(a.neu) ? a.neu : [];
+      const aus = [];
+      for (let i = 0; i < Math.max(x.length, y.length); i++) {
+        if ((x[i] ?? "") !== (y[i] ?? "")) aus.push([name + ", Teil " + (i + 1), verlaufWert("", x[i]), verlaufWert("", y[i])]);
+      }
+      if (aus.length) return aus;
+    }
+    return [[name, verlaufWert("", a.alt), verlaufWert("", a.neu)]];
+  }
+  return [[VERLAUF_FELD[f] || f.replace(/^kopf\./, ""), verlaufWert(f, a.alt), verlaufWert(f, a.neu)]];
+}
+
+function ProtokollVerlauf({ w }) {
+  const [liste, setListe] = useState(null);
+  useEffect(() => {
+    let weg = false;
+    // Kurz warten, bis die Datenbank den Eintrag geschrieben hat (Abschliessen, Wieder-Öffnen, FA ändern)
+    const t = setTimeout(() => verlaufLaden(w.id).then((l) => { if (!weg) setListe(l); }), 300);
+    return () => { weg = true; clearTimeout(t); };
+  }, [w.id, w.abgeschlossen_am || "", w.fa_nr || ""]);
+  if (!liste || !liste.length) return null;
+  const zeilen = (w.kopf || {}).zeilen || [];
+  return (
+    <section className="pb-verlauf" id="pb-verlauf">
+      <h3>Änderungsverlauf</h3>
+      <table className="pb-verlauf__tabelle">
+        <thead><tr><th>Wann</th><th>Wer</th><th>Was</th><th>Änderung (alt → neu)</th></tr></thead>
+        <tbody>
+          {liste.map((v) => {
+            const aend = (v.aenderungen || []).flatMap((a) => verlaufZeilen(a, zeilen));
+            return <tr key={v.id} data-pbverlauf={v.was}>
+              <td className="nowrap">{zeitText(v.am)}</td>
+              <td>{v.von_name || "?"}</td>
+              <td className="nowrap">{VERLAUF_WAS[v.was] || v.was}</td>
+              <td>{aend.length ? aend.map(([n, a, b], i) => <div key={i} className="pb-verlauf__aend"><b>{n}:</b> {a} → {b}</div>)
+                : v.was === "wieder_abgeschlossen" ? <span className="klein">keine Änderung</span> : null}</td>
+            </tr>;
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+// Gelöschte Protokolle für Admins: wer, wann, und auf Wunsch wiederherstellen
+async function geloeschteZeigen(neu) {
+  const r = await alt.zeitlimit(alt.db.from("pruefprotokoll_verlauf").select("id, protokoll_id, hoco_nr, fa_nr, am, von_name, stand")
+    .eq("was", "geloescht").order("am", { ascending: false }).limit(200), 15000, "Gelöschte Protokolle").catch((f) => ({ error: f }));
+  if (r.error) { alt.meldung("Verlauf fehlt noch in der Datenbank: " + fehlerText(r.error), "warn"); return; }
+  const liste = r.data || [];
+  if (!liste.length) { alt.meldung("Noch keine gelöschten Prüfprotokolle.", "gut"); return; }
+  const wahl = liste.map((v, i) => [String(i), [zeitText(v.am), v.von_name || "?", artName((v.stand || {}).kopf).name, v.hoco_nr, v.fa_nr ? "FA " + v.fa_nr : "ohne FA",
+    (v.stand || {}).abgeschlossen_am ? "war abgeschlossen" : "war in Arbeit"].filter(Boolean).join(" · ")]);
+  const e = await alt.dialogFelder({ titel: "Gelöschte Prüfprotokolle", felder: [
+    { name: "x", label: "Wann · Wer · Art · HOCO Nr. · FA", auswahl: wahl, wert: "0" }],
+    bestaetigen: "Wiederherstellen" });
+  if (!e) return;
+  const v = liste[Number(e.x)];
+  if (!v || !v.stand) return;
+  const { error } = await alt.db.from("pruefprotokolle").insert(v.stand);
+  if (error) { alt.meldung("Wiederherstellen ging nicht: " + fehlerText(error), "fehler"); return; }
+  alt.meldung("Prüfprotokoll " + v.hoco_nr + " wiederhergestellt.", "gut");
+  if (neu) neu();
 }
 
 // =================================================================
@@ -936,10 +1042,13 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
 
       {/* Leiste über den Listen (seit 1.1024.0): für Admins „Alte löschen“;
           „Prüfmasse bearbeiten“ ist seit 1.1026.0 weg */}
-      {alt.istAdmin() && alte ? <div className="pb-leiste" id="pb-leiste">
-        <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-alte-weg"
+      {alt.istAdmin() ? <div className="pb-leiste" id="pb-leiste">
+        {alte ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-alte-weg"
           title="Alle Protokolle von vor dem 2. Dezember 2026 löschen, damit die QS frisch anfängt"
-          onClick={async () => { if (await alteProtokolleLoeschen(alte)) neu(); }}>🗑 Alte Protokolle löschen ({alte})</button>
+          onClick={async () => { if (await alteProtokolleLoeschen(alte)) neu(); }}>🗑 Alte Protokolle löschen ({alte})</button> : null}
+        {/* Gelöschte ansehen und wiederherstellen (seit 1.1179.0) */}
+        <button type="button" className="knopf knopf--klein" id="pb-geloeschte" title="Wer hat wann welches Prüfprotokoll gelöscht"
+          onClick={() => geloeschteZeigen(neu)}>Gelöschte Protokolle</button>
       </div> : null}
 
       {/* Zwei Listen nebeneinander, auf schmalen Geräten untereinander (seit 1.1012.0,
@@ -1697,7 +1806,8 @@ function Protokoll({ p, zurueck }) {
         <ZeichnungKnopf hoco={hoco} />
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
         {darf() ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
-        {darf() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
+        {/* Löschen nur noch Admins (seit 1.1179.0, auditfest) */}
+        {alt.istAdmin() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
       </div>
 
       {art === "erstteil" ? <ProdSelbstHinweis jobId={w.job_id} hoco={hoco} /> : null}
@@ -1765,6 +1875,7 @@ function Protokoll({ p, zurueck }) {
         </div>
         <AbschlussBlock w={w} geschw={geschw} hinweisSetzen={schreibt ? (v) => kopfSetzen("hinweis", v) : null} />
         <KeyenceAnhang w={w} hoco={hoco} schreibt={darf()} setW={setW} />
+        <ProtokollVerlauf w={w} />
         {sig ? <UnterschriftFenster visum0={w.visum || ""} fertig={sig} /> : null}
       </div>
       </div>

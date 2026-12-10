@@ -20,7 +20,8 @@ import { useEntwurfZurueck } from "../teile/lokalZurueck.js";
 import Halle, { LAGE, EXTRA, extraVon } from "./pruefmittel/Halle.jsx";
 import { pruefmittelLaden, verlaufLaden, zertifikateLaden, ARTEN, artText, ORTE, STATUS, fehltTabelle,
   maschineText, naechstePruefung, istFaellig, ortText, suchText, zeilenLesen,
-  gruppeVon, gruppeText, PRUEFUNG_WO, pruefWoText, baldFaellig, einsatzTage } from "../daten/pruefmittel.js";
+  gruppeVon, gruppeText, PRUEFUNG_WO, pruefWoText, baldFaellig, einsatzTage, pruefungenLaden, istNio } from "../daten/pruefmittel.js";
+import { pruefungErfassen, Protokoll, ausscheiden, anweisungOeffnen } from "./pruefmittel/Pruefung.jsx";
 
 const gemerkt = { suche: "", kurz: "", typ: "", zustand: "", ort: "", sort: "nr", ab: false, mehr: false };
 const T = "pruefmittel";
@@ -295,7 +296,7 @@ function Zeile({ p, d, neu, ohneOrt, klick }) {
       </span>
       {faellig && <span className="pm-schild pm-schild--warn">{p.pruefung_wo === "extern" ? "Kalibrierung fällig" : "Prüfung fällig"}</span>}
       {!faellig && baldFaellig(p) && <span className="pm-schild">fällig {alt.kurzDatum(naechstePruefung(p))}</span>}
-      {p.status === "gesperrt" && <span className="pm-schild pm-schild--rot">Gesperrt</span>}
+      {p.status === "gesperrt" && <span className="pm-schild pm-schild--rot">{istNio(p) ? "n.i.O. gesperrt" : "Gesperrt"}</span>}
       {p.status === "weg" && <span className="pm-schild">Ausgeschieden</span>}
     </button>);
 }
@@ -384,9 +385,18 @@ function Sammel({ ps, sichtbar, d, neu, leeren }) {
     { ort_art: "schrank", machine_id: null, ort_text: null }]], nText + " zurück in den Schrank"));
   const geprueft = async () => {
     const heute = alt.isoDatum(new Date()), jetzt = new Date().toISOString();
+    // Seit 1.1178.0 je Prüfmittel ein Eintrag i.O. im Prüfprotokoll; die Datenbank setzt
+    // dann „Zuletzt geprüft“ selbst, hier trotzdem gleich mit (auch ohne die Tabelle).
+    const ich = (alt.meinName && alt.meinName()) || null;
+    const zeilen = ps.map((p) => ({ pruefmittel_id: p.id, am: heute, ergebnis: "io",
+      wo: p.pruefung_wo === "extern" ? "extern" : "intern",
+      pruefer: p.pruefung_wo === "extern" ? (p.ort_art === "extern" && p.ort_text) || null : ich, bemerkung: "Sammelquittung" }));
+    const r = await alt.db.from("pruefmittel_pruefungen").insert(zeilen).select("id");
+    if (r.error && !fehltTabelle(r.error)) { alt.meldung(alt.fehlertext(r.error), "fehler"); return; }
+    const extra = r.error ? [] : (r.data || []).map((x) => alt.rueckWeg("pruefmittel_pruefungen", { id: x.id }));
     const laufen = ps.filter((p) => p.zaehlt_seit), still = ps.filter((p) => !p.zaehlt_seit);
     fertig(await sammelAendern([[laufen, { letzte_pruefung: heute, einsatz_tage: 0, zaehlt_seit: jetzt }],
-      [still, { letzte_pruefung: heute, einsatz_tage: 0, zaehlt_seit: null }]], nText + " heute geprüft"));
+      [still, { letzte_pruefung: heute, einsatz_tage: 0, zaehlt_seit: null }]], nText + " heute geprüft", extra));
   };
   const status = async () => {
     const s = await alt.auswahlDialog("Status für " + nText, STATUS.map(([wert, text]) => ({ wert, text })));
@@ -417,7 +427,7 @@ function Sammel({ ps, sichtbar, d, neu, leeren }) {
 const stuecke = (ids) => { const aus = []; for (let i = 0; i < ids.length; i += 150) aus.push(ids.slice(i, i + 150)); return aus; };
 
 // gruppen: [[Prüfmittel, Änderung], …]; alles zusammen ein Rückgängig-Schritt
-async function sammelAendern(gruppen, schritt) {
+async function sammelAendern(gruppen, schritt, extra) {
   const vorher = [];
   let fehler = null, zahl = 0;
   for (const [ps, daten] of gruppen) {
@@ -429,7 +439,7 @@ async function sammelAendern(gruppen, schritt) {
     }
     if (fehler) break;
   }
-  if (vorher.length) alt.merkeSchritt(schritt, alt.rueckRein(T, vorher));
+  if (vorher.length || (extra && extra.length)) alt.merkeSchritt(schritt, [...(extra || []), ...[alt.rueckRein(T, vorher)].flat()]);
   if (fehler) { alt.meldung(alt.fehlertext(fehler), "fehler"); return zahl > 0; }
   alt.meldung(zahl ? zahlText(zahl) + " Prüfmittel gespeichert." : "Nichts zu ändern.", "gut");
   return true;
@@ -518,6 +528,10 @@ function PmFenster({ p: start, d, zu, neu, merk }) {
   const [w, setW] = useState(() => entwurfVon(start));
   const { daten: verlauf } = useDaten(() => start ? verlaufLaden(start.id) : Promise.resolve([]), []);
   const { daten: zerts } = useDaten(() => start ? zertifikateLaden(start.nr) : Promise.resolve([]), []);
+  // Prüfprotokoll (seit 1.1178.0); null = Tabelle fehlt noch, dann wie vorher „Heute geprüft“
+  const { daten: pruefungen } = useDaten(() => start ? pruefungenLaden(start.id).catch(() => null) : Promise.resolve([]), []);
+  const nachher = d.liste.find((x) => p && p.ersetzt_durch && x.nr === p.ersetzt_durch);
+  const vorgaenger = p && p.nr ? d.liste.filter((x) => x.ersetzt_durch === p.nr) : [];
   useEntwurfZurueck(w, setW, true, alt.meldung);
   const aenderung = p ? geaendertVon(p, w) : null;
   const offen = p ? Object.keys(aenderung).length > 0 : true;
@@ -583,13 +597,28 @@ function PmFenster({ p: start, d, zu, neu, merk }) {
           {p.ort_art !== "schrank" && <button className="knopf" id="pm-zurueck"
             onClick={async () => { if (await ortSetzen(p, { ort_art: "schrank", machine_id: null, ort_text: null }, "Zurück in den Schrank")) fertig(); }}>
             Zurück in den Schrank</button>}
-          <button className="knopf" id="pm-geprueft" onClick={async () => {
-            if (await aendern(p, { letzte_pruefung: alt.isoDatum(new Date()), einsatz_tage: 0,
-              zaehlt_seit: p.zaehlt_seit ? new Date().toISOString() : null }, "Prüfung " + p.bezeichnung)) fertig();
-          }}>{p.pruefung_wo === "extern" ? "Heute kalibriert zurück" : "Heute geprüft"}</button>
-          <button className="knopf knopf--gefahr" id="pm-loeschen" onClick={async () => { if (await loeschen(p)) fertig(); }}>Löschen</button>
+          {pruefungen === null
+            ? <button className="knopf" id="pm-geprueft" onClick={async () => {
+                if (await aendern(p, { letzte_pruefung: alt.isoDatum(new Date()), einsatz_tage: 0,
+                  zaehlt_seit: p.zaehlt_seit ? new Date().toISOString() : null }, "Prüfung " + p.bezeichnung)) fertig();
+              }}>{p.pruefung_wo === "extern" ? "Heute kalibriert zurück" : "Heute geprüft"}</button>
+            : <button className="knopf" id="pm-pruefung" onClick={() => pruefungErfassen(p, zerts, fertig)}>
+                ✓ Prüfung erfassen</button>}
+          <button className="knopf knopf--still" id="pm-anweisung-knopf" onClick={() => anweisungOeffnen(p)}>Prüfanweisung</button>
+          {p.status !== "weg" && <button className="knopf" id="pm-ausscheiden" onClick={() => ausscheiden(p, fertig)}>Ausscheiden</button>}
+          <button className="knopf knopf--still knopf--gefahr" id="pm-loeschen" onClick={async () => { if (await loeschen(p)) fertig(); }}>Löschen</button>
         </div>
       </div>}
+      {p && istNio(p) && p.status !== "weg" && <div className="pm-banner pm-banner--rot" id="pm-nio-banner">
+        <b>Gesperrt: n.i.O. seit {tagText(p.nio_seit)}.</b> Wird nicht mehr ausgebucht. Wieder frei mit einer Prüfung i.O., sonst ausscheiden.</div>}
+      {p && p.status === "weg" && <div className="pm-banner" id="pm-weg-banner">
+        <b>Ausgeschieden{p.ausgeschieden_am ? " am " + tagText(p.ausgeschieden_am) : ""}</b>
+        {p.ausgeschieden_grund ? " · Grund: " + p.ausgeschieden_grund : ""}
+        {p.ersetzt_durch ? <> · ersetzt durch {nachher
+          ? <button type="button" className="knopf knopf--klein knopf--still" id="pm-ersetzt-durch" onClick={() => { zu(); pmFenster(nachher, d, neu); }}>{nachher.nr} {nachher.bezeichnung}</button>
+          : <b>{p.ersetzt_durch}</b>}</> : null}</div>}
+      {vorgaenger.length > 0 && <div className="pm-banner" id="pm-ersetzt-banner">Ersetzt {vorgaenger.map((x) => (
+        <button key={x.id} type="button" className="knopf knopf--klein knopf--still" onClick={() => { zu(); pmFenster(x, d, neu); }}>{x.nr} {x.bezeichnung}</button>))}</div>}
       <div className="pm-raster" id="pm-raster">
         {FELDER.map(feld)}
         <div className="feld pm-feld pm-feld--info">
@@ -610,6 +639,7 @@ function PmFenster({ p: start, d, zu, neu, merk }) {
         </label>
       </div>
       {p && <>
+        <Protokoll pruefungen={pruefungen} p={p} fertig={fertig} namen={d.personen} />
         {/* Zertifikate aus dem Gewatec (seit 1.1176.0, Wunsch Patrick 10. Dezember 2026), neuste zuoberst; Tipp öffnet */}
         <h3 className="pm-verlauf__titel">Zertifikate{zerts && zerts.length ? " (" + zerts.length + ")" : ""}</h3>
         {!zerts ? <div className="laedt">Wird geladen …</div>
@@ -657,6 +687,13 @@ function Austragen({ ps, d, zu, neu }) {
   const speichern = async () => {
     if (art === "maschine" && !maschine) { alt.meldung("Bitte eine Maschine wählen.", "warn"); return; }
     if (art === "person" && !text.trim()) { alt.meldung("Bitte die Person eintragen.", "warn"); return; }
+    // Gesperrt wegen n.i.O. (seit 1.1178.0): nicht mehr an Maschine oder Person, nur Schrank oder extern
+    const gesperrt = ps.filter(istNio);
+    if (gesperrt.length && (art === "maschine" || art === "person")) {
+      alt.meldung((gesperrt.length === 1 ? (gesperrt[0].nr || gesperrt[0].bezeichnung) + " ist" : gesperrt.length + " Prüfmittel sind")
+        + " wegen n.i.O. gesperrt und kann nicht ausgebucht werden.", "warn");
+      return;
+    }
     const ort = { ort_art: art, machine_id: art === "maschine" ? maschine : null, ort_text: text.trim() || null };
     const ok = einer ? await ortSetzen(p, ort, "Austragen " + p.bezeichnung)
       : await sammelAendern([[ps, ort]], zahlText(ps.length) + " Prüfmittel ausgetragen");

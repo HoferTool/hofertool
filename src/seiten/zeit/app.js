@@ -83,3 +83,15 @@ export function zeitHandy() {
     return matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
   } catch (f) { return false; }
 }
+
+// Handy und iPad bleiben in allen Apps angemeldet (seit 1.1177.0, Wunsch
+// Patrick 10. Dezember 2026: „egal welche app, man soll angemeldet bleiben
+// (ausser PC), es nervt sich immer wieder mit PIN anzumelden“): keine
+// Abmeldung nach 5 Minuten und nach 4 Stunden, die Anmeldung wird immer
+// gemerkt. Erkannt am Finger als Hauptbedienung (pointer: coarse); PCs mit
+// Maus oder Touchpad melden „fine“ und bleiben wie bisher. Nie am
+// Stempel-Terminal von HOFERTIME.
+export function mobilGeraet() {
+  if (istTerminal()) return false;
+  try { return matchMedia("(pointer: coarse)").matches; } catch (f) { return false; }
+}
