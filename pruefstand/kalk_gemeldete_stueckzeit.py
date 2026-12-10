@@ -71,9 +71,11 @@ with sync_playwright() as p:
     pruefe(pg.locator(".kalk-gemeldet__fenster").count() == 0, "Fenster geht beim Wegfahren zu")
     pruefe(box and box["width"] >= 500, "Fenster gross genug für Details")
     # ohne Meldungen
+    # Gleiche Id schon anderswo (zweite offene Kalkulation): Pop-up muss trotzdem kommen (Fehler 1.1166.0)
+    pg.evaluate("""() => { const x = document.createElement('input'); x.id = 'kalk-ag-te-0'; x.style.cssText = 'position:fixed;left:-50px;top:0;width:10px'; document.body.prepend(x); }""")
     oeffnen("20269902", "w2")
     pg.click("[data-ag-auf='0']"); pg.wait_for_selector("#kalk-ag-te-0"); pg.wait_for_timeout(700)
-    pg.hover("#kalk-ag-te-0"); pg.wait_for_selector("#kalk-gemeldet-fenster-0")
+    pg.hover(".kalk-fenster #kalk-ag-te-0"); pg.wait_for_selector("#kalk-gemeldet-fenster-0")
     pruefe("Noch keine Daten" in pg.inner_text("#kalk-gemeldet-fenster-0"), "ohne Meldungen: Noch keine Daten")
     # Handy: Antippen öffnet, kein seitliches Rollen
     pg.mouse.move(5, 5); pg.set_viewport_size({"width": 390, "height": 800}); pg.wait_for_timeout(300)

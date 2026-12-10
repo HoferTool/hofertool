@@ -1288,8 +1288,17 @@ const GEMELDET_MAX = 30;
 
 function GemeldeteStueckzeiten({ liste, i, hoco }) {
   const fenster = useRef(null);
+  const anker = useRef(null);
   const [offen, setOffen] = useState(false);
-  const feld = () => document.getElementById("kalk-ag-te-" + i);
+  // Die Kalkulation kann als eigenes Browserfenster laufen (Fensterverwalter): dann
+  // liegt das Feld in dessen Dokument, nicht in „document“ (Fehler in 1.1166.0)
+  const dok = () => (anker.current && anker.current.ownerDocument) || document;
+  // Das Feld steht direkt vor dem Anker; nicht über die Id suchen, weil mehrere
+  // Kalkulationen offen sein können und die Ids dann doppelt vorkommen
+  const feld = () => {
+    const vor = anker.current && anker.current.previousElementSibling;
+    return (vor && vor.querySelector("#kalk-ag-te-" + i)) || null;
+  };
   useEffect(() => {
     const el = feld();
     if (!el) return undefined;
@@ -1304,7 +1313,7 @@ function GemeldeteStueckzeiten({ liste, i, hoco }) {
   useLayoutEffect(() => {
     const el = feld();
     if (!offen || !el || !fenster.current) return;
-    const r = el.getBoundingClientRect(), f = fenster.current;
+    const r = el.getBoundingClientRect(), f = fenster.current, window = dok().defaultView || globalThis;
     const rechts = r.right + 12 + f.offsetWidth <= window.innerWidth - 8;
     f.style.left = (rechts ? r.right + 12 : Math.max(8, Math.min(window.innerWidth - f.offsetWidth - 8, r.left))) + "px";
     const oben = rechts ? r.top + r.height / 2 - f.offsetHeight / 2 : r.bottom + 6;
@@ -1315,13 +1324,14 @@ function GemeldeteStueckzeiten({ liste, i, hoco }) {
     if (!offen) return undefined;
     const zu = (e) => { const el = feld(); if (!el || !el.contains(e.target)) setOffen(false); };
     const rollen = () => setOffen(false);
-    document.addEventListener("pointerdown", zu, true);
-    window.addEventListener("scroll", rollen, true);
-    return () => { document.removeEventListener("pointerdown", zu, true); window.removeEventListener("scroll", rollen, true); };
+    const d = dok(), w = d.defaultView || window;
+    d.addEventListener("pointerdown", zu, true);
+    w.addEventListener("scroll", rollen, true);
+    return () => { d.removeEventListener("pointerdown", zu, true); w.removeEventListener("scroll", rollen, true); };
   }, [offen]);
-  if (!offen) return null;
+  if (!offen) return <span ref={anker} hidden />;
   const gezeigt = liste.slice(-GEMELDET_MAX);
-  return createPortal(
+  return <><span ref={anker} hidden />{createPortal(
     <div className="pw-info kalk-gemeldet__fenster" ref={fenster} id={"kalk-gemeldet-fenster-" + i}>
       <div className="pw-info__kopf"><span className="pw-info__nr">{hoco || "Artikel"}</span>
         <span className="pw-info__was">Gemeldete Stückzeiten{liste.length ? " (" + liste.length + ")" : ""}</span></div>
@@ -1347,7 +1357,7 @@ function GemeldeteStueckzeiten({ liste, i, hoco }) {
             })}
           </tbody>
         </table>}
-    </div>, document.body);
+    </div>, dok().body)}</>;
 }
 
 function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {
