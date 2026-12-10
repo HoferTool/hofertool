@@ -101,6 +101,17 @@ export async function verlaufLaden(id) {
   return r.data || [];
 }
 
+// Zertifikate (Kalibrier- und Prüfdokumente) zur Prüfmittel-Nr., seit 1.1176.0 aus dem
+// Gewatec geholt (skripte/gewatec-takt.ps1, Tabelle aus sql/pruefmittel-zertifikate.sql).
+// Fehlt die Tabelle noch, einfach keine (die Seite soll deswegen nicht ausfallen).
+export async function zertifikateLaden(nr) {
+  if (!nr) return [];
+  const r = await alt.zeitlimit(alt.db.from("pruefmittel_zertifikate").select("id,name,url,art,datum,gueltig_bis")
+    .eq("pm_nr", String(nr).trim()).order("datum", { ascending: false, nullsFirst: false }).limit(200), 8000, "Zertifikate");
+  if (r.error) { if (fehltTabelle(r.error)) return []; throw r.error; }
+  return r.data || [];
+}
+
 // Nächste Prüfung: letzte + Intervall; mit Intervall, aber nie geprüft = jetzt fällig
 export function naechstePruefung(p) {
   const n = Number(p.intervall_monate);

@@ -18,7 +18,7 @@ import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { useSeitenSuche, hinzeigen } from "../teile/seitenSuche.js";
 import { useEntwurfZurueck } from "../teile/lokalZurueck.js";
 import Halle, { LAGE, EXTRA, extraVon } from "./pruefmittel/Halle.jsx";
-import { pruefmittelLaden, verlaufLaden, ARTEN, artText, ORTE, STATUS, fehltTabelle,
+import { pruefmittelLaden, verlaufLaden, zertifikateLaden, ARTEN, artText, ORTE, STATUS, fehltTabelle,
   maschineText, naechstePruefung, istFaellig, ortText, suchText, zeilenLesen,
   gruppeVon, gruppeText, PRUEFUNG_WO, pruefWoText, baldFaellig, einsatzTage } from "../daten/pruefmittel.js";
 
@@ -517,6 +517,7 @@ function PmFenster({ p: start, d, zu, neu, merk }) {
   const [p, setP] = useState(start);   // gespeicherter Stand (nach Speichern nachgeführt)
   const [w, setW] = useState(() => entwurfVon(start));
   const { daten: verlauf } = useDaten(() => start ? verlaufLaden(start.id) : Promise.resolve([]), []);
+  const { daten: zerts } = useDaten(() => start ? zertifikateLaden(start.nr) : Promise.resolve([]), []);
   useEntwurfZurueck(w, setW, true, alt.meldung);
   const aenderung = p ? geaendertVon(p, w) : null;
   const offen = p ? Object.keys(aenderung).length > 0 : true;
@@ -609,6 +610,17 @@ function PmFenster({ p: start, d, zu, neu, merk }) {
         </label>
       </div>
       {p && <>
+        {/* Zertifikate aus dem Gewatec (seit 1.1176.0, Wunsch Patrick 10. Dezember 2026), neuste zuoberst; Tipp öffnet */}
+        <h3 className="pm-verlauf__titel">Zertifikate{zerts && zerts.length ? " (" + zerts.length + ")" : ""}</h3>
+        {!zerts ? <div className="laedt">Wird geladen …</div>
+          : !zerts.length ? <p className="hinweis" id="pm-zert-keine">Keine Zertifikate.</p>
+          : <ul className="pm-verlauf pm-zert" id="pm-zert">
+              {zerts.map((z) => (
+                <li key={z.id}><button type="button" className="pm-zert__knopf" data-pmzert={z.id}
+                    onClick={() => alt.betrachter(z.url, (z.name || "Zertifikat") + " · " + (p.nr || ""), /\.pdf$/i.test(z.url || z.name || ""))}>
+                  <span aria-hidden="true">📄</span> <b>{(z.name || "Zertifikat").replace(/\.[a-z0-9]+$/i, "")}</b></button>
+                  <span className="klein">{tagText(z.datum)}{z.gueltig_bis ? " · gültig bis " + tagText(z.gueltig_bis) : ""}</span></li>))}
+            </ul>}
         <h3 className="pm-verlauf__titel">Verlauf</h3>
         {!verlauf ? <div className="laedt">Wird geladen …</div>
           : !verlauf.length ? <p className="hinweis">Noch nichts.</p>
@@ -622,6 +634,9 @@ function PmFenster({ p: start, d, zu, neu, merk }) {
       </>}
     </div>);
 }
+
+// 2026-11-20… → 20.11.2026
+const tagText = (t) => /^\d{4}-\d{2}-\d{2}/.test(t || "") ? t.slice(8, 10) + "." + t.slice(5, 7) + "." + t.slice(0, 4) : "";
 
 // ---------- Austragen: wohin? ----------
 
