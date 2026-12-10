@@ -39,7 +39,21 @@ export const WASCHGEBINDE = ["Typ 1 fein", "Typ 1 mittel", "Typ 1 grob", "Typ 2 
 
 // Fehlt die Tabelle noch (SQL nicht ausgeführt), ist das kein Fehler:
 // dann gibt es eben noch keine Blätter in der App.
-export const tabelleFehlt = (f) => !!f && /einrichtblatt_app|relation .* does not exist|schema cache/i.test(String(f.message || f));
+// Früher passte hier jede Meldung, in der „einrichtblatt_app“ vorkam, also
+// auch „keine Berechtigung“ oder doppelte Schlüssel: dann hiess es fälschlich,
+// die Tabelle fehle (Patrick, 10. Dezember 2026). Jetzt nur noch, wenn die
+// Tabelle wirklich fehlt.
+export const tabelleFehlt = (f) => !!f && (f.code === "42P01" || f.code === "PGRST205"
+  || /relation .*einrichtblatt_app.* does not exist|could not find the table .*einrichtblatt_app/i.test(String(f.message || f)));
+
+// Verständlicher Text für einen Speicherfehler, mit der echten Meldung dahinter
+function speicherFehler(f) {
+  const t = String((f && (f.message || f.details)) || f || "");
+  if ((f && f.code === "42501") || /row-level security|permission denied/i.test(t))
+    return new Error("Keine Berechtigung zum Speichern. Bitte einmal ab- und wieder anmelden. (" + t + ")");
+  if (/JWT expired|jwt/i.test(t)) return new Error("Anmeldung abgelaufen. Bitte neu anmelden. (" + t + ")");
+  return new Error("Einrichtblatt speichern ging nicht: " + t);
+}
 
 // Ein Platz braucht noch eine Hand: Werkzeug ohne Artikel, oder der
 // Artikel kommt nur vom Einlesen und ist nicht bestätigt (rot umrandet)
@@ -243,7 +257,7 @@ export async function blattSpeichern(blatt, text) {
   const r = await db.from(TABELLE).upsert([daten], { onConflict: "hoco_nr,type_id" }).select();
   if (r.error) {
     if (tabelleFehlt(r.error)) throw new Error("Die Datenbank kennt das Einrichtblatt in der App noch nicht (sql/einrichtblatt-app.sql).");
-    throw r.error;
+    throw speicherFehler(r.error);
   }
   const neu = (r.data || [])[0] || daten;
   const alt0 = vorher[0];
