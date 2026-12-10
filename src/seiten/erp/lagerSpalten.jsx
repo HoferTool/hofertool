@@ -76,13 +76,17 @@ export function lagerZellen(d, artikel) {
   };
 }
 
-// Für Tabelle/GTabelle: hängt die zwei Spalten an, wenn die Liste Lagerdaten mitgibt
-export function mitLager(d, kopf, zeilen) {
+// Für Tabelle/GTabelle: hängt die zwei Spalten an, wenn die Liste Lagerdaten mitgibt.
+// nurPlatz: Listen mit eigener Bestandsspalte (Lieferschein anlegen: „Am Lager“ je Index)
+// bekommen nur den Lagerplatz, sonst stehen zwei Bestände nebeneinander
+// (Patrick 10. Dezember 2026: „ich brauche dort auch nur eine der beiden spalten“).
+export function mitLager(d, kopf, zeilen, nurPlatz) {
   if (!d) return [kopf, zeilen];
   const n = kopf.length;
-  return [kopf.concat(LAGER_KOPF), zeilen.map((z) => {
+  return [kopf.concat(nurPlatz ? LAGER_KOPF.slice(1) : LAGER_KOPF), zeilen.map((z) => {
     const l = lagerZellen(d, z.artikel);
     const sort = (z.sort || []).slice();
+    if (nurPlatz) { sort[n] = l.sort[1]; return { ...z, zellen: z.zellen.concat(l.zellen.slice(1)), sort }; }
     sort[n] = l.sort[0]; sort[n + 1] = l.sort[1];
     return { ...z, zellen: z.zellen.concat(l.zellen), sort };
   })];

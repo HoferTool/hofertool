@@ -600,7 +600,7 @@ function LieferscheinAnlegen({ d, neu }) {
       </div>
       <p className="klein">Zeile antippen erstellt den Lieferschein für diese Position: Menge und Charge wählen, speichern. Die Auftragsnummer öffnet den Auftrag.</p>
       {/* Bestellnr. Kunde als Spalte, weil die Suche sie findet (seit 1.1054.0) */}
-      <Tabelle lager={d} kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Bestellnr. Kunde", "Offen", "Am Lager", "Zertifikat"]}
+      <Tabelle lager={d} lagerNurPlatz kopf={["Fällig", "Auftrag", "Kunde", "Artikel", "Bestellnr. Kunde", "Offen", "Am Lager", "Zertifikat"]}
         leer={alle ? "Keine offenen Auftragspositionen." : "Nichts lieferbar: keine offene Position mit Teilen am Lager."}
         zeilen={liste.map(({ b, p, offen, faellig, lager }) => ({
           key: p.id, artikel: p.artikel_id, klasse: faellig && faellig < heute() ? "erp-rot" : (lager > 0 ? "" : "erp-blass"),

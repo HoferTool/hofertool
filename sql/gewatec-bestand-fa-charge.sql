@@ -72,10 +72,13 @@ begin
       coalesce(s.charge, b.charge) charge, coalesce(s.menge, 0) - coalesce(b.menge, 0) delta
     from (select artikel_id, idx, lager_id, charge, sum(menge) menge from t_fc_soll group by 1, 2, 3, 4) s
     full join t_fc_bal b on b.artikel_id = s.artikel_id and b.idx = s.idx and b.lager_id is not distinct from s.lager_id and b.charge = s.charge
-    -- Gruppen ohne positiven Bestand lassen wir, wie sie sind
+    -- Gruppen mit negativem Bestand lassen wir, wie sie sind. Gruppen mit Summe 0 werden dagegen
+    -- glattgestellt: der Lagerbestand-Abgleich bucht Abgänge immer auf Charge GEWATEC, auch wenn der
+    -- Bestand schon einer FA-Charge zugeordnet war; dann stand am Platz GEWATEC −239 und FA +239
+    -- (10332-0259, Patrick 10. Dezember 2026: „wie kann am lager und lagerbestand unterschiedlich sein?“)
     where exists (select 1 from t_fc_bal x where x.artikel_id = coalesce(s.artikel_id, b.artikel_id) and x.idx = coalesce(s.idx, b.idx)
                     and x.lager_id is not distinct from coalesce(s.lager_id, b.lager_id)
-                  group by x.artikel_id having sum(x.menge) > 0)
+                  group by x.artikel_id having sum(x.menge) >= 0)
   ), x as (
     insert into erp_bewegungen (artikel_id, lager_id, charge, menge, art, herkunft, notiz, am, idx)
     select artikel_id, lager_id, charge, delta, 'korrektur', 'Gewatec FA',
