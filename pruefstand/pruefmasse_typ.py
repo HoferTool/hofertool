@@ -74,7 +74,7 @@ with sync_playwright() as p:
     suche(pg)
     pg.click("[data-pbtodo=erstteil] [data-pbtodoauftrag=jpb1]"); pg.wait_for_selector("[data-pbcheckliste]"); pg.wait_for_timeout(300)
     if pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").count(): pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click(); pg.wait_for_timeout(300)
-    pg.click("#pb-check-anpassen"); pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000); pg.wait_for_timeout(500)
+    pg.click("#pb-check-vorlage"); pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000); pg.wait_for_timeout(500)
     pruefe(pg.locator("[data-pstformlage] [data-formlage-knopf]").count() == 20, "Form und Lage als offene Liste links")
     pruefe(pg.locator("[data-formlage-auf]").count() == 0, "kein Aufklapp-Knopf mehr")
     # Vermutete Abschnitte

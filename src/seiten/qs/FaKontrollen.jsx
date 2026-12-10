@@ -85,7 +85,11 @@ async function agSetzen(fa, i, werte, meldungText) {
   alt.meldung(meldungText, "gut");
 }
 
-export default function FaKontrollen() {
+// Seit 1.1171.0 (Patrick 10. Dezember 2026: „diese sollten doch bei End- und
+// Zwischenkontrolle aufgelistet werden“) keine eigene Box mehr: die FA-Kontrollen
+// stehen in der Spalte End- / Zwischenkontrolle von QS → Prüfberichte. Der Hook
+// liefert die Liste und die Handlungen, FaKnopf den Knopf Starten/Quittieren.
+export function useFaKontrollen() {
   const [liste, setListe] = useState(null);
   const [fehler, setFehler] = useState("");
   const [n, setN] = useState(0);
@@ -126,26 +130,17 @@ export default function FaKontrollen() {
       }
     } catch (e) { alt.meldung("Nicht quittiert: " + ((e && e.message) || e), "fehler"); }
   };
-
-  if (liste === null) return null;
-  if (!liste.length && !fehler) return null;
-  return (
-    <section className="pb-fakontrollen" id="pb-fakontrollen">
-      <h3>Kontrollen aus dem FA <span className="marke pb-todo__zahl">{liste.length}</span></h3>
-      {fehler && <p className="klein">FA-Kontrollen nicht lesbar: {fehler}</p>}
-      <ul className="pb-todo__kompakt">
-        {liste.map((t) => (
-          <li key={t.fa.id + "-" + t.i} data-pbfa={t.fa.nr} data-pbfa-art={t.ag.art}>
-            <span className="pb-todo__eintrag">
-              <b>FA {t.fa.nr}</b>
-              <small>{(t.job && t.job.job_number) || ""} · {t.ag.bez}{t.menge ? " · " + alt.zahlText(t.menge) + " Stk" : ""}
-                {t.ag.begonnen_am ? " · gestartet " + datumText(t.ag.begonnen_am) : " · steht an"}</small>
-            </span>
-            {darf && (t.ag.begonnen_am
-              ? <button type="button" className="knopf knopf--klein knopf--haupt" data-pbfa-quittieren={t.fa.nr} onClick={() => quittieren(t)}>Quittieren</button>
-              : <button type="button" className="knopf knopf--klein" data-pbfa-starten={t.fa.nr} onClick={() => starten(t)}>Starten</button>)}
-          </li>))}
-      </ul>
-    </section>
-  );
+  return { liste: liste || [], fehler, starten, quittieren, darf, neu };
 }
+
+// Starten oder Quittieren je nach Stand des Arbeitsgangs
+export function FaKnopf({ t, fk }) {
+  if (!fk.darf) return null;
+  return t.ag.begonnen_am
+    ? <button type="button" className="knopf knopf--klein knopf--haupt" data-pbfa-quittieren={t.fa.nr} onClick={() => fk.quittieren(t)}>Quittieren</button>
+    : <button type="button" className="knopf knopf--klein" data-pbfa-starten={t.fa.nr} onClick={() => fk.starten(t)}>Starten</button>;
+}
+
+// Kurzer Text eines FA-Eintrags für die Spalte
+export const faText = (t) => (t.ag.bez || "Kontrolle") + (t.menge ? " · " + alt.zahlText(t.menge) + " Stk" : "")
+  + (t.ag.begonnen_am ? " · gestartet " + datumText(t.ag.begonnen_am) : " · steht an");

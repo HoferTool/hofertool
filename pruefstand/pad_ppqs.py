@@ -100,12 +100,17 @@ with sync_playwright() as p:
     k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
     if "4711" not in pg.inner_text("[data-pplvorgabe]"): fehler.append("Hinweis GLD nicht sichtbar")
     if pg.locator("[data-ppldruck]").count(): fehler.append("Protokoll-Knopf ohne Masse")
-    pg.fill("[data-pplsuche]", "6 H7"); pg.wait_for_timeout(300)
-    if "empfohlen" not in pg.inner_text(".ppl-liste"): fehler.append("4711 nicht als empfohlen markiert")
-    pg.locator("[data-pplid='4711']").check()
-    pg.fill("[data-pplfrei]", "Prüfstift 2.95"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+    # Seit 1.1171.0: je Vorgabe ein Feld mit Vorschlag, antippen klappt die Wahl auf
+    # (gleiches Mass oder Nr. eingeben); weitere Prüfmittel über „+ Weiteres Prüfmittel“
+    pg.click("[data-pplreihewahl='0']"); pg.wait_for_selector("[data-pplwahlfeld]")
+    pg.fill("[data-pplwahlfeld]", "6 H7"); pg.wait_for_timeout(300)
+    if "empfohlen" not in pg.inner_text("[data-pplwahl]"): fehler.append("4711 nicht als empfohlen markiert")
+    pg.click("[data-pplwahlid='4711']"); pg.wait_for_timeout(200)
+    if "4711" not in pg.inner_text("[data-pplreihewahl='0']"): fehler.append("Wahl 4711 nicht im Feld: " + pg.inner_text("[data-pplreihewahl='0']"))
+    pg.click("[data-pplweiteres]"); pg.wait_for_selector("[data-pplwahlfeld]")
+    pg.fill("[data-pplwahlfeld]", "Prüfstift 2.95"); pg.wait_for_timeout(200); pg.click("[data-pplwahlfrei]"); pg.wait_for_timeout(200)
     gw = pg.inner_text("[data-pplgewaehlt]")
-    if "4711" not in gw or "2.95" not in gw: fehler.append("Gewählt: " + gw)
+    if "2.95" not in gw: fehler.append("Gewählt: " + gw)
     pg.evaluate("document.body.classList.add('dunkel')"); pg.wait_for_timeout(300)
     pg.screenshot(path=os.environ.get("BILD2", "/tmp/ppqs-lehren-dunkel.png"))
     pg.evaluate("document.body.classList.remove('dunkel')")
@@ -117,7 +122,7 @@ with sync_playwright() as p:
     if "Prüfstift 2.95" not in k.inner_text(): fehler.append("Kachel zeigt Lehren nicht: " + k.inner_text())
     # Wieder öffnen: Auswahl ist noch da
     k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
-    if "2.95" not in pg.inner_text("[data-pplgewaehlt]"): fehler.append("Auswahl beim Wiederöffnen weg")
+    if "2.95" not in pg.inner_text("[data-pplgewaehlt]") or "4711" not in pg.inner_text("[data-pplreihewahl='0']"): fehler.append("Auswahl beim Wiederöffnen weg")
     pg.click("[data-pplehren] [data-nein]"); pg.wait_for_timeout(300)
     pg.click("#pad [data-padzu]"); pg.wait_for_timeout(400)
     # QS stellt auf läuft: Meldung im Pad, Kachel wieder Art. Info

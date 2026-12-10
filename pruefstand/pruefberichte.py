@@ -107,7 +107,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pb-check-quittieren").is_disabled(), "Quittieren erst wenn alles abgehakt")
     # Anpassen: Masse der Stammdaten öffnen, zurück, Haken sind zurückgesetzt
     pg.locator("[data-pbcheck]").first.check()
-    pg.click("#pb-check-anpassen"); pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000)
+    pg.click("#pb-check-vorlage"); pg.wait_for_selector("[data-pstblatt] [data-pstseite]", timeout=8000)
     pruefe(pg.locator("#pst-blatt-auf").count() == 0, "Anpassen öffnet gleich das Masse-Blatt, ohne Zwischenseite")
     pg.click("#pst-blatt-zu"); pg.wait_for_timeout(300)
     if pg.locator(".dialog-huelle button:has-text('Trotzdem schliessen')").count():
@@ -163,16 +163,18 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pbtodo=aqlll] [data-pbtodoart=aql][data-pbtodoauftrag=jpb1]").count() == 1, "AQL steht an bei läuft")
     # Endkontrolle als Zwischenkontrolle: nichts muss ausgefüllt sein, Auftrag bleibt bei Endkontrolle
     pg.evaluate("""() => { const j = TEST.daten.jobs.find(x => x.id === 'jpb2'); TEST.daten.erp_belege = (TEST.daten.erp_belege || []).concat([{ id: 'fa2', typ: 'fertigung', nr: String(j.fa_nr), status: 'offen',
-        daten: { ap: [{ pos: 10, bez: 'Drehen komplett' }, { pos: 20, bez: 'Schleifen' }, { pos: 30, bez: 'Waschen fettfrei' }, { pos: 40, bez: 'Zwischenkontrolle' }, { pos: 50, bez: 'Endkontrolle' }] } }]); }""")
+        daten: { ap: [{ pos: 10, bez: 'Drehen komplett' }, { pos: 20, bez: 'Schleifen' }, { pos: 30, bez: 'Waschen fettfrei' }, { pos: 40, bez: 'Zwischenkontrolle' }, { pos: 50, bez: 'Härten extern' }, { pos: 60, bez: 'Zwischenkontrolle' }, { pos: 70, bez: 'Endkontrolle' }] } }]); }""")
     pg.click("[data-pbtodo=endkontrolle] [data-pbtodoauftrag=jpb2]"); pg.wait_for_selector("#pb-kontrolle")
     pg.click("[data-pbkontrolle=zwischen]"); pg.wait_for_timeout(300)
     pruefe("Zwischenkontrolle" in pg.inner_text("#pb-blatt"), "Titel Zwischenkontrolle")
-    # Spalte Hinweis mit Vorschlag aus dem Arbeitsplan im ERP (seit 1.1112.0)
+    # Spalte Hinweis mit Vorschlag aus dem Arbeitsplan im ERP: alle Schritte seit der letzten Kontrolle (seit 1.1171.0)
     pg.wait_for_timeout(1200)
     hw = pg.locator("[data-pbhinweis=Zwischenkontrolle] input")
-    pruefe(hw.count() == 1 and hw.input_value() == "nach Schleifen", "Hinweis-Vorschlag aus dem ERP: %s" % (hw.input_value() if hw.count() else "kein Feld"))
+    pruefe(hw.count() == 1 and hw.input_value() == "nach Drehen komplett, Schleifen", "Hinweis-Vorschlag aus dem ERP: %s" % (hw.input_value() if hw.count() else "kein Feld"))
     zt = [x.get_attribute("data-pbabschluss") for x in pg.locator("[data-pbabschluss]").all()]
-    pruefe(zt == ["Erstteilprüfung", "Zwischenkontrolle", "Endkontrolle"], "Zeilen Erstteil, Zwischen, End: %s" % zt)
+    # So viele Zwischenkontrollen wie im Arbeitsplan, die zweite mit vorgeschriebenem Hinweis (seit 1.1171.0)
+    pruefe(zt == ["Erstteilprüfung", "Zwischenkontrolle", "Zwischenkontrolle", "Endkontrolle"], "Zeilen Erstteil, 2 × Zwischen, End: %s" % zt)
+    pruefe("nach Härten extern" in pg.locator("[data-pbhinweis=Zwischenkontrolle]").nth(1).inner_text(), "Hinweis 2. Zwischenkontrolle aus dem Arbeitsplan")
     hw.fill("nach Schleifen Pos. 30"); pg.wait_for_timeout(1200)
     zw = [x for x in pg.evaluate("() => TEST.daten.pruefprotokolle") if (x.get("kopf") or {}).get("kontrolle") == "zwischen"]
     pruefe(zw and zw[0]["kopf"].get("hinweis") == "nach Schleifen Pos. 30", "Hinweis gespeichert")

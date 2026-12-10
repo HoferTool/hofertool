@@ -136,14 +136,20 @@ with sync_playwright() as p:
     zumPad()
     pg.wait_for_selector("#pad [data-padfeld='ppqs']"); pg.wait_for_timeout(800)
     pg.click("#pad [data-padfeld='ppqs']"); pg.wait_for_selector("[data-pplehren]"); pg.wait_for_timeout(1200)
-    pruefe(pg.locator("[data-pplstueck='G-1']").count() == 1 and pg.locator("[data-pplstueck='G-2']").count() == 1 and pg.locator("[data-pplstueck='G-3']").count() == 0, "Pad: M2-Stücke G-1, G-2 zum Antippen")
-    pruefe(pg.locator("[data-pplstueck='PM-10']").count() == 1, "Pad: GLD PM-10 zum Antippen")
-    pg.click("[data-pplstueck='G-1']"); pg.wait_for_timeout(200); pg.click("[data-pplstueck='G-2']"); pg.wait_for_timeout(200)
-    gw = pg.inner_text("[data-pplgewaehlt]")
-    pruefe("G-2" in gw and "G-1" not in gw, "Pad: Tipp ersetzt das andere Stück: " + gw)
+    # Seit 1.1171.0: je Vorgabe steht ein Vorschlag, antippen zeigt alle mit gleichem Mass
+    reihen = pg.locator("[data-pplreihe]")
+    m2 = [i for i in range(reihen.count()) if "M2" in reihen.nth(i).inner_text()]
+    pruefe(len(m2) == 1, "Pad: Vorgabe M2 da")
+    i = str(m2[0]) if m2 else "0"
+    pruefe(pg.inner_text("[data-pplreihewahl='%s']" % i).find("G-") >= 0, "Pad: M2 hat einen Vorschlag: " + pg.inner_text("[data-pplreihewahl='%s']" % i))
+    pg.click("[data-pplreihewahl='%s']" % i); pg.wait_for_selector("[data-pplwahl]")
+    pruefe(pg.locator("[data-pplwahlid='G-1']").count() == 1 and pg.locator("[data-pplwahlid='G-2']").count() == 1 and pg.locator("[data-pplwahlid='G-3']").count() == 0, "Pad: M2-Stücke G-1, G-2 zur Wahl")
+    pg.click("[data-pplwahlid='G-2']"); pg.wait_for_timeout(200)
+    pruefe("G-2" in pg.inner_text("[data-pplreihewahl='%s']" % i), "Pad: G-2 gewählt")
     pg.screenshot(path=os.environ.get("BILD2", "/tmp/pad_stuecke.png"))
     pg.click("[data-pplok]"); pg.wait_for_timeout(1000)
     w = pg.evaluate("(jid) => { const r = (TEST.daten.prod_selbstpruefung || []).find(x => x.job_id === jid); return r && r.werte && r.werte._lehren; }", jid)
-    pruefe(w and [x.get("pm_id") for x in w.get("liste", [])] == ["g2"], "Pad: G-2 gespeichert: %s" % w)
+    ids = [x.get("pm_id") for x in (w or {}).get("liste", [])]
+    pruefe("g2" in ids and "g1" not in ids, "Pad: G-2 gespeichert: %s" % w)
     br.close()
 print("Prüfmittel wirklich benutzt | Fehler:", "; ".join(fehler) if fehler else "keine")

@@ -34,7 +34,7 @@ import { STIL, briefkopf, unterschriftSchrift } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
 import { agArt } from "../../daten/faStand.js";
 import { ZeichnungKnopf } from "./zeichnungKnopf.jsx";
-import FaKontrollen, { visaLaden } from "./FaKontrollen.jsx";
+import { useFaKontrollen, FaKnopf, faText, visaLaden } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
 import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
@@ -695,6 +695,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const spSetzen = (id, t) => setSp((v) => ({ ...v, [id]: t }));
   // AQL und LL in einer Spalte (seit 1.1081.0, Patrick 4. Dezember 2026: „LL und AQL zusammen nehmen
   // wie End- und Zwischenkontrolle“); jeder Eintrag sagt, ob AQL oder LL
+  const fk = useFaKontrollen();
   const todo = useMemo(() => { const t = anstehend(daten.jobs, daten.stamm, daten.protokolle, daten.erpVerlangt); return { ...t, aqlll: [...t.aql, ...t.ll] }; }, [daten]);
   // Stand der PP QS (Prod-Selbstprüfung im Pad) je Auftrag der Spalte Erstteil (seit 1.1025.0)
   const [prod, setProd] = useState(() => new Map());
@@ -849,6 +850,12 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const zeigtAql = vArt === "aql" || !jeIndex.size;
 
   const gefiltert = (id) => todo[id].filter((t) => passtWoerter(sp[id], [t.j.job_number]));
+  // FA-Kontrollen aus dem HOFER-ERP (seit 1.1171.0 in der Spalte End- / Zwischenkontrolle):
+  // steht der Auftrag schon in der Spalte, bekommt sein Eintrag den Knopf dazu, sonst eine eigene Zeile
+  const faFuer = (j) => fk.liste.find((x) => x.job && x.job.id === j.id) || null;
+  const faAllein = fk.liste.filter((x) => !(x.job && todo.endkontrolle.some((t) => t.j.id === x.job.id)))
+    .filter((x) => passtWoerter(sp.endkontrolle, [x.job && x.job.job_number, x.fa.nr]));
+  const zahl = (id) => todo[id].length + (id === "endkontrolle" ? faAllein.length : 0);
   const SPALTEN = [
     ["erstteil", "Erstteilprüfung", "Aufträge auf Rüsten ohne freigegebene Erstteilprüfung"],
     ["endkontrolle", "End- / Zwischenkontrolle", "Nur Aufträge mit Erstteilprüfung: laufende als Zwischenkontrolle, fertige (60 Tage) als Endkontrolle"],
@@ -856,20 +863,26 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   ];
   return (
     <div className="pb">
-      {/* Zwischen- und Endkontrolle der FAs aus dem HOFER-ERP starten und quittieren (seit 1.987.0) */}
-      <FaKontrollen />
       <div className="pb-todo" id="pb-todo">
         {SPALTEN.map(([id, titel, erkl]) => (
           <section key={id} className="pb-todo__spalte" data-pbtodo={id}>
-            <h3>{titel} <span className={"marke" + (todo[id].length ? " pb-todo__zahl" : "")}>{todo[id].length}</span></h3>
+            <h3>{titel} <span className={"marke" + (zahl(id) ? " pb-todo__zahl" : "")}>{zahl(id)}</span></h3>
             <input type="search" className="pb-suche pb-todo__suche" data-pbtodosuche={id} placeholder="HOCO Nr. suchen …"
               value={sp[id] || ""} onChange={(x) => spSetzen(id, x.target.value)}
               onKeyDown={(x) => { if (x.key === "Escape" && sp[id]) { x.preventDefault(); x.stopPropagation(); spSetzen(id, ""); } }} />
             {/* Seit 1.871.0 wieder alle offenen gleich sichtbar, kompakt je eine Zeile
                 (Wunsch Patrick 26. November 2026: „soll wieder Einträge anzeigen, sieht so leer aus,
                 aber so, dass viele angezeigt werden können“); 1.869.0 bis 1.870.x erst mit Suche */}
-            {!todo[id].length ? <p className="klein">Nichts offen.</p> : !gefiltert(id).length ? <p className="klein">Nichts gefunden.</p> : (
+            {!zahl(id) ? <p className="klein">Nichts offen.</p> : !gefiltert(id).length && !(id === "endkontrolle" && faAllein.length) ? <p className="klein">Nichts gefunden.</p> : (
               <ul className="pb-todo__kompakt">
+                {id === "endkontrolle" ? faAllein.map((x) => (
+                  <li key={"fa" + x.fa.id + "-" + x.i} className="pb-todo__fa" data-pbfa={x.fa.nr} data-pbfa-art={x.ag.art}>
+                    <span className="pb-todo__eintrag pb-todo__eintrag--fa">
+                      <b>{(x.job && x.job.job_number) || "FA " + x.fa.nr}</b>
+                      <small>FA {x.fa.nr} · {faText(x)}</small>
+                    </span>
+                    <FaKnopf t={x} fk={fk} />
+                  </li>)) : null}
                 {gefiltert(id).slice(0, 300).map((t) => (
                   <li key={t.art + t.j.id}>
                     <button type="button" className="pb-todo__eintrag" data-pbtodoauftrag={t.j.id} data-pbtodoart={t.art} disabled={!darf() && !t.p} onClick={() => todoTippen(t)}>
@@ -878,6 +891,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                     </button>
                     {darf() ? <button type="button" className="pb-todo__alt" data-pbalt={t.j.id} title="Von Hand ohne System geprüft: überspringen, der Ablauf geht weiter"
                       onClick={async () => { if (await altGeprueft(t)) neu(); }}>Skip</button> : null}
+                    {id === "endkontrolle" && faFuer(t.j) ? <span className="pb-todo__fa" data-pbfa={faFuer(t.j).fa.nr} data-pbfa-art={faFuer(t.j).ag.art}
+                      title={"FA " + faFuer(t.j).fa.nr + " · " + faText(faFuer(t.j))}><FaKnopf t={faFuer(t.j)} fk={fk} /></span> : null}
                   </li>
                 ))}
               </ul>
@@ -1382,8 +1397,9 @@ function VorlageLeer({ v, zurueck, wechseln }) {
     const k = w.kopf || {};
     try {
       const { leerProtokollDrucken } = await import("./leerProtokoll.js");
-      await leerProtokollDrucken({ titel, zeilen: w.zeilen,
-        felder: [["HOCO Nr.", v.hoco], ["Artikel", k.bezeichnung], ["Zeichnung", k.zeichnung], ["Index", k.index], ["Allg. Toleranz", k.alltol]],
+      // Index steht in den Feldern, nicht im Titel (seit 1.1171.0, Patrick 10. Dezember 2026)
+      await leerProtokollDrucken({ titel: "Prüfbericht", zeilen: w.zeilen,
+        felder: [["HOCO Nr.", v.hoco], ["Artikel", k.bezeichnung], ["Zeichnung", k.zeichnung], ["Index", k.index || idx], ["Allg. Toleranz", k.alltol]],
         datei: "Prüfbericht " + v.hoco + (idx ? " Index " + idx : "") + ".pdf" });
     } catch (f) { alt.meldung("Drucken ging nicht: " + fehlerText(f), "fehler"); }
   };
@@ -1791,9 +1807,14 @@ function abschlussZeilen(w, geschw) {
   zeilen.push({ titel: "Erstteilprüfung", p: e1, q: erst.includes(w) ? w : e1 });
   // Alle Zwischenkontrollen untereinander, die eigene auch noch offen (für ihren Hinweis)
   for (const p of von((k) => istZwischen(k)).filter((p) => p.abgeschlossen_am || p === w)) zeilen.push({ titel: "Zwischenkontrolle", p: zu(p), q: p });
+  // So viele Zwischenkontrollen wie im Arbeitsplan, die noch fehlenden leer mit dem
+  // vorgeschriebenen Hinweis (seit 1.1171.0)
+  const plan = planVon(w);
+  if (plan) for (let n = zeilen.filter((z) => z.titel === "Zwischenkontrolle").length; n < plan.zwischen.length; n++)
+    zeilen.push({ titel: "Zwischenkontrolle", p: null, q: null, plan: plan.zwischen[n] });
   const end = von((k) => k.art === "endkontrolle" && !istZwischen(k));
   const e2 = end.map(zu).filter(Boolean).pop() || null;
-  zeilen.push({ titel: "Endkontrolle", p: e2, q: end.includes(w) ? w : e2 });
+  zeilen.push({ titel: "Endkontrolle", p: e2, q: end.includes(w) ? w : e2, plan: plan ? plan.end : "" });
   return zeilen;
 }
 // Ohne gespeicherten Abschluss (älter, ohne Fenster abgeschlossen oder noch offen
@@ -1818,38 +1839,55 @@ const abschlussVon = (p) => {
 // Nicht im AQL-Bericht. Der eigene Bericht ist im Blatt eintragbar (kopf.hinweis).
 const hinweisVon = (p) => String(((p && p.kopf) || {}).hinweis || "");
 const mitHinweis = (w) => (w.kopf || {}).art !== "aql";
-// Vorschläge aus dem Arbeitsplan des FA im ERP: je Zwischenkontrolle „nach <voriger Arbeitsgang>“
-async function hinweisVorschlaege(faNr) {
-  if (!String(faNr || "").trim()) return [];
+// Plan aus dem Arbeitsplan des FA im ERP (seit 1.1171.0, Patrick 10. Dezember 2026: „es soll
+// Anz. Zwischenkontrollen aus Arbeitsplan lesen und auch soviele bei Bericht rein tun, und bei
+// Bemerkung das hineinschreiben was die letzten Arbeitsschritte waren (also was zwischen Kontrolle
+// und Kontrolle passiert ist), einfach vorgeschrieben zum Anpassen falls nötig“).
+// Gibt { zwischen: ["nach Drehen, Schleifen", …], end: "nach …" }: je Kontrolle alle
+// Bearbeitungsschritte seit der vorigen Kontrolle (ohne Material, Einrichten, Waschen, Versand).
+// Gemerkt je FA, damit auch der Druck (synchron) die geplanten Zeilen kennt.
+const planCache = new Map();
+const NICHT_SCHRITT = new Set(["material", "einrichten", "waschen", "versand"]);
+const KONTROLLE = new Set(["erstteil", "zwischen", "end"]);
+async function kontrollPlan(faNr) {
+  const k = String(faNr || "").trim();
+  if (!k) return null;
+  if (planCache.has(k)) return planCache.get(k);
   try {
-    const r = await alt.db.from("erp_belege").select("nr, daten").eq("typ", "fertigung").eq("nr", String(faNr).trim()).limit(1);
+    const r = await alt.db.from("erp_belege").select("nr, daten").eq("typ", "fertigung").eq("nr", k).limit(1);
     const ap = (((r.data || [])[0] || {}).daten || {}).ap || [];
-    const aus = [];
-    ap.forEach((ag, i) => {
-      if (agArt(ag) !== "zwischen") return;
-      // Waschen und Kontrollen davor überspringen: der Hinweis nennt den Bearbeitungsschritt
-      for (let j = i - 1; j >= 0; j--) {
-        const a = agArt(ap[j]);
-        if (a === "waschen" || a === "zwischen" || a === "end" || a === "erstteil") continue;
-        if (ap[j].bez) aus.push("nach " + String(ap[j].bez).trim());
-        break;
+    const plan = { zwischen: [], end: "" };
+    let schritte = [];
+    for (const ag of ap) {
+      const a = agArt(ag);
+      if (KONTROLLE.has(a)) {
+        const text = schritte.length ? "nach " + [...new Set(schritte)].join(", ") : "";
+        if (a === "zwischen") plan.zwischen.push(text);
+        if (a === "end") plan.end = text;
+        schritte = [];
+        continue;
       }
-    });
-    return [...new Set(aus)];
-  } catch (_) { return []; }
+      if (!NICHT_SCHRITT.has(a) && String(ag.bez || "").trim()) schritte.push(String(ag.bez).trim());
+    }
+    planCache.set(k, plan);
+    return plan;
+  } catch (_) { return null; }
 }
+const planVon = (w) => planCache.get(String(w.fa_nr || "").trim()) || null;
 function AbschlussBlock({ w, geschw, hinweisSetzen }) {
   const hin = mitHinweis(w);
-  const [vor, setVor] = useState([]);
-  useEffect(() => { let weg = false; if (hin && istZwischen(w.kopf)) hinweisVorschlaege(w.fa_nr).then((l) => { if (!weg) setVor(l); }); return () => { weg = true; }; }, [w.fa_nr, hin, istZwischen(w.kopf)]);
+  const [plan, setPlan] = useState(() => planVon(w));
+  useEffect(() => { let weg = false; if (hin) kontrollPlan(w.fa_nr).then((l) => { if (!weg) setPlan(l); }); return () => { weg = true; }; }, [w.fa_nr, hin]);
   const zeilen = abschlussZeilen(w, geschw);
-  // Die n-te Zwischenkontrolle bekommt den n-ten Vorschlag
+  // Vorschlag für den eigenen Bericht: die n-te Zwischenkontrolle bekommt die Schritte vor
+  // der n-ten im Arbeitsplan, die Endkontrolle die Schritte seit der letzten Kontrolle
   const nr = zeilen.filter((z) => z.titel === "Zwischenkontrolle").findIndex((z) => z.q === w);
-  const vorschlag = vor[nr] || vor[vor.length - 1] || "";
-  // Leerer Hinweis der eigenen Zwischenkontrolle: Vorschlag einmal eintragen, bleibt änderbar
+  const vorschlag = !plan ? "" : istZwischen(w.kopf) ? (plan.zwischen[nr] || plan.zwischen[plan.zwischen.length - 1] || "") : plan.end || "";
+  const vor = plan ? [...new Set([...plan.zwischen, plan.end].filter(Boolean))] : [];
+  // Leerer Hinweis des eigenen Berichts: Vorschlag einmal eintragen, bleibt änderbar
   const gesetzt = useRef(false);
   useEffect(() => {
-    if (gesetzt.current || !hinweisSetzen || !istZwischen(w.kopf) || !vorschlag || hinweisVon(w) || w.abgeschlossen_am) return;
+    if (gesetzt.current || !hinweisSetzen || (w.kopf || {}).art !== "endkontrolle" || !vorschlag || hinweisVon(w) || w.abgeschlossen_am) return;
     gesetzt.current = true; hinweisSetzen(vorschlag);
   }, [vorschlag]);
   return (
@@ -1865,7 +1903,7 @@ function AbschlussBlock({ w, geschw, hinweisSetzen }) {
               ? <><input value={hinweisVon(w)} list="pb-hinweis-vorschlaege" placeholder={z.titel === "Endkontrolle" ? "" : vorschlag || "z. B. nach Schleifen"}
                   onChange={(x) => hinweisSetzen(x.target.value)} data-ohne-leiste="" />
                   <datalist id="pb-hinweis-vorschlaege">{vor.map((v) => <option key={v} value={v} />)}</datalist></>
-              : hinweisVon(z.q)}</td> : null}
+              : z.q ? hinweisVon(z.q) : <span className="pb-abschluss__plan">{z.plan || ""}</span>}</td> : null}
             <td>{z.p ? datumText(a.datum) : ""}</td><td data-pbvisumkurz="">{z.p ? a.name : ""}</td>
           </tr>;
         })}
@@ -1878,7 +1916,7 @@ function abschlussHtml(w, geschw) {
   return "<table class='pbp-abschluss' style='margin-top:10px'><thead><tr><th>Prüfung</th>" + (hin ? "<th>Hinweis</th>" : "") + "<th>Datum</th><th>Visum</th></tr></thead><tbody>"
     + abschlussZeilen(w, geschw).map((z) => {
       const a = abschlussVon(z.p);
-      return "<tr><td style='height:9mm'><b>" + h(z.titel) + "</b></td>" + (hin ? "<td>" + h(hinweisVon(z.q)) + "</td>" : "") + "<td>" + (z.p ? h(datumText(a.datum)) : "") + "</td><td>" + (z.p ? h(a.name) : "") + "</td></tr>";
+      return "<tr><td style='height:9mm'><b>" + h(z.titel) + "</b></td>" + (hin ? "<td>" + h(z.q ? hinweisVon(z.q) : z.plan || "") + "</td>" : "") + "<td>" + (z.p ? h(datumText(a.datum)) : "") + "</td><td>" + (z.p ? h(a.name) : "") + "</td></tr>";
     }).join("") + "</tbody></table>";
 }
 
@@ -2141,14 +2179,39 @@ function Checkliste({ w, hoco, schreibt, zurueck, quittieren, kopfNeu }) {
   // „das nr vom prüfmittel dort auch steht … es soll das mittel selber suchen“)
   const [pm, setPm] = useState(null);
   useEffect(() => { let weg = false; pruefmittelAlleLaden().then((l) => { if (!weg) setPm(l); }); return () => { weg = true; }; }, []);
+  // Seit 1.1171.0 (Patrick 10. Dezember 2026: „Anpassen weg und man soll auf Prüfmittel
+  // klicken können und anpassen können, wenn es falsch ist“): die Prüfmittel-Zeile antippen
+  // öffnet die Wahl wie im Protokoll (gleiches Mass, Suche nach Nr.); gemerkt in kopf.pm_ist
+  // für alle Masse dieser Lehre, das Protokoll übernimmt es danach.
+  const zeilenVon = (l) => masse(w.kopf.zeilen).filter((z) => hatPruefmittel(z) && l.nr.includes(z.nr || "–"));
+  const istVon = (l) => { const z = zeilenVon(l)[0]; return (z && (w.kopf.pm_ist || {})[z.id]) || null; };
+  const pmAendern = async (l) => {
+    const zs = zeilenVon(l);
+    if (!zs.length || !schreibt) return;
+    const r = await pmIstWaehlen(zs[0], hoco, istVon(l));
+    if (!r) return;
+    const keys = new Set(zs.map(pmSchluessel));
+    const ist = { ...(w.kopf.pm_ist || {}) };
+    for (const y of masse(w.kopf.zeilen)) {
+      if (!keys.has(pmSchluessel(y))) continue;
+      if (r.leer) delete ist[y.id]; else ist[y.id] = { pm_id: r.pm_id, nr: r.nr, text: r.text };
+    }
+    kopfNeu({ pm_ist: ist });
+  };
   const pmText = (l) => {
-    if (!l || !pm) return null;
-    if (!pm.length) return null;
-    const t = pruefmittelFuer(l, pm, hoco);
-    if (!t.length) return <small className="pb-pm-fehlt" data-pbpm="">nicht in der Prüfmittelverwaltung</small>;
-    return <small className="pb-pm-ok" data-pbpm={t[0].nr || ""}>
-      {t.slice(0, 3).map((p) => "Prüfmittel " + (p.nr || p.bezeichnung) + " · " + pmOrtText(p)).join(" / ")}
-      {t.length > 3 ? " … (" + t.length + ")" : ""}</small>;
+    if (!l || !pm || !pm.length) return null;
+    const ist = istVon(l);
+    const t = ist ? [] : pruefmittelFuer(l, pm, hoco);
+    const p0 = ist ? pm.find((p) => p.id === ist.pm_id) : t[0];
+    const klickbar = schreibt && zeilenVon(l).length > 0;
+    const inhalt = ist ? <>Prüfmittel {ist.nr || ist.text}{p0 ? " · " + pmOrtText(p0) : ""} <i>(gewählt)</i></>
+      : t.length ? <>Prüfmittel {t[0].nr || t[0].bezeichnung} · {pmOrtText(t[0])}{t.length > 1 ? " · " + (t.length - 1) + " weitere mit gleichem Mass" : ""}</>
+      : "nicht in der Prüfmittelverwaltung";
+    const cls = (ist || t.length ? "pb-pm-ok" : "pb-pm-fehlt") + (klickbar ? " pb-pm-klick" : "");
+    return klickbar
+      ? <button type="button" className={cls} data-pbpm={(ist ? ist.nr : t[0] && t[0].nr) || ""} title="Antippen, um ein anderes Prüfmittel zu wählen"
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); pmAendern(l); }}>{inhalt} <span className="pb-pm-klick__stift">✎ ändern</span></button>
+      : <small className={cls} data-pbpm={(ist ? ist.nr : t[0] && t[0].nr) || ""}>{inhalt}</small>;
   };
   if (anpassen) return <Pruefung hoco={hoco} modus="qs" darf={schreibt} zurueck={fertigAngepasst} zurueckText="← Zurück zur Checkliste" />;
   return (
@@ -2176,7 +2239,6 @@ function Checkliste({ w, hoco, schreibt, zurueck, quittieren, kopfNeu }) {
         </ul>
         {schreibt ? (
           <div className="pb-check__fuss">
-            <button type="button" className="knopf" id="pb-check-anpassen" title="Masse und Prüfmittel in den Stammdaten ergänzen, danach die Liste nochmals prüfen" onClick={() => setAnpassen(true)}>Anpassen</button>
             <button type="button" className="knopf" onClick={() => setHaken(Object.fromEntries(punkte.map(([id]) => [id, true])))}>Alle abhaken</button>
             <button type="button" className="knopf knopf--haupt" id="pb-check-quittieren" disabled={!alle}
               onClick={() => quittieren({ am: new Date().toISOString(), punkte: punkte.map(([id, t]) => t) })}>✓ Quittieren, weiter zum Protokoll</button>
