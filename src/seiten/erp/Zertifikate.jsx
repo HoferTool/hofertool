@@ -286,6 +286,7 @@ export function useZertifikateJeBestellung(an) {
 // Prüfprotokoll als PDF wie in QS → Prüfberichte (ganze Zeile erst beim Antippen holen)
 let pdfLaeuft = false;
 async function pruefberichtZeigen(x) {
+  if (x.excel) { alt.betrachter(x.url, x.titel || x.name || "Prüfbericht-Vorlage", false, "excel"); return; }
   if (x.url) { alt.betrachter(x.url, x.name || "Prüfbericht", istPdf(x)); return; }
   if (pdfLaeuft) return;
   pdfLaeuft = true;
@@ -314,7 +315,7 @@ export function ZertLinks({ liste }) {
     {/* Prüfberichte (1.1168.0): Protokolle der QS zur FA Nr. und spezielle Prüfberichte am FA */}
     {pruef.map((x) => <a key={x.id} href={x.url || "#"} data-erp-pruef-link={x.art} className={x.offen ? "erp-pruef-offen" : ""}
       title={x.titel + (x.offen ? " (noch offen)" : "")}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); pruefberichtZeigen(x); }}>{"📋 " + x.kurz + (x.offen ? " (offen)" : "")}</a>)}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); pruefberichtZeigen(x); }}>{(x.art === "vorlage" ? "📑 " : "📋 ") + x.kurz + (x.offen ? " (offen)" : "")}</a>)}
   </span>;
 }
 
@@ -340,16 +341,23 @@ export function useZertifikateJeFa(d, faNrn) {
       fa.forEach((b) => { const j = ((b.daten || {}).planwand || {}).job_id; if (j) jobFa.set(String(j), String(b.nr)); });
       const jobs = new Map(); // FA-Nr. → Bestellnummern aus der Planwand
       const dazu = (nr, n) => { if (nr) jobs.set(nr, [...new Set((jobs.get(nr) || []).concat(n))]); };
-      const nimm = (r) => ((r && r.data) || []).forEach((j) => dazu(jobFa.get(String(j.id)) || (j.fa_nr ? String(j.fa_nr) : ""),
-        beNrnAusText(j.material_menge, j.material_bez, j.plan_note)));
+      const hocoJe = new Map(); // FA-Nr. → HOCO Nummern (für die Excel-Vorlage, solange kein Protokoll da ist)
+      const hocoDazu = (nr, h) => { if (nr && h) hocoJe.set(nr, [...new Set((hocoJe.get(nr) || []).concat([String(h)]))]); };
+      const nimm = (r) => ((r && r.data) || []).forEach((j) => {
+        const nr = jobFa.get(String(j.id)) || (j.fa_nr ? String(j.fa_nr) : "");
+        dazu(nr, beNrnAusText(j.material_menge, j.material_bez, j.plan_note));
+        hocoDazu(nr, j.job_number);
+      });
+      // HOCO Nr. auch aus dem Artikel des FA im ERP
+      fa.forEach((b) => ((d.posJe && d.posJe.get(b.id)) || []).forEach((p) => { const a = d.artikelMap && d.artikelMap.get(p.artikel_id); if (a && a.nr) hocoDazu(String(b.nr), a.nr); }));
       try {
         const ids = [...jobFa.keys()];
         for (let i = 0; i < ids.length; i += 100) {
-          nimm(await alt.zeitlimit(alt.db.from("jobs").select("id, fa_nr, material_bez, material_menge, plan_note").in("id", ids.slice(i, i + 100)), 15000, "Planwand lesen"));
+          nimm(await alt.zeitlimit(alt.db.from("jobs").select("id, fa_nr, job_number, material_bez, material_menge, plan_note").in("id", ids.slice(i, i + 100)), 15000, "Planwand lesen"));
         }
         const ohneJob = liste.filter((n) => !jobs.has(n));
         for (let i = 0; i < ohneJob.length; i += 100) {
-          nimm(await alt.zeitlimit(alt.db.from("jobs").select("id, fa_nr, material_bez, material_menge, plan_note").in("fa_nr", ohneJob.slice(i, i + 100)), 15000, "Planwand lesen"));
+          nimm(await alt.zeitlimit(alt.db.from("jobs").select("id, fa_nr, job_number, material_bez, material_menge, plan_note").in("fa_nr", ohneJob.slice(i, i + 100)), 15000, "Planwand lesen"));
         }
       } catch { /* ohne Planwand nur die ERP-Buchungen */ }
       // Prüfprotokolle der QS je FA Nr. (ohne Messwerte, die kommen erst beim Antippen)
@@ -366,13 +374,29 @@ export function useZertifikateJeFa(d, faNrn) {
           });
         }
       } catch { /* ohne Tabelle keine Prüfberichte */ }
+      // Excel-Prüfbericht-Vorlagen der HOCO Nr. (Ablage, pruefbericht_dateien) für FAs ohne Protokoll
+      // (1.1169.0, Patrick 10. Dezember 2026: „ja bitte“ auf die Frage, ob die Vorlage erscheinen soll,
+      // solange es noch kein Protokoll gibt)
+      const vorlagen = new Map();
+      try {
+        const hocos = [...new Set(liste.filter((n) => !pruef.has(n)).flatMap((n) => hocoJe.get(n) || []))];
+        for (let i = 0; i < hocos.length; i += 100) {
+          const r = await alt.zeitlimit(alt.db.from("pruefbericht_dateien").select("id, hoco_nr, name, url, index_nr")
+            .in("hoco_nr", hocos.slice(i, i + 100)), 15000, "Prüfbericht-Vorlagen");
+          if (r.error) throw r.error;
+          (r.data || []).filter((v) => v.url).sort((a, b) => String(a.name).localeCompare(String(b.name)))
+            .forEach((v) => vorlagen.set(String(v.hoco_nr), (vorlagen.get(String(v.hoco_nr)) || []).concat([v])));
+        }
+      } catch { /* ohne Tabelle keine Vorlagen */ }
+      const vorlageJe = new Map();
+      hocoJe.forEach((hs, nr) => vorlageJe.set(nr, hs.flatMap((h) => vorlagen.get(h) || [])));
       let zert = new Map();
       try {
         const r = await alt.zeitlimit(alt.db.from(TABELLE).select("id, be_nr, name, url, charge").order("erstellt_am", { ascending: true }).limit(10000), 15000, "Zertifikate");
         if (r.error) throw r.error;
         (r.data || []).forEach((z) => { const k = String(z.be_nr || ""); if (k) zert.set(k, (zert.get(k) || []).concat([z])); });
       } catch { zert = new Map(); /* ohne Tabelle bleibt die Spalte leer */ }
-      if (!weg) setSt({ jobs, zert, pruef });
+      if (!weg) setSt({ jobs, zert, pruef, vorlageJe });
     };
     laden();
     window.addEventListener("hofer-erp-neu", laden);
@@ -394,7 +418,12 @@ export function useZertifikateJeFa(d, faNrn) {
     be.forEach((n) => (st.zert.get(n) || []).forEach((z) => { if (!aus.some((y) => y.id === z.id)) aus.push(z); }));
     // Dahinter die Prüfberichte: Protokolle der QS und spezielle Prüfberichte am FA (wie Lieferschein → Beilagen)
     [...new Set(fas.flat().filter(Boolean).map(String))].forEach((f) => {
-      ((st.pruef && st.pruef.get(f)) || []).forEach((x) => aus.push(x));
+      const pr = (st.pruef && st.pruef.get(f)) || [];
+      pr.forEach((x) => aus.push(x));
+      // Noch kein Protokoll: die Excel-Vorlage(n) der HOCO Nr. zum Ansehen und Drucken
+      const vl = pr.length ? [] : ((st.vorlageJe && st.vorlageJe.get(f)) || []);
+      vl.forEach((v, i) => { if (!aus.some((y) => y.id === "v" + v.id)) aus.push({ id: "v" + v.id, art: "vorlage", url: v.url, name: v.name, excel: true,
+        kurz: "Vorlage" + (vl.length > 1 ? " " + (i + 1) : ""), titel: "Prüfbericht-Vorlage " + v.hoco_nr + (v.index_nr ? " Index " + v.index_nr : "") + " · " + (v.name || "") }); });
       const fa = (d.belege || []).find((b) => b.typ === "fertigung" && String(b.nr) === f);
       (((fa && fa.daten) || {}).dokumente || []).forEach((x, i) => x && x.url && aus.push({ id: "s" + fa.id + "-" + i, art: "spezial",
         kurz: "Prüfbericht", titel: (x.name || "Prüfbericht") + " · FA " + f, url: x.url, name: x.name || "Prüfbericht" }));
