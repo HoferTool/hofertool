@@ -2,6 +2,7 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+- **1.1166.0** (10. Dezember 2026): Kalkulation, gemeldete Stückzeiten als grosses Pop-up beim Darüberfahren über das Feld Stückzeit (Maschine, Auftrag, FA, Datum), Feld „Gemeldet“ entfernt.
 - **1.1165.0** (10. Dezember 2026): Kalkulation, beim „Drehen komplett“ Feld „Gemeldet“ neben der Stückzeit, Darüberfahren zeigt alle gemeldeten Stückzeiten chronologisch mit Maschine, FA und Auftragsdaten; neue Tabelle `stueckzeit_meldungen` (Beenden und Pad schreiben hinein, alter Stand nachgetragen).
 - **1.1163.0** (10. Dezember 2026): Test ERP, Artikel, Reiter Verkauf zeigt unter der Preisliste „Bisherige Preise aus Aufträgen“: alle Auftragspositionen des Artikels (HoferTool und Gewatec, schon übernommene nicht doppelt), älteste zuerst, mit Datum, Auftrag, Kunde, Menge, Preis, Preiseinheit und Preis je Stk; Antippen öffnet den Auftrag. Der Reiter war leer, weil nur 11 von 2'696 Hofer-Artikeln eine Preisliste aus der Kalkulation haben.
 - **1.1162.1** (10. Dezember 2026): HOFERTIME, Stundenlöhner ohne Feriensaldo (Kachel, Panel, Profil, PDF Tagessummen, Auswertung); Abwesend eintragen bleibt für Planwand und Outlook.

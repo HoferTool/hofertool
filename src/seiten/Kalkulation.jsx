@@ -1280,68 +1280,74 @@ function useGemeldeteStueckzeiten(hoco, noetig) {
 }
 
 const tagText = (t) => (t ? new Date(t).toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
-const GEMELDET_MAX = 20;
+
+// Seit 1.1166.0 ohne eigenes Feld (Patrick 10. Dezember 2026: „beim Drüberfahren
+// über das Eingabefeld der Stückzeit ein Pop-up wie bei der Planwand, gross genug
+// für Details, beim Wegfahren verschwinden“): hängt sich an das Feld Stückzeit.
+const GEMELDET_MAX = 30;
 
 function GemeldeteStueckzeiten({ liste, i, hoco }) {
-  const knopf = useRef(null);
   const fenster = useRef(null);
   const [offen, setOffen] = useState(false);
-  // Wie die Vorschau der Planwand: fest, neben dem Feld, nie über den Bildschirmrand
+  const feld = () => document.getElementById("kalk-ag-te-" + i);
+  useEffect(() => {
+    const el = feld();
+    if (!el) return undefined;
+    const auf = () => setOffen(true), zu = () => setOffen(false);
+    el.addEventListener("mouseenter", auf);
+    el.addEventListener("mouseleave", zu);
+    // Beim Tippen ins Feld stört das Fenster nicht mehr
+    el.addEventListener("keydown", zu);
+    return () => { el.removeEventListener("mouseenter", auf); el.removeEventListener("mouseleave", zu); el.removeEventListener("keydown", zu); };
+  });
+  // Wie die Vorschau der Planwand: fest neben dem Feld, nie über den Bildschirmrand
   useLayoutEffect(() => {
-    if (!offen || !knopf.current || !fenster.current) return;
-    const r = knopf.current.getBoundingClientRect(), f = fenster.current;
-    const rechts = r.right + 8 + f.offsetWidth <= window.innerWidth - 8;
-    f.style.left = (rechts ? r.right + 8 : Math.max(8, Math.min(window.innerWidth - f.offsetWidth - 8, r.left))) + "px";
+    const el = feld();
+    if (!offen || !el || !fenster.current) return;
+    const r = el.getBoundingClientRect(), f = fenster.current;
+    const rechts = r.right + 12 + f.offsetWidth <= window.innerWidth - 8;
+    f.style.left = (rechts ? r.right + 12 : Math.max(8, Math.min(window.innerWidth - f.offsetWidth - 8, r.left))) + "px";
     const oben = rechts ? r.top + r.height / 2 - f.offsetHeight / 2 : r.bottom + 6;
     f.style.top = Math.max(8, Math.min(window.innerHeight - f.offsetHeight - 8, oben)) + "px";
   }, [offen, liste]);
-  // Am Tablet zu, sobald irgendwo anders getippt oder gerollt wird
+  // Am Tablet zu, sobald anderswo getippt oder gerollt wird
   useEffect(() => {
     if (!offen) return undefined;
-    const zu = (e) => { if (!knopf.current || !knopf.current.contains(e.target)) setOffen(false); };
+    const zu = (e) => { const el = feld(); if (!el || !el.contains(e.target)) setOffen(false); };
     const rollen = () => setOffen(false);
     document.addEventListener("pointerdown", zu, true);
     window.addEventListener("scroll", rollen, true);
     return () => { document.removeEventListener("pointerdown", zu, true); window.removeEventListener("scroll", rollen, true); };
   }, [offen]);
-  // Ohne Meldungen steht das Feld trotzdem da, das Fenster sagt „Noch keine Daten“ (Wunsch Patrick 10. Dezember 2026)
-  const letzte = liste[liste.length - 1];
+  if (!offen) return null;
   const gezeigt = liste.slice(-GEMELDET_MAX);
-  return (
-    <label className="feld kalk-feld kalk-gemeldet"><span>Gemeldet</span>
-      <button type="button" ref={knopf} id={"kalk-ag-gemeldet-" + i} className="kalk-gemeldet__knopf"
-        onMouseEnter={() => setOffen(true)} onMouseLeave={() => setOffen(false)}
-        onClick={(e) => { e.preventDefault(); setOffen((x) => !x); }}>
-        {letzte ? <><b>{alt.zahlText(Number(letzte.sekunden))} s</b>
-          <span>{liste.length === 1 ? "1 Meldung" : liste.length + " Meldungen"}</span></> : <span>–</span>}
-      </button>
-      {offen && createPortal(
-        <div className="pw-info kalk-gemeldet__fenster" ref={fenster} id={"kalk-gemeldet-fenster-" + i}>
-          <div className="pw-info__kopf"><span className="pw-info__nr">{hoco || "Artikel"}</span>
-            <span className="pw-info__was">Gemeldete Stückzeiten</span></div>
-          {liste.length > gezeigt.length && <div className="pw-info__zeile pw-info__zeile--klein">
-            {liste.length - gezeigt.length} ältere Meldungen nicht gezeigt</div>}
-          {!liste.length && <div className="pw-info__zeile" id={"kalk-gemeldet-leer-" + i}>Noch keine Daten</div>}
-          {gezeigt.map((x) => {
-            const a = x.auftrag || {};
-            const fa = x.fa_nr || a.fa_nr;
-            const lauf = [tagText(a.started_at), tagText(a.ended_at)].filter(Boolean).join(" – ");
-            return (
-              <div className="kalk-gemeldet__eintrag" key={x.id} data-gemeldet={x.sekunden}>
-                <div className="pw-info__zeile pw-info__zeile--stark">
-                  <span className="kalk-gemeldet__zeit">{alt.zahlText(Number(x.sekunden))} s</span>
-                  {" "}{tagText(x.am)} · {x.maschine || "Maschine unbekannt"}</div>
-                <div className="pw-info__zeile pw-info__zeile--klein">
-                  {[fa ? "FA " + fa : (x.quelle === "bisher" ? "Stand vor dem Verlauf, ohne FA" : "ohne FA"),
-                    a.target_quantity ? alt.zahlText(a.target_quantity) + " Stk." : "",
-                    lauf ? "lief " + lauf : "",
-                    x.quelle === "pad" ? "im Pad geändert" : ""].filter(Boolean).join(" · ")}</div>
-              </div>
-            );
-          })}
-        </div>, document.body)}
-    </label>
-  );
+  return createPortal(
+    <div className="pw-info kalk-gemeldet__fenster" ref={fenster} id={"kalk-gemeldet-fenster-" + i}>
+      <div className="pw-info__kopf"><span className="pw-info__nr">{hoco || "Artikel"}</span>
+        <span className="pw-info__was">Gemeldete Stückzeiten{liste.length ? " (" + liste.length + ")" : ""}</span></div>
+      {!liste.length ? <div className="pw-info__zeile" id={"kalk-gemeldet-leer-" + i}>Noch keine Daten</div>
+        : <table className="kalk-gemeldet__tabelle">
+          {/* Spalten nach Patrick 10. Dezember 2026: Maschine, Auftrag, FA, Datum; dazu die Stückzeit */}
+          <thead><tr><th>Maschine</th><th>Auftrag</th><th>FA</th><th>Datum</th><th className="zahl">Stückzeit</th></tr></thead>
+          <tbody>
+            {liste.length > gezeigt.length && <tr><td colSpan={5} className="kalk-gemeldet__mehr">{liste.length - gezeigt.length} ältere nicht gezeigt</td></tr>}
+            {gezeigt.map((x) => {
+              const a = x.auftrag || {};
+              const fa = x.fa_nr || a.fa_nr;
+              const lauf = [tagText(a.started_at), tagText(a.ended_at)].filter(Boolean).join(" – ");
+              return (
+                <tr className="kalk-gemeldet__eintrag" key={x.id} data-gemeldet={x.sekunden}>
+                  <td>{x.maschine || "–"}</td>
+                  <td>{[a.target_quantity ? alt.zahlText(a.target_quantity) + " Stk." : "", lauf].filter(Boolean).join(", ") || "–"}</td>
+                  <td>{fa || (x.quelle === "bisher" ? "alter Stand" : "–")}</td>
+                  <td>{tagText(x.am)}{x.quelle === "pad" ? " (Pad)" : ""}</td>
+                  <td className="zahl"><b>{alt.zahlText(Number(x.sekunden))} s</b></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>}
+    </div>, document.body);
 }
 
 function Arbeitsgaenge({ k, setze, setK, maschinen, rechnung }) {

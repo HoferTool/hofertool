@@ -1,5 +1,5 @@
 # Gemeldete Stückzeiten neben „Drehen komplett“ (1.1165.0, Wunsch Patrick 10. Dezember 2026):
-# Feld mit der letzten Meldung, beim Darüberfahren ein Fenster wie in der Planwand mit allen
+# beim Darüberfahren über das Feld Stückzeit ein Fenster wie in der Planwand mit allen
 # Meldungen chronologisch samt FA und Auftragsdaten; ohne Meldungen „Noch keine Daten“.
 # Erfundene Daten.
 import time, re, os
@@ -54,33 +54,32 @@ with sync_playwright() as p:
         pg.locator("[data-kalk-reiter='ags']").click(); pg.wait_for_selector("#kalk-ags")
     oeffnen("20269901", "w1")
     pg.click("[data-ag-auf='1']"); pg.wait_for_selector("#kalk-ag-te-1")
-    pg.wait_for_selector("#kalk-ag-gemeldet-1 b", timeout=5000)
-    knopf = pg.inner_text("#kalk-ag-gemeldet-1")
-    pruefe("41 s" in knopf and "2 Meldungen" in knopf, "Feld zeigt letzte Meldung: %r" % knopf)
+    pg.wait_for_timeout(900)
+    pruefe(pg.locator(".kalk-gemeldet").count() == 0, "kein eigenes Feld mehr")
     pruefe(pg.locator(".kalk-gemeldet__fenster").count() == 0, "Fenster erst beim Darüberfahren")
-    pg.hover("#kalk-ag-gemeldet-1"); pg.wait_for_selector("#kalk-gemeldet-fenster-1")
+    pg.hover("#kalk-ag-te-1"); pg.wait_for_selector("#kalk-gemeldet-fenster-1")
     e = pg.locator("#kalk-gemeldet-fenster-1 .kalk-gemeldet__eintrag").all_inner_texts()
     print(e)
     pruefe(len(e) == 2, "nur Meldungen dieses Artikels (2)")
     pruefe(len(e) == 2 and "20.10.2026" in e[0] and "08.12.2026" in e[1], "chronologisch, älteste zuerst")
-    pruefe(len(e) == 2 and "FA 2026009999" in e[1] and "41 s" in e[1], "FA und Sekunden")
-    pruefe(len(e) == 2 and "4'321 Stk." in e[1] and "01.12.2026 – 08.12.2026" in e[1], "Auftragsdaten")
-    pruefe(len(e) == 2 and "Maschine unbekannt" not in "".join(e), "Maschinennamen")
+    pruefe(len(e) == 2 and "2026009999" in e[1] and "41 s" in e[1], "FA und Sekunden")
+    pruefe(len(e) == 2 and "4'321" in e[1] and "01.12.2026 – 08.12.2026" in e[1], "Auftragsdaten")
+    pruefe(len(e) == 2 and "Star" in e[0] and "Star" in e[1], "Maschinennamen")
     box = pg.locator("#kalk-gemeldet-fenster-1").bounding_box()
     pruefe(box and box["x"] >= 0 and box["x"] + box["width"] <= 1440, "Fenster im Bildschirm")
     pg.mouse.move(5, 5); pg.wait_for_timeout(200)
     pruefe(pg.locator(".kalk-gemeldet__fenster").count() == 0, "Fenster geht beim Wegfahren zu")
-    pruefe(pg.locator(".kalk-gemeldet").count() == 1, "nur beim aufgeklappten Drehen komplett")
+    pruefe(box and box["width"] >= 500, "Fenster gross genug für Details")
     # ohne Meldungen
     oeffnen("20269902", "w2")
-    pg.click("[data-ag-auf='0']"); pg.wait_for_selector("#kalk-ag-gemeldet-0"); pg.wait_for_timeout(700)
-    pg.hover("#kalk-ag-gemeldet-0"); pg.wait_for_selector("#kalk-gemeldet-fenster-0")
+    pg.click("[data-ag-auf='0']"); pg.wait_for_selector("#kalk-ag-te-0"); pg.wait_for_timeout(700)
+    pg.hover("#kalk-ag-te-0"); pg.wait_for_selector("#kalk-gemeldet-fenster-0")
     pruefe("Noch keine Daten" in pg.inner_text("#kalk-gemeldet-fenster-0"), "ohne Meldungen: Noch keine Daten")
     # Handy: Antippen öffnet, kein seitliches Rollen
     pg.mouse.move(5, 5); pg.set_viewport_size({"width": 390, "height": 800}); pg.wait_for_timeout(300)
-    oeffnen("20269901", "w1"); pg.click("[data-ag-auf='1']"); pg.wait_for_selector("#kalk-ag-gemeldet-1 b", timeout=5000)
-    pg.locator("#kalk-ag-gemeldet-1").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
-    pg.locator("#kalk-ag-gemeldet-1").dispatch_event("click"); pg.wait_for_selector("#kalk-gemeldet-fenster-1")
+    oeffnen("20269901", "w1"); pg.click("[data-ag-auf='1']"); pg.wait_for_selector("#kalk-ag-te-1"); pg.wait_for_timeout(900)
+    pg.locator("#kalk-ag-te-1").scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    pg.locator("#kalk-ag-te-1").dispatch_event("mouseenter"); pg.wait_for_selector("#kalk-gemeldet-fenster-1")
     box = pg.locator("#kalk-gemeldet-fenster-1").bounding_box()
     pruefe(box and box["x"] >= 0 and box["x"] + box["width"] <= 390, "Handy: Fenster im Bildschirm")
     pruefe(pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Handy: kein seitliches Rollen")
