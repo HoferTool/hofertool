@@ -2551,3 +2551,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1171.1 (10. Dezember 2026): Auswahllisten der Kalkulation stehen ganz vorne; die Material-Karte schnitt die Liste der Werkst.-Nr. ab (`.karte` mit overflow-x: hidden), die Tabelle darunter stand davor.
 
 - **1.1172.0** (10. Dezember 2026, Patrick): Pad PP QS: Knopf „✓ Ausgefüllt“ im Fenster bestätigt das von Hand ausgefüllte Protokoll mit Visum (prod_selbstpruefung.visum/erledigt_am, die QS sieht es beim Erstteil); Kachel kurz: „PP QS“, darunter nur „n Masse · n Prüfmittel“ bzw. „Visum XY“.
+
+- **1.1173.0** (10. Dezember 2026, Patrick): Erstteil- und Endkontrolle messen nur noch 2 Teile (`TEILE = 2`, Protokoll, PDF, Vorlage); ältere Protokolle mit Werten in Teil 3 bis 5 zeigen so viele Spalten wie gefüllt (`teileVon`).

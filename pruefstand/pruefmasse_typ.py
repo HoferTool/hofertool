@@ -113,6 +113,7 @@ with sync_playwright() as p:
     pruefe(any(x.get("abschnitt") == "Schnitt A-A" for x in z), "Abschnitt gespeichert")
     # Im Protokoll: Knopf statt Zahlenfeld
     pg.wait_for_selector("[data-pbcheckliste]", timeout=8000)
+    pg.evaluate("TEST.teile = 5")  # seit 1.1173.0 nur 2 Teile; dieser Test braucht 5 Spalten
     for c in pg.locator("[data-pbcheck]").all(): c.check()
     pg.click("#pb-check-quittieren"); pg.wait_for_timeout(400)
     if pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").count(): pg.locator(".dialog-huelle button:has-text('Geprüft, ausfüllen')").click()

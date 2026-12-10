@@ -121,6 +121,8 @@ with sync_playwright() as p:
     pruefe(pmo == "schrank", "Checkliste quittieren bucht noch nicht aus: %s" % pmo)
     bb = pg.evaluate("() => { const r = document.querySelector('#pb-blatt').getBoundingClientRect(); return [r.width, r.height]; }")
     pruefe(780 < bb[0] < 810 and bb[1] > 1000, "A4-Blatt: %s" % bb)
+    # Seit 1.1173.0 nur noch 2 Teile (Patrick 10. Dezember 2026)
+    pruefe(pg.locator("#pb-tabelle thead th").all_inner_texts()[2:-1] == ["Teil 1", "Teil 2"], "nur Teil 1 und 2: %s" % pg.locator("#pb-tabelle thead th").all_inner_texts())
     pg.fill("[data-pbist='n1-0']", "5.52"); pg.fill("[data-pbist='n1-1']", "5.60"); pg.mouse.move(5, 5); pg.wait_for_timeout(300)
     k0 = pg.get_attribute("[data-pbist='n1-0']", "class"); k1 = pg.get_attribute("[data-pbist='n1-1']", "class")
     pg.screenshot(path="/tmp/pb_protokoll.png")

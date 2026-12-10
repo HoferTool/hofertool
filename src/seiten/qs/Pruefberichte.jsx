@@ -46,7 +46,7 @@ import { gdtTeile, gdtHtml } from "../../teile/zeichenListe.js";
 import { messberichteNachIds, keyenceHtml, keyenceZuweisen, keyenceZuweisenMehrere } from "../../daten/messberichte.js";
 import { KeyenceBerichte } from "../../teile/Messberichte.jsx";
 import {
-  ARTEN, artVon, artName, istZwischen, TEILE, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
+  ARTEN, artVon, artName, istZwischen, teileVon, aqlZahl, niveauNorm, aqlPlan, PRUEFARTEN, pruefartText, aqlAusErp, fehltTabelle, protokolleLaden, dateienLaden, vorlageLaden, stammSpeichern,
   stammLaden, stammMitMassen, toleranz, tolVon, kopfInStammdaten, pmAnzeige, toleranzText, istPruefen, lehrenAus, pruefmittelFuer, pruefmittelAlleLaden, pmOrtText, bildVon, zeilenId, eindeutigeIds,
   bestaetigungVon, stammBestaetigen, bestaetigtFuer, istAktuellerIndex, archivEintrag, archivSchluessel, archivSpeichern, bekannteIndexe, stammIndexVon, idxNorm, aqlLlAusErp, aqlArtikelAusErp, artenAusErp, eigenesVisum, visumHinweisStart, visumFrageEnde,
   materialZeileHtml, matMpl, istWerkstoffZeile, ohneWerkstoff, materialText, materialZeileText,
@@ -117,7 +117,8 @@ export function auswerten(p) {
     const aus = new Set(k.auswahl || []);
     for (const pr of w.proben || []) for (const z of zeilen) if (aus.has(z.id)) zaehle((pr.w || {})[z.id], tolVon(z));
   } else {
-    for (const z of zeilen) { const t = tolVon(z); for (let i = 0; i < TEILE; i++) zaehle((w[z.id] || [])[i], t); }
+    const n = teileVon(w);
+    for (const z of zeilen) { const t = tolVon(z); for (let i = 0; i < n; i++) zaehle((w[z.id] || [])[i], t); }
   }
   return { gut, schlecht, offen };
 }
@@ -2309,8 +2310,9 @@ function PmZelle({ z }) {
   );
 }
 
-// Erstteilprüfung / Endkontrolle: 5 Teile, alle Masse
+// Erstteilprüfung / Endkontrolle: 2 Teile (seit 1.1173.0), alle Masse
 function TeileTabelle({ zeilen, w, schreibt, aendern }) {
+  const TEILE = teileVon(w.werte);
   const setze = (id, i, v) => aendern((x) => {
     const a = [...(x.werte[id] || [])]; a[i] = v;
     return { ...x, werte: { ...x.werte, [id]: a } };
@@ -2760,6 +2762,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
         + proben.map((p) => "<td" + farbe((p.w || {})[z.id], t) + ">" + h((p.w || {})[z.id]) + "</td>").join("") + "<td>" + h(pmAnzeige(z)) + "</td></tr>";
     }).join("") + "<tr><td colspan='2'>Visum</td>" + proben.map((p) => "<td>" + h(p.visum) + "</td>").join("") + "<td></td></tr>";
   } else {
+    const TEILE = teileVon(w.werte);
     kopfZ = [...Array(TEILE)].map((_, i) => "<th>Teil " + (i + 1) + "</th>").join("");
     koerper = zeilen.map((z) => {
       if (z.abschnitt) return "<tr class='ab'><td colspan='" + (TEILE + 3) + "'>" + h(z.abschnitt) + "</td></tr>";

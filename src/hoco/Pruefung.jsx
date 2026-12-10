@@ -526,13 +526,13 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
             </> : <p className="klein pst-a4-weiter">{weiterText || "Prüfprotokoll " + hoco + " · Fortsetzung"}</p>}
             <table className="pb-tabelle pst-a4-tabelle pst-wie-protokoll">
               <thead><tr>{schreibt ? <th className="pst-c-kopf" title="Zeilen markieren: Nummer antippen, ziehen, Shift oder Strg. Am Griff packen verschiebt die Zeile." /> : null}<th className="pst-c-nr">Nr.</th><th className="pst-c-soll">Soll</th>
-                {[1, 2, 3, 4, 5].map((t) => <th key={t} className="pst-c-teil">Teil {t}</th>)}
+                {[1, 2].map((t) => <th key={t} className="pst-c-teil">Teil {t}</th>)}
                 <th>Prüfmittel/Hinweis</th></tr></thead>
               <tbody>
                 {seite.map(({ z, i }) => "abschnitt" in z ? (
                   <tr key={z.id} className={"pst-abschnitt pb-abschnitt" + (mark.has(z.id) ? " pst-markiert" : "") + (aktiv === z.id && schreibt ? " pst-aktiv" : "") + zugKlasse(z.id)} data-pstzeile={z.id} onFocus={() => setAktiv(z.id)}>
                     {schreibt ? <td className="pst-c-kopf" data-pstkopf={z.id} onPointerDown={kopfDown(z.id)}>{ordnen ? <span className="pst-griff" data-pstgriff={z.id} title="Packen und ziehen zum Verschieben" onPointerDown={griffDown(z.id)} /> : null}<span className="pst-kopfnr">{i + 1}</span></td> : null}
-                    <td colSpan={8}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
+                    <td colSpan={5}><input data-pstfokus={z.id} value={z.abschnitt} placeholder="Name des Abschnitts, z.B. Aussendurchmesser" disabled={!schreibt}
                       onChange={(e) => zeileSetzen(z.id, "abschnitt", e.target.value)} onKeyDown={enter(i)} /></td>
                   </tr>
                 ) : (
@@ -556,7 +556,7 @@ export function MasseBlatt({ w, hoco, schreibt: darf, kopfSetzen, zeileSetzen, z
                         onChange={(e) => zeileSetzen(z.id, "tol_" + k, e.target.value)} />;
                       return <span className="pst-tolfelder" title="Toleranz: kleinstes und grösstes Mass">{feld("min", t ? t.min : null)}<span>–</span>{feld("max", t ? t.max : null)}</span>; })()}
                     </td>
-                    {[0, 1, 2, 3, 4].map((t) => <td key={t} className="pst-c-teil"><span className="pst-teilfeld" /></td>)}
+                    {[0, 1].map((t) => <td key={t} className="pst-c-teil"><span className="pst-teilfeld" /></td>)}
                     <td><input className="pst-pm" data-pstpm={z.id} readOnly value={pmAnzeige(z)} disabled={!schreibt} placeholder={schreibt ? "wählen …" : ""}
                       title="Antippen: Prüfmittel, Prüfstifte oder Hinweis wählen"
                       onClick={() => pmFenster(z)} onKeyDown={(e) => { if (e.key === " " || e.key === "F2") { e.preventDefault(); pmFenster(z); } else enter(i)(e); }} /></td>

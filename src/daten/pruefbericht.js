@@ -959,8 +959,8 @@ export const zeilenId = (zeilen, z) => {
 // braucht … AQL … und LL Langläufer, wichtige Masse auf eine Liste und dann
 // täglich stichprobenmässig kontrolliert“) ----------
 export const ARTEN = [
-  { id: "erstteil", name: "Erstteilprüfung", kurz: "Erstteil", text: "5 Teile, alle Masse" },
-  { id: "endkontrolle", name: "Endkontrolle", kurz: "Endkontrolle", text: "5 Teile, alle Masse" },
+  { id: "erstteil", name: "Erstteilprüfung", kurz: "Erstteil", text: "2 Teile, alle Masse" },
+  { id: "endkontrolle", name: "Endkontrolle", kurz: "Endkontrolle", text: "2 Teile, alle Masse" },
   { id: "aql", name: "AQL-Stichprobe", kurz: "AQL", text: "Stichprobe nach Losgrösse (ISO 2859-1)" },
   { id: "ll", name: "LL Langläufer", kurz: "LL", text: "Wichtige Masse, Stichproben laufend" },
 ];
@@ -972,7 +972,19 @@ export const istZwischen = (kopf) => (kopf || {}).art === "endkontrolle" && (kop
 export const artName = (kopf) => istZwischen(kopf)
   ? { id: "endkontrolle", name: "Zwischenkontrolle", kurz: "Zwischen", text: "Nur was jetzt zu prüfen ist" }
   : artVon((kopf || {}).art);
-export const TEILE = 5;
+// Seit 1.1173.0 nur noch 2 Teile (Patrick 10. Dezember 2026: „es werden nur noch zwei Teile
+// gemessen statt fünf“). Ältere Protokolle mit Werten in Teil 3 bis 5 zeigen so viele Spalten,
+// wie sie gefüllt haben, damit nichts verschwindet.
+export const TEILE = 2;
+export function teileVon(werte) {
+  // Im Prüfstand lässt sich die Zahl mit TEST.teile setzen (ältere Tests mit 5 Spalten)
+  let n = (typeof window !== "undefined" && window.TEST && window.TEST.teile) || TEILE;
+  for (const [k, a] of Object.entries(werte || {})) {
+    if (k === "proben" || !Array.isArray(a)) continue;
+    a.forEach((v, i) => { if (String(v ?? "").trim() && i + 1 > n) n = i + 1; });
+  }
+  return Math.min(n, 5);
+}
 
 // ---------- AQL nach ISO 2859-1, Einfach-Stichprobe, normale Prüfung ----------
 // Kennbuchstabe aus der Losgrösse (Prüfniveau I, II, III)
