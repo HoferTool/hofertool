@@ -191,10 +191,12 @@ export async function faBestellungen(d, b) {
   (d.bewegungen || []).filter((x) => x.beleg_id === b.id).forEach((x) => { const n = beNrAusCharge(x.charge); if (n) nrn.add(n); });
   const pw = (b.daten && b.daten.planwand) || {};
   try {
-    let q = alt.db.from("jobs").select("material_bez, plan_note");
+    // „Menge vorhanden oder bestellt“ (material_menge) ist das Feld, in dem die Bestellnummer
+    // wirklich steht (Patrick 10.12.2026, z. B. „800 kg · Notz 2026008219“); vorher nur Material und Notiz
+    let q = alt.db.from("jobs").select("material_bez, material_menge, plan_note");
     q = pw.job_id ? q.eq("id", pw.job_id) : q.eq("fa_nr", b.nr);
     const r = await alt.zeitlimit(q.limit(5), 15000, "Planwand lesen");
-    (r.data || []).forEach((j) => beNrnAusText(j.material_bez, j.plan_note).forEach((n) => nrn.add(n)));
+    (r.data || []).forEach((j) => beNrnAusText(j.material_menge, j.material_bez, j.plan_note).forEach((n) => nrn.add(n)));
   } catch { /* ohne Planwand nur die ERP-Buchungen */ }
   return [...nrn];
 }
@@ -231,8 +233,8 @@ async function artikelBestellungen(d, a) {
   (d.bewegungen || []).filter((x) => faIds.has(x.beleg_id)).forEach((x) => dazu(beNrAusCharge(x.charge), faIds.get(x.beleg_id)));
   if (a.nr) {
     try {
-      const r = await alt.zeitlimit(alt.db.from("jobs").select("fa_nr, material_bez, plan_note").eq("job_number", a.nr).limit(500), 15000, "Planwand lesen");
-      (r.data || []).forEach((j) => beNrnAusText(j.material_bez, j.plan_note).forEach((n) => dazu(n, j.fa_nr || "")));
+      const r = await alt.zeitlimit(alt.db.from("jobs").select("fa_nr, material_bez, material_menge, plan_note").eq("job_number", a.nr).limit(500), 15000, "Planwand lesen");
+      (r.data || []).forEach((j) => beNrnAusText(j.material_menge, j.material_bez, j.plan_note).forEach((n) => dazu(n, j.fa_nr || "")));
     } catch { /* ohne Planwand nur die ERP-Buchungen */ }
   }
   return quellen;

@@ -18,7 +18,7 @@ TEST.daten.erp_belege_gewatec = [
    text:'X8CrNiS18-9 rd 12', menge:100, einheit:'kg', preis:1.44, preis_pro:1, betrag:144, erledigt:true, charge:'', bezug:'', ihre_nr:'', daten:{ pos:1 } } ];
 TEST.daten.material_zertifikate = [];
 TEST.daten.jobs = (TEST.daten.jobs || []).concat([{ id:'jz1', job_number:'10007-0589', fa_nr:'260123', machine_id:null,
-  material_bez:'X8CrNiS18-9 rd 12 Stahl AG 2026008771 100kg', plan_note:'', plan_status:'laeuft', planned_from:'2026-11-22', planned_days:3 }]);
+  material_bez:'X8CrNiS18-9 rd 12', material_menge:'100 kg · Stahl AG 2026008771', plan_note:'', plan_status:'laeuft', planned_from:'2026-11-22', planned_days:3 }]);
 """
 def zu_art(pg):
     pg.click("[data-erp-artfenster] .gf-zu"); pg.wait_for_timeout(400)

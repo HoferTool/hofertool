@@ -2532,3 +2532,9 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1165.2 Fenster „Bezeichnung wählen“ / „Lieferant wählen“ (Bestellungen): Knöpfe rechts abgeschnitten, seitliche Rollleiste (Patrick 10. Dezember 2026). Fenster bis 560 px breit, Spalten schrumpfen, Namen brechen um (nach „/“ zuerst); PC/iPad/Handy ohne seitliches Rollen.
 - 1.1166.1 FA-Blatt kompakter, damit er wenn immer möglich auf eine Seite passt (niedrigere Zeilen, Arbeitsplatz/Programm und Laufzeit in weniger Zeilen, Signatur „✓ Name“ mit Zeit); ohne Bemerkungen, Vorschriften ohne passenden Arbeitsgang unter „Weitere Vorschriften“ (Patrick 10. Dezember 2026).
 - 1.1166.3 FA-Blatt: Zeitangaben nur noch bei Drehen komplett (ohne Rüsten), Rüstzeit nur bei Maschine einrichten (eigene oder die vom Drehen), sonst keine Zeiten (Patrick 10. Dezember 2026).
+
+## 1.1166.4 – Materialzertifikate aus dem Gewatec (10.12.2026)
+
+- Der Gewatec-Takt holte die an Bestellungen angehängten Zertifikate seit 30.11., blieb aber am ersten hängen: das Dienst-Konto durfte die Datei nicht überschreiben und keine Zeile in `material_zertifikate` eintragen. `sql/zertifikate-gewatec-ersetzen.sql` (eingespielt): Überschreiben nur unter `gewatec-fa/`, Dienst-Konto darf Zertifikate lesen und mit erstellt_von „Gewatec“ eintragen. Danach 118 Zertifikate (2022 bis heute) an ihren Bestellungen.
+- FA und Artikel lesen die Bestellnummer jetzt auch aus „Menge vorhanden oder bestellt“ (`material_menge`) der Planwand, wo sie wirklich steht (Patrick: „du wertest also diese zeile aus?“); vorher nur Material und Notiz. Materialbuchungen auf den FA gibt es bei Hofer nicht.
+- Takt: einmaliger Überblick über alle Gewatec-Dokumente (`suche_doku`), um weitere Zertifikate an anderen Stellen zu finden.
