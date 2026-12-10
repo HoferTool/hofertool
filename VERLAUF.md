@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1161.0 (10. Dezember 2026): ERP-Kopf flacher
+
+Kopf im HOFER-ERP weniger hoch (kleineres Logo, Titel, Abstände); die ovalen Felder rechts (System online, Software, Gewatec, Meine Einstellungen, Druck, Teststand) stehen in zwei Reihen nebeneinander. Auf dem Handy fliessen sie in Zeilen. PC rund 78 px statt rund 200 px hoch.
+
 ## 1.1160.0 (10. Dezember 2026): Aktive ERP-Kachel stärker hervorgehoben
 
 Im HOFER-ERP sind die nicht aktiven Kacheln nicht mehr blass (Regel aus 1.1131.0 entfernt). Die aktive Kachel ist jetzt heller blau, leicht angehoben, mit weissem Rand, blauem Ring, Leuchten und gelbem Balken unten, hell und dunkel. Prüfung `erp_kacheln`.
