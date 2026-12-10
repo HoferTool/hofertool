@@ -304,40 +304,41 @@ function begleitblattBlatt(d, b, f, alle) {
 //  Aufbau: Kopf (FA, Kundenauftrag, Fertigungsmenge, Gewicht, Kunde,
 //  Bestellung, Artikel, geplanter Start und Ende, Liefertermin), Material
 //  mit Bedarf, Arbeitsgänge (Pos., Leitzahl = AG-Code, Beschreibung und
-//  Arbeitsplatz, Laufzeit/Vorgabe, Datum/Visum), Bemerkungen.
+//  Arbeitsplatz, Laufzeit/Vorgabe, Datum/Visum), keine Bemerkungen (seit 1.1166.1).
 //  Vorschriften des Artikels gelb beim passenden Arbeitsgang:
 //    Drehen komplett          Fertigungshinweise
 //    Waschen                  Waschprogramm
 //    Zwischen-/Endkontrolle   Prüfvorgaben; bei der Endkontrolle Beilagen (Attest, Prüfbericht)
 //    Versand/Einlagern        Verpackung, Liefervorschriften
-//  Was keinen passenden Arbeitsgang findet, steht unter Bemerkungen.
+//  Was keinen passenden Arbeitsgang findet, steht unten unter „Weitere Vorschriften“.
 //  „Material Infos“ bleiben wie abgemacht nur im Planwand-Auftrag.
 // =================================================================
 const FA_CSS = `
 .innen{padding:0 24pt !important}
 .fa,.fa *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.fa{border:1.4pt solid #000;font-size:10.5pt;line-height:13pt;margin-top:10pt}
+.fa{border:1.4pt solid #000;font-size:10pt;line-height:12pt;margin-top:6pt}
 .fa table{width:100%;border-collapse:collapse;table-layout:fixed}
-.fa td{padding:3pt 5pt;vertical-align:top}
+.fa td{padding:2pt 5pt;vertical-align:top}
 .fa .rl{border-right:1.2pt solid #000}
 .fa .ul{border-bottom:1.2pt solid #000}
-.fa .gross{font-size:16pt;line-height:20pt;font-weight:700;white-space:nowrap}
+.fa .gross{font-size:15pt;line-height:18pt;font-weight:700;white-space:nowrap}
 .fa .blau{color:#0b3aa8}
-.fa .klein{font-size:9pt;line-height:11pt}
-.fa .gelb{background:#fff35c;font-weight:700;padding:0 3pt;display:inline-block;margin:1pt 0}
+.fa .klein{font-size:8.5pt;line-height:10pt}
+.fa .gelb{background:#fff35c;font-weight:700;padding:0 3pt;display:inline-block;margin:1pt 4pt 0 0;font-size:9.5pt;line-height:11pt}
 .fa .rot{color:#c00;font-weight:700}
-.fa table.kv td{padding:0 3pt 2pt 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fa table.kv td{padding:0 3pt 1pt 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fa table.kv td.w{white-space:normal}
-.fa table.ag th{font-weight:400;font-size:9pt;line-height:11pt;text-align:left;padding:4pt 5pt;border-bottom:1.2pt solid #000}
-.fa table.ag td{border-bottom:.9pt solid #000;padding:5pt 5pt;height:38pt}
+.fa table.ag th{font-weight:400;font-size:8.5pt;line-height:10pt;text-align:left;padding:2pt 5pt;border-bottom:1.2pt solid #000}
+.fa table.ag td{border-bottom:.9pt solid #000;padding:3pt 5pt;height:24pt}
 .fa table.ag td.f{border-left:.9pt solid #000}
+.fa table.ag tr:last-child td{border-bottom:0}
 .fa table.ag tr{page-break-inside:avoid;break-inside:avoid}
 .fa table.ag tr.ext td{background:#fff4d6}
-.fa .sig{font-size:9.5pt;line-height:12pt}
-.fa .sig b{display:block;font-size:10pt}
-.fa .sig .ok{color:#0a7a2c;font-weight:700;display:block}
-.fa .sig .st{display:block;margin-top:3pt;font-weight:700;font-size:10.5pt}
-.fa .bem{min-height:80pt}
+.fa .sig{font-size:9pt;line-height:11pt}
+.fa .sig b{font-size:9.5pt}
+.fa .sig .ok{color:#0a7a2c;font-weight:700}
+.fa .sig .st{display:block;margin-top:1pt;font-weight:700;font-size:10pt}
+.fa .bem{min-height:36pt}
 `;
 function faAuftragBlatt(f) {
   const vs = f.vs || {};
@@ -346,7 +347,8 @@ function faAuftragBlatt(f) {
   const kw = (iso) => (iso ? "KW " + kwText(iso) : "");
   const zahl1 = (x, st) => alt.zahlText(Math.round(x * Math.pow(10, st)) / Math.pow(10, st));
   const gelb = (t) => "<span class='gelb'>" + esc(t) + "</span>";
-  const gelbListe = (punkte, vor) => vsPunkte(punkte).map((t) => "<div>" + gelb((vor || "- ") + t) + "</div>").join("");
+  // Kompakt (Patrick 10. Dezember 2026: „der fa darf, wenn immer möglich nur eine seite haben“): Punkte nebeneinander
+  const gelbListe = (punkte, vor) => "<div>" + vsPunkte(punkte).map((t) => gelb((vor || "") + t)).join("") + "</div>";
   const job = f.job || {};
   const pw = f.pw || {};
   const start = job.planned_from || pw.start || "";
@@ -404,7 +406,7 @@ function faAuftragBlatt(f) {
       const tage = Number(job.planned_days || pw.tage) || 0;
       if (tage > 0 && f.menge) {
         const proTag = f.menge / tage;
-        lz.push(zahl1(proTag, 0) + " Stk./Tag", zahl1(proTag * Number(x.te) / 3600, 1) + " h/Tag", zahl1(tage, 1) + " Tage geplant");
+        lz.push(zahl1(proTag, 0) + " Stk./Tag · " + zahl1(proTag * Number(x.te) / 3600, 1) + " h/Tag", zahl1(tage, 1) + " Tage geplant");
       } else if (f.menge) lz.push(zahl1(f.menge * Number(x.te) / 3600, 1) + " h Laufzeit");
     } else if (Number(x.te) > 0) lz.push("Zeit " + zahl1(Number(x.te), 1) + " s/Stk");
     if (Number(x.ruest) > 0) lz.push("Rüsten " + zahl1(Number(x.ruest), 2) + " h");
@@ -413,15 +415,13 @@ function faAuftragBlatt(f) {
     const s = sigs[i] || {};
     let sig = "";
     if (s.fertig) {
-      sig = "<span class='ok'>✓ erledigt</span>" + (s.wer ? "<b>" + esc(s.wer) + "</b>" : "") + (s.am ? "<div>" + esc(zt(s.am)) + "</div>" : "")
+      sig = "<span class='ok'>✓</span> " + (s.wer ? "<b>" + esc(s.wer) + "</b>" : "<span class='ok'>erledigt</span>") + (s.am ? "<div>" + esc(zt(s.am)) + "</div>" : "")
         + (s.stueck ? "<span class='st'>Gemeldet: " + esc(mengeText(s.stueck)) + " " + esc(f.einheit || "Stk") + "</span>" : "");
     } else if (s.bisher) sig = "<span class='klein'>bisher gemeldet</span><span class='st'>" + esc(mengeText(s.stueck)) + " " + esc(f.einheit || "Stk") + "</span>";
     return "<tr" + (x.extern ? " class='ext'" : "") + "><td>" + esc(x.pos) + "</td><td class='klein'>" + esc(x.ag_code || x.code || "") + "</td>"
       + "<td><b>" + esc(x.bez || x.ag_code || "") + "</b>" + (x.extern ? " <span class='klein'>(ZA extern)</span>" : "")
-      + (platz ? "<div class='klein'>" + esc(platz) + "</div>" : "")
-      + (prog ? "<div class='klein'>" + esc(prog) + "</div>" : "")
-      + (x.pruef ? "<div class='klein'>" + esc(x.pruef) + "</div>" : "")
-      + (best ? "<div class='klein'>Bestellung " + esc(best.nr) + "</div>" : "")
+      + ([platz, prog, x.pruef, best ? "Bestellung " + best.nr : ""].filter(Boolean).length
+        ? "<div class='klein'>" + esc([platz, prog, x.pruef, best ? "Bestellung " + best.nr : ""].filter(Boolean).join(" · ")) + "</div>" : "")
       + beim[i].join("") + "</td>"
       + "<td class='klein'>" + lz.map(esc).join("<br>") + "</td>"
       + "<td class='f sig'>" + sig + "</td></tr>";
@@ -438,18 +438,18 @@ function faAuftragBlatt(f) {
     + "<table>" + colgroup([0, 112]).replace("width:0pt", "width:auto") + "<tr><td style='padding:0'>"
     + kv([["Kunden-Code", "<b>" + esc(f.kundeCode || "") + "</b>"], ["Auftrags-Nr.", "<b>" + esc(f.kAuftragKurz || "") + "</b>"], ["Kunde", esc(f.kunde || "")]], 76)
     + "</td><td style='border-left:1pt solid #000;border-bottom:1pt solid #000;padding:0 0 2pt 3pt'><span class='klein'>Bestell-Nr. / Datum</span><br><b>" + esc(f.ihreNr || "") + "</b><br><b>" + esc(f.bestellDatum ? datumText(f.bestellDatum) : "") + "</b></td></tr></table>"
-    + "<div style='margin-top:4pt'>" + kv([["HoCo Art.-Nr.", "<b style='font-size:13pt'>" + esc(f.hoco) + "</b>"],
+    + "<div style='margin-top:3pt'>" + kv([["HoCo Art.-Nr.", "<b style='font-size:13pt'>" + esc(f.hoco) + "</b>"],
       ["Kunden Art.-Nr.", "<b>" + esc(f.kArt || "") + "</b>"],
       ["Zeichnungs-Nr.", "<b>" + esc(f.zNr || "") + (f.idx ? " &nbsp; Index : " + esc(f.idx) : "") + "</b>"],
       ["Artikelbezeichnung", "<b>" + esc(f.bezeichnung) + "</b>"]], 104) + "</div></td>"
     + "<td class='ul'>" + kv([["geplanter Start", start ? gelb(kw(start)) + " <span class='klein'>" + esc(datumText(start)) + "</span>" : "–"],
       ["geplantes Ende", ende ? gelb(kw(ende)) + " <span class='klein'>" + esc(datumText(ende)) + "</span>" : "–"],
       f.maschine ? ["Maschine", esc(f.maschine)] : null], 80)
-    + "<div style='margin-top:14pt'>" + kv([["Liefertermin", kp ? "<b class='rot'>" + esc(liefer || "steht im Auftrag") + "</b>" : "<b>" + (f.lagerFa ? "Lager-FA" : "–") + "</b>"]], 94) + "</div></td></tr>"
+    + "<div style='margin-top:6pt'>" + kv([["Liefertermin", kp ? "<b class='rot'>" + esc(liefer || "steht im Auftrag") + "</b>" : "<b>" + (f.lagerFa ? "Lager-FA" : "–") + "</b>"]], 94) + "</div></td></tr>"
     // Material
     + "<tr><td class='rl ul'>" + kv([["Materialbez.", "<b style='font-size:11.5pt'>" + esc(f.material || "–") + "</b>"
       + (f.wkstNr ? "<div><b>" + esc(f.wkstNr) + "</b></div>" : "")
-      + (f.rohZeilen || []).filter((z) => z !== f.material).map((z) => "<div><b>" + esc(z) + "</b></div>").join("")]], 76) + "</td>"
+      + ((f.rohZeilen || []).filter((z) => z !== f.material).length ? "<div class='klein'><b>" + esc((f.rohZeilen || []).filter((z) => z !== f.material).join(" · ")) + "</b></div>" : "")]], 76) + "</td>"
     + "<td class='ul'>" + kv([["Materialbedarf", f.bedarf ? "<b>" + esc(zahl1(f.bedarf.kg, 2)) + " kg</b>"
       + (f.bedarf.m ? "<div><b>" + esc(zahl1(f.bedarf.m, 2)) + " Meter</b></div>" : "")
       + (f.bedarf.stangen ? "<div><b>" + esc(zahl1(f.bedarf.stangen, 2)) + " Stangen</b></div>" : "") : "–"]], 94) + "</td></tr>"
@@ -457,9 +457,9 @@ function faAuftragBlatt(f) {
     + "<table class='ag'>" + colgroup([34, 78, 0, 120, 125]).replace("width:0pt", "width:auto")
     + "<thead><tr><th>Pos.</th><th>Leitzahl</th><th>Arbeitsgangbeschreibung<br>Arbeitsplatz</th><th>Laufzeit<br>Vorgabe</th><th class='f'>Datum / Visum</th></tr></thead><tbody>"
     + (zeilen || "<tr><td colspan='5'>Der FA hat keinen Arbeitsplan.</td></tr>") + "</tbody></table>"
-    + "<div style='padding:3pt 4pt' class='bem'><b>Bemerkungen:</b>"
-    + (String((f.bemerkung || "")).trim() ? "<div style='white-space:pre-line'>" + esc(f.bemerkung) + "</div>" : "")
-    + rest.join("") + "</div></div>";
+    // Keine Bemerkungen mehr (Patrick 10. Dezember 2026: „bemerkungen kannst du weglassen“); nur Vorschriften
+    // ohne passenden Arbeitsgang stehen noch unten, damit keine verloren geht
+    + (rest.length ? "<div style='padding:3pt 4pt'><b>Weitere Vorschriften:</b>" + rest.join("") + "</div>" : "") + "</div>";
   return blattOeffnen({ titel: "FA " + f.nr + " " + f.hoco, kopf, inhalt: "", form: "fa" });
 }
 function plusTage(iso, n) { const t = new Date(String(iso).slice(0, 10) + "T12:00:00"); t.setDate(t.getDate() + (n || 0)); return t.toISOString().slice(0, 10); }
