@@ -415,6 +415,19 @@ function WoopTexte {
 # Je DokuTyp/Modul/ModulName/Endung die Anzahl und drei Beispiele, dazu alle Tabellen/Ansichten mit
 # Doku, Zert, Attest oder Anhang im Namen (kleine ganz). Nur lesen. Quelle „suche_doku“ in gewatec_roh;
 # danach gewatec-doku.hochgeladen, dann nie mehr.
+function Abfrage($verb, $tr, [string]$sql) {
+  $bef = $verb.CreateCommand(); $bef.Transaction = $tr; $bef.CommandTimeout = 300; $bef.CommandText = $sql
+  $rd = $bef.ExecuteReader()
+  $namen = 0..($rd.FieldCount - 1) | ForEach-Object { $rd.GetName($_) }
+  $zeilen = New-Object System.Collections.Generic.List[object]
+  while ($rd.Read()) {
+    $z = [ordered]@{}
+    for ($i = 0; $i -lt $rd.FieldCount; $i++) { $w = Wert $rd $i; if ($w -ne "") { $z[$namen[$i]] = $(if ($w.Length -gt 300) { $w.Substring(0, 300) } else { $w }) } }
+    $zeilen.Add($z)
+  }
+  $rd.Close()
+  return $zeilen.ToArray()
+}
 function DokuUeberblick {
   if (Test-Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen")) { return }
   $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -422,14 +435,18 @@ function DokuUeberblick {
   $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=PPS"); $verb.Open()
   $tr = $verb.BeginTransaction()
   try {
-    $gruppen = [ordered]@{}
-    foreach ($z in (Holen $verb $tr "vDoku")) {
-      $sch = (Feld $z "DokuTyp") + "|" + (Feld $z "Modul") + "|" + (Feld $z "ModulName") + "|" + (Feld $z "Extension")
-      if (-not $gruppen.Contains($sch)) { $gruppen[$sch] = [ordered]@{ art = "gruppe"; schluessel = $sch; anzahl = 0; beispiele = (New-Object System.Collections.Generic.List[object]) } }
-      $g = $gruppen[$sch]; $g.anzahl++
-      if ($g.beispiele.Count -lt 3 -or ($g.anzahl % 500) -eq 0 -and $g.beispiele.Count -lt 6) { $g.beispiele.Add($z) }
+    # Ganz lesen dauerte über 10 Minuten (erster Versuch 10.12.2026), darum im Gewatec zählen
+    # und je Gruppe nur die drei neusten Zeilen holen
+    $gruppen = @(Abfrage $verb $tr 'SELECT DokuTyp, Modul, ModulName, Extension, COUNT(*) AS Anzahl, MIN(Doku) AS VonDoku, MAX(Doku) AS BisDoku FROM "DBA"."vDoku" GROUP BY DokuTyp, Modul, ModulName, Extension')
+    foreach ($g in $gruppen) {
+      $wo = @()
+      foreach ($n in @("DokuTyp", "Modul")) { $w = Feld $g $n; $wo += $(if ($w -eq "") { "$n IS NULL" } elseif ($w -match '^-?\d+$') { "$n = $w" } else { "$n = '" + $w.Replace("'", "''") + "'" }) }
+      $e = Feld $g "Extension"; $wo += $(if ($e -eq "") { "Extension IS NULL" } else { "Extension = '" + $e.Replace("'", "''") + "'" })
+      $bsp = @()
+      try { $bsp = @(Abfrage $verb $tr ('SELECT TOP 3 * FROM "DBA"."vDoku" WHERE ' + ($wo -join " AND ") + ' ORDER BY Doku DESC')) }
+      catch { $bsp = @([ordered]@{ fehler = $_.Exception.Message }) }
+      $befund.Add([ordered]@{ art = "gruppe"; gruppe = $g; beispiele = $bsp })
     }
-    foreach ($g in $gruppen.Values) { $g.beispiele = @($g.beispiele.ToArray()); $befund.Add($g) }
     $bef = $verb.CreateCommand(); $bef.Transaction = $tr; $bef.CommandTimeout = 120
     $bef.CommandText = "SELECT table_name FROM SYS.SYSTABLE WHERE table_name LIKE '%Doku%' OR table_name LIKE '%Zert%' OR table_name LIKE '%Attest%' OR table_name LIKE '%Anhang%' OR table_name LIKE '%Dokument%'"
     $namen = New-Object System.Collections.Generic.List[string]
@@ -439,8 +456,9 @@ function DokuUeberblick {
     foreach ($n in $namen) {
       if ($n -eq "vDoku") { continue }
       try {
-        $z = @(Holen $verb $tr $n)
-        $befund.Add([ordered]@{ art = "tabelle"; name = $n; anzahl = $z.Count; zeilen = @($z | Select-Object -First $(if ($z.Count -le 300) { 300 } else { 5 })) })
+        $anz = @(Abfrage $verb $tr ('SELECT COUNT(*) AS n FROM "DBA"."' + $n + '"'))[0]["n"]
+        $z = @(Abfrage $verb $tr ('SELECT TOP ' + $(if ([int]$anz -le 300) { 300 } else { 5 }) + ' * FROM "DBA"."' + $n + '"'))
+        $befund.Add([ordered]@{ art = "tabelle"; name = $n; anzahl = $anz; zeilen = $z })
       } catch { $befund.Add([ordered]@{ art = "tabelle-fehler"; name = $n; text = $_.Exception.Message }) }
     }
   } finally { $tr.Rollback(); $verb.Close() }
