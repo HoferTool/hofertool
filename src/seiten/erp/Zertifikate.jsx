@@ -326,16 +326,20 @@ export function ZertLinks({ liste }) {
 // Weg wie beim FA (faBestellungen), nur für viele FAs auf einmal: Bestellnummern aus der Planwand
 // („Menge vorhanden oder bestellt“, Material, Notiz) und aus WE-Chargen der Material-Entnahmen,
 // dazu einmal alle Zertifikate. Gelesen wird in Stücken zu 100, damit die Anfragen kurz bleiben.
-export function useZertifikateJeFa(d, faNrn) {
+// hocoVon: [[FA-Nr., HOCO Nr.], …] für FAs, die weder im ERP noch auf der Planwand stehen
+// (alte Gewatec-FAs in der FA Übersicht), damit auch sie ihre Excel-Vorlage finden (1.1169.1)
+export function useZertifikateJeFa(d, faNrn, hocoVon) {
   const nrn = [...new Set((faNrn || []).filter(Boolean).map(String))].sort();
-  const schluessel = nrn.join(",");
+  const extra = (hocoVon || []).filter((x) => x && x[0] && x[1]).map((x) => String(x[0]) + "=" + String(x[1]));
+  const schluessel = nrn.join(",") + (extra.length ? "|" + [...new Set(extra)].sort().join(",") : "");
   const [st, setSt] = useState({ jobs: null, zert: null, pruef: null });
   useEffect(() => {
     let weg = false;
     // Ohne FA nichts laden (z. B. Listen anderer Belegarten, die den Haken nicht brauchen)
     if (!schluessel) { setSt({ jobs: new Map(), zert: new Map(), pruef: new Map() }); return undefined; }
     const laden = async () => {
-      const liste = schluessel ? schluessel.split(",") : [];
+      const [teilFa, teilHoco] = schluessel.split("|");
+      const liste = teilFa ? teilFa.split(",") : [];
       const fa = (d.belege || []).filter((b) => b.typ === "fertigung" && liste.includes(String(b.nr)));
       const jobFa = new Map();
       fa.forEach((b) => { const j = ((b.daten || {}).planwand || {}).job_id; if (j) jobFa.set(String(j), String(b.nr)); });
@@ -348,6 +352,7 @@ export function useZertifikateJeFa(d, faNrn) {
         dazu(nr, beNrnAusText(j.material_menge, j.material_bez, j.plan_note));
         hocoDazu(nr, j.job_number);
       });
+      (teilHoco ? teilHoco.split(",") : []).forEach((x) => { const i = x.indexOf("="); hocoDazu(x.slice(0, i), x.slice(i + 1)); });
       // HOCO Nr. auch aus dem Artikel des FA im ERP
       fa.forEach((b) => ((d.posJe && d.posJe.get(b.id)) || []).forEach((p) => { const a = d.artikelMap && d.artikelMap.get(p.artikel_id); if (a && a.nr) hocoDazu(String(b.nr), a.nr); }));
       try {

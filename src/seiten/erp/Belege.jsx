@@ -343,7 +343,8 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     .filter((x) => !mitArt || arten.has(bestellArt(d, x.b)))
     // Neuste Nr. oben (Fertigung, Bestellungen)
     .sort((x, y) => (mitStand || mitArt || listeAn ? String(y.b.nr).localeCompare(String(x.b.nr)) : 0));
-  const zertFa = useZertifikateJeFa(d, mitFaZert ? liste.map((x) => x.b.nr).concat(gwListe.map((g) => g.nr)) : []);
+  const zertFa = useZertifikateJeFa(d, mitFaZert ? liste.map((x) => x.b.nr).concat(gwListe.map((g) => g.nr)) : [],
+    mitFaZert ? gwListe.flatMap((g) => g.pos.map((z) => [g.nr, gwArtikel(d, z)])) : []);
   const stkAn = !!mitStk && typ === "fertigung";
   const stk = useStueckzahlen([...new Set(liste.map((x) => ((x.b.daten || {}).planwand || {}).job_id).filter(Boolean))].sort(), stkAn);
   const stkZelle = (b) => {
