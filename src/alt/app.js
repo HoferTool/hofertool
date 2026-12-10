@@ -187,7 +187,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1165.1";
+const APP_VERSION = "1.1165.2";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -10459,10 +10459,10 @@ function auswahlSuchen(titel, optionen, mindestens) {
   return new Promise((fertig) => {
     const h = document.createElement("div");
     h.className = "dialog-huelle";
-    h.innerHTML = '<div class="dialog"><h2>' + esc(titel) + '</h2>'
+    h.innerHTML = '<div class="dialog auswahl-dialog"><h2>' + esc(titel) + '</h2>'
       + '<div class="suchleiste"><input type="search" id="as-suche"'
       + ' placeholder="Suchen" autocomplete="off"></div>'
-      + '<div class="statuswahl" id="as-liste"></div>'
+      + '<div class="statuswahl auswahl-raster" id="as-liste"></div>'
       + '<div class="dialog__knoepfe">'
       + '<button class="knopf knopf--still" data-nein>Abbrechen</button></div></div>';
     document.body.appendChild(h);
@@ -10479,7 +10479,9 @@ function auswahlSuchen(titel, optionen, mindestens) {
       const treffer = optionen.filter((o) => !t || o.text.toLowerCase().includes(t));
       liste.innerHTML = treffer.length
         ? treffer.slice(0, 40).map((o) => '<button class="knopf" data-w="' + esc(o.wert)
-            + '">' + esc(o.text) + '</button>').join("")
+            // <wbr> nach „/“: lange Namen wie „Büromaterial/Infrastruktur“
+            // brechen dort um statt mitten im Wort
+            + '">' + esc(o.text).replace(/\//g, "/<wbr>") + '</button>').join("")
         : '<p class="hinweis">Nichts gefunden.</p>';
       liste.querySelectorAll("[data-w]").forEach((k) => { k.onclick = () => zu(k.dataset.w); });
     };

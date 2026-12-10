@@ -13725,7 +13725,7 @@ body.dunkel .pl-abg__zeile { background: #1a2433; border-color: #2c3a50; }
 /* Wartung → Vorlagen kleiner (seit 1.534.2, Wunsch Patrick 13. November 2026:
    „kleiner anzeigen, dass man viel mehr auf einmal sieht, mässig erkennbar ist okay“):
    schmale Karten, viele nebeneinander, Vorschau niedrig */
-#wartung-vorlagen .wartung__liste { gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+#wartung-vorlagen .wartung__liste { gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
 #wartung-vorlagen .wartung__zeile { padding: 6px; gap: 5px; border-radius: 10px; }
 #wartung-vorlagen .wartung__vorschau { height: 150px; border-radius: 7px; }
 #wartung-vorlagen .wartung__vorschau-inhalt { padding: 8px 10px; }
@@ -13865,7 +13865,7 @@ body.dunkel .nav-todo .pl-schild--eigen { background: #2a4a7a; color: #cfe0ff !i
   text-transform: none; letter-spacing: 0; padding: 0 0 4px; opacity: .75; }
 .es-wartung .typwahl__knopf.es-wartung__faellig:not(.aktiv) { border-color: #e08a2c; }
 .es-wartung .typwahl__knopf.es-wartung__faellig .typwahl__zahl { background: #e08a2c; color: #fff !important; }
-.wartung--einstellungen .wartung__liste { gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.wartung--einstellungen .wartung__liste { gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
 .wartung--einstellungen .wartung__zeile { padding: 6px; gap: 5px; border-radius: 10px; }
 .wartung--einstellungen .wartung__vorschau { height: 150px; border-radius: 7px; }
 .wartung--einstellungen .wartung__vorschau-inhalt { padding: 8px 10px; }
@@ -19711,3 +19711,12 @@ body.dunkel .erp-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
 .kalk-gemeldet__eintrag { padding: 4px 0; }
 .kalk-gemeldet__eintrag + .kalk-gemeldet__eintrag { border-top: 1px solid var(--linie); }
 .kalk-gemeldet__zeit { display: inline-block; min-width: 4.2em; }
+
+/* Fenster „Bezeichnung wählen“ / „Lieferant wählen“: Knöpfe waren rechts
+   abgeschnitten und es gab eine seitliche Rollleiste, weil lange Wörter
+   die Spalten breiter als das Fenster machten (Patrick, 10. Dezember 2026).
+   Etwas breiteres Fenster, Spalten dürfen schrumpfen, Text bricht um. */
+.dialog.auswahl-dialog { max-width: 560px; overflow-x: hidden; }
+.statuswahl.auswahl-raster { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+.statuswahl.auswahl-raster .knopf { min-width: 0; width: 100%; white-space: normal;
+  overflow-wrap: break-word; line-height: 1.25; padding-left: 8px; padding-right: 8px; }
