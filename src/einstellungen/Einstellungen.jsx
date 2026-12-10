@@ -36,6 +36,7 @@ import { menueFestAnwenden, menueFest } from "../huelle/Geruest.jsx";
 import { todosSichtbar } from "../pad/planerTab.js";
 import { REITER as ERP_REITER, reiterDarf as erpReiterDarf, reiterAus as erpReiterAus, startReiter as erpStartReiter, AUS as ERP_AUS, START as ERP_START } from "../seiten/erp/erpReiter.js";
 import { erpZugang, gruppenLaden as erpGruppenLaden } from "../daten/erpRechte.js";
+import { mobilGeraet } from "../seiten/zeit/app.js";
 
 // Wer nicht Admin ist, sieht nur „Allgemein“ (Wunsch Patrick,
 // 7. Oktober 2026: „für alle nicht Admins nur Allgemein sichtbar“).
@@ -385,6 +386,10 @@ function Darstellung() {
       {alt.istAndererNutzer()
         ? <SchalterZeile id="e-angemeldet" titel="Angemeldet bleiben"
             text="Dieses Konto wird nie von selbst abgemeldet." checked disabled />
+        : (mobilGeraet() && !(alt.profil && alt.profil.zeit_terminal))
+        // Handy und iPad bleiben immer angemeldet (1.1177.0, Entscheid Patrick 10. Dezember 2026)
+        ? <SchalterZeile id="e-angemeldet" titel="Angemeldet bleiben"
+            text="Auf Handy und iPad bleibst du immer angemeldet, bis du selbst abmeldest." checked disabled />
         : <Schalter id="e-angemeldet" name="angemeldetbleiben" titel="Angemeldet bleiben"
             text="Ohne meldet sich die App nach fünf Minuten ohne Bedienung selbst ab. Nach 4 Stunden ohne Bedienung wird immer abgemeldet."
             beiAenderung={async (an) => {

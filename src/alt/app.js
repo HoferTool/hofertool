@@ -23,7 +23,7 @@ import Erp from "../seiten/Erp.jsx";
 import { stueckzahlMahnungEinbauen } from "../huelle/StueckzahlMahnung.jsx";
 import StartModule from "../seiten/StartModule.jsx";
 import Zeiterfassung from "../seiten/Zeiterfassung.jsx";
-import { zeitApp, istZeitAdresse, zeitHandy, istTerminal } from "../seiten/zeit/app.js";
+import { zeitApp, istZeitAdresse, zeitHandy, istTerminal, mobilGeraet } from "../seiten/zeit/app.js";
 import Reihen from "../seiten/Reihen.jsx";
 import QmAlternativ from "../seiten/QmAlternativ.jsx";
 import "../seiten/Kalender.jsx";
@@ -187,7 +187,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1176.0";
+const APP_VERSION = "1.1177.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -9229,11 +9229,12 @@ function zuLangeWeg(p) {
   return zuletzt > 0 && Date.now() - zuletzt >= LEERLAUF_MAX_MS;
 }
 
-// HOFERTIME am Handy: nie von selbst abmelden (seit 1.650.0), ausser beim
-// Panel-Konto des Stempel-Pads
+// Handy und iPad: nie von selbst abmelden (HOFERTIME am Handy seit 1.650.0,
+// alle Apps auf Handy und iPad seit 1.1177.0, Entscheid Patrick
+// 10. Dezember 2026), ausser beim Panel-Konto des Stempel-Pads
 function handyBleibt(p) {
   const k = p || profil;
-  return zeitHandy() && !(k && k.zeit_terminal);
+  return (zeitHandy() || mobilGeraet()) && !(k && k.zeit_terminal);
 }
 
 // Mit „Angemeldet bleiben“ merkt sich das Gerät die Anmeldung immer, auch
@@ -9244,6 +9245,8 @@ function handyBleibt(p) {
 function dauerhaftBleiben() {
   if (!profil) return false;
   try { if (istTerminal()) return false; } catch (f) { /* weiter */ }
+  // Handy und iPad merken sich die Anmeldung immer (1.1177.0)
+  if (handyBleibt()) return true;
   return einstellung("angemeldetbleiben");
 }
 

@@ -2557,3 +2557,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1173.0** (10. Dezember 2026, Patrick): Erstteil- und Endkontrolle messen nur noch 2 Teile (`TEILE = 2`, Protokoll, PDF, Vorlage); ältere Protokolle mit Werten in Teil 3 bis 5 zeigen so viele Spalten wie gefüllt (`teileVon`).
 
 - **1.1176.0** (10. Dezember 2026, Patrick): Prüfmittel-Zertifikate aus dem Gewatec (Module Prüfmittelverwaltung/-überwachung, rund 800 Dokumente) holt der Gewatec-Takt in `pruefmittel_zertifikate`; im Prüfmittel-Fenster Abschnitt „Zertifikate“ zum Öffnen.
+
+- **1.1177.0** (10. Dezember 2026, Patrick): Handy und iPad bleiben in allen Apps angemeldet (keine Abmeldung nach 5 Minuten oder 4 Stunden, Anmeldung immer gemerkt); PC und Stempel-Terminal wie bisher. Prüfstand `mobil_angemeldet.py`.
