@@ -2,6 +2,7 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+- **1.1169.2** (10. Dezember 2026): Lieferschein anlegen: die Excel-Prüfbericht-Vorlage kommt auch ohne FA-Charge am Lager, über den Artikel der Zeile; die Vorlage erscheint je Zeile nur, wenn keines ihrer FAs ein Protokoll hat.
 - **1.1169.1** (10. Dezember 2026): FA Übersicht: auch alte Gewatec-FAs (nicht im ERP, nicht auf der Planwand) finden die Excel-Vorlage über den Artikel ihrer Position (`hocoVon` in `useZertifikateJeFa`).
 - **1.1169.0** (10. Dezember 2026): Logistik-Listen: hat eine FA noch kein Prüfprotokoll, steht in der Spalte „Zertifikat / Prüfbericht“ die Excel-Prüfbericht-Vorlage der HOCO Nr. (📑 Vorlage, aus `pruefbericht_dateien`, HOCO Nr. aus Planwand-Auftrag oder Artikel des FA), Antippen zeigt sie im Excel-Betrachter.
 - **1.1168.0** (10. Dezember 2026): Prüfberichte in den Logistik-Listen: dieselbe Spalte heisst jetzt „Zertifikat / Prüfbericht“ und zeigt hinter den Zertifikaten die Prüfprotokolle der QS zur FA Nr. (📋 Erstteil, Endkontrolle, AQL, LL; noch offene kursiv mit „(offen)“, im aktuellen Stand) und spezielle Prüfberichte am FA; Antippen erstellt das PDF und öffnet den Betrachter. Lieferschein → Beilagen: offene Protokolle sind jetzt auch angehakt und jede Beilage hat „Ansehen“. Prüfstand `erp_zert_logistik.py`, `erp_beilagen.py`.

@@ -585,7 +585,10 @@ function LieferscheinAnlegen({ d, neu }) {
     return passt(suche, [b.nr, k.nr, k.name, artikelText(d.artikelMap.get(p.artikel_id)), (b.daten || {}).ihre_bestellung, (b.daten || {}).ihre_nr].join(" "));
   });
   const lfa = new Map(liste.map(({ b, p }) => [p.id, lieferFas(d, b, p)]));
-  const zert = useZertifikateJeFa(d, [...lfa.values()].flat());
+  // Vorlage auch ohne FA-Charge über den Artikel der Zeile (1.1169.2, Bildschirmfoto Patrick 10. Dezember 2026)
+  const artNr = (p) => { const a = d.artikelMap.get(p.artikel_id); return (a && a.nr) || ""; };
+  const zert = useZertifikateJeFa(d, [...lfa.values()].flat().concat(liste.map(({ p }) => "a:" + p.id)),
+    liste.map(({ p }) => ["a:" + p.id, artNr(p)]));
   const liefern = async (b, p) => {
     const n = await allesLaden();
     // Seit 1.991.0 geht der neue Lieferschein selbst im Vordergrund auf; die Beilagen fragt dort „Drucken“
@@ -610,7 +613,7 @@ function LieferscheinAnlegen({ d, neu }) {
             partnerText(d.partnerMap.get(b.partner_id)),
             artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : ""),
             (b.daten || {}).ihre_nr || (b.daten || {}).ihre_bestellung || "",
-            <b>{mengeText(offen)}</b>, mengeText(lager), <ZertZelle liste={zert(lfa.get(p.id))} />],
+            <b>{mengeText(offen)}</b>, mengeText(lager), <ZertZelle liste={zert(lfa.get(p.id), "a:" + p.id)} />],
         }))} />
     </section>
   );

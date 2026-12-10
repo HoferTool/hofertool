@@ -339,7 +339,8 @@ export function useZertifikateJeFa(d, faNrn, hocoVon) {
     if (!schluessel) { setSt({ jobs: new Map(), zert: new Map(), pruef: new Map() }); return undefined; }
     const laden = async () => {
       const [teilFa, teilHoco] = schluessel.split("|");
-      const liste = teilFa ? teilFa.split(",") : [];
+      // Schlüssel „a:…“ sind keine FA, sondern Zeilen, die nur eine HOCO Nr. haben (Lieferschein anlegen ohne FA-Charge)
+      const liste = teilFa ? teilFa.split(",").filter((n) => !n.startsWith("a:")) : [];
       const fa = (d.belege || []).filter((b) => b.typ === "fertigung" && liste.includes(String(b.nr)));
       const jobFa = new Map();
       fa.forEach((b) => { const j = ((b.daten || {}).planwand || {}).job_id; if (j) jobFa.set(String(j), String(b.nr)); });
@@ -384,7 +385,7 @@ export function useZertifikateJeFa(d, faNrn, hocoVon) {
       // solange es noch kein Protokoll gibt)
       const vorlagen = new Map();
       try {
-        const hocos = [...new Set(liste.filter((n) => !pruef.has(n)).flatMap((n) => hocoJe.get(n) || []))];
+        const hocos = [...new Set([...hocoJe.keys()].filter((n) => !pruef.has(n)).flatMap((n) => hocoJe.get(n) || []))];
         for (let i = 0; i < hocos.length; i += 100) {
           const r = await alt.zeitlimit(alt.db.from("pruefbericht_dateien").select("id, hoco_nr, name, url, index_nr")
             .in("hoco_nr", hocos.slice(i, i + 100)), 15000, "Prüfbericht-Vorlagen");
@@ -422,17 +423,17 @@ export function useZertifikateJeFa(d, faNrn, hocoVon) {
     const aus = [];
     be.forEach((n) => (st.zert.get(n) || []).forEach((z) => { if (!aus.some((y) => y.id === z.id)) aus.push(z); }));
     // Dahinter die Prüfberichte: Protokolle der QS und spezielle Prüfberichte am FA (wie Lieferschein → Beilagen)
+    const vl = [];
     [...new Set(fas.flat().filter(Boolean).map(String))].forEach((f) => {
-      const pr = (st.pruef && st.pruef.get(f)) || [];
-      pr.forEach((x) => aus.push(x));
-      // Noch kein Protokoll: die Excel-Vorlage(n) der HOCO Nr. zum Ansehen und Drucken
-      const vl = pr.length ? [] : ((st.vorlageJe && st.vorlageJe.get(f)) || []);
-      vl.forEach((v, i) => { if (!aus.some((y) => y.id === "v" + v.id)) aus.push({ id: "v" + v.id, art: "vorlage", url: v.url, name: v.name, excel: true,
-        kurz: "Vorlage" + (vl.length > 1 ? " " + (i + 1) : ""), titel: "Prüfbericht-Vorlage " + v.hoco_nr + (v.index_nr ? " Index " + v.index_nr : "") + " · " + (v.name || "") }); });
+      ((st.pruef && st.pruef.get(f)) || []).forEach((x) => aus.push(x));
+      ((st.vorlageJe && st.vorlageJe.get(f)) || []).forEach((v) => { if (!vl.some((y) => y.id === v.id)) vl.push(v); });
       const fa = (d.belege || []).find((b) => b.typ === "fertigung" && String(b.nr) === f);
       (((fa && fa.daten) || {}).dokumente || []).forEach((x, i) => x && x.url && aus.push({ id: "s" + fa.id + "-" + i, art: "spezial",
         kurz: "Prüfbericht", titel: (x.name || "Prüfbericht") + " · FA " + f, url: x.url, name: x.name || "Prüfbericht" }));
     });
+    // Noch kein Protokoll: die Excel-Vorlage(n) der HOCO Nr. zum Ansehen und Drucken
+    if (!aus.some((x) => x.art === "pruef")) vl.forEach((v, i) => aus.push({ id: "v" + v.id, art: "vorlage", url: v.url, name: v.name, excel: true,
+      kurz: "Vorlage" + (vl.length > 1 ? " " + (i + 1) : ""), titel: "Prüfbericht-Vorlage " + v.hoco_nr + (v.index_nr ? " Index " + v.index_nr : "") + " · " + (v.name || "") }));
     return aus;
   };
 }

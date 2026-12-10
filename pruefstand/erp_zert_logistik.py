@@ -20,7 +20,7 @@ TEST.daten.material_zertifikate = [{ id:'mz1', be_nr:'2026008771', pos:10, name:
 TEST.daten.pruefprotokolle = [
   { id:'pq1', hoco_nr:'10007-0589', fa_nr:'260123', kopf:{ art:'erstteil', zeilen:[] }, werte:{}, entscheid:'i.O.', abgeschlossen_am:'2026-11-23T10:00:00Z', erstellt_am:'2026-11-22T09:00:00Z' },
   { id:'pq2', hoco_nr:'10007-0589', fa_nr:'260123', kopf:{ art:'endkontrolle', zeilen:[] }, werte:{}, erstellt_am:'2026-11-24T09:00:00Z' }];
-TEST.daten.pruefbericht_dateien = [{ id:'pd1', hoco_nr:'10007-0590', name:'007-0590.xlsx', url:'https://example.invalid/007-0590.xlsx', index_nr:'B' }];
+TEST.daten.pruefbericht_dateien = [{ id:'pd2', hoco_nr:'10007-0589', name:'007-0589.xlsx', url:'https://example.invalid/007-0589.xlsx', index_nr:'B' }, { id:'pd1', hoco_nr:'10007-0590', name:'007-0590.xlsx', url:'https://example.invalid/007-0590.xlsx', index_nr:'B' }];
 TEST.daten.jobs = (TEST.daten.jobs || []).concat([{ id:'jz1', job_number:'10007-0589', fa_nr:'260123', machine_id:null,
   material_bez:'X8CrNiS18-9 rd 12', material_menge:'100 kg · Stahl AG 2026008771', plan_note:'', plan_status:'laeuft', planned_from:'2026-11-22', planned_days:3 },
   { id:'jz2', job_number:'10007-0590', fa_nr:'260124', machine_id:null, material_bez:'', material_menge:'', plan_note:'', plan_status:'geplant', planned_from:'2026-12-22', planned_days:2 }]);
@@ -42,6 +42,8 @@ with sync_playwright() as p:
     pruefe(pg.locator(".betrachter, [data-betrachter], .bt-fenster").count() > 0 or "zert-rd12.pdf" in pg.inner_text("body"), "Link öffnet den Betrachter")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
     pruefe(pg.locator("[data-ls-fenster], .erp-ls-fenster").count() == 0, "Klick auf den Link legt keinen Lieferschein an")
+    # 1.1169.2: Vorlage auch ohne FA-Charge über den Artikel (a1 = 10007-0589 hat ein Protokoll → keine Vorlage)
+    pruefe(pg.locator(f + " [data-erp-pruef-link='vorlage']").count() == 0, "Lieferschein anlegen: mit Protokoll keine Vorlage")
     # Einlagern: FA 260123 mit, FA 260124 ohne
     pg.click("[data-logi-kachel='einlagern']"); pg.wait_for_timeout(1200)
     f = "[data-logi-funktion='einlagern']"
@@ -61,7 +63,7 @@ with sync_playwright() as p:
     t = pg.locator(f + " [data-erp-zeile='fa1'] [data-erp-pruef-link]").all_inner_texts()
     pruefe(t == ["📋 Erstteil", "📋 Endkontrolle (offen)"], "FA Übersicht: Prüfberichte beim FA: %s" % t)
     t = pg.locator(f + " [data-erp-zeile='fa2'] [data-erp-pruef-link]").all_inner_texts()
-    pruefe(t == ["📑 Vorlage"], "FA ohne Protokoll: Excel-Vorlage der HOCO Nr. (1.1169.0): %s" % t)
+    pruefe(t == ["📑 Vorlage 1", "📑 Vorlage 2"], "FA ohne Protokoll (Artikel und Planwand je eine HOCO Nr.): Excel-Vorlage der HOCO Nr. (1.1169.0): %s" % t)
     pruefe(pg.locator(f + " [data-erp-zeile='fa1'] [data-erp-pruef-link='vorlage']").count() == 0, "FA mit Protokoll: keine Vorlage")
     pg.locator(f + " [data-erp-zeile='fa1'] [data-erp-pruef-link]").nth(1).click(); pg.wait_for_timeout(3000)
     pruefe(pg.locator(".betrachter, [data-betrachter], .bt-fenster").count() > 0, "Offener Prüfbericht öffnet als PDF")
