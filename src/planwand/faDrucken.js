@@ -69,6 +69,22 @@ async function faLaden(faNr) {
   return { d, b, kaPos: kaPos[0] || null, zaPos };
 }
 
+const agSchluessel = (x) => String((x && (x.ag_code || x.code)) || "").trim().toUpperCase() || String((x && x.bez) || "").trim().toLowerCase();
+export function apZusammen(faAp, artAp) {
+  if (!artAp.length) return faAp;
+  if (!faAp.length) return artAp.map((x) => ({ ...x }));
+  const frei = faAp.map((x, i) => i);
+  const raus = artAp.map((x) => {
+    const k = agSchluessel(x);
+    const n = frei.findIndex((i) => agSchluessel(faAp[i]) === k || String(faAp[i].bez || "").trim().toLowerCase() === String(x.bez || "").trim().toLowerCase());
+    if (n < 0) return { ...x };
+    const i = frei.splice(n, 1)[0];
+    // Position immer aus dem Arbeitsplan, damit die Nummern der Reihe nach stimmen
+    return { ...x, ...faAp[i], pos: x.pos || faAp[i].pos };
+  });
+  return raus.concat(frei.map((i) => faAp[i]));
+}
+
 // Alles für Kopf, Stand und Signaturen des neuen FA (seit 1.1164.0). Fehlt etwas (Rechte,
 // Tabelle), druckt der FA ohne diesen Teil.
 async function faZusatz(geladen, f) {
@@ -84,7 +100,14 @@ async function faZusatz(geladen, f) {
   const job = jobs.find((j) => j.id === pw.job_id) || jobs.find((j) => j.plan_status !== "fertig") || jobs[0] || null;
   const pl = await versuch(() => faPlanwandLaden(db, [nr]), {});
   d.jobJeFa = pl.jobJeFa; d.erstteilJeFa = pl.erstteilJeFa;
-  const stand = faStandAus(d, b);
+  // Struktur des Arbeitsplans übernehmen (Patrick 10. Dezember 2026: „denk dran, dass wir jetzt im
+  // arbeitsplan maschine einrichten verwenden nach materialbereitstellen, also übernimm die struktur
+  // des arbeitsplanes“): Reihenfolge und Arbeitsgänge aus dem Artikel, Angaben und Erledigt-Vermerke
+  // aus dem FA (gleicher AG-Code bzw. gleiche Beschreibung). Arbeitsgänge nur im FA kommen ans Ende.
+  const ap = apZusammen((b.daten || {}).ap || [], (f.a && f.a.arbeitsplan) || []);
+  const bAp = { ...b, daten: { ...(b.daten || {}), ap } };
+  f.alleAg = ap.map((x, i) => ({ ...x, pos: x.pos || (i + 1) * 10, _i: i }));
+  const stand = faStandAus(d, bAp);
   const verlauf = job ? await versuch(() => lesen(db.from("auftrag_zustand_verlauf").select("von, nach, wer, am").eq("job_id", job.id), "Verlauf lesen"), []) : [];
   const stueckZeilen = job ? await versuch(() => lesen(db.from("production_records").select("quantity").eq("job_id", job.id), "Stückzahl lesen"), []) : [];
   const stueck = stueckZeilen.reduce((m, x) => Math.max(m, Number(x.quantity) || 0), 0);

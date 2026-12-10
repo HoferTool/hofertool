@@ -10,6 +10,7 @@ DAZU = """
 const k = TEST.daten.jobs[1]; if (k) { k.fa_nr = '1234567'; }
 TEST.daten.erp_partner = [{ id: 'k1', art: 'kunde', nr: '10001', name: 'Muster AG', aktiv: true, daten: {} }];
 TEST.daten.erp_artikel = [{ id: 'a1', art: 'hofer', nr: '10007-0589', idx: 'B', bezeichnung: 'Bolzen', einheit: 'Stk', kunde_id: 'k1', aktiv: true,
+  arbeitsplan: [{ pos: 10, bez: 'Material bereitstellen', ag_code: '1 MATERIAL' }, { pos: 20, bez: 'Maschine einrichten', ag_code: '2 EINR' }, { pos: 30, bez: 'Erstteilprüfung', ag_code: '3 ETP', maschine: '1000 Kontrolle' }, { pos: 40, bez: 'Drehen komplett', ag_code: '4 DREH CNC', te: 80 }, { pos: 50, bez: 'Härten', extern: true }, { pos: 60, bez: 'Waschen fettfrei', ag_code: 'WASCH' }, { pos: 70, bez: 'Endkontrolle', ag_code: '7 ENDKONTR' }, { pos: 80, bez: 'Versand/Einlagern', ag_code: '8 VERS/LAG' }],
   daten: { gewicht: 0.00662, materialbedarf: 0.0205, rohmaterial_id: 'r1', vorschriften: { fertigung: 'gratfrei', pruef: 'Keyence 100%', verpackung: 'Renfer TA00522', liefer: 'chargenrein', materialattest: true, pruefbericht: true } } },
   { id: 'r1', art: 'rohmaterial', nr: 'CuNi7Zn39Pb3Mn2 rd 017 mm h9', bezeichnung: 'CuNi7Zn39Pb3Mn2 rd 017 mm h9', einheit: 'kg', aktiv: true, daten: { werkstoff: 'CW400J', text: 'CuNi7Zn39Pb3Mn2 rd 017 mm h9\\nStangenlänge 3000 mm\\nangespitzt + angefast' } }];
 TEST.daten.erp_belege = [{ id: 'f1', typ: 'fertigung', nr: '2026008700', status: 'offen', partner_id: 'k1', daten: { lager_fa: true, planwand: { job_id: j.id, stand: 'fertig' },
@@ -52,8 +53,9 @@ with sync_playwright() as p:
     if html:
         for t in ["FERTIGUNGS-AUFTRAG", "2026008700", "Drehen komplett", "Härten", "ZA extern", "Programm 4711", "Progr. Nr. 11/3", "Muster AG", "Lager-FA",
                   "- gratfrei", "- Keyence 100%", "Mat.-Attest beilegen", "Prüfbericht beilegen", "Verp. Art: Renfer TA00522", "- chargenrein",
-                  "Tristan Muster", "Gemeldet: 5'500 Stk", "jfe", "Datum / Visum", "Leitzahl", "6.62 g", "CW400J", "Stangen", "Stk.-Zeit 80 s"]:
+                  "Tristan Muster", "Gemeldet: 5'500 Stk", "jfe", "Datum / Visum", "Leitzahl", "6.62 g", "CW400J", "Stangen", "Stk.-Zeit 80 s", "Maschine einrichten", "Erstteilprüfung", "1000 Kontrolle"]:
             pruefe("Blatt enthält " + t, t in html)
+        pruefe("Reihenfolge wie Arbeitsplan", html.index("Material bereitstellen") < html.index("Maschine einrichten") < html.index("Erstteilprüfung") < html.index("Drehen komplett"))
         pruefe("keine Strichcodes", "<svg class='code39'" not in html)
         # Vorschriften beim richtigen Arbeitsgang: gratfrei nach Drehen, vor Härten; Verpackung nach Endkontrolle
         pruefe("gratfrei beim Drehen", html.index("Drehen komplett") < html.index("- gratfrei") < html.index("Härten"))

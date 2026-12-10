@@ -314,29 +314,30 @@ function begleitblattBlatt(d, b, f, alle) {
 //  „Material Infos“ bleiben wie abgemacht nur im Planwand-Auftrag.
 // =================================================================
 const FA_CSS = `
-.fa{border:1.2pt solid #000;font-size:9pt;line-height:11pt;margin-top:8pt}
+.innen{padding:0 24pt !important}
+.fa,.fa *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.fa{border:1.4pt solid #000;font-size:10.5pt;line-height:13pt;margin-top:10pt}
 .fa table{width:100%;border-collapse:collapse;table-layout:fixed}
-.fa td{padding:2pt 4pt;vertical-align:top}
-.fa .rl{border-right:1pt solid #000}
-.fa .ul{border-bottom:1pt solid #000}
-.fa .ol{border-top:1.2pt solid #000}
-.fa .gross{font-size:14pt;line-height:17pt;font-weight:700}
+.fa td{padding:3pt 5pt;vertical-align:top}
+.fa .rl{border-right:1.2pt solid #000}
+.fa .ul{border-bottom:1.2pt solid #000}
+.fa .gross{font-size:16pt;line-height:20pt;font-weight:700;white-space:nowrap}
 .fa .blau{color:#0b3aa8}
-.fa .klein{font-size:7.5pt;line-height:9pt}
-.fa .gelb{background:#fff35c;font-weight:700;padding:0 2pt;display:inline-block;margin:1pt 0}
+.fa .klein{font-size:9pt;line-height:11pt}
+.fa .gelb{background:#fff35c;font-weight:700;padding:0 3pt;display:inline-block;margin:1pt 0}
 .fa .rot{color:#c00;font-weight:700}
-.fa table.kv td{padding:0 2pt 1pt 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fa table.kv td{padding:0 3pt 2pt 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fa table.kv td.w{white-space:normal}
-.fa table.ag th{font-weight:400;font-size:7.5pt;line-height:9pt;text-align:left;padding:3pt 4pt;border-bottom:1pt solid #000}
-.fa table.ag td{border-bottom:.8pt solid #000;padding:3pt 4pt;height:36pt}
-.fa table.ag td.f{border-left:.8pt solid #000}
+.fa table.ag th{font-weight:400;font-size:9pt;line-height:11pt;text-align:left;padding:4pt 5pt;border-bottom:1.2pt solid #000}
+.fa table.ag td{border-bottom:.9pt solid #000;padding:5pt 5pt;height:38pt}
+.fa table.ag td.f{border-left:.9pt solid #000}
 .fa table.ag tr{page-break-inside:avoid;break-inside:avoid}
 .fa table.ag tr.ext td{background:#fff4d6}
-.fa .sig{font-size:8pt;line-height:10pt}
-.fa .sig b{display:block;font-size:8.5pt}
+.fa .sig{font-size:9.5pt;line-height:12pt}
+.fa .sig b{display:block;font-size:10pt}
 .fa .sig .ok{color:#0a7a2c;font-weight:700;display:block}
-.fa .sig .st{display:block;margin-top:2pt;font-weight:700;font-size:9pt}
-.fa .bem{min-height:46pt}
+.fa .sig .st{display:block;margin-top:3pt;font-weight:700;font-size:10.5pt}
+.fa .bem{min-height:80pt}
 `;
 function faAuftragBlatt(f) {
   const vs = f.vs || {};
@@ -428,32 +429,32 @@ function faAuftragBlatt(f) {
 
   // ---------- Kopf ----------
   const kopf = "<style>" + FA_CSS + "</style><div class='fa'>"
-    + "<table>" + colgroup([272, 0]).replace("width:0pt", "width:auto") + "<tr>"
+    + "<table>" + colgroup([300, 0]).replace("width:0pt", "width:auto") + "<tr>"
     + "<td class='rl ul'><div class='gross'>FERTIGUNGS-AUFTRAG &nbsp;" + esc(f.nr) + "</div>"
-    + "<div><b style='font-size:11pt'>Kundenauftrag &nbsp;" + esc(f.kAuftragKurz || (f.lagerFa ? "Lager-FA" : "–")) + "</b></div></td>"
+    + "<div><b style='font-size:12.5pt'>Kundenauftrag &nbsp;" + esc(f.kAuftragKurz || (f.lagerFa ? "Lager-FA" : "–")) + "</b></div></td>"
     + "<td class='ul'><div class='gross blau'>Fertigungsmenge &nbsp;" + esc(mengeText(f.menge)) + " " + esc(f.einheit) + "</div>"
     + (gewicht ? "<div><b>Gewicht: " + esc(zahl1(gewicht * 1000, 2)) + " g pro " + esc(f.einheit) + "</b></div>" : "") + "</td></tr>"
     + "<tr><td class='rl ul'>"
-    + "<table>" + colgroup([0, 98]).replace("width:0pt", "width:auto") + "<tr><td style='padding:0'>"
-    + kv([["Kunden-Code", "<b>" + esc(f.kundeCode || "") + "</b>"], ["Auftrags-Nr.", "<b>" + esc(f.kAuftragKurz || "") + "</b>"], ["Kunde", esc(f.kunde || "")]], 62)
+    + "<table>" + colgroup([0, 112]).replace("width:0pt", "width:auto") + "<tr><td style='padding:0'>"
+    + kv([["Kunden-Code", "<b>" + esc(f.kundeCode || "") + "</b>"], ["Auftrags-Nr.", "<b>" + esc(f.kAuftragKurz || "") + "</b>"], ["Kunde", esc(f.kunde || "")]], 76)
     + "</td><td style='border-left:1pt solid #000;border-bottom:1pt solid #000;padding:0 0 2pt 3pt'><span class='klein'>Bestell-Nr. / Datum</span><br><b>" + esc(f.ihreNr || "") + "</b><br><b>" + esc(f.bestellDatum ? datumText(f.bestellDatum) : "") + "</b></td></tr></table>"
-    + "<div style='margin-top:4pt'>" + kv([["HoCo Art.-Nr.", "<b style='font-size:11pt'>" + esc(f.hoco) + "</b>"],
+    + "<div style='margin-top:4pt'>" + kv([["HoCo Art.-Nr.", "<b style='font-size:13pt'>" + esc(f.hoco) + "</b>"],
       ["Kunden Art.-Nr.", "<b>" + esc(f.kArt || "") + "</b>"],
       ["Zeichnungs-Nr.", "<b>" + esc(f.zNr || "") + (f.idx ? " &nbsp; Index : " + esc(f.idx) : "") + "</b>"],
-      ["Artikelbezeichnung", "<b>" + esc(f.bezeichnung) + "</b>"]], 82) + "</div></td>"
+      ["Artikelbezeichnung", "<b>" + esc(f.bezeichnung) + "</b>"]], 104) + "</div></td>"
     + "<td class='ul'>" + kv([["geplanter Start", start ? gelb(kw(start)) + " <span class='klein'>" + esc(datumText(start)) + "</span>" : "–"],
       ["geplantes Ende", ende ? gelb(kw(ende)) + " <span class='klein'>" + esc(datumText(ende)) + "</span>" : "–"],
       f.maschine ? ["Maschine", esc(f.maschine)] : null], 80)
-    + "<div style='margin-top:14pt'>" + kv([["Liefertermin", kp ? "<b class='rot'>" + esc(liefer || "steht im Auftrag") + "</b>" : "<b>" + (f.lagerFa ? "Lager-FA" : "–") + "</b>"]], 80) + "</div></td></tr>"
+    + "<div style='margin-top:14pt'>" + kv([["Liefertermin", kp ? "<b class='rot'>" + esc(liefer || "steht im Auftrag") + "</b>" : "<b>" + (f.lagerFa ? "Lager-FA" : "–") + "</b>"]], 94) + "</div></td></tr>"
     // Material
-    + "<tr><td class='rl ul'>" + kv([["Materialbez.", "<b style='font-size:10pt'>" + esc(f.material || "–") + "</b>"
+    + "<tr><td class='rl ul'>" + kv([["Materialbez.", "<b style='font-size:11.5pt'>" + esc(f.material || "–") + "</b>"
       + (f.wkstNr ? "<div><b>" + esc(f.wkstNr) + "</b></div>" : "")
-      + (f.rohZeilen || []).filter((z) => z !== f.material).map((z) => "<div><b>" + esc(z) + "</b></div>").join("")]], 62) + "</td>"
+      + (f.rohZeilen || []).filter((z) => z !== f.material).map((z) => "<div><b>" + esc(z) + "</b></div>").join("")]], 76) + "</td>"
     + "<td class='ul'>" + kv([["Materialbedarf", f.bedarf ? "<b>" + esc(zahl1(f.bedarf.kg, 2)) + " kg</b>"
       + (f.bedarf.m ? "<div><b>" + esc(zahl1(f.bedarf.m, 2)) + " Meter</b></div>" : "")
-      + (f.bedarf.stangen ? "<div><b>" + esc(zahl1(f.bedarf.stangen, 2)) + " Stangen</b></div>" : "") : "–"]], 80) + "</td></tr>"
+      + (f.bedarf.stangen ? "<div><b>" + esc(zahl1(f.bedarf.stangen, 2)) + " Stangen</b></div>" : "") : "–"]], 94) + "</td></tr>"
     + "</table>"
-    + "<table class='ag'>" + colgroup([30, 64, 0, 108, 108]).replace("width:0pt", "width:auto")
+    + "<table class='ag'>" + colgroup([34, 78, 0, 120, 125]).replace("width:0pt", "width:auto")
     + "<thead><tr><th>Pos.</th><th>Leitzahl</th><th>Arbeitsgangbeschreibung<br>Arbeitsplatz</th><th>Laufzeit<br>Vorgabe</th><th class='f'>Datum / Visum</th></tr></thead><tbody>"
     + (zeilen || "<tr><td colspan='5'>Der FA hat keinen Arbeitsplan.</td></tr>") + "</tbody></table>"
     + "<div style='padding:3pt 4pt' class='bem'><b>Bemerkungen:</b>"
