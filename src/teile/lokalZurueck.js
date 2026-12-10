@@ -8,10 +8,19 @@ import { useEffect, useRef } from "react";
 // allgemeine Rückgängig-Knopf den letzten gespeicherten Schritt zurück.
 const stapel = [];
 
-export function lokalZurueckAnmelden(fn) {
-  const eintrag = { fn };
+// Die Knöpfe ↶ ↷ oben in der Leiste zeigen, ob es etwas zum Zurücknehmen
+// oder Wiederholen gibt; sie hören auf dieses Ereignis (seit 1.1173.0).
+export function lokalGeaendert() {
+  try { window.dispatchEvent(new Event("hofer-lokal-verlauf")); } catch (e) { /* egal */ }
+}
+
+// fn nimmt zurück, mehr (freiwillig) { vor, kann, kannVor }: vor wiederholt
+// (Strg + Y), kann/kannVor sagen, ob es dafür etwas gibt.
+export function lokalZurueckAnmelden(fn, mehr) {
+  const eintrag = Object.assign({ fn }, mehr || {});
   stapel.push(eintrag);
-  return () => { const i = stapel.indexOf(eintrag); if (i >= 0) stapel.splice(i, 1); };
+  lokalGeaendert();
+  return () => { const i = stapel.indexOf(eintrag); if (i >= 0) stapel.splice(i, 1); lokalGeaendert(); };
 }
 
 export function lokalZurueck() {
@@ -21,16 +30,34 @@ export function lokalZurueck() {
   return false;
 }
 
+// Wiederholen (Strg + Y, Strg + Umschalt + Z, Knopf ↷), seit 1.1173.0,
+// Wunsch Patrick 10. Dezember 2026: „neben rückgängig auch vorgänig“
+export function lokalVor() {
+  for (let i = stapel.length - 1; i >= 0; i--) {
+    try { if (stapel[i].vor && stapel[i].vor()) return true; } catch (e) { /* weiter */ }
+  }
+  return false;
+}
+
+// Für die Knöpfe: gibt es in einem Entwurf etwas zurückzunehmen / zu wiederholen?
+export function lokalKann() {
+  return stapel.some((e) => { try { return e.kann ? !!e.kann() : false; } catch (f) { return false; } });
+}
+export function lokalKannVor() {
+  return stapel.some((e) => { try { return e.kannVor ? !!e.kannVor() : false; } catch (f) { return false; } });
+}
+
 export function lokalAngemeldet() { return stapel.length > 0; }
 
 // Verlauf eines Entwurfs: merkt den Stand vor jeder Änderung. Änderungen
 // kurz nacheinander (Tippen) zählen als ein Schritt.
 export function entwurfVerlauf() {
-  return { liste: [], letzter: null, zeit: 0, still: false };
+  return { liste: [], vor: [], letzter: null, zeit: 0, still: false };
 }
 export function verlaufMerken(v, jetzt, an) {
-  if (!an) { v.liste = []; v.letzter = jetzt; v.still = false; return; }
-  if (v.still) { v.still = false; v.letzter = jetzt; return; }
+  if (!v.vor) v.vor = [];
+  if (!an) { v.liste = []; v.vor = []; v.letzter = jetzt; v.still = false; lokalGeaendert(); return; }
+  if (v.still) { v.still = false; v.letzter = jetzt; lokalGeaendert(); return; }
   const alt = v.letzter; v.letzter = jetzt;
   if (!alt) return;
   // Ein Feld, das beim Verlassen denselben Wert nochmals meldet, ist kein Schritt.
@@ -39,10 +66,23 @@ export function verlaufMerken(v, jetzt, an) {
   if (t - v.zeit > 700 || !v.liste.length) v.liste.push(alt);
   v.zeit = t;
   if (v.liste.length > 100) v.liste.shift();
+  // Eine neue Änderung nach dem Zurücknehmen: Wiederholen gibt es nicht mehr
+  v.vor = [];
+  lokalGeaendert();
 }
 export function verlaufZurueck(v) {
   const s = v.liste.pop();
   if (!s) return null;
+  if (!v.vor) v.vor = [];
+  // Den jetzigen Stand für Wiederholen merken
+  if (v.letzter !== null && v.letzter !== undefined) v.vor.push(v.letzter);
+  v.still = true; v.zeit = 0;
+  return s;
+}
+export function verlaufVor(v) {
+  const s = v.vor && v.vor.pop();
+  if (!s) return null;
+  if (v.letzter !== null && v.letzter !== undefined) v.liste.push(v.letzter);
   v.still = true; v.zeit = 0;
   return s;
 }
@@ -67,6 +107,16 @@ export function useEntwurfZurueck(stand, setzen, an = true, meldung) {
     setzenRef.current(s);
     if (meldung) meldung("Zurückgenommen.");
     return true;
+  }, {
+    vor: () => {
+      const s = verlaufVor(v.current);
+      if (!s) return false;
+      setzenRef.current(s);
+      if (meldung) meldung("Wiederholt.");
+      return true;
+    },
+    kann: () => v.current.liste.length > 0,
+    kannVor: () => (v.current.vor || []).length > 0,
   }) : undefined, [an]);
   return v.current;
 }

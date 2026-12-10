@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { lernen } from "../daten/werkzeugLernen.js";
-import { lokalZurueckAnmelden, entwurfVerlauf, verlaufMerken, verlaufZurueck } from "../teile/lokalZurueck.js";
+import { lokalZurueckAnmelden, entwurfVerlauf, verlaufMerken, verlaufZurueck, verlaufVor } from "../teile/lokalZurueck.js";
 import { fensterOeffnen } from "../teile/Fenster.jsx";
 import { dokZeigen } from "../teile/DokAbruf.jsx";
 import { inDerAppDrucken, istAppleFinger } from "../teile/drucken.js";
@@ -1149,9 +1149,24 @@ function BlattFenster({ hocoNr, typId, zu, daten: start, nurLesen, gleichBearbei
     alt.meldung("Zurückgenommen.");
     return true;
   };
+  // Wiederholen (Strg + Y, Knopf ↷ oben), seit 1.1173.0
+  const entwurfVor = () => {
+    const s = verlaufVor(verlauf.current);
+    if (!s) return false;
+    setEntwurf(s.entwurf); setTeilE(s.teilE); setTypE(s.typE);
+    setWechsel(null); setKopie(null);
+    alt.meldung("Wiederholt.");
+    return true;
+  };
   const zurueckRef = useRef(entwurfZurueck);
   zurueckRef.current = entwurfZurueck;
-  useEffect(() => bearbeiten ? lokalZurueckAnmelden(() => zurueckRef.current()) : undefined, [bearbeiten]);
+  const vorRef = useRef(entwurfVor);
+  vorRef.current = entwurfVor;
+  useEffect(() => bearbeiten ? lokalZurueckAnmelden(() => zurueckRef.current(), {
+    vor: () => vorRef.current(),
+    kann: () => verlauf.current.liste.length > 0,
+    kannVor: () => (verlauf.current.vor || []).length > 0,
+  }) : undefined, [bearbeiten]);
   const prgFehlt = prgPflicht && !Object.values(entwurf.programme || {}).some((v) => String(v || "").trim());
   const seite = useRef(null);
   const { typ, paths, teil, typDaten } = daten;

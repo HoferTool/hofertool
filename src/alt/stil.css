@@ -19771,3 +19771,13 @@ button.pb-pm-klick:hover { text-decoration: underline; }
    Material-Karte abgeschnitten und die Tabelle darunter stand davor
    (Patrick 10. Dezember 2026). Solange eine Liste offen ist, nicht abschneiden. */
 .kalk-fenster .karte:has(.kalk-wahl) { overflow: visible; position: relative; z-index: 40; }
+
+/* Rückgängig ↶ und Wiederholen ↷ oben nur als Symbole, nebeneinander (seit 1.1173.0) */
+.kopf__rueck.kopf__symbol { padding: 0; width: 38px; justify-content: center; margin-right: 0; }
+.kopf__rueck.kopf__vor { margin-left: 4px; margin-right: 8px; }
+body.archiv #vor-knopf { display: none !important; }
+/* Am Handy sitzt „Pad Mode“ mittig: die beiden Symbole schmaler, damit nichts überlappt */
+@media (max-width: 480px) {
+  .kopf__rueck.kopf__symbol { width: 30px; height: 34px; margin-left: 2px; }
+  .kopf__rueck.kopf__vor { margin-left: -6px; margin-right: 2px; }
+}

@@ -8,7 +8,7 @@
 // =================================================================
 
 import { alt, reactSeite, reactAufraeumen } from "../bruecke.jsx";
-import { lokalZurueck } from "../teile/lokalZurueck.js";
+import { lokalZurueck, lokalVor, lokalKann, lokalKannVor } from "../teile/lokalZurueck.js";
 import { WERKSTOFFE } from "../daten/schnittwerte.js";
 import { materialAusNotizEntfernen, materialOhneBestellung } from "../daten/materialBestellung.js";
 import { aehnlicheTreffer } from "../daten/aehnlich.js";
@@ -523,8 +523,26 @@ function rueckAblegen() {
 // Beim Abmelden und wenn jemand anderes sich anmeldet
 function rueckLeeren() {
   rueckgaengigListe.length = 0;
-  try { sessionStorage.removeItem(RUECK_SCHLUESSEL); } catch (f) { /* egal */ }
+  vorListe.length = 0;
+  try { sessionStorage.removeItem(RUECK_SCHLUESSEL); sessionStorage.removeItem(VOR_SCHLUESSEL); } catch (f) { /* egal */ }
   knopfRueckgaengigZeigen();
+}
+
+// Wiederholen (seit 1.1173.0, Wunsch Patrick 10. Dezember 2026: „neben
+// rückgängig auch vorgänig, oben in der Leiste, beides als Symbole“).
+// Vor jedem Zurücknehmen liest die App, wie es jetzt ist, und legt die
+// Gegen-Schritte hier ab; Strg + Y, Strg + Umschalt + Z oder der Knopf ↷
+// spielen sie wieder ein. Eine neue Änderung leert die Liste.
+const VOR_SCHLUESSEL = "hofer.wiederholen";
+const vorListe = (() => {
+  try {
+    const l = JSON.parse(sessionStorage.getItem(VOR_SCHLUESSEL) || "[]");
+    return Array.isArray(l) ? l.filter((x) => x && Array.isArray(x.schritte)) : [];
+  } catch (f) { return []; }
+})();
+function vorAblegen() {
+  try { sessionStorage.setItem(VOR_SCHLUESSEL, JSON.stringify(vorListe.slice(-RUECK_HOECHSTENS))); }
+  catch (f) { try { sessionStorage.removeItem(VOR_SCHLUESSEL); } catch (g) { /* egal */ } }
 }
 
 const rueckWeg = (t, wo) => ({ a: "weg", t: t, wo: wo });
@@ -545,9 +563,11 @@ async function rueckSichern(t, wo) {
   } catch (f) { return []; }
 }
 
-function merkeSchritt(text, schritte) {
+function merkeSchritt(text, schritte, behalteVor) {
   let liste = (Array.isArray(schritte) ? schritte : [schritte]).filter(Boolean);
   if (!liste.length) return;
+  // Neue Änderung: was zurückgenommen war, lässt sich nicht mehr wiederholen
+  if (!behalteVor && vorListe.length) { vorListe.length = 0; vorAblegen(); }
   // Als Kopie ablegen: so bleibt der Stand von jetzt, auch wenn die
   // Zeilen danach in der App weiter verändert werden
   try { liste = JSON.parse(JSON.stringify(liste)); } catch (f) { return; }
@@ -562,21 +582,44 @@ function merkeSchritt(text, schritte) {
 // gewechselt) gelten nicht
 function rueckEigene() {
   const ich = (profil && profil.id) || null;
-  for (let i = rueckgaengigListe.length - 1; i >= 0; i--) {
-    if (rueckgaengigListe[i].wer && rueckgaengigListe[i].wer !== ich) rueckgaengigListe.splice(i, 1);
-  }
+  [rueckgaengigListe, vorListe].forEach((l) => {
+    for (let i = l.length - 1; i >= 0; i--) {
+      if (l[i].wer && l[i].wer !== ich) l.splice(i, 1);
+    }
+  });
 }
 
+// Zeigt beide Knöpfe oben: ↶ Rückgängig und ↷ Wiederholen. Ein offener
+// Entwurf (Einrichtblatt, Prüfung …) zählt mit, die Knöpfe nehmen dort
+// zuerst zurück wie Strg + Z.
 function knopfRueckgaengigZeigen() {
   const k = document.getElementById("rueck-knopf");
-  if (!k) return;
+  const v = document.getElementById("vor-knopf");
+  if (!k && !v) return;
   rueckEigene();
-  k.hidden = false;
-  k.disabled = rueckgaengigListe.length === 0;
-  k.title = rueckgaengigListe.length
-    ? "Rückgängig: " + rueckgaengigListe[rueckgaengigListe.length - 1].text + " (Strg + Z)"
-    : "Nichts zum Zurücknehmen";
+  const lokal = lokalKann(), lokalV = lokalKannVor();
+  if (k) {
+    k.hidden = false;
+    k.disabled = !lokal && rueckgaengigListe.length === 0;
+    k.title = lokal ? "Rückgängig: letzte Änderung (Strg + Z)"
+      : rueckgaengigListe.length
+        ? "Rückgängig: " + rueckgaengigListe[rueckgaengigListe.length - 1].text + " (Strg + Z)"
+        : "Nichts zum Zurücknehmen";
+  }
+  if (v) {
+    v.hidden = false;
+    v.disabled = !lokalV && vorListe.length === 0;
+    v.title = lokalV ? "Wiederholen: letzte Änderung (Strg + Y)"
+      : vorListe.length
+        ? "Wiederholen: " + vorListe[vorListe.length - 1].text + " (Strg + Y)"
+        : "Nichts zum Wiederholen";
+  }
 }
+window.addEventListener("hofer-lokal-verlauf", () => knopfRueckgaengigZeigen());
+
+// Knöpfe oben: zuerst ein offener Entwurf, sonst der letzte gespeicherte Schritt
+function knopfZurueckDruck() { if (!lokalZurueck()) schrittZurueck(); }
+function knopfVorDruck() { if (!lokalVor()) schrittVor(); }
 
 // wo: { spalte: wert } oder { spalte: [wert, …] } für mehrere Zeilen
 function rueckFilter(q, wo) {
@@ -654,6 +697,64 @@ function rueckAuffrischen() {
 
 let rueckLaeuft = false;
 
+// Gegen-Schritt: liest, wie es jetzt ist, bevor s ausgeführt wird, und
+// gibt die Schritte zurück, die das wiederherstellen. null = geht nicht.
+const rueckWaehle = (z, sp) => { const o = {}; sp.forEach((k) => { if (k in z) o[k] = z[k]; }); return o; };
+async function rueckUmkehr(s) {
+  if (s.a === "weg") {
+    const zeilen = await rueckSichern(s.t, s.wo);
+    if (!zeilen.length) return [];
+    if (!("id" in zeilen[0])) return null;
+    return [rueckRein(s.t, zeilen, "id")];
+  }
+  if (s.a === "rein") {
+    if (!s.z.length) return [];
+    const k = String(s.k).split("|").map((x) => x.split(",")).find((sp) => sp.every((c) => c in s.z[0]));
+    if (!k) return null;
+    const da = [], fehlt = [];
+    // Ein Schlüssel aus einer Spalte: alle Zeilen mit einer Anfrage lesen
+    if (k.length === 1) {
+      const c = k[0];
+      const alt = await rueckSichern(s.t, { [c]: s.z.map((z) => z[c]) });
+      const gefunden = new Set(alt.map((z) => String(z[c])));
+      s.z.forEach((z) => { if (!gefunden.has(String(z[c]))) fehlt.push(z[c]); });
+      return (alt.length ? [rueckRein(s.t, alt, s.k)] : []).concat(fehlt.length ? [rueckWeg(s.t, { [c]: fehlt })] : []);
+    }
+    for (const z of s.z) {
+      const wo = rueckWaehle(z, k);
+      const alt = await rueckSichern(s.t, wo);
+      if (alt.length) da.push(...alt); else fehlt.push(rueckWeg(s.t, wo));
+    }
+    return (da.length ? [rueckRein(s.t, da, s.k)] : []).concat(fehlt);
+  }
+  if (s.a === "setz") {
+    const zeilen = await rueckSichern(s.t, s.wo);
+    const sp = Object.keys(s.d || {});
+    if (zeilen.length === 1) return [rueckSetz(s.t, rueckWaehle(zeilen[0], sp), s.wo)];
+    if (zeilen.length && !("id" in zeilen[0])) return null;
+    return zeilen.map((z) => rueckSetz(s.t, rueckWaehle(z, sp), { id: z.id }));
+  }
+  if (s.a === "stand") {
+    const wo = { machine_id: s.m, record_date: s.d, job_id: s.j === undefined ? null : s.j };
+    const alt = await rueckSichern("production_records", wo);
+    return alt.length ? [rueckStand(s.m, s.d, alt[0].quantity, s.j)] : [rueckWeg("production_records", wo)];
+  }
+  return null;
+}
+
+// Führt die Schritte aus und gibt die Gegen-Schritte (rückwärts) oder
+// null, wenn einer sich nicht umkehren liess
+async function rueckMitUmkehr(schritte) {
+  let gegen = [];
+  for (const s of schritte) {
+    let u = null;
+    try { u = await rueckUmkehr(s); } catch (f) { u = null; }
+    await rueckAusfuehren(s);
+    gegen = gegen && u ? u.concat(gegen) : null;
+  }
+  return gegen;
+}
+
 async function schrittZurueck() {
   if (rueckLaeuft) return;
   rueckEigene();
@@ -666,12 +767,43 @@ async function schrittZurueck() {
   try {
     // Auf der Planwand gleiten die Balken an ihren alten Platz zurück
     planFliessenAnmelden();
-    for (const s of letzter.schritte) await rueckAusfuehren(s);
+    const gegen = await rueckMitUmkehr(letzter.schritte);
+    if (gegen && gegen.length) {
+      vorListe.push({ text: letzter.text, schritte: JSON.parse(JSON.stringify(gegen)),
+        wer: letzter.wer || (profil && profil.id) || null, zeit: Date.now() });
+      while (vorListe.length > RUECK_HOECHSTENS) vorListe.shift();
+      vorAblegen();
+    }
     meldung("Zurückgenommen: " + letzter.text);
   } catch (f) {
     meldung("Zurücknehmen fehlgeschlagen: " + fehlertext(f), "fehler");
   } finally {
     rueckLaeuft = false;
+    knopfRueckgaengigZeigen();
+    rueckAuffrischen();
+  }
+}
+
+async function schrittVor() {
+  if (rueckLaeuft) return;
+  rueckEigene();
+  const naechster = vorListe.pop();
+  vorAblegen();
+  knopfRueckgaengigZeigen();
+  if (!naechster) { meldung("Nichts zum Wiederholen.", "warn"); return; }
+
+  rueckLaeuft = true;
+  try {
+    planFliessenAnmelden();
+    const gegen = await rueckMitUmkehr(naechster.schritte);
+    // Wieder zurücknehmbar, ohne die übrigen Wiederholungen zu verlieren
+    if (gegen && gegen.length) merkeSchritt(naechster.text, gegen, true);
+    meldung("Wiederholt: " + naechster.text);
+  } catch (f) {
+    meldung("Wiederholen fehlgeschlagen: " + fehlertext(f), "fehler");
+  } finally {
+    rueckLaeuft = false;
+    knopfRueckgaengigZeigen();
     rueckAuffrischen();
   }
 }
@@ -703,6 +835,21 @@ function textfeldUnveraendert(el) {
   if (!el || el.isContentEditable || !textfeldStart.has(el)) return false;
   return textfeldStart.get(el) === el.value;
 }
+
+// Strg + Y bzw. Strg + Umschalt + Z: Wiederholen (seit 1.1173.0). In einem
+// Textfeld, in dem getippt wurde, wiederholt der Browser den Text.
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const t = e.key.toLowerCase();
+  if (!((t === "y" && !e.shiftKey) || (t === "z" && e.shiftKey))) return;
+  if (istTextfeld(e.target) && !textfeldUnveraendert(e.target)) return;
+  if (lokalVor()) { e.preventDefault(); return; }
+  const fenster = document.querySelectorAll(".dialog-huelle");
+  const oben = fenster[fenster.length - 1];
+  if ((oben && oben.classList.contains("nb-huelle")) || (!oben && document.querySelector(".nb-schwebend[data-aktiv='1']"))) return;
+  e.preventDefault();
+  schrittVor();
+});
 
 document.addEventListener("keydown", (e) => {
   if (!((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z")) return;
@@ -11610,7 +11757,7 @@ Object.assign(alt, {
   betriebsferienKw: () => BETRIEBSFERIEN_KW.slice(), notizZusammen, dialogSchliessen, leerlaufAktiv,
   problemMelden, zwischenablageSetzen, werkstoffText, planAktualisieren,
   planKonflikteLoesen, planAufruecken, zeichnungErsetzen, zeichnungEntfernen, wbgEntfernen, einrichtblattEntfernen, ablageLoeschen,
-  sucheVorladen, schrittZurueck, sucheOeffnen, erpKnopfSehen, zeitKnopfSehen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
+  sucheVorladen, schrittZurueck, schrittVor, knopfZurueckDruck, knopfVorDruck, sucheOeffnen, erpKnopfSehen, zeitKnopfSehen, einstellungenOeffnen, einstellungSetzenWert, einstellungWert, einstellungAblegen,
   PLAN_INFO_FELDER, planInfoWahl, AUFTRAG_FENSTER_FELDER, auftragFensterAus,
   meineRolle, zeichneSeite,
   masseBerechnen, isMobil, istTippgeraet, zuHeute, hocoFenster, sucheDialog, serverStempel,

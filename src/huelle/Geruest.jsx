@@ -393,14 +393,20 @@ function Geruest() {
         {/* Gesperrt und freigegeben wird er von knopfRueckgaengigZeigen im
             alten Programm. Kein disabled hier: React würde Klicks sonst
             auch nach dem Freigeben verschlucken. */}
-        <button className="kopf__rueck" id="rueck-knopf" title="Rückgängig (Strg + Z)"
-          onClick={() => alt.schrittZurueck()}>
+        <button className="kopf__rueck kopf__symbol" id="rueck-knopf" title="Rückgängig (Strg + Z)"
+          aria-label="Rückgängig" onClick={() => alt.knopfZurueckDruck()}>
           {/* Gebogener Pfeil zurück im Strich der Suche statt des Schriftzeichens ↶,
-              das je nach Gerät anders aussah (Wunsch 6. Oktober 2026) */}
+              das je nach Gerät anders aussah (Wunsch 6. Oktober 2026).
+              Seit 1.1173.0 nur noch Symbole, daneben ↷ Wiederholen (Wunsch
+              Patrick 10. Dezember 2026: „neben rückgängig auch vorgänig, sybole beides“) */}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
-          <b>Rückgängig</b></button>
+            <path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg></button>
+        <button className="kopf__rueck kopf__symbol kopf__vor" id="vor-knopf" title="Wiederholen (Strg + Y)"
+          aria-label="Wiederholen" onClick={() => alt.knopfVorDruck()}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 14l5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg></button>
         <span className="kopf__luecke" />
         {/* Konto Pad Mode: welche Maschine dieses iPad ist */}
         <GeraetMarke />
