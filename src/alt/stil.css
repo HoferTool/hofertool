@@ -19730,3 +19730,9 @@ body.dunkel .erp-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
 /* 1.1170.0: Auswahl bei der Werkst.-Nr. in der Kalkulation breiter als das
    schmale Feld, damit die Materialbezeichnung lesbar bleibt */
 .kalk-wahl[data-kalk-wahl="kalk-matnr"] { right: auto; width: max-content; min-width: 100%; max-width: min(460px, 90vw); }
+
+/* 1.1170.1: Auswahllisten der Kalkulation ganz vorne. `.karte` schneidet
+   seitlich ab (overflow-x: hidden), dadurch wurde die Liste unten an der
+   Material-Karte abgeschnitten und die Tabelle darunter stand davor
+   (Patrick 10. Dezember 2026). Solange eine Liste offen ist, nicht abschneiden. */
+.kalk-fenster .karte:has(.kalk-wahl) { overflow: visible; position: relative; z-index: 40; }
