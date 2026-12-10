@@ -630,6 +630,15 @@ with sync_playwright() as p:
     pg.fill("#kalk-mat", "x8cr"); pg.wait_for_selector("[data-kalk-wahl='kalk-mat'] [data-kalk-wahl-id='r1']")
     pg.click("[data-kalk-wahl='kalk-mat'] [data-kalk-wahl-id='r1']"); pg.wait_for_timeout(300)
     pruefe(pg.input_value("#kalk-mat") == "X8CrNiS18-9 rd 12", "Rohmaterial aus Stammdaten")
+    # Werkst.-Nr. steht vor der Bezeichnung und öffnet eine Auswahl (1.1170.0)
+    pruefe(pg.evaluate("document.querySelector('#kalk-matnr').compareDocumentPosition(document.querySelector('#kalk-mat')) & 4") > 0,
+           "Werkst.-Nr. vor Materialbezeichnung")
+    pg.fill("#kalk-mat", ""); pg.fill("#kalk-matnr", "")
+    pg.fill("#kalk-matnr", "1.430"); pg.wait_for_selector("[data-kalk-wahl='kalk-matnr'] [data-kalk-wahl-id='r1']")
+    pg.screenshot(path=BILD + "/erp-kalk-wkstnr.png")
+    pg.click("[data-kalk-wahl='kalk-matnr'] [data-kalk-wahl-id='r1']"); pg.wait_for_timeout(300)
+    pruefe(pg.input_value("#kalk-matnr") == "1.4305" and pg.input_value("#kalk-mat") == "X8CrNiS18-9 rd 12",
+           "Material über Werkst.-Nr.: %s / %s" % (pg.input_value("#kalk-matnr"), pg.input_value("#kalk-mat")))
 
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
     br.close()

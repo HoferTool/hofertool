@@ -2545,3 +2545,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Takt: einmaliger Überblick über alle Gewatec-Dokumente (`suche_doku`), um weitere Zertifikate an anderen Stellen zu finden.
 
 - 1.1167.1 (10. Dezember 2026): Lieferschein anlegen zeigt nur noch „Am Lager“ (je Index) und den Lagerplatz, die doppelte Spalte Lagerbestand ist weg. `gw_bestand_fa_charge` stellt Plätze mit Summe 0 glatt (GEWATEC −239 / FA +239 bei 10332-0259 hatte „Am Lager“ 478 statt 239 gezeigt), live eingespielt.
+
+- 1.1170.0 (10. Dezember 2026): Kalkulation → Staffeln und Material: Feld „Werkst.-Nr.“ steht vor der Materialbezeichnung; Eintippen öffnet eine Auswahl der Rohmaterial-Artikel aus dem Test ERP mit passender Werkstoffnummer (aus `daten.wkst_nr`/`daten.werkstoff`/Gewatec IdentNr, sonst aus der Bezeichnung erkannt, auch über den Kurznamen), die Wahl füllt Nummer, Bezeichnung und Ø (`nrWahl` in `Kalkulation.jsx`). Prüfstand `erp_test.py`.

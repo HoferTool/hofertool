@@ -19726,3 +19726,7 @@ body.dunkel .erp-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
 .erp-zert-links a.erp-pruef-offen { opacity: .75; font-style: italic; }
 .erp-beilagen__zeile > span { flex: 1; }
 .erp-beilagen__ansehen { flex: none; }
+
+/* 1.1170.0: Auswahl bei der Werkst.-Nr. in der Kalkulation breiter als das
+   schmale Feld, damit die Materialbezeichnung lesbar bleibt */
+.kalk-wahl[data-kalk-wahl="kalk-matnr"] { right: auto; width: max-content; min-width: 100%; max-width: min(460px, 90vw); }

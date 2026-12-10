@@ -18,7 +18,7 @@ import { useSeitenSuche } from "../teile/seitenSuche.js";
 import { teilMerken } from "../teile/wiederherstellen.js";
 import { auswahlDialog } from "../teile/Dialoge.jsx";
 import { fensterOeffnen } from "../teile/Fenster.jsx";
-import { materialZerlegen, werkstoffGenau } from "../daten/material.js";
+import { materialZerlegen, werkstoffGenau, werkstoffSuchtext } from "../daten/material.js";
 import { naechsteNummer, nummernLaden, seitenweise } from "../daten/erp.js";
 import { artikelAusKalkulation } from "./erp/KalkTab.jsx";
 import { stueckzeitMeldungenLaden } from "../daten/stueckzahl.js";
@@ -1084,6 +1084,17 @@ function Material({ k, setze, setK, rechnung, winkalk }) {
     const w = werkstoffGenau(bez); const z = materialZerlegen(bez);
     setK((x) => ({ ...x, material: { ...x.material, bez, nr: (w && w.nr) || x.material.nr, d: z && z.d ? String(z.d) : x.material.d } }));
   });
+  // Werkst.-Nr. vorne mit eigener Auswahl (Wunsch Patrick 10. Dezember 2026:
+  // „wenn man die werkstoffnummer eingibt soll eine liste der materialien zur
+  // auswahl aufgehen, wie bei den suchreitern“). Nummer aus dem Gewatec-Stamm
+  // (daten.werkstoff/IdentNr), sonst aus der Bezeichnung erkannt.
+  const rohNr = (a) => { const d = a.daten || {}; const bez = a.bezeichnung || a.nr;
+    return String(d.wkst_nr || d.werkstoff || (d.gewatec || {}).IdentNr || ((werkstoffGenau(bez) || {}).nr) || "").trim(); };
+  const nrWahl = useWahl(stammTreffer(roh, m.nr, (a) => [rohNr(a), werkstoffSuchtext(a.bezeichnung || a.nr)], 12).map((a) => ({
+    id: a.id, titel: (rohNr(a) ? rohNr(a) + " · " : "") + (a.bezeichnung || a.nr), unter: a.bezeichnung && a.bezeichnung !== a.nr ? a.nr : "", a })), (t) => {
+    const bez = t.a.bezeichnung || t.a.nr; const nr = rohNr(t.a); const z = materialZerlegen(bez);
+    setK((x) => ({ ...x, material: { ...x.material, bez, nr: nr || x.material.nr, d: z && z.d ? String(z.d) : x.material.d } }));
+  });
   const matZeigen = matJe || k.staffeln.some((s) => Object.values(s.mat || {}).some((v) => String(v ?? "").trim()));
   return (
     <>
@@ -1134,8 +1145,8 @@ function Material({ k, setze, setK, rechnung, winkalk }) {
           </div>
         </div>
         <div className="kalk-reihe">
+          <F label="Werkst.-Nr." id="kalk-matnr" text wahl={nrWahl} platz={roh.length ? "z. B. 1.4305, Vorschlag wählen" : undefined} {...f("nr")} />
           <F label="Materialbezeichnung" id="kalk-mat" text breit wahl={matWahl} {...f("bez")} />
-          <F label="Werkstoff-Nr." id="kalk-matnr" text {...f("nr")} />
           <F label="Fertiggewicht" einheit="kg/Stk" id="kalk-fertig" {...f("fertig")} />
           <F label="Spänepreis" einheit="CHF/kg" id="kalk-spanpreis" {...f("spanPreis")} />
         </div>
