@@ -85,7 +85,7 @@ async function agSetzen(fa, i, werte, meldungText) {
   alt.meldung(meldungText, "gut");
 }
 
-// Seit 1.1170.0 (Patrick 10. Dezember 2026: „diese sollten doch bei End- und
+// Seit 1.1171.0 (Patrick 10. Dezember 2026: „diese sollten doch bei End- und
 // Zwischenkontrolle aufgelistet werden“) keine eigene Box mehr: die FA-Kontrollen
 // stehen in der Spalte End- / Zwischenkontrolle von QS → Prüfberichte. Der Hook
 // liefert die Liste und die Handlungen, FaKnopf den Knopf Starten/Quittieren.

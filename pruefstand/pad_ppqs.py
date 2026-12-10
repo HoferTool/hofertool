@@ -100,7 +100,7 @@ with sync_playwright() as p:
     k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
     if "4711" not in pg.inner_text("[data-pplvorgabe]"): fehler.append("Hinweis GLD nicht sichtbar")
     if pg.locator("[data-ppldruck]").count(): fehler.append("Protokoll-Knopf ohne Masse")
-    # Seit 1.1170.0: je Vorgabe ein Feld mit Vorschlag, antippen klappt die Wahl auf
+    # Seit 1.1171.0: je Vorgabe ein Feld mit Vorschlag, antippen klappt die Wahl auf
     # (gleiches Mass oder Nr. eingeben); weitere Prüfmittel über „+ Weiteres Prüfmittel“
     pg.click("[data-pplreihewahl='0']"); pg.wait_for_selector("[data-pplwahlfeld]")
     pg.fill("[data-pplwahlfeld]", "6 H7"); pg.wait_for_timeout(300)

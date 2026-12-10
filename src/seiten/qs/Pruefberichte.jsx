@@ -850,7 +850,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const zeigtAql = vArt === "aql" || !jeIndex.size;
 
   const gefiltert = (id) => todo[id].filter((t) => passtWoerter(sp[id], [t.j.job_number]));
-  // FA-Kontrollen aus dem HOFER-ERP (seit 1.1170.0 in der Spalte End- / Zwischenkontrolle):
+  // FA-Kontrollen aus dem HOFER-ERP (seit 1.1171.0 in der Spalte End- / Zwischenkontrolle):
   // steht der Auftrag schon in der Spalte, bekommt sein Eintrag den Knopf dazu, sonst eine eigene Zeile
   const faFuer = (j) => fk.liste.find((x) => x.job && x.job.id === j.id) || null;
   const faAllein = fk.liste.filter((x) => !(x.job && todo.endkontrolle.some((t) => t.j.id === x.job.id)))
@@ -1397,7 +1397,7 @@ function VorlageLeer({ v, zurueck, wechseln }) {
     const k = w.kopf || {};
     try {
       const { leerProtokollDrucken } = await import("./leerProtokoll.js");
-      // Index steht in den Feldern, nicht im Titel (seit 1.1170.0, Patrick 10. Dezember 2026)
+      // Index steht in den Feldern, nicht im Titel (seit 1.1171.0, Patrick 10. Dezember 2026)
       await leerProtokollDrucken({ titel: "Prüfbericht", zeilen: w.zeilen,
         felder: [["HOCO Nr.", v.hoco], ["Artikel", k.bezeichnung], ["Zeichnung", k.zeichnung], ["Index", k.index || idx], ["Allg. Toleranz", k.alltol]],
         datei: "Prüfbericht " + v.hoco + (idx ? " Index " + idx : "") + ".pdf" });
@@ -1808,7 +1808,7 @@ function abschlussZeilen(w, geschw) {
   // Alle Zwischenkontrollen untereinander, die eigene auch noch offen (für ihren Hinweis)
   for (const p of von((k) => istZwischen(k)).filter((p) => p.abgeschlossen_am || p === w)) zeilen.push({ titel: "Zwischenkontrolle", p: zu(p), q: p });
   // So viele Zwischenkontrollen wie im Arbeitsplan, die noch fehlenden leer mit dem
-  // vorgeschriebenen Hinweis (seit 1.1170.0)
+  // vorgeschriebenen Hinweis (seit 1.1171.0)
   const plan = planVon(w);
   if (plan) for (let n = zeilen.filter((z) => z.titel === "Zwischenkontrolle").length; n < plan.zwischen.length; n++)
     zeilen.push({ titel: "Zwischenkontrolle", p: null, q: null, plan: plan.zwischen[n] });
@@ -1839,7 +1839,7 @@ const abschlussVon = (p) => {
 // Nicht im AQL-Bericht. Der eigene Bericht ist im Blatt eintragbar (kopf.hinweis).
 const hinweisVon = (p) => String(((p && p.kopf) || {}).hinweis || "");
 const mitHinweis = (w) => (w.kopf || {}).art !== "aql";
-// Plan aus dem Arbeitsplan des FA im ERP (seit 1.1170.0, Patrick 10. Dezember 2026: „es soll
+// Plan aus dem Arbeitsplan des FA im ERP (seit 1.1171.0, Patrick 10. Dezember 2026: „es soll
 // Anz. Zwischenkontrollen aus Arbeitsplan lesen und auch soviele bei Bericht rein tun, und bei
 // Bemerkung das hineinschreiben was die letzten Arbeitsschritte waren (also was zwischen Kontrolle
 // und Kontrolle passiert ist), einfach vorgeschrieben zum Anpassen falls nötig“).
@@ -2179,7 +2179,7 @@ function Checkliste({ w, hoco, schreibt, zurueck, quittieren, kopfNeu }) {
   // „das nr vom prüfmittel dort auch steht … es soll das mittel selber suchen“)
   const [pm, setPm] = useState(null);
   useEffect(() => { let weg = false; pruefmittelAlleLaden().then((l) => { if (!weg) setPm(l); }); return () => { weg = true; }; }, []);
-  // Seit 1.1170.0 (Patrick 10. Dezember 2026: „Anpassen weg und man soll auf Prüfmittel
+  // Seit 1.1171.0 (Patrick 10. Dezember 2026: „Anpassen weg und man soll auf Prüfmittel
   // klicken können und anpassen können, wenn es falsch ist“): die Prüfmittel-Zeile antippen
   // öffnet die Wahl wie im Protokoll (gleiches Mass, Suche nach Nr.); gemerkt in kopf.pm_ist
   // für alle Masse dieser Lehre, das Protokoll übernimmt es danach.

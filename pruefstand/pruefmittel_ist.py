@@ -136,7 +136,7 @@ with sync_playwright() as p:
     zumPad()
     pg.wait_for_selector("#pad [data-padfeld='ppqs']"); pg.wait_for_timeout(800)
     pg.click("#pad [data-padfeld='ppqs']"); pg.wait_for_selector("[data-pplehren]"); pg.wait_for_timeout(1200)
-    # Seit 1.1170.0: je Vorgabe steht ein Vorschlag, antippen zeigt alle mit gleichem Mass
+    # Seit 1.1171.0: je Vorgabe steht ein Vorschlag, antippen zeigt alle mit gleichem Mass
     reihen = pg.locator("[data-pplreihe]")
     m2 = [i for i in range(reihen.count()) if "M2" in reihen.nth(i).inner_text()]
     pruefe(len(m2) == 1, "Pad: Vorgabe M2 da")

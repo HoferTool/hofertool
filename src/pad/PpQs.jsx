@@ -71,7 +71,7 @@ export async function ppQsDrucken(j, m) {
     const k = (stamm && stamm.kopf) || {};
     const [{ leerProtokollDrucken }, { materialText }] = await Promise.all([import("../seiten/qs/leerProtokoll.js"), import("../daten/pruefbericht.js")]);
     // Material des Auftrags mit Durchmesser (rd …) in die Material-Zeile (seit 1.1125.1).
-    // Index als eigenes Feld, nicht im Titel (seit 1.1170.0, Patrick 10. Dezember 2026)
+    // Index als eigenes Feld, nicht im Titel (seit 1.1171.0, Patrick 10. Dezember 2026)
     await leerProtokollDrucken({ titel: "Erstteilprüfung", zeilen: masse || [], material: materialText(j),
       felder: [["HOCO Nr.", j.job_number], ["Artikel", k.bezeichnung], ["FA Nr.", j.fa_nr], ["Maschine", m && m.name], ["Zeichnung", k.zeichnung], ["Index", k.index], ["Allg. Toleranz", k.alltol]],
       datei: "Erstteilprüfung " + j.job_number + ".pdf" });

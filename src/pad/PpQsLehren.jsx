@@ -52,7 +52,7 @@ export const lehrenText = (l) => (l || []).map((x) => x.text + (x.nr && !String(
 
 const passt = (p, s) => !s || s.toLowerCase().split(/\s+/).every((w) => ((p.nr || "") + " " + pmText(p) + " " + (p.typ || "")).toLowerCase().includes(w));
 
-// Seit 1.1170.0 (Patrick 10. Dezember 2026: „es soll von selber vorschlagen welches
+// Seit 1.1171.0 (Patrick 10. Dezember 2026: „es soll von selber vorschlagen welches
 // Prüfmittel (ausser bei Prüfstifte, die sollen einfach stehen), wenn nicht passt drückt
 // man drauf und es soll gleich alle mit gleicher Toleranz und Nennmass anzeigen und wenn
 // dort auch nicht aufgelistet soll man Nr. eingeben können, beides gleich im selben Feld“,
@@ -116,7 +116,7 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
   const [wahl, setWahl] = useState(() => lehren.map((v) => (alt0 || []).find((x) => x.zu === v.pm) || null));
   const [extra, setExtra] = useState(() => (alt0 || []).filter((x) => !x.zu || !lehren.some((v) => v.pm === x.zu)).filter((x) => !stifte.some((v) => v.pm === x.text)));
   const [offen, setOffen] = useState(-1);
-  // Alte Angaben ohne Zuordnung (vor 1.1170.0) über die Stücke zuordnen
+  // Alte Angaben ohne Zuordnung (vor 1.1171.0) über die Stücke zuordnen
   useEffect(() => {
     if (!liste) return;
     setWahl((w) => w.map((x, i) => {
