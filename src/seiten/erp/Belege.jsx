@@ -605,7 +605,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       const [{ begleitblattDrucken }, { faDaten }] = await Promise.all([import("./formulare.js"), import("./faDaten.js")]);
       begleitblattDrucken(d, b, faDaten(d, b));
     }}>Begleitblatt</button>}
-    {/* Ganzer FA im Aufbau des Gewatec-FA mit Signaturen (seit 1.1163.0), gleich wie in Planwand und Pad */}
+    {/* Ganzer FA im Aufbau des Gewatec-FA mit Signaturen (seit 1.1164.0), gleich wie in Planwand und Pad */}
     {b && !bearbeiten && b.typ === "fertigung" && <button className="knopf" data-erp-fa-blatt="" onClick={async () => {
       (await import("../../planwand/faDrucken.js")).faDruckenAusPlanwand(b.nr);
     }}>FA</button>}

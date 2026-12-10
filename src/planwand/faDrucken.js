@@ -43,7 +43,7 @@ async function faLaden(faNr) {
   let bewegungen = [];
   try { bewegungen = posIds.length ? await lesen(db.from("erp_bewegungen").select("*").in("position_id", posIds), "Buchungen lesen") : []; }
   catch (e) { /* ohne gemeldete Menge drucken */ }
-  // Seit 1.1163.0 für den neuen FA (Aufbau wie im Gewatec): Positionen und Wareneingänge der
+  // Seit 1.1164.0 für den neuen FA (Aufbau wie im Gewatec): Positionen und Wareneingänge der
   // Bestellungen ZA extern (Stand und Signatur), Position des Kundenauftrags (Liefertermin)
   const zaPos = zaBest.length ? await lesen(db.from("erp_positionen").select("*").in("beleg_id", zaBest.map((x) => x.id)), "Bestellpositionen lesen").catch(() => []) : [];
   if (zaPos.length) {
@@ -69,7 +69,7 @@ async function faLaden(faNr) {
   return { d, b, kaPos: kaPos[0] || null, zaPos };
 }
 
-// Alles für Kopf, Stand und Signaturen des neuen FA (seit 1.1163.0). Fehlt etwas (Rechte,
+// Alles für Kopf, Stand und Signaturen des neuen FA (seit 1.1164.0). Fehlt etwas (Rechte,
 // Tabelle), druckt der FA ohne diesen Teil.
 async function faZusatz(geladen, f) {
   const db = alt.db;

@@ -244,7 +244,7 @@ table.fb-ag tr.ext td:first-child{border-left:2.5pt solid #e08a00}
 export const begleitblattDrucken = sicher(begleitblattBlatt);
 // Ganzer FA mit allen Arbeitsgängen (seit 1.1046.0, Knopf „FA drucken“ im Auftragsfenster der Planwand,
 // Patrick 3. Dezember 2026: „struktur gleich wie beim begleitblatt in der logistik, nur mit allen arbeitsgängen“)
-// Seit 1.1163.0 im Aufbau des Gewatec-FA (faAuftragBlatt), immer mit Vorschau
+// Seit 1.1164.0 im Aufbau des Gewatec-FA (faAuftragBlatt), immer mit Vorschau
 export const faBlattDrucken = sicher((d, b, f) => faAuftragBlatt(f), undefined, { vorschau: true });
 function begleitblattBlatt(d, b, f, alle) {
   const z = (l, w, fett) => "<td class='fb-l'>" + esc(l) + "</td><td" + (fett ? " class='b'" : "") + ">" + (w || "–") + "</td>";
@@ -294,7 +294,7 @@ function begleitblattBlatt(d, b, f, alle) {
 }
 
 // =================================================================
-//  FERTIGUNGSAUFTRAG WIE IM GEWATEC (seit 1.1163.0)
+//  FERTIGUNGSAUFTRAG WIE IM GEWATEC (seit 1.1164.0)
 //  Patrick 10. Dezember 2026 mit Bild des Gewatec-FA: „baue mir den
 //  fertigungsauftrag so auf, ohne strichcodes. die vorschriften aus den
 //  artikeln sollen geeignet an der richtigen stelle angegeben werden. in
