@@ -8,6 +8,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1160.0 (10. Dezember 2026): Aktive ERP-Kachel stärker hervorgehoben
+
+Im HOFER-ERP sind die nicht aktiven Kacheln nicht mehr blass (Regel aus 1.1131.0 entfernt). Die aktive Kachel ist jetzt heller blau, leicht angehoben, mit weissem Rand, blauem Ring, Leuchten und gelbem Balken unten, hell und dunkel. Prüfung `erp_kacheln`.
+
 ## 1.1159.6 (10. Dezember 2026): Prüfung „reihen“ robuster
 
 Auf GitHub scheiterte `reihen` seit 9. Dezember jedes Mal, auch allein, mit einem Klick, der 60 s auf einen ruhig stehenden Knopf wartete (WebGL über swiftshader, Puls-Animationen). Die Knöpfe Weiter, Menü, Look, Gelb-Schwarz und Meine Reihen klickt der Test jetzt über `klick()`: erst normal mit 15 s, sonst den Klick direkt auslösen und einen Hinweis ausgeben. App unverändert.

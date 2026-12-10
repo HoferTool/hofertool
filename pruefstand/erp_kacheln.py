@@ -5,7 +5,7 @@ exec(open("erp_test.py").read().split("def oben(pg)")[0])
 def eine_linie(pg, name):
     r = pg.evaluate("""() => { const k = [...document.querySelectorAll('.erp-kachel')];
       k.forEach(e => { const t = e.querySelector('.erp-kachel__titel'); if (t && t.offsetParent && t.scrollWidth > t.clientWidth + 1) window.__abgeschnitten = (window.__abgeschnitten || 0) + 1; });
-      const ys = new Set(k.map(e => Math.round(e.getBoundingClientRect().top)));
+      const ys = new Set(k.map(e => e.offsetTop));  // offsetTop: die aktive Kachel ist angehoben (1.1160.0)
       return { n: k.length, linien: ys.size, breit: document.documentElement.scrollWidth - innerWidth,
         rechts: Math.max(...k.map(e => e.getBoundingClientRect().right)) - innerWidth }; }""")
     pruefe(r["n"] >= 10 and r["linien"] == 2, "%s: %d Kacheln in %d Reihen" % (name, r["n"], r["linien"]))
@@ -45,15 +45,19 @@ with sync_playwright() as p:
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     pruefe(pg.locator("[data-erp-reiter='statistik'].aktiv").count() == 1, "Escape geht auf die erste Kachel")
-    # 1.1131.0: nicht aktive Kacheln blasser, aktive voll
+    # 1.1160.0: nicht aktive Kacheln normal (nicht blass), aktive deutlich hervorgehoben
     pg.mouse.move(5, 880); pg.wait_for_timeout(300)
     op = lambda sel: float(pg.evaluate("getComputedStyle(document.querySelector(%r)).opacity" % sel))
     pruefe(op(".erp-kachel.aktiv") == 1, "aktive Kachel voll sichtbar")
-    pruefe(op(".erp-kachel:not(.aktiv)") < 0.6, "nicht aktive Kacheln blasser: %s" % op(".erp-kachel:not(.aktiv)"))
+    pruefe(op(".erp-kachel:not(.aktiv)") == 1, "nicht aktive Kacheln nicht blass: %s" % op(".erp-kachel:not(.aktiv)"))
+    stil = lambda sel, w: pg.evaluate("getComputedStyle(document.querySelector(%r))[%r]" % (sel, w))
+    pruefe("255, 200, 61" in stil(".erp-kachel.aktiv", "boxShadow"), "aktive Kachel hat gelben Balken")
+    pruefe(stil(".erp-kachel.aktiv", "transform") != "none", "aktive Kachel angehoben")
     pg.screenshot(path="/tmp/erp-kacheln-hell.png", clip={"x": 0, "y": 0, "width": 1440, "height": 420})
     # Dunkler Modus
     pg.evaluate("document.body.classList.add('dunkel')"); pg.wait_for_timeout(200)
-    pruefe(op(".erp-kachel:not(.aktiv)") < 0.6, "dunkel: nicht aktive Kacheln blasser")
+    pruefe(op(".erp-kachel:not(.aktiv)") == 1, "dunkel: nicht aktive Kacheln nicht blass")
+    pruefe("255, 200, 61" in stil(".erp-kachel.aktiv", "boxShadow"), "dunkel: aktive Kachel hervorgehoben")
     pg.screenshot(path="/tmp/erp-kacheln-dunkel.png", clip={"x": 0, "y": 0, "width": 1440, "height": 420})
     br.close()
 pruefe(not PFL, "keine Seitenfehler: %s" % PFL[:3])
