@@ -8,6 +8,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1161.2 (10. Dezember 2026): ERP-Kopf wieder etwas höher
+
+Patrick fand den Kopf aus 1.1161.0 zu klein: Kopf wieder etwas höher (rund 110 px am PC), Logo grösser (56 px), Felder rechts bleiben in zwei Reihen.
 
 ## 1.1161.1 (10. Dezember 2026): Aktive ERP-Kachel ohne gelben Balken
 

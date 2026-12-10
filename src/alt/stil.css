@@ -19670,3 +19670,28 @@ body.dunkel .erp-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
   .erp-held__unter { white-space: normal; }
   .erp-held__rechts { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 5px; margin-left: 0; width: 100%; }
 }
+
+/* HOFER-ERP Kopf wieder etwas höher, Logo grösser (Patrick 10. Dezember 2026:
+   „bitte den kopf etwas höher. jetzt ist er zu klein und das Logo etwas grösser“).
+   Mitte zwischen dem alten hohen Kopf und 1.1161.0; Felder bleiben in 2 Reihen. (1.1161.2) */
+.erp-held { padding: 18px 24px; margin-bottom: 12px; }
+.erp-held__kopf { gap: 20px; }
+.erp-held__logo { height: 56px; }
+.erp-held__titel { padding-left: 20px; }
+.erp-held .seitentitel { font-size: 27px; }
+.erp-held__unter { margin-top: 4px; font-size: 13px; }
+.erp-held__rechts { gap: 7px 8px; }
+.erp-held__rechts .erp-held__status { padding: 6px 12px; }
+/* iPad quer: etwas knapper, damit die Felder neben dem Titel Platz haben */
+@media (min-width: 601px) and (max-width: 1250px) {
+  .erp-held__logo { height: 46px; }
+  .erp-held__titel { min-width: 180px; }
+  .erp-held__rechts { gap: 6px; }
+  .erp-held__rechts .erp-held__status { padding: 5px 9px; }
+}
+@media (max-width: 600px) {
+  .erp-held { padding: 14px; }
+  .erp-held__logo { height: 42px; }
+  .erp-held .seitentitel { font-size: 22px; }
+  .erp-held__titel { padding-left: 12px; }
+}
