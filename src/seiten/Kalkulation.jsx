@@ -9,7 +9,7 @@
 //  Gerechnet wird in src/daten/kalkulation.js. Sichtbar nur mit dem
 //  Vermerk kalkulationSehen am Konto, auch in der Datenbank.
 // =================================================================
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { alt, useDaten, useGemerkt } from "../bruecke.jsx";
 import { Reiter, Uebergang } from "../teile/Reiter.jsx";
@@ -703,6 +703,9 @@ function useErpStamm() {
 
 // Treffer für ein Suchfeld: jedes Wort muss irgendwo vorkommen, Bindestriche
 // und Punkte zählen nicht
+// Höchstzahl Treffer in den Rohmaterial-Listen (die Liste rollt)
+const ROH_MAX = 500;
+
 function stammTreffer(liste, text, felder, max = 8) {
   const norm = (x) => String(x || "").toLowerCase().replace(/[-.\s]/g, "");
   const woerter = String(text || "").toLowerCase().split(/\s+/).map(norm).filter(Boolean);
@@ -1077,8 +1080,12 @@ function Material({ k, setze, setK, rechnung, winkalk }) {
   const pe = peWert(k.preis.pe);
   // Rohmaterial aus den Stammdaten des Test ERP wählen
   const stamm = useErpStamm();
-  const roh = stamm.artikel.filter((x) => x.art === "rohmaterial");
-  const matWahl = useWahl(stammTreffer(roh, m.bez, (a) => [a.nr, a.bezeichnung]).map((a) => ({
+  // Alle passenden Rohmaterial-Artikel, nach Nr. sortiert; die Liste rollt.
+  // Vorher höchstens 8 bzw. 12 Treffer in zufälliger Reihenfolge (Patrick
+  // 11. Dezember 2026: „in der liste werden nicht alle artikel angezeigt, nur ein paar“).
+  const roh = useMemo(() => stamm.artikel.filter((x) => x.art === "rohmaterial")
+    .sort((x, y) => String(x.nr || "").localeCompare(String(y.nr || ""), "de", { numeric: true, sensitivity: "base" })), [stamm.artikel]);
+  const matWahl = useWahl(stammTreffer(roh, m.bez, (a) => [a.nr, a.bezeichnung], ROH_MAX).map((a) => ({
     id: a.id, titel: a.bezeichnung || a.nr, unter: a.bezeichnung && a.bezeichnung !== a.nr ? a.nr : "", a })), (t) => {
     const bez = t.a.bezeichnung || t.a.nr;
     const w = werkstoffGenau(bez); const z = materialZerlegen(bez);
@@ -1087,10 +1094,12 @@ function Material({ k, setze, setK, rechnung, winkalk }) {
   // Werkst.-Nr. vorne mit eigener Auswahl (Wunsch Patrick 10. Dezember 2026:
   // „wenn man die werkstoffnummer eingibt soll eine liste der materialien zur
   // auswahl aufgehen, wie bei den suchreitern“). Nummer aus dem Gewatec-Stamm
-  // (daten.werkstoff/IdentNr), sonst aus der Bezeichnung erkannt.
+  // (daten.werkstoff/IdentNr), sonst aus der Bezeichnung erkannt. Seit 1.1182.1
+  // sucht sie auch im Materialtext: „1.4305 20“ zeigt alle 1.4305 mit 20 im Text
+  // (Wunsch Patrick 11. Dezember 2026).
   const rohNr = (a) => { const d = a.daten || {}; const bez = a.bezeichnung || a.nr;
     return String(d.wkst_nr || d.werkstoff || (d.gewatec || {}).IdentNr || ((werkstoffGenau(bez) || {}).nr) || "").trim(); };
-  const nrWahl = useWahl(stammTreffer(roh, m.nr, (a) => [rohNr(a), werkstoffSuchtext(a.bezeichnung || a.nr)], 12).map((a) => ({
+  const nrWahl = useWahl(stammTreffer(roh, m.nr, (a) => [rohNr(a), werkstoffSuchtext(a.bezeichnung || a.nr), a.nr, a.bezeichnung], ROH_MAX).map((a) => ({
     id: a.id, titel: (rohNr(a) ? rohNr(a) + " · " : "") + (a.bezeichnung || a.nr), unter: a.bezeichnung && a.bezeichnung !== a.nr ? a.nr : "", a })), (t) => {
     const bez = t.a.bezeichnung || t.a.nr; const nr = rohNr(t.a); const z = materialZerlegen(bez);
     setK((x) => ({ ...x, material: { ...x.material, bez, nr: nr || x.material.nr, d: z && z.d ? String(z.d) : x.material.d } }));
