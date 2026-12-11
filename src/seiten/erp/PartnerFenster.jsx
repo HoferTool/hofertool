@@ -37,7 +37,7 @@ function formAus(p, d, art) {
     // Name 1 getrennt vom Matchcode wie im Gewatec (seit 1.1038.0); ohne eigenen Wert der Matchcode
     name1: ad.name1 || (p ? p.name : ""), name2: ad.name2 || "", strasse: ad.strasse || "", plz: ad.plz || "", ort: ad.ort || "", land: ad.land || "CH",
     telefon: pd.telefon || "", mail: pd.mail || "", webseite: pd.webseite || "",
-    liefer: pd.liefer || "", zahlung: pd.zahlung || "",
+    liefer: pd.liefer || "", zahlung: pd.zahlung || "", versand: pd.versand || "",
     sprache: pd.sprache || "de", waehrung: pd.waehrung || "CHF", ust: pd.ust || "", unsere_nr: pd.unsere_nr || "",
     sammel: !!pd.sammel, termin_art: pd.termin_art || "datum", mwst: pd.mwst ?? "", rechnung_mail: pd.rechnung_mail || "",
     notiz: pd.notiz || "",
@@ -63,6 +63,8 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
   const kunde = art === "kunde";
   const geaendert = standText(w) !== basis;
   const set = (name) => (x) => setW((v) => ({ ...v, [name]: x }));
+  const versandWahl = [["", "—"]].concat(d.bedingungen.filter((b) => b.art === "versand").sort((a, b) => a.text.localeCompare(b.text, "de")).map((b) => [b.text, b.text]))
+    .concat(w.versand && !d.bedingungen.some((b) => b.art === "versand" && b.text === w.versand) ? [[w.versand, w.versand]] : []);
   const bed = (a) => [["", "—"]].concat(d.bedingungen.filter((b) => b.art === a).map((b) => [b.id, b.code + " · " + b.text]));
 
   const speichern = async () => {
@@ -73,7 +75,7 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
       geaendert_am: new Date().toISOString(),
       daten: { ...((p0 && p0.daten) || {}),
         adresse: { name1: w.name1.trim() && w.name1.trim() !== w.name.trim() ? w.name1.trim() : "", name2: w.name2, strasse: w.strasse, plz: w.plz, ort: w.ort, land: w.land },
-        telefon: w.telefon, mail: w.mail, webseite: w.webseite, liefer: w.liefer || null, zahlung: w.zahlung || null,
+        telefon: w.telefon, mail: w.mail, webseite: w.webseite, liefer: w.liefer || null, zahlung: w.zahlung || null, versand: w.versand || null,
         sprache: w.sprache, waehrung: w.waehrung, ust: w.ust, unsere_nr: w.unsere_nr, sammel: !!w.sammel,
         termin_art: w.termin_art, mwst: w.mwst, rechnung_mail: w.rechnung_mail, notiz: w.notiz,
         anschriften: w.anschriften, kontakte: w.kontakte,
@@ -151,6 +153,8 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
           <Gruppe titel="Bedingungen">
             <KF label="Zahlungsbedingung" name="zahlung" wert={w.zahlung} setzen={set("zahlung")} auswahl={bed("zahlung")} />
             <KF label="Lieferbedingung" name="liefer" wert={w.liefer} setzen={set("liefer")} auswahl={bed("liefer")} />
+            {/* Versandbedingung als Text wie auf den Belegen (seit 1.1184.0, für ZA extern beim Lieferanten) */}
+            <KF label="Versandbedingung" name="versand" wert={w.versand} setzen={set("versand")} auswahl={versandWahl} />
           </Gruppe>
           <Gruppe titel="Kommunikation">
             <KF label="Telefon" name="telefon" wert={w.telefon} setzen={set("telefon")}

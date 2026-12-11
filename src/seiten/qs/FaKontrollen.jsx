@@ -9,6 +9,7 @@
 //  „Quittieren“ erledigt_am und das gewählte Visum; danach rückt der FA in
 //  den nächsten Arbeitsgang (ZA extern oder Versand/Einlagern).
 // =================================================================
+import { zaZuordnung, zaGehoertZu } from "../../daten/za.js";
 import { massnahmenFragen } from "../../teile/RkMassnahmen.jsx";
 import { teilegewichtFuerHoco } from "../../daten/teilegewicht.js";
 import { useEffect, useState } from "react";
@@ -46,7 +47,8 @@ async function laden() {
     alt.db.from("erp_bewegungen").select("beleg_id, position_id, menge, art").in("beleg_id", ids).eq("art", "fertig"),
     alt.db.from("erp_belege").select("id, nr, status, daten").eq("typ", "bestellung").neq("status", "storniert"),
   ]);
-  const za = (zaR.data || []).filter((b) => (b.daten || {}).fremdleistung && ((b.daten || {}).fa_id || (b.daten || {}).fa_nr));
+  // Seit 1.1184.0 kann FA und Arbeitsgang auch an der Position stehen: alle Bestellungen ZA extern holen
+  const za = (zaR.data || []).filter((b) => (b.daten || {}).fremdleistung);
   const zaPos = za.length ? ((await alt.db.from("erp_positionen").select("id, beleg_id, menge, daten").in("beleg_id", za.map((b) => b.id))).data || []) : [];
   const zaEin = zaPos.length ? ((await alt.db.from("erp_bewegungen").select("position_id, menge").in("position_id", zaPos.map((p) => p.id)).eq("art", "eingang")).data || []) : [];
   const aus = [];
@@ -55,8 +57,8 @@ async function laden() {
     const menge = pos.reduce((s, p) => s + (Number(p.menge) || 0), 0);
     const eingelagert = (bewR.data || []).filter((x) => x.beleg_id === fa.id).reduce((s, x) => s + (Number(x.menge) || 0), 0);
     const zaListe = [];
-    za.filter((b) => b.daten.fa_id === fa.id || String(b.daten.fa_nr) === String(fa.nr)).forEach((b) => {
-      zaPos.filter((p) => p.beleg_id === b.id).forEach((p) => zaListe.push({ ag_pos: b.daten.ag_pos ?? (p.daten || {}).ag_pos ?? null,
+    za.forEach((b) => {
+      zaPos.filter((p) => p.beleg_id === b.id && zaGehoertZu(b, p, fa)).forEach((p) => zaListe.push({ ag_pos: zaZuordnung(b, p).ag_pos,
         vorab: !!b.daten.vorab, ls: !!b.daten.lieferschein_am, menge: Number(p.menge) || 0,
         eingang: zaEin.filter((x) => x.position_id === p.id).reduce((s, x) => s + (Number(x.menge) || 0), 0) }));
     });

@@ -18,7 +18,7 @@ import { briefkopfHtml, BRIEF_CSS } from "../../teile/briefkopf.js";
 import { schreibenPruefen } from "../../daten/erpRechte.js";
 import { vsPunkte } from "./faDaten.js";
 import { agArt } from "../../daten/faStand.js";
-import { adresseText, chf, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
+import { adresseText, chf, zahl, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
   posBetrag, kwText, hauptAdresse, folgePositionen, BELEGTYP, unterpos, upBetrag } from "../../daten/erp.js";
 
 const esc = (t) => alt.esc(t == null ? "" : String(t));
@@ -841,6 +841,14 @@ export function bestellart(d, b) {
   return erste && erste.art === "rohmaterial" ? "rohmaterial" : "za";
 }
 const SP_BE = [18, 58, 5, 207, 40, 6, 57, 90];
+const kgText = (kg) => (Math.round(kg * 10) / 10).toFixed(1).replace(".", ",") + " kg";
+// „MECHAEXT012 Trowalisieren“ → „Trowalisieren“ (Code vorne weg, sonst der ganze Text)
+function agOhneCode(text, code) {
+  const t = String(text || "").trim();
+  if (code && t.toUpperCase().startsWith(String(code).toUpperCase())) return t.slice(String(code).length).trim();
+  const m = /^([A-ZÄÖÜ0-9_.\-]{3,})\s+(.+)$/.exec(t);
+  return m && /\d/.test(m[1]) ? m[2] : t;
+}
 export const beDrucken = sicher(beDruckenBlatt);
 function beDruckenBlatt(d, b) {
   const bd = b.daten || {};
@@ -856,8 +864,13 @@ function beDruckenBlatt(d, b) {
     const a = d.artikelMap.get(x.artikel_id);
     const ai = artikelInfo(d, a, x);
     const xd = x.daten || {};
-    const vorschrift = xd.vorschrift || bd.vorschrift || "";
-    const zusatz = [((a && a.daten) || {}).text, x.text && a ? x.text : ""].filter(Boolean).join("\n");
+    // ZA extern (seit 1.1184.0, Patrick 11. Dezember 2026): der Name des Arbeitsgangs (z. B. MECHAEXT012) wird
+    // nicht gedruckt, die Beschreibung (z. B. Trowalisieren) steht unter Bearbeitungsvorschrift. Ältere
+    // Positionen haben „Code Beschreibung“ im Positionstext: dann ohne den Code.
+    const fl = !!(xd.fremdleistung || bd.fremdleistung);
+    const vorschrift = xd.vorschrift || bd.vorschrift || (fl ? agOhneCode(x.text, xd.ag_code || bd.ag_code) : "");
+    const zusatz = [((a && a.daten) || {}).text, x.text && a && !fl ? x.text : ""].filter(Boolean).join("\n");
+    const kg = art !== "rohmaterial" ? (Number(((a && a.daten) || {}).gewicht) || 0) * zahl(x.menge) : 0;
     const pt = "padding-top:6pt";
     const preisZellen = mitPreis
       ? "<td class='r nw' style='" + pt + "'>" + chf(x.preis).replace(".", ",") + "</td><td></td><td style='" + pt + ";padding-left:12pt'>" + peZahl(x)
@@ -866,7 +879,8 @@ function beDruckenBlatt(d, b) {
     const angaben = art === "rohmaterial"
       ? (zusatz ? "<div style='white-space:pre-line'>" + esc(zusatz) + "</div>" : "")
         + det([["Werkst. Nr.", ai.wnr], ["Ausführung", xd.ausfuehrung || ""], ["Komm. Nr.", xd.komm || ""]], 63, 16)
-      : det([["Werkstoff", ai.werkstoff], ["Zeichnung", ai.zeichnung], ["Ident-Nr.", ai.ident], ["Artikel-Code", ai.code]], 63, 16)
+      : det([["Werkstoff", ai.werkstoff], ["Zeichnung", ai.zeichnung], ["Ident-Nr.", ai.ident], ["Artikel-Code", ai.code],
+        ["Nettogewicht", kg ? kgText(kg) : ""]], 63, 16)
         + (zusatz ? "<div style='white-space:pre-line'>" + esc(zusatz) + "</div>" : "");
     const vor = vorschrift ? (art === "za"
       ? "<tr><td colspan='3'></td><td colspan='5'><div class='strich' style='margin-top:6pt;padding-top:3pt'><b>Bearbeitungsvorschrift:</b></div>"
@@ -881,7 +895,13 @@ function beDruckenBlatt(d, b) {
       + vor
       + "<tr><td colspan='3'></td><td colspan='5'>" + lieferplan(x, { datum: true, fettZeilen: art === "rohmaterial" }) + "</td></tr></table>";
   }).join("");
-  const schluss = "<div class='linie' style='margin-top:2pt'></div>"
+  // ZA extern: Liefer- und Versandbedingung aus Bestellung bzw. Lieferant, bei mehreren Positionen das ganze Nettogewicht
+  const bed = bedingungen(d, b);
+  const kgAlle = art !== "rohmaterial" ? pos.reduce((s2, x) => s2 + (Number((((d.artikelMap.get(x.artikel_id) || {}).daten) || {}).gewicht) || 0) * zahl(x.menge), 0) : 0;
+  const bedBlock = bd.fremdleistung || art === "auftrag_ls"
+    ? "<div style='margin-top:8pt'>" + det([["Lieferbedingung", bed.liefer], ["Versandbedingung", bed.versand],
+      ["Nettogewicht", pos.length > 1 && kgAlle ? kgText(kgAlle) + " gesamt" : ""]], 100, 16) + "</div>" : "";
+  const schluss = "<div class='linie' style='margin-top:2pt'></div>" + bedBlock
     + (art !== "auftrag_ls" ? "<table style='margin:4pt 0 0 auto' class='b'><tr><td>" + (art === "ls_bestellung" ? "" : "Netto-Warenwert in CHF") + "</td><td>:</td>"
       + "<td class='r' style='width:80pt'>" + (mitPreis ? chf(s.netto) : "") + "</td></tr></table>" : "")
     + absatz(text("be", "hinweis", { nr: b.nr }), art === "auftrag_ls" || art === "ls_bestellung" ? 36 : 12)

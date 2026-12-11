@@ -271,11 +271,35 @@ with sync_playwright() as p:
     if pg.locator("[data-logi-funktion='za-neu']").count() == 0: pg.click("[data-logi-kachel='za-neu']"); pg.wait_for_timeout(300)
     z = pg.locator("[data-logi-funktion='za-neu'] .erp-tabelle tbody tr")
     pruefe(z.count() == 1, "ZA extern anlegen: ohne Gewatec-Bestellung wieder da")
-    z.first.click(); pg.wait_for_timeout(600)
-    pruefe(oben(pg).count() == 1 and "Stahl AG" in oben(pg).inner_text(), "neue Bestellung ZA extern vorausgefüllt")
+    # Seit 1.1184.0: Maske wie beim Lieferschein (Menge, Termin, Bemerkung; Lieferant, Vorschrift, Bedingungen, Netto)
+    pg.evaluate("TEST.teilegewichtAus = true")
+    z.first.click(); pg.wait_for_selector("[data-erp-za-fenster]"); pg.wait_for_timeout(300)
+    m = pg.locator("[data-erp-za-fenster]")
+    pruefe("Stahl AG" in m.inner_text() and "Härten" in m.inner_text() and "Auftrag / Lieferschein" in m.inner_text()
+           and m.locator("[data-erp-feld='za_menge']").count() == 1 and m.locator("[data-erp-feld='za_bemerkung']").count() == 1
+           and m.locator("[data-erp-za-netto]").count() == 1, "ZA extern: Maske mit Lieferant, Vorschrift, Bestellart, Menge, Bemerkung, Netto")
     pg.screenshot(path=BILD + "/erp-za-neu.png")
+    m.locator("[data-erp-feld='za_bemerkung']").fill("bitte rasch")
+    m.locator("[data-erp-za-los]").click(); pg.wait_for_timeout(1200)
+    be = pg.evaluate("""() => { const b = TEST.daten.erp_belege.filter(x => x.typ === 'bestellung' && (x.daten||{}).bestellart === 'auftrag_ls').pop();
+      const p = b && TEST.daten.erp_positionen.filter(q => q.beleg_id === b.id); return b && { art: b.art, fl: b.daten.fremdleistung, pos: p.map(q => q.daten) }; }""")
+    pruefe(be and be["art"] == "einzel" and be["fl"] and len(be["pos"]) == 1 and be["pos"][0].get("vorschrift") == "Härten"
+           and be["pos"][0].get("lp_bemerkung") == "bitte rasch", "ZA extern: Einzelbestellung Auftrag/Lieferschein angelegt: %s" % be)
+    pruefe(oben(pg).count() == 1 and pg.locator("[data-erp-aktion='zapos']").count() == 1, "neue Bestellung geht auf, mit Positionen hinzufügen")
+    # Druck: Arbeitsgangname nicht, Vorschrift und Bemerkung schon
+    pg.evaluate("TEST.letztesFormular = ''"); pg.locator("[data-erp-typ='bestellung'] [data-erp-drucken]").last.click(); pg.wait_for_timeout(1500)
+    pg.wait_for_function("() => !!TEST.letztesFormular", timeout=30000); txt = pg.evaluate("TEST.letztesFormular || ''")
+    pruefe("Bearbeitungsvorschrift" in txt and "Härten" in txt and "bitte rasch" in txt and "HAERT" not in txt and "Auftrag / Lieferschein" in txt,
+           "ZA extern Druck: Vorschrift, Bemerkung, ohne AG-Code")
+    if pg.locator("[data-erp-vorschau]").count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
+    pg.locator("[data-erp-aktion='zapos']").click(); pg.wait_for_selector("[data-erp-za-fenster]"); pg.wait_for_timeout(300)
+    pruefe(pg.locator("[data-erp-za-keine]").count() == 1, "Positionen hinzufügen: angelegter Arbeitsgang ist nicht mehr offen")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
-    if pg.locator(".dialog-huelle [data-ja]").count(): pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(300)
+    for _ in range(3):
+        if pg.locator(".dialog-huelle [data-ja]").count(): pg.click(".dialog-huelle [data-ja]"); pg.wait_for_timeout(300)
+        if oben(pg).count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    pg.evaluate("TEST.teilegewichtAus = false")
+    if pg.locator("[data-logi-funktion='za-neu']").count() == 0: pg.click("[data-logi-kachel='za-neu']"); pg.wait_for_timeout(300)
     # Kacheln ziehen (seit 1.926.0): ZA extern anlegen vor Wareneingang
     q = pg.locator("[data-logi-kachel='za-neu']").bounding_box(); w = pg.locator("[data-logi-kachel='we-za']").bounding_box()
     pg.mouse.move(q["x"] + 30, q["y"] + 30); pg.mouse.down(); pg.mouse.move(q["x"] + 10, q["y"] + 20, steps=3)

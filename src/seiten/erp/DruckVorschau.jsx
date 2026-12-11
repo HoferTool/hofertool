@@ -35,6 +35,8 @@ async function alleSeiten(html, extra) {
 }
 
 export async function formularDrucken({ html, titel, druck, extra }) {
+  // Prüfstand: das fertige Formular als Text nachlesen (die Vorschau zeigt nur Bilder)
+  if (typeof window !== "undefined" && window.TEST) window.TEST.letztesFormular = html;
   // Externe drucken nie über den Pool-Rechner (poolDruckerName)
   if (alt.istExtern && alt.istExtern()) druck = { ...druck, drucker: "" };
   // Ohne Vorschau, aber mit Drucker: gleich hinschicken. Ohne Drucker kommt

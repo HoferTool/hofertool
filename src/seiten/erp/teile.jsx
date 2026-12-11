@@ -26,7 +26,10 @@ export function Feld({ f, wert, setzen }) {
   }
   if (f.typ === "liste") return <Liste f={f} wert={wert || []} setzen={setzen} />;
   let eingabe;
-  if (f.auswahl) {
+  // Nur anzeigen (seit 1.1184.0, Maske ZA extern): sieht aus wie ein Feld, lässt sich aber nicht ändern
+  if (f.nurLesen) {
+    eingabe = <div className="erp-feld-nurlesen" data-erp-feld={f.name}>{v}</div>;
+  } else if (f.auswahl) {
     eingabe = <select value={String(v)} onChange={(e) => setzen(e.target.value)} data-erp-feld={f.name}>
       {f.auswahl.map(([w, t]) => <option key={w} value={w}>{t}</option>)}</select>;
   } else if (f.typ === "textarea") {

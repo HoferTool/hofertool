@@ -111,10 +111,13 @@ export function zaInfo(d, fa) {
   for (const b of d.belege) {
     const k = b.daten || {};
     if (b.typ !== "bestellung" || !k.fremdleistung || b.status === "storniert") continue;
-    if (k.fa_id !== fa.id && !(k.fa_nr && String(k.fa_nr) === String(fa.nr))) continue;
+    // Seit 1.1184.0 kann FA und Arbeitsgang an der Position stehen (Positionen aus mehreren FAs)
     for (const p of d.posJe.get(b.id) || []) {
+      const q = p.daten || {};
+      const pf = q.fa_id || q.fa_nr ? { id: q.fa_id, nr: q.fa_nr } : { id: k.fa_id, nr: k.fa_nr };
+      if (pf.id !== fa.id && !(pf.nr && String(pf.nr) === String(fa.nr))) continue;
       const eingang = d.bewegungen.filter((x) => x.position_id === p.id && x.art === "eingang").reduce((s, x) => s + (Number(x.menge) || 0), 0);
-      aus.push({ ag_pos: k.ag_pos ?? (p.daten || {}).ag_pos ?? null, vorab: !!k.vorab, ls: !!k.lieferschein_am, menge: Number(p.menge) || 0, eingang });
+      aus.push({ ag_pos: (q.fa_id || q.fa_nr ? q.ag_pos : k.ag_pos) ?? q.ag_pos ?? null, vorab: !!k.vorab, ls: !!k.lieferschein_am, menge: Number(p.menge) || 0, eingang });
     }
   }
   return aus;

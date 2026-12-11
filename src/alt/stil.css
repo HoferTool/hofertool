@@ -19834,3 +19834,8 @@ body.dunkel .pm-anweisung { background: #22301a; }
 
 /* Endgültiger Prüfbericht nach Produktionsende (seit 1.1180.0) */
 .pb-endgueltig { display: inline-block; padding: 6px 10px; border-radius: 6px; background: #eef2f6; border: 1px solid #c9d3dd; color: #1a2530; font-size: 13px; }
+
+/* Nur-Anzeige-Feld in ERP-Masken, z. B. ZA extern (seit 1.1184.0): wie ein Eingabefeld, aber grau und nicht änderbar */
+.erp-feld-nurlesen { min-height: 30px; padding: 5px 8px; border: 1px dashed #b7c2cf; border-radius: 6px; background: #f1f4f7; color: #1a2530; white-space: pre-line; box-sizing: border-box; }
+body.dunkel .erp-feld-nurlesen { background: #22303f; border-color: #4a5d73; }
+.erp-za-kopf { margin-bottom: 8px; }

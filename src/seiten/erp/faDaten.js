@@ -11,6 +11,7 @@
 //   - Verpackungsart: Verpackungsvorschrift des Artikels
 //   - Kunden-Auftrag Nr.: seit 1.1000.0 aus der Verknüpfung beim „FA erstellen“, sonst „Lager-FA“
 // =================================================================
+import { zaZuordnung, zaGehoertZu } from "../../daten/za.js";
 import { zahl, posIdx, gebucht } from "../../daten/erp.js";
 
 const istWaschen = (ag) => /WASCH/i.test(String(ag.ag_code || ag.code || "") + " " + String(ag.bez || ""));
@@ -59,7 +60,9 @@ export function faDaten(d, b) {
   const vs = ad.vorschriften || {};
   const kunde = d.partnerMap.get(b.partner_id) || (a && d.partnerMap.get(a.kunde_id)) || null;
   // Bestellungen ZA extern dieses FA (daten.fa_id, daten.ag_pos wie in der Logistik)
-  const zaBest = d.belege.filter((x) => x.typ === "bestellung" && x.status !== "storniert" && (x.daten || {}).fa_id === b.id);
+  // Seit 1.1184.0 auch Bestellungen, bei denen FA und Arbeitsgang an einer Position stehen
+  const zaPosVon = (x) => ((d.posJe && d.posJe.get(x.id)) || []).filter((p) => zaGehoertZu(x, p, b));
+  const zaBest = d.belege.filter((x) => x.typ === "bestellung" && x.status !== "storniert" && ((x.daten || {}).fa_id === b.id || zaPosVon(x).length));
   // Nur die externen Arbeitsgänge, in der Reihenfolge des Arbeitsplans
   // (Patrick 1. Dezember 2026: „nimm ins Begleitblatt nur die externen Arbeitsgänge der Reihenfolge nach“)
   const nachher = ap.map((x, i) => ({ ...x, pos: agPos(x, i), _i: i })).filter((x) => x.extern);
@@ -87,7 +90,8 @@ export function faDaten(d, b) {
     // Alle Arbeitsgänge für das ganze FA-Blatt (seit 1.1046.0, Patrick 3. Dezember 2026:
     // „struktur gleich wie beim begleitblatt …, nur mit allen arbeitsgängen“)
     alleAg: ap.map((x, i) => ({ ...x, pos: agPos(x, i), _i: i })),
-    zaBest: (agPosNr) => zaBest.find((x) => String(x.daten.ag_pos) === String(agPosNr)) || null,
+    zaBest: (agPosNr) => zaBest.find((x) => zaPosVon(x).some((p) => String(zaZuordnung(x, p).ag_pos) === String(agPosNr))
+      || ((x.daten || {}).fa_id === b.id && String(x.daten.ag_pos) === String(agPosNr))) || null,
     hatExtern: ap.some((x) => x.extern),
     // Kundenauftrag (seit 1.1000.0): verknüpft beim „FA erstellen“, sonst Lager-FA
     ...kundenAuftrag(d, b),

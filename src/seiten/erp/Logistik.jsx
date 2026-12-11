@@ -13,7 +13,7 @@ import { Tabelle, Suche, passt, useListeAnzeigen, ohneSuche, sucheLeer } from ".
 import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
-import { teilegewichtFragen } from "../../daten/teilegewicht.js";
+import { ZaFenster, zaTermin, offeneZaAnlegen } from "./ZaFenster.jsx";
 import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung, auftragOffen, lieferplanOeffnen } from "./Belege.jsx";
 import { useZertifikateJeFa, ZertZelle } from "./Zertifikate.jsx";
 import { allesLaden, gebucht, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
@@ -42,37 +42,8 @@ export function offeneZaPositionen(d) {
   return z.sort((x, y) => String(x.p.termin || "9999").localeCompare(String(y.p.termin || "9999")));
 }
 
-// Externe Arbeitsgänge offener FAs, für die es noch keine Bestellung ZA extern gibt.
-// Eine Bestellung aus der App gehört zum Arbeitsgang über daten.fa_id und daten.ag_pos.
-// Bestellungen aus dem Gewatec kennen den Arbeitsgang nicht, nur die FA-Nummer in der Position
-// (daten.gewatec.faid). Sie zählen für den Arbeitsgang mit demselben Lieferanten, ohne Lieferant
-// im Arbeitsgang für den ganzen FA (seit 1.1181.0, Patrick 11. Dezember 2026: „ja, auch gewatec“;
-// vorher standen FAs mit Gewatec-Bestellung fälschlich in der Liste).
-export function offeneZaAnlegen(d) {
-  const bestellt = new Set(d.belege.filter((b) => b.typ === "bestellung" && b.status !== "storniert" && (b.daten || {}).fa_id)
-    .map((b) => b.daten.fa_id + "|" + b.daten.ag_pos));
-  const gwFa = new Set(), gwFaLief = new Set();
-  d.belege.filter((b) => b.typ === "bestellung" && b.status !== "storniert").forEach((b) => {
-    (d.posJe.get(b.id) || []).forEach((p) => {
-      const faid = String((((p.daten || {}).gewatec) || {}).faid || "").trim();
-      if (!faid) return;
-      gwFa.add(faid); gwFaLief.add(faid + "|" + b.partner_id);
-    });
-  });
-  const z = [];
-  d.belege.filter((b) => b.typ === "fertigung" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((fa) => {
-    const p = (d.posJe.get(fa.id) || []).find((x) => x.artikel_id);
-    ((fa.daten || {}).ap || []).forEach((ag, i) => {
-      const pos = ag.pos || (i + 1) * 10;
-      if (!ag.extern || ag.erledigt_am || bestellt.has(fa.id + "|" + pos)) return;
-      const lief = ag.lieferant_nr ? d.partner.find((x) => x.art === "lieferant" && x.nr === String(ag.lieferant_nr)) : null;
-      const nr = String(fa.nr || "");
-      if (lief ? gwFaLief.has(nr + "|" + lief.id) : gwFa.has(nr)) return;
-      z.push({ fa, p, ag, pos, lief });
-    });
-  });
-  return z.sort((x, y) => String(y.fa.nr).localeCompare(String(x.fa.nr)));
-}
+// Externe Arbeitsgänge ohne Bestellung ZA extern: seit 1.1184.0 in ZaFenster.jsx
+export { offeneZaAnlegen };
 
 // Offene FAs zum Einlagern (seit 1.927.0; seit 1.1135.1 alle nicht abgeschlossenen, nicht nur mit offener Menge)
 export function offeneEinlagern(d) {
@@ -189,37 +160,10 @@ function lieferplanDrucken(d, liste, von, bis) {
   w.document.close();
 }
 
-// Termin = heute + Pauschalzeit (Tage, bei Stunden aufgerundet auf ganze Tage)
-function zaTermin(ag) {
-  const n = Number(ag.pauschal) || 0;
-  if (!n) return "";
-  const tage = String(ag.pauschal_einheit || "Tag").startsWith("Std") ? Math.ceil(n / 24) : Math.ceil(n);
-  const t = new Date(); t.setDate(t.getDate() + tage);
-  return t.toISOString().slice(0, 10);
-}
-
-// Neue Bestellung ZA extern im gewohnten Belegfenster, vorausgefüllt aus FA und Arbeitsgang
-export function zaVorlage(d, x) {
-  const art = x && x.p ? d.artikelMap.get(x.p.artikel_id) : null;
-  if (x && x.ohneFa) {
-    return { typ: "bestellung", partner_id: x.lief ? x.lief.id : "",
-      daten: { fremdleistung: true, ohne_fa: true, ag_pos: x.pos, ag_code: x.ag.code || x.ag.ag_code || "" },
-      positionen: [{ artikel_id: x.a.id, text: [x.ag.code || x.ag.ag_code, x.ag.bez].filter(Boolean).join(" "), menge: "",
-        einheit: x.a.einheit || "Stk", termin: zaTermin(x.ag), daten: { fremdleistung: true, idx: x.a.idx || "", ag_pos: x.pos } }] };
-  }
-  return { typ: "bestellung", partner_id: x.lief ? x.lief.id : "",
-    daten: { fremdleistung: true, fa_id: x.fa.id, fa_nr: x.fa.nr, ag_pos: x.pos, ag_code: x.ag.code || x.ag.ag_code || "" },
-    positionen: [{ artikel_id: art ? art.id : "", text: [x.ag.code || x.ag.ag_code, x.ag.bez].filter(Boolean).join(" "),
-      menge: x.p ? x.p.menge : "", einheit: (x.p && x.p.einheit) || "Stk", termin: zaTermin(x.ag),
-      daten: { fremdleistung: true, idx: x.p && x.p.daten ? x.p.daten.idx : undefined, fa_nr: x.fa.nr, ag_pos: x.pos } }] };
-}
-
-// Neue Bestellung ZA extern: fehlt das Teilegewicht im Artikel, zuerst danach fragen
-// (seit 1.1065.0, Wunsch Patrick 4. Dezember 2026); „Später“ öffnet die Bestellung trotzdem.
-async function zaNeu(d, neu, x) {
-  const a = x && x.ohneFa ? x.a : (x && x.p ? d.artikelMap.get(x.p.artikel_id) : null);
-  if (a) await teilegewichtFragen([a], "die Bestellung ZA extern");
-  belegOeffnen(d, neu, null, zaVorlage(d, x));
+// Zeile antippen öffnet seit 1.1184.0 die Maske ZA extern (wie beim Lieferschein), nicht mehr die
+// leere Bestellung im Belegfenster (Patrick 11. Dezember 2026)
+function zaNeu(d, neu, x) {
+  fensterOeffnen((zu) => <ZaFenster d={d} x={x} zu={zu} fertig={async () => { neu(); }} aussen={neu} />);
 }
 
 const KACHELN = [
@@ -378,7 +322,7 @@ function ZaAnlegen({ d, neu }) {
         <button type="button" className="knopf knopf--klein" data-logi-za-ap=""
           onClick={() => fensterOeffnen((zu) => <ZaAusArbeitsplan d={d} neu={neu} zu={zu} />)}>Ohne FA: aus Arbeitsplan</button>
       </div>
-      <p className="klein">Zeile antippen öffnet eine neue Bestellung ZA extern, ausgefüllt aus dem FA und dem Arbeitsplan: Lieferant, Artikel, Menge und Termin aus der Pauschalzeit. Prüfen und speichern. Die FA-Nummer öffnet den FA. Nur im Einzelfall ohne FA: „Ohne FA: aus Arbeitsplan“.</p>
+      <p className="klein">Zeile antippen öffnet die Maske für die Bestellung ZA extern (Auftrag / Lieferschein): Menge, Termin und Bemerkung eingeben, Lieferant, Bearbeitungsvorschrift, Bedingungen und Nettogewicht kommen aus FA, Arbeitsplan und Lieferant. Die FA-Nummer öffnet den FA. Nur im Einzelfall ohne FA: „Ohne FA: aus Arbeitsplan“.</p>
       <Tabelle lager={d} kopf={["FA", "Artikel", "Menge", "Arbeitsgang", "Lieferant", "Pauschal", "Termin", "Zertifikat / Prüfbericht"]}
         leer="Keine offenen externen Arbeitsgänge."
         zeilen={liste.map((x) => ({

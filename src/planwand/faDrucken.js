@@ -10,6 +10,7 @@
 //  Kundenauftrag, ZA-Bestellungen und Buchungen, in der Form, die
 //  faDaten() erwartet.
 // =================================================================
+import { zaZuordnung, zaGehoertZu } from "../daten/za.js";
 import { alt } from "../bruecke.jsx";
 
 const lesen = async (q, name) => {
@@ -38,6 +39,12 @@ async function faLaden(faNr) {
   try {
     zaBest = (await lesen(db.from("erp_belege").select("*").eq("typ", "bestellung").eq("daten->>fa_id", b.id), "Bestellungen lesen"))
       .filter((x) => (x.daten || {}).fa_id === b.id);
+    // Seit 1.1184.0 kann der FA auch nur an einer Position stehen (Positionen aus mehreren FAs)
+    const ids = new Set(zaBest.map((x) => x.id));
+    const posFa = await lesen(db.from("erp_positionen").select("beleg_id").eq("daten->>fa_id", b.id), "Bestellpositionen suchen");
+    const dazu = [...new Set(posFa.map((p) => p.beleg_id))].filter((id) => !ids.has(id));
+    if (dazu.length) zaBest = zaBest.concat((await lesen(db.from("erp_belege").select("*").in("id", dazu), "Bestellungen lesen"))
+      .filter((x) => x.typ === "bestellung" && x.status !== "storniert"));
   } catch (e) { /* ohne Bestellnummern drucken */ }
   const posIds = pos.map((p) => p.id);
   let bewegungen = [];
@@ -118,9 +125,10 @@ async function faZusatz(geladen, f) {
   const einlagerungen = d.bewegungen.filter((x) => x.art === "fertig" && posIds.has(x.position_id)).map((x) => ({ am: x.am, von: x.von }));
   (d.posJe.get(b.id) || []).forEach((p) => ((p.daten || {}).fertig_gw || []).forEach((g) => einlagerungen.push({ am: g.am, wer: g.wer })));
   const zaEingaenge = [];
-  d.belege.filter((x) => x.typ === "bestellung").forEach((be) => (d.posJe.get(be.id) || []).forEach((p) =>
+  // Nur Positionen dieses FA (seit 1.1184.0 kann eine Bestellung Positionen mehrerer FAs haben)
+  d.belege.filter((x) => x.typ === "bestellung").forEach((be) => (d.posJe.get(be.id) || []).filter((p) => zaGehoertZu(be, p, b)).forEach((p) =>
     d.bewegungen.filter((x) => x.position_id === p.id && x.art === "eingang")
-      .forEach((x) => zaEingaenge.push({ ag_pos: (be.daten || {}).ag_pos ?? (p.daten || {}).ag_pos ?? null, am: x.am, von: x.von }))));
+      .forEach((x) => zaEingaenge.push({ ag_pos: zaZuordnung(be, p).ag_pos, am: x.am, von: x.von }))));
   // Namen zu den Personen-IDs
   const ids = [...new Set([...verlauf.map((x) => x.wer), job && job.ended_by, ...prot.flatMap((p) => [p.erstellt_von, p.geaendert_von]),
     ...einlagerungen.map((x) => x.von), ...zaEingaenge.map((x) => x.von),

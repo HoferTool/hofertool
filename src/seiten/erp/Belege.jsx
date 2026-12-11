@@ -1463,6 +1463,13 @@ function Aktionen({ d, b, aussen, frisch }) {
     k.push(<button key="lspos" className="knopf" data-erp-aktion="lspos" disabled={!!laeuft} onClick={los("lspos", async () => { const n = await frisch(); fensterOeffnen((zu) =>
       <LieferscheinFenster d={n} zuLs={n.belegMap.get(b.id) || b} zu={zu} fertig={frisch} />); })}>{text("lspos", "Positionen hinzufügen")}</button>);
   }
+  // Positionen zur Bestellung ZA extern hinzufügen wie beim Lieferschein (seit 1.1184.0): offene externe
+  // Arbeitsgänge beim selben Lieferanten anhaken. ZaFenster erst beim Tippen laden (sonst Kreis-Import)
+  if (b.typ === "bestellung" && offen && (b.daten || {}).fremdleistung && !(b.daten || {}).gewatec) {
+    k.push(<button key="zapos" className="knopf" data-erp-aktion="zapos" disabled={!!laeuft} onClick={los("zapos", async () => {
+      const n = await frisch(); const { ZaFenster } = await import("./ZaFenster.jsx");
+      fensterOeffnen((zu) => <ZaFenster d={n} zuBe={n.belegMap.get(b.id) || b} zu={zu} fertig={frisch} aussen={aussen} />); })}>{text("zapos", "Positionen hinzufügen")}</button>);
+  }
   if (b.typ === "bestellung" && offen) {
     k.push(<button key="we" className="knopf" data-erp-aktion="we" disabled={!!laeuft} onClick={los("we", async () => { const n = await frisch(); fensterOeffnen((zu) =>
       <EingangFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("we", "Wareneingang buchen")}</button>);
