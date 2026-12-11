@@ -36,7 +36,7 @@ with sync_playwright() as p:
     # Einzeln erfassen
     # 1.1103.0: dasselbe breite Fenster wie zum Ändern
     pg.click("#pm-neu"); pg.wait_for_selector("#pm-fenster #pmf-nr")
-    pg.fill("#pmf-nr", "PM-001"); pg.fill("#pmf-bezeichnung", "Grenzlehrdorn"); pg.fill("#pmf-mass", "Ø 4.000 H7")
+    pg.fill("#pmf-nr", "PM-001"); pg.fill("#pmf-bezeichnung", "Grenzlehrdorn"); pg.fill("#pmf-nennmass", "Ø 4.000 H7")
     pg.click("#pm-speichern"); pg.wait_for_timeout(800)
     l = pg.evaluate("() => TEST.daten.pruefmittel || []")
     pruefe(len(l) == 1 and l[0]["bezeichnung"] == "Grenzlehrdorn" and l[0]["nr"] == "PM-001", "erfasst: %s" % l)
@@ -99,12 +99,23 @@ with sync_playwright() as p:
     # 1.1103.0: Fenster gleich zum Ändern, quer, alles ohne Rollen sichtbar
     pruefe(pg.locator("#pm-bearbeiten").count() == 0 and pg.locator("#pmf-hersteller").count() == 1, "Felder gleich offen, kein Knopf Bearbeiten")
     pruefe(pg.evaluate("() => { const e = document.getElementById('pm-fenster'); return e.scrollHeight <= e.clientHeight + 2 && e.getBoundingClientRect().width > 900 }"), "breit und ohne Rollen")
+    # 1.1187.0: Gruppen, ohne Doppeltes, Knöpfe geordnet
+    pruefe(all(pg.locator(x).count() == 0 for x in ["#pmf-hoco", "#pmf-art", "#pmf-mass"]), "ohne HOCO Nr., Art, Mass")
+    pruefe(pg.locator("#pm-gruppe-stamm #pmf-typ").count() == 1 and pg.locator("#pm-gruppe-pruefung #pmf-tage").count() == 1, "Stammdaten und Prüfung getrennt")
+    pruefe(pg.locator("#pm-tage-hinweis").count() == 1 and pg.locator("#pm-gruppe-pruefung #pm-anweisung-knopf").count() == 1, "Hinweis Einsatztage, Prüfknöpfe bei Prüfung")
+    pruefe(pg.locator("#pm-gefahr #pm-loeschen").count() == 1 and pg.locator("#pm-wo-jetzt #pm-austragen").count() == 1, "Löschen abgesetzt, Austragen beim Ort")
     pruefe(pg.locator("#pm-speichern").is_disabled(), "Speichern erst bei Änderung")
     pg.fill("#pmf-hersteller", "Mitutoyo"); pg.fill("#pmf-intervall", "24")
     pruefe(not pg.locator("#pm-speichern").is_disabled(), "Speichern nach Änderung bereit")
     pg.click("#pm-speichern"); pg.wait_for_timeout(800)
     x = [y for y in pg.evaluate("() => TEST.daten.pruefmittel") if y["id"] == pid][0]
     pruefe(x.get("hersteller") == "Mitutoyo" and x.get("intervall_monate") == 24 and pg.locator("#pm-fenster").count() == 0, "direkt geändert: %s %s" % (x.get("hersteller"), x.get("intervall_monate")))
+    pruefe(x.get("art") == "pruefstift" and x.get("mass") == "Ø 2.50" and "hoco" not in [k for k in x if x[k] is not None and k == "hoco"], "Art und Mass bleiben ohne Typ/Nennmass: %s %s" % (x.get("art"), x.get("mass")))
+    # Typ setzt die Art, Nennmass das Mass (1.1187.0)
+    pg.click('[data-pm="%s"]' % pid); pg.wait_for_selector("#pm-fenster")
+    pg.fill("#pmf-typ", "Gewinde-Lehrring"); pg.fill("#pmf-nennmass", "M6 6g"); pg.click("#pm-speichern"); pg.wait_for_timeout(800)
+    x = [y for y in pg.evaluate("() => TEST.daten.pruefmittel") if y["id"] == pid][0]
+    pruefe(x.get("art") == "gewindering" and x.get("mass") == "M6 6g", "Art aus Typ, Mass aus Nennmass: %s %s" % (x.get("art"), x.get("mass")))
     # Mit Änderung schliessen (Escape) speichert trotzdem
     pg.click('[data-pm="%s"]' % pid); pg.wait_for_selector("#pm-fenster")
     pg.fill("#pmf-messbereich", "0-25"); pg.keyboard.press("Escape"); pg.wait_for_timeout(800)
@@ -115,6 +126,10 @@ with sync_playwright() as p:
         pruefe(pg.evaluate("() => document.getElementById('pm-fenster').getBoundingClientRect().right <= innerWidth && document.getElementById('pm-fenster').scrollWidth <= document.getElementById('pm-fenster').clientWidth + 1"), "kein seitliches Rollen " + n)
         pg.wait_for_timeout(700); pg.screenshot(path=BILD + "/pm-fenster-" + n + ".png"); pg.locator("#pm-fenster [data-zu]").click(); pg.wait_for_timeout(300)
     pg.set_viewport_size({"width": 1440, "height": 900})
+    # 1.1187.0: dunkel ansehen
+    pg.evaluate("document.body.classList.add('dunkel')"); pg.click('[data-pm="%s"]' % pid); pg.wait_for_selector("#pm-fenster"); pg.wait_for_timeout(700)
+    pg.screenshot(path=BILD + "/pm-fenster-dunkel.png"); pg.locator("#pm-fenster [data-zu]").click(); pg.wait_for_timeout(300)
+    pg.evaluate("document.body.classList.remove('dunkel')")
     pg.evaluate("document.body.classList.add('dunkel')"); pg.click('[data-pm="%s"]' % pid); pg.wait_for_selector("#pm-fenster")
     pg.wait_for_timeout(700); pg.screenshot(path=BILD + "/pm-fenster-dunkel.png"); pg.evaluate("document.body.classList.remove('dunkel')")
     pg.click('[data-pm="%s"]' % pid) if pg.locator("#pm-fenster").count() == 0 else None

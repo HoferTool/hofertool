@@ -19839,3 +19839,30 @@ body.dunkel .pm-anweisung { background: #22301a; }
 .erp-feld-nurlesen { min-height: 30px; padding: 5px 8px; border: 1px dashed #b7c2cf; border-radius: 6px; background: #f1f4f7; color: #1a2530; white-space: pre-line; box-sizing: border-box; }
 body.dunkel .erp-feld-nurlesen { background: #22303f; border-color: #4a5d73; }
 .erp-za-kopf { margin-bottom: 8px; }
+
+/* 1.1187.0 Prüfmittel-Fenster in Gruppen Stammdaten / Prüfung, Knöpfe beim Ort
+   und bei der Prüfung, Ausscheiden/Löschen abgesetzt unten (Patrick 11. Dezember 2026) */
+.pm-fenster--quer .pm-wo-jetzt { align-items: center; }
+.pm-knoepfe--ort { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-gruppe { border: 1px solid rgba(127, 140, 160, .28); border-radius: 12px; padding: 10px 14px 4px; margin: 0 0 12px; }
+.pm-gruppe__kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 6px; }
+.pm-gruppe__kopf .pm-knoepfe { margin: 0 0 0 auto; }
+.pm-gruppe__titel { margin: 0 0 8px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.pm-gruppe__kopf .pm-gruppe__titel { margin: 0; }
+.pm-tage-hinweis { margin: 0 0 8px; font-size: .82rem; opacity: .8; }
+@media (min-width: 901px) { .pm-fenster--quer .pm-feld--notiz { grid-column: 1 / -1; } }
+.pm-gefahr { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+  margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(127, 140, 160, .28); }
+.pm-gefahr .klein { margin-right: auto; opacity: .7; }
+.pm-gefahr .pm-loeschen { color: var(--gefahr); border-color: var(--gefahr); }
+body.dunkel .pm-gefahr .pm-loeschen, body.dunkel .pm-gefahr .pm-loeschen * { color: #ff8a80 !important; border-color: #ff8a80; }
+.pm-gruppe { padding: 8px 12px 0; margin-bottom: 10px; }
+.pm-gruppe__titel { margin-bottom: 4px; }
+.pm-gruppe__kopf { margin-bottom: 2px; }
+.pm-fenster--quer .pm-feld--notiz textarea { min-height: 40px; }
+.pm-tage-hinweis { align-self: center; margin: 0 0 8px; font-size: .78rem; line-height: 1.3; }
+@media (max-width: 640px) { .pm-tage-hinweis { grid-column: 1 / -1; } }
+/* Notiz in derselben Reihe wie Status, so passt das Fenster ohne Rollen (1440 × 900) */
+.pm-feld--notiz1 textarea { min-height: 0; height: 46px; resize: vertical; }
+@media (max-width: 640px) { .pm-feld--notiz1 { grid-column: 1 / -1; } }
+.pm-gefahr { margin-top: 8px; padding-top: 8px; }
