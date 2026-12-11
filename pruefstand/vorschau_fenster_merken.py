@@ -1,4 +1,4 @@
-# Vorschaufenster je Person merken (seit 1.1181.0, Wunsch Patrick
+# Vorschaufenster je Person merken (seit 1.1182.0, Wunsch Patrick
 # 11. Dezember 2026: „das Fenster ist bei neuem Anmelden geschlossen und
 # Position und Grösse nicht mehr wie eingestellt“): an/aus, Lage und
 # Grösse stehen in den Einstellungen am Konto (`vorschaufenster`).

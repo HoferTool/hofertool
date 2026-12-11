@@ -22,7 +22,7 @@
 //  Namen zurück. Schliessen des Fensters schaltet es aus, Abmelden
 //  schliesst es.
 //
-//  Seit 1.1181.0 gehören an/aus, Lage und Grösse zur Person, nicht zum
+//  Seit 1.1182.0 gehören an/aus, Lage und Grösse zur Person, nicht zum
 //  Gerät (Wunsch Patrick 11. Dezember 2026: „bei neuem Anmelden
 //  geschlossen und Position und Grösse nicht mehr wie eingestellt“).
 //  Gespeichert in den Einstellungen am Konto (`vorschaufenster`), gilt
