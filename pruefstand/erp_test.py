@@ -275,15 +275,18 @@ with sync_playwright() as p:
     pg.evaluate("TEST.teilegewichtAus = true")
     z.first.click(); pg.wait_for_selector("[data-erp-za-fenster]"); pg.wait_for_timeout(300)
     m = pg.locator("[data-erp-za-fenster]")
-    pruefe("Stahl AG" in m.inner_text() and "Härten" in m.inner_text() and "Auftrag / Lieferschein" in m.inner_text()
+    pruefe("Stahl AG" in m.locator("[data-erp-feld='za_lieferant']").input_value() and "Härten" in m.locator("[data-erp-feld='za_vorschrift']").input_value() and "Auftrag / Lieferschein" in m.inner_text()
            and m.locator("[data-erp-feld='za_menge']").count() == 1 and m.locator("[data-erp-feld='za_bemerkung']").count() == 1
            and m.locator("[data-erp-za-netto]").count() == 1, "ZA extern: Maske mit Lieferant, Vorschrift, Bestellart, Menge, Bemerkung, Netto")
     pg.screenshot(path=BILD + "/erp-za-neu.png")
+    pruefe(m.locator("select[data-erp-feld='za_liefer']").count() == 1 and m.locator("select[data-erp-feld='za_versand']").count() == 1
+           and m.locator("input[data-erp-feld='za_lieferant']").input_value().find("Stahl AG") >= 0, "ZA extern: Lieferant mit Suche, Bedingungen änderbar")
+    m.locator("[data-erp-feld='za_vorschrift']").fill("Härten\nauf 60 HRC")
     m.locator("[data-erp-feld='za_bemerkung']").fill("bitte rasch")
     m.locator("[data-erp-za-los]").click(); pg.wait_for_timeout(1200)
     be = pg.evaluate("""() => { const b = TEST.daten.erp_belege.filter(x => x.typ === 'bestellung' && (x.daten||{}).bestellart === 'auftrag_ls').pop();
       const p = b && TEST.daten.erp_positionen.filter(q => q.beleg_id === b.id); return b && { art: b.art, fl: b.daten.fremdleistung, pos: p.map(q => q.daten) }; }""")
-    pruefe(be and be["art"] == "einzel" and be["fl"] and len(be["pos"]) == 1 and be["pos"][0].get("vorschrift") == "Härten"
+    pruefe(be and be["art"] == "einzel" and be["fl"] and len(be["pos"]) == 1 and be["pos"][0].get("vorschrift") == "Härten\nauf 60 HRC"
            and be["pos"][0].get("lp_bemerkung") == "bitte rasch", "ZA extern: Einzelbestellung Auftrag/Lieferschein angelegt: %s" % be)
     pruefe(oben(pg).count() == 1 and pg.locator("[data-erp-aktion='zapos']").count() == 1, "neue Bestellung geht auf, mit Positionen hinzufügen")
     # Druck: Arbeitsgangname nicht, Vorschrift und Bemerkung schon

@@ -72,19 +72,59 @@ const teilegewicht = (a) => Number((((a || {}).daten) || {}).gewicht) || 0;
 const kgText = (kg) => (Math.round(kg * 10) / 10).toFixed(1) + " kg";
 const bedText = (d, id) => { const b = d.bedingungen.find((x) => x.id === id); return b ? b.text : ""; };
 
+// Versandbedingungen als Text (wie auf Belegen und beim Kunden); ein Text ausserhalb der Liste bleibt wählbar
+function versandWahl(d, wert) {
+  const l = d.bedingungen.filter((b) => b.art === "versand").map((b) => b.text).sort((a, b) => a.localeCompare(b, "de"));
+  if (wert && !l.includes(wert)) l.push(wert);
+  return [["", "—"]].concat(l.map((t) => [t, t]));
+}
+
+// Lieferant mit Suchleiste: Nr. oder Name tippen, Vorschläge wählen
+let suchNr = 0;
+function LieferantSuche({ d, wert, setzen }) {
+  const [id] = useState(() => "erp-za-lief-" + (++suchNr));
+  const liste = d.partner.filter((p) => p.art === "lieferant" && p.aktiv !== false).sort((a, b) => String(a.nr).localeCompare(String(b.nr)));
+  const text = (p) => p.nr + " " + p.name;
+  const p0 = d.partnerMap.get(wert);
+  const [t, setT] = useState(p0 ? text(p0) : "");
+  const tippen = (v) => {
+    setT(v);
+    const q = v.trim().toLowerCase();
+    const p = liste.find((x) => text(x).toLowerCase() === q) || liste.find((x) => String(x.nr) === q);
+    if (p) setzen(p.id); else if (!q) setzen("");
+  };
+  return (
+    <label className="feld erp-feld"><span>Lieferant (suchen und wechseln)</span>
+      <input type="search" list={id} value={t} placeholder="Nr. oder Name tippen …" data-erp-feld="za_lieferant"
+        onChange={(e) => tippen(e.target.value)} onFocus={(e) => e.target.select()} />
+      <datalist id={id}>{liste.map((p) => <option key={p.id} value={text(p)} />)}</datalist>
+      {t.trim() && !p0 && <span className="feldhinweis">Kein Lieferant gewählt, bitte aus den Vorschlägen wählen.</span>}
+      {p0 && t !== text(p0) && <span className="feldhinweis">Gewählt: {text(p0)}</span>}
+    </label>
+  );
+}
+
 // Maske. x = eine Zeile aus „ZA extern anlegen“ (neue Bestellung), zuBe = bestehende Bestellung (Positionen hinzufügen)
 export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
   const zeilen = zuBe
     ? offeneZaAnlegen(d).filter((r) => (r.lief ? r.lief.id === zuBe.partner_id : true))
     : [x];
   const [w, setW] = useState(() => zeilen.map((r) => ({
-    an: !zuBe, menge: r.ohneFa ? "" : r.p ? String(zahl(r.p.menge) || "") : "", termin: zaTermin(r.ag), bemerkung: "" })));
+    an: !zuBe, menge: r.ohneFa ? "" : r.p ? String(zahl(r.p.menge) || "") : "", termin: zaTermin(r.ag), bemerkung: "",
+    // Vorgeschlagen aus dem Arbeitsgang, ergänzbar (Patrick 11. Dezember 2026: „auch die bearbeitungsvorschrift muss ergänzt werden können“)
+    vorschrift: String(r.ag.bez || "").trim() })));
   const [liefId, setLiefId] = useState(() => (zuBe ? zuBe.partner_id : (x && x.lief ? x.lief.id : "")));
   const [suche, setSuche] = useState("");
   const [, setNeu] = useState(0);
   const [laeuft, setLaeuft] = useState(false);
   const lief = d.partnerMap.get(liefId) || null;
-  const ld = (zuBe ? zuBe.daten : lief && lief.daten) || {};
+  // Lieferant, Liefer- und Versandbedingung sind nur Vorschläge aus dem Stamm und lassen sich ändern
+  // (Patrick 11. Dezember 2026: „muss aber änderbar sein, es soll nur aus den stammdaten vorschlagen.
+  // über eine suchleiste will ich noch wechseln können“). Beim Hinzufügen gilt der Kopf der Bestellung.
+  const ausStamm = (id) => { const pd = ((d.partnerMap.get(id) || {}).daten) || {}; return { liefer: pd.liefer || "", versand: pd.versand || "" }; };
+  const [bed, setBed] = useState(() => (zuBe ? { liefer: (zuBe.daten || {}).liefer || "", versand: (zuBe.daten || {}).versand || "" } : ausStamm(liefId)));
+  const ld = bed;
+  const lieferantWechseln = (id) => { setLiefId(id); if (id) setBed(ausStamm(id)); };
   const setzen = (i, k, v) => setW((l) => l.map((y, j) => (j === i ? { ...y, [k]: v } : y)));
   // Teilegewicht fehlt im Artikel: gleich beim Öffnen fragen, damit das Nettogewicht stimmt (wie beim Lieferschein)
   useEffect(() => {
@@ -101,8 +141,6 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
     + (zuBe ? (d.posJe.get(zuBe.id) || []).reduce((s, p) => s + teilegewicht(d.artikelMap.get(p.artikel_id)) * zahl(p.menge), 0) : 0);
   const ohneS = !suche.trim();
   const suchText = (r) => [r.fa && r.fa.nr, artikelText(zeileArtikel(d, r)), agCode(r.ag), r.ag.bez].join(" ");
-  const liefWahl = [["", "— wählen —"]].concat(d.partner.filter((p) => p.art === "lieferant" && p.aktiv !== false)
-    .sort((a, b) => String(a.nr).localeCompare(String(b.nr))).map((p) => [p.id, p.nr + " " + p.name]));
 
   const los = async () => {
     const wahl = angehakt.map((i) => ({ r: zeilen[i], v: w[i] }));
@@ -131,7 +169,7 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
       await einfuegen("erp_positionen", { beleg_id: be.id, pos: n, artikel_id: a ? a.id : null, text: "", menge: zahl(v.menge),
         einheit: (r.p && r.p.einheit) || (a && a.einheit) || "Stk", termin: v.termin,
         daten: { fremdleistung: true, ...(idx ? { idx } : {}), ...(r.ohneFa ? {} : { fa_id: r.fa.id, fa_nr: r.fa.nr }), ag_pos: r.pos, ag_code: agCode(r.ag),
-          vorschrift: String(r.ag.bez || "").trim(), ...(v.bemerkung.trim() ? { lp_bemerkung: v.bemerkung.trim() } : {}) } });
+          vorschrift: String(v.vorschrift || "").trim(), ...(v.bemerkung.trim() ? { lp_bemerkung: v.bemerkung.trim() } : {}) } });
       n += schritt;
     }
     alt.meldung(zuBe ? "Positionen zu Bestellung " + be.nr + " hinzugefügt." : "Bestellung ZA extern " + be.nr + " erstellt.", "gut");
@@ -145,12 +183,21 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
     <div className="dialog erp-fenster erp-fenster--breit" role="dialog" data-erp-za-fenster="">
       <h2>{zuBe ? "Positionen zu Bestellung " + zuBe.nr : "Bestellung ZA extern" + (x && x.fa ? " aus FA " + x.fa.nr : "")}</h2>
       <div className="erp-formular erp-za-kopf" data-erp-za-kopf="">
-        {zuBe || (x && x.lief)
+        {zuBe
           ? <Feld f={{ name: "za_lieferant", label: "Lieferant", nurLesen: true }} wert={partnerText(lief)} setzen={() => {}} />
-          : <Feld f={{ name: "za_lieferant", label: "Lieferant (im Arbeitsgang nicht hinterlegt)", auswahl: liefWahl }} wert={liefId} setzen={setLiefId} />}
+          : <LieferantSuche d={d} wert={liefId} setzen={lieferantWechseln} />}
         <Feld f={{ name: "za_bestellart", label: "Bestellart", nurLesen: true }} wert="Auftrag / Lieferschein, Einzelbestellung" setzen={() => {}} />
-        <Feld f={{ name: "za_liefer", label: "Lieferbedingung", nurLesen: true }} wert={bedText(d, ld.liefer) || "– (beim Lieferanten nicht hinterlegt)"} setzen={() => {}} />
-        <Feld f={{ name: "za_versand", label: "Versandbedingung", nurLesen: true }} wert={ld.versand || "– (beim Lieferanten nicht hinterlegt)"} setzen={() => {}} />
+        {zuBe
+          ? <>
+            <Feld f={{ name: "za_liefer", label: "Lieferbedingung", nurLesen: true }} wert={bedText(d, ld.liefer) || "–"} setzen={() => {}} />
+            <Feld f={{ name: "za_versand", label: "Versandbedingung", nurLesen: true }} wert={ld.versand || "–"} setzen={() => {}} />
+          </>
+          : <>
+            <Feld f={{ name: "za_liefer", label: "Lieferbedingung", auswahl: [["", "—"]].concat(d.bedingungen.filter((b) => b.art === "liefer")
+              .map((b) => [b.id, b.code + " · " + b.text])) }} wert={bed.liefer} setzen={(v) => setBed((b) => ({ ...b, liefer: v }))} />
+            <Feld f={{ name: "za_versand", label: "Versandbedingung", auswahl: versandWahl(d, bed.versand) }} wert={bed.versand}
+              setzen={(v) => setBed((b) => ({ ...b, versand: v }))} />
+          </>}
       </div>
       {zuBe && !zeilen.length && <p data-erp-za-keine="">Keine offenen externen Arbeitsgänge bei diesem Lieferanten.</p>}
       {zeilen.length > 1 && <div className="erp-ls-suche">
@@ -169,7 +216,7 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
               ? <label className="feld-haken"><input type="checkbox" checked={w[i].an} onChange={(e) => setzen(i, "an", e.target.checked)} /><span>{kopfText}</span></label>
               : <div className="feld-haken"><span>{kopfText}</span></div>}
             <div className="erp-formular">
-              <Feld f={{ name: "za_vorschrift", label: "Bearbeitungsvorschrift", nurLesen: true }} wert={r.ag.bez || "–"} setzen={() => {}} />
+              <Feld f={{ name: "za_vorschrift", label: "Bearbeitungsvorschrift", typ: "textarea", zeilen: 2, breit: true }} wert={w[i].vorschrift} setzen={(v) => setzen(i, "vorschrift", v)} />
               <Feld f={{ name: "za_menge", label: "Menge", typ: "zahl" }} wert={w[i].menge} setzen={(v) => setzen(i, "menge", v)} />
               <Feld f={{ name: "za_termin", label: "Termin", typ: "datum" }} wert={w[i].termin} setzen={(v) => setzen(i, "termin", v)} />
               <Feld f={{ name: "za_bemerkung", label: "Bemerkung" }} wert={w[i].bemerkung} setzen={(v) => setzen(i, "bemerkung", v)} />
