@@ -23,6 +23,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1184.0 (11. Dezember 2026): Gridfinity STEP-Datei als Einlage
+- Reiter Box, Einlage: Knopf „STEP-Datei einsetzen“ (`stepEinlage.js`): Datei in die Ablage `zeichnungen/gridfinity/`, mit OpenCascade gelesen, Körper mittig auf den Boden der Box, Box passt Felder und Höhe an; Knöpfe „↻ um X/Y/Z“ drehen in Vierteldrehungen. `box.einlage` mit `art: "step"`, `url`, `dreh`; geht auch in Schublade und Bambu-Projekt.
+
 ## 1.1183.0 (11. Dezember 2026): Einlagen Generator als STEP
 - Knopf „STEP“ beim Export (neben 3MF/STL): derselbe Körper wie im STL, geschrieben mit dem STEP-Schreiber von Gridfinity (`step.js`, neu `trisZuNetz`); `vite.config.js` legt ihn beim Bauen als `einlagen/step.js` ab (`window.hoferStep`), geladen erst beim ersten Klick.
 
