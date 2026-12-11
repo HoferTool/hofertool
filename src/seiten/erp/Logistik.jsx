@@ -43,10 +43,22 @@ export function offeneZaPositionen(d) {
 }
 
 // Externe Arbeitsgänge offener FAs, für die es noch keine Bestellung ZA extern gibt.
-// Eine Bestellung gehört zum Arbeitsgang über daten.fa_id und daten.ag_pos.
+// Eine Bestellung aus der App gehört zum Arbeitsgang über daten.fa_id und daten.ag_pos.
+// Bestellungen aus dem Gewatec kennen den Arbeitsgang nicht, nur die FA-Nummer in der Position
+// (daten.gewatec.faid). Sie zählen für den Arbeitsgang mit demselben Lieferanten, ohne Lieferant
+// im Arbeitsgang für den ganzen FA (seit 1.1181.0, Patrick 11. Dezember 2026: „ja, auch gewatec“;
+// vorher standen FAs mit Gewatec-Bestellung fälschlich in der Liste).
 export function offeneZaAnlegen(d) {
   const bestellt = new Set(d.belege.filter((b) => b.typ === "bestellung" && b.status !== "storniert" && (b.daten || {}).fa_id)
     .map((b) => b.daten.fa_id + "|" + b.daten.ag_pos));
+  const gwFa = new Set(), gwFaLief = new Set();
+  d.belege.filter((b) => b.typ === "bestellung" && b.status !== "storniert").forEach((b) => {
+    (d.posJe.get(b.id) || []).forEach((p) => {
+      const faid = String((((p.daten || {}).gewatec) || {}).faid || "").trim();
+      if (!faid) return;
+      gwFa.add(faid); gwFaLief.add(faid + "|" + b.partner_id);
+    });
+  });
   const z = [];
   d.belege.filter((b) => b.typ === "fertigung" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((fa) => {
     const p = (d.posJe.get(fa.id) || []).find((x) => x.artikel_id);
@@ -54,6 +66,8 @@ export function offeneZaAnlegen(d) {
       const pos = ag.pos || (i + 1) * 10;
       if (!ag.extern || ag.erledigt_am || bestellt.has(fa.id + "|" + pos)) return;
       const lief = ag.lieferant_nr ? d.partner.find((x) => x.art === "lieferant" && x.nr === String(ag.lieferant_nr)) : null;
+      const nr = String(fa.nr || "");
+      if (lief ? gwFaLief.has(nr + "|" + lief.id) : gwFa.has(nr)) return;
       z.push({ fa, p, ag, pos, lief });
     });
   });

@@ -253,6 +253,24 @@ with sync_playwright() as p:
     pg.click("[data-logi-kachel='za-neu']"); pg.wait_for_timeout(300)
     z = pg.locator("[data-logi-funktion='za-neu'] .erp-tabelle tbody tr")
     pruefe(z.count() == 1 and "Stahl AG" in z.first.inner_text() and "HAERT" in z.first.inner_text(), "ZA extern anlegen: offener externer Arbeitsgang mit Lieferant")
+    # Seit 1.1181.0: eine Bestellung aus dem Gewatec (FA-Nr. in daten.gewatec.faid) beim selben Lieferanten zählt auch
+    pg.evaluate("""() => { const fa = TEST.daten.erp_belege.find(b => b.typ === 'fertigung');
+      const l = TEST.daten.erp_partner.find(x => x.art === 'lieferant' && x.nr === '70001');
+      TEST.daten.erp_belege.push({ id: 'gwza', typ: 'bestellung', nr: '2026990001', status: 'offen', partner_id: l.id, datum: '2026-12-01', daten: { gewatec: {} } });
+      TEST.daten.erp_positionen.push({ id: 'gwzap', beleg_id: 'gwza', pos: 1, text: 'ZA', menge: 10, daten: { gewatec: { faid: String(fa.nr) } } }); }""")
+    pg.evaluate("location.hash='#/'"); pg.wait_for_timeout(500)
+    pg.evaluate("location.hash='#/erp'"); pg.wait_for_selector("[data-erp-reiter='logistik']"); pg.wait_for_timeout(500)
+    pg.click("[data-erp-reiter='logistik']"); pg.wait_for_timeout(500)
+    if pg.locator("[data-logi-funktion='za-neu']").count() == 0: pg.click("[data-logi-kachel='za-neu']"); pg.wait_for_timeout(300)
+    pruefe(pg.locator("[data-logi-funktion='za-neu'] .erp-tabelle tbody tr").count() == 0, "ZA extern anlegen: FA mit Gewatec-Bestellung beim selben Lieferanten fehlt")
+    pg.evaluate("""() => { TEST.daten.erp_belege = TEST.daten.erp_belege.filter(b => b.id !== 'gwza');
+      TEST.daten.erp_positionen = TEST.daten.erp_positionen.filter(p => p.id !== 'gwzap'); }""")
+    pg.evaluate("location.hash='#/'"); pg.wait_for_timeout(500)
+    pg.evaluate("location.hash='#/erp'"); pg.wait_for_selector("[data-erp-reiter='logistik']"); pg.wait_for_timeout(500)
+    pg.click("[data-erp-reiter='logistik']"); pg.wait_for_timeout(500)
+    if pg.locator("[data-logi-funktion='za-neu']").count() == 0: pg.click("[data-logi-kachel='za-neu']"); pg.wait_for_timeout(300)
+    z = pg.locator("[data-logi-funktion='za-neu'] .erp-tabelle tbody tr")
+    pruefe(z.count() == 1, "ZA extern anlegen: ohne Gewatec-Bestellung wieder da")
     z.first.click(); pg.wait_for_timeout(600)
     pruefe(oben(pg).count() == 1 and "Stahl AG" in oben(pg).inner_text(), "neue Bestellung ZA extern vorausgefüllt")
     pg.screenshot(path=BILD + "/erp-za-neu.png")
