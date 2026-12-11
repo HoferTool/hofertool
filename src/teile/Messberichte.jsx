@@ -17,7 +17,7 @@ import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "./Fenster.jsx";
 import { wiederOeffner } from "./wiederherstellen.js";
 import { Suchfeld, passtWoerter } from "./Suchfeld.jsx";
-import { messberichteLaden, keyenceStatusLaden, fehltMessTabelle, urteil, nachHoco, keyencePdf, keyencePdfMehrere } from "../daten/messberichte.js";
+import { messberichteLaden, keyenceStatusLaden, fehltMessTabelle, urteil, nachHoco, keyencePdf } from "../daten/messberichte.js";
 
 // Mit hoco (Kachel an der Maschine im Pad, seit 1.444.0) zeigt das
 // Fenster nur die Berichte dieser HOCO Nr., „Alle Berichte“ holt die
@@ -76,7 +76,9 @@ export function KeyenceBerichte({ nur = "", anfuegen = null, ohne = [], offen = 
     setBericht(null);
   };
   // Mehrfachauswahl (seit 1.1014.0): Häkchen je Bericht oder je HOCO Nr.,
-  // dann gemeinsam drucken oder einem Prüfprotokoll anfügen
+  // dann gemeinsam drucken oder einem Prüfprotokoll anfügen. Seit 1.1189.0 nur noch beim Anfügen im
+  // Prüfprotokoll; im Reiter Keyence Berichte keine Häkchen mehr (Patrick
+  // 11. Dezember 2026: „die Auswahlmöglichkeit allgemein weg beim Reiter selber, brauchts nicht“)
   const [wahl, setWahlS] = useState(imProtokoll ? [] : merk.wahl);
   const setWahl = (x) => { if (!imProtokoll) merk.wahl = x; setWahlS(x); };
   const kippen = (ids0, an) => {
@@ -132,7 +134,7 @@ export function KeyenceBerichte({ nur = "", anfuegen = null, ohne = [], offen = 
               {fuegt ? "Fügt an …" : wahl.length ? wahl.length + " anfügen" : "Anfügen"}</button>
             {wahl.length ? <button type="button" className="knopf knopf--klein knopf--still" onClick={() => setWahl([])}>Auswahl aufheben</button> : null}
           </div>
-        : wahl.length > 0 && liste ? <WahlLeiste gewaehlt={(liste || []).filter((m) => wahl.includes(m.id))} leeren={() => setWahl([])} /> : null}
+        : null}
       {liste === null
         ? <p className="klein">Lädt …</p>
         : !gruppen.length
@@ -146,9 +148,9 @@ export function KeyenceBerichte({ nur = "", anfuegen = null, ohne = [], offen = 
               const gZahl = gIds.filter((x) => wahl.includes(x)).length;
               return <li key={g.hoco} className={"mess__eintrag" + (auf ? " mess__eintrag--offen" : "")}>
                 <div className="mess__zeile">
-                <input type="checkbox" className="mess__haken" title="Alle Berichte dieser HOCO Nr. wählen" data-keyence-wahl-hoco={g.hoco}
+                {imProtokoll ? <input type="checkbox" className="mess__haken" title="Alle Berichte dieser HOCO Nr. wählen" data-keyence-wahl-hoco={g.hoco}
                   checked={gIds.length > 0 && gZahl === gIds.length} disabled={!gIds.length} ref={(el) => { if (el) el.indeterminate = gZahl > 0 && gZahl < gIds.length; }}
-                  onChange={(e) => kippen(gIds, e.target.checked)} />
+                  onChange={(e) => kippen(gIds, e.target.checked)} /> : null}
                 <button type="button" className="mess__kopf" data-keyence-hoco={g.hoco}
                   onClick={() => setHoco(auf ? "" : g.hoco)}>
                   <span className="mess__pfeil">{auf ? "▾" : "▸"}</span>
@@ -160,7 +162,7 @@ export function KeyenceBerichte({ nur = "", anfuegen = null, ohne = [], offen = 
                 {auf && <ul className="mess__liste mess__liste--innen">
                   {g.berichte.map((m) => <li key={m.id} className={"mess__eintrag" + (wahl.includes(m.id) ? " mess__eintrag--gewaehlt" : "")}>
                     <div className="mess__zeile">
-                    {ohne.includes(m.id)
+                    {!imProtokoll ? null : ohne.includes(m.id)
                       ? <input type="checkbox" className="mess__haken" title="Schon angefügt" checked disabled readOnly />
                       : <input type="checkbox" className="mess__haken" title="Bericht wählen" data-keyence-wahl={m.id}
                           data-pbkeyence-wahl={imProtokoll ? m.id : undefined}
@@ -180,28 +182,6 @@ export function KeyenceBerichte({ nur = "", anfuegen = null, ohne = [], offen = 
               </li>;
             })}
           </ul>}
-    </div>
-  );
-}
-
-// Leiste über der Liste, sobald Berichte angehakt sind: alle gewählten
-// zusammen als ein PDF (jeder auf eigener Seite). „Zu Prüfprotokoll hinzufügen …“
-// ist seit 1.1090.0 weg (Patrick 6. Dezember 2026: „will zu Prüfbericht hinzufügen hier
-// selber nicht … bei Bericht dann klickt anfügen und den passenden anfügt“): angefügt wird
-// nur noch im Prüfprotokoll mit „+ Keyence-Bericht anfügen“.
-function WahlLeiste({ gewaehlt, leeren }) {
-  const hocos = [...new Set(gewaehlt.map((m) => m.hoco_nr || ""))];
-  const drucken = async () => {
-    try {
-      const blob = await keyencePdfMehrere(gewaehlt);
-      alt.betrachter(URL.createObjectURL(blob), ("Messberichte Keyence " + hocos.filter(Boolean).join(" ") + ".pdf").replace(/[\\/:*?"<>|]/g, ""), true);
-    } catch (f) { alt.meldung("Drucken ging nicht: " + alt.fehlertext(f), "fehler"); }
-  };
-  return (
-    <div className="mess__wahlleiste" id="keyence-wahl">
-      <b>{gewaehlt.length} {gewaehlt.length === 1 ? "Bericht" : "Berichte"} gewählt</b>
-      <button type="button" className="knopf knopf--klein knopf--haupt" id="keyence-wahl-drucken" onClick={drucken}>🖨 Zusammen drucken</button>
-      <button type="button" className="knopf knopf--klein knopf--still" id="keyence-wahl-leeren" onClick={leeren}>Auswahl aufheben</button>
     </div>
   );
 }

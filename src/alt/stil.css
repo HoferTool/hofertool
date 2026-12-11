@@ -19866,3 +19866,34 @@ body.dunkel .pm-gefahr .pm-loeschen, body.dunkel .pm-gefahr .pm-loeschen * { col
 .pm-feld--notiz1 textarea { min-height: 0; height: 46px; resize: vertical; }
 @media (max-width: 640px) { .pm-feld--notiz1 { grid-column: 1 / -1; } }
 .pm-gefahr { margin-top: 8px; padding-top: 8px; }
+
+/* Keyence-Berichte im Prüfprotokoll nebeneinander zum Wischen (seit 1.1189.0):
+   je Bericht eine Seite in voller Breite, rastet ein; seitlich gerollt wird nur innerhalb der Reihe */
+.pb-keyence__reihe { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; max-width: 100%; padding-bottom: 4px; }
+.pb-keyence__reihe > .pb-keyence__bericht { flex: 0 0 100%; box-sizing: border-box; scroll-snap-align: start; scroll-snap-stop: always; margin-bottom: 0; min-width: 0; }
+.pb-keyence__leiste { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pb-keyence__leiste .knopf { min-width: 40px; font-size: 18px; line-height: 1; }
+.pb-keyence__punkte { display: flex; gap: 6px; margin-left: 4px; }
+.pb-keyence__punkte i { width: 9px; height: 9px; border-radius: 50%; background: #c3cddc; cursor: pointer; }
+.pb-keyence__punkte i.an { background: #003884; }
+body.dunkel .pb-keyence__punkte i { background: #4a5a74; }
+body.dunkel .pb-keyence__punkte i.an { background: #8fb4ff; }
+
+/* Keyence-Liste übersichtlicher (seit 1.1189.0, Patrick 11. Dezember 2026: „man checkt nicht ganz,
+   dass das zur Unterliste gehört, wenn man eine HOCO aufmacht“): die offene HOCO Nr. bekommt
+   einen blauen Rand links und einen getönten Kopf, ihre Berichte stehen als schlichte Zeilen
+   eingerückt in derselben Karte statt als eigene Kärtchen */
+.mess__liste > .mess__eintrag--offen { border-color: #003884; box-shadow: inset 4px 0 0 #003884; }
+.mess__liste > .mess__eintrag--offen > .mess__zeile { background: rgba(0, 56, 132, .08); border-bottom: 1px solid rgba(0, 56, 132, .25); }
+.mess__liste > .mess__eintrag--offen > .mess__zeile .mess__hoco { color: #003884; }
+.mess__liste--innen { gap: 0; padding: 4px 10px 8px 34px; background: rgba(0, 56, 132, .03); }
+.mess__liste--innen > .mess__eintrag { border: 0; border-radius: 0; border-bottom: 1px solid var(--linie, #d6dde6); }
+.mess__liste--innen > .mess__eintrag:last-child { border-bottom: 0; }
+.mess__liste--innen .mess__kopf { padding: 7px 8px; font-size: .95em; }
+.mess__liste--innen .mess__pfeil { opacity: .7; }
+body.dunkel .mess__liste > .mess__eintrag--offen { border-color: #8fb4ff; box-shadow: inset 4px 0 0 #8fb4ff; }
+body.dunkel .mess__liste > .mess__eintrag--offen > .mess__zeile { background: rgba(143, 180, 255, .12); border-bottom-color: rgba(143, 180, 255, .3); }
+body.dunkel .mess__liste > .mess__eintrag--offen > .mess__zeile .mess__hoco { color: #bcd3ff; }
+body.dunkel .mess__liste--innen { background: rgba(143, 180, 255, .04); }
+body.dunkel .mess__liste--innen > .mess__eintrag { border-bottom-color: #33435c; }

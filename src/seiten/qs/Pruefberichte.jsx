@@ -2111,7 +2111,18 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
   const ids = (w.kopf || {}).keyence || [];
   const [berichte, setBerichte] = useState([]);
   const [wahl, setWahl] = useState(false);
+  const [seite, setSeite] = useState(0);
+  const reihe = useRef(null);
   const schluessel = ids.join(",");
+  // Welche Seite gerade zu sehen ist, aus der Rollstellung (Wischen, Trackpad, Knöpfe)
+  const gerollt = () => {
+    const r = reihe.current; if (!r || !r.clientWidth) return;
+    setSeite(Math.round(r.scrollLeft / r.clientWidth));
+  };
+  const zuSeite = (i) => {
+    const r = reihe.current; if (!r) return;
+    r.scrollTo({ left: i * r.clientWidth, behavior: "smooth" });
+  };
   useEffect(() => {
     let weg = false;
     messberichteNachIds(ids).then((l) => { if (!weg) setBerichte(l); }, () => { if (!weg) setBerichte([]); });
@@ -2166,13 +2177,28 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
         </div>
         <div className="pb-keyence__waehler"><KeyenceBerichte anfuegen={anfuegen} ohne={ids} offen={hoco} /></div>
       </aside>, document.body) : null}
-      {berichte.map((m) => (
-        <div key={m.id} className="pb-keyence__bericht" data-pbkeyence={m.id}>
-          {schreibt ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise pb-keyence__weg" title="Nicht mehr anfügen" data-pbkeyence-weg={m.id}
-            onClick={() => zuweisen(m.id, false)}>✕</button> : null}
-          <div dangerouslySetInnerHTML={{ __html: keyenceHtml(m) }} />
-        </div>
-      ))}
+      {/* Seit 1.1189.0 nebeneinander zum Wischen (Patrick 11. Dezember 2026: „bei Keyence sollen
+          die Berichte nebeneinander sein, dass man so mässig swipen kann“): je Bericht eine Seite
+          in voller Breite, einrasten mit scroll-snap; am PC ‹ › und Zähler */}
+      {berichte.length ? <div className="pb-keyence__leiste">
+        {berichte.length > 1 ? <>
+          <button type="button" className="knopf knopf--klein knopf--still" id="pb-keyence-zurueck" aria-label="Vorheriger Bericht"
+            disabled={seite <= 0} onClick={() => zuSeite(seite - 1)}>‹</button>
+          <span className="klein" id="pb-keyence-zaehler">Bericht {Math.min(seite, berichte.length - 1) + 1} von {berichte.length}</span>
+          <button type="button" className="knopf knopf--klein knopf--still" id="pb-keyence-vor" aria-label="Nächster Bericht"
+            disabled={seite >= berichte.length - 1} onClick={() => zuSeite(seite + 1)}>›</button>
+          <span className="pb-keyence__punkte" aria-hidden="true">{berichte.map((m, i) => <i key={m.id} className={i === seite ? "an" : ""} onClick={() => zuSeite(i)} />)}</span>
+        </> : null}
+      </div> : null}
+      <div className="pb-keyence__reihe" id="pb-keyence-reihe" ref={reihe} onScroll={gerollt}>
+        {berichte.map((m) => (
+          <div key={m.id} className="pb-keyence__bericht" data-pbkeyence={m.id}>
+            {schreibt ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise pb-keyence__weg" title="Nicht mehr anfügen" data-pbkeyence-weg={m.id}
+              onClick={() => zuweisen(m.id, false)}>✕</button> : null}
+            <div dangerouslySetInnerHTML={{ __html: keyenceHtml(m) }} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

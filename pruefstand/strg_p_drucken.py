@@ -41,7 +41,7 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#qs'"); pg.wait_for_selector("[data-unter='qs/keyence']")
     pg.click("[data-unter='qs/keyence']"); pg.wait_for_selector(f"[data-keyence-hoco='{hoco}']")
     if pg.locator("[data-messbericht='m1']").count() == 0: pg.click(f"[data-keyence-hoco='{hoco}']")
-    pg.wait_for_selector("[data-keyence-wahl='m1']")
+    pg.wait_for_selector("[data-messbericht='m1']")
     # Bericht öffnet gleich als PDF mit Briefkopf, nicht als Tabelle (1.1027.0)
     pruefe("dauerhaft gespeichert" in pg.inner_text("#keyence-dauer"), "Hinweis: dauerhaft gespeichert")
     n0 = pg.evaluate("window.__blobs.length")

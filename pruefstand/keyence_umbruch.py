@@ -29,9 +29,9 @@ with sync_playwright() as p:
       window.__blobs = []; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blobs.push(b); return o(b); }; }""")
     pg.evaluate("location.hash='#qs'"); pg.wait_for_selector("[data-unter='qs/keyence']")
     pg.click("[data-unter='qs/keyence']"); pg.wait_for_selector("[data-keyence-hoco='10007-0589']")
-    if pg.locator("[data-keyence-wahl='m1']").count() == 0: pg.click("[data-keyence-hoco='10007-0589']")
-    pg.check("[data-keyence-wahl='m1']"); pg.check("[data-keyence-wahl='m2']")
-    pg.click("#keyence-wahl-drucken"); pg.wait_for_function("window.__blobs.length > 0", timeout=30000); pg.wait_for_timeout(800)
+    if pg.locator("[data-messbericht='m1']").count() == 0: pg.click("[data-keyence-hoco='10007-0589']")
+    # Seit 1.1189.0 kein gemeinsames Drucken mehr im Reiter (keine Häkchen): ein Bericht allein
+    pg.click("[data-messbericht='m1']"); pg.wait_for_function("window.__blobs.length > 0", timeout=30000); pg.wait_for_timeout(800)
     b = pg.evaluate("""async () => { const a = new Uint8Array(await window.__blobs[window.__blobs.length-1].arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s); }""")
     br.close()
 
@@ -40,7 +40,7 @@ open(os.path.join(ordner, "b.pdf"), "wb").write(base64.b64decode(b))
 subprocess.run(["pdftoppm", "-r", "96", "-gray", os.path.join(ordner, "b.pdf"), os.path.join(ordner, "s")], check=True)
 from PIL import Image
 seiten = sorted(f for f in os.listdir(ordner) if f.startswith("s-"))
-pruefe(len(seiten) == 4, "Zwei Berichte mit 60 Zeilen = 4 Seiten (%d)" % len(seiten))
+pruefe(len(seiten) == 2, "Ein Bericht mit 60 Zeilen = 2 Seiten (%d)" % len(seiten))
 for f in seiten:
     im = Image.open(os.path.join(ordner, f)).convert("L"); w, h = im.size; px = im.load()
     # Waagrechte Tabellenlinien (über die halbe Breite dunkel) im Inhaltsbereich
@@ -49,7 +49,7 @@ for f in seiten:
     unten = linien[-1] if linien else 0
     rest = sum(1 for y in range(unten + 3, h - 40) for x in range(60, w - 60, 3) if px[x, y] < 150)
     pruefe(rest == 0, "%s: nach der letzten Zeile nichts Angeschnittenes (%d)" % (f, rest))
-    if f in (seiten[1], seiten[-1]):  # Seite 3 beginnt mit dem zweiten Bericht
+    if f in (seiten[1], seiten[-1]):  # Folgeseite
         # Oben (unter dem Briefkopf) steht als Erstes der Tabellenkopf mit grauem Hintergrund
         kopf = [y for y in range(160, 230) if 225 < px[w // 2, y] < 245]
         pruefe(len(kopf) > 5, "%s: Tabellenkopf oben wiederholt" % f)
