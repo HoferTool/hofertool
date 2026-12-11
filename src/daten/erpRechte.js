@@ -88,6 +88,8 @@ const TABELLE_BEREICHE = {
   erp_bewegungen: ["logistik", "bestellung", "lieferschein", "fertigung", "auftrag"],
   // Materialzertifikate fügt man an der Bestellung an (seit 1.970.0)
   material_zertifikate: ["bestellung"],
+  // Lieferantenprotokolle ZA extern ordnet man in der Logistik zu (seit 1.1186.0)
+  za_protokolle: ["logistik", "bestellung"],
 };
 // Belegart je Beleg, damit Ändern und Löschen den Bereich kennen
 const belegTyp = new Map();

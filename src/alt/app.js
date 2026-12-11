@@ -76,6 +76,7 @@ import { sicherungWaechter } from "../teile/sicherung.js";
 import { einlesenWaechter } from "../einrichtblatt/vorlesen.js";
 import { wbgIndexWaechter } from "../daten/wbgIndex.js";
 import { kundenAuftragWaechter } from "../planwand/lieferpositionen.js";
+import { zaProtokollWaechter } from "../daten/zaProtokolle.js";
 import { drehungWaechter } from "../daten/zeichnungDrehen.js";
 import { planArchivWaechter } from "../teile/planwandArchiv.js";
 import { ebPdfWaechter } from "../teile/ebPdf.js";
@@ -187,7 +188,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1185.0";
+const APP_VERSION = "1.1186.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -5159,7 +5160,7 @@ async function farbzuteilungLaden() {
   // Tägliche Sicherung, wenn dieses Gerät das Sicherungsgerät ist (src/teile/sicherung.js)
   // und tägliche Planwand-Datei zum Nachschauen (src/teile/planwandArchiv.js);
   // beides nicht in einer Backup-Datei
-  if (!ARCHIV) { sicherungWaechter(); planArchivWaechter(); einlesenWaechter(); wbgIndexWaechter(); kundenAuftragWaechter(); ebPdfWaechter(); qmsPdfWaechter(); zeitExportWaechter(); kreditorenWaechter(); drehungWaechter(); }
+  if (!ARCHIV) { sicherungWaechter(); planArchivWaechter(); einlesenWaechter(); wbgIndexWaechter(); kundenAuftragWaechter(); zaProtokollWaechter(); ebPdfWaechter(); qmsPdfWaechter(); zeitExportWaechter(); kreditorenWaechter(); drehungWaechter(); }
   // Abgelaufenes in den Temp-Ordnern aller wegräumen, höchstens stündlich je Gerät
   if (!ARCHIV && !istExtern()) tempAufraeumenRegelmaessig();
 }

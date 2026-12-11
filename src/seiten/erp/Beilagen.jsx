@@ -70,6 +70,16 @@ async function beilagenSuchen(d, ls) {
         protokoll: w, an: true }));
     } catch (e) { /* ohne Tabelle keine Protokolle */ }
   }
+  // Lieferantenprotokolle ZA extern (seit 1.1186.0): eingescannt mit dem Begleitblatt; die Seite mit dem
+  // Begleitblatt geht nicht mit (begleit_seite). Nicht vorgekreuzt: man wählt, was der Kunde bekommt.
+  if (fas.length) {
+    try {
+      const r = await alt.zeitlimit(alt.db.from("za_protokolle").select("*").in("fa_nr", fas), 15000, "Lieferantenprotokolle");
+      ((r && r.data) || []).sort((a, b) => String(a.erstellt_am).localeCompare(String(b.erstellt_am))).forEach((w) => liste.push({
+        id: "l" + w.id, art: "za", titel: w.name || "Lieferantenprotokoll", url: w.url, ohneSeite: w.begleit_seite || null,
+        info: "FA " + w.fa_nr + (w.be_nr ? " · Bestellung ZA " + w.be_nr : "") + (w.begleit_seite ? " · ohne Begleitblatt (Seite " + w.begleit_seite + ")" : ""), an: false }));
+    } catch (e) { /* ohne Tabelle keine Lieferantenprotokolle */ }
+  }
   // Spezielle Prüfberichte am FA oder am Auftrag
   const belege = [...fas.map((nr) => (d.belege || []).find((b) => b.typ === "fertigung" && b.nr === nr)),
     ...pos.map((p) => { const ap = p.bezug_id && d.posMap.get(p.bezug_id); return ap && d.belegMap.get(ap.beleg_id); })].filter(Boolean);
@@ -104,7 +114,11 @@ async function seitenVon(x) {
   const a = await fetch(x.url);
   if (!a.ok) throw new Error(x.titel + " ist nicht erreichbar");
   const blob = await a.blob();
-  if (istPdf(x.url) || istPdf(x.titel) || blob.type === "application/pdf") return pdfZuBildern(new Uint8Array(await blob.arrayBuffer()));
+  if (istPdf(x.url) || istPdf(x.titel) || blob.type === "application/pdf") {
+    const seiten = await pdfZuBildern(new Uint8Array(await blob.arrayBuffer()));
+    // Lieferantenprotokoll: die eingescannte Seite mit dem Begleitblatt bleibt intern
+    return x.ohneSeite && seiten.length > 1 ? seiten.filter((_, i) => i + 1 !== x.ohneSeite) : seiten;
+  }
   return [{ blob, quer: false }];
 }
 async function pdfZuBildern(daten) {
@@ -123,7 +137,7 @@ async function ansehen(x) {
   } catch (e) { alt.meldung("Ansehen ging nicht: " + ((e && e.message) || e), "fehler"); }
 }
 
-const ARTEN = [["zert", "Rohmaterialzertifikate"], ["pruef", "Prüfberichte"], ["spezial", "Spezielle Prüfberichte"]];
+const ARTEN = [["zert", "Rohmaterialzertifikate"], ["pruef", "Prüfberichte"], ["spezial", "Spezielle Prüfberichte"], ["za", "Lieferantenprotokolle ZA extern"]];
 
 function Beilagen({ d, ls, zu }) {
   const [st, setSt] = useState(null);
@@ -164,6 +178,7 @@ function Beilagen({ d, ls, zu }) {
         {!st.fas.length && <p className="erp-beilagen__leer">Keine Charge mit FA-Nummer im Lieferschein, darum keine Beilagen.</p>}
         {ARTEN.map(([art, name]) => {
           const teil = st.liste.filter((x) => x.art === art);
+          if (art === "za" && !teil.length) return null; // nur wo es ZA extern mit Protokoll gab
           return <div key={art} className="erp-beilagen__gruppe" data-erp-beilagen-art={art}>
             <h3>{name}</h3>
             {teil.length ? teil.map((x) => <label key={x.id} className="erp-beilagen__zeile" data-erp-beilage={x.id}>

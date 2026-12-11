@@ -16,6 +16,7 @@ import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "..
 import { ZaFenster, zaTermin, offeneZaAnlegen } from "./ZaFenster.jsx";
 import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung, auftragOffen, lieferplanOeffnen } from "./Belege.jsx";
 import { useZertifikateJeFa, ZertZelle } from "./Zertifikate.jsx";
+import { ProtokolleLogistik, nichtZugewiesen } from "./ZaProtokolle.jsx";
 import { allesLaden, gebucht, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
 
 // Beim Wechsel in den Reiter ist unten nichts offen (Wunsch Patrick 27. November 2026); nur nach
@@ -192,6 +193,10 @@ const KACHELN = [
     zeichen: "📦", zahl: (d) => mitVorschriften(d).length, einheit: "Artikel" },
   { id: "za-neu", titel: "ZA extern anlegen", text: "Externe Arbeitsgänge offener FAs beim Lieferanten bestellen",
     zeichen: "🚚", zahl: (d) => offeneZaAnlegen(d).length, einheit: "zu bestellen" },
+  // Seit 1.1186.0 (Patrick 11. Dezember 2026): eingescannte Protokolle der Lieferanten (Schichtdicken …)
+  // aus dem Ordner „Lieferantenprotokolle ZA Extern“, von selbst der Bestellung ZA extern und dem FA zugewiesen
+  { id: "za-prot", titel: "Lieferantenprotokolle ZA", text: "Eingescannte Protokolle der Lieferanten (Schichtdicken …), zugewiesen zu Bestellung und FA",
+    zeichen: "🧾", zahl: () => nichtZugewiesen(), einheit: "nicht zugewiesen" },
 ];
 
 // Reihenfolge der Kacheln je Person (Patrick 27. November 2026: „die Kacheln will ich schieben können“)
@@ -209,6 +214,13 @@ export default function Logistik({ d, neu }) {
   });
   const [reihe, setReihe] = useState(reiheLesen);
   useGemerkt(gemerkt, { kachel });
+  // Zahl der Lieferantenprotokolle kommt vom Server nach: dann die Kacheln neu zeichnen
+  const [, setProtRunde] = useState(0);
+  useEffect(() => {
+    const neuZaehlen = () => setProtRunde((x) => x + 1);
+    window.addEventListener("hofer-za-protokolle", neuZaehlen);
+    return () => window.removeEventListener("hofer-za-protokolle", neuZaehlen);
+  }, []);
   // Ziehen mit Maus, Finger oder Stift: erst ab 8 Punkten Bewegung, sonst bleibt es ein Antippen
   const zug = useRef(null);
   const runter = (e, id) => {
@@ -269,6 +281,7 @@ export default function Logistik({ d, neu }) {
       {kachel === "lieferplan" && <LieferplanListe d={d} neu={neu} />}
       {kachel === "extern" && <AktuellExtern d={d} neu={neu} />}
       {kachel === "vorschriften" && <Vorschriften d={d} neu={neu} />}
+      {kachel === "za-prot" && <ProtokolleLogistik d={d} neu={neu} belegOeffnen={belegOeffnen} />}
       {kachel === "fa" && <section className="logi-funktion" data-logi-funktion="fa">
         <h2 className="logi-funktion__titel">FA Übersicht</h2><BelegListe d={d} neu={neu} typ="fertigung" ohneNeu mitStk /></section>}
     </div>

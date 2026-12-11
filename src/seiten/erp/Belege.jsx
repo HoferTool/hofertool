@@ -27,6 +27,7 @@ import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, agFelder } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { useNamen } from "./Bewegungen.jsx";
+import { ProtokolleGruppe } from "./ZaProtokolle.jsx";
 import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, useZertifikateJeFa, ZertLinks, ZertZelle } from "./Zertifikate.jsx";
 import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN,
   gwPartner, gwBetrag, gwStand, gwBelegOeffnen } from "./GewatecBelege.jsx";
@@ -637,6 +638,8 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
         {/* Materialzertifikate (seit 1.970.0): an der Bestellung anfügen, beim FA ansehen */}
         {b && !bearbeiten && typ === "bestellung" && <BestellZertifikate d={d} beNr={b.nr} belegId={b.id} positionen={d.posJe.get(b.id) || []} />}
         {b && !bearbeiten && typ === "fertigung" && <FaZertifikate d={d} b={b} />}
+        {/* Lieferantenprotokolle ZA extern (seit 1.1186.0): eingescannt in der Spedition, von selbst zugewiesen */}
+        {b && !bearbeiten && (typ === "fertigung" || typ === "bestellung") && <ProtokolleGruppe d={d} b={b} />}
       </>}
       {reiter === "kopf" && (bearbeiten
         ? <KopfFelder d={d} kopf={kopf} setKopf={setKopf} setDaten={setDaten} teil="rest" />

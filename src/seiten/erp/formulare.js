@@ -18,6 +18,7 @@ import { briefkopfHtml, BRIEF_CSS } from "../../teile/briefkopf.js";
 import { schreibenPruefen } from "../../daten/erpRechte.js";
 import { vsPunkte } from "./faDaten.js";
 import { agArt } from "../../daten/faStand.js";
+import qrcode from "qrcode-generator";
 import { adresseText, chf, zahl, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
   posBetrag, kwText, hauptAdresse, folgePositionen, BELEGTYP, unterpos, upBetrag } from "../../daten/erp.js";
 
@@ -63,6 +64,18 @@ export function code39Svg(text, hoehe = 22) {
     x += S;
   }
   return "<svg class='code39' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + x.toFixed(2) + " " + hoehe + "' style='width:" + x.toFixed(2) + "pt;height:" + hoehe + "pt'>" + balken.join("") + "</svg>";
+}
+
+// ---------- QR-Code (seit 1.1186.0) ----------
+// Auf dem FA-Begleitblatt, damit eingescannte Lieferantenprotokolle ZA extern
+// (Schichtdicken …) von selbst zum FA und zur Bestellung finden
+// (Patrick 11. Dezember 2026). Inhalt „HOFER-FA:<Nr>“, siehe daten/zaProtokolle.js.
+export function qrSvg(inhalt, groesse = 46) {
+  const qr = qrcode(0, "M");
+  qr.addData(String(inhalt), "Byte");
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })
+    .replace("<svg ", "<svg class='qr' style='width:" + groesse + "pt;height:" + groesse + "pt' ");
 }
 
 // ---------- Bausteine ----------
@@ -132,6 +145,8 @@ function kopfHtml(k) {
       + "</table>" : "")
     + "</div>"
     + (k.nach ? "<div class='nach' style='top:" + k.nach.y + "pt'>" + k.nach.html + "</div>" : "")
+    // QR-Code zwischen den Angaben links und der Anschrift (Bestellung ZA extern, seit 1.1186.0)
+    + (k.qr ? "<div style='position:absolute;left:" + ((k.rechtsX || 291) - 50) + "pt;top:" + (k.oben + 2) + "pt'>" + qrSvg(k.qr, 40) + "</div>" : "")
     + "</div>";
 }
 
@@ -214,6 +229,7 @@ const FB_CSS = `
 .fb-titel{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.2pt solid #003884;padding:14pt 0 5pt}
 .fb-titel h1{margin:0;font-size:16pt;line-height:19pt;color:#003884}
 .fb-titel .sub{font-size:9pt;color:#555}
+.fb-nrqr{display:flex;align-items:flex-end;gap:8pt}.fb-nrqr svg.qr{display:block}
 .fb-nr{text-align:right}.fb-nr b{display:block;font-size:18pt;line-height:21pt}.fb-nr .code39{margin-left:auto}
 .fb-l{font-size:8pt;color:#555}
 table.fb-kopf{width:100%;margin:9pt 0;table-layout:fixed}
@@ -265,7 +281,10 @@ function begleitblattBlatt(d, b, f, alle) {
   const kopf = "<style>" + FB_CSS + "</style>"
     + "<div class='fb-titel'><div><h1>Fertigungsauftrag" + (alle ? "" : " – Weiterbearbeitung") + "</h1><div class='sub'>"
     + (alle ? "Alle Arbeitsgänge" : "Begleitblatt nach dem Drehen") + (f.hatExtern ? ", mit Zusatzarbeit extern" : "") + "</div></div>"
-    + "<div class='fb-nr'><span class='fb-l'>FA Nr. / Charge</span><b>" + esc(f.nr) + "</b>" + code39Svg(f.nr, 24) + "</div></div>"
+    // QR-Code links neben der Nummer (seit 1.1186.0): wird das Begleitblatt mit einem Protokoll des
+    // Lieferanten eingescannt, findet die App daran FA und Bestellung ZA extern
+    + "<div class='fb-nrqr'>" + (f.nr ? qrSvg("HOFER-FA:" + f.nr) : "")
+    + "<div class='fb-nr'><span class='fb-l'>FA Nr. / Charge</span><b>" + esc(f.nr) + "</b>" + code39Svg(f.nr, 24) + "</div></div></div>"
     + "<table class='fb-kopf'><tr>" + z("HOCO Nr.", "<span style='font-size:12pt'>" + esc(f.hoco) + "</span>" + (f.idx ? " <span class='fb-klein'>Ind. " + esc(f.idx) + "</span>" : ""), true) + z("Kunde", esc(f.kunde), true) + "</tr>"
     + "<tr>" + z("Bezeichnung", esc(f.bezeichnung), true) + z("K-Art.-Nr.", esc(f.kArt), true) + "</tr>"
     + "<tr>" + z("Z-Nr.", esc([f.zNr, f.idx ? "Ind. " + f.idx : ""].filter(Boolean).join(" ")), true) + z("Gedreht auf", esc(f.maschine), true) + "</tr>"
@@ -924,6 +943,9 @@ function beDruckenBlatt(d, b) {
       adresse: adresseText(an), rechtsOben: 83, rl: 72, rc: 12,
       rechts: [["Telefon", tel], ["Telefax", fax]],
       nach: zert ? { y: 144, html: "<b style='font-size:11pt'>" + zert + "</b>" } : null,
+      // ZA extern: QR-Code mit der Bestellnummer, damit ein mit diesem Blatt eingescanntes
+      // Lieferantenprotokoll von selbst zur Bestellung findet (seit 1.1186.0)
+      qr: !roh && art !== "ls_bestellung" && b.nr ? "HOFER-ZA:" + b.nr : null,
     },
     spalten, inhalt: bloecke + schluss, form: "be", vor: vorText(bd),
   });

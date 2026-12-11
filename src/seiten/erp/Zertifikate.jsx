@@ -315,7 +315,7 @@ export function ZertLinks({ liste }) {
     {/* Prüfberichte (1.1168.0): Protokolle der QS zur FA Nr. und spezielle Prüfberichte am FA */}
     {pruef.map((x) => <a key={x.id} href={x.url || "#"} data-erp-pruef-link={x.art} className={x.offen ? "erp-pruef-offen" : ""}
       title={x.titel + (x.offen ? " (noch offen)" : "")}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); pruefberichtZeigen(x); }}>{(x.art === "vorlage" ? "📑 " : "📋 ") + x.kurz + (x.offen ? " (offen)" : "")}</a>)}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); pruefberichtZeigen(x); }}>{(x.art === "vorlage" ? "📑 " : x.art === "za" ? "🧾 " : "📋 ") + x.kurz + (x.offen ? " (offen)" : "")}</a>)}
   </span>;
 }
 
@@ -380,6 +380,19 @@ export function useZertifikateJeFa(d, faNrn, hocoVon) {
           });
         }
       } catch { /* ohne Tabelle keine Prüfberichte */ }
+      // Lieferantenprotokolle ZA extern je FA Nr. (seit 1.1186.0, eingescannt in der Spedition)
+      try {
+        for (let i = 0; i < liste.length; i += 100) {
+          const r = await alt.zeitlimit(alt.db.from("za_protokolle").select("id, fa_nr, be_nr, name, url, erstellt_am")
+            .in("fa_nr", liste.slice(i, i + 100)), 15000, "Lieferantenprotokolle");
+          if (r.error) throw r.error;
+          (r.data || []).sort((a, b) => String(a.erstellt_am).localeCompare(String(b.erstellt_am))).forEach((w) => {
+            const k = String(w.fa_nr || "");
+            pruef.set(k, (pruef.get(k) || []).concat([{ id: "l" + w.id, art: "za", kurz: "Lieferantenprotokoll", url: w.url, name: w.name || "Lieferantenprotokoll",
+              titel: "Lieferantenprotokoll ZA extern" + (w.be_nr ? " · Bestellung " + w.be_nr : "") + " · FA " + k + " · " + (w.name || "") }]));
+          });
+        }
+      } catch { /* ohne Tabelle keine Lieferantenprotokolle */ }
       // Excel-Prüfbericht-Vorlagen der HOCO Nr. (Ablage, pruefbericht_dateien) für FAs ohne Protokoll
       // (1.1169.0, Patrick 10. Dezember 2026: „ja bitte“ auf die Frage, ob die Vorlage erscheinen soll,
       // solange es noch kein Protokoll gibt)

@@ -171,6 +171,7 @@ export default function Dokumente() {
       </Gruppe>
       <PoolDrucker />
       <PoolOrdner />
+      <ZaProtokollOrdner />
       <EinrichtblattOrdner />
       <PruefberichtOrdner />
       <ZeichnungsOrdner />
@@ -449,6 +450,48 @@ function PoolFormular({ werte }) {
             st.ohne.slice(0, 12).join(", ") + (st.ohne.length > 12 ? " …" : "")}</div>}
         </div>
         {admin && <button className="knopf knopf--klein" id="dokpool-speichern" onClick={speichern}>Ordner speichern</button>}
+      </div>
+    </>
+  );
+}
+
+// ---------- Lieferantenprotokolle ZA extern (seit 1.1186.0, nur lesen) ----------
+//  za-protokolle.ps1 lädt neue Scans aus diesem Ordner hoch, die App weist sie der
+//  Bestellung ZA extern und dem FA zu (Logistik → Lieferantenprotokolle ZA).
+const zaProtLaden = () => configLaden(["za_protokoll_pfad", "za_protokoll_status"], "Lieferantenprotokolle");
+
+function ZaProtokollOrdner() {
+  const { daten } = useNachsehen(zaProtLaden);
+  return (
+    <Gruppe titel="Lieferantenprotokolle ZA extern" id="za-prot-ordner"
+      text={"Hier landen die in der Spedition eingescannten Protokolle der Lieferanten (Schichtdicken …) zusammen mit dem "
+        + "Begleitblatt oder der Bestellung ZA extern. Die Aufgabe „HoferTool“ lädt neue Dateien alle fünf Minuten hoch, im Ordner "
+        + "wird nichts gelöscht. Die App liest den QR-Code und weist sie Bestellung und FA zu (Test ERP → Logistik → Lieferantenprotokolle ZA)."}>
+      {daten ? <ZaProtFormular werte={daten} /> : <div className="laedt">Wird geladen …</div>}
+    </Gruppe>
+  );
+}
+
+function ZaProtFormular({ werte }) {
+  const [pfad, setPfad] = useState(werte.za_protokoll_pfad || "");
+  const st = jsonOder(werte.za_protokoll_status, null);
+  const admin = alt.darfDokumenteUndSicherung();
+  const speichern = async () => {
+    const r = await alt.db.from("app_config").upsert([{ schluessel: "za_protokoll_pfad", wert: pfad.trim() }]);
+    if (r.error) { alt.meldung(alt.fehlertext(r.error), "fehler"); return; }
+    alt.meldung("Ordner gespeichert.");
+  };
+  return (
+    <>
+      <Zeile titel="Ordner" text="Leer lassen, dann sucht die Aufgabe „Lieferantenprotokolle ZA Extern“ auf P:, G: und G:\Dokumente.">
+        <input type="text" id="za-prot-pfad" aria-label="Ordner Lieferantenprotokolle ZA extern" placeholder={"P:\\Lieferantenprotokolle ZA Extern"}
+          value={pfad} disabled={!admin} onChange={(e) => setPfad(e.target.value)} />
+      </Zeile>
+      <div className="knopfreihe es-knopfreihe es-knopfreihe--ende">
+        <div id="za-prot-stand" className="dokpfad-stand">
+          <Lebt stand={st}>{st && st.ordner ? " · " + st.ordner + " (" + (st.dateien || 0) + " Dateien)" : ""}</Lebt>
+        </div>
+        {admin && <button className="knopf knopf--klein" id="za-prot-speichern" onClick={speichern}>Ordner speichern</button>}
       </div>
     </>
   );
