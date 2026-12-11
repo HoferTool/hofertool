@@ -99,7 +99,7 @@ import { maschinenkopf } from "../seiten/rechner/kopf.jsx";
 import { einstellungenOeffnen } from "../einstellungen/Einstellungen.jsx";
 import { meldungenNachAnmeldung, meldungenWeg } from "../teile/anmeldeMeldungen.jsx";
 import { eigeneFensterOffen, eigeneFensterZu } from "../teile/eigenesFenster.js";
-import { vorschauInsFenster, imVorschauFenster, vorschauFensterZu, vorschauImmerOben } from "../planwand/vorschauFenster.js";
+import { vorschauInsFenster, imVorschauFenster, vorschauFensterZu, vorschauFensterAbmelden, vorschauImmerOben } from "../planwand/vorschauFenster.js";
 import { zustandVorher, zustandVergessen, zustandFuerSpaeter, zustandNachAnmeldung, teilMerken, fensterArt } from "../teile/wiederherstellen.js";
 // Stellt window.hoferMailSenden fürs Bestellblatt bereit (1.323.0)
 import "../daten/mailkonto.js";
@@ -187,7 +187,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1180.0";
+const APP_VERSION = "1.1181.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -12391,11 +12391,14 @@ function zeichneGeruest() {
     zustandVergessen();
     if (typeof padSchliessen === "function") padSchliessen();
     infoboardSchliessen();
+    // Lage des Vorschaufensters noch ans Konto, solange es das Profil gibt
+    vorschauFensterAbmelden();
     await abmelden();
     profil = null;
     meldungenWeg();
     eigeneFensterZu();
-    vorschauFensterZu();
+    // zu, aber für die nächste Anmeldung „an“ lassen
+    vorschauFensterZu(true);
     // Auch das kleine Notizbuch geht beim Abmelden zu
     document.querySelectorAll(".dialog-huelle, .nb-schwebend [data-zu]").forEach((el) =>
       (el.classList.contains("dialog-huelle") ? el.remove() : el.click()));

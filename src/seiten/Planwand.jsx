@@ -213,9 +213,9 @@ function VorschauKnopf() {
   const [an, setAn] = useState(!!vorschauFensterOffen());
   useEffect(() => {
     const weg = vorschauFensterBeobachten(setAn);
-    vorschauFensterWiederholen();
+    const warten = vorschauFensterWiederholen();
     setAn(!!vorschauFensterOffen());
-    return weg;
+    return () => { weg(); warten(); };
   }, []);
   return (
     <button className={"knopf knopf--klein pw-eck pw-eck--plus" + (an ? " pw-eck--an" : "")} id="pw-vorschaufenster"

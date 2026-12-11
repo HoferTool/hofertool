@@ -21,25 +21,78 @@
 //  ist. Das normale Fenster holt die App nach dem Neuladen über seinen
 //  Namen zurück. Schliessen des Fensters schaltet es aus, Abmelden
 //  schliesst es.
+//
+//  Seit 1.1181.0 gehören an/aus, Lage und Grösse zur Person, nicht zum
+//  Gerät (Wunsch Patrick 11. Dezember 2026: „bei neuem Anmelden
+//  geschlossen und Position und Grösse nicht mehr wie eingestellt“).
+//  Gespeichert in den Einstellungen am Konto (`vorschaufenster`), gilt
+//  also auf jedem PC. Abmelden schliesst das Fenster, lässt es aber
+//  „an“; nach der Anmeldung geht es auf der Planwand wieder auf. Ein
+//  Bild-im-Bild-Fenster (und ein gesperrtes Pop-up) darf der Browser
+//  nur nach einer Eingabe öffnen, darum dann beim ersten Klick oder
+//  Tastendruck auf der Planwand.
 // =================================================================
 import { stileUebertragen } from "../teile/eigenesFenster.js";
 import { alt } from "../bruecke.jsx";
 
 const NAME = "hofer-vorschau";
+const EINST = "vorschaufenster";
+// Frühere Gerätewerte, werden einmal übernommen
 const LAGE = "hofer.vorschauFenster.lage";
 const AN = "hofer.vorschauFenster.an";
 
 let w = null;
 let pip = false;
 let wache = null;
+let warteAufKlick = null;
 const zuhoerer = new Set();
 
-const merken = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (f) { /* ohne Speicher */ } };
 const lesen = (k) => { try { return localStorage.getItem(k); } catch (f) { return null; } };
+
+// Zustand der Person: { an, x, y, b, h }
+let wartend = null;      // noch nicht ans Konto geschickt
+let sendeUhr = null;
+function zustand() {
+  if (wartend) return { ...wartend };
+  let z = null;
+  try { z = JSON.parse(alt.einstellungWert(EINST, "") || "null"); } catch (f) { z = null; }
+  if (z && typeof z === "object") return z;
+  // Noch nichts am Konto: die alten Werte dieses Geräts übernehmen
+  let lage = null;
+  try { lage = JSON.parse(lesen(LAGE) || "null"); } catch (f) { lage = null; }
+  return { ...(lage || {}), an: lesen(AN) === "1" };
+}
+
+export function vorschauFensterSichern() {
+  if (!wartend) return;
+  clearTimeout(sendeUhr); sendeUhr = null;
+  const s = JSON.stringify(wartend);
+  wartend = null;
+  try { alt.einstellungAblegen(EINST, s); } catch (f) { /* ohne Konto */ }
+}
+
+// Nur Änderungen schreiben; beim Ziehen ändert die Lage laufend, darum
+// erst nach drei Sekunden Ruhe ans Konto (Festplatte schonen)
+function ablegen(teil, sofort) {
+  const alt_ = zustand();
+  const neu = { ...alt_, ...teil };
+  if (JSON.stringify(neu) === JSON.stringify(alt_)) return;
+  wartend = neu;
+  clearTimeout(sendeUhr);
+  if (sofort) vorschauFensterSichern();
+  else sendeUhr = setTimeout(vorschauFensterSichern, 3000);
+}
+
+if (typeof window !== "undefined") window.addEventListener("pagehide", vorschauFensterSichern);
 
 function lageMerken() {
   if (!w || w.closed) return;
-  try { merken(LAGE, JSON.stringify({ x: w.screenX, y: w.screenY, b: w.outerWidth, h: w.outerHeight })); } catch (f) { /* egal */ }
+  try {
+    // Innenmasse: so will sie window.open und Bild im Bild wieder haben
+    const lage = { b: w.innerWidth, h: w.innerHeight };
+    if (!pip) { lage.x = w.screenX; lage.y = w.screenY; }
+    if (lage.b > 50 && lage.h > 50) ablegen(lage);
+  } catch (f) { /* egal */ }
 }
 
 function melden() { zuhoerer.forEach((f) => { try { f(!!vorschauFensterOffen()); } catch (e) { /* weiter */ } }); }
@@ -73,7 +126,7 @@ function wacheStarten() {
     if (!w || w.closed) {
       // Von Hand geschlossen: ausgeschaltet
       clearInterval(wache); wache = null; w = null; pip = false;
-      merken(AN, null);
+      ablegen({ an: false }, true);
       melden();
       return;
     }
@@ -81,66 +134,100 @@ function wacheStarten() {
   }, 1000);
 }
 
-// Knopf: öffnen oder schliessen
-export async function vorschauFensterUmschalten() {
-  if (vorschauFensterOffen()) { vorschauFensterZu(); return; }
-  let lage = null;
-  try { lage = JSON.parse(lesen(LAGE) || "null"); } catch (f) { lage = null; }
-  const b = (lage && lage.b) || 300, h = (lage && lage.h) || 520;
-  // Zuerst das Fenster, das immer zuoberst bleibt. Wo und wie gross es
-  // steht, merkt sich der Browser selbst.
+function klickWarten(weg) {
+  if (warteAufKlick) { warteAufKlick(); warteAufKlick = null; }
+  if (weg) return;
+  const los = (e) => {
+    klickWarten(true);
+    // Der Knopf selbst öffnet es schon
+    if (e && e.target && e.target.closest && e.target.closest("#pw-vorschaufenster")) return;
+    if (!vorschauFensterOffen() && zustand().an) oeffnen(true);
+  };
+  document.addEventListener("click", los, true);
+  document.addEventListener("keydown", los, true);
+  warteAufKlick = () => {
+    document.removeEventListener("click", los, true);
+    document.removeEventListener("keydown", los, true);
+  };
+}
+
+// Öffnen. stumm: beim Wiederherstellen ohne Meldung über ein gesperrtes
+// Pop-up, dann eben beim nächsten Klick.
+async function oeffnen(stumm) {
+  klickWarten(true);
+  const lage = zustand();
+  const b = lage.b || 300, h = lage.h || 520;
+  // Zuerst das Fenster, das immer zuoberst bleibt. Wo es steht, merkt
+  // sich der Browser selbst; die Grösse geben wir mit.
   const dpip = window.documentPictureInPicture;
   if (dpip && dpip.requestWindow && !(window.TEST && !window.TEST.bildImBild)) {
     try {
       w = await dpip.requestWindow({ width: b, height: h });
       pip = true;
       aufbauen();
-      // nicht merken: nach dem Neuladen geht es ohne Klick nicht wieder auf
-      merken(AN, null);
+      ablegen({ an: true }, true);
       wacheStarten();
       melden();
-      return;
+      return true;
     } catch (f) { w = null; pip = false; /* dann das normale Fenster */ }
   }
-  const x = lage ? lage.x : window.screenX + 40, y = lage ? lage.y : window.screenY + 120;
-  w = window.open("", NAME, `popup=yes,width=${b},height=${h},left=${x},top=${y}`);
-  if (!w) {
-    alt.meldung("Der Browser hat das Fenster blockiert. Oben rechts in der Adresszeile Pop-ups für das HoferTool erlauben.", "warn");
-    return;
-  }
-  pip = false;
-  aufbauen();
-  merken(AN, "1");
-  wacheStarten();
-  melden();
-}
-
-export function vorschauFensterZu() {
-  clearInterval(wache); wache = null;
-  if (w && !w.closed) { lageMerken(); w.close(); }
-  w = null; pip = false;
-  merken(AN, null);
-  melden();
-}
-
-// Nach dem Neuladen: war das Fenster an, das noch offene über seinen
-// Namen zurückholen. Ein schon bestehendes Fenster mit diesem Namen
-// sperrt der Browser nicht; gibt es keines mehr, lässt er ohne Klick
-// meist keines aufgehen, dann bleibt es eben aus.
-export function vorschauFensterWiederholen() {
-  if (vorschauFensterOffen() || lesen(AN) !== "1") return;
-  if (alt.isMobil && alt.isMobil()) return;
-  let lage = null;
-  try { lage = JSON.parse(lesen(LAGE) || "null"); } catch (f) { lage = null; }
-  const b = (lage && lage.b) || 300, h = (lage && lage.h) || 520;
-  const x = lage ? lage.x : 40, y = lage ? lage.y : 120;
+  const x = lage.x != null ? lage.x : window.screenX + 40, y = lage.y != null ? lage.y : window.screenY + 120;
   let neu = null;
   try { neu = window.open("", NAME, `popup=yes,width=${b},height=${h},left=${x},top=${y}`); } catch (f) { neu = null; }
-  if (!neu) { merken(AN, null); return; }
+  if (!neu) {
+    if (!stumm) alt.meldung("Der Browser hat das Fenster blockiert. Oben rechts in der Adresszeile Pop-ups für das HoferTool erlauben.", "warn");
+    return false;
+  }
   w = neu;
+  pip = false;
   aufbauen();
+  ablegen({ an: true }, true);
   wacheStarten();
   melden();
+  return true;
+}
+
+// Knopf: öffnen oder schliessen
+export async function vorschauFensterUmschalten() {
+  if (vorschauFensterOffen()) { vorschauFensterZu(); return; }
+  await oeffnen(false);
+}
+
+// abmelden: Fenster schliessen, aber für die nächste Anmeldung „an“
+// lassen (das Profil ist dann schon weg, darum nichts mehr speichern)
+export function vorschauFensterZu(abmelden) {
+  clearInterval(wache); wache = null;
+  klickWarten(true);
+  if (abmelden === true) {
+    wartend = null; clearTimeout(sendeUhr);
+    if (w && !w.closed) w.close();
+  } else {
+    if (w && !w.closed) { lageMerken(); w.close(); }
+    ablegen({ an: false }, true);
+  }
+  w = null; pip = false;
+  melden();
+}
+
+// Beim Abmelden zuerst aufrufen, solange das Profil noch da ist
+export function vorschauFensterAbmelden() {
+  lageMerken();
+  vorschauFensterSichern();
+}
+
+// Auf der Planwand (nach Anmelden oder Neuladen): war das Fenster an,
+// wieder öffnen. Ein noch offenes normales Fenster holt window.open über
+// den Namen ohne Klick zurück; sonst geht es beim ersten Klick oder
+// Tastendruck auf. Gibt eine Aufräumfunktion zurück.
+export function vorschauFensterWiederholen() {
+  if (vorschauFensterOffen() || !zustand().an) return () => {};
+  if (alt.isMobil && alt.isMobil()) return () => {};
+  const bip = window.documentPictureInPicture && !(window.TEST && !window.TEST.bildImBild);
+  const aktiv = navigator.userActivation && navigator.userActivation.isActive;
+  if (!bip || aktiv) {
+    oeffnen(true).then((ok) => { if (!ok && !vorschauFensterOffen()) klickWarten(); });
+  } else klickWarten();
+  return () => klickWarten(true);
 }
 
 // Die fertige Vorschau (ein .pw-info) ins Fenster stellen statt in die
