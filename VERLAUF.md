@@ -23,6 +23,9 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1183.0 (11. Dezember 2026): Einlagen Generator als STEP
+- Knopf „STEP“ beim Export (neben 3MF/STL): derselbe Körper wie im STL, geschrieben mit dem STEP-Schreiber von Gridfinity (`step.js`, neu `trisZuNetz`); `vite.config.js` legt ihn beim Bauen als `einlagen/step.js` ab (`window.hoferStep`), geladen erst beim ersten Klick.
+
 ## 1.1179.1 (11. Dezember 2026): Prüfungen reihen, formulare_gewatec, balken_warndreieck robuster
 
 `reihen` scheiterte auf GitHub weiter fast jedes Mal, weil die 3 Sekunden je Aufgabe abliefen, bevor Playwright tippen konnte: die PC-Runde läuft im Test jetzt mit Zeitlupe (`performance.now()` viermal langsamer, nur im Prüfstand). `formulare_gewatec` wartet nach dem Neuladen auf den Reiter Stammdaten, `balken_warndreieck` scheitert nicht mehr am Bildschirmfoto, wenn der Balken gerade neu gezeichnet wird. App unverändert.

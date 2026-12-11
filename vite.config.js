@@ -189,13 +189,28 @@ function faceDateien() {
   };
 }
 
+// STEP-Schreiber (src/seiten/gridfinity/step.js) auch für den Einlagen
+// Generator, der als eigene Seite ohne Bündler läuft (seit 1.1183.0):
+// gleiche Datei, nur ohne „export“ und als window.hoferStep
+function stepFuerEinlagen() {
+  return {
+    name: "hofer-step-einlagen",
+    apply: "build",
+    generateBundle() {
+      const code = readFileSync("src/seiten/gridfinity/step.js", "utf8").replace(/^export function /gm, "function ");
+      this.emitFile({ type: "asset", fileName: "einlagen/step.js",
+        source: "(function () {\n" + code + "\nwindow.hoferStep = { stepText, trisZuNetz };\n})();\n" });
+    },
+  };
+}
+
 export default defineConfig({
   // Relative Pfade: Die App liegt auf GitHub Pages unter /hofertool/
   base: "./",
   // Zeitpunkt des Bauens: zeigt im HOFER-ERP-Kopf, von wann der Softwarestand ist
   // (Patrick 9. Dezember 2026). GitHub baut bei jedem Push auf main neu.
   define: { __BAUZEIT__: JSON.stringify(new Date().toISOString()) },
-  plugins: [react(), pdfjsWasm(), tesseractDateien(), occtDateien(), faceDateien(), offlineListe(), safariPruefen()],
+  plugins: [react(), pdfjsWasm(), tesseractDateien(), occtDateien(), stepFuerEinlagen(), faceDateien(), offlineListe(), safariPruefen()],
   build: {
     outDir: "dist",
     // Die App wartet beim Start auf die Datenbank (await ganz oben)

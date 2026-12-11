@@ -1,7 +1,9 @@
 // =================================================================
 //  GRIDFINITY: STEP-Datei schreiben (seit 1.1140.0, Patrick: „baue noch
 //  die Möglichkeit für eine STEP-Datei ein“), damit Boxen und Platten im
-//  CAD weiterbearbeitet werden können.
+//  CAD weiterbearbeitet werden können. Seit 1.1183.0 auch im Einlagen
+//  Generator (public/einlagen/): vite.config.js legt diese Datei beim Bauen
+//  als einlagen/step.js ab (ohne export, als window.hoferStep).
 //  Das Netz besteht aus Dreiecken und aus mehreren sich überlappenden,
 //  je für sich geschlossenen Körpern (nichts wird abgezogen). Darum wird
 //  jeder Körper ein eigener fester Körper (MANIFOLD_SOLID_BREP) aus ebenen
@@ -73,6 +75,20 @@ function ohneFlache(netz) {
     if (T.length > netz.tri.length * 2 + 3000) break;
   }
   return { pos: P, tri: T.filter((_, i) => T[i - (i % 3)] >= 0) };
+}
+
+// Dreiecke als Punktlisten ([[a, b, c], …], z. B. aus dem Einlagen
+// Generator) zu einem Netz mit gemeinsamen Punkten (auf 0.0001 mm gerundet)
+export function trisZuNetz(tris) {
+  const ids = new Map(), pos = [], tri = [];
+  const id = (p) => {
+    const k = p.map((v) => Math.round(v * 1e4)).join(",");
+    let i = ids.get(k);
+    if (i === undefined) { i = pos.length / 3; ids.set(k, i); pos.push(p[0], p[1], p[2]); }
+    return i;
+  };
+  for (const [a, b, c] of tris) { const i = id(a), j = id(b), k = id(c); if (i !== j && j !== k && i !== k) tri.push(i, j, k); }
+  return { pos, tri };
 }
 
 // netze: ein Netz oder eine Liste (z. B. Distanzstücke), name: Dateiname ohne Endung

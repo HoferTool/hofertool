@@ -1,3 +1,4 @@
+import re
 # Einlagen Gen (created by Ecker) (1.306.0, Wunsch Patrick 30. Oktober 2026):
 # Werkzeug-Konturscanner als eigener Reiter, im Rahmen aus public/einlagen/,
 # Farben wie die App, earcut ohne Netz, Bedienung darin zählt gegen das
@@ -71,6 +72,15 @@ with sync_playwright() as p:
     with pg.expect_download(timeout=30000) as dl:
         f.click("#layExportStl")
     pruefe(dl.value.suggested_filename.endswith(".stl") and os.path.getsize(dl.value.path()) > 1000, "STL wird gespeichert: " + dl.value.suggested_filename)
+    # STEP (1.1183.0): gleicher Körper fürs CAD; jede Kante genau einmal je Richtung = Hülle geschlossen
+    with pg.expect_download(timeout=30000) as dl:
+        f.click("#layExportStep")
+    st = open(dl.value.path(), encoding="ascii").read()
+    kn = {}
+    for k, o in re.findall(r"ORIENTED_EDGE\('',\*,\*,(#\d+),\.(T|F)\.", st): kn.setdefault(k, []).append(o)
+    offen = sum(1 for v in kn.values() if sorted(v) != ["F", "T"])
+    pruefe(dl.value.suggested_filename.endswith(".step") and st.startswith("ISO-10303-21;") and "MANIFOLD_SOLID_BREP" in st and kn and offen == 0,
+           "STEP wird gespeichert: %s, %d Kanten, %d offen" % (dl.value.suggested_filename, len(kn), offen))
     f.click("#stepContour"); pg.wait_for_timeout(800)
     if BILD: pg.screenshot(path=BILD + "-pc.png")
     pruefe(not pf, "keine Skriptfehler: %s" % pf[:2])

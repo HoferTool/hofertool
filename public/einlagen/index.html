@@ -701,9 +701,10 @@ header.bar { align-items: center; }
           <div class="btnrow">
             <button class="btn primary" id="layExport3mf" type="button">3MF</button>
             <button class="btn primary" id="layExportStl" type="button">STL</button>
+            <button class="btn" id="layExportStep" type="button" title="Für das CAD (z. B. SolidWorks, Inventor, Fusion)">STEP</button>
             <button class="btn" id="layExportSvg" type="button">SVG</button>
           </div>
-          <p class="help">3MF und STL enthalten den kompletten Grundkörper mit allen Taschen und der Beschriftung und gehen direkt in den Slicer (3MF ist kleiner und kennt die Masseinheit mm). Erlaubt die Umgebung keine .stl-Dateien, kommt sie als ZIP. Im SVG sind die Taschen nach Tiefe gruppiert.</p>
+          <p class="help">3MF und STL enthalten den kompletten Grundkörper mit allen Taschen und der Beschriftung und gehen direkt in den Slicer (3MF ist kleiner und kennt die Masseinheit mm). Erlaubt die Umgebung keine .stl-Dateien, kommt sie als ZIP. Im SVG sind die Taschen nach Tiefe gruppiert. STEP ist für das CAD: gleiche Form, Flächen aus Dreiecken.</p>
           <div class="btnrow">
             <button class="btn small" id="layToolSave" type="button" disabled>Gewähltes Werkzeug als Datei</button>
             <button class="btn small" id="layToolsZip" type="button">Alle als ZIP</button>
@@ -3827,6 +3828,31 @@ $("layExport3mf").addEventListener("click", () => {
   let z;
   try { z = build3MF(); } catch (err) { console.error(err); toast(err.message || "Das 3D-Modell konnte nicht erzeugt werden."); return; }
   saveFile(layNameSafe() + ".3mf", z, "model/3mf");
+});
+// STEP (seit 1.1183.0, Patrick: „beim Einlagen Generator auch eine STEP-Datei“):
+// derselbe Körper wie im STL, als feste Körper aus ebenen Dreiecksflächen.
+// Der Schreiber kommt aus der App (step.js neben dieser Seite) und wird erst
+// beim ersten Klick geladen.
+let stepP = null;
+function stepLaden() {
+  if (window.hoferStep) return Promise.resolve(window.hoferStep);
+  if (!stepP) stepP = new Promise((gut, schlecht) => {
+    const s = document.createElement("script");
+    s.src = "step.js";
+    s.onload = () => (window.hoferStep ? gut(window.hoferStep) : schlecht(new Error("STEP-Teil fehlt")));
+    s.onerror = () => { stepP = null; schlecht(new Error("STEP-Teil konnte nicht geladen werden")); };
+    document.head.appendChild(s);
+  });
+  return stepP;
+}
+$("layExportStep").addEventListener("click", async () => {
+  if (!lay.items.length) { toast("Noch keine Werkzeuge in der Einlage."); return; }
+  let st;
+  try {
+    const { stepText, trisZuNetz } = await stepLaden();
+    st = stepText(trisZuNetz(buildTris()), layNameSafe());
+  } catch (err) { console.error(err); toast(err.message || "Die STEP-Datei konnte nicht erzeugt werden."); return; }
+  saveFile(layNameSafe() + ".step", new TextEncoder().encode(st), "model/step");
 });
 $("layExportStl").addEventListener("click", () => {
   if (!lay.items.length) { toast("Noch keine Werkzeuge in der Einlage."); return; }
