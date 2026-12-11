@@ -19831,3 +19831,6 @@ body.dunkel .pm-anweisung { background: #22301a; }
 .pb-verlauf__tabelle { width: 100%; border-collapse: collapse; table-layout: auto; }
 .pb-verlauf__tabelle th, .pb-verlauf__tabelle td { text-align: left; vertical-align: top; padding: 2px 6px 2px 0; border-bottom: 1px solid #e6ebf0; overflow-wrap: anywhere; }
 .pb-verlauf__aend { line-height: 1.35; }
+
+/* Endgültiger Prüfbericht nach Produktionsende (seit 1.1180.0) */
+.pb-endgueltig { display: inline-block; padding: 6px 10px; border-radius: 6px; background: #eef2f6; border: 1px solid #c9d3dd; color: #1a2530; font-size: 13px; }

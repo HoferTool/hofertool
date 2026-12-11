@@ -2566,3 +2566,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1177.0** (10. Dezember 2026, Patrick): Handy und iPad bleiben in allen Apps angemeldet (keine Abmeldung nach 5 Minuten oder 4 Stunden, Anmeldung immer gemerkt); PC und Stempel-Terminal wie bisher. Prüfstand `mobil_angemeldet.py`.
 
 - **1.1179.0** (10. Dezember 2026, Patrick): Prüfprotokolle auditfest: Änderungsverlauf aus der Datenbank (wer, wann, alt → neu, Wieder-Öffnen, Löschen) unten im Protokoll; Löschen nur Admins, „Gelöschte Protokolle“ mit Wiederherstellen. Lieferschein und Beilagen zeigen einen Hinweis, wenn die Endkontrolle zum FA fehlt, offen oder n.i.O. ist (sperrt nicht). SQL `sql/pruefprotokoll-verlauf.sql` eingespielt. Prüfstand `pb_verlauf.py`, `erp_ls_endkontrolle.py`.
+
+- **1.1180.0** (11. Dezember 2026, Patrick): Abgeschlossene Prüfprotokolle nur noch mit Pflicht-Grund änderbar (Wieder bearbeiten, FA ändern, Keyence), Grund im Änderungsverlauf; nach Produktionsende (Auftrag fertig) endgültig gesperrt, auch in der Datenbank (`sql/pruefprotokoll-sperre.sql`, eingespielt). Prüfstand `pb_verlauf.py` erweitert.

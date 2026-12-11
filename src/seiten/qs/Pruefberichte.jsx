@@ -466,10 +466,41 @@ const VERLAUF_FELD = { hoco_nr: "HOCO Nr.", fa_nr: "FA Nr.", job_id: "Auftrag", 
 
 export async function verlaufLaden(id) {
   try {
-    const r = await alt.zeitlimit(alt.db.from("pruefprotokoll_verlauf").select("id, was, am, von_name, aenderungen")
+    const r = await alt.zeitlimit(alt.db.from("pruefprotokoll_verlauf").select("*")
       .eq("protokoll_id", id).order("am", { ascending: true }).limit(500), 15000, "Änderungsverlauf");
     return r.error ? [] : r.data || [];
   } catch { return []; }
+}
+
+// ---------- Sperre abgeschlossener Berichte (seit 1.1180.0) ----------
+// Patrick 11. Dezember 2026: „wenn ein bericht abgeschlossen wird, soll man es nicht ändern
+// können, wen trotzdem, dan muess dokumentiert werden warum, dan möglich, bei berichten, bei
+// denen die produktion durch ist, soll es gar nicht möglich sein dort was zu ändern“.
+// Die Datenbank prüft dasselbe (sql/pruefprotokoll-sperre.sql); die App fragt vorher.
+export async function produktionDurch(p) {
+  if (!p) return false;
+  try {
+    if (p.job_id) {
+      const r = await alt.db.from("jobs").select("plan_status").eq("id", p.job_id).maybeSingle();
+      return !!(r && r.data && r.data.plan_status === "fertig");
+    }
+    const fa = String(p.fa_nr || "").trim();
+    if (!fa) return false;
+    const r = await alt.db.from("jobs").select("plan_status").eq("fa_nr", fa);
+    const l = (r && r.data) || [];
+    return l.length > 0 && l.every((j) => j.plan_status === "fertig");
+  } catch { return false; }
+}
+const GESPERRT_TEXT = "Die Produktion ist abgeschlossen, der Bericht ist endgültig und lässt sich nicht mehr ändern.";
+// Fragt nach dem Grund; gibt den Kopf-Zusatz { aenderung_grund } zurück oder null (abgebrochen/gesperrt)
+export async function grundFragen(p, was) {
+  if (await produktionDurch(p)) { alt.meldung(GESPERRT_TEXT, "warn"); return null; }
+  const e = await alt.dialogFelder({ titel: "Abgeschlossenen Bericht ändern",
+    text: artName(p.kopf).name + " " + p.hoco_nr + (p.fa_nr ? " · FA " + p.fa_nr : "") + " ist abgeschlossen. " + was + " geht nur mit Grund; er steht im Änderungsverlauf.",
+    felder: [{ name: "grund", label: "Warum?", pflicht: true }], bestaetigen: "Mit Grund ändern" });
+  const text = e && String(e.grund || "").trim();
+  if (!text) return null;
+  return { aenderung_grund: { text, am: new Date().toISOString() } };
 }
 
 const verlaufWert = (feld, v) => {
@@ -516,7 +547,7 @@ function ProtokollVerlauf({ w }) {
     <section className="pb-verlauf" id="pb-verlauf">
       <h3>Änderungsverlauf</h3>
       <table className="pb-verlauf__tabelle">
-        <thead><tr><th>Wann</th><th>Wer</th><th>Was</th><th>Änderung (alt → neu)</th></tr></thead>
+        <thead><tr><th>Wann</th><th>Wer</th><th>Was</th><th>Grund</th><th>Änderung (alt → neu)</th></tr></thead>
         <tbody>
           {liste.map((v) => {
             const aend = (v.aenderungen || []).flatMap((a) => verlaufZeilen(a, zeilen));
@@ -524,6 +555,7 @@ function ProtokollVerlauf({ w }) {
               <td className="nowrap">{zeitText(v.am)}</td>
               <td>{v.von_name || "?"}</td>
               <td className="nowrap">{VERLAUF_WAS[v.was] || v.was}</td>
+              <td data-pbverlaufgrund="">{v.grund || ""}</td>
               <td>{aend.length ? aend.map(([n, a, b], i) => <div key={i} className="pb-verlauf__aend"><b>{n}:</b> {a} → {b}</div>)
                 : v.was === "wieder_abgeschlossen" ? <span className="klein">keine Änderung</span> : null}</td>
             </tr>;
@@ -597,6 +629,9 @@ async function ohneFaAnlegen(protokolle, hoco, artWahl) {
 // Protokoll (offen oder abgeschlossen) einem Auftrag zuweisen, die Zuweisung ändern
 // oder lösen. Gibt die neuen Felder zurück, null bei Abbruch.
 export async function faZuweisen(p) {
+  // Abgeschlossen: nur mit Grund, nach Produktionsende gar nicht (seit 1.1180.0)
+  let zusatz = {};
+  if (p.abgeschlossen_am) { zusatz = await grundFragen(p, "Die FA-Zuweisung ändern"); if (!zusatz) return null; }
   const r = await alt.db.from("jobs").select(JOB_SPALTEN).eq("job_number", p.hoco_nr)
     .order("planned_from", { ascending: false }).limit(60);
   if (r.error) { alt.meldung(fehlerText(r.error), "fehler"); return null; }
@@ -627,7 +662,7 @@ export async function faZuweisen(p) {
     neu = { job_id: j ? j.id : null, fa_nr: e.fa };
   } else { alt.meldung("Bitte einen Auftrag wählen oder eine FA Nr. eintippen.", "warn"); return null; }
   // Leere Kopffelder aus dem Auftrag füllen, Eingetragenes bleibt
-  const kopf = { ...(p.kopf || {}) };
+  const kopf = { ...(p.kopf || {}), ...zusatz };
   if (j) {
     if (!kopf.maschine && name.get(j.machine_id)) kopf.maschine = name.get(j.machine_id);
     if (!kopf.material && materialText(j)) kopf.material = materialText(j);
@@ -1572,6 +1607,10 @@ function Protokoll({ p, zurueck }) {
   const [stand, setStand] = useState("");
   const zu = !!w.abgeschlossen_am;
   const schreibt = darf() && !zu;
+  // Produktion durch: abgeschlossener Bericht endgültig (seit 1.1180.0)
+  const [durch, setDurch] = useState(false);
+  useEffect(() => { let weg = false; produktionDurch(w).then((x) => { if (!weg) setDurch(x); }); return () => { weg = true; }; }, [w.job_id || "", w.fa_nr || "", w.abgeschlossen_am || ""]);
+  const endgueltig = zu && durch;
   const art = w.kopf.art || "erstteil";
   // Ohne die Werkstoff-Zeile; deren Text steht oben in der Material-Zeile (seit 1.1113.0)
   const zeilen = mitPmIst(ohneWerkstoff(w.kopf.zeilen), w.kopf);
@@ -1715,7 +1754,9 @@ function Protokoll({ p, zurueck }) {
     // Patrick 4. Dezember 2026: „wenn man noch was vergessen hat … per Rückgängig oder Ctrl Z
     // wieder öffnen, aber nicht alles löschen, die Einträge behalten“)
     // Als letzter Schritt gemerkt (nach Ausbuchen und „läuft“), damit das erste Strg + Z genau das tut.
-    const offenMerken = () => { if (alt.merkeSchritt && alt.rueckSetz) alt.merkeSchritt("Prüfprotokoll " + hoco + " abgeschlossen",
+    // Nach Produktionsende ist der Bericht sofort endgültig, darum dann kein Rückgängig (seit 1.1180.0)
+    const fertigDurch = await produktionDurch(n);
+    const offenMerken = () => { if (!fertigDurch && alt.merkeSchritt && alt.rueckSetz) alt.merkeSchritt("Prüfprotokoll " + hoco + " abgeschlossen",
       [alt.rueckSetz("pruefprotokolle", { abgeschlossen_am: null }, { id: n.id })]); };
     if (masseOk) {
       try {
@@ -1751,9 +1792,12 @@ function Protokoll({ p, zurueck }) {
     offenMerken();
     alt.meldung("Protokoll abgeschlossen", "gut");
   };
+  // Wieder bearbeiten nur mit Grund (seit 1.1180.0)
   const wiederOeffnen = async () => {
-    const n = { ...w, abgeschlossen_am: null };
-    if (await speichern(n)) setW(n);
+    const z = await grundFragen(w, "Wieder bearbeiten");
+    if (!z) return;
+    const n = { ...w, abgeschlossen_am: null, kopf: { ...w.kopf, ...z } };
+    if (await speichern(n)) { setW(n); alt.meldung("Bericht wieder offen, Grund steht im Verlauf.", "gut"); }
   };
   const loeschen = async () => {
     clearTimeout(timer.current); timer.current = null;
@@ -1805,7 +1849,7 @@ function Protokoll({ p, zurueck }) {
         <button type="button" className="knopf knopf--klein" id="pb-vorlage-oeffnen" title="Prüfvorlage dieser HOCO Nr. öffnen (Masse, Prüfmittel)" onClick={() => setVorlageOffen(true)}>Vorlage öffnen</button>
         <ZeichnungKnopf hoco={hoco} />
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
-        {darf() ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
+        {darf() && !endgueltig ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
         {/* Löschen nur noch Admins (seit 1.1179.0, auditfest) */}
         {alt.istAdmin() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
       </div>
@@ -1869,12 +1913,13 @@ function Protokoll({ p, zurueck }) {
             <label>Visum<VisumWahl wert={w.visum || ""} aus={!schreibt} setzen={(v) => setzen("visum", v)} /></label>
           </div>
           {darf() ? (zu
-            ? <button type="button" className="knopf" onClick={wiederOeffnen}>Wieder bearbeiten</button>
+            ? (endgueltig ? <span className="pb-endgueltig" id="pb-endgueltig">🔒 {GESPERRT_TEXT}</span>
+              : <button type="button" className="knopf" id="pb-wieder" onClick={wiederOeffnen}>Wieder bearbeiten (mit Grund)</button>)
             : <button type="button" className="knopf knopf--haupt" id="pb-abschliessen" onClick={abschliessen}>Abschliessen</button>) : null}
           {zu ? <span className="klein">Abgeschlossen {zeitText(w.abgeschlossen_am)}</span> : null}
         </div>
         <AbschlussBlock w={w} geschw={geschw} hinweisSetzen={schreibt ? (v) => kopfSetzen("hinweis", v) : null} />
-        <KeyenceAnhang w={w} hoco={hoco} schreibt={darf()} setW={setW} />
+        <KeyenceAnhang w={w} hoco={hoco} schreibt={darf() && !endgueltig} setW={setW} />
         <ProtokollVerlauf w={w} />
         {sig ? <UnterschriftFenster visum0={w.visum || ""} fertig={sig} /> : null}
       </div>
@@ -2094,16 +2139,20 @@ function KeyenceAnhang({ w, hoco, schreibt, setW }) {
   }, [schluessel]);
   const zuweisen = async (mid, an) => {
     try {
-      const kopf = await keyenceZuweisen(w, mid, an);
-      setW((x) => ({ ...x, kopf: { ...x.kopf, keyence: kopf.keyence } }));
+      const z = w.abgeschlossen_am ? await grundFragen(w, an ? "Einen Keyence-Bericht anfügen" : "Einen Keyence-Bericht entfernen") : {};
+      if (!z) return;
+      const kopf = await keyenceZuweisen(w, mid, an, z);
+      setW((x) => ({ ...x, kopf: { ...x.kopf, keyence: kopf.keyence, ...(kopf.aenderung_grund ? { aenderung_grund: kopf.aenderung_grund } : {}) } }));
     } catch (f) { alt.meldung("Ging nicht: " + fehlerText(f), "fehler"); }
   };
   // Seit 1.1095.0 dieselbe Liste wie im Reiter QS → Keyence Berichte (alle
   // Berichte, nach HOCO Nr., mit Suche); angehakte werden zusammen angefügt
   const anfuegen = async (haken) => {
     try {
-      const kopf = await keyenceZuweisenMehrere(w, haken);
-      setW((x) => ({ ...x, kopf: { ...x.kopf, keyence: kopf.keyence } }));
+      const z = w.abgeschlossen_am ? await grundFragen(w, "Keyence-Berichte anfügen") : {};
+      if (!z) return;
+      const kopf = await keyenceZuweisenMehrere(w, haken, z);
+      setW((x) => ({ ...x, kopf: { ...x.kopf, keyence: kopf.keyence, ...(kopf.aenderung_grund ? { aenderung_grund: kopf.aenderung_grund } : {}) } }));
       alt.meldung(haken.length === 1 ? "Keyence-Bericht angefügt" : haken.length + " Keyence-Berichte angefügt", "gut");
       setWahl(false);
     } catch (f) { alt.meldung("Ging nicht: " + fehlerText(f), "fehler"); throw f; }

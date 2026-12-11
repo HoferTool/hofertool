@@ -160,10 +160,11 @@ export async function protokolleFuerHoco(hoco) {
 }
 
 // Bericht einem Protokoll anfügen oder wegnehmen; mit Rückgängig
-export async function keyenceZuweisen(p, mid, an) {
+// zusatz: Kopf-Zusatz, z. B. { aenderung_grund } bei abgeschlossenen Protokollen (seit 1.1180.0)
+export async function keyenceZuweisen(p, mid, an, zusatz = {}) {
   const alt_ = Array.isArray((p.kopf || {}).keyence) ? p.kopf.keyence : [];
   const neu = an ? (alt_.includes(mid) ? alt_ : [...alt_, mid]) : alt_.filter((x) => x !== mid);
-  const kopf = { ...(p.kopf || {}), keyence: neu };
+  const kopf = { ...(p.kopf || {}), ...zusatz, keyence: neu };
   const { error } = await alt.db.from("pruefprotokolle").update({ kopf }).eq("id", p.id);
   if (error) throw error;
   alt.merkeSchritt(an ? "Keyence-Bericht angefügt" : "Keyence-Bericht entfernt",
@@ -186,10 +187,10 @@ export async function keyencePdfMehrere(liste) {
 
 // Mehrere Berichte in einem Schritt einem Protokoll anfügen (ein Speichern,
 // ein Rückgängig). Gibt den neuen Kopf zurück.
-export async function keyenceZuweisenMehrere(p, mids) {
+export async function keyenceZuweisenMehrere(p, mids, zusatz = {}) {
   const alt_ = Array.isArray((p.kopf || {}).keyence) ? p.kopf.keyence : [];
   const neu = [...alt_, ...mids.filter((x) => !alt_.includes(x))];
-  const kopf = { ...(p.kopf || {}), keyence: neu };
+  const kopf = { ...(p.kopf || {}), ...zusatz, keyence: neu };
   const { error } = await alt.db.from("pruefprotokolle").update({ kopf }).eq("id", p.id);
   if (error) throw error;
   alt.merkeSchritt(mids.length === 1 ? "Keyence-Bericht angefügt" : mids.length + " Keyence-Berichte angefügt",

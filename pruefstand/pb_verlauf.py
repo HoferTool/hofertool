@@ -15,10 +15,14 @@ SAAT = """
 TEST.daten.pruefprotokolle = [{ id: 'pv1', hoco_nr: '99999-0007', fa_nr: null, job_id: null,
   kopf: { art: 'endkontrolle', ohne_fa: true, zeilen: [{ id: 'n1', nr: '1', soll: '5.0 ±0.1' }, { id: 'n2', nr: '2', soll: '8.0 ±0.1' }] },
   werte: { n1: ['5.0', '5.05'], n2: ['8.0'] }, entscheid: 'freigabe', visum: 'RJ', datum: '2026-12-10',
-  erstellt_am: '2026-12-10T07:00:00Z', abgeschlossen_am: '2026-12-10T09:00:00Z' }];
+  erstellt_am: '2026-12-10T07:00:00Z', abgeschlossen_am: '2026-12-10T09:00:00Z' },
+  { id: 'pv3', hoco_nr: '99999-0009', fa_nr: null, job_id: null, kopf: { art: 'erstteil', ohne_fa: true, zeilen: [] }, werte: {},
+  entscheid: 'freigabe', visum: 'RJ', datum: '2026-12-09', erstellt_am: '2026-12-09T07:00:00Z', abgeschlossen_am: '2026-12-09T09:00:00Z' }];
+TEST.daten.jobs.push({ id: 'jf1', job_number: '99999-0007', fa_nr: '2026000777', plan_status: 'fertig', planned_from: '2026-11-01', ended_at: '2026-12-01T10:00:00Z', target_quantity: 100 });
 TEST.daten.pruefprotokoll_verlauf = [
   { id: 1, protokoll_id: 'pv1', was: 'abgeschlossen', am: '2026-12-10T08:00:00Z', von_name: 'Ramona Test', aenderungen: [] },
   { id: 2, protokoll_id: 'pv1', was: 'geoeffnet', am: '2026-12-10T08:30:00Z', von_name: 'Flavia Test', aenderungen: [] },
+  { id: 5, protokoll_id: 'pv1', was: 'geoeffnet', am: '2026-12-10T08:31:00Z', von_name: 'Flavia Test', grund: 'Mass 1 falsch abgelesen', aenderungen: [] },
   { id: 3, protokoll_id: 'pv1', was: 'wieder_abgeschlossen', am: '2026-12-10T09:00:00Z', von_name: 'Flavia Test',
     aenderungen: [{ feld: 'werte.n1', alt: ['5.0', '5.2'], neu: ['5.0', '5.05'] }, { feld: 'entscheid', alt: 'nacharbeit', neu: 'freigabe' }] },
   { id: 4, protokoll_id: 'weg1', hoco_nr: '99999-0008', fa_nr: '2026000999', was: 'geloescht', am: '2026-12-10T10:00:00Z', von_name: 'Admin Test',
@@ -50,6 +54,29 @@ with sync_playwright() as p:
     pruefe("Mass 1 (5.0 ±0.1), Teil 2: 5.2 → 5.05" in t, "Messwert alt → neu je Teil")
     pruefe("Prüf-Entscheid: Nacharbeit / Sortieren → Freigabe" in t, "Entscheid alt → neu lesbar")
     pruefe(pg.locator("#pb-loeschen").count() == 1, "Admin sieht Löschen")
+    pruefe("Mass 1 falsch abgelesen" in t, "Grund steht im Verlauf")
+    # 1.1180.0: FA ändern am abgeschlossenen Bericht nur mit Grund; danach Produktion durch = endgültig
+    pg.click("#pb-fa-zuweisen"); pg.wait_for_selector(".dialog-huelle input"); pg.wait_for_timeout(200)
+    pruefe("nur mit Grund" in pg.inner_text(".dialog-huelle"), "FA ändern fragt nach dem Grund")
+    pg.locator(".dialog-huelle input").first.fill("Falscher FA erfasst")
+    pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(600)
+    pg.locator(".dialog-huelle select").first.select_option("jf1")
+    pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(1200)
+    d = pg.evaluate("() => TEST.daten.pruefprotokolle.find(x => x.id === 'pv1')")
+    pruefe(d["job_id"] == "jf1" and (d["kopf"].get("aenderung_grund") or {}).get("text") == "Falscher FA erfasst", "Grund mit der Änderung gespeichert")
+    pg.wait_for_selector("#pb-endgueltig", timeout=5000)
+    pruefe(pg.locator("#pb-wieder").count() == 0 and pg.locator("#pb-fa-zuweisen").count() == 0, "Produktion durch: kein Wieder bearbeiten, kein FA ändern")
+    pg.click("[data-esc-zurueck]"); pg.wait_for_timeout(600)
+    # Wieder bearbeiten mit Grund
+    pg.click("[data-pbohnefa='pv3']"); pg.wait_for_selector("#pb-wieder", timeout=8000)
+    pg.click("#pb-wieder"); pg.wait_for_selector(".dialog-huelle input"); pg.wait_for_timeout(200)
+    pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(400)
+    pruefe(pg.evaluate("() => !!TEST.daten.pruefprotokolle.find(x => x.id === 'pv3').abgeschlossen_am"), "ohne Grund bleibt es abgeschlossen")
+    if pg.locator(".dialog-huelle input").count():
+        pg.locator(".dialog-huelle input").first.fill("Visum fehlte")
+        pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(800)
+    d = pg.evaluate("() => TEST.daten.pruefprotokolle.find(x => x.id === 'pv3')")
+    pruefe(not d["abgeschlossen_am"] and (d["kopf"].get("aenderung_grund") or {}).get("text") == "Visum fehlte", "Wieder bearbeiten mit Grund öffnet")
     pg.click("[data-esc-zurueck]"); pg.wait_for_timeout(600)
     pg.click("#pb-geloeschte"); pg.wait_for_timeout(800)
     t = pg.inner_text(".dialog-huelle")
