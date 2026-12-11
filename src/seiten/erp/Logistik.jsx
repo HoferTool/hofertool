@@ -124,6 +124,7 @@ function lagerVon(d, p) {
   return { plaetze, menge: e.reduce((s2, x) => s2 + x.menge, 0) };
 }
 
+// Schrift und Zeilenabstand seit 1.1186.1 grösser (Patrick 11. Dezember 2026: „zu klein dargestellt“)
 function lieferplanDrucken(d, liste, von, bis) {
   const esc = alt.esc;
   const jetzt = new Date();
@@ -141,12 +142,12 @@ function lieferplanDrucken(d, liste, von, bis) {
       }).join("") + "</tbody>";
   }).join("");
   let roh = "<!doctype html><html><head><meta charset='utf-8'><title>Offene Lieferungen</title><style>"
-    + "body{font:9pt Arial,sans-serif;margin:0;color:#111}h1{font-size:16pt;margin:0;font-weight:700}"
-    + ".kopf{display:flex;align-items:baseline;gap:12mm;margin-bottom:4mm}.kopf b{font-size:11pt}.kopf .druck{margin-left:auto;font-size:8.5pt}"
-    + "table.ol{width:100%;border-collapse:collapse}table.ol thead th{border-bottom:1.5px solid #111;text-align:left;padding:3px 4px;font-size:8.5pt}"
-    + "table.ol td{padding:2px 4px;vertical-align:bottom}.r{text-align:right}th.r{text-align:right}.lo{max-width:28mm;overflow:hidden;white-space:nowrap}"
-    + ".kunde td{font-weight:700;font-size:10pt;padding-top:9px}.gr{page-break-inside:avoid}"
-    + ".linie{display:block;border-bottom:1px solid #111;height:12px;min-width:30mm}.test{color:#b00;font-weight:bold}@media print{.test{display:none}}"
+    + "body{font:11pt Arial,sans-serif;margin:0;color:#111}h1{font-size:18pt;margin:0;font-weight:700}"
+    + ".kopf{display:flex;align-items:baseline;gap:12mm;margin-bottom:4mm}.kopf b{font-size:12.5pt}.kopf .druck{margin-left:auto;font-size:10pt}"
+    + "table.ol{width:100%;border-collapse:collapse}table.ol thead th{border-bottom:1.5px solid #111;text-align:left;padding:4px 5px;font-size:10.5pt}"
+    + "table.ol td{padding:6px 5px 5px;vertical-align:bottom;line-height:1.35}.r{text-align:right}table.ol thead th.r{text-align:right}.lo{max-width:28mm;overflow:hidden;white-space:nowrap}"
+    + ".kunde td{font-weight:700;font-size:12.5pt;padding-top:14px}.gr{page-break-inside:avoid}"
+    + ".linie{display:block;border-bottom:1px solid #111;height:16px;min-width:30mm}.test{color:#b00;font-weight:bold}@media print{.test{display:none}}"
     + "</style></head><body><!--INHALT--><p class='test'>TESTVERSION ERP</p>"
     + "<div class='kopf'><h1>Offene Lieferungen</h1><b>von " + datumText(von) + "</b><b>bis " + datumText(bis) + "</b>"
     + "<span class='druck'>Druck: " + datumText(jetzt.toISOString().slice(0, 10)) + " / " + jetzt.toTimeString().slice(0, 5) + "</span></div>"
