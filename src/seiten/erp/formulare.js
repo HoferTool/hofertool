@@ -864,7 +864,7 @@ function beDruckenBlatt(d, b) {
     const a = d.artikelMap.get(x.artikel_id);
     const ai = artikelInfo(d, a, x);
     const xd = x.daten || {};
-    // ZA extern (seit 1.1184.0, Patrick 11. Dezember 2026): der Name des Arbeitsgangs (z. B. MECHAEXT012) wird
+    // ZA extern (seit 1.1185.0, Patrick 11. Dezember 2026): der Name des Arbeitsgangs (z. B. MECHAEXT012) wird
     // nicht gedruckt, die Beschreibung (z. B. Trowalisieren) steht unter Bearbeitungsvorschrift. Ältere
     // Positionen haben „Code Beschreibung“ im Positionstext: dann ohne den Code.
     const fl = !!(xd.fremdleistung || bd.fremdleistung);

@@ -47,7 +47,7 @@ async function laden() {
     alt.db.from("erp_bewegungen").select("beleg_id, position_id, menge, art").in("beleg_id", ids).eq("art", "fertig"),
     alt.db.from("erp_belege").select("id, nr, status, daten").eq("typ", "bestellung").neq("status", "storniert"),
   ]);
-  // Seit 1.1184.0 kann FA und Arbeitsgang auch an der Position stehen: alle Bestellungen ZA extern holen
+  // Seit 1.1185.0 kann FA und Arbeitsgang auch an der Position stehen: alle Bestellungen ZA extern holen
   const za = (zaR.data || []).filter((b) => (b.daten || {}).fremdleistung);
   const zaPos = za.length ? ((await alt.db.from("erp_positionen").select("id, beleg_id, menge, daten").in("beleg_id", za.map((b) => b.id))).data || []) : [];
   const zaEin = zaPos.length ? ((await alt.db.from("erp_bewegungen").select("position_id, menge").in("position_id", zaPos.map((p) => p.id)).eq("art", "eingang")).data || []) : [];

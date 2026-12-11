@@ -1,6 +1,6 @@
 // Zuordnung Bestellung ZA extern → FA und Arbeitsgang (klein, damit QS und FA-Stand es ohne das ERP laden)
 
-// FA und Arbeitsgang einer Position einer Bestellung ZA extern. Seit 1.1184.0 kann eine Bestellung
+// FA und Arbeitsgang einer Position einer Bestellung ZA extern. Seit 1.1185.0 kann eine Bestellung
 // Positionen aus mehreren FAs haben (Positionen hinzufügen): dann stehen FA und Arbeitsgang an der
 // Position (daten.fa_id, fa_nr, ag_pos), sonst gilt der Kopf wie bisher.
 export function zaZuordnung(b, p) {

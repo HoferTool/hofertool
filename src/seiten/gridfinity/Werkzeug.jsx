@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { alt } from "../../bruecke.jsx";
 import { useEntwurfZurueck } from "../../teile/lokalZurueck.js";
+import { stepEinlageGeo } from "./stepEinlage.js";
 import Schublade, { SCHUBLADE_VORGABE, schubladePruefen } from "./Schublade.jsx";
 import {
   BOX_VORGABE, PLATTE_VORGABE, boxPruefen, plattePruefen, boxMasse, platteMasse,
@@ -330,12 +331,22 @@ export default function Werkzeug() {
   const [einlageGeo, setEinlageGeo] = useState(null);
   const [einlageText, setEinlageText] = useState("");
   const einlageId = boxFest.einlage && boxFest.einlage.id;
+  // STEP-Einlage: neu rechnen, wenn sie gedreht wird
+  const einlageDreh = boxFest.einlage && boxFest.einlage.art === "step" ? boxFest.einlage.dreh.join(",") : "";
   const bmFest = boxMasse(boxFest);
   useEffect(() => {
     if (!einlageId || stand.art !== "box") { setEinlageGeo(null); setEinlageText(""); return undefined; }
     let weg = false;
     (async () => {
       setEinlageText("Einlage wird gerechnet …");
+      if (boxFest.einlage.art === "step") {
+        try {
+          const g = await stepEinlageGeo(boxFest.einlage);
+          if (weg) return;
+          setEinlageGeo({ ...g, step: true, roh: { W: g.W, H: g.H, T: g.T } }); setEinlageText("");
+        } catch (f) { if (!weg) { setEinlageGeo(null); setEinlageText("STEP-Datei nicht gelesen: " + (f.message || f)); } }
+        return;
+      }
       const { data, error } = await alt.db.from("einlagen").select("id, name, daten").eq("id", einlageId).maybeSingle();
       if (weg) return;
       if (error || !data || !data.daten || !data.daten.base) { setEinlageGeo(null); setEinlageText("Die Einlage gibt es nicht mehr."); return; }
@@ -351,10 +362,47 @@ export default function Werkzeug() {
     })();
     return () => { weg = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [einlageId, stand.art, bmFest.W, bmFest.D]);
+  }, [einlageId, einlageDreh, stand.art, bmFest.W, bmFest.D]);
   async function einlagenLaden() {
     const { data, error } = await alt.db.from("einlagen").select("id, name, geaendert_am").order("geaendert_am", { ascending: false }).limit(300);
     setEinlagen(error ? [] : data || []);
+  }
+  // STEP-Datei als Einlage (seit 1.1184.0): hochladen, lesen, Box passend machen
+  const [stepLaeuft, setStepLaeuft] = useState(false);
+  async function stepEinsetzen(einl) {
+    setStepLaeuft(true);
+    try {
+      const g = await stepEinlageGeo(einl);
+      const nx = Math.min(10, felderFuer(g.W)), ny = Math.min(10, felderFuer(g.H));
+      const u = Math.min(30, Math.max(1, Math.ceil((EINLAGE_Z + g.T + (stand.box.rand !== false ? 1 : 0)) / GF.einheit - 1e-6)));
+      setEinlagen(null); setGewaehlt(-1);
+      setStand((s) => ({ ...s, box: { ...s.box, nx, ny, u, einlage: einl } }));
+      if (g.W > 10 * GF.raster || g.H > 10 * GF.raster) alt.meldung("Der Körper ist grösser als 10 × 10 Felder; die Box ist so gross wie möglich.", "warn");
+    } catch (f) { alt.meldung("STEP-Datei nicht gelesen: " + (f.message || f), "fehler"); }
+    setStepLaeuft(false);
+  }
+  async function stepWaehlen() {
+    const datei = await new Promise((gut) => {
+      const i = document.createElement("input");
+      i.type = "file"; i.accept = ".step,.stp";
+      i.onchange = () => gut((i.files || [])[0] || null);
+      i.click();
+    });
+    if (!datei) return;
+    if (!/\.(step|stp)$/i.test(datei.name)) { alt.meldung("Bitte eine .step- oder .stp-Datei wählen.", "warn"); return; }
+    setStepLaeuft(true);
+    const sicher = datei.name.replace(/\.(step|stp)$/i, "").replace(/[^A-Za-z0-9_.-]+/g, "-").slice(0, 60) || "einlage";
+    const pfad = "gridfinity/" + Date.now().toString(36) + "-" + sicher + ".step";
+    const up = await alt.db.storage.from("zeichnungen").upload(pfad, datei, { contentType: "model/step", upsert: false });
+    if (up.error) { setStepLaeuft(false); alt.meldung("STEP-Datei nicht abgelegt: " + alt.fehlertext(up.error), "fehler"); return; }
+    const url = alt.db.storage.from("zeichnungen").getPublicUrl(pfad).data.publicUrl;
+    await stepEinsetzen({ id: pfad, name: datei.name.replace(/\.(step|stp)$/i, ""), art: "step", url, dreh: [0, 0, 0] });
+  }
+  function stepDrehen(k) {
+    const e = boxFest.einlage;
+    if (!e || e.art !== "step") return;
+    const dreh = e.dreh.slice(); dreh[k] = (dreh[k] + 1) % 4;
+    stepEinsetzen({ ...e, dreh });
   }
   async function einlageWaehlen(x) {
     const { data, error } = await alt.db.from("einlagen").select("id, name, daten").eq("id", x.id).maybeSingle();
@@ -418,6 +466,7 @@ export default function Werkzeug() {
   }
   // Einlage einer Box rechnen (für die Schublade, ausserhalb des Reiters Box)
   async function einlageGeoHolen(einl, bmx) {
+    if (einl.art === "step") return stepEinlageGeo(einl);
     const { data, error } = await alt.db.from("einlagen").select("id, name, daten").eq("id", einl.id).maybeSingle();
     if (error || !data || !data.daten || !data.daten.base) throw new Error("Einlage „" + (einl.name || "") + "“ gibt es nicht mehr");
     const w = await einlageRechner();
@@ -621,18 +670,25 @@ export default function Werkzeug() {
                 <button type="button" className="gfn-hinzu__knopf" data-gf-einlage-knopf aria-expanded={!!einlagen}
                   onClick={() => (einlagen ? setEinlagen(null) : einlagenLaden())}>{boxFest.einlage ? "Andere Einlage" : "Einlage einsetzen"}</button>
               </div>
+              <div className="gfn-elementknoepfe">
+                <button type="button" className="knopf" data-gf-step-einlage disabled={stepLaeuft} onClick={stepWaehlen}
+                  title="Einen Körper aus dem CAD (.step/.stp) mittig auf den Boden der Box setzen">{stepLaeuft ? "STEP wird gelesen …" : "STEP-Datei einsetzen"}</button>
+              </div>
               {boxFest.einlage ? <>
                 <p className="gfn-text" data-gf-einlage>
                   <b>{boxFest.einlage.name}</b>{einlageGeo && einlageGeo.id === boxFest.einlage.id
-                    ? <> · {mm(einlageGeo.roh.W)} × {mm(einlageGeo.roh.H)} mm, {mm(einlageGeo.roh.T)} mm hoch. Die Taschen sind im Boden der Box.</> : null}
+                    ? <> · {mm(einlageGeo.roh.W)} × {mm(einlageGeo.roh.H)} mm, {mm(einlageGeo.roh.T)} mm hoch. {einlageGeo.step ? "STEP-Körper, mittig auf dem Boden der Box." : "Die Taschen sind im Boden der Box."}</> : null}
                 </p>
                 {einlageGeo && einlageGeo.id === boxFest.einlage.id && (einlageGeo.roh.W > bmFest.W + 0.01 || einlageGeo.roh.H > bmFest.D + 0.01) &&
-                  <p className="gfn-text gfn-warnung" data-gf-einlage-gross>Die Einlage ist grösser als die Box und wird am Rand abgeschnitten.</p>}
+                  <p className="gfn-text gfn-warnung" data-gf-einlage-gross>{einlageGeo.step ? "Der STEP-Körper ist grösser als die Box und ragt hinaus: Box vergrössern oder drehen." : "Die Einlage ist grösser als die Box und wird am Rand abgeschnitten."}</p>}
                 {einlageGeo && einlageGeo.id === boxFest.einlage.id && EINLAGE_Z + einlageGeo.roh.T > bmFest.H - (boxFest.rand ? 1 : 0) + 0.01 &&
                   <p className="gfn-text gfn-warnung">Die Einlage ist höher als die Box: Höhe vergrössern.</p>}
                 {einlageText && <p className="gfn-text">{einlageText}</p>}
+                {boxFest.einlage.art === "step" && <div className="gfn-elementknoepfe" data-gf-step-drehen>
+                  {["X", "Y", "Z"].map((a, k) => <button key={a} type="button" className="knopf" data-gf-step-dreh={a} disabled={stepLaeuft} onClick={() => stepDrehen(k)}>↻ um {a}</button>)}
+                </div>}
                 <button type="button" className="knopf" data-gf-einlage-weg onClick={() => setStand((s) => ({ ...s, box: { ...s.box, einlage: null } }))}>Einlage herausnehmen</button>
-              </> : <p className="gfn-text">Eine gespeicherte Einlage aus dem Einlagen Generator in die Box setzen. Ihre Werkzeugtaschen kommen in den Boden.</p>}
+              </> : <p className="gfn-text">Eine gespeicherte Einlage aus dem Einlagen Generator in die Box setzen. Ihre Werkzeugtaschen kommen in den Boden. Oder mit „STEP-Datei einsetzen“ einen Körper aus dem CAD.</p>}
               {einlagen && <ul className="gfn-liste" data-gf-einlageliste>
                 {einlagen.map((x) => (
                   <li key={x.id}><button type="button" data-gf-einlage-wahl={x.name} onClick={() => einlageWaehlen(x)}>

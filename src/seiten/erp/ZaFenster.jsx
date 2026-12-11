@@ -1,4 +1,4 @@
-// ZA extern anlegen mit eigener Eingabemaske wie beim Lieferschein (seit 1.1184.0, Patrick 11. Dezember 2026:
+// ZA extern anlegen mit eigener Eingabemaske wie beim Lieferschein (seit 1.1185.0, Patrick 11. Dezember 2026:
 // „wenn ich … bei der kachel za extern anlegen auf eine zeile klicke, soll nicht zum erstellen die bestellposition
 // aufgehen. es soll eine eingabemaske wie beim erstellen vom lieferschein aufgehen. die bestellart soll automatisch
 // auf lieferschein/auftrag stehen. Es ist hier immer eine einzelbestellung“).

@@ -198,7 +198,10 @@ export function boxPruefen(b) {
     griff: !!b.griff,
     // seit 1.1127.0 (Patrick: „dass es auch auf der Seite sein kann“)
     griffSeite: GRIFF_SEITEN.includes(b.griffSeite) ? b.griffSeite : "vorne",
-    einlage: b.einlage && b.einlage.id ? { id: String(b.einlage.id), name: String(b.einlage.name || "Einlage") } : null,
+    einlage: b.einlage && b.einlage.id ? { id: String(b.einlage.id), name: String(b.einlage.name || "Einlage"),
+      // STEP-Datei als Einlage (seit 1.1184.0): Adresse der Datei und Drehung in Vierteldrehungen
+      ...(b.einlage.art === "step" && b.einlage.url ? { art: "step", url: String(b.einlage.url),
+        dreh: [0, 1, 2].map((k) => ((Math.round(Number((b.einlage.dreh || [])[k]) || 0) % 4) + 4) % 4) } : {}) } : null,
     elemente: elementePruefen(b.elemente, Math.round(z(b.fx, 1, 20, 1)), Math.round(z(b.fy, 1, 20, 1))),
   };
 }

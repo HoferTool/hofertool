@@ -1166,7 +1166,6 @@ function Material({ k, setze, setK, rechnung, winkalk }) {
           <F label="Ausschuss" einheit="%" id="kalk-ausschuss" platz="0" {...f("ausschuss")} />
         </div>
         <div className="kalk-reihe">
-          <F label="Abmessung" id="kalk-abmessung" text platz="Stange Ø 12.7 x 73.5 geschliffen" {...f("abmessung")} />
           <label className="feld kalk-feld"><span>Spezifisches Gewicht von</span>
             <select id="kalk-spez" value={(SPEZ_GEWICHT.find(([, w]) => z(w) === z(m.dichte)) || [""])[0]}
               onChange={(e) => { const x = SPEZ_GEWICHT.find(([n]) => n === e.target.value); if (x) setze("material.dichte", x[1]); }}>

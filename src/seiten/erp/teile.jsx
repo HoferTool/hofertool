@@ -26,7 +26,7 @@ export function Feld({ f, wert, setzen }) {
   }
   if (f.typ === "liste") return <Liste f={f} wert={wert || []} setzen={setzen} />;
   let eingabe;
-  // Nur anzeigen (seit 1.1184.0, Maske ZA extern): sieht aus wie ein Feld, lässt sich aber nicht ändern
+  // Nur anzeigen (seit 1.1185.0, Maske ZA extern): sieht aus wie ein Feld, lässt sich aber nicht ändern
   if (f.nurLesen) {
     eingabe = <div className="erp-feld-nurlesen" data-erp-feld={f.name}>{v}</div>;
   } else if (f.auswahl) {

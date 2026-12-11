@@ -153,7 +153,7 @@ function PartnerFenster({ start, aussen, p0, art, reiter0, zu }) {
           <Gruppe titel="Bedingungen">
             <KF label="Zahlungsbedingung" name="zahlung" wert={w.zahlung} setzen={set("zahlung")} auswahl={bed("zahlung")} />
             <KF label="Lieferbedingung" name="liefer" wert={w.liefer} setzen={set("liefer")} auswahl={bed("liefer")} />
-            {/* Versandbedingung als Text wie auf den Belegen (seit 1.1184.0, für ZA extern beim Lieferanten) */}
+            {/* Versandbedingung als Text wie auf den Belegen (seit 1.1185.0, für ZA extern beim Lieferanten) */}
             <KF label="Versandbedingung" name="versand" wert={w.versand} setzen={set("versand")} auswahl={versandWahl} />
           </Gruppe>
           <Gruppe titel="Kommunikation">

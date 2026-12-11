@@ -271,7 +271,7 @@ with sync_playwright() as p:
     if pg.locator("[data-logi-funktion='za-neu']").count() == 0: pg.click("[data-logi-kachel='za-neu']"); pg.wait_for_timeout(300)
     z = pg.locator("[data-logi-funktion='za-neu'] .erp-tabelle tbody tr")
     pruefe(z.count() == 1, "ZA extern anlegen: ohne Gewatec-Bestellung wieder da")
-    # Seit 1.1184.0: Maske wie beim Lieferschein (Menge, Termin, Bemerkung; Lieferant, Vorschrift, Bedingungen, Netto)
+    # Seit 1.1185.0: Maske wie beim Lieferschein (Menge, Termin, Bemerkung; Lieferant, Vorschrift, Bedingungen, Netto)
     pg.evaluate("TEST.teilegewichtAus = true")
     z.first.click(); pg.wait_for_selector("[data-erp-za-fenster]"); pg.wait_for_timeout(300)
     m = pg.locator("[data-erp-za-fenster]")

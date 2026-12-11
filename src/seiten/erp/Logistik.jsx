@@ -42,7 +42,7 @@ export function offeneZaPositionen(d) {
   return z.sort((x, y) => String(x.p.termin || "9999").localeCompare(String(y.p.termin || "9999")));
 }
 
-// Externe Arbeitsgänge ohne Bestellung ZA extern: seit 1.1184.0 in ZaFenster.jsx
+// Externe Arbeitsgänge ohne Bestellung ZA extern: seit 1.1185.0 in ZaFenster.jsx
 export { offeneZaAnlegen };
 
 // Offene FAs zum Einlagern (seit 1.927.0; seit 1.1135.1 alle nicht abgeschlossenen, nicht nur mit offener Menge)
@@ -160,7 +160,7 @@ function lieferplanDrucken(d, liste, von, bis) {
   w.document.close();
 }
 
-// Zeile antippen öffnet seit 1.1184.0 die Maske ZA extern (wie beim Lieferschein), nicht mehr die
+// Zeile antippen öffnet seit 1.1185.0 die Maske ZA extern (wie beim Lieferschein), nicht mehr die
 // leere Bestellung im Belegfenster (Patrick 11. Dezember 2026)
 function zaNeu(d, neu, x) {
   fensterOeffnen((zu) => <ZaFenster d={d} x={x} zu={zu} fertig={async () => { neu(); }} aussen={neu} />);

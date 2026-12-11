@@ -243,6 +243,25 @@ with sync_playwright() as p:
     pg.screenshot(path=BILD + "/gf-einlage.png")
     pg.click("[data-gf-einlage-weg]"); pg.wait_for_timeout(400)
     pruefe(pg.locator("[data-gf-elemente]").count() == 1, "Einlage herausnehmen: Fächer wieder da")
+    # STEP-Datei als Einlage (1.1184.0): hochladen, Körper 60 × 30 × 10 mittig auf den Boden, Box passt sich an, drehen
+    pg.evaluate("""() => { TEST.stepLesen = () => { const p = [], ix = [], [x0,x1,y0,y1,z0,z1] = [-30,30,100,130,5,15];
+      [[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]].forEach(e => p.push(...e));
+      [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]].forEach(t => ix.push(...t));
+      return { success: true, meshes: [{ attributes: { position: { array: p } }, index: { array: ix } }] }; }; }""")
+    stp = os.path.join(BILD, "probe-koerper.step"); open(stp, "w").write("ISO-10303-21;\nEND-ISO-10303-21;\n")
+    with pg.expect_file_chooser() as fc: pg.click("[data-gf-step-einlage]")
+    fc.value.set_files(stp); pg.wait_for_timeout(1200)
+    up = [x for x in pg.evaluate("TEST.protokoll") if x.get("art") == "upload"]
+    t = pg.inner_text("[data-gf-einlage]")
+    pruefe(up and up[-1]["ablage"] == "zeichnungen" and up[-1]["pfad"].startswith("gridfinity/") and "probe-koerper" in t and "60 × 30 mm, 10 mm hoch" in t,
+           "STEP-Einlage abgelegt und gelesen: %s | %s" % (up[-1]["pfad"] if up else "-", t))
+    pruefe((pg.input_value("[data-gf='nx']"), pg.input_value("[data-gf='ny']"), pg.input_value("[data-gf='u']")) == ("2", "1", "3"), "Box passt sich dem STEP-Körper an")
+    name, vs, ts = lade_stl(pg)
+    innen = [p for p in vs if abs(abs(p[0]) - 30) < 0.01 and abs(abs(p[1]) - 15) < 0.01 and p[2] > 4.5]
+    pruefe(masse(vs)[:2] == [83.5, 41.5] and len(innen) >= 8, "STL mit STEP-Körper mittig in der Box (%d Ecken)" % len(innen))
+    pg.click("[data-gf-step-dreh='X']"); pg.wait_for_timeout(1000)
+    pruefe("60 × 10 mm, 30 mm hoch" in pg.inner_text("[data-gf-einlage]") and pg.input_value("[data-gf='u']") == "6", "STEP-Körper um X gedreht: " + pg.inner_text("[data-gf-einlage]"))
+    pg.click("[data-gf-einlage-weg]"); pg.wait_for_timeout(400)
 
     pruefe(pg.locator("[data-gf-export='stl'], [data-gf-export='3mf']").count() == 0, "nur noch ein Knopf STL")
 

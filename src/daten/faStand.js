@@ -111,7 +111,7 @@ export function zaInfo(d, fa) {
   for (const b of d.belege) {
     const k = b.daten || {};
     if (b.typ !== "bestellung" || !k.fremdleistung || b.status === "storniert") continue;
-    // Seit 1.1184.0 kann FA und Arbeitsgang an der Position stehen (Positionen aus mehreren FAs)
+    // Seit 1.1185.0 kann FA und Arbeitsgang an der Position stehen (Positionen aus mehreren FAs)
     for (const p of d.posJe.get(b.id) || []) {
       const q = p.daten || {};
       const pf = q.fa_id || q.fa_nr ? { id: q.fa_id, nr: q.fa_nr } : { id: k.fa_id, nr: k.fa_nr };

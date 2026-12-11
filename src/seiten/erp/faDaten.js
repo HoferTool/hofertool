@@ -60,7 +60,7 @@ export function faDaten(d, b) {
   const vs = ad.vorschriften || {};
   const kunde = d.partnerMap.get(b.partner_id) || (a && d.partnerMap.get(a.kunde_id)) || null;
   // Bestellungen ZA extern dieses FA (daten.fa_id, daten.ag_pos wie in der Logistik)
-  // Seit 1.1184.0 auch Bestellungen, bei denen FA und Arbeitsgang an einer Position stehen
+  // Seit 1.1185.0 auch Bestellungen, bei denen FA und Arbeitsgang an einer Position stehen
   const zaPosVon = (x) => ((d.posJe && d.posJe.get(x.id)) || []).filter((p) => zaGehoertZu(x, p, b));
   const zaBest = d.belege.filter((x) => x.typ === "bestellung" && x.status !== "storniert" && ((x.daten || {}).fa_id === b.id || zaPosVon(x).length));
   // Nur die externen Arbeitsgänge, in der Reihenfolge des Arbeitsplans
