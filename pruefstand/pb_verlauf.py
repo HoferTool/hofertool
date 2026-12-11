@@ -46,7 +46,7 @@ with sync_playwright() as p:
     pg = br.new_context(viewport={"width": 1440, "height": 900}, timezone_id="Europe/Zurich").new_page()
     pf = []; pg.on("pageerror", lambda e: pf.append(str(e)[:200]))
     laden(pg, "admin")
-    pruefe(pg.locator("#pb-geloeschte").count() == 1, "Admin: Knopf „Gelöschte Protokolle“")
+    pruefe(pg.locator("#pb-geloeschte").count() == 0, "Admin: kein Knopf „Gelöschte Protokolle“ mehr (1.1188.0)")
     pg.click("[data-pbohnefa='pv1']"); pg.wait_for_selector("#pb-blatt"); 
     pg.wait_for_selector("#pb-verlauf", timeout=8000)
     t = pg.inner_text("#pb-verlauf")
@@ -66,7 +66,12 @@ with sync_playwright() as p:
     pruefe(d["job_id"] == "jf1" and (d["kopf"].get("aenderung_grund") or {}).get("text") == "Falscher FA erfasst", "Grund mit der Änderung gespeichert")
     pg.wait_for_selector("#pb-endgueltig", timeout=5000)
     pruefe(pg.locator("#pb-wieder").count() == 0 and pg.locator("#pb-fa-zuweisen").count() == 0, "Produktion durch: kein Wieder bearbeiten, kein FA ändern")
-    pg.click("[data-esc-zurueck]"); pg.wait_for_timeout(600)
+    # 1.1188.0: Admin löscht auch ein endgültiges; Rückfrage sagt „endgültig“
+    pg.click("#pb-loeschen"); pg.wait_for_selector(".dialog-huelle"); pg.wait_for_timeout(200)
+    pruefe("endgültig" in pg.inner_text(".dialog-huelle"), "Rückfrage sagt endgültig")
+    pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(1000)
+    pruefe(not pg.evaluate("() => TEST.daten.pruefprotokolle.some(x => x.id === 'pv1')"), "Protokoll ist weg")
+    pg.wait_for_timeout(300)  # Löschen ging schon zurück zur Liste
     # Wieder bearbeiten mit Grund
     pg.click("[data-pbohnefa='pv3']"); pg.wait_for_selector("#pb-wieder", timeout=8000)
     pg.click("#pb-wieder"); pg.wait_for_selector(".dialog-huelle input"); pg.wait_for_timeout(200)
@@ -78,11 +83,6 @@ with sync_playwright() as p:
     d = pg.evaluate("() => TEST.daten.pruefprotokolle.find(x => x.id === 'pv3')")
     pruefe(not d["abgeschlossen_am"] and (d["kopf"].get("aenderung_grund") or {}).get("text") == "Visum fehlte", "Wieder bearbeiten mit Grund öffnet")
     pg.click("[data-esc-zurueck]"); pg.wait_for_timeout(600)
-    pg.click("#pb-geloeschte"); pg.wait_for_timeout(800)
-    t = pg.inner_text(".dialog-huelle")
-    pruefe("Admin Test" in t and "99999-0008" in t, "Gelöschte: wer und welches Protokoll")
-    pg.locator(".dialog-huelle .knopf--haupt, .dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(800)
-    pruefe(pg.evaluate("() => TEST.daten.pruefprotokolle.some(x => x.id === 'weg1')"), "Wiederherstellen legt es wieder an")
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
     # --- Mitarbeiter mit Schreibrecht (QS) ---
     pg2 = br.new_context(viewport={"width": 1440, "height": 900}, timezone_id="Europe/Zurich").new_page()

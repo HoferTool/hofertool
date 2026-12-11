@@ -440,10 +440,13 @@ async function alteProtokolleLoeschen(anzahl) {
 }
 
 async function protokollLoeschen(p) {
-  const ok = await alt.nachfragen({ titel: "Protokoll löschen", text: artName(p.kopf).name + " " + p.hoco_nr + (p.fa_nr ? " · FA " + p.fa_nr : "") + " vom " + datumText(p.datum || p.erstellt_am) + " wird gelöscht.", bestaetigen: "Löschen", gefahr: true });
+  const ok = await alt.nachfragen({ titel: "Protokoll löschen", text: artName(p.kopf).name + " " + p.hoco_nr + (p.fa_nr ? " · FA " + p.fa_nr : "") + " vom " + datumText(p.datum || p.erstellt_am) + " wird endgültig gelöscht, auch aus dem Änderungsverlauf.", bestaetigen: "Löschen", gefahr: true });
   if (!ok) return false;
   const vorher = await alt.rueckSichern("pruefprotokolle", { id: p.id });
   // Seit 1.1179.0 löschen nur Admins (Regel in der Datenbank); ohne Recht löscht sie still nichts
+  // Seit 1.1188.0 räumt die Datenbank dabei auch den Verlauf des Protokolls weg, es bleibt keine
+  // Kopie (Patrick 11. Dezember 2026: „wenn ich als admin prüfberichte lösche, soll es weg“,
+  // sql/pruefprotokoll-loeschen-weg.sql); Strg + Z holt es in dieser Sitzung trotzdem zurück.
   const { data, error } = await alt.db.from("pruefprotokolle").delete().eq("id", p.id).select("id");
   if (error) { alt.meldung(fehlerText(error), "fehler"); return false; }
   if (Array.isArray(data) && !data.length) { alt.meldung("Prüfprotokolle löschen nur Admins.", "warn"); return false; }
@@ -564,27 +567,6 @@ function ProtokollVerlauf({ w }) {
       </table>
     </section>
   );
-}
-
-// Gelöschte Protokolle für Admins: wer, wann, und auf Wunsch wiederherstellen
-async function geloeschteZeigen(neu) {
-  const r = await alt.zeitlimit(alt.db.from("pruefprotokoll_verlauf").select("id, protokoll_id, hoco_nr, fa_nr, am, von_name, stand")
-    .eq("was", "geloescht").order("am", { ascending: false }).limit(200), 15000, "Gelöschte Protokolle").catch((f) => ({ error: f }));
-  if (r.error) { alt.meldung("Verlauf fehlt noch in der Datenbank: " + fehlerText(r.error), "warn"); return; }
-  const liste = r.data || [];
-  if (!liste.length) { alt.meldung("Noch keine gelöschten Prüfprotokolle.", "gut"); return; }
-  const wahl = liste.map((v, i) => [String(i), [zeitText(v.am), v.von_name || "?", artName((v.stand || {}).kopf).name, v.hoco_nr, v.fa_nr ? "FA " + v.fa_nr : "ohne FA",
-    (v.stand || {}).abgeschlossen_am ? "war abgeschlossen" : "war in Arbeit"].filter(Boolean).join(" · ")]);
-  const e = await alt.dialogFelder({ titel: "Gelöschte Prüfprotokolle", felder: [
-    { name: "x", label: "Wann · Wer · Art · HOCO Nr. · FA", auswahl: wahl, wert: "0" }],
-    bestaetigen: "Wiederherstellen" });
-  if (!e) return;
-  const v = liste[Number(e.x)];
-  if (!v || !v.stand) return;
-  const { error } = await alt.db.from("pruefprotokolle").insert(v.stand);
-  if (error) { alt.meldung("Wiederherstellen ging nicht: " + fehlerText(error), "fehler"); return; }
-  alt.meldung("Prüfprotokoll " + v.hoco_nr + " wiederhergestellt.", "gut");
-  if (neu) neu();
 }
 
 // =================================================================
@@ -1081,9 +1063,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
         {alte ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-alte-weg"
           title="Alle Protokolle von vor dem 2. Dezember 2026 löschen, damit die QS frisch anfängt"
           onClick={async () => { if (await alteProtokolleLoeschen(alte)) neu(); }}>🗑 Alte Protokolle löschen ({alte})</button> : null}
-        {/* Gelöschte ansehen und wiederherstellen (seit 1.1179.0) */}
-        <button type="button" className="knopf knopf--klein" id="pb-geloeschte" title="Wer hat wann welches Prüfprotokoll gelöscht"
-          onClick={() => geloeschteZeigen(neu)}>Gelöschte Protokolle</button>
+        {/* „Gelöschte Protokolle“ ist seit 1.1188.0 weg: Gelöschtes ist ganz weg (Patrick 11. Dezember 2026) */}
       </div> : null}
 
       {/* Zwei Listen nebeneinander, auf schmalen Geräten untereinander (seit 1.1012.0,
