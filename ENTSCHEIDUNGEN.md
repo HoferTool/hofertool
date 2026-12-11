@@ -345,3 +345,12 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 - **ERP für alle Nutzer** (1.1137.0, Patrick 9. Dezember 2026: „die benutzer müssen die einstellungen für die anzeigen und die spaltensortierungen etc. machen können … auch testdaten zurücksetzen und den abgleich kontrollieren“): jeder mit ERP-Zugang hat im ERP-Kopf „⚙ Meine Einstellungen“ (Startfenster, Bereiche, Darstellung), den Gewatec-Stand mit Liste und „Testdaten zurücksetzen“ (`erp_teststand_zuruecksetzen` prüft `erp_darf()`); Stand merken und Druckeinstellungen bleiben bei Admins.
 
 - **QS 1.1171.0 (Patrick 10. Dezember 2026):** FA-Kontrollen gehören in die Spalte End- / Zwischenkontrolle; Anzahl Zwischenkontrollen kommt aus dem Arbeitsplan, Hinweis = Schritte zwischen den Kontrollen (vorgeschrieben, änderbar); Index nie im Titel eines Blatts, sondern als Feld; im Pad bei PP QS schlägt das Fenster das Prüfmittel selbst vor (ausser Prüfstifte), antippen = gleiches Mass oder Nr. eingeben im selben Feld; Checkliste ohne „Anpassen“, Prüfmittel direkt antippen.
+
+### Sicherheitsbericht 11. Dezember 2026 (`sql/sicherheit-dezember.sql`, eingespielt)
+
+- Neue Konten (Selbstregistrierung oder Supabase Studio) bekommen ein **inaktives** Profil (`neuer_benutzer`, Rolle `mitarbeiter`); freischalten in Einstellungen → Nutzer mit „Aktivieren“. HOFERTIME (`zeit-konto`) setzt selbst aktiv.
+- Jede Tabelle in `public` und `storage.objects` hat die restriktive Regel **„nur aktive konten“** (`konto_aktiv()`); bei `profiles` bleibt das eigene Profil lesbar. **Neue Tabellen brauchen diese Regel auch** (Muster in der SQL-Datei).
+- Öffentliche Ablagen (zeichnungen, profilbilder, kontrolle, chat, notizbuecher) lassen sich nur noch angemeldet auflisten; öffentliche Links gehen weiter.
+- `erp_artikel_import`, `sicherung_fehlende_einfuegen`, `eb_artikel_nachziehen`, `gw_bedingungen_fuellen`, `sicherung_tabellenliste` sind nur intern aufrufbar.
+- Externe: `quality_reports`, `wash_containers` gesperrt; Einrichtblatt-Tabellen (`einrichtblatt_app`, `setup_snapshots`, `setup_sheet_paths`, `eb_bilder`, `eb_spezial`, `artikel_bild`) nur ansehen (Knopf Einrichtblatt in der Produktion bleibt).
+- Server-Funktion `webseite-pruefen` verlangt ein aktives Konto und sperrt interne Adressen (auch über Weiterleitungen).
