@@ -50,7 +50,12 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-nav='reihen']").count() == 0, "ohne Vermerk kein Reihen-Spiel, auch für Admins")
     ctx.close()
 
-    ctx, pg, pf = oeffnen(br, {"width": 1400, "height": 900})
+    # Zeitlupe nur für diese Runde: Auf GitHub (WebGL über swiftshader, viele
+    # Tests gleichzeitig) waren die 3 Sekunden je Aufgabe oft schon um, bevor
+    # Playwright tippen konnte (ab 10. Dezember 2026 fast jeder Lauf rot).
+    # Die Spieluhr läuft über performance.now(); viermal langsamer heisst
+    # 3 Spiel-Sekunden = 12 echte. Die App selbst bleibt unverändert.
+    ctx, pg, pf = oeffnen(br, {"width": 1400, "height": 900}, js="\n;{ const pn = performance.now.bind(performance); performance.now = () => pn() / 4; }\n")
     pruefe(pg.locator("[data-nav='reihen']").count() > 0, "Zahlensprint im Menü mit Vermerk")
     pg.evaluate("location.hash='#/reihen'"); pg.wait_for_selector("[data-rr-los]", timeout=15000); pg.wait_for_timeout(1500)
     pg.screenshot(path=BILD + "/rr-menue-pc.png")
@@ -85,7 +90,7 @@ with sync_playwright() as p:
     pruefe(str(l) in pg.locator("[data-rr-antwort]").inner_text(), "Lösung steht da")
     # 3: Zeit um (nichts tippen)
     frisch(pg)
-    try: pg.wait_for_function("() => (document.querySelector('.rr') || {}).innerText.includes('ZEIT UM')", timeout=9000)
+    try: pg.wait_for_function("() => (document.querySelector('.rr') || {}).innerText.includes('ZEIT UM')", timeout=25000)
     except Exception: pass
     pruefe("ZEIT UM" in pg.inner_text(".rr"), "nach 3 s Zeit um")
     frisch(pg)

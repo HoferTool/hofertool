@@ -45,6 +45,10 @@ with sync_playwright() as p:
         pruefe(f"{hoehe}%: Nummer steht gleich hoch wie ohne Problem", abs(m["nrOben"] - m["andereNrOben"]) <= 1.5)
         pruefe(f"{hoehe}%: PDF/WBG auf der Höhe der Nummer", all(abs(v) <= 2.5 for v in m["zeichenVersatz"]))
         pruefe(f"{hoehe}%: Dreieck überdeckt die Nummer nicht", not m["ueberlapptNr"])
-        pg.locator("#warn-balken").screenshot(path=f"/tmp/warn_{hoehe}.png")
+        # Nur ein Bild zum Ansehen: die Tafel zeichnet den Balken nach der
+        # Höhenänderung manchmal neu, dann ist er kurz weg (auf GitHub beim
+        # ersten Versuch fast immer). Darum warten und nicht daran scheitern.
+        try: pg.locator("#warn-balken").screenshot(path=f"/tmp/warn_{hoehe}.png", timeout=10000)
+        except Exception as e: print("Hinweis: kein Bild", str(e).splitlines()[0][:80])
     br.close()
 print("Fehler:", "keine" if not fehler else fehler[:12])

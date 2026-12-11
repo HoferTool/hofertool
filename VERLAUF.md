@@ -22,6 +22,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1179.1 (11. Dezember 2026): Prüfungen reihen, formulare_gewatec, balken_warndreieck robuster
+
+`reihen` scheiterte auf GitHub weiter fast jedes Mal, weil die 3 Sekunden je Aufgabe abliefen, bevor Playwright tippen konnte: die PC-Runde läuft im Test jetzt mit Zeitlupe (`performance.now()` viermal langsamer, nur im Prüfstand). `formulare_gewatec` wartet nach dem Neuladen auf den Reiter Stammdaten, `balken_warndreieck` scheitert nicht mehr am Bildschirmfoto, wenn der Balken gerade neu gezeichnet wird. App unverändert.
+
 ## 1.1161.2 (10. Dezember 2026): ERP-Kopf wieder etwas höher
 
 Patrick fand den Kopf aus 1.1161.0 zu klein: Kopf wieder etwas höher (rund 110 px am PC), Logo grösser (56 px), Felder rechts bleiben in zwei Reihen.

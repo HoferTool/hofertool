@@ -163,6 +163,9 @@ with sync_playwright() as p:
     pruefe("Ihre Anfrage vom 17.11.2026" in t and "Preis (exkl. MwSt.)" in t and "92.50" in t and "Offerte freibleibend" in t, "Angebot wie Gewatec")
     # Designer (1.936.0): Text ändern und ausschalten, Vorschau, Speichern, Druck danach
     pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1200)
+    # Nach goto ist die ERP-Seite auf GitHub oft noch nicht gezeichnet (beim
+    # ersten Versuch fast immer "null.click"): erst auf den Reiter warten.
+    pg.wait_for_selector("[data-erp-reiter='stamm']", state="attached", timeout=20000)
     pg.evaluate("document.querySelector(\"[data-erp-reiter='stamm']\").click()"); pg.wait_for_timeout(300)
     pg.click("[data-erp-stamm='formulare']"); pg.wait_for_selector("[data-fd-form]")
     pg.select_option("[data-fd-form]", "re"); pg.wait_for_timeout(200)
