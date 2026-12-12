@@ -4,6 +4,7 @@ import { useSortierung, sortiert, zellText, sortPfeil } from "../../teile/sortie
 import { alt } from "../../bruecke.jsx";
 import { mitLager } from "./lagerSpalten.jsx";
 import { useSpalten } from "./spalten.jsx";
+import { useListeFixiert } from "../../teile/listeFixiert.js";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { adresseText, chf, datumText, mengeText, terminText, belegSumme, BELEGTYP, artikelText, artikelIdxText, posIdx, posPe, posBetrag, peKurz, kwText, folgePositionen,
@@ -157,10 +158,11 @@ export function Tabelle({ kopf: kopf0, zeilen: zeilen0, leer, max, name, lager, 
   // Lagerbestand und Lagerplatz des Artikels je Zeile (lagerSpalten.jsx)
   const [kopf, zeilen] = mitLager(lager, kopf0, zeilen0, lagerNurPlatz);
   const sp = useSpalten(name, kopf);
+  const huelle = useListeFixiert(!!zeilen.length);
   if (!zeilen.length) return <div className="karte karte--hinweis"><p>{leer || "Noch keine Einträge."}</p></div>;
   const reihe = max != null ? sortiert(zeilen, sort, sortText).slice(0, max) : sortiert(zeilen, sort, sortText);
   return (
-    <div className="erp-tabelle-huelle">
+    <div className="erp-tabelle-huelle" ref={huelle}>
       <table className="erp-tabelle">
         <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} attr={sp.kopfAttr(i)} griff={sp.griff(i)} />)}{sp.knopf}</tr></thead>
         <tbody>{reihe.map((z) => (

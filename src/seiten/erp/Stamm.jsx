@@ -10,6 +10,7 @@
 import { createContext, useContext, useRef, useState, useEffect } from "react";
 import { speichernFragen } from "../../teile/Dialoge.jsx";
 import { useSortierung, sortiert } from "../../teile/sortieren.js";
+import { useListeFixiert } from "../../teile/listeFixiert.js";
 import { SortKopf, sortText } from "./teile.jsx";
 import { mitLager } from "./lagerSpalten.jsx";
 import { useSpalten } from "./spalten.jsx";
@@ -139,9 +140,10 @@ export function GTabelle({ kopf: kopf0, zeilen: zeilen0, leer, wahl, setWahl, re
   const [kopf, zeilen] = mitLager(lager, kopf0, zeilen0);
   // Eigene Spaltenordnung je Person (spalten.jsx)
   const sp = useSpalten(name, kopf);
+  const huelle = useListeFixiert();
   const reihe = max != null ? sortiert(zeilen, sort, sortText).slice(0, max) : sortiert(zeilen, sort, sortText);
   return (
-    <div className="gf-tab-huelle">
+    <div className="gf-tab-huelle" ref={huelle}>
       <table className="gf-tab">
         <thead><tr>{sp.reihe.map((i) => <SortKopf key={i} k={kopf[i]} i={i} sort={sort} klick={sortKlick} className={rechts && rechts.includes(i) ? "rechts" : ""} attr={sp.kopfAttr(i)} griff={sp.griff(i)} />)}{sp.knopf}</tr></thead>
         <tbody>

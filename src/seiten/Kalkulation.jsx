@@ -12,6 +12,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { alt, useDaten, useGemerkt } from "../bruecke.jsx";
+import { useListeFixiert } from "../teile/listeFixiert.js";
 import { Reiter, Uebergang } from "../teile/Reiter.jsx";
 import { ZiehListe } from "../teile/ZiehListe.jsx";
 import { useSeitenSuche } from "../teile/seitenSuche.js";
@@ -336,7 +337,7 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
             {!woerter.length && !alleZeigen ? <p className="hinweis" id="kalk-leer">Suchbegriff eintippen oder „Liste anzeigen“ anhaken, dann erscheinen die Kalkulationen.</p> :
              !liste ? <p className="hinweis laedt" id="kalk-laedt">Kalkulationen werden geladen …</p> :
              !gefunden.length ? <p className="hinweis" id="kalk-nichts">Keine Kalkulation gefunden.</p> :
-            <table className="tabelle kalk-liste">
+            <KalkListeHuelle><table className="tabelle kalk-liste">
               <thead><tr>{sp.reihe.map((i) => { const [t, kl] = KOPF[i]; return <th key={t} className={(kl ? kl + " " : "") + "erp-sortkopf" + (sort && sort.spalte === i ? " erp-sortkopf--an" : "")}
                 {...sp.kopfAttr(i)} data-erp-sort={i} title="Antippen sortiert" onClick={() => sortKlick(i)}>{t}{sortPfeil(sort, i)}{sp.griff(i)}</th>; })}{sp.knopf}</tr></thead>
               <tbody>
@@ -358,7 +359,7 @@ function Liste({ liste, maschinen, oeffnen, neu, saetze }) {
                     </tr>);
                 })}
               </tbody>
-            </table>}
+            </table></KalkListeHuelle>}
             {gefunden.length > 200 && <p className="hinweis" id="kalk-mehr">200 von {gefunden.length.toLocaleString("de-CH").replace(/[’,]/g, "'")} gezeigt, Suche eingrenzen.</p>}
           </section>}
       <p className="hinweis">Testprogramm, nur für freigegebene Personen sichtbar. Gerechnet wird genau wie im Gewatec,
@@ -2263,4 +2264,10 @@ function kundeAusStamm(kopf, partner) {
 function stammKopf(p, kopf) {
   const ad = partnerAdresse(p);
   return { kunde: p.name || "", kunde_id: p.id, kundencode: p.nr || "", ...ad, zusatz: ad.zusatz || kopf.zusatz || "" };
+}
+
+// Hülle der Kalkulationsliste: rollt selbst, Spaltenkopf und Suche bleiben stehen (listeFixiert.js)
+function KalkListeHuelle({ children }) {
+  const ref = useListeFixiert();
+  return <div className="kalk-liste-huelle" ref={ref}>{children}</div>;
 }

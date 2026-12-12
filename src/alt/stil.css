@@ -20018,3 +20018,21 @@ body.dunkel .sa-zeile { background: rgba(255, 255, 255, .05); }
 @media (max-width: 779px) { .sa-knopf { margin-left: 0; } }
 /* Knöpfe kleben unten am Fenster, ohne Spalt darunter (Fenster hat 20 Punkte Rand) */
 .sa-fenster .sa-knoepfe { bottom: -20px; margin-bottom: -20px; padding-bottom: 20px; }
+
+/* 1.1203.0 Suchlisten mit festem Kopf (Patrick 12. Dezember 2026): die Liste
+   rollt in ihrer Hülle (Höhe bis zum Bildrand, src/teile/listeFixiert.js),
+   Kopf, Kacheln und Suche bleiben stehen, der Spaltenkopf klebt oben.
+   Die Trennlinie unter dem Kopf als Hintergrundbild, weil Rahmen bei
+   border-collapse nicht mitkleben und box-shadow schon für die
+   abwechselnd hinterlegten Spalten (1.1200.0) gebraucht wird. */
+.liste-fixiert { overflow: auto; overscroll-behavior: contain; }
+.erp-tabelle-huelle.liste-fixiert, .gf-tab-huelle.liste-fixiert { margin-bottom: 0; }
+.liste-fixiert > table > thead th { position: sticky; top: 0; z-index: 3;
+  background-image: linear-gradient(to top, #bccad8 1px, transparent 1px); }
+body.dunkel .liste-fixiert > table > thead th { background-image: linear-gradient(to top, #4a5d75 1px, transparent 1px); }
+.kalk-liste-huelle.liste-fixiert > table > thead th { background-color: var(--flaeche); }
+/* Klebende Köpfe sind je eigene Ebene: der rechte Nachbar würde den halb
+   hinausragenden Breiten-Griff verdecken, darum liegt der Griff ganz im
+   eigenen Kopf, der Trennstrich am rechten Rand. */
+.liste-fixiert .erp-breite-griff { right: 0; }
+.liste-fixiert .erp-breite-griff::after { left: auto; right: 0; }
