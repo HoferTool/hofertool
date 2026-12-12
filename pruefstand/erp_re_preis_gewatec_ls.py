@@ -1,7 +1,7 @@
 # Rechnung aus einem vom Gewatec übernommenen, offenen Lieferschein: dieser hängt nicht über
 # bezug_id am Auftrag, sondern über daten.auftrag_offen. Der Preis muss trotzdem kommen
 # (1.1202.1, Patrick 12. Dezember 2026: „warum kommen keine preise in die erstellten rechnungen“).
-# Erfundene Daten.
+# Seit 1.1204.0: Preis nur aus dem Auftrag, ohne Auftrag keine Rechnung. Erfundene Daten.
 import time, re, os
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
@@ -35,18 +35,26 @@ with sync_playwright() as p:
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
     pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
-    pg.evaluate("document.querySelector(\"[data-erp-reiter='rechnung']\").click()"); pg.wait_for_timeout(400)
-    pg.click("[data-erp-aktion='re-ls']"); pg.wait_for_selector("[data-erp-lswahl]", timeout=10000)
-    for c in pg.locator("[data-erp-lswahl] input").all(): c.uncheck()
-    for nr in ["2026015482", "2026015483"]:
-        pg.locator("[data-erp-lswahl='%s'] input" % nr).check()
+    def oeffnen(nrn):
+        pg.evaluate("document.querySelector(\"[data-erp-reiter='rechnung']\").click()"); pg.wait_for_timeout(400)
+        pg.click("[data-erp-aktion='re-ls']"); pg.wait_for_selector("[data-erp-lswahl]", timeout=10000)
+        for c in pg.locator("[data-erp-lswahl] input").all(): c.uncheck()
+        for nr in nrn: pg.locator("[data-erp-lswahl='%s'] input" % nr).check()
+        pg.locator(".dialog:has([data-erp-lswahl]) [data-erp-ja]").click(); pg.wait_for_timeout(1500)
     n0 = pg.evaluate("TEST.daten.erp_belege.filter(b => b.typ === 'rechnung').length")
-    pg.locator(".dialog:has([data-erp-lswahl]) [data-erp-ja]").click(); pg.wait_for_timeout(1500)
+    # Ohne Auftrag: keine Rechnung, Meldung nennt den Lieferschein
+    oeffnen(["2026015483"])
+    n1 = pg.evaluate("TEST.daten.erp_belege.filter(b => b.typ === 'rechnung').length")
+    txt = pg.evaluate("document.body.innerText")
+    pruefe(n1 == n0 and "2026015483" in txt and "kein Auftrag" in txt, "ohne Auftrag keine Rechnung, mit Meldung")
+    while pg.locator(".dialog [data-nein], .gf [data-nein]").count(): pg.locator(".dialog [data-nein], .gf [data-nein]").last.click(); pg.wait_for_timeout(200)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
+    # Über auftrag_offen: Preis aus dem Auftrag
+    oeffnen(["2026015482"])
     ids = pg.evaluate("TEST.daten.erp_belege.filter(b => b.typ === 'rechnung').slice(%d).map(b => b.id)" % n0)
-    pruefe(len(ids) == 2, "zwei Rechnungen erstellt: %s" % ids)
-    rp = pg.evaluate("TEST.daten.erp_positionen.filter(p => %s.includes(p.beleg_id)).map(p => [p.bezug_id, p.menge, Number(p.preis), p.daten.pe]).sort()" % ids)
-    pruefe(["lpX", 1100, 153, 100] in rp, "Preis über auftrag_offen aus dem Auftrag, pro 100: %s" % rp)
-    pruefe(["lpY", 10000, 0.52, 1] in rp, "ohne Auftrag Preis vom Lieferschein: %s" % rp)
+    pruefe(len(ids) == 1, "eine Rechnung erstellt: %s" % ids)
+    rp = pg.evaluate("TEST.daten.erp_positionen.filter(p => %s.includes(p.beleg_id)).map(p => [p.bezug_id, p.menge, Number(p.preis), p.daten.pe])" % ids)
+    pruefe(rp == [["lpX", 1100, 153, 100]], "Preis über auftrag_offen aus dem Auftrag, pro 100: %s" % rp)
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])
