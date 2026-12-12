@@ -474,9 +474,15 @@ function kopfAus(b) {
   return { typ: b.typ, nr: b.nr || "", partner_id: b.partner_id || "", art: b.art || "einzel", status: b.status || "offen",
     datum: b.datum || heute(), bezug_id: b.bezug_id || null, daten: { ...(b.daten || {}) } };
 }
-function posAus(liste) {
-  return liste.map((p) => ({ id: p.id, artikel_id: p.artikel_id || "", text: p.text || "", menge: p.menge ?? "", einheit: p.einheit || "Stk",
-    preis: p.preis ?? "", termin: p.termin || "", termin_kw: p.termin_kw || "", bezug_id: p.bezug_id || null, daten: { ...(p.daten || {}) } }));
+function posAus(liste, typ) {
+  return liste.map((p) => {
+    const n = { id: p.id, artikel_id: p.artikel_id || "", text: p.text || "", menge: p.menge ?? "", einheit: p.einheit || "Stk",
+      preis: p.preis ?? "", termin: p.termin || "", termin_kw: p.termin_kw || "", bezug_id: p.bezug_id || null, daten: { ...(p.daten || {}) } };
+    // Aufträge und Bestellungen starten direkt im Lieferplan (seit 1.1191.0): eine Position ohne
+    // Lieferplan bekommt zum Bearbeiten eine Fälligkeit aus Termin und Menge (_lpNeu)
+    if (mitLp(typ) && !(n.daten.abrufe || []).length) { n.daten.abrufe = lpStart(n); n._lpNeu = true; }
+    return n;
+  });
 }
 
 function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
@@ -484,7 +490,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   const [belegId, setBelegId] = useState(id);
   const b = belegId ? d.belegMap.get(belegId) : null;
   const [kopf, setKopf] = useState(() => kopfAus(b || vorlage));
-  const [pos, setPos] = useState(() => posAus(b ? d.posJe.get(b.id) || [] : vorlage.positionen || []));
+  const [pos, setPos] = useState(() => posAus(b ? d.posJe.get(b.id) || [] : vorlage.positionen || [], (b || vorlage).typ));
   const [bearbeiten, setBearbeiten] = useState(!b);
   const [laeuft, setLaeuft] = useState(false);
   const typ = kopf.typ;
@@ -498,7 +504,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
     if (nid && n.belegMap.get(nid)) {
       setBelegId(nid);
       setKopf(kopfAus(n.belegMap.get(nid)));
-      setPos(posAus(n.posJe.get(nid) || []));
+      setPos(posAus(n.posJe.get(nid) || [], n.belegMap.get(nid).typ));
     }
     return n;
   };
@@ -510,7 +516,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
     if (typ !== "fertigung" && !kopf.partner_id) throw new Error((t.partner === "lieferant" ? "Lieferant" : "Kunde") + " fehlt.");
     const echte = pos.filter((p) => p.artikel_id || p.text.trim());
     if (!echte.length) throw new Error("Mindestens eine Position.");
-    echte.forEach((p, i) => { if (!(zahl(p.menge) > 0) && typ !== "proforma") throw new Error("Position " + (i + 1) + ": Menge fehlt."); });
+    echte.forEach((p, i) => { if (!(zahl(p.menge) > 0) && typ !== "proforma") throw new Error("Position " + (i + 1) + (mitLp(typ) ? ": Menge im Lieferplan fehlt." : ": Menge fehlt.")); });
     // Neue Bestellung ZA extern von Hand (Hofer-Artikel zum Lieferanten): fehlendes Teilegewicht nachfragen
     // (seit 1.1065.0); aus „ZA extern anlegen“ (daten.fremdleistung) wurde schon vor dem Öffnen gefragt
     if (!b && typ === "bestellung" && !(kopf.daten || {}).fremdleistung) {
@@ -529,7 +535,9 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
         throw new Error("Position " + p.pos + " hat schon Buchungen oder Folgebelege und bleibt.");
       }
     }
-    const zeile = { typ, partner_id: kopf.partner_id || null, art: kopf.art, status: kopf.status, datum: kopf.datum || heute(),
+    // Rahmen oder Einzel ergibt sich aus dem Lieferplan (seit 1.1191.0, Patrick 12. Dezember 2026:
+    // „sobald ich zuerst eine lieferfälligkeit als abruf erstelle, ist es ein rahmen. sonst nicht“)
+    const zeile = { typ, partner_id: kopf.partner_id || null, art: mitLp(typ) ? artAusPos(echte) : kopf.art, status: kopf.status, datum: kopf.datum || heute(),
       bezug_id: kopf.bezug_id || null, daten: kopf.daten, geaendert_am: new Date().toISOString() };
     const bel = b ? (await aendern("erp_belege", b.id, zeile)) || { ...b, ...zeile }
       : await einfuegen("erp_belege", { ...zeile, nr: naechsteBelegNr(d, typ) });
@@ -554,6 +562,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       const w = { beleg_id: bel.id, pos: nummer.get(p), artikel_id: p.artikel_id || null, text: p.text || null,
         menge: zahl(p.menge), einheit: p.einheit || "Stk", preis: p.preis === "" || p.preis == null ? null : zahl(p.preis),
         termin: p.termin || null, termin_kw: p.termin_kw || null, bezug_id: p.bezug_id || null, daten: (p.daten || {}).abrufe ? { ...p.daten, abrufe: lpAbrufe(p.daten.abrufe) } : (p.daten || {}) };
+      if (mitLp(typ)) Object.assign(w, lpFelder(p, p.daten.abrufe || [], kwKunde(d, kopf.partner_id)));
       if (p.id) await aendern("erp_positionen", p.id, w); else await einfuegen("erp_positionen", w);
     }
     alt.meldung(t.name + " " + bel.nr + " gespeichert.", "gut");
@@ -592,18 +601,19 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   const geaendert = bearbeiten && standText([kopf, pos]) !== basis.current;
   const abbrechen = async () => {
     const r = await schliessenFragen(geaendert, alt, speichern); if (!r || r === "gespeichert") return;
-    if (b) { setBearbeiten(false); setKopf(kopfAus(b)); setPos(posAus(d.posJe.get(b.id) || [])); } else zu();
+    if (b) { setBearbeiten(false); setKopf(kopfAus(b)); setPos(posAus(d.posJe.get(b.id) || [], b.typ)); } else zu();
   };
   const schliessen = async () => { if (await schliessenFragen(geaendert, alt, speichern)) zu(); };
   const stand = b ? belegStand(d, b) : null;
   const summe = b && mitPreis(typ) ? belegSumme(d, b) : null;
-  const titel = t.name + " " + (b ? b.nr : "neu") + (kopf.art === "rahmen" ? (typ === "bestellung" ? " · Rahmenbestellung" : " · Rahmenauftrag") : "")
+  const artJetzt = bearbeiten && mitLp(typ) ? artAusPos(pos) : kopf.art;
+  const titel = t.name + " " + (b ? b.nr : "neu") + (artJetzt === "rahmen" ? (typ === "bestellung" ? " · Rahmenbestellung" : " · Rahmenauftrag") : "")
     + (summe ? " (Gesamtwert " + chf(summe.netto) + " CHF)" : "");
   const bezug = d.belegMap.get(kopf.bezug_id);
   const partnerMenue = partner && [[(t.partner === "lieferant" ? "Lieferant" : "Kunde") + " öffnen", () => partnerFensterOeffnen(d, aussen, partner)],
     ["Belege von " + partner.name, () => partnerFensterOeffnen(d, aussen, partner, null, "belege")]];
   const kopfTeil = bearbeiten
-    ? <KopfFelder d={d} kopf={kopf} setKopf={setKopf} setDaten={setDaten} teil="oben" />
+    ? <KopfFelder d={d} kopf={kopf} setKopf={setKopf} setDaten={setDaten} teil="oben" art={artJetzt} />
     : <>
       <KF label="Nummer" nurLesen wert={<b>{b.nr}</b>} />
       <KF label="Datum" nurLesen wert={datumText(b.datum)} />
@@ -689,7 +699,7 @@ function anschriften(p, typ) {
   return [["haupt", haupt]].concat((pd.anschriften || []).filter((a) => !typ || a.typ === typ).map((a, i) => ["a" + i, a]));
 }
 
-function KopfFelder({ d, kopf, setKopf, setDaten, teil }) {
+function KopfFelder({ d, kopf, setKopf, setDaten, teil, art }) {
   const typ = kopf.typ;
   const t = BELEGTYP[typ];
   const partner = d.partnerMap.get(kopf.partner_id);
@@ -708,9 +718,8 @@ function KopfFelder({ d, kopf, setKopf, setDaten, teil }) {
   if (teil === "oben") return <>
     {typ !== "fertigung" && <KF label={t.partner === "lieferant" ? "Lieferant" : "Kunde"} name="partner_id" wert={kopf.partner_id} setzen={partnerWahl} auswahl={pAuswahl} />}
     <KF label="Datum" typ="datum" name="datum" wert={kopf.datum} setzen={setK("datum")} />
-    {(typ === "auftrag" || typ === "bestellung") && <KF label="Art" name="art" wert={kopf.art} setzen={setK("art")}
-      auswahl={typ === "bestellung" ? [["einzel", "Einzelbestellung"], ["rahmen", "Rahmenbestellung (Lieferplan)"]]
-        : [["einzel", "Einzelauftrag"], ["rahmen", "Rahmenauftrag (Lieferplan)"]]} />}
+    {/* Keine Wahl mehr: eine Fälligkeit „auf Abruf“ im Lieferplan macht Rahmen (seit 1.1191.0) */}
+    {mitLp(typ) && <KF label="Art" nurLesen wert={(art === "rahmen" ? "Rahmen" : "Einzel") + (typ === "bestellung" ? "bestellung" : "auftrag")} />}
     {typ === "bestellung" && <KF label="Bestellart" name="bestellart" wert={kopf.daten.bestellart || ""} setzen={(w) => setDaten("bestellart", w)}
       auswahl={[["", "— von selbst —"]].concat(BESTELLARTEN)} />}
     <KF label="Status" name="status" wert={kopf.status} setzen={setK("status")} auswahl={[["offen", "offen"], ["abgeschlossen", "abgeschlossen"], ["storniert", "storniert"]]} />
@@ -873,8 +882,9 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
   }, []);
   const typ = kopf.typ;
   const preis = mitPreis(typ);
-  const rahmen = kopf.art === "rahmen";
-  const kw = ((d.partnerMap.get(kopf.partner_id) || {}).daten || {}).termin_art === "kw";
+  // Aufträge und Bestellungen: Menge und Termin kommen aus dem Lieferplan (seit 1.1191.0)
+  const lpModus = mitLp(typ);
+  const kw = kwKunde(d, kopf.partner_id);
   const setzen = (i, name, w) => setPos((l) => l.map((p, j) => {
     if (j !== i) return p;
     const n = terminNachziehen({ ...p, [name]: w }, name, w, kw, typ);
@@ -963,15 +973,14 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
               <ArtikelAngaben a={d.artikelMap.get(p.artikel_id)} idx={p.id && p.artikel_id === (d.posMap.get(p.id) || {}).artikel_id ? posIdx(d, p) : (d.artikelMap.get(p.artikel_id) || {}).idx} />
             </div>
             <div className="erp-liste__zeile">
-              <Feld f={{ name: "menge", label: rahmen ? "Rahmenmenge" : "Menge", typ: "zahl" }} wert={p.menge} setzen={(w) => setzen(i, "menge", w)} />
+              {lpModus ? <Feld f={{ name: "menge", label: (p.daten.abrufe || []).some((x) => x.abruf) ? "Rahmenmenge" : "Menge", nurLesen: true }}
+                wert={mengeText(zahl(p.menge))} setzen={() => {}} />
+                : <Feld f={{ name: "menge", label: "Menge", typ: "zahl" }} wert={p.menge} setzen={(w) => setzen(i, "menge", w)} />}
               <Feld f={{ name: "einheit", label: "Einheit" }} wert={p.einheit} setzen={(w) => setzen(i, "einheit", w)} />
               {preis && <Feld f={{ name: "preis", label: "Preis CHF", typ: "zahl" }} wert={p.preis} setzen={(w) => setzen(i, "preis", w)} />}
               {preis && <Feld f={{ name: "pe", label: "pro", auswahl: PE_AUSWAHL }} wert={String(posPe(p))} setzen={(w) => setzen(i, "pe", w)} />}
-              {!rahmen && terminFelder(p, kw, (name, w) => setzen(i, name, w),
+              {!lpModus && terminFelder(p, kw, (name, w) => setzen(i, name, w),
                 ({ key, name, label, typ, platzhalter, wert, setzen: s2 }) => <Feld key={key} f={{ name, label, typ, platzhalter }} wert={wert} setzen={s2} />)}
-              {typ === "auftrag" && !rahmen && !(p.daten.abrufe || []).length && <button type="button" className="knopf knopf--klein" data-erp-pos-lpneu=""
-                title="Mehrere Fälligkeiten für diese Position"
-                onClick={() => setzen(i, "daten", { ...p.daten, abrufe: [{ termin: "", kw: "", menge: "", bemerkung: "" }] })}>+ Lieferplan</button>}
               {typ === "auftrag" && b && p.id && p.artikel_id && b.status !== "storniert" && <button type="button" className="knopf knopf--klein" data-erp-pos-ls=""
                 title="Lieferschein nur für diese Position"
                 onClick={async () => { const n = await frisch(); fensterOeffnen((zu2) => <LieferscheinFenster d={n} b={b} nurPos={p.id} zu={zu2} fertig={frisch} aussen={aussen} />); }}>Liefern</button>}
@@ -980,15 +989,19 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
             {typ === "bestellung" && <Feld f={{ name: "vorschrift", label: "Bearbeitungsvorschrift", typ: "textarea", breit: true }}
               wert={p.daten.vorschrift || ""} setzen={(w) => setzen(i, "daten", { ...p.daten, vorschrift: w })} />}
             {typ === "auftrag" && <UnterposEdit d={d} p={p} setzen={(liste) => setzen(i, "daten", { ...p.daten, unterpos: liste })} />}
-            {(rahmen || (p.daten.abrufe || []).length > 0) && <div className="erp-feld--breit"><div className="lp-legende">Lieferplan</div>
-              <LieferplanAnsicht d={d} aussen={aussen} p={p}
+            {(lpModus || (p.daten.abrufe || []).length > 0) && <div className="erp-feld--breit"><div className="lp-legende">Lieferplan</div>
+              <LieferplanAnsicht d={d} aussen={aussen} p={p} typ={typ} ohneMenge={lpModus}
                 zeilen={(p.daten.abrufe || []).map((x) => ({ ...x, kw: x.kw || (x.termin ? kwText(x.termin) : ""), menge: x.menge ?? "" }))}
-                setZeilen={(z) => setzen(i, "daten", { ...p.daten, abrufe: z.map((x) => ({ ...x, menge: x.menge === "" ? "" : x.menge })) })} /></div>}
+                setZeilen={(z) => {
+                  setzen(i, "daten", { ...p.daten, abrufe: z.map((x) => ({ ...x, menge: x.menge === "" ? "" : x.menge })) });
+                  // Menge der Position = Summe der Fälligkeiten; über setzen, damit der Preis nach Menge mitgeht
+                  if (lpModus) setzen(i, "menge", lpSumme(z));
+                }} /></div>}
           </div>
         );
       })}
       {typ !== "lieferschein" && <button type="button" className="knopf knopf--klein" data-erp-neupos=""
-        onClick={() => setPos((l) => l.concat([{ artikel_id: "", text: "", menge: "", einheit: "Stk", preis: "", termin: "", termin_kw: "", daten: {} }]))}>
+        onClick={() => setPos((l) => l.concat(posAus([{ artikel_id: "", text: "", menge: "", einheit: "Stk", preis: "", termin: "", termin_kw: "", daten: {} }], typ)))}>
         + Position</button>}
     </fieldset>
   );
@@ -1082,9 +1095,13 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
     pe: String(posPe(p)), termin: p.termin || "", termin_kw: p.termin_kw || "", text: p.text || "",
     // Schmelze-Nr. vom Rohmaterialzertifikat (Wunsch Patrick 1. Dezember 2026), nur im Lieferschein
     ...(b.typ === "lieferschein" ? { schmelze: (p.daten || {}).schmelze || "", verpackungsinfo: (p.daten || {}).verpackungsinfo || "" } : {}) };
+  // Auftrag und Bestellung: Menge und Termin im Lieferplan (seit 1.1191.0)
+  const lpModus = mitLp(b.typ);
+  const lpStartZeilen = useMemo(() => (lpModus ? posAus([p], b.typ)[0].daten.abrufe.map((x) => ({ ...x, kw: x.kw || (x.termin ? kwText(x.termin) : ""), menge: String(x.menge ?? "") })) : []), []);
+  const [lp, setLp] = useState(lpStartZeilen);
   const [w, setW] = useState(start);
   const [laeuft, setLaeuft] = useState(false);
-  const geaendert = standText(w) !== standText(start);
+  const geaendert = standText(w) !== standText(start) || standText(lp) !== standText(lpStartZeilen);
   const set = (name) => (x) => setW((v) => {
     const n = terminNachziehen({ ...v, [name]: x }, name, x, kw, b.typ);
     // Neuer Artikel: Einheit und Preis aus seiner Preisliste mitnehmen
@@ -1107,8 +1124,12 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
   const kw = ((d.partnerMap.get(b.partner_id) || {}).daten || {}).termin_art === "kw";
 
   const speichern = async () => {
-    if (!(zahl(w.menge) > 0) && b.typ !== "proforma") throw new Error("Menge fehlt.");
-    const daten = { ...(p.daten || {}), pe: peZahl(w.pe) };
+    // Im Lieferplan-Modus: Menge, Termin und Lieferplan aus den Fälligkeiten
+    const lpw = lpModus ? lpFelder({ ...p, _lpNeu: !((p.daten || {}).abrufe || []).length }, lp, kw) : null;
+    if (!(zahl(lpw ? lpw.menge : w.menge) > 0) && b.typ !== "proforma") throw new Error(lpw ? "Menge im Lieferplan fehlt." : "Menge fehlt.");
+    const daten = { ...(lpw ? lpw.daten : p.daten || {}), pe: peZahl(w.pe) };
+    const mt = lpw ? { menge: lpw.menge, termin: lpw.termin, termin_kw: lpw.termin_kw }
+      : { menge: zahl(w.menge), termin: w.termin || null, termin_kw: w.termin_kw || null };
     if (b.typ === "lieferschein") {
       if (w.schmelze.trim()) daten.schmelze = w.schmelze.trim(); else delete daten.schmelze;
       // Verpackungsinfo wie die Schmelze je Position (Wunsch Patrick 9. Dezember 2026)
@@ -1125,15 +1146,17 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
     if (p.neu) {
       if (!w.artikel_id && !w.text.trim()) throw new Error("Artikel oder Text fehlt.");
       const na = d.artikelMap.get(w.artikel_id);
-      await einfuegen("erp_positionen", { beleg_id: b.id, pos: p.pos, artikel_id: w.artikel_id || null, menge: zahl(w.menge), einheit: w.einheit || "Stk",
-        preis: w.preis === "" ? null : zahl(w.preis), termin: w.termin || null, termin_kw: w.termin_kw || null, text: w.text || null,
+      await einfuegen("erp_positionen", { beleg_id: b.id, pos: p.pos, artikel_id: w.artikel_id || null, menge: mt.menge, einheit: w.einheit || "Stk",
+        preis: w.preis === "" ? null : zahl(w.preis), termin: mt.termin, termin_kw: mt.termin_kw, text: w.text || null,
         daten: { ...daten, idx: na ? na.idx || "" : "" } });
+      await artNachziehen(d, b, null, daten);
       alt.meldung("Position " + p.pos + " hinzugefügt.", "gut");
       await frisch(); zu();
       return;
     }
-    await aendern("erp_positionen", p.id, { ...(neuArt ? { artikel_id: w.artikel_id || null } : {}), menge: zahl(w.menge), einheit: w.einheit, preis: w.preis === "" ? null : zahl(w.preis),
-      termin: w.termin || null, termin_kw: w.termin_kw || null, text: w.text || null, daten });
+    await aendern("erp_positionen", p.id, { ...(neuArt ? { artikel_id: w.artikel_id || null } : {}), menge: mt.menge, einheit: w.einheit, preis: w.preis === "" ? null : zahl(w.preis),
+      termin: mt.termin, termin_kw: mt.termin_kw, text: w.text || null, daten });
+    await artNachziehen(d, b, p.id, daten);
     alt.meldung("Position " + p.pos + " gespeichert.", "gut");
     await frisch(); zu();
   };
@@ -1170,7 +1193,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
   const fuss = <>
     {!p.neu && <button className="knopf knopf--gefahr" data-erp-pos-loeschen="" disabled={artGesperrt}
       title={artGesperrt ? "Hat schon Buchungen oder Folgebelege" : "Nur diese Position löschen"} onClick={() => tun(posLoeschen)}>Position löschen</button>}
-    {b.typ === "auftrag" && !p.neu && <button className="knopf" data-erp-pos-lieferplan="" onClick={() => lieferplanOeffnen(d, aussen, b, p, frisch)}>Lieferplan</button>}
+    {b.typ === "auftrag" && !p.neu && !lpModus && <button className="knopf" data-erp-pos-lieferplan="" onClick={() => lieferplanOeffnen(d, aussen, b, p, frisch)}>Lieferplan</button>}
     <span className="gf-fuss__luecke" />
     {geaendert && <span className="klein gf-geaendert">nicht gespeichert</span>}
     <button className="knopf knopf--still" data-nein="" onClick={schliessen}>Beenden</button>
@@ -1182,23 +1205,26 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
     <GFenster titel={t.name + "-Position " + b.nr + " / " + p.pos + (p.neu ? " (neu)" : "")} kopf={kopf} fuss={fuss} zu={schliessen} attr={{ "data-erp-posfenster": p.pos }}>
       <div className="gf-spalten">
         <div>
-          <KF label="Menge" name="menge" typ="zahl" rechts wert={w.menge} setzen={set("menge")} />
+          {lpModus ? <KF label={lp.some((x) => x.abruf) ? "Rahmenmenge" : "Menge"} nurLesen rechts wert={mengeText(lpSumme(lp))} />
+            : <KF label="Menge" name="menge" typ="zahl" rechts wert={w.menge} setzen={set("menge")} />}
           <KF label="ME" name="einheit" wert={w.einheit} setzen={set("einheit")} />
           {preis && <KF label="Preis CHF" name="preis" typ="zahl" rechts wert={w.preis} setzen={set("preis")} />}
           {preis && <KF label="pro" name="pe" wert={w.pe} setzen={set("pe")} auswahl={PE_AUSWAHL} />}
           {preis && <KF label="Wert CHF" nurLesen rechts wert={chf(wert)} />}
-          {terminFelder(w, kw, (name, x) => set(name)(x), ({ key, ...r }) => <KF key={key} {...r} />)}
+          {!lpModus && terminFelder(w, kw, (name, x) => set(name)(x), ({ key, ...r }) => <KF key={key} {...r} />)}
           {b.typ === "lieferschein" && <KF label="Schmelze-Nr." name="schmelze" wert={w.schmelze} setzen={set("schmelze")} />}
           {b.typ === "lieferschein" && <KF label="Verpackungsinfo" name="verpackungsinfo" wert={w.verpackungsinfo} setzen={set("verpackungsinfo")} />}
         </div>
         <div>
           {istText && <KF label={istText} nurLesen rechts wert={mengeText(ist) + " " + (p.einheit || "")} />}
           {istText && <KF label="Offene Menge" nurLesen rechts wert={mengeText(b.typ === "auftrag" ? auftragOffen(d, p) : Math.max(0, zahl(p.menge) - ist)) + " " + (p.einheit || "")} />}
-          {(p.daten.abrufe || []).length > 0 && <KF label="Lieferplan" nurLesen wert={(p.daten.abrufe || []).length + " Fälligkeiten"}
+          {!lpModus && (p.daten.abrufe || []).length > 0 && <KF label="Lieferplan" nurLesen wert={(p.daten.abrufe || []).length + " Fälligkeiten"}
             menue={[["Lieferplan öffnen", () => lieferplanOeffnen(d, aussen, b, p, frisch)]]} />}
           <KF label="Text" name="text" typ="textarea" zeilen={4} wert={w.text} setzen={set("text")} breit />
         </div>
       </div>
+      {lpModus && <><h3 className="gf-zwischentitel">Lieferplan</h3>
+        <LieferplanAnsicht d={d} aussen={aussen} p={p} zeilen={lp} setZeilen={setLp} typ={b.typ} ohneMenge /></>}
       <h3 className="gf-zwischentitel">Folgebelege</h3>
       <GTabelle kopf={["Beleg", "Nr.", "Datum", "Pos", "Menge"]} rechts={[4]} leer="Noch keine."
         zeilen={folge.map(({ x, f }) => ({ key: x.id, klick: () => belegOeffnen(d, aussen, f),
@@ -1222,18 +1248,19 @@ export function lieferplanOeffnen(d, aussen, b, p, frisch) {
 // Rahmenaufträge, die offenen Mengen „müssen auf Abruf gesetzt werden“): Fälligkeit ohne Datum,
 // zählt nie als fällig oder Rückstand; das frühere Datum bleibt als „bis“ (Ende des Rahmens)
 export const lpText = (x) => (x.abruf ? "auf Abruf" : x.kw ? "KW " + x.kw : datumText(x.termin));
-function lpZeileSetzen(z, name, x) {
+function lpZeileSetzen(z, name, x, typ) {
   if (name === "abruf") return x ? { ...z, abruf: true, bis: z.bis || z.termin || "", termin: "", kw: "" }
     // Häkchen weg: Datum bleibt leer zum Eintragen; „bis“ wird nirgends angezeigt
     // (Patrick 27. November 2026: „lass den text generell weg. wir stellen einfach auf abruf“)
     : { ...z, abruf: false };
   if (name === "termin") return { ...z, termin: x, kw: x ? kwText(x) : "" };
-  if (name === "kw") { const t = kwZuDatum(x, new Date(), 4); return t ? { ...z, kw: x, termin: t } : { ...z, kw: x }; }
+  if (name === "kw") { const t = kwZuDatum(x, new Date(), typ ? kwTag(typ) : 4); return t ? { ...z, kw: x, termin: t } : { ...z, kw: x }; }
   return { ...z, [name]: x };
 }
 
-function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen }) {
-  const setZ = (i, name, x) => setZeilen(zeilen.map((z, j) => (j === i ? lpZeileSetzen(z, name, x) : z)));
+// ohneMenge: die Menge der Position ist die Summe der Fälligkeiten (seit 1.1191.0), dann kein „von …“
+function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) {
+  const setZ = (i, name, x) => setZeilen(zeilen.map((z, j) => (j === i ? lpZeileSetzen(z, name, x, typ) : z)));
   // Verknüpfte Lieferscheine im HOFER-ERP und dazu die Lieferungen aus dem Gewatec (seit 1.1070.0); ein
   // Gewatec-Lieferschein, den es im HOFER-ERP gibt, lässt sich auch öffnen
   const erp = p.id ? folgePositionen(d, p.id, "lieferschein") : [];
@@ -1290,9 +1317,11 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen }) {
           </table></div>
           <div className="gf-zeile gf-knoepfe">
             <button type="button" className="knopf knopf--klein" data-erp-lp-neu="" onClick={() => setZeilen(zeilen.concat([{ termin: "", kw: "", menge: "", bemerkung: "" }]))}>+ Fälligkeit</button>
-            <span className={"klein" + (Math.abs(summe - menge) > 1e-9 ? " gf-warn" : "")} data-erp-lp-summe="">
+            {ohneMenge ? <span className="klein" data-erp-lp-summe="">Menge {mengeText(summe)}
+              {zeilen.some((z) => z.abruf) ? " · auf Abruf = Rahmen" : " · Fälligkeit auf Abruf macht einen Rahmen"}</span>
+            : <span className={"klein" + (Math.abs(summe - menge) > 1e-9 ? " gf-warn" : "")} data-erp-lp-summe="">
               Summe Fälligkeiten {mengeText(summe)} von {mengeText(menge)}
-              {summe > menge + 1e-9 ? " · Überlieferung " + mengeText(summe - menge) : summe < menge - 1e-9 ? " · noch nicht eingeplant " + mengeText(menge - summe) : ""}</span>
+              {summe > menge + 1e-9 ? " · Überlieferung " + mengeText(summe - menge) : summe < menge - 1e-9 ? " · noch nicht eingeplant " + mengeText(menge - summe) : ""}</span>}
           </div>
         </div>
         <div className="lp-teil">
@@ -1324,6 +1353,49 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen }) {
   );
 }
 
+// ---------- Lieferplan statt Einzel/Rahmen (seit 1.1191.0) ----------
+// Patrick 12. Dezember 2026: „wir können ja generell alles über lieferplan abhandeln. sobald ich
+// zuerst eine lieferfälligkeit als abruf erstelle, ist es ein rahmen. sonst nicht“ und „direkt im
+// lieferplan starten“. Positionen von Aufträgen und Bestellungen haben darum keine eigenen Felder
+// Menge und Termin mehr: die Menge ist die Summe der Fälligkeiten, der Termin die erste
+// Fälligkeit mit Datum. Eine einzige gewöhnliche Fälligkeit wird wie bisher als Termin und Menge
+// der Position gespeichert (ohne Lieferplan), so bleiben Drucke, Planwand und Gewatec gleich.
+export const mitLp = (typ) => typ === "auftrag" || typ === "bestellung";
+const kwKunde = (d, partnerId) => ((d.partnerMap.get(partnerId) || {}).daten || {}).termin_art === "kw";
+const lpSumme = (zeilen) => zeilen.reduce((s, z) => s + zahl(z.menge), 0);
+// Rahmen, sobald eine Position eine Fälligkeit „auf Abruf“ hat
+export const artAusPos = (liste) => (liste.some((p) => (((p.daten || {}).abrufe) || []).some((x) => x.abruf)) ? "rahmen" : "einzel");
+// Erste Fälligkeit aus Termin und Menge einer Position ohne Lieferplan
+function lpStart(p) {
+  const kw = p.termin_kw || (p.termin ? kwText(p.termin) : "");
+  return [{ termin: p.termin || "", kw, menge: p.menge ?? "", bemerkung: "" }];
+}
+// Felder der Position zum Speichern aus den Fälligkeiten. _lpNeu: die Position hatte vorher keinen Lieferplan
+function lpFelder(p, zeilen, kw) {
+  const l = lpAbrufe(zeilen);
+  const daten = { ...(p.daten || {}) };
+  const menge = lpSumme(l);
+  const hatte = !p._lpNeu && (((p.daten || {}).abrufe) || []).length > 0;
+  if (!hatte && l.length <= 1 && !(l[0] && (l[0].abruf || l[0].bemerkung))) {
+    delete daten.abrufe;
+    const z = l[0] || {};
+    const termin = z.termin || null;
+    return { menge, termin, termin_kw: kw ? (z.kw || (termin ? kwText(termin) : "")) || null : null, daten };
+  }
+  daten.abrufe = l;
+  const erste = l.find((x) => x.termin);
+  const termin = erste ? erste.termin : p.termin || null;
+  return { menge, termin, termin_kw: kw && termin ? kwText(termin) : kw ? p.termin_kw || null : null, daten };
+}
+
+// Nach dem Speichern einer einzelnen Position: Rahmen oder Einzel des Belegs nachführen
+async function artNachziehen(d, b, posId, daten) {
+  if (!mitLp(b.typ)) return;
+  const liste = (d.posJe.get(b.id) || []).filter((x) => x.id !== posId).concat(daten ? [{ daten }] : []);
+  const art = artAusPos(liste);
+  if ((b.art || "einzel") !== art) await aendern("erp_belege", b.id, { art, geaendert_am: new Date().toISOString() });
+}
+
 function lpAbrufe(zeilen) {
   return zeilen.filter((z) => zahl(z.menge) > 0 || z.termin || z.kw || z.abruf)
     .map((z) => (z.abruf ? { termin: "", kw: "", abruf: true, bis: z.bis || "", menge: zahl(z.menge), bemerkung: z.bemerkung || "" }
@@ -1341,13 +1413,16 @@ function LieferplanFenster({ d, aussen, b, p, frisch, zu }) {
   const kunde = d.partnerMap.get(b.partner_id);
   const bd = b.daten || {};
   const speichern = async () => {
-    await aendern("erp_positionen", p.id, { daten: { ...(p.daten || {}), abrufe: lpAbrufe(zeilen) } });
+    if (!(lpSumme(zeilen) > 0)) throw new Error("Menge fehlt.");
+    const felder = lpFelder({ ...p, _lpNeu: false, daten: { ...(p.daten || {}), abrufe: zeilen } }, zeilen, kwKunde(d, b.partner_id));
+    await aendern("erp_positionen", p.id, felder);
+    await artNachziehen(d, b, p.id, felder.daten);
     alt.meldung("Lieferplan gespeichert.", "gut");
     await frisch(); zu();
   };
   const schliessen = async () => { if ((await schliessenFragen(geaendert, alt, speichern)) === true) zu(); };
   const kopf = <>
-    <KF label="Auftrag" nurLesen wert={<b>{b.nr}</b>} />
+    <KF label={BELEGTYP[b.typ].name} nurLesen wert={<b>{b.nr}</b>} />
     <KF label="Position" nurLesen wert={p.pos} />
     <KF label="Artikel" nurLesen wert={a ? artikelIdxText(a, posIdx(d, p)) : p.text || ""}
       menue={a && [["Artikel öffnen", () => artikelFensterOeffnen(d, aussen, a)], ["Artikel-Cockpit", () => cockpitOeffnen(d, aussen, a)]]} />
@@ -1366,8 +1441,8 @@ function LieferplanFenster({ d, aussen, b, p, frisch, zu }) {
     }}>Speichern</button>
   </>;
   return (
-    <GFenster titel={"Auftrag: Lieferplan " + b.nr + " / " + p.pos} kopf={kopf} fuss={fuss} zu={schliessen} attr={{ "data-erp-lieferplan": p.pos }}>
-      <LieferplanAnsicht d={d} aussen={aussen} p={p} zeilen={zeilen} setZeilen={setZeilen} />
+    <GFenster titel={BELEGTYP[b.typ].name + ": Lieferplan " + b.nr + " / " + p.pos} kopf={kopf} fuss={fuss} zu={schliessen} attr={{ "data-erp-lieferplan": p.pos }}>
+      <LieferplanAnsicht d={d} aussen={aussen} p={p} zeilen={zeilen} setZeilen={setZeilen} typ={b.typ} ohneMenge />
     </GFenster>
   );
 }

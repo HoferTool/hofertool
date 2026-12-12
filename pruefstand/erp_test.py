@@ -499,11 +499,13 @@ with sync_playwright() as p:
     ap = [x for x in tabelle(pg, "erp_positionen") if x["artikel_id"] == a["id"]]
     pruefe(ap and ap[-1]["preis"] == 200 and (ap[-1].get("daten") or {}).get("pe") == 1000, "Auftrag nimmt Staffelpreis: %s" % ap)
     # Tipp auf die Position öffnet gleich das Bearbeiten (1.817.0)
-    oben(pg).locator("[data-erp-zeile]").first.click(); pg.wait_for_selector("[data-erp-pos-lpneu]")
+    oben(pg).locator("[data-erp-zeile]").first.click(); pg.wait_for_selector("[data-erp-lp-zeile]")
     pruefe(pg.locator("[data-erp-posfenster]").count() == 0 and oben(pg).locator("[data-erp-speichern]").count() == 1, "Tipp auf Position öffnet Bearbeiten")
     pg.screenshot(path=BILD + "/erp-position.png")
     pruefe(len(ARTFELD) > 0, "Artikel-Nr. und Angaben in eigenen Feldern: %s" % ARTFELD)
-    oben(pg).locator("[data-erp-pos-lpneu]").first.click(); pg.wait_for_selector("[data-erp-lp-zeile]")
+    # Seit 1.1191.0 startet jede Position direkt im Lieferplan: die erste Fälligkeit ist schon da
+    pruefe(oben(pg).locator("[data-erp-pos-lpneu]").count() == 0 and oben(pg).locator("select[data-erp-feld='art']").count() == 0,
+           "kein „+ Lieferplan“ und keine Wahl Einzel/Rahmen mehr")
     pg.click("[data-erp-lp-neu]")
     z = pg.locator("[data-erp-lp-zeile]")
     z.nth(0).locator("input[data-erp-feld='menge']").fill("4000"); z.nth(0).locator("input[data-erp-feld='termin']").fill("2026-12-15")
@@ -524,6 +526,9 @@ with sync_playwright() as p:
     pos = [x for x in tabelle(pg, "erp_positionen") if x["artikel_id"] == a["id"]][-1]
     ab = (pos.get("daten") or {}).get("abrufe") or []
     pruefe([x["menge"] for x in ab] == [4000, 2000], "Lieferplan gespeichert: %s" % ab)
+    pruefe(float(pos["menge"]) == 6000, "Menge = Summe der Fälligkeiten: %s" % pos["menge"])
+    ab_beleg = [b for b in tabelle(pg, "erp_belege") if b["id"] == pos["beleg_id"]][0]
+    pruefe(ab_beleg["art"] == "rahmen", "Fälligkeit auf Abruf macht den Auftrag zum Rahmen: %s" % ab_beleg["art"])
     pruefe(len(ab) == 2 and ab[1].get("abruf") is True and ab[1].get("termin") == "" and ab[1].get("bis") == "2027-02-01", "auf Abruf gespeichert, bis = altes Datum: %s" % ab)
     # Auftragsbestätigung und Liefern je Position (1.818.0)
     oben(pg).locator("[data-erp-ab-drucken]").click()
@@ -577,7 +582,7 @@ with sync_playwright() as p:
         f.locator("[data-erp-neupos]").click()
         f.locator("input[data-erp-feld='artikel']").last.fill("X8CrNiS18-9 rd 12")
         f.locator("input[data-erp-feld='menge']").last.fill("50")
-    kwf = f.locator("input[data-erp-feld='_kw'], input[data-erp-feld='termin_kw']").last
+    kwf = f.locator("input[data-erp-feld='_kw'], input[data-erp-feld='termin_kw'], input[data-erp-feld='kw']").last
     kwf.fill("50"); pg.wait_for_timeout(200)
     tf = f.locator("input[data-erp-feld='termin']").last.input_value()
     pruefe(tf == "2026-12-07", "KW 50 in der Bestellung = Montag: %s" % tf)
@@ -585,6 +590,9 @@ with sync_playwright() as p:
     be = sorted([b for b in tabelle(pg, "erp_belege") if b["typ"] == "bestellung"], key=lambda b: b["nr"])[-1]
     bp = [x for x in tabelle(pg, "erp_positionen") if x["beleg_id"] == be["id"]]
     pruefe(len(bp) == 2, "Bestellung mit zwei Positionen: %d" % len(bp))
+    # Eine einzige gewöhnliche Fälligkeit bleibt Termin und Menge der Position, ohne Lieferplan (1.1191.0)
+    pruefe(be["art"] == "einzel" and all(not (x.get("daten") or {}).get("abrufe") for x in bp)
+           and any(x.get("termin") == "2026-12-07" and float(x["menge"]) == 50 for x in bp), "Einzelbestellung: Termin und Menge aus der Fälligkeit: %s" % [(x.get("termin"), x["menge"]) for x in bp])
     oben(pg).locator("[data-erp-zeile]").first.click(); pg.wait_for_selector("[data-erp-pos-weg]")
     oben(pg).locator("[data-erp-pos-weg]").first.click()
     oben(pg).locator("[data-erp-speichern]").click(); pg.wait_for_timeout(800)

@@ -67,7 +67,7 @@ with sync_playwright() as p:
     pg.locator("#inhalt input[type=search]").first.fill("2026000640"); pg.wait_for_timeout(400)
     pg.locator("#inhalt .erp-tabelle tbody tr", has_text="2026000640").first.click(); pg.wait_for_timeout(900)
     pg.locator("[data-erp-bearbeiten]").last.click(); pg.wait_for_timeout(600)
-    mf = pg.locator("[data-erp-pos-id='ap1'] [data-erp-feld='menge']").first
+    mf = pg.locator("[data-erp-pos-id='ap1'] input[data-erp-feld='menge']").first
     mf.fill("2000"); pg.wait_for_timeout(300)
     z = pg.locator("[data-erp-pos-id='ap1'] [data-erp-up-edit-zeile]")
     pruefe(z.count() == 1 and z.locator("input").nth(2).input_value() == "500", "einmalige Werkzeugkosten 500 als Unterposition: %s" % (z.count(),))
