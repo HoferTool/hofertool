@@ -40,12 +40,15 @@ with sync_playwright() as p:
         preis = f.locator("input[data-erp-feld='preis']").last
         z = f.locator("[data-erp-lp-zeile]")
         z.nth(0).locator("input[data-erp-feld='menge']").fill("900"); pg.wait_for_timeout(500)
-        pruefe(preis.input_value() == "4.1", name + ": 900 Stk → Vorschlag Kalkulation 1'000 Stk 4.10: %r" % preis.input_value())
-        pruefe(f.locator("[data-erp-pv-hinweis]").count() == 1 and "Kalkulation 1234" in f.locator("[data-erp-pv-hinweis]").inner_text(), "Hinweis woher der Vorschlag kommt")
+        h = f.locator("[data-erp-pv-hinweis]")
+        pruefe(preis.input_value() == "", name + ": Vorschlag nicht ins Feld geschrieben (1.1197.2): %r" % preis.input_value())
+        pruefe(h.count() == 1 and "4.10" in h.inner_text() and "Kalkulation 1234" in h.inner_text(), "900 Stk → Info zeigt Kalkulation 1'000 Stk 4.10: %r" % (h.inner_text() if h.count() else ""))
         z.nth(0).locator("input[data-erp-feld='menge']").fill("6000")
         f.locator("[data-erp-lp-neu]").click(); pg.wait_for_timeout(100)
         z.nth(1).locator("input[data-erp-feld='menge']").fill("2000"); pg.wait_for_timeout(500)
-        pruefe(preis.input_value() == "3.2", "Gesamtmenge 8'000 → Gewatec-Auftrag 10'000 Stk 3.20: %r" % preis.input_value())
+        pruefe(preis.input_value() == "" and "3.20" in h.inner_text(), "Gesamtmenge 8'000 → Info Gewatec-Auftrag 10'000 Stk 3.20: %r" % h.inner_text())
+        h.click(); pg.wait_for_timeout(300)
+        pruefe(preis.input_value() == "3.2" and h.count() == 0, "Antippen der Info übernimmt 3.20, Info weg")
         # Liste beim Antippen
         preis.click(); pg.wait_for_timeout(300)
         l = f.locator("[data-erp-preisvorschlaege]")

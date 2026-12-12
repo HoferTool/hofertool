@@ -91,25 +91,21 @@ export function besterPreis(liste, menge) {
   return best;
 }
 
-// Preisfeld mit Liste der bekannten Preise beim Antippen. waehlen(x) übernimmt einen Preis
-// (gilt als von Hand gewählt), vorschlagen(x) setzt den automatischen Vorschlag.
+// Preisfeld mit Liste der bekannten Preise beim Antippen. waehlen(x) übernimmt einen Preis.
 // feld: das eigentliche Eingabefeld (Feld in der Positionsliste, KF im Positionsfenster).
-// neu: nur neue Positionen bekommen den Vorschlag von selbst, gespeicherte Preise bleiben.
-export function PreisFeld({ d, artikelId, menge, preis, pe, neu, auto, herkunft, feld, waehlen, vorschlagen }) {
+// Der Vorschlag nach Menge steht nur in der grünen Info unter dem Feld, nie im Feld selbst
+// (Patrick 12. Dezember 2026: „der vorgeschlagene preis darf nicht in das feld geschrieben
+// werden, sondern nur bei der vorschlag info angezeigt werden“, seit 1.1197.2); Antippen der
+// Info übernimmt ihn. Hat der Artikel eine Preisliste, setzt diese wie bisher den Preis.
+export function PreisFeld({ d, artikelId, menge, preis, pe, auto, herkunft, feld, waehlen }) {
   const a = d.artikelMap.get(artikelId);
   const [offen, setOffen] = useState(false);
-  // Quellen gleich mit dem Artikel laden, damit der Vorschlag nach Menge sofort da ist
   const q = usePreisQuellen(d, a, true);
   const leer = preis === "" || preis == null;
   const best = besterPreis(q.liste, menge);
-  // Automatischer Vorschlag ohne Preisliste (die geht nach Staffel wie bisher) und
-  // solange der Preis nicht selbst eingetippt oder aus der Liste gewählt ist
   const ohneStaffel = !a || !preisliste(a).staffeln.length;
-  useEffect(() => {
-    if (!neu || !a || !ohneStaffel || !best || !(leer || auto)) return;
-    if (zahl(preis) === best.preis && zahl(pe || 1) === best.pe && herkunft === vorschlagText(best)) return;
-    vorschlagen(best);
-  }, [best && best.key, best && best.preis, artikelId, preis, leer, auto]);
+  const gleich = best && !leer && zahl(preis) === best.preis && zahl(pe || 1) === best.pe;
+  const vorschlag = a && ohneStaffel && best && !gleich ? best : null;
 
   const zeilen = useMemo(() => {
     const kalk = q.liste.filter((x) => x.art === "kalk").sort((x, y) => x.menge - y.menge || y.datum.localeCompare(x.datum));
@@ -130,7 +126,12 @@ export function PreisFeld({ d, artikelId, menge, preis, pe, neu, auto, herkunft,
     <div className="erp-pv__huelle" onFocus={() => { if (a) setOffen(true); }} onBlur={() => setOffen(false)}
       onKeyDown={(e) => { if (e.key === "Escape" && offen) { e.preventDefault(); e.stopPropagation(); setOffen(false); } }}>
       {feld}
-      {auto && herkunft && !leer && <span className="feldhinweis erp-pv__hinweis" data-erp-pv-hinweis="">Vorschlag: {herkunft}</span>}
+      {vorschlag ? <button type="button" className="feldhinweis erp-pv__hinweis erp-pv__hinweis--knopf" data-erp-pv-hinweis=""
+        title="Vorschlag übernehmen" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}
+        onClick={() => { waehlen(vorschlag); setOffen(false); }}>
+        Vorschlag: <b>{chf(vorschlag.preis)}{vorschlag.pe > 1 ? " " + peKurz(vorschlag.pe) : ""}</b> ({vorschlagText(vorschlag)}) · übernehmen</button>
+        : auto && herkunft && !leer && herkunft.startsWith("Preisliste")
+          ? <span className="feldhinweis erp-pv__hinweis" data-erp-pv-hinweis="">Preis aus {herkunft}</span> : null}
     </div>
     {offen && <div className="erp-pv" data-erp-preisvorschlaege="">
       <div className="erp-pv__titel">Bekannte Preise{q.laedt ? " …" : ""}{zahl(menge) > 0 ? " · passend zu " + mengeText(zahl(menge)) + " Stk markiert" : ""}</div>
