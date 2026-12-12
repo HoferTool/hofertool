@@ -78,7 +78,6 @@ with sync_playwright() as p:
         pg.click("[data-erp-reiter='bestellung']"); pg.click("[data-erp-neu='bestellung']")
         f = pg.locator("[data-erp-beleg]").last; f.wait_for()
         f.locator("select[data-erp-feld='partner_id']").select_option("l2")
-        if f.locator("[data-erp-pos]").count() == 0: f.locator("[data-erp-neupos]").click()
         f.locator("input[data-erp-feld='artikel']").last.fill("10099-0594"); pg.wait_for_timeout(300)
         preis = f.locator("input[data-erp-feld='preis']").last
         f.locator("[data-erp-lp-zeile]").nth(0).locator("input[data-erp-feld='menge']").fill("15000"); pg.wait_for_timeout(500)
