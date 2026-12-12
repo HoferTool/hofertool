@@ -219,6 +219,13 @@ function kundenNummern(d, pos) {
   });
   return { ka: [...ka], zn: [...zn], bz: [...bz], mt: mt.join(" "), mat: [...mat] };
 }
+// Auftrag nach Nummer, je Datenstand einmal als Map aufgebaut
+const auNrCache = new WeakMap();
+function auftragNachNr(d, nr) {
+  let m = auNrCache.get(d.belege);
+  if (!m) { m = new Map(d.belege.filter((b) => b.typ === "auftrag").map((b) => [String(b.nr), b])); auNrCache.set(d.belege, m); }
+  return m.get(nr);
+}
 // Lieferschein-, Auftrags- und Bestellnummern (Kunde) einer Rechnung: aus den Positionen (daten.ls), über die
 // Bezüge zurück und aus dem Gewatec (daten.gw_ls)
 function reBezug(d, b) {
@@ -242,6 +249,17 @@ function reBezug(d, b) {
       const vb = q && d.belegMap.get(q.beleg_id);
       if (!vb) break;
       dazu(vb, q);
+    }
+    // Aus dem Gewatec übernommene Rechnungen: deren Lieferscheine hängen oft nicht am Auftrag, die
+    // Auftragsnr. steht aber in der Rechnungsposition (gewatec.ABID). Damit fehlt die Spalte „Auftrag“
+    // nicht mehr (seit 1.1190.2, Patrick 12. Dezember 2026: „warum steht hier nicht bei jeder zeile ein auftrag?“)
+    const g = xd.gewatec || {};
+    if (g.ABID) {
+      const ab = auftragNachNr(d, String(g.ABID));
+      if (ab) {
+        const abPos = (d.posJe.get(ab.id) || []).find((y) => String(y.pos) === String(g.ABPosNr || ""));
+        dazu(ab, abPos);
+      } else au.add(String(g.ABID));
     }
   });
   for (let bz = b.bezug_id && d.belegMap.get(b.bezug_id), t = 0; bz && t < 4; bz = bz.bezug_id && d.belegMap.get(bz.bezug_id), t++) dazu(bz);
