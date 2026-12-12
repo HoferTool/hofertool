@@ -2299,6 +2299,7 @@ function AusLsFenster({ d, zu, neu }) {
     });
     let d2 = d, n = 0;
     const upSchon = new Set();
+    const neueIds = [];
     for (const teil of gruppen.values()) {
       const x0 = teil[0];
       const p = d.partnerMap.get(x0.partner_id);
@@ -2317,6 +2318,7 @@ function AusLsFenster({ d, zu, neu }) {
           text: "Lieferschein " + teil.map((x) => (x.ls || x.g).nr + " vom " + datumText((x.ls || x.g).datum)).join(", ") } });
       // Damit die nächste Nummer weiterzählt, ohne neu zu laden
       d2 = { ...d2, belege: d2.belege.concat([re]) };
+      neueIds.push(re.id);
       let i = 1;
       for (const ls of hof) {
         for (const lp of (d.posJe.get(ls.id) || []).filter((x) => !folgePositionen(d, x.id, "rechnung").length)) {
@@ -2353,6 +2355,11 @@ function AusLsFenster({ d, zu, neu }) {
     }
     alt.meldung(n + (n === 1 ? " Rechnung" : " Rechnungen") + " erstellt.", "gut");
     neu(); zu();
+    // Mehrere auf einmal: Liste zum Ansehen, Anpassen und Drucken (seit 1.1203.0)
+    if (neueIds.length > 1) {
+      const frischD = await allesLaden();
+      fensterOeffnen((zu2) => <NeueRechnungenFenster start={frischD} ids={neueIds} aussen={neu} zu={zu2} />);
+    }
   };
   return (
     <div className="dialog erp-fenster erp-fenster--breit" role="dialog">
@@ -2388,6 +2395,61 @@ function AusLsFenster({ d, zu, neu }) {
         <button className="knopf knopf--haupt" data-erp-ja="" onClick={() => tun(los)}>Rechnungen erstellen{an.size + anGw.size ? " (" + (an.size + anGw.size) + ")" : ""}</button>
       </div>
     </div>
+  );
+}
+// Liste der eben erstellten Rechnungen (seit 1.1203.0, Patrick 12. Dezember 2026: „soll nach dem
+// erstellen ein fenster mit der liste der erstellten rechnungen aufgehen. aus diesem fenster will ich
+// die rechnungen noch öffnen und anpassen können … ohne sie zu öffnen drucken können. entweder alle
+// oder einzelne anwählen“). Öffnen legt den Beleg über die Liste; nach dem Schliessen ist man wieder
+// hier, mit frisch geladenen Zahlen. Drucken geht über das Druckfenster des Browsers.
+function NeueRechnungenFenster({ start, ids, aussen, zu }) {
+  const [d, setD] = useState(start);
+  const liste = ids.map((id) => d.belegMap.get(id)).filter(Boolean);
+  const [an, setAn] = useState(() => new Set(ids));
+  const [laeuft, setLaeuft] = useState(false);
+  const gewaehlt = liste.filter((b) => an.has(b.id));
+  const nachladen = async () => { aussen(); try { setD(await allesLaden()); } catch (e) { /* Liste bleibt wie sie war */ } };
+  const umschalten = (id, ja) => setAn((s) => { const n = new Set(s); if (ja) n.add(id); else n.delete(id); return n; });
+  const drucken = async () => {
+    if (!gewaehlt.length) { alt.meldung("Keine Rechnung gewählt.", "warn"); return; }
+    setLaeuft(true);
+    try {
+      const [{ rechnungenHtml }, { mehrereAufGeraetDrucken }] = await Promise.all([import("./formulare.js"), import("./DruckVorschau.jsx")]);
+      const blaetter = await rechnungenHtml(d, gewaehlt);
+      await mehrereAufGeraetDrucken(blaetter, gewaehlt.length === 1 ? "Rechnung " + gewaehlt[0].nr : gewaehlt.length + " Rechnungen");
+    } catch (e) { alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler"); }
+    setLaeuft(false);
+  };
+  const alleAn = liste.length > 0 && gewaehlt.length === liste.length;
+  return (
+    <GFenster titel={"Erstellte Rechnungen (" + liste.length + ")"} zu={zu} attr={{ "data-erp-neue-re": "" }}
+      fuss={<>
+        <span className="gf-fuss__luecke" />
+        <button type="button" className="knopf knopf--still" onClick={zu}>Schliessen</button>
+        <button type="button" className="knopf knopf--haupt" data-erp-neue-re-drucken="" disabled={!gewaehlt.length || laeuft} onClick={drucken}>
+          {laeuft ? "Wird vorbereitet …" : "Drucken (" + gewaehlt.length + ")"}</button>
+      </>}>
+      <p className="klein">Öffnen zum Ansehen oder Anpassen; nach dem Schliessen geht es hier weiter. Drucken öffnet das Druckfenster mit allen gewählten Rechnungen, jede beginnt auf einer neuen Seite.</p>
+      <label className="feld-haken erp-wahlzeile">
+        <input type="checkbox" checked={alleAn} data-erp-neue-re-alle="" onChange={(e) => setAn(e.target.checked ? new Set(liste.map((b) => b.id)) : new Set())} />
+        <span><b>Alle</b></span>
+      </label>
+      {liste.map((b) => {
+        const p = d.partnerMap.get(b.partner_id) || {};
+        const s = belegSumme(d, b);
+        const ohnePreis = (d.posJe.get(b.id) || []).some((x) => x.preis == null || x.preis === "");
+        return (
+          <div key={b.id} className="erp-neue-re" data-erp-neue-re-zeile={b.nr}>
+            <label className="feld-haken erp-wahlzeile">
+              <input type="checkbox" checked={an.has(b.id)} onChange={(e) => umschalten(b.id, e.target.checked)} />
+              <span><b>{b.nr}</b> {datumText(b.datum)} · {partnerText(p)}<br />
+                <small>CHF {chf(s.brutto)}{ohnePreis ? " · Position ohne Preis" : ""}{(b.daten || {}).text ? " · " + b.daten.text : ""}</small></span>
+            </label>
+            <button type="button" className="knopf knopf--klein" data-erp-neue-re-oeffnen={b.nr} onClick={() => belegOeffnen(d, nachladen, b)}>Öffnen</button>
+          </div>);
+      })}
+      {!liste.length && <p>Keine der Rechnungen ist mehr vorhanden.</p>}
+    </GFenster>
   );
 }
 const gwPartnerText = (d, g) => { const p = g.partner_id && d.partnerMap.get(g.partner_id); return p ? partnerText(p) : g.partner || "–"; };
