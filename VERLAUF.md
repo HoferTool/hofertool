@@ -29,6 +29,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1205.1 (13. Dezember 2026): Prüfung zeichnung_entfernen robuster
+
+Je nach Datum räumt die Planwand im Prüfstand nach dem Laden eine Überlappung auf; dieser Schritt landete manchmal nach dem Entfernen der Zeichnung oben auf dem Rückgängig-Stapel, dann holte Strg + Z die Zeichnung nicht zurück. Der Test drückt jetzt bis zu dreimal Strg + Z und wartet auf das Ergebnis statt fester Zeiten. App unverändert.
+
 ## 1.1189.1 (12. Dezember 2026): Prüfmittel-Fenster passt wieder ohne Rollen
 
 Die Prüfung `pruefmittel` war seit 11. Dezember auf GitHub jedes Mal rot: mit breiterer Schrift ragte das Prüfmittel-Fenster auf 1440 × 900 rund 48 px über (auch mit Inter nur 1 px Luft). Leere Abschnitte Prüfprotokoll, Zertifikate und Verlauf sowie die Zeile Ausscheiden/Löschen stehen enger, jetzt passt es auch mit DejaVu. `reihen` bekommt im Gesamtlauf 700 s statt 400 s.

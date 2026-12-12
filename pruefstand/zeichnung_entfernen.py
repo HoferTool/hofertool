@@ -55,8 +55,22 @@ with sync_playwright() as p:
         pruefe("Dokument weg", d == 0)
         # Rückgängig holt alles zurück
         if pg.locator(".dialog--auftrag").count():
-            pg.mouse.move(5, 5); pg.keyboard.press("Escape"); pg.wait_for_timeout(600)
-        pg.keyboard.press("Control+z"); pg.wait_for_timeout(1200)
+            pg.mouse.move(5, 5); pg.keyboard.press("Escape")
+            try: pg.wait_for_selector(".dialog--auftrag", state="detached", timeout=5000)
+            except Exception: pass
+            pg.wait_for_timeout(300)
+        # Je nach Datum räumt die Planwand nach dem Laden eine Überlappung der
+        # Testaufträge auf („Überlappung aufgeräumt“), und dieser Schritt kann
+        # nach dem Entfernen oben auf dem Rückgängig-Stapel landen (ab Dezember
+        # 2026 auf GitHub immer wieder rot). Darum bis zu dreimal Strg + Z, bis
+        # die Zeichnung zurück ist, und warten statt fester Zeit.
+        for _ in range(3):
+            pg.keyboard.press("Control+z")
+            try:
+                pg.wait_for_function(f"() => TEST.daten.hoco_parts.find(t => t.hoco_nr === '{nr}').zeichnung_url && (TEST.daten.dokumente || []).some(x => x.art === 'zeichnung' && x.hoco_nr === '{nr}')", timeout=5000)
+                break
+            except Exception: pass
+        pg.wait_for_timeout(300)
         z = pg.evaluate(f"() => TEST.daten.hoco_parts.find(t => t.hoco_nr === '{nr}').zeichnung_url")
         pruefe("Rückgängig: Stammdaten wieder mit Zeichnung", z == ADR)
         a = pg.evaluate(f"() => (TEST.daten.jobs || TEST.daten.planwand).filter(j => j.job_number === '{nr}' && j.drawing_url).length")
