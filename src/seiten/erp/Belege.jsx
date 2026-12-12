@@ -917,7 +917,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
           zeilen={(d.posJe.get(b.id) || []).map((p) => {
             const a = d.artikelMap.get(p.artikel_id);
             return {
-              key: p.id, klick: () => { if (starten) { fokusId.current = p.id; starten(); } else positionOeffnen(d, aussen, b, p, frisch); },
+              key: p.id, klasse: "erp-posreihe", klick: () => { if (starten) { fokusId.current = p.id; starten(); } else positionOeffnen(d, aussen, b, p, frisch); },
               zellen: [p.pos, <>{a ? <b>{artikelIdxText(a, posIdx(d, p))}</b> : p.text}{a && a.zeichnung && <small> · Zeichnung {a.zeichnung}{posIdx(d, p) ? " Ind. " + posIdx(d, p) : ""}</small>}
                 {a && p.text && <><br /><small>{p.text}</small></>}{p.daten && p.daten.charge && <><br /><small>Charge {p.daten.charge}</small></>}{p.daten && p.daten.schmelze && <><br /><small>Schmelze {p.daten.schmelze}</small></>}{p.daten && p.daten.verpackungsinfo && <><br /><small>Verpackungsinfo {p.daten.verpackungsinfo}</small></>}
                 {(p.daten.abrufe || []).length > 0 && <Lieferplan d={d} p={p} />}
@@ -950,6 +950,14 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
         const gesperrt = p.id && (d.bewegungen.some((x) => x.position_id === p.id) || folgePositionen(d, p.id).length > 0);
         return (
           <div key={p.id || "n" + i} className="erp-pos" data-erp-pos-id={p.id || ""}>
+            {/* Jede Position als eigene Karte mit Kopf (Wunsch Patrick 12. Dezember 2026:
+                „trenne hier die positionen klarer, es ist nicht übersichtlich“) */}
+            <div className="erp-pos__kopf">
+              <span className="erp-pos__nr">{(() => { const n = p.id && (d.posMap.get(p.id) || {}).pos; return n ? "Position " + n : "Neue Position"; })()}</span>
+              <span className="erp-pos__titel">{(() => { const a = d.artikelMap.get(p.artikel_id); return a ? artikelIdxText(a, a.idx) : p.text || ""; })()}</span>
+              <button type="button" className="knopf knopf--klein knopf--gefahr" title="Position entfernen" data-erp-pos-weg=""
+                onClick={() => setPos((l) => l.filter((_, j) => j !== i))}>✕</button>
+            </div>
             <div className="erp-liste__zeile">
               <ArtikelWahl d={d} wert={p.artikel_id} setzen={(w) => setzen(i, "artikel_id", w)} gesperrt={gesperrt} aussen={aussen} />
               <ArtikelAngaben a={d.artikelMap.get(p.artikel_id)} idx={p.id && p.artikel_id === (d.posMap.get(p.id) || {}).artikel_id ? posIdx(d, p) : (d.artikelMap.get(p.artikel_id) || {}).idx} />
@@ -967,8 +975,6 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
               {typ === "auftrag" && b && p.id && p.artikel_id && b.status !== "storniert" && <button type="button" className="knopf knopf--klein" data-erp-pos-ls=""
                 title="Lieferschein nur für diese Position"
                 onClick={async () => { const n = await frisch(); fensterOeffnen((zu2) => <LieferscheinFenster d={n} b={b} nurPos={p.id} zu={zu2} fertig={frisch} aussen={aussen} />); }}>Liefern</button>}
-              <button type="button" className="knopf knopf--klein knopf--gefahr" title="Entfernen" data-erp-pos-weg=""
-                onClick={() => setPos((l) => l.filter((_, j) => j !== i))}>✕</button>
             </div>
             <Feld f={{ name: "text", label: "Text (ohne Artikel: freie Position)", breit: true }} wert={p.text} setzen={(w) => setzen(i, "text", w)} />
             {typ === "bestellung" && <Feld f={{ name: "vorschrift", label: "Bearbeitungsvorschrift", typ: "textarea", breit: true }}
