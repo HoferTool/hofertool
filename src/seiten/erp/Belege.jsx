@@ -997,8 +997,8 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
                 wert={mengeText(zahl(p.menge))} setzen={() => {}} />
                 : <Feld f={{ name: "menge", label: "Menge", typ: "zahl" }} wert={p.menge} setzen={(w) => setzen(i, "menge", w)} />}
               <Feld f={{ name: "einheit", label: "Einheit" }} wert={p.einheit} setzen={(w) => setzen(i, "einheit", w)} />
-              {/* Im Auftrag: Liste der bekannten Preise beim Antippen, Vorschlag nach Menge (seit 1.1197.0) */}
-              {preis && typ === "auftrag" ? <PreisFeld d={d} artikelId={p.artikel_id} menge={p.menge} preis={p.preis} pe={posPe(p)}
+              {/* Im Auftrag und in der Bestellung (seit 1.1198.0): Liste der bekannten Preise beim Antippen, Vorschlag nach Menge (seit 1.1197.0) */}
+              {preis && (typ === "auftrag" || typ === "bestellung") ? <PreisFeld d={d} typ={typ} artikelId={p.artikel_id} menge={p.menge} preis={p.preis} pe={posPe(p)}
                 auto={!!p.daten.preisAuto} herkunft={p.daten.preisHerkunft || ""}
                 feld={<Feld f={{ name: "preis", label: "Preis CHF", typ: "zahl" }} wert={p.preis} setzen={(w) => setzen(i, "preis", w)} />}
                 waehlen={(x) => setPos((l) => l.map((q, j) => (j === i ? { ...q, preis: x.preis, daten: { ...q.daten, pe: x.pe, preisAuto: false, preisHerkunft: "" } } : q)))} />
@@ -1235,7 +1235,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
           {lpModus ? <KF label={lp.some((x) => x.abruf) ? "Rahmenmenge" : "Menge"} nurLesen rechts wert={mengeText(lpSumme(lp))} />
             : <KF label="Menge" name="menge" typ="zahl" rechts wert={w.menge} setzen={set("menge")} />}
           <KF label="ME" name="einheit" wert={w.einheit} setzen={set("einheit")} />
-          {preis && b.typ === "auftrag" ? <PreisFeld d={d} artikelId={w.artikel_id} menge={lpModus ? lpSumme(lp) : w.menge} preis={w.preis} pe={w.pe}
+          {preis && (b.typ === "auftrag" || b.typ === "bestellung") ? <PreisFeld d={d} typ={b.typ} artikelId={w.artikel_id} menge={lpModus ? lpSumme(lp) : w.menge} preis={w.preis} pe={w.pe}
             auto={pv.auto} herkunft={pv.herkunft}
             feld={<KF label="Preis CHF" name="preis" typ="zahl" rechts wert={w.preis} setzen={(x) => { setPv({ auto: false, herkunft: "" }); set("preis")(x); }} />}
             waehlen={(x) => { setPv({ auto: false, herkunft: "" }); setW((v) => ({ ...v, preis: String(x.preis), pe: String(x.pe || 1) })); }} />

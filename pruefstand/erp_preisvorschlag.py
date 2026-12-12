@@ -17,7 +17,9 @@ TEST.daten.kalkulationen = [{ id: 'k9', nr: '1234', kunde: 'Muster', artikel: '1
   vorschau: { mengen: [1000, 5000], preise: [4.1, 3.5], preis: 4.1, waehrung: 'CHF', pe: 1 }, daten: {} }];
 TEST.daten.erp_belege_gewatec = [
  { gw_key:'AU1', typ:'auftrag', nr:'2025001111', datum:'2025-05-02', partner_id:'k1', partner:'Muster Antriebe AG', artikel_id:'a2', artikelcode:'10099-0594',
-   text:'Teil', menge:10000, einheit:'Stk', preis:3.2, preis_pro:1, betrag:32000, erledigt:true, charge:'', bezug:'', ihre_nr:'', daten:{ pos:1 } }];
+   text:'Teil', menge:10000, einheit:'Stk', preis:3.2, preis_pro:1, betrag:32000, erledigt:true, charge:'', bezug:'', ihre_nr:'', daten:{ pos:1 } },
+ { gw_key:'BE1', typ:'bestellung', nr:'2025009999', datum:'2025-06-02', partner_id:'l2', partner:'Finish Oberflächen AG', artikel_id:'a2', artikelcode:'10099-0594',
+   text:'Teil', menge:20000, einheit:'Stk', preis:0.15, preis_pro:1, betrag:3000, erledigt:true, charge:'', bezug:'', ihre_nr:'', daten:{ pos:1 } }];
 """
 
 with sync_playwright() as p:
@@ -68,6 +70,25 @@ with sync_playwright() as p:
         pruefe(preis.input_value() == "5", "eingetippter Preis bleibt")
         preis.click(); pg.wait_for_timeout(200); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
         pruefe(f.locator("[data-erp-preisvorschlaege]").count() == 0 and pg.locator("[data-erp-beleg]").count() >= 1, "Escape schliesst nur die Liste")
+        # Bestellung (seit 1.1198.0): nur bisherige Bestellungen, keine Verkaufspreise
+        pg.on("dialog", lambda dl: dl.accept())
+        pg.goto(f"http://127.0.0.1:{PORT}/index.html#/start", wait_until="domcontentloaded"); pg.reload(wait_until="domcontentloaded")
+        pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
+        pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+        pg.click("[data-erp-reiter='bestellung']"); pg.click("[data-erp-neu='bestellung']")
+        f = pg.locator("[data-erp-beleg]").last; f.wait_for()
+        f.locator("select[data-erp-feld='partner_id']").select_option("l2")
+        if f.locator("[data-erp-pos]").count() == 0: f.locator("[data-erp-neupos]").click()
+        f.locator("input[data-erp-feld='artikel']").last.fill("10099-0594"); pg.wait_for_timeout(300)
+        preis = f.locator("input[data-erp-feld='preis']").last
+        f.locator("[data-erp-lp-zeile]").nth(0).locator("input[data-erp-feld='menge']").fill("15000"); pg.wait_for_timeout(500)
+        h = f.locator("[data-erp-pv-hinweis]")
+        pruefe(preis.input_value() == "" and h.count() == 1 and "0.15" in h.inner_text() and "Bestellung 2025009999" in h.inner_text(),
+               name + ": Bestellung → Info mit bisheriger Bestellung 0.15: %r" % (h.inner_text() if h.count() else ""))
+        preis.click(); pg.wait_for_timeout(300)
+        l = f.locator("[data-erp-preisvorschlaege]")
+        pruefe(l.count() == 1 and l.locator("[data-erp-pv-zeile='kalk']").count() == 0 and l.locator("[data-erp-pv-zeile='auftrag']").count() >= 1 and "Kalkulation" not in l.inner_text(),
+               "Bestellung: Liste nur mit Bestellungen, ohne Kalkulation")
         pg.context.close()
     br.close()
 

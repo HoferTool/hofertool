@@ -28,8 +28,12 @@ function kalkHolen(nr) {
   return kalkVorrat.get(nr);
 }
 
-export function usePreisQuellen(d, a, an) {
-  const nr = a && a.art === "hofer" ? String(a.nr || "").trim() : "";
+// typ: "auftrag" (Verkaufspreise: Preisliste, Kalkulationen, Aufträge) oder "bestellung"
+// (Einkaufspreise: nur bisherige Bestellungen, seit 1.1198.0, Patrick 12. Dezember 2026: „alles was
+// wir hier für den auftrag machen, soll auch bei bestellungen einfliessen“)
+export function usePreisQuellen(d, a, an, typ = "auftrag") {
+  const verkauf = typ === "auftrag";
+  const nr = verkauf && a && a.art === "hofer" ? String(a.nr || "").trim() : "";
   const kalkDarf = erpBereichDarf("kalk");
   const [kalks, setKalks] = useState(null);
   useEffect(() => {
@@ -39,12 +43,12 @@ export function usePreisQuellen(d, a, an) {
     kalkHolen(nr).then((l) => { if (!weg) setKalks(l); });
     return () => { weg = true; };
   }, [an, nr, kalkDarf]);
-  const gw = useGewatecBelege({ an: !!(an && a), typen: ["auftrag"], artikelId: a && a.id, anzahl: 500 });
+  const gw = useGewatecBelege({ an: !!(an && a), typen: [typ], artikelId: a && a.id, anzahl: 500 });
 
   const liste = useMemo(() => {
     if (!a) return [];
     const raus = [];
-    const pl = preisliste(a);
+    const pl = verkauf ? preisliste(a) : { staffeln: [] };
     pl.staffeln.forEach((s, i) => raus.push({ key: "pl" + i, art: "kalk", menge: s.ab, preis: s.preis, pe: pl.pe, waehrung: "CHF",
       datum: (pl.uebernommen_am || pl.geaendert_am || "").slice(0, 10), herkunft: "Preisliste" + (pl.kalkulation_nr ? " (Kalk. " + pl.kalkulation_nr + ")" : "") }));
     // Nur Kalkulationen, deren Artikel genau diese Nr. nennt (ilike findet auch 10789-01070)
@@ -62,17 +66,17 @@ export function usePreisQuellen(d, a, an) {
     }
     d.positionen.filter((p) => p.artikel_id === a.id && p.preis != null && p.preis !== "").forEach((p) => {
       const b = d.belegMap.get(p.beleg_id);
-      if (!b || b.typ !== "auftrag" || b.status === "storniert") return;
+      if (!b || b.typ !== typ || b.status === "storniert") return;
       raus.push({ key: p.id, art: "auftrag", menge: zahl(p.menge), preis: Number(p.preis), pe: posPe(p), waehrung: "CHF",
-        datum: b.datum || "", herkunft: "Auftrag " + b.nr + " · " + partnerText(d.partnerMap.get(b.partner_id)) });
+        datum: b.datum || "", herkunft: (verkauf ? "Auftrag " : "Bestellung ") + b.nr + " · " + partnerText(d.partnerMap.get(b.partner_id)) });
     });
     gwPositionen(d, gw.zeilen).forEach((z) => {
       if (z.preis == null || (z.daten && z.daten.storniert)) return;
       raus.push({ key: "gw" + z.gw_key, art: "auftrag", menge: zahl(z.menge), preis: Number(z.preis), pe: Number(z.preis_pro) || 1, waehrung: "CHF",
-        datum: z.datum || "", herkunft: "Auftrag " + z.nr + " · " + gwPartner(d, z) + " (Gewatec)" });
+        datum: z.datum || "", herkunft: (verkauf ? "Auftrag " : "Bestellung ") + z.nr + " · " + gwPartner(d, z) + " (Gewatec)" });
     });
     return raus.filter((x) => Number.isFinite(x.preis));
-  }, [a, d, kalks, gw.zeilen, nr]);
+  }, [a, d, kalks, gw.zeilen, nr, typ]);
   return { liste, laedt: kalks === null || gw.laedt };
 }
 
@@ -97,13 +101,13 @@ export function besterPreis(liste, menge) {
 // (Patrick 12. Dezember 2026: „der vorgeschlagene preis darf nicht in das feld geschrieben
 // werden, sondern nur bei der vorschlag info angezeigt werden“, seit 1.1197.2); Antippen der
 // Info übernimmt ihn. Hat der Artikel eine Preisliste, setzt diese wie bisher den Preis.
-export function PreisFeld({ d, artikelId, menge, preis, pe, auto, herkunft, feld, waehlen }) {
+export function PreisFeld({ d, typ = "auftrag", artikelId, menge, preis, pe, auto, herkunft, feld, waehlen }) {
   const a = d.artikelMap.get(artikelId);
   const [offen, setOffen] = useState(false);
-  const q = usePreisQuellen(d, a, true);
+  const q = usePreisQuellen(d, a, true, typ);
   const leer = preis === "" || preis == null;
   const best = besterPreis(q.liste, menge);
-  const ohneStaffel = !a || !preisliste(a).staffeln.length;
+  const ohneStaffel = typ !== "auftrag" || !a || !preisliste(a).staffeln.length;
   const gleich = best && !leer && zahl(preis) === best.preis && zahl(pe || 1) === best.pe;
   const vorschlag = a && ohneStaffel && best && !gleich ? best : null;
 
@@ -136,7 +140,7 @@ export function PreisFeld({ d, artikelId, menge, preis, pe, auto, herkunft, feld
     {offen && <div className="erp-pv" data-erp-preisvorschlaege="">
       <div className="erp-pv__titel">Bekannte Preise{q.laedt ? " …" : ""}{zahl(menge) > 0 ? " · passend zu " + mengeText(zahl(menge)) + " Stk markiert" : ""}</div>
       {zeilen.kalk.length > 0 && <><div className="erp-pv__gruppe">Kalkulation / Preisliste</div>{zeilen.kalk.map(zeile)}</>}
-      {zeilen.auf.length > 0 && <><div className="erp-pv__gruppe">Bisherige Aufträge</div>{zeilen.auf.slice(0, 60).map(zeile)}</>}
+      {zeilen.auf.length > 0 && <><div className="erp-pv__gruppe">{typ === "auftrag" ? "Bisherige Aufträge" : "Bisherige Bestellungen"}</div>{zeilen.auf.slice(0, 60).map(zeile)}</>}
       {!q.laedt && !q.liste.length && <div className="erp-pv__leer">Noch keine Preise zu diesem Artikel.</div>}
     </div>}
   </>;
