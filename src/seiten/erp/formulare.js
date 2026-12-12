@@ -622,6 +622,17 @@ function lieferplan(x, { datum, fettZeilen } = {}) {
 // =================================================================
 const SP_RE = [18, 58, 5, 207, 40, 6, 57, 90];
 export const reDrucken = sicher(reDruckenBlatt);
+// Mehrere Rechnungen als fertige Formular-HTML (seit 1.1203.0, Liste nach dem Erstellen
+// aus Lieferscheinen): gleiches Blatt wie „Drucken“ im Beleg, aber ohne Vorschau und
+// Pool-Drucker, damit alle zusammen über das Druckfenster des Browsers gehen
+export async function rechnungenHtml(d, belege) {
+  try { await formularEinstellungenLaden(); } catch (e) { /* Standardtexte */ }
+  return belege.map((b) => {
+    fangen = {};
+    try { reDruckenBlatt(d, b); return { html: fangen.html, titel: fangen.titel || b.nr }; }
+    finally { fangen = null; }
+  });
+}
 function reDruckenBlatt(d, b) {
   const bd = b.daten || {};
   const t = BELEGTYP[b.typ] || BELEGTYP.rechnung;
