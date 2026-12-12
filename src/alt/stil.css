@@ -19977,3 +19977,9 @@ body.dunkel .erp-pv__zeile--passend { background: #1f4029; }
 /* 1.1197.2 Vorschlag nur als Info unter dem Preisfeld, Antippen übernimmt */
 .erp-pv__hinweis--knopf { border: 0; background: none; padding: 0; font: inherit; font-size: .78rem; text-align: left; cursor: pointer; color: #2b7a3d; }
 .erp-pv__hinweis--knopf:hover { text-decoration: underline; }
+
+/* Artikelliste: „Neuer Index“ als kompakter Tabellen-Knopf, damit die Zeilen nur so hoch wie
+   der Text sind (Patrick 12. Dezember 2026). Auf dem iPad vergrössert ein unsichtbarer Rand
+   die Tippfläche, ohne die Zeile höher zu machen. */
+.knopf.knopf--klein.erp-idx-knopf { min-height: 0; padding: 1px 8px; font-size: .78rem; line-height: 1.35; position: relative; white-space: nowrap; }
+.knopf.knopf--klein.erp-idx-knopf::after { content: ""; position: absolute; inset: -8px -4px; }

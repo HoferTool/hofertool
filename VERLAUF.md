@@ -2610,3 +2610,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1196.0** (12. Dezember 2026): Test ERP → Aufträge: neue Spalte „Offene Menge“ je Position nach „Menge“ (wie im Positionsfenster `auftragOffen`, bei Rahmen mit Lieferplan inkl. Abrufe; storniert/abgeschlossen = 0; Gewatec-Zeilen 0 wenn erledigt, sonst leer), sortierbar. Prüfstand `erp_offene_menge.py`.
 
 - **1.1198.0** (12. Dezember 2026, Patrick: „bei neuer auftrag anlegen, soll die position gleich eröffnet werden“): Test ERP, neuer Beleg (Auftrag, Bestellung und alle anderen ausser Lieferschein): die erste Position ist gleich offen, ohne „+ Position“; bleibt sie leer, fällt sie beim Speichern weg (`BelegFenster` in `Belege.jsx`). Prüfstand `erp_test.py`, `erp_preisvorschlag.py`.
+
+- **1.1199.1** (12. Dezember 2026, Patrick: „mach den button neue Index kleiner, damit die zeilen weniger hoch werden“): Test ERP → Artikel, Knopf „Neuer Index“ als kompakter Tabellen-Knopf (Klasse `erp-idx-knopf`, unsichtbar vergrösserte Tippfläche fürs iPad); Zeilen rund 35 statt 48 px. Test `artikel_index_knopf.py`.

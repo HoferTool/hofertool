@@ -253,7 +253,7 @@ export function Artikel({ d, neu }) {
               <span data-erp-art-kundennr="">{(a.daten || {}).kunden_nr || (a.daten || {}).ident || ""}</span>, <span data-erp-art-material="">{artikelMaterial(d, a)}</span>, (d.partnerMap.get(a.kunde_id) || {}).name || "",
               a.preis != null ? <>{chf(a.preis)} <small>{peKurz((a.daten || {}).pe)}</small>{((a.daten || {}).preisliste || {}).kalkulation_nr ? <small> · {a.daten.preisliste.kalkulation_nr}</small> : null}</> : "",
               ...lz(a).zellen, (a.arbeitsplan || []).length || "",
-              <button className="knopf knopf--klein" title="Neuen Index setzen, der Artikel bleibt derselbe"
+              <button className="knopf knopf--klein erp-idx-knopf" title="Neuen Index setzen, der Artikel bleibt derselbe"
                 onClick={(e) => { e.stopPropagation(); neuerIndex(d, a, neu); }}>Neuer Index</button>]
             : [<b>{a.nr}</b>, a.bezeichnung || "", [...new Set([(a.daten || {}).material, (a.daten || {}).werkstoff, (a.daten || {}).wkst_nr].filter(Boolean))].join(" · "), a.einheit, a.preis != null ? chf(a.preis) : "", ...lz(a).zellen] }))} />
       {liste.length > anzahl && <button className="knopf" onClick={() => setAnzahl(anzahl + 200)}>Mehr zeigen</button>}
