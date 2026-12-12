@@ -19953,3 +19953,24 @@ body.dunkel .erp-tabelle tr.erp-posreihe.erp-klick:hover td { background: #22324
 body.dunkel .logi-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
   box-shadow: 0 0 22px rgba(124,196,255,.7), 0 0 0 6px rgba(124,196,255,.25); }
 @media (prefers-reduced-motion: reduce) { .logi-kachel.aktiv, .logi-kachel.aktiv:hover { transform: none; } }
+
+/* 1.1196.0 Preisvorschläge im Auftrag: Liste der bekannten Preise unter dem Preisfeld.
+   Volle Breite in der Zeile (bricht um), darum nie breiter als das Fenster. */
+.erp-pv__huelle { display: contents; }
+.erp-pv { flex: 1 1 100%; order: 99; box-sizing: border-box; max-width: 100%; max-height: 280px; overflow-y: auto;
+  border: 1px solid #b9c6d8; border-radius: 8px; background: #fff; box-shadow: 0 4px 14px rgba(0, 40, 90, .12); padding: 4px; margin: 2px 0 6px; }
+.erp-pv__titel { font-size: 12px; color: #4a5a70; padding: 4px 6px; }
+.erp-pv__gruppe { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #003884; padding: 6px 6px 2px; }
+.erp-pv__zeile { display: grid; grid-template-columns: 90px 100px 1fr; gap: 10px; align-items: baseline; width: 100%;
+  text-align: left; border: 0; background: none; padding: 5px 6px; border-radius: 6px; cursor: pointer; font: inherit; color: inherit; }
+.erp-pv__zeile:hover { background: #eef3fa; }
+.erp-pv__zeile--passend { background: #e3f3e6; outline: 1px solid #5aa86a; }
+.erp-pv__menge, .erp-pv__preis { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.erp-pv__herkunft { font-size: 12px; color: #4a5a70; min-width: 0; overflow-wrap: anywhere; }
+.erp-pv__leer { font-size: 12px; color: #4a5a70; padding: 6px; }
+.erp-pv__hinweis { color: #2b7a3d; }
+body.dunkel .erp-pv { background: #1d2633; border-color: #3a4a60; }
+body.dunkel .erp-pv__zeile:hover { background: #26344a; }
+body.dunkel .erp-pv__zeile--passend { background: #1f4029; }
+.erp-liste__zeile .erp-pv__hinweis { flex: 1 1 100%; order: 98; margin-top: -4px; }
+@media (max-width: 520px) { .erp-pv__zeile { grid-template-columns: 72px 64px 1fr; gap: 6px; } }

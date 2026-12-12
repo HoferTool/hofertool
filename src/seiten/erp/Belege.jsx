@@ -19,7 +19,7 @@ import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, ls
 import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
-  posPe, posBetrag, peKurz, peZahl, preisFuerMenge, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
+  posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
@@ -33,6 +33,7 @@ import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBeste
   gwPartner, gwBetrag, gwStand, gwBelegOeffnen } from "./GewatecBelege.jsx";
 import { vsZeile } from "./faDaten.js";
 import { teilegewichtFragen } from "../../daten/teilegewicht.js";
+import { PreisFeld, vorschlagText } from "./PreisVorschlag.jsx";
 
 const heute = () => new Date().toISOString().slice(0, 10);
 const mitPreis = (typ) => typ !== "lieferschein" && typ !== "fertigung";
@@ -908,7 +909,8 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
       const vp = a ? preisFuerMenge(a, n.menge) : null;
       if (vp && (leer || (n.daten && n.daten.preisAuto))) {
         n.preis = vp.preis;
-        n.daten = { ...n.daten, pe: vp.pe, preisAuto: true };
+        n.daten = { ...n.daten, pe: vp.pe, preisAuto: true,
+          preisHerkunft: preisliste(a).staffeln.length ? "Preisliste ab " + mengeText(vp.ab) + " Stk" : "Artikelpreis" };
         // Einmalige Werkzeugkosten aus der Kalkulation („separat im Angebot“) kommen als
         // einmalige Unterposition dazu (seit 1.1144.0); die so angelegte (auto) folgt
         // Artikel und Menge, eine von Hand geänderte bleibt stehen
@@ -983,7 +985,13 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
                 wert={mengeText(zahl(p.menge))} setzen={() => {}} />
                 : <Feld f={{ name: "menge", label: "Menge", typ: "zahl" }} wert={p.menge} setzen={(w) => setzen(i, "menge", w)} />}
               <Feld f={{ name: "einheit", label: "Einheit" }} wert={p.einheit} setzen={(w) => setzen(i, "einheit", w)} />
-              {preis && <Feld f={{ name: "preis", label: "Preis CHF", typ: "zahl" }} wert={p.preis} setzen={(w) => setzen(i, "preis", w)} />}
+              {/* Im Auftrag: Liste der bekannten Preise beim Antippen, Vorschlag nach Menge (seit 1.1196.0) */}
+              {preis && typ === "auftrag" ? <PreisFeld d={d} artikelId={p.artikel_id} menge={p.menge} preis={p.preis} pe={posPe(p)} neu={!p.id}
+                auto={!!p.daten.preisAuto} herkunft={p.daten.preisHerkunft || ""}
+                feld={<Feld f={{ name: "preis", label: "Preis CHF", typ: "zahl" }} wert={p.preis} setzen={(w) => setzen(i, "preis", w)} />}
+                waehlen={(x) => setPos((l) => l.map((q, j) => (j === i ? { ...q, preis: x.preis, daten: { ...q.daten, pe: x.pe, preisAuto: false, preisHerkunft: "" } } : q)))}
+                vorschlagen={(x) => setPos((l) => l.map((q, j) => (j === i ? { ...q, preis: x.preis, daten: { ...q.daten, pe: x.pe, preisAuto: true, preisHerkunft: vorschlagText(x) } } : q)))} />
+                : preis && <Feld f={{ name: "preis", label: "Preis CHF", typ: "zahl" }} wert={p.preis} setzen={(w) => setzen(i, "preis", w)} />}
               {preis && <Feld f={{ name: "pe", label: "pro", auswahl: PE_AUSWAHL }} wert={String(posPe(p))} setzen={(w) => setzen(i, "pe", w)} />}
               {!lpModus && terminFelder(p, kw, (name, w) => setzen(i, name, w),
                 ({ key, name, label, typ, platzhalter, wert, setzen: s2 }) => <Feld key={key} f={{ name, label, typ, platzhalter }} wert={wert} setzen={s2} />)}
@@ -1107,6 +1115,8 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
   const [lp, setLp] = useState(lpStartZeilen);
   const [w, setW] = useState(start);
   const [laeuft, setLaeuft] = useState(false);
+  // Preisvorschlag nach Menge (seit 1.1196.0): gilt, bis der Preis eingetippt oder gewählt ist
+  const [pv, setPv] = useState({ auto: !!p.neu && start.preis === "", herkunft: "" });
   const geaendert = standText(w) !== standText(start) || standText(lp) !== standText(lpStartZeilen);
   const set = (name) => (x) => setW((v) => {
     const n = terminNachziehen({ ...v, [name]: x }, name, x, kw, b.typ);
@@ -1214,7 +1224,12 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
           {lpModus ? <KF label={lp.some((x) => x.abruf) ? "Rahmenmenge" : "Menge"} nurLesen rechts wert={mengeText(lpSumme(lp))} />
             : <KF label="Menge" name="menge" typ="zahl" rechts wert={w.menge} setzen={set("menge")} />}
           <KF label="ME" name="einheit" wert={w.einheit} setzen={set("einheit")} />
-          {preis && <KF label="Preis CHF" name="preis" typ="zahl" rechts wert={w.preis} setzen={set("preis")} />}
+          {preis && b.typ === "auftrag" ? <PreisFeld d={d} artikelId={w.artikel_id} menge={lpModus ? lpSumme(lp) : w.menge} preis={w.preis} pe={w.pe}
+            neu={!!p.neu} auto={pv.auto} herkunft={pv.herkunft}
+            feld={<KF label="Preis CHF" name="preis" typ="zahl" rechts wert={w.preis} setzen={(x) => { setPv({ auto: false, herkunft: "" }); set("preis")(x); }} />}
+            waehlen={(x) => { setPv({ auto: false, herkunft: "" }); setW((v) => ({ ...v, preis: String(x.preis), pe: String(x.pe || 1) })); }}
+            vorschlagen={(x) => { setPv({ auto: true, herkunft: vorschlagText(x) }); setW((v) => ({ ...v, preis: String(x.preis), pe: String(x.pe || 1) })); }} />
+            : preis && <KF label="Preis CHF" name="preis" typ="zahl" rechts wert={w.preis} setzen={set("preis")} />}
           {preis && <KF label="pro" name="pe" wert={w.pe} setzen={set("pe")} auswahl={PE_AUSWAHL} />}
           {preis && <KF label="Wert CHF" nurLesen rechts wert={chf(wert)} />}
           {!lpModus && terminFelder(w, kw, (name, x) => set(name)(x), ({ key, ...r }) => <KF key={key} {...r} />)}
