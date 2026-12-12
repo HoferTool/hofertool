@@ -26,6 +26,10 @@ with sync_playwright() as p:
     print("Reihenfolge:", labels)
     i, z = labels.index("Ihre Bestellung") if "Ihre Bestellung" in labels else -1, labels.index("Ihr Zeichen") if "Ihr Zeichen" in labels else -1
     if not (i >= 0 and z == i + 1): fehler.append("Ihre Bestellung steht nicht direkt vor Ihr Zeichen")
+    # Seit 1.1197.1: Bestelldatum direkt nach Kunde, „Datum“ direkt vor „Ihre Bestellung“
+    k = labels.index("Kunde") if "Kunde" in labels else -9
+    if "Bestelldatum" not in labels or labels.index("Bestelldatum") != k + 1: fehler.append("Bestelldatum steht nicht direkt nach Kunde")
+    if "Datum" not in labels or labels.index("Datum") != i - 1: fehler.append("Datum steht nicht direkt vor Ihre Bestellung")
     pg.screenshot(path="/tmp/ihre_bestellung.png", clip={"x": 0, "y": 0, "width": 1880, "height": 400})
     br.close()
 print("Fehler:", "; ".join(fehler) if fehler else "keine")

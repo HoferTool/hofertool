@@ -723,13 +723,16 @@ function KopfFelder({ d, kopf, setKopf, setDaten, teil, art }) {
   const setK = (name) => (w) => setKopf((k) => ({ ...k, [name]: w }));
   if (teil === "oben") return <>
     {typ !== "fertigung" && <KF label={t.partner === "lieferant" ? "Lieferant" : "Kunde"} name="partner_id" wert={kopf.partner_id} setzen={partnerWahl} auswahl={pAuswahl} />}
-    <KF label="Datum" typ="datum" name="datum" wert={kopf.datum} setzen={setK("datum")} />
+    {/* Beim Auftrag steht das Bestelldatum vorne und „Datum“ hinten vor „Ihre Bestellung“ (Patrick, 12. Dezember 2026) */}
+    {typ === "auftrag"
+      ? <KF label="Bestelldatum" name="ihre_datum" typ="datum" wert={kopf.daten.ihre_datum} setzen={(w) => setDaten("ihre_datum", w)} />
+      : <KF label="Datum" typ="datum" name="datum" wert={kopf.datum} setzen={setK("datum")} />}
     {/* Keine Wahl mehr: eine Fälligkeit „auf Abruf“ im Lieferplan macht Rahmen (seit 1.1191.0) */}
     {mitLp(typ) && <KF label="Art" nurLesen wert={(art === "rahmen" ? "Rahmen" : "Einzel") + (typ === "bestellung" ? "bestellung" : "auftrag")} />}
     {typ === "bestellung" && <KF label="Bestellart" name="bestellart" wert={kopf.daten.bestellart || ""} setzen={(w) => setDaten("bestellart", w)}
       auswahl={[["", "— von selbst —"]].concat(BESTELLARTEN)} />}
     <KF label="Status" name="status" wert={kopf.status} setzen={setK("status")} auswahl={[["offen", "offen"], ["abgeschlossen", "abgeschlossen"], ["storniert", "storniert"]]} />
-    {typ === "auftrag" && <KF label="Bestelldatum" name="ihre_datum" typ="datum" wert={kopf.daten.ihre_datum} setzen={(w) => setDaten("ihre_datum", w)} />}
+    {typ === "auftrag" && <KF label="Datum" typ="datum" name="datum" wert={kopf.datum} setzen={setK("datum")} />}
     {/* „Ihre Bestellung“ steht direkt vor „Ihr Zeichen“ (Patrick, 12. Dezember 2026) */}
     <KF label={typ === "bestellung" ? "AB Lieferant" : "Ihre Bestellung"} name="ihre_nr" wert={kopf.daten.ihre_nr} setzen={(w) => setDaten("ihre_nr", w)} />
     {typ === "auftrag" && <KF label="Ihr Zeichen" name="zeichen" wert={kopf.daten.zeichen} setzen={(w) => setDaten("zeichen", w)} />}
