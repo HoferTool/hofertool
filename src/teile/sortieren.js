@@ -26,7 +26,10 @@ const LEER = /^[\s–—-]*$/;
 // Vergleichswert: [Art, Wert], Art 0 = Datum/Zahl, 1 = Text
 function wert(text) {
   const t = String(text).trim();
-  let m = t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})?(?:\s+(\d{1,2}):(\d{2}))?/);
+  // Jahr vierstellig zuerst versuchen: mit (\d{2}|\d{4}) nahm „10.11.2023“ nur
+  // „20“ als Jahr, alle Daten galten als 2020 und standen nach Tag und Monat
+  // durcheinander (Patrick 12. Dezember 2026, Bisherige Preise im Artikel).
+  let m = t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?!\d)(?:\s+(\d{1,2}):(\d{2}))?/);
   if (m && (m[3] || m[4])) {
     const j = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear();
     return [0, j * 1e8 + +m[2] * 1e6 + +m[1] * 1e4 + (m[4] ? +m[4] * 100 + +m[5] : 0)];

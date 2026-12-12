@@ -858,7 +858,7 @@ function Verkauf({ d, a, w, setW }) {
 // den aufträgen chronologisch auf“). Der Reiter war leer, weil nur 11 von rund
 // 2'700 Artikeln eine Preisliste aus der Kalkulation haben; die Preise der
 // Kunden stehen aber in den Aufträgen. Hier alle Auftragspositionen des
-// Artikels, echte und aus dem Gewatec übernommene, älteste zuerst, nur zum Ansehen.
+// Artikels, echte und aus dem Gewatec übernommene, neueste zuerst, nur zum Ansehen.
 function AuftragsPreise({ d, a, aussen }) {
   const gw = useGewatecBelege({ an: !!a, typen: ["auftrag"], artikelId: a && a.id, anzahl: 3000 });
   if (!a) return null;
@@ -869,7 +869,8 @@ function AuftragsPreise({ d, a, aussen }) {
   const alte = gwPositionen(d, gw.zeilen).map((z) => ({ datum: z.datum || "", nr: z.nr, kunde: gwPartner(d, z), menge: z.menge,
     einheit: z.einheit, preis: z.preis, pe: Number(z.preis_pro) || 1, storno: !!(z.daten && z.daten.storniert), gw: true,
     klick: () => gwBelegOeffnen(d, "auftrag", z.nr), key: "gw" + z.gw_key }));
-  const liste = echte.concat(alte).sort((x, y) => x.datum.localeCompare(y.datum) || String(x.nr).localeCompare(String(y.nr)));
+  // Neueste zuerst (Patrick 12. Dezember 2026); der Datumskopf schaltet um.
+  const liste = echte.concat(alte).sort((x, y) => y.datum.localeCompare(x.datum) || String(y.nr).localeCompare(String(x.nr)));
   const peText = (pe) => (pe === 1 ? "Stk" : mengeText(pe) + " Stk");
   const zeilen = liste.map((x) => ({ key: x.key, klick: x.klick, datum: x.datum, klasse: x.storno ? "erp-storno" : "",
     zellen: [datumText(x.datum), <b>{x.nr}</b>, x.kunde, mengeText(x.menge) + " " + (x.einheit || ""),

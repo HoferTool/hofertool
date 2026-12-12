@@ -28,9 +28,19 @@ with sync_playwright() as p:
     zeilen = pg.locator("[data-erp-auftragspreise] tbody tr")
     texte = [zeilen.nth(i).inner_text().replace("\n", " | ").replace("\t", " | ") for i in range(zeilen.count())]
     pruefe(len(texte) == 3, "drei Auftragspositionen (ohne Rechnung, ohne Doppel): %s" % texte)
-    pruefe(len(texte) == 3 and "2017000003" in texte[0] and "2019000007" in texte[1] and "2026000050" in texte[2], "chronologisch, älteste zuerst")
-    pruefe(len(texte) == 3 and "150.00" in texte[0] and "100 Stk" in texte[0] and "1.5000" in texte[0], "Preis mit Preiseinheit und je Stk: %s" % (texte[:1]))
-    pruefe(len(texte) == 3 and "Gewatec" in texte[0] and "HoferTool" in texte[2], "Herkunft angegeben")
+    # seit 1.1190.1 neueste zuerst (Patrick 12. Dezember 2026)
+    pruefe(len(texte) == 3 and "2026000050" in texte[0] and "2019000007" in texte[1] and "2017000003" in texte[2], "chronologisch, neueste zuerst")
+    pruefe(len(texte) == 3 and "150.00" in texte[2] and "100 Stk" in texte[2] and "1.5000" in texte[2], "Preis mit Preiseinheit und je Stk: %s" % (texte[2:]))
+    pruefe(len(texte) == 3 and "Gewatec" in texte[2] and "HoferTool" in texte[0], "Herkunft angegeben")
+    # Datumskopf: über Jahre hinweg richtig (vorher galt jedes Jahr als 2020)
+    def reihe():
+        return [zeilen.nth(i).inner_text()[:10] for i in range(zeilen.count())]
+    kopf = pg.locator("[data-erp-auftragspreise] thead th[data-erp-sort='0']")
+    kopf.click(); pg.wait_for_timeout(200); auf = reihe()
+    kopf.click(); pg.wait_for_timeout(200); ab = reihe()
+    jahr = lambda t: t[6:10] + t[3:5] + t[0:2]
+    pruefe(len(auf) == 3 and [jahr(t) for t in auf] == sorted(jahr(t) for t in auf), "Datum aufsteigend: %s" % auf)
+    pruefe(ab == auf[::-1], "Datum absteigend: %s" % ab)
     pruefe(not pf, "keine Seitenfehler: %s" % pf)
     br.close()
 print("Fehler: " + ("; ".join(fehler) if fehler else "keine"))
