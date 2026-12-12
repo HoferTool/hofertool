@@ -481,6 +481,7 @@ function posAus(liste, typ) {
     // Aufträge und Bestellungen starten direkt im Lieferplan (seit 1.1191.0): eine Position ohne
     // Lieferplan bekommt zum Bearbeiten eine Fälligkeit aus Termin und Menge (_lpNeu)
     if (mitLp(typ) && !(n.daten.abrufe || []).length) { n.daten.abrufe = lpStart(n); n._lpNeu = true; }
+    else if (mitLp(typ)) n.daten.abrufe = lpSortieren(n.daten.abrufe);
     return n;
   });
 }
@@ -1260,7 +1261,40 @@ function lpZeileSetzen(z, name, x, typ) {
 
 // ohneMenge: die Menge der Position ist die Summe der Fälligkeiten (seit 1.1191.0), dann kein „von …“
 function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) {
-  const setZ = (i, name, x) => setZeilen(zeilen.map((z, j) => (j === i ? lpZeileSetzen(z, name, x, typ) : z)));
+  // Menge einer festen Fälligkeit geht von der Menge „auf Abruf“ weg, die Gesamtmenge bleibt (seit 1.1194.1,
+  // Patrick 12. Dezember 2026: „20000 auf abruf … fälligkeit von 2000 … muss sich auf 18000 reduzieren“).
+  // Nur wo die Menge der Position die Summe ist (ohneMenge); reicht der Abruf nicht, wächst die Gesamtmenge.
+  const vomAbruf = (liste, i, delta) => {
+    if (!ohneMenge || !delta) return liste;
+    const kand = liste.map((z, j) => j).filter((j) => j !== i && liste[j].abruf);
+    const j = [...kand].reverse().find((k) => zahl(liste[k].menge) > 0) ?? kand[kand.length - 1];
+    if (j == null) return liste;
+    const neu = Math.max(0, zahl(liste[j].menge) - delta);
+    return liste.map((z, k) => (k === j ? { ...z, menge: String(neu) } : z));
+  };
+  // Immer nach Datum, älteste zuoberst, „auf Abruf“ zuunterst (Patrick 12. Dezember 2026). Sortiert wird
+  // beim Verlassen des Datums bzw. der KW und beim Häkchen, nicht bei jedem Tastendruck, sonst springt die Zeile
+  const setZ = (i, name, x) => {
+    let l = zeilen.map((z, j) => (j === i ? lpZeileSetzen(z, name, x, typ) : z));
+    if (name === "menge" && !zeilen[i].abruf) l = vomAbruf(l, i, zahl(x) - zahl(zeilen[i].menge));
+    if (name === "abruf" && x && ohneMenge && zahl(zeilen[i].menge) > 0 && !zeilen.some((z, j) => j !== i && z.abruf)) {
+      l = l.map((z, j) => (j === i ? { ...z, menge: String(Math.max(0, zahl(z.menge) - festSumme(zeilen, i))) } : z));
+    }
+    setZeilen(name === "abruf" ? lpSortieren(l) : l);
+  };
+  // Wird die Menge „auf Abruf“ neu eingetragen (vorher leer), ist sie die Gesamtmenge: die festen
+  // Fälligkeiten gehen davon weg (Patrick 12. Dezember 2026: „mit zwei fälligkeiten anfangen … neue
+  // fälligkeit auf abruf … die 2 schon gesetzten von der menge auf abruf abziehen“)
+  const mengeVorher = useRef(0);
+  const festSumme = (l, i) => l.reduce((s, z, j) => s + (j !== i && !z.abruf ? zahl(z.menge) : 0), 0);
+  const abrufGesamt = (i) => {
+    const z = zeilen[i];
+    if (!ohneMenge || !z || !z.abruf || mengeVorher.current > 0 || !(zahl(z.menge) > 0)) return;
+    mengeVorher.current = zahl(z.menge);
+    setZeilen(zeilen.map((x, j) => (j === i ? { ...x, menge: String(Math.max(0, zahl(z.menge) - festSumme(zeilen, i))) } : x)));
+  };
+  const sortieren = () => { const l = lpSortieren(zeilen); if (l.some((z, i) => z !== zeilen[i])) setZeilen(l); };
+  const zeileWeg = (i) => setZeilen(vomAbruf(zeilen, i, zeilen[i].abruf ? 0 : -zahl(zeilen[i].menge)).filter((_, j) => j !== i));
   // Verknüpfte Lieferscheine im HOFER-ERP und dazu die Lieferungen aus dem Gewatec (seit 1.1070.0); ein
   // Gewatec-Lieferschein, den es im HOFER-ERP gibt, lässt sich auch öffnen
   const erp = p.id ? folgePositionen(d, p.id, "lieferschein") : [];
@@ -1305,18 +1339,19 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
                   <td className="rechts">{i + 1}</td>
                   <td><input type="checkbox" checked={!!z.abruf} title="Auf Abruf (ohne festen Termin)" data-erp-feld="abruf" onChange={(e) => setZ(i, "abruf", e.target.checked)} /></td>
                   {z.abruf ? <td colSpan={2} className="lp-abruf" data-erp-lp-abruf="">auf Abruf</td> : <>
-                  <td><input type="date" value={z.termin || ""} data-erp-feld="termin" onChange={(e) => setZ(i, "termin", e.target.value)} /></td>
-                  <td><input className="lp-kw" value={z.kw ?? (z.termin ? kwText(z.termin) : "")} placeholder="KW" data-erp-feld="kw" onChange={(e) => setZ(i, "kw", e.target.value)} /></td></>}
-                  <td><input className="gf-rechts lp-menge" inputMode="decimal" value={z.menge ?? ""} data-erp-feld="menge" onChange={(e) => setZ(i, "menge", e.target.value)} /></td>
+                  <td><input type="date" value={z.termin || ""} data-erp-feld="termin" onChange={(e) => setZ(i, "termin", e.target.value)} onBlur={sortieren} /></td>
+                  <td><input className="lp-kw" value={z.kw ?? (z.termin ? kwText(z.termin) : "")} placeholder="KW" data-erp-feld="kw" onChange={(e) => setZ(i, "kw", e.target.value)} onBlur={sortieren} /></td></>}
+                  <td><input className="gf-rechts lp-menge" inputMode="decimal" value={z.menge ?? ""} data-erp-feld="menge" onChange={(e) => setZ(i, "menge", e.target.value)}
+                    onFocus={() => { mengeVorher.current = zahl(z.menge); }} onBlur={() => abrufGesamt(i)} /></td>
                   <td className="rechts">{v.offen > 0 ? mengeText(v.offen) : ""}</td>
                   <td className="lp-bem-zelle"><input className="lp-bem" value={z.bemerkung || ""} data-erp-feld="bemerkung" onChange={(e) => setZ(i, "bemerkung", e.target.value)} /></td>
-                  <td><button type="button" className="knopf knopf--klein knopf--gefahr" title="Entfernen" onClick={() => setZeilen(zeilen.filter((_, j) => j !== i))}>✕</button></td>
+                  <td><button type="button" className="knopf knopf--klein knopf--gefahr" title="Entfernen" onClick={() => zeileWeg(i)}>✕</button></td>
                 </tr>;
               })}
             </tbody>
           </table></div>
           <div className="gf-zeile gf-knoepfe">
-            <button type="button" className="knopf knopf--klein" data-erp-lp-neu="" onClick={() => setZeilen(zeilen.concat([{ termin: "", kw: "", menge: "", bemerkung: "" }]))}>+ Fälligkeit</button>
+            <button type="button" className="knopf knopf--klein" data-erp-lp-neu="" onClick={() => setZeilen(lpSortieren(zeilen.concat([{ termin: "", kw: "", menge: "", bemerkung: "" }])))}>+ Fälligkeit</button>
             {ohneMenge ? <span className="klein" data-erp-lp-summe="">Menge {mengeText(summe)}
               {zeilen.some((z) => z.abruf) ? " · auf Abruf = Rahmen" : " · Fälligkeit auf Abruf macht einen Rahmen"}</span>
             : <span className={"klein" + (Math.abs(summe - menge) > 1e-9 ? " gf-warn" : "")} data-erp-lp-summe="">
@@ -1396,6 +1431,13 @@ async function artNachziehen(d, b, posId, daten) {
   if ((b.art || "einzel") !== art) await aendern("erp_belege", b.id, { art, geaendert_am: new Date().toISOString() });
 }
 
+// Reihenfolge der Fälligkeiten: mit Datum nach Datum, neue ohne Datum danach, „auf Abruf“ zuunterst (stabil)
+function lpSortieren(zeilen) {
+  const rang = (z) => (z.abruf ? 2 : z.termin ? 0 : 1);
+  return zeilen.map((z, i) => [z, i]).sort(([a, i], [b, j]) => rang(a) - rang(b)
+    || (rang(a) === 0 ? String(a.termin).localeCompare(String(b.termin)) : 0) || i - j).map(([z]) => z);
+}
+
 function lpAbrufe(zeilen) {
   return zeilen.filter((z) => zahl(z.menge) > 0 || z.termin || z.kw || z.abruf)
     .map((z) => (z.abruf ? { termin: "", kw: "", abruf: true, bis: z.bis || "", menge: zahl(z.menge), bemerkung: z.bemerkung || "" }
@@ -1406,7 +1448,7 @@ function lpAbrufe(zeilen) {
 function LieferplanFenster({ d, aussen, b, p, frisch, zu }) {
   const start = (p.daten.abrufe || []).map((x) => ({ termin: x.termin || "", kw: x.termin ? kwText(x.termin) : (x.kw || ""), menge: String(x.menge ?? ""), bemerkung: x.bemerkung || "",
     ...(x.abruf ? { abruf: true, bis: x.bis || "" } : {}) }));
-  const [zeilen, setZeilen] = useState(start);
+  const [zeilen, setZeilen] = useState(() => lpSortieren(start));
   const [laeuft, setLaeuft] = useState(false);
   const geaendert = standText(zeilen) !== standText(start);
   const a = d.artikelMap.get(p.artikel_id);

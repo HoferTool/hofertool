@@ -516,12 +516,28 @@ with sync_playwright() as p:
     pruefe(z.nth(0).locator("input[data-erp-feld='termin']").input_value() == "2026-12-11", "KW 50 im Auftrag = Freitag: %s" % z.nth(0).locator("input[data-erp-feld='termin']").input_value())
     z.nth(0).locator("input[data-erp-feld='termin']").fill("2026-12-15")
     pg.screenshot(path=BILD + "/erp-lieferplan.png")
+    z.nth(1).locator("input[data-erp-feld='menge']").fill(""); pg.wait_for_timeout(100)
     z.nth(1).locator("input[data-erp-feld='abruf']").check(); pg.wait_for_timeout(100)
     pruefe(z.nth(1).locator("[data-erp-lp-abruf]").count() == 1, "Fälligkeit auf Abruf (seit 1.934.0)")
     pruefe(z.nth(1).locator("[data-erp-lp-abruf]").inner_text().strip() == "auf Abruf", "nur „auf Abruf“, kein bis-Text")
     z.nth(1).locator("input[data-erp-feld='abruf']").uncheck(); pg.wait_for_timeout(100)
     pruefe(z.nth(1).locator("input[data-erp-feld='termin']").input_value() == "", "Häkchen weg: Datum leer zum Eintragen")
     z.nth(1).locator("input[data-erp-feld='abruf']").check(); pg.wait_for_timeout(100)
+    # Neu eingetragene Menge auf Abruf ist die Gesamtmenge, die feste Fälligkeit geht davon weg (1.1194.1)
+    z.nth(1).locator("input[data-erp-feld='menge']").fill("6000"); z.nth(0).locator("input[data-erp-feld='menge']").click(); pg.wait_for_timeout(150)
+    pruefe(z.nth(1).locator("input[data-erp-feld='menge']").input_value() == "2000", "Abruf 6'000 minus feste 4'000: %s" % z.nth(1).locator("input[data-erp-feld='menge']").input_value())
+    # Feste Fälligkeit nimmt ihre Menge vom Abruf weg, Gesamtmenge bleibt (1.1194.1)
+    z.nth(0).locator("input[data-erp-feld='menge']").fill("5000"); pg.wait_for_timeout(100)
+    pruefe(z.nth(1).locator("input[data-erp-feld='menge']").input_value() == "1000", "Abruf um 1'000 kleiner: %s" % z.nth(1).locator("input[data-erp-feld='menge']").input_value())
+    z.nth(0).locator("input[data-erp-feld='menge']").fill("4000"); pg.wait_for_timeout(100)
+    pruefe(z.nth(1).locator("input[data-erp-feld='menge']").input_value() == "2000", "Abruf wieder 2'000")
+    # Neue Fälligkeit kommt über den Abruf, nach dem Datum sortiert, älteste zuoberst
+    pg.click("[data-erp-lp-neu]"); pg.wait_for_timeout(100)
+    pruefe(z.nth(2).locator("[data-erp-lp-abruf]").count() == 1, "Abruf bleibt zuunterst")
+    z.nth(1).locator("input[data-erp-feld='termin']").fill("2026-12-10"); z.nth(1).locator("input[data-erp-feld='menge']").click(); pg.wait_for_timeout(150)
+    reihe = [z.nth(k).locator("input[data-erp-feld='termin']").input_value() if z.nth(k).locator("input[data-erp-feld='termin']").count() else "Abruf" for k in range(3)]
+    pruefe(reihe == ["2026-12-10", "2026-12-15", "Abruf"], "Fälligkeiten nach Datum, Abruf unten: %s" % reihe)
+    z.nth(0).locator(".knopf--gefahr").click(); pg.wait_for_timeout(100)
     oben(pg).locator("[data-erp-speichern]").click(); pg.wait_for_timeout(800)
     pos = [x for x in tabelle(pg, "erp_positionen") if x["artikel_id"] == a["id"]][-1]
     ab = (pos.get("daten") or {}).get("abrufe") or []
