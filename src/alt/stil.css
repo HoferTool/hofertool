@@ -20019,7 +20019,12 @@ body.dunkel .sa-zeile { background: rgba(255, 255, 255, .05); }
 /* Knöpfe kleben unten am Fenster, ohne Spalt darunter (Fenster hat 20 Punkte Rand) */
 .sa-fenster .sa-knoepfe { bottom: -20px; margin-bottom: -20px; padding-bottom: 20px; }
 
-/* 1.1203.0 Suchlisten mit festem Kopf (Patrick 12. Dezember 2026): die Liste
+/* Liste der eben erstellten Rechnungen (1.1203.0): Haken und Text links, „Öffnen“ rechts */
+.erp-neue-re { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #e3e8ee; }
+.erp-neue-re > .erp-wahlzeile { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
+.erp-neue-re small { overflow-wrap: anywhere; }
+body.dunkel .erp-neue-re { border-color: #34465e; }
+/* 1.1205.0 Suchlisten mit festem Kopf (Patrick 12. Dezember 2026): die Liste
    rollt in ihrer Hülle (Höhe bis zum Bildrand, src/teile/listeFixiert.js),
    Kopf, Kacheln und Suche bleiben stehen, der Spaltenkopf klebt oben.
    Die Trennlinie unter dem Kopf als Hintergrundbild, weil Rahmen bei

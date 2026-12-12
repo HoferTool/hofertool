@@ -1,5 +1,5 @@
 # Suchlisten im Test ERP: Kopf, Kacheln, Suche und Spaltenkopf bleiben stehen,
-# nur die Zeilen rollen (1.1203.0, Patrick 12. Dezember 2026). Erfundene Daten.
+# nur die Zeilen rollen (1.1205.0, Patrick 12. Dezember 2026). Erfundene Daten.
 import time, re, os
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright

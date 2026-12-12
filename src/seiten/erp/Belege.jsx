@@ -533,6 +533,11 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
     const echte = pos.filter((p) => p.artikel_id || p.text.trim());
     if (!echte.length) throw new Error("Mindestens eine Position.");
     echte.forEach((p, i) => { if (!(zahl(p.menge) > 0) && typ !== "proforma") throw new Error("Position " + (i + 1) + (mitLp(typ) ? ": Menge im Lieferplan fehlt." : ": Menge fehlt.")); });
+    // Aufträge immer mit Preis, Lieferscheine nur aus einem Auftrag (Patrick 12. Dezember 2026: „der preis muss
+    // immer aus dem auftrag genommen werden. es darf kein lieferschein ohne auftrag gemacht werden können.
+    // und die aufträge müssen immer preise haben“)
+    if (typ === "auftrag") echte.forEach((p, i) => { if (!(zahl(p.preis) > 0)) throw new Error("Position " + (i + 1) + ": Preis fehlt. Ein Auftrag braucht immer einen Preis."); });
+    if (typ === "lieferschein" && echte.some((p) => !p.id && !p.bezug_id)) throw new Error("Lieferschein-Positionen nur aus einem Auftrag: im Auftrag „Lieferschein erstellen“ wählen.");
     // Neue Bestellung ZA extern von Hand (Hofer-Artikel zum Lieferanten): fehlendes Teilegewicht nachfragen
     // (seit 1.1065.0); aus „ZA extern anlegen“ (daten.fremdleistung) wurde schon vor dem Öffnen gefragt
     if (!b && typ === "bestellung" && !(kopf.daten || {}).fremdleistung) {
@@ -1172,6 +1177,9 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
       if (w.verpackungsinfo.trim()) daten.verpackungsinfo = w.verpackungsinfo.trim(); else delete daten.verpackungsinfo;
     }
     if (w.preis !== start.preis || w.pe !== start.pe) daten.preisAuto = false;
+    // Aufträge immer mit Preis, Lieferscheine nur aus einem Auftrag (Patrick 12. Dezember 2026)
+    if (b.typ === "auftrag" && !(zahl(w.preis) > 0)) throw new Error("Preis fehlt. Ein Auftrag braucht immer einen Preis.");
+    if (b.typ === "lieferschein" && p.neu) throw new Error("Lieferschein-Positionen nur aus einem Auftrag: im Auftrag „Lieferschein erstellen“ wählen.");
     const neuArt = w.artikel_id !== start.artikel_id;
     if (neuArt) {
       if (artGesperrt) throw new Error("Die Position hat schon Buchungen oder Folgebelege, der Artikel lässt sich nicht mehr ändern.");
@@ -1874,6 +1882,9 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
   const los = async () => {
     const wahl = w.map((x, i) => ({ ...x, p: pos[i] })).filter((x) => x.an && summe(x) > 0);
     if (!wahl.length) { alt.meldung("Keine Menge gewählt.", "warn"); return; }
+    // Ohne Preis im Auftrag keinen Lieferschein, sonst kommt die Rechnung ohne Preis (Patrick 12. Dezember 2026)
+    const ohnePreis = wahl.filter((x) => !(zahl(x.p.preis) > 0));
+    if (ohnePreis.length) throw new Error("Im Auftrag fehlt der Preis bei Position " + ohnePreis.map((x) => x.p.pos).join(", ") + ". Zuerst den Preis eintragen.");
     for (const x of wahl) {
       const ch = chargenWahl(d, x.p.artikel_id, posIdx(d, x.p));
       const je = new Map();
@@ -2240,6 +2251,13 @@ function gwAuftragsPos(d, z) {
   return l.find((p) => (!z.artikel_id || p.artikel_id === z.artikel_id) && (pnr == null || Number(p.pos) === Number(pnr)))
     || l.find((p) => z.artikel_id && p.artikel_id === z.artikel_id) || null;
 }
+// Auftragsposition zu einer Lieferschein-Position: über bezug_id, bei aus dem Gewatec übernommenen
+// Lieferscheinen über daten.auftrag_offen (seit 1.1202.1)
+function lsAuftragsPos(d, lp) {
+  const lpd = lp.daten || {};
+  const auf = d.posMap.get(lp.bezug_id) || (lpd.auftrag_offen && d.posMap.get(lpd.auftrag_offen)) || null;
+  return auf && (d.belegMap.get(auf.beleg_id) || {}).typ === "auftrag" ? auf : null;
+}
 function AusLsFenster({ d, zu, neu }) {
   const liste = lsOffen(d).sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
   const [an, setAn] = useState(() => new Set(liste.map((b) => b.id)));
@@ -2256,6 +2274,21 @@ function AusLsFenster({ d, zu, neu }) {
     if (!wahl.length) throw new Error("Keinen Lieferschein gewählt.");
     const ohne = wahl.filter((x) => x.g && !d.partnerMap.get(x.partner_id));
     if (ohne.length) throw new Error("Kunde nicht im ERP: Lieferschein " + ohne.map((x) => x.g.nr + " (" + (x.g.partner || "?") + ")").join(", ") + ".");
+    // Der Preis kommt immer aus dem Auftrag (Patrick 12. Dezember 2026: „der preis muss immer aus dem auftrag
+    // genommen werden“). Fehlt der Auftrag oder sein Preis, wird keine Rechnung erstellt.
+    const ohnePreis = [];
+    for (const x of wahl) {
+      if (x.ls) {
+        for (const lp of (d.posJe.get(x.ls.id) || []).filter((y) => !folgePositionen(d, y.id, "rechnung").length)) {
+          const auf = lsAuftragsPos(d, lp);
+          if (!auf) ohnePreis.push(x.ls.nr + " Pos. " + lp.pos + " (kein Auftrag)");
+          else if (!(zahl(auf.preis) > 0)) ohnePreis.push(x.ls.nr + " Pos. " + lp.pos + " (Auftrag " + ((d.belegMap.get(auf.beleg_id) || {}).nr || "?") + " ohne Preis)");
+        }
+      } else {
+        for (const z of x.g.pos) if (!(Number(z.preis) > 0)) ohnePreis.push(x.g.nr + " (Gewatec-Auftrag ohne Preis)");
+      }
+    }
+    if (ohnePreis.length) throw new Error("Keine Rechnung erstellt, Preis aus dem Auftrag fehlt: " + ohnePreis.join(", ") + ".");
     // Sammelrechnung: ein Beleg je Kunde, sonst einer je Lieferschein
     const gruppen = new Map();
     wahl.forEach((x) => {
@@ -2266,6 +2299,7 @@ function AusLsFenster({ d, zu, neu }) {
     });
     let d2 = d, n = 0;
     const upSchon = new Set();
+    const neueIds = [];
     for (const teil of gruppen.values()) {
       const x0 = teil[0];
       const p = d.partnerMap.get(x0.partner_id);
@@ -2284,15 +2318,15 @@ function AusLsFenster({ d, zu, neu }) {
           text: "Lieferschein " + teil.map((x) => (x.ls || x.g).nr + " vom " + datumText((x.ls || x.g).datum)).join(", ") } });
       // Damit die nächste Nummer weiterzählt, ohne neu zu laden
       d2 = { ...d2, belege: d2.belege.concat([re]) };
+      neueIds.push(re.id);
       let i = 1;
       for (const ls of hof) {
         for (const lp of (d.posJe.get(ls.id) || []).filter((x) => !folgePositionen(d, x.id, "rechnung").length)) {
-          const auf = d.posMap.get(lp.bezug_id);
-          const a = d.artikelMap.get(lp.artikel_id);
+          const lpd = lp.daten || {};
+          const auf = lsAuftragsPos(d, lp);
+          // Preis samt Preiseinheit immer aus dem Auftrag (vorher geprüft)
           await einfuegen("erp_positionen", { beleg_id: re.id, pos: i, artikel_id: lp.artikel_id, text: lp.text, menge: lp.menge, einheit: lp.einheit,
-            // Preis samt Preiseinheit aus dem Auftrag, sonst aus der Preisliste nach Menge
-            ...(auf && auf.preis != null ? { preis: auf.preis, daten: { charge: lp.daten.charge, ls: ls.nr, pe: posPe(auf) } }
-              : (() => { const vp = preisFuerMenge(a, lp.menge); return { preis: vp ? vp.preis : null, daten: { charge: lp.daten.charge, ls: ls.nr, pe: vp ? vp.pe : 1 } }; })()),
+            preis: auf.preis, daten: { charge: lpd.charge, ls: ls.nr, pe: posPe(auf) },
             bezug_id: lp.id });
           i += 1;
           // Unterpositionen der Auftragsposition: einmalige nur mit der ersten Rechnung
@@ -2302,15 +2336,14 @@ function AusLsFenster({ d, zu, neu }) {
           }
         }
       }
-      // Gewatec-Lieferscheine: Preis aus der Gewatec-Auftragsposition, sonst aus der Preisliste
+      // Gewatec-Lieferscheine: Preis aus dem Gewatec-Auftrag (steht im Gewatec-Lieferschein, vorher geprüft)
       for (const g of gws) {
         for (const z of g.pos) {
           const a = z.artikel_id && d.artikelMap.get(z.artikel_id);
-          const vp = z.preis == null && a ? preisFuerMenge(a, Number(z.menge) || 0) : null;
           await einfuegen("erp_positionen", { beleg_id: re.id, pos: i, artikel_id: a ? a.id : null, text: a ? null : (z.text || z.artikelcode || null),
             menge: Number(z.menge) || 0, einheit: z.einheit || "Stk",
-            preis: z.preis != null ? Number(z.preis) : vp ? vp.preis : null,
-            daten: { charge: z.charge || "", ls: g.nr, gw_ls: g.nr, pe: z.preis != null ? Number(z.preis_pro) || 1 : vp ? vp.pe : 1, ...(a ? { idx: a.idx || "" } : {}) } });
+            preis: Number(z.preis),
+            daten: { charge: z.charge || "", ls: g.nr, gw_ls: g.nr, pe: Number(z.preis_pro) || 1, ...(a ? { idx: a.idx || "" } : {}) } });
           i += 1;
           for (const u of upRechnungZeilen(d, gwAuftragsPos(d, z), Number(z.menge) || 0, upSchon)) {
             await einfuegen("erp_positionen", { beleg_id: re.id, pos: i, artikel_id: null, ...u, daten: { ...u.daten, ls: g.nr } });
@@ -2322,11 +2355,16 @@ function AusLsFenster({ d, zu, neu }) {
     }
     alt.meldung(n + (n === 1 ? " Rechnung" : " Rechnungen") + " erstellt.", "gut");
     neu(); zu();
+    // Mehrere auf einmal: Liste zum Ansehen, Anpassen und Drucken (seit 1.1203.0)
+    if (neueIds.length > 1) {
+      const frischD = await allesLaden();
+      fensterOeffnen((zu2) => <NeueRechnungenFenster start={frischD} ids={neueIds} aussen={neu} zu={zu2} />);
+    }
   };
   return (
     <div className="dialog erp-fenster erp-fenster--breit" role="dialog">
       <h2>Rechnungen aus Lieferscheinen</h2>
-      <p className="klein">Kunden mit Sammelrechnung bekommen eine Rechnung für alle gewählten Lieferscheine, alle anderen eine je Lieferschein. Der Preis kommt aus dem Auftrag.</p>
+      <p className="klein">Kunden mit Sammelrechnung bekommen eine Rechnung für alle gewählten Lieferscheine, alle anderen eine je Lieferschein. Der Preis kommt immer aus dem Auftrag; fehlt er, wird keine Rechnung erstellt.</p>
       {liste.length ? liste.map((ls) => {
         const p = d.partnerMap.get(ls.partner_id) || {};
         return (
@@ -2357,6 +2395,61 @@ function AusLsFenster({ d, zu, neu }) {
         <button className="knopf knopf--haupt" data-erp-ja="" onClick={() => tun(los)}>Rechnungen erstellen{an.size + anGw.size ? " (" + (an.size + anGw.size) + ")" : ""}</button>
       </div>
     </div>
+  );
+}
+// Liste der eben erstellten Rechnungen (seit 1.1203.0, Patrick 12. Dezember 2026: „soll nach dem
+// erstellen ein fenster mit der liste der erstellten rechnungen aufgehen. aus diesem fenster will ich
+// die rechnungen noch öffnen und anpassen können … ohne sie zu öffnen drucken können. entweder alle
+// oder einzelne anwählen“). Öffnen legt den Beleg über die Liste; nach dem Schliessen ist man wieder
+// hier, mit frisch geladenen Zahlen. Drucken geht über das Druckfenster des Browsers.
+function NeueRechnungenFenster({ start, ids, aussen, zu }) {
+  const [d, setD] = useState(start);
+  const liste = ids.map((id) => d.belegMap.get(id)).filter(Boolean);
+  const [an, setAn] = useState(() => new Set(ids));
+  const [laeuft, setLaeuft] = useState(false);
+  const gewaehlt = liste.filter((b) => an.has(b.id));
+  const nachladen = async () => { aussen(); try { setD(await allesLaden()); } catch (e) { /* Liste bleibt wie sie war */ } };
+  const umschalten = (id, ja) => setAn((s) => { const n = new Set(s); if (ja) n.add(id); else n.delete(id); return n; });
+  const drucken = async () => {
+    if (!gewaehlt.length) { alt.meldung("Keine Rechnung gewählt.", "warn"); return; }
+    setLaeuft(true);
+    try {
+      const [{ rechnungenHtml }, { mehrereAufGeraetDrucken }] = await Promise.all([import("./formulare.js"), import("./DruckVorschau.jsx")]);
+      const blaetter = await rechnungenHtml(d, gewaehlt);
+      await mehrereAufGeraetDrucken(blaetter, gewaehlt.length === 1 ? "Rechnung " + gewaehlt[0].nr : gewaehlt.length + " Rechnungen");
+    } catch (e) { alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler"); }
+    setLaeuft(false);
+  };
+  const alleAn = liste.length > 0 && gewaehlt.length === liste.length;
+  return (
+    <GFenster titel={"Erstellte Rechnungen (" + liste.length + ")"} zu={zu} attr={{ "data-erp-neue-re": "" }}
+      fuss={<>
+        <span className="gf-fuss__luecke" />
+        <button type="button" className="knopf knopf--still" onClick={zu}>Schliessen</button>
+        <button type="button" className="knopf knopf--haupt" data-erp-neue-re-drucken="" disabled={!gewaehlt.length || laeuft} onClick={drucken}>
+          {laeuft ? "Wird vorbereitet …" : "Drucken (" + gewaehlt.length + ")"}</button>
+      </>}>
+      <p className="klein">Öffnen zum Ansehen oder Anpassen; nach dem Schliessen geht es hier weiter. Drucken öffnet das Druckfenster mit allen gewählten Rechnungen, jede beginnt auf einer neuen Seite.</p>
+      <label className="feld-haken erp-wahlzeile">
+        <input type="checkbox" checked={alleAn} data-erp-neue-re-alle="" onChange={(e) => setAn(e.target.checked ? new Set(liste.map((b) => b.id)) : new Set())} />
+        <span><b>Alle</b></span>
+      </label>
+      {liste.map((b) => {
+        const p = d.partnerMap.get(b.partner_id) || {};
+        const s = belegSumme(d, b);
+        const ohnePreis = (d.posJe.get(b.id) || []).some((x) => x.preis == null || x.preis === "");
+        return (
+          <div key={b.id} className="erp-neue-re" data-erp-neue-re-zeile={b.nr}>
+            <label className="feld-haken erp-wahlzeile">
+              <input type="checkbox" checked={an.has(b.id)} onChange={(e) => umschalten(b.id, e.target.checked)} />
+              <span><b>{b.nr}</b> {datumText(b.datum)} · {partnerText(p)}<br />
+                <small>CHF {chf(s.brutto)}{ohnePreis ? " · Position ohne Preis" : ""}{(b.daten || {}).text ? " · " + b.daten.text : ""}</small></span>
+            </label>
+            <button type="button" className="knopf knopf--klein" data-erp-neue-re-oeffnen={b.nr} onClick={() => belegOeffnen(d, nachladen, b)}>Öffnen</button>
+          </div>);
+      })}
+      {!liste.length && <p>Keine der Rechnungen ist mehr vorhanden.</p>}
+    </GFenster>
   );
 }
 const gwPartnerText = (d, g) => { const p = g.partner_id && d.partnerMap.get(g.partner_id); return p ? partnerText(p) : g.partner || "–"; };

@@ -22,6 +22,40 @@ export function aufGeraetDrucken(html) {
   w.document.open(); w.document.write(mitDruck); w.document.close();
 }
 
+// Mehrere Formulare als EIN Druckauftrag im Druckfenster des Browsers (seit 1.1203.0,
+// Patrick 12. Dezember 2026: „sobald ich drucke, soll das druckdialogfenster aufgehen, wo
+// ich den drucker wählen und die druckereinstellungen anpassen kann“). Jedes Formular wird
+// wie für den Pool-Rechner in A4-Seitenbilder zerlegt; so zählt „Seite x / y“ je Rechnung
+// und jede Rechnung beginnt auf einer neuen Seite. Das Fenster geht gleich beim Klick auf,
+// sonst blockiert der Browser es nach dem Vorbereiten als Popup.
+export async function mehrereAufGeraetDrucken(blaetter, titel) {
+  const w = window.open("", "_blank");
+  if (!w) { alt.meldung("Das Druckfenster wurde vom Browser blockiert. Bitte Popups für das HoferTool erlauben.", "warn"); return false; }
+  w.document.open();
+  w.document.write("<!doctype html><meta charset='utf-8'><title>" + alt.esc(titel) + "</title><p style='font:14px Arial,sans-serif;margin:24px'>"
+    + blaetter.length + " Formulare werden vorbereitet …</p>");
+  w.document.close();
+  try {
+    const seiten = [];
+    for (const b of blaetter) for (const s of await formularSeiten(b.html)) seiten.push(s);
+    if (window.TEST) window.TEST.sammelDruck = { formulare: blaetter.length, seiten: seiten.length };
+    const html = "<!doctype html><html><head><meta charset='utf-8'><title>" + alt.esc(titel) + "</title><style>"
+      + "@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}"
+      + ".s{width:210mm;height:296.5mm;overflow:hidden;break-after:page;page-break-after:always}.s:last-child{break-after:auto;page-break-after:auto}"
+      + ".s img{display:block;width:210mm;height:297mm}@media screen{body{background:#e9edf2}.s{margin:10px auto;box-shadow:0 0 6px rgba(0,0,0,.25)}}"
+      + "</style></head><body>" + seiten.map((s) => "<div class='s'><img src='" + s.url + "' alt=''></div>").join("")
+      + "<script>Promise.all([...document.images].map((i)=>i.complete?1:new Promise((r)=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>print(),300))</script></body></html>";
+    w.document.open(); w.document.write(html); w.document.close();
+    // Bilder erst freigeben, wenn das Druckfenster sicher durch ist
+    setTimeout(() => seiten.forEach((s) => URL.revokeObjectURL(s.url)), 10 * 60 * 1000);
+    return true;
+  } catch (e) {
+    try { w.close(); } catch (x) { /* egal */ }
+    alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler");
+    return false;
+  }
+}
+
 async function direktDrucken({ seiten, titel, druck, kopien }) {
   await poolDrucken({ art: "bilder", bilder: seiten.map((s) => s.blob), titel, kopien, fest: { drucker: druck.drucker, fach: druck.fach } });
 }
