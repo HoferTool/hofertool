@@ -23,6 +23,7 @@ import Systemzustand from "./start/Systemzustand.jsx";
 import NeuesTutorial from "./start/NeuesTutorial.jsx";
 import Umfragen from "./start/Umfragen.jsx";
 import { Children } from "react";
+import { useAnordnung, AnpassenKnopf } from "./start/Anordnung.jsx";
 
 // Karten in zwei Spalten, die unten bündig aufhören (seit 1.731.0, Wunsch
 // Patrick 23. November 2026: „alle schön passen gleich gross und es soll je
@@ -89,7 +90,9 @@ function SpaltenFluss({ children }) {
   }, []);
   return (
     <div className="sn2-spalten" ref={ref}>
-      {Children.map(children, (k, i) => k ? <div className="sn2-zelle" key={i}>{k}</div> : null)}
+      {/* Feste Schlüssel je Karte: beim Umordnen (Startseite anpassen)
+          wandert die Karte mit, statt neu zu laden */}
+      {Children.map(children, (k, i) => k ? <div className="sn2-zelle" key={k.key != null ? k.key : i} data-karte={k.key != null ? String(k.key).replace(/^\.\$/, "") : undefined}>{k}</div> : null)}
     </div>
   );
 }
@@ -120,7 +123,25 @@ export default function Start({ auffrischen, module }) {
   // nebeneinander, dann zwei Spalten: links die Probleme, rechts Kalender,
   // Heute noch offen und Materialausgabe Extern
   const kopflos = document.documentElement.classList.contains("ohne-kopf");
+  // Reihenfolge und ausgeblendete Bereiche je Person (seit 1.1202.0)
+  const anordnung = useAnordnung();
+  const an = (k) => !anordnung.aus.has(k);
   if (!module && document.documentElement.classList.contains("neues-menue")) {
+    // Karten nach Schlüssel; die Reihenfolge kommt aus „Startseite anpassen“
+    // (Standard wie bisher, siehe KARTEN in start/Anordnung.jsx)
+    const karte = {
+      umfragen: () => <Umfragen key="umfragen" auffrischen={auffrischen} />,
+      kalender: () => <KalenderKarte key="kalender" auffrischen={auffrischen} />,
+      bestellungen: () => <BestellKurz key="bestellungen" auffrischen={auffrischen} />,
+      probleme: () => probSehen ? <Probleme key="probleme" liste={prob.daten} fehler={prob.fehler} neu={prob.neu} /> : null,
+      material: () => <Materialausgabe key="material" auffrischen={auffrischen} />,
+      geburtstage: () => !kopflos ? <Geburtstage key="geburtstage" leute={geb.daten} fehler={geb.fehler} /> : null,
+      ohnewbg: () => <OhneWbg key="ohnewbg" auffrischen={auffrischen} />,
+      batterien: () => <Batterien key="batterien" auffrischen={auffrischen} />,
+      jubilaeen: () => <Jubilaeen key="jubilaeen" auffrischen={auffrischen} />,
+      notizen: () => <Notizen key="notizen" auffrischen={auffrischen} />,
+      einkauf: () => <EinkaufKurz key="einkauf" auffrischen={auffrischen} />,
+    };
     return (
       <div className="sn2">
         {/* Seit 1.763.0 wieder das blaue Band wie früher, mit Kopfzeile
@@ -130,17 +151,18 @@ export default function Start({ auffrischen, module }) {
             wie früher, mit dem oberen Balken zusammen“); kein Kommen / Gehen
             mehr, das geht nur noch über HOFERTIME */}
         {!kopflos && <>
-          <section className={"kopfkarte" + (fest ? " kopfkarte--geburtstag" : "")}>
+          {an("band") && <section className={"kopfkarte" + (fest ? " kopfkarte--geburtstag" : "")}>
             {fest ? <Konfetti /> : <Durchfahrt />}
             <Uhr />
             {fest
               ? <GeburtstagMitte kinder={kinder} />
               : <img className="kopfkarte__logo" src={alt.LOGO_WEISS} alt="Hofer + Co." />}
             <Wetter />
-          </section>
-          <Solaranlage />
+          </section>}
+          {an("solar") && <Solaranlage />}
           <div className="sn2-gruss">
-            <p className="gruss">{alt.begruessung()}{name ? ", " + name : ""}</p>
+            {an("gruss") && <p className="gruss">{alt.begruessung()}{name ? ", " + name : ""}</p>}
+            <AnpassenKnopf />
           </div>
         </>}
         {kopflos && <>
@@ -168,18 +190,7 @@ export default function Start({ auffrischen, module }) {
             wie möglich“); vorher stand neben ihr nur der kurze Kalender */}
         {/* 1.1028.0: „Heute noch offen“ ist jetzt der rote Balken links oben (Patrick 3. Dezember 2026) */}
         <SpaltenFluss>
-          <Umfragen auffrischen={auffrischen} />
-          <KalenderKarte auffrischen={auffrischen} />
-          {/* 1.1015.0: Bestellungen und Geburtstage getauscht (Patrick 2. Dezember 2026) */}
-          <BestellKurz auffrischen={auffrischen} />
-          {probSehen && <Probleme liste={prob.daten} fehler={prob.fehler} neu={prob.neu} />}
-          <Materialausgabe auffrischen={auffrischen} />
-          {!kopflos && <Geburtstage leute={geb.daten} fehler={geb.fehler} />}
-          <OhneWbg auffrischen={auffrischen} />
-          <Batterien auffrischen={auffrischen} />
-          <Jubilaeen auffrischen={auffrischen} />
-          <Notizen auffrischen={auffrischen} />
-          <EinkaufKurz auffrischen={auffrischen} />
+          {anordnung.reihe.filter(an).map((k) => karte[k] ? karte[k]() : null)}
         </SpaltenFluss>
       </div>
     );

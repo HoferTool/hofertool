@@ -19994,3 +19994,27 @@ body.dunkel .erp-pv__zeile--passend { background: #1f4029; }
 body.dunkel .erp-tabelle tr > :nth-child(even):not(.erp-spalten-rest),
 body.dunkel .gf-tab tr > :nth-child(even),
 body.dunkel .kalk-liste tr > :nth-child(even) { box-shadow: inset 0 0 0 9999px rgba(255, 255, 255, .04); }
+
+/* 1.1202.0: Startseite anpassen (Bereiche wählen und anordnen, je Person) */
+.sa-knopf { margin-left: auto; font-size: .85rem; padding: 6px 12px; }
+.sa-fenster { width: min(520px, 96vw); box-sizing: border-box; }
+.sa-erklaerung { margin: 0 0 10px; }
+.sa-gruppe { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; opacity: .7; margin: 14px 0 6px; }
+.sa-oben > div, .sa-karten > .ziehliste__zeile { margin-bottom: 6px; }
+.sa-karten { list-style: none; margin: 0; padding: 0; }
+.sa-zeile { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 12px; min-height: 44px;
+  box-sizing: border-box; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche, #fff); cursor: pointer; }
+.sa-zeile input { width: 20px; height: 20px; flex: none; margin: 0; }
+.sa-zeichen { flex: none; width: 24px; text-align: center; }
+.sa-titel { display: flex; flex-direction: column; min-width: 0; }
+.sa-hinweis { opacity: .7; }
+.sa-zeile--aus { opacity: .55; }
+.sa-zeile--aus .sa-titel { text-decoration: line-through; }
+.sa-karten .ziehliste__zeile.zieh--aktiv > .sa-zeile { border-color: var(--marke); box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+.sa-karten .ziehliste__griff { touch-action: none; }
+.sa-knoepfe { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; position: sticky; bottom: -1px; background: var(--flaeche); padding: 10px 0 2px; }
+.sa-knoepfe .knopf { flex: 1 1 auto; }
+body.dunkel .sa-zeile { background: rgba(255, 255, 255, .05); }
+@media (max-width: 779px) { .sa-knopf { margin-left: 0; } }
+/* Knöpfe kleben unten am Fenster, ohne Spalt darunter (Fenster hat 20 Punkte Rand) */
+.sa-fenster .sa-knoepfe { bottom: -20px; margin-bottom: -20px; padding-bottom: 20px; }
