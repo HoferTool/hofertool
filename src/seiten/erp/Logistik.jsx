@@ -10,7 +10,6 @@ import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { teilMerken } from "../../teile/wiederherstellen.js";
 import { useGemerkt } from "../../bruecke.jsx";
 import { Tabelle, Suche, passt, useListeAnzeigen, ohneSuche, sucheLeer } from "./teile.jsx";
-import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
 import { ZaFenster, zaTermin, offeneZaAnlegen } from "./ZaFenster.jsx";
@@ -188,10 +187,8 @@ const KACHELN = [
   // nicht benutzt); was draussen ist, ergibt sich aus den offenen Bestellungen ZA extern minus Wareneingang
   { id: "extern", titel: "Aktuell extern", text: "Was ist wo und wie viel beim Lieferanten draussen",
     zeichen: "🧭", zahl: (d) => offeneZaPositionen(d).length, einheit: "Positionen" },
-  // Seit 1.984.0 (Patrick 30. November 2026: „im bereich logistik eine kachel verpackungs und
-  // liefervorschriften. dort soll man direkt in den artikel zum bereich vorschriften kommen“)
-  { id: "vorschriften", titel: "Verpackungs- und Liefervorschriften", text: "Je Artikel Verpackung, Liefervorschriften und Beilagen, antippen öffnet die Vorschriften",
-    zeichen: "📦", zahl: (d) => mitVorschriften(d).length, einheit: "Artikel" },
+  // Kachel „Verpackungs- und Liefervorschriften“ (1.984.0) seit 1.1192.0 weg (Patrick 12. Dezember 2026:
+  // „brauchen wir nicht mehr“); die Vorschriften stehen weiter im Artikel, Reiter Vorschriften
   { id: "za-neu", titel: "ZA extern anlegen", text: "Externe Arbeitsgänge offener FAs beim Lieferanten bestellen",
     zeichen: "🚚", zahl: (d) => offeneZaAnlegen(d).length, einheit: "zu bestellen" },
   // Seit 1.1186.0 (Patrick 11. Dezember 2026): eingescannte Protokolle der Lieferanten (Schichtdicken …)
@@ -281,7 +278,6 @@ export default function Logistik({ d, neu }) {
       {kachel === "ls-neu" && <LieferscheinAnlegen d={d} neu={neu} />}
       {kachel === "lieferplan" && <LieferplanListe d={d} neu={neu} />}
       {kachel === "extern" && <AktuellExtern d={d} neu={neu} />}
-      {kachel === "vorschriften" && <Vorschriften d={d} neu={neu} />}
       {kachel === "za-prot" && <ProtokolleLogistik d={d} neu={neu} belegOeffnen={belegOeffnen} />}
       {kachel === "fa" && <section className="logi-funktion" data-logi-funktion="fa">
         <h2 className="logi-funktion__titel">FA Übersicht</h2><BelegListe d={d} neu={neu} typ="fertigung" ohneNeu mitStk /></section>}
@@ -587,56 +583,6 @@ function LieferscheinAnlegen({ d, neu }) {
             (b.daten || {}).ihre_nr || (b.daten || {}).ihre_bestellung || "",
             <b>{mengeText(offen)}</b>, mengeText(lager), <ZertZelle liste={zert(lfa.get(p.id), "a:" + p.id)} />],
         }))} />
-    </section>
-  );
-}
-
-// Beilagen-Haken wie im Artikelfenster: ohne eigenen Eintrag gilt der Kunde (seit 1.984.1,
-// Patrick 30. November 2026: „bei 10007-0435 steht in der liste bei beilagen nichts, im artikel
-// ist aber materialattest und prüfbericht angehakt“)
-function beilagenVon(d, a) {
-  const v = (a.daten || {}).vorschriften || {};
-  const kb = ((d.partnerMap.get(a.kunde_id) || {}).daten || {}).beilagen || {};
-  return { materialattest: v.materialattest ?? !!kb.materialattest, pruefbericht: v.pruefbericht ?? !!kb.pruefbericht };
-}
-
-// Hofer-Artikel mit eingetragenen Vorschriften (daten.vorschriften, Reiter „Vorschriften“ im Artikel)
-function mitVorschriften(d) {
-  return d.artikel.filter((a) => {
-    if (a.art !== "hofer" || a.aktiv === false) return false;
-    const v = (a.daten || {}).vorschriften || {}, b = beilagenVon(d, a);
-    return v.verpackung || v.liefer || b.materialattest || b.pruefbericht;
-  });
-}
-
-function Vorschriften({ d, neu }) {
-  const [suche, setSuche] = useState("");
-  const [listeAn, listeHaken] = useListeAnzeigen("logi-vorschriften");
-  const leer = ohneSuche(suche) && !listeAn;
-  const kunde = (a) => partnerText(d.partnerMap.get(a.kunde_id));
-  const liste = leer ? [] : mitVorschriften(d).filter((a) => {
-    const v = (a.daten || {}).vorschriften || {};
-    return passt(suche, [a.nr, a.idx, a.bezeichnung, kunde(a), v.verpackung, v.liefer].join(" "));
-  });
-  const kurz = (t) => String(t || "").split("\n").filter(Boolean).join(" · ");
-  return (
-    <section className="logi-funktion" data-logi-funktion="vorschriften">
-      <div className="mat-kopf">
-        <h2 className="logi-funktion__titel">Verpackungs- und Liefervorschriften</h2>
-        <Suche wert={suche} setzen={setSuche} platzhalter="Artikel, Kunde, Verpackung …" />
-        {listeHaken}
-      </div>
-      <p className="klein">Zeile antippen öffnet den Artikel im Reiter Vorschriften.</p>
-      <Tabelle lager={d} kopf={["Artikel", "Kunde", "Verpackung", "Liefervorschriften", "Beilagen"]}
-        leer={leer ? sucheLeer("Artikel mit Vorschriften") : "Kein Artikel mit Vorschriften gefunden."}
-        zeilen={liste.map((a) => {
-          const v = (a.daten || {}).vorschriften || {}, b = beilagenVon(d, a);
-          return {
-            key: a.id, artikel: a.id, klick: () => artikelFensterOeffnen(d, neu, a, { reiter: "vorschriften" }), sort: [a.nr],
-            zellen: [<b>{a.nr}</b>, kunde(a), kurz(v.verpackung), kurz(v.liefer),
-              [b.materialattest && "Materialattest", b.pruefbericht && "Prüfbericht"].filter(Boolean).join(", ")],
-          };
-        })} />
     </section>
   );
 }
