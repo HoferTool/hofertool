@@ -895,9 +895,18 @@ function beDruckenBlatt(d, b) {
       ? "<td class='r nw' style='" + pt + "'>" + chf(x.preis).replace(".", ",") + "</td><td></td><td style='" + pt + ";padding-left:12pt'>" + peZahl(x)
         + "</td><td class='r' style='" + pt + "'>" + chf(posBetrag(x)) + "</td>"
       : "<td></td><td></td><td></td><td></td>";
+    // Rohmaterial (seit 1.1201.0, Patrick 12. Dezember 2026: „für rohmaterial brauche ich auf der zweiten zeile
+    // die werkst. nr und nicht nocheinmal die bezeichnung“): der Artikeltext beginnt meist mit der Bezeichnung,
+    // diese Zeile fällt weg; direkt unter der Bezeichnung steht die Werkstoff-Nr. aus dem Rohmaterial-Artikel
+    // (daten.werkstoff bzw. Ident-Nr. aus dem Gewatec), sonst wie bisher aus Bezeichnung oder Material.
+    const rohAd = (a && a.daten) || {};
+    const rohWnr = String(rohAd.werkstoff || rohAd.wkst_nr || (rohAd.gewatec || {}).IdentNr || ai.wnr || "").trim();
+    const gleich = (z) => String(z || "").trim().replace(/\s+/g, " ").toLowerCase();
+    const rohZusatz = zusatz.split("\n").filter((z) => z.trim() && gleich(z) !== gleich(ai.titel) && gleich(z) !== gleich(rohWnr)).join("\n");
     const angaben = art === "rohmaterial"
-      ? (zusatz ? "<div style='white-space:pre-line'>" + esc(zusatz) + "</div>" : "")
-        + det([["Werkst. Nr.", ai.wnr], ["Ausführung", xd.ausfuehrung || ""], ["Komm. Nr.", xd.komm || ""]], 63, 16)
+      ? (rohWnr ? "<div data-be-wnr>" + esc(rohWnr) + "</div>" : "")
+        + (rohZusatz ? "<div style='white-space:pre-line'>" + esc(rohZusatz) + "</div>" : "")
+        + det([["Ausführung", xd.ausfuehrung || ""], ["Komm. Nr.", xd.komm || ""]], 63, 16)
       : det([["Werkstoff", ai.werkstoff], ["Zeichnung", ai.zeichnung], ["Ident-Nr.", ai.ident], ["Artikel-Code", ai.code],
         ["Nettogewicht", kg ? kgText(kg) : ""]], 63, 16)
         + (zusatz ? "<div style='white-space:pre-line'>" + esc(zusatz) + "</div>" : "");

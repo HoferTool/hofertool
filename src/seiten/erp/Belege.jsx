@@ -308,13 +308,14 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   // Gewatec-Zeilen sucht der Server: Artikel, deren Kunden-Artikel- oder Zeichnungsnr. passt, mitschicken
   const kundenTreffer = useMemo(() => {
     const w = String(suche || "").trim().replace(/[,()*%]/g, " ").split(/\s+/)[0];
-    if (!mitKunde || !w) return [];
+    // Bestellungen auch nach der Werkstoff-Nr. des Rohmaterials (seit 1.1201.0, Patrick 12. Dezember 2026)
+    if (!(mitKunde || mitArt) || !w) return [];
     const kl = w.toLowerCase();
     return [...d.artikelMap.values()].filter((a) => {
       const ad = a.daten || {};
       return [ad.kunden_nr, ad.ident, a.zeichnung, a.bezeichnung, artikelSuchZusatz(d, a)].some((v) => v && String(v).toLowerCase().includes(kl));
     }).map((a) => a.id);
-  }, [d, suche, mitKunde]);
+  }, [d, suche, mitKunde, mitArt]);
   const gw = useGewatecBelege({ an: mitGw && gwAn && !warten && !nurOffen, typen: [typ], suche, anzahl: gwAnzahl, artikelIds: kundenTreffer });
   // Alles, wonach die Suche findet, steht auch als Spalte in der Liste (seit 1.1054.0, Patrick 3. Dezember 2026:
   // „zeig mir in der liste alles an wonach auch gesucht werden kann … so wie du in den aufträgen 3 spalten hinzugefügt hast“)
@@ -346,14 +347,14 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const kundenText = (pos) => { const k = kundenNummern(d, pos); return [k.ka.join(" "), k.zn.join(" "), k.bz.join(" "), k.mt].join(" "); };
   const gwListe = gwBelege(d, gw.zeilen).filter((b) => !mitArt || arten.has(gwBestellArt(d, b)))
     .filter((b) => passt(suche, [b.nr, b.partner, b.pos.map((z) => (z.artikelcode || "") + " " + (z.text || "") + " " + (z.charge || "") + " " + (mitLs ? z.bezug || "" : "")).join(" "),
-      mitKunde ? kundenText(b.pos) : "", datumText(b.datum)].join(" ")));
+      mitKunde || mitArt ? kundenText(b.pos) : "", datumText(b.datum)].join(" ")));
   const liste = warten ? [] : d.belege.filter((b) => b.typ === typ).filter((b) => {
     const p = d.partnerMap.get(b.partner_id) || {};
     // Auch die Bemerkungen im Lieferplan, dort stehen z. B. bei 10007 die Bestellnummern der Abrufe (Patrick 30. November 2026)
     const pos = (d.posJe.get(b.id) || []).map((x) => artikelText(d.artikelMap.get(x.artikel_id)) + " " + (x.text || "") + " "
       + ((x.daten || {}).abrufe || []).map((a) => a.bemerkung || "").join(" ")).join(" ");
     const vs = mitStand ? vsTexte(d, d.posJe.get(b.id) || [], "verpackung") + " " + vsTexte(d, d.posJe.get(b.id) || [], "liefer") + " " + zaTexte(b) : "";
-    const kn = mitKunde ? kundenText(d.posJe.get(b.id) || []) : "";
+    const kn = mitKunde || mitArt ? kundenText(d.posJe.get(b.id) || []) : "";
     // Rechnungen auch nach der Lieferscheinnummer (seit 1.1053.0, Patrick 3. Dezember 2026)
     const lsNr = mitLs ? (() => { const r = reBezug(d, b); return r.ls.concat(r.au, r.best).join(" ") + " " + ((b.daten || {}).text || ""); })() : "";
     return passt(suche, [b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, pos, vs, kn, lsNr, datumText(b.datum)].join(" "));
@@ -842,6 +843,14 @@ function ArtikelWahl({ d, wert, setzen, gesperrt, aussen }) {
   // (Wunsch Patrick 25. November 2026); die Vorschläge zeigen weiter Nr. und Bezeichnung
   const [text, setText] = useState(a ? a.nr : "");
   const liste = d.artikel.filter((x) => x.aktiv).slice(0, 5000);
+  // Rohmaterial mit Werkstoff-Nr. im Vorschlag, damit man auch nach „1.0737“ suchen kann
+  // (seit 1.1201.0, Patrick 12. Dezember 2026: „ich will in der bestellung auch nach der werkst nr suchen können“)
+  const vorschlag = (x) => {
+    const xd = x.daten || {};
+    const w = x.art === "rohmaterial" ? String(xd.werkstoff || xd.wkst_nr || (xd.gewatec || {}).IdentNr || "").trim() : "";
+    const t = artikelText(x);
+    return w && !t.includes(w) ? t + " · " + w : t;
+  };
   return (
     <label className="feld erp-feld erp-feld--artnr">
       {/* Mit gewähltem Artikel öffnet „Artikel-Nr.“ das Artikelfenster (Wunsch Patrick 25. November 2026) */}
@@ -852,11 +861,11 @@ function ArtikelWahl({ d, wert, setzen, gesperrt, aussen }) {
       <input list={nr} value={text} disabled={gesperrt} data-erp-feld="artikel" placeholder="Nr. tippen …"
         onChange={(e) => {
           const v = e.target.value;
-          const f = liste.find((x) => artikelText(x) === v) || liste.find((x) => x.nr === v.trim());
+          const f = liste.find((x) => vorschlag(x) === v) || liste.find((x) => artikelText(x) === v) || liste.find((x) => x.nr === v.trim());
           setText(f ? f.nr : v);
           setzen(f ? f.id : "");
         }} />
-      <datalist id={nr}>{liste.map((x) => <option key={x.id} value={artikelText(x)} />)}</datalist>
+      <datalist id={nr}>{liste.map((x) => <option key={x.id} value={vorschlag(x)} />)}</datalist>
     </label>
   );
 }

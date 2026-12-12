@@ -26,7 +26,7 @@ TEST.daten.erp_bedingungen = [
   { id: 'b1', art: 'liefer', text: 'ab Werk' }, { id: 'b2', art: 'zahlung', text: '14 Tage 2.00% Skonto, 30 Tage netto' } ];
 TEST.daten.erp_lager = [];
 TEST.daten.erp_artikel = [
-  { id: 'r1', art: 'rohmaterial', nr: '10129-0053', bezeichnung: '11SMnPb37 rd 014 mm h9', einheit: 'kg', aktiv: true, arbeitsplan: [], daten: { text: 'Stangenlänge 3000 mm\\nangespitzt + angefast' } },
+  { id: 'r1', art: 'rohmaterial', nr: '10129-0053', bezeichnung: '11SMnPb37 rd 014 mm h9', einheit: 'kg', aktiv: true, arbeitsplan: [], daten: { werkstoff: '1.0737', text: '11SMnPb37 rd 014 mm h9\\nStangenlänge 3000 mm\\nangespitzt + angefast' } },
   { id: 'r2', art: 'rohmaterial', nr: 'R-CU', bezeichnung: 'CuNi7Zn39Pb3Mn2 rd 017 mm h9 CW400J', einheit: 'kg', aktiv: true, arbeitsplan: [], daten: {} },
   { id: 'a1', art: 'hofer', nr: '10099-0381', idx: 'F', bezeichnung: 'Getriebedeckel Ø 16 x 7 blank', zeichnung: '416.0000.02', einheit: 'Stk', aktiv: true, arbeitsplan: [],
     daten: { kunden_nr: '416.0000.02', rohmaterial_id: 'r2', zolltarif: '7415.3910', gewicht: 0.0066 } },
@@ -150,7 +150,27 @@ with sync_playwright() as p:
         with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
         t, s, u = blatt(pop, name)
         pruefe(all(x in t for x in muss) and not any(x in t for x in nicht), "Bestellung %s: %s" % (name, [x for x in muss if x not in t] + [x for x in nicht if x in t]))
+        if bid == "be1":
+            # 1.1201.0: zweite Zeile Werkst.-Nr. statt nochmals der Bezeichnung
+            zl = [z.strip() for z in t.splitlines() if z.strip()]
+            i = next((k for k, z in enumerate(zl) if "11SMnPb37 rd 014 mm h9" in z), -1)
+            pruefe(t.count("11SMnPb37 rd 014 mm h9") == 1 and i >= 0 and zl[i + 1] == "1.0737" and "Stangenlänge 3000 mm" in t,
+                   "Rohmaterial: Werkst.-Nr. auf zweiter Zeile, Bezeichnung nur einmal: %s" % zl[max(i, 0):i + 3])
         zu()
+
+    # 1.1201.0: Bestellliste und Artikelvorschläge auch nach der Werkstoff-Nr.
+    pg.click("[data-erp-reiter='bestellung']"); pg.wait_for_timeout(300)
+    pg.locator(".erp-suche").first.fill("1.0737"); pg.wait_for_timeout(500)
+    pruefe(pg.locator("[data-erp-zeile='be1'], [data-erp-zeile^='be1:']").count() > 0
+           and pg.locator("[data-erp-zeile='be2'], [data-erp-zeile^='be2:']").count() == 0, "Bestellliste: Suche nach Werkst.-Nr. 1.0737")
+    pg.locator(".erp-suche").first.fill(""); pg.wait_for_timeout(300)
+    beleg("bestellung", "be1")
+    oben().locator("[data-erp-bearbeiten]").click(); pg.wait_for_timeout(400)
+    opt = pg.evaluate("[...document.querySelectorAll('[data-erp-beleg] datalist option')].map(o => o.value).filter(v => v.includes('1.0737'))")
+    pruefe(len(opt) > 0 and "10129-0053" in opt[0], "Artikelvorschlag mit Werkst.-Nr.: %s" % opt[:2])
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    if pg.locator("[data-ja]").count(): pg.locator("[data-ja]").last.click(); pg.wait_for_timeout(200)
+    zu()
 
     # Angebot aus der Kalkulation
     pg.click("[data-erp-reiter='kalk']"); pg.wait_for_timeout(800)
