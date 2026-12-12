@@ -60,12 +60,12 @@ $U = ($E.supabase_url).TrimEnd("/")
 $KEY = $E.anon_key
 
 # kennungen: schon hochgeladen (auch von anderen Rechnern, aus der App gelernt)
-$stand = @{ token = $null; ablauf = 0; auffrischen = $null; kennungen = @(); gemeldet = $null; meldung = $null }
+$stand = @{ token = $null; ablauf = 0; auffrischen = $null; kennungen = @(); gemeldet = $null; meldung = $null; suche = $null }
 if (Test-Path $standDatei) {
   try {
     $g = Get-Content -Raw -Path $standDatei -Encoding UTF8 | ConvertFrom-Json
     $stand.token = $g.token; $stand.ablauf = [double]$g.ablauf; $stand.auffrischen = $g.auffrischen
-    $stand.gemeldet = $g.gemeldet; $stand.meldung = $g.meldung
+    $stand.gemeldet = $g.gemeldet; $stand.meldung = $g.meldung; $stand.suche = $g.suche
     if ($g.kennungen) { $stand.kennungen = @($g.kennungen) }
   } catch { }
 }
@@ -103,6 +103,18 @@ function OrdnerFinden([string]$ausApp) {
   return $null
 }
 
+function SucheMelden([string]$ausApp, [string]$fehler) {
+  try {
+    $alt = 1e9; try { if ($stand.suche) { $alt = ((Get-Date) - [datetime]$stand.suche).TotalMinutes } } catch { }
+    if ($alt -lt 60) { return }
+    $konto = $env:USERNAME; try { $konto = [Security.Principal.WindowsIdentity]::GetCurrent().Name } catch { }
+    Aendern "Post" "app_config?on_conflict=schluessel" @{ schluessel = ("za_protokoll_suche:" + $env:COMPUTERNAME);
+      wert = (@{ zeit = (Get-Date).ToUniversalTime().ToString("o"); rechner = $env:COMPUTERNAME; konto = $konto; ausApp = $ausApp
+        gefunden = $false; fehler = $fehler } | ConvertTo-Json -Compress) } "resolution=merge-duplicates"
+    $stand.suche = (Get-Date).ToString("o"); StandSichern
+  } catch { }
+}
+
 $jetztIso = (Get-Date).ToUniversalTime().ToString("o")
 $status = @{ immer = $true; zeit = $jetztIso; gesehen = $jetztIso; rechner = $env:COMPUTERNAME; ordner = $null;
              dateien = 0; neu = 0; fehler = $null }
@@ -112,8 +124,11 @@ try {
   try { $k = @(Lesen "app_config?select=wert&schluessel=eq.za_protokoll_pfad"); if ($k.Count) { $ausApp = [string]$k[0].wert } } catch { }
   $pfad = OrdnerFinden $ausApp
   if (-not $pfad) {
-    # Ordner auf diesem Rechner nicht da: still nichts tun (die Aufgabe läuft auf jedem Rechner)
+    # Ordner auf diesem Rechner nicht da: nichts tun (die Aufgabe läuft auf jedem Rechner).
+    # Höchstens stündlich je Rechner melden, was gesucht wurde, damit man aus der Ferne sieht,
+    # warum nichts ankommt (12.12.2026: kein Stand nach dem Einrichten)
     if ($Probe) { Write-Host "Ordner nicht gefunden." }
+    else { SucheMelden $ausApp $null }
     exit 0
   }
   $status.ordner = $pfad
@@ -157,6 +172,7 @@ try {
 } catch {
   $status.fehler = $_.Exception.Message
   Schreibe ("Fehler: " + $_.Exception.Message)
+  if (-not $status.ordner -and -not $Probe) { SucheMelden $null $status.fehler }
 }
 
 # Stand für Einstellungen → Dokumente, sparsam: bei Neuem, Fehler oder Änderung, sonst höchstens halbstündlich

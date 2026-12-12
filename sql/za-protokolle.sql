@@ -55,3 +55,14 @@ notify pgrst, 'reload schema';
 
 select case when to_regclass('public.za_protokolle') is not null
   and (select count(*) from pg_policies where tablename = 'za_protokolle') = 4 then 'ok' else 'FEHLT' end as probe;
+
+-- Nachtrag 12.12.2026: das Dienstkonto darf in app_config nur bestimmte Stand-Schlüssel schreiben.
+-- Ohne diese Regel kam der Stand des Ordners (za_protokoll_status) nie an.
+drop policy if exists "dienst meldet za protokolle" on public.app_config;
+create policy "dienst meldet za protokolle" on public.app_config
+  for all to authenticated
+  using ((schluessel = 'za_protokoll_status' or schluessel like 'za_protokoll_suche:%') and (select public.bin_dienst()))
+  with check ((schluessel = 'za_protokoll_status' or schluessel like 'za_protokoll_suche:%') and (select public.bin_dienst()));
+notify pgrst, 'reload schema';
+select case when exists (select 1 from pg_policies where tablename = 'app_config' and policyname = 'dienst meldet za protokolle')
+  then 'ok' else 'FEHLT' end as probe_stand;
