@@ -19983,3 +19983,14 @@ body.dunkel .erp-pv__zeile--passend { background: #1f4029; }
    die Tippfläche, ohne die Zeile höher zu machen. */
 .knopf.knopf--klein.erp-idx-knopf { min-height: 0; padding: 1px 8px; font-size: .78rem; line-height: 1.35; position: relative; white-space: nowrap; }
 .knopf.knopf--klein.erp-idx-knopf::after { content: ""; position: absolute; inset: -8px -4px; }
+
+/* Suchlisten: jede zweite Spalte leicht hinterlegt (Patrick 12. Dezember 2026:
+   „in allen suchleisten zwischen den spalten einen kontrast … aber nicht zu dunkel“).
+   Als inset-Schatten statt Hintergrund, damit Zeilenfarben (gewählt, Minus,
+   Hover, abwechselnde Positionen) erhalten bleiben und nur leicht überlagert werden. */
+.erp-tabelle tr > :nth-child(even):not(.erp-spalten-rest),
+.gf-tab tr > :nth-child(even),
+.kalk-liste tr > :nth-child(even) { box-shadow: inset 0 0 0 9999px rgba(20, 60, 110, .065); }
+body.dunkel .erp-tabelle tr > :nth-child(even):not(.erp-spalten-rest),
+body.dunkel .gf-tab tr > :nth-child(even),
+body.dunkel .kalk-liste tr > :nth-child(even) { box-shadow: inset 0 0 0 9999px rgba(255, 255, 255, .04); }

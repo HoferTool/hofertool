@@ -2612,3 +2612,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1198.0** (12. Dezember 2026, Patrick: „bei neuer auftrag anlegen, soll die position gleich eröffnet werden“): Test ERP, neuer Beleg (Auftrag, Bestellung und alle anderen ausser Lieferschein): die erste Position ist gleich offen, ohne „+ Position“; bleibt sie leer, fällt sie beim Speichern weg (`BelegFenster` in `Belege.jsx`). Prüfstand `erp_test.py`, `erp_preisvorschlag.py`.
 
 - **1.1199.1** (12. Dezember 2026, Patrick: „mach den button neue Index kleiner, damit die zeilen weniger hoch werden“): Test ERP → Artikel, Knopf „Neuer Index“ als kompakter Tabellen-Knopf (Klasse `erp-idx-knopf`, unsichtbar vergrösserte Tippfläche fürs iPad); Zeilen rund 35 statt 48 px. Test `artikel_index_knopf.py`.
+
+- **1.1200.0** (12. Dezember 2026, Patrick: „in allen suchleisten zwischen den spalten einen kontrast … aber nicht zu dunkel“): Listen im Test ERP (`.erp-tabelle`, `.gf-tab`) und Kalkulationsliste (`.kalk-liste`) hinterlegen jede zweite Spalte leicht (inset-Schatten, hell 6.5 %, dunkel 4 %), Zeilenfarben bleiben. Prüfstand `erp_spalten_kontrast.py`.
