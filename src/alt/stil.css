@@ -19897,3 +19897,10 @@ body.dunkel .mess__liste > .mess__eintrag--offen > .mess__zeile { background: rg
 body.dunkel .mess__liste > .mess__eintrag--offen > .mess__zeile .mess__hoco { color: #bcd3ff; }
 body.dunkel .mess__liste--innen { background: rgba(143, 180, 255, .04); }
 body.dunkel .mess__liste--innen > .mess__eintrag { border-bottom-color: #33435c; }
+
+/* Prüfmittel-Fenster: leere Abschnitte (Prüfprotokoll, Zertifikate, Verlauf)
+   enger, damit das Fenster auch mit breiterer Schrift auf 1440 × 900 ohne
+   Rollen passt (auf GitHub ragte es 48 px über, 12. Dezember 2026). */
+.pm-fenster--quer .pm-verlauf__titel { margin: 4px 0 2px; }
+.pm-fenster--quer .pm-verlauf__titel + .hinweis { margin: 0 0 2px; }
+.pm-fenster--quer .pm-gefahr { margin-top: 4px; padding-top: 6px; }

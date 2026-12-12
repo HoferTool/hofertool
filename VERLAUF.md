@@ -24,6 +24,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1189.1 (12. Dezember 2026): Prüfmittel-Fenster passt wieder ohne Rollen
+
+Die Prüfung `pruefmittel` war seit 11. Dezember auf GitHub jedes Mal rot: mit breiterer Schrift ragte das Prüfmittel-Fenster auf 1440 × 900 rund 48 px über (auch mit Inter nur 1 px Luft). Leere Abschnitte Prüfprotokoll, Zertifikate und Verlauf sowie die Zeile Ausscheiden/Löschen stehen enger, jetzt passt es auch mit DejaVu. `reihen` bekommt im Gesamtlauf 700 s statt 400 s.
+
 ## 1.1184.0 (11. Dezember 2026): Gridfinity STEP-Datei als Einlage
 - Reiter Box, Einlage: Knopf „STEP-Datei einsetzen“ (`stepEinlage.js`): Datei in die Ablage `zeichnungen/gridfinity/`, mit OpenCascade gelesen, Körper mittig auf den Boden der Box, Box passt Felder und Höhe an; Knöpfe „↻ um X/Y/Z“ drehen in Vierteldrehungen. `box.einlage` mit `art: "step"`, `url`, `dreh`; geht auch in Schublade und Bambu-Projekt.
 

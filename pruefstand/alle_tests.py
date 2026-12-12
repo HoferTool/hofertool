@@ -17,7 +17,8 @@ for i in range(STRAENGE):
 # (kontrast) und brauchen auf GitHub inzwischen knapp über 400 s, obwohl
 # alles stimmt (Nachtkontrolle 29. November 2026). Sie bekommen mehr Zeit,
 # statt dass der ganze Lauf rot wird.
-ZEIT_LANG = {"kontrast": 900}
+# reihen: mit der Zeitlupe (1.1179.1) und drei Geräten im Gedränge über 400 s, allein rund 270 s.
+ZEIT_LANG = {"kontrast": 900, "reihen": 700}
 
 def pruefen(t):
     port = freie.get()
