@@ -2607,3 +2607,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - **1.1195.1** (12. Dezember 2026, Patrick: „Ihre Bestellung soll vor Ihr Zeichen“): Test ERP, Beleg-Kopf im Bearbeiten: „Ihre Bestellung“ steht jetzt direkt vor „Ihr Zeichen“ (nach Bestelldatum); Test `pruefstand/erp_ihre_bestellung.py`
 
 - **1.1196.0** (12. Dezember 2026): Test ERP → Aufträge: neue Spalte „Offene Menge“ je Position nach „Menge“ (wie im Positionsfenster `auftragOffen`, bei Rahmen mit Lieferplan inkl. Abrufe; storniert/abgeschlossen = 0; Gewatec-Zeilen 0 wenn erledigt, sonst leer), sortierbar. Prüfstand `erp_offene_menge.py`.
+
+- **1.1198.0** (12. Dezember 2026, Patrick: „bei neuer auftrag anlegen, soll die position gleich eröffnet werden“): Test ERP, neuer Beleg (Auftrag, Bestellung und alle anderen ausser Lieferschein): die erste Position ist gleich offen, ohne „+ Position“; bleibt sie leer, fällt sie beim Speichern weg (`BelegFenster` in `Belege.jsx`). Prüfstand `erp_test.py`, `erp_preisvorschlag.py`.

@@ -58,7 +58,11 @@ def neuer_beleg(pg, typ, partner, artikel, menge, preis=None):
     pg.click("[data-erp-reiter='%s']" % typ); pg.click("[data-erp-neu='%s']" % typ)
     f = oben(pg); f.wait_for()
     f.locator("select[data-erp-feld='partner_id']").select_option(partner)
-    f.locator("[data-erp-neupos]").click()
+    # seit 1.1198.0 ist die erste Position beim neuen Beleg gleich offen
+    if typ != "lieferschein":
+        pruefe(f.locator("input[data-erp-feld='artikel']").count() == 1, typ + " neu: erste Position gleich offen (1.1198.0)")
+    else:
+        f.locator("[data-erp-neupos]").click()
     f.locator("input[data-erp-feld='artikel']").last.fill(artikel)
     # seit 1.809.0 im Feld nur die Nr., Index, Bezeichnung, Zeichnung, Ident daneben
     nr = artikel.split(" ")[0]

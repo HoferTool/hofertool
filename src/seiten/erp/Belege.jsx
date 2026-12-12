@@ -496,7 +496,16 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   const [belegId, setBelegId] = useState(id);
   const b = belegId ? d.belegMap.get(belegId) : null;
   const [kopf, setKopf] = useState(() => kopfAus(b || vorlage));
-  const [pos, setPos] = useState(() => posAus(b ? d.posJe.get(b.id) || [] : vorlage.positionen || [], (b || vorlage).typ));
+  // Neuer Beleg ohne Vorlage-Positionen: die erste Position ist gleich offen, statt zuerst
+  // „+ Position“ tippen (Wunsch Patrick 12. Dezember 2026). Leer bleibt sie beim Speichern weg.
+  // Nicht im Lieferschein: dort kommen Positionen nur mit Lagerbuchung dazu.
+  const [pos, setPos] = useState(() => {
+    const typ0 = (b || vorlage).typ;
+    const liste = b ? d.posJe.get(b.id) || [] : vorlage.positionen || [];
+    const erste = !b && !liste.length && typ0 !== "lieferschein"
+      ? [{ artikel_id: "", text: "", menge: "", einheit: "Stk", preis: "", termin: "", termin_kw: "", daten: {} }] : liste;
+    return posAus(erste, typ0);
+  });
   const [bearbeiten, setBearbeiten] = useState(!b);
   const [laeuft, setLaeuft] = useState(false);
   const typ = kopf.typ;
