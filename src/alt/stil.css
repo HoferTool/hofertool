@@ -19954,7 +19954,7 @@ body.dunkel .logi-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
   box-shadow: 0 0 22px rgba(124,196,255,.7), 0 0 0 6px rgba(124,196,255,.25); }
 @media (prefers-reduced-motion: reduce) { .logi-kachel.aktiv, .logi-kachel.aktiv:hover { transform: none; } }
 
-/* 1.1196.0 Preisvorschläge im Auftrag: Liste der bekannten Preise unter dem Preisfeld.
+/* 1.1197.0 Preisvorschläge im Auftrag: Liste der bekannten Preise unter dem Preisfeld.
    Volle Breite in der Zeile (bricht um), darum nie breiter als das Fenster. */
 .erp-pv__huelle { display: contents; }
 .erp-pv { flex: 1 1 100%; order: 99; box-sizing: border-box; max-width: 100%; max-height: 280px; overflow-y: auto;

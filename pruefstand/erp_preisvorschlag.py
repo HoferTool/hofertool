@@ -1,4 +1,4 @@
-# Preisvorschläge im Auftrag (1.1196.0, Wunsch Patrick 12. Dezember 2026): Antippen des Preisfelds
+# Preisvorschläge im Auftrag (1.1197.0, Wunsch Patrick 12. Dezember 2026): Antippen des Preisfelds
 # zeigt die bekannten Preise mit Mengen (Kalkulation, bisherige Aufträge, Gewatec); ohne eigenen
 # Preis schlägt die Gesamtmenge der Fälligkeiten den Preis mit der nächstgelegenen Menge vor.
 # Erfundene Daten.

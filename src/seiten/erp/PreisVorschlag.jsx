@@ -1,4 +1,4 @@
-// Preisvorschläge beim Erfassen einer Auftragsposition (seit 1.1196.0, Wunsch Patrick
+// Preisvorschläge beim Erfassen einer Auftragsposition (seit 1.1197.0, Wunsch Patrick
 // 12. Dezember 2026: „wenn ich im auftrag anlegen auf das preis eingabefeld klicke, sollen
 // die bekannten preise mit den mengen in einer liste angezeigt werden. die kommen aus
 // bestehenden aufträgen und den kalkulationen. wenn ich noch nicht ins preisfeld geklickt

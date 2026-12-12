@@ -377,7 +377,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   // Nr., Datum und Kunde stehen in jeder Zeile (Sortieren bleibt richtig), ab der zweiten Position grau.
   // Bei einer Suche nur die Positionen, auf die sie passt; passt sie nur zum Kopf (Nr., Kunde), alle.
   const posKopf = ["Nr.", "Pos.", "Datum", "Kunde", "Artikel", "Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Material", bestName, "Menge", "Offene Menge", "Netto CHF", "Stand"];
-  // Offene Menge je Position (seit 1.1196.0, Patrick 12. Dezember 2026: „in der auftragsliste soll auch eine spalte
+  // Offene Menge je Position (seit 1.1197.0, Patrick 12. Dezember 2026: „in der auftragsliste soll auch eine spalte
   // mit der offenen menge angezeigt werden“): wie im Positionsfenster `auftragOffen`, also bei Rahmen mit Lieferplan
   // die noch offenen Fälligkeiten plus nicht Eingeplantes; storniert und abgeschlossen sind nicht mehr offen.
   const offenZelle = (b, x) => (!x ? "" : <span data-erp-offen="">{mengeText(/^(storniert|abgeschlossen)$/.test(b.status) ? 0 : auftragOffen(d, x))}</span>);
@@ -985,7 +985,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
                 wert={mengeText(zahl(p.menge))} setzen={() => {}} />
                 : <Feld f={{ name: "menge", label: "Menge", typ: "zahl" }} wert={p.menge} setzen={(w) => setzen(i, "menge", w)} />}
               <Feld f={{ name: "einheit", label: "Einheit" }} wert={p.einheit} setzen={(w) => setzen(i, "einheit", w)} />
-              {/* Im Auftrag: Liste der bekannten Preise beim Antippen, Vorschlag nach Menge (seit 1.1196.0) */}
+              {/* Im Auftrag: Liste der bekannten Preise beim Antippen, Vorschlag nach Menge (seit 1.1197.0) */}
               {preis && typ === "auftrag" ? <PreisFeld d={d} artikelId={p.artikel_id} menge={p.menge} preis={p.preis} pe={posPe(p)} neu={!p.id}
                 auto={!!p.daten.preisAuto} herkunft={p.daten.preisHerkunft || ""}
                 feld={<Feld f={{ name: "preis", label: "Preis CHF", typ: "zahl" }} wert={p.preis} setzen={(w) => setzen(i, "preis", w)} />}
@@ -1115,7 +1115,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
   const [lp, setLp] = useState(lpStartZeilen);
   const [w, setW] = useState(start);
   const [laeuft, setLaeuft] = useState(false);
-  // Preisvorschlag nach Menge (seit 1.1196.0): gilt, bis der Preis eingetippt oder gewählt ist
+  // Preisvorschlag nach Menge (seit 1.1197.0): gilt, bis der Preis eingetippt oder gewählt ist
   const [pv, setPv] = useState({ auto: !!p.neu && start.preis === "", herkunft: "" });
   const geaendert = standText(w) !== standText(start) || standText(lp) !== standText(lpStartZeilen);
   const set = (name) => (x) => setW((v) => {
