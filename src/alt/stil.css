@@ -19937,3 +19937,19 @@ body.dunkel .erp-tabelle tr.erp-posreihe td { border-bottom-color: #3a4d66; }
 body.dunkel .erp-tabelle tr.erp-posreihe:nth-child(even) td { background: #1a2636; }
 .erp-tabelle tr.erp-posreihe.erp-klick:hover td { background: #e8f0fa; }
 body.dunkel .erp-tabelle tr.erp-posreihe.erp-klick:hover td { background: #22324a; }
+
+/* 1.1195.0: Die aktive Logistik-Kachel hebt sich gleich deutlich ab wie die aktive ERP-Hauptkachel
+   (Patrick 12. Dezember 2026: „man soll auch bei den logistik kacheln deutlich sehen, welche aktiv
+   ist, wie bei den hauptkacheln“): heller Verlauf, angehoben, weisser Rand mit blauem Ring und Leuchten. */
+.logi-kachel.aktiv { transform: translateY(-3px); z-index: 1; border: 2px solid #fff; outline: 3px solid #1b5fae; outline-offset: 0;
+  background: linear-gradient(135deg, #1b6fd6 0%, #2f8fff 55%, #5cb3ff 100%);
+  box-shadow: 0 8px 20px rgba(27,111,214,.55), 0 0 0 6px rgba(47,143,255,.22); }
+.logi-kachel.aktiv:hover { transform: translateY(-3px); }
+.logi-kachel.aktiv .logi-kachel__titel { font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.logi-kachel.aktiv .logi-kachel__zahl b { color: #fff; }
+.logi-kachel.aktiv .logi-kachel__zeichen { filter: drop-shadow(0 0 8px rgba(255,255,255,.85)); }
+/* Oben braucht die angehobene Kachel Platz, sonst schneidet der Ring ab */
+.logi-kacheln { padding-top: 6px; }
+body.dunkel .logi-kachel.aktiv { border-color: #fff; outline-color: #7cc4ff;
+  box-shadow: 0 0 22px rgba(124,196,255,.7), 0 0 0 6px rgba(124,196,255,.25); }
+@media (prefers-reduced-motion: reduce) { .logi-kachel.aktiv, .logi-kachel.aktiv:hover { transform: none; } }
