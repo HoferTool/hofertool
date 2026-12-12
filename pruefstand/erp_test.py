@@ -279,6 +279,13 @@ with sync_playwright() as p:
            and m.locator("[data-erp-feld='za_menge']").count() == 1 and m.locator("[data-erp-feld='za_bemerkung']").count() == 1
            and m.locator("[data-erp-za-netto]").count() == 1, "ZA extern: Maske mit Lieferant, Vorschrift, Bestellart, Menge, Bemerkung, Netto")
     pg.screenshot(path=BILD + "/erp-za-neu.png")
+    # Seit 1.1190.0: Bestellart wählbar, Felder und Knöpfe links (kein Loch mehr)
+    arten = m.locator("select[data-erp-feld='za_bestellart'] option").evaluate_all("l => l.map(o => o.value)")
+    bv, bl = m.locator("[data-erp-feld='za_vorschrift']").bounding_box(), m.locator("[data-erp-feld='za_lieferant']").bounding_box()
+    bk, ba = m.locator("[data-erp-za-los]").bounding_box(), m.locator("[data-erp-za-los] + button").bounding_box()
+    pruefe(arten == ["za", "auftrag_ls", "ls_bestellung"] and m.locator("select[data-erp-feld='za_bestellart']").input_value() == "auftrag_ls"
+           and abs(bv["x"] - bl["x"]) < 5 and bv["y"] > bl["y"] and bk["x"] < ba["x"] and bk["width"] < 400,
+           "ZA extern: Bestellart wählbar, Felder unter Lieferant, Knöpfe links: %s %s %s" % (arten, bv, bk))
     pruefe(m.locator("select[data-erp-feld='za_liefer']").count() == 1 and m.locator("select[data-erp-feld='za_versand']").count() == 1
            and m.locator("input[data-erp-feld='za_lieferant']").input_value().find("Stahl AG") >= 0, "ZA extern: Lieferant mit Suche, Bedingungen änderbar")
     m.locator("[data-erp-feld='za_vorschrift']").fill("Härten\nauf 60 HRC")
@@ -289,6 +296,7 @@ with sync_playwright() as p:
     pruefe(be and be["art"] == "einzel" and be["fl"] and len(be["pos"]) == 1 and be["pos"][0].get("vorschrift") == "Härten\nauf 60 HRC"
            and be["pos"][0].get("lp_bemerkung") == "bitte rasch", "ZA extern: Einzelbestellung Auftrag/Lieferschein angelegt: %s" % be)
     pruefe(oben(pg).count() == 1 and pg.locator("[data-erp-aktion='zapos']").count() == 1, "neue Bestellung geht auf, mit Positionen hinzufügen")
+    pruefe(oben(pg).locator("[data-erp-ansicht-neupos]").count() == 0, "Bestellung ZA extern: ohne Knopf + Position")
     # Druck: Arbeitsgangname nicht, Vorschrift und Bemerkung schon
     pg.evaluate("TEST.letztesFormular = ''"); pg.locator("[data-erp-typ='bestellung'] [data-erp-drucken]").last.click(); pg.wait_for_timeout(1500)
     pg.wait_for_function("() => !!TEST.letztesFormular", timeout=30000); txt = pg.evaluate("TEST.letztesFormular || ''")

@@ -19904,3 +19904,12 @@ body.dunkel .mess__liste--innen > .mess__eintrag { border-bottom-color: #33435c;
 .pm-fenster--quer .pm-verlauf__titel { margin: 4px 0 2px; }
 .pm-fenster--quer .pm-verlauf__titel + .hinweis { margin: 0 0 2px; }
 .pm-fenster--quer .pm-gefahr { margin-top: 4px; padding-top: 6px; }
+
+/* Bestellung ZA extern (1.1190.0): alle Felder links in einem Raster aus 4 Spalten, Knöpfe links */
+.erp-za-info { margin: 4px 0 10px; }
+.erp-za-kopf { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1120px; }
+@media (max-width: 760px) { .erp-za-kopf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 440px) { .erp-za-kopf { grid-template-columns: minmax(0, 1fr); } }
+.erp-za-kopf textarea { min-height: 30px; height: 30px; resize: vertical; }
+.erp-za-knoepfe { justify-content: flex-start; }
+.erp-za-knoepfe .knopf { flex: 0 0 auto; min-width: 180px; }

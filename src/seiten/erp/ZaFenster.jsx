@@ -12,6 +12,7 @@ import { Feld, Suche, passt, tun } from "./teile.jsx";
 import { belegOeffnen } from "./Belege.jsx";
 import { zaZuordnung } from "../../daten/za.js";
 import { teilegewichtFragen } from "../../daten/teilegewicht.js";
+import { BESTELLARTEN } from "./formulare.js";
 import { allesLaden, einfuegen, naechsteBelegNr, naechstePos, posSchritt, zahl, mengeText, artikelText, partnerText, posIdx } from "../../daten/erp.js";
 
 const heute = () => new Date().toISOString().slice(0, 10);
@@ -104,6 +105,9 @@ function LieferantSuche({ d, wert, setzen }) {
   );
 }
 
+// Bestellarten, die bei ZA extern Sinn machen (ohne Rohmaterial)
+const ZA_ARTEN = BESTELLARTEN.filter((b) => b[0] !== "rohmaterial");
+
 // Maske. x = eine Zeile aus „ZA extern anlegen“ (neue Bestellung), zuBe = bestehende Bestellung (Positionen hinzufügen)
 export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
   const zeilen = zuBe
@@ -117,6 +121,9 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
   const [suche, setSuche] = useState("");
   const [, setNeu] = useState(0);
   const [laeuft, setLaeuft] = useState(false);
+  // Bestellart wählbar (seit 1.1190.0, Patrick 12. Dezember 2026: „die besteelart muss auch geändert werden können“),
+  // Vorschlag Auftrag / Lieferschein; Rohmaterial passt bei ZA extern nicht und steht nicht in der Auswahl
+  const [art, setArt] = useState("auftrag_ls");
   const lief = d.partnerMap.get(liefId) || null;
   // Lieferant, Liefer- und Versandbedingung sind nur Vorschläge aus dem Stamm und lassen sich ändern
   // (Patrick 11. Dezember 2026: „muss aber änderbar sein, es soll nur aus den stammdaten vorschlagen.
@@ -156,7 +163,7 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
     const kopfFa = r0.ohneFa ? { ohne_fa: true } : { fa_id: r0.fa.id, fa_nr: r0.fa.nr };
     const be = zuBe || await einfuegen("erp_belege", { typ: "bestellung", nr: naechsteBelegNr(d, "bestellung"), partner_id: liefId,
       art: "einzel", status: "offen", datum: heute(),
-      daten: { fremdleistung: true, bestellart: "auftrag_ls", ...kopfFa, ag_pos: r0.pos, ag_code: agCode(r0.ag),
+      daten: { fremdleistung: true, bestellart: art || "auftrag_ls", ...kopfFa, ag_pos: r0.pos, ag_code: agCode(r0.ag),
         ...(ld.liefer ? { liefer: ld.liefer } : {}), ...(ld.versand ? { versand: ld.versand } : {}) } });
     const vorhanden = zuBe ? (d.posJe.get(zuBe.id) || []).map((p) => p.pos) : [];
     const schritt = posSchritt("bestellung", vorhanden);
@@ -178,15 +185,24 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
     if (!zuBe) { const m = await allesLaden(); const neuBe = m.belegMap.get(be.id); if (neuBe) belegOeffnen(m, aussen || (() => {}), neuBe); }
   };
 
+  const zeilenKopf = (r) => {
+    const idx = r.ohneFa ? r.a.idx : r.p ? posIdx(d, r.p) : "";
+    return <>{r.fa ? <>FA <b>{r.fa.nr}</b> · </> : "Ohne FA · "}{artikelText(zeileArtikel(d, r))}{idx ? " · Index " + idx : ""}
+      <br /><small>Arbeitsgang {r.pos} {agCode(r.ag)}{r.fa && r.p ? ", FA-Menge " + mengeText(r.p.menge) : ""}</small></>;
+  };
   const zeigen = zeilen.map((r, i) => ohneS || w[i].an || passt(suche, suchText(r)));
   return (
     <div className="dialog erp-fenster erp-fenster--breit" role="dialog" data-erp-za-fenster="">
       <h2>{zuBe ? "Positionen zu Bestellung " + zuBe.nr : "Bestellung ZA extern" + (x && x.fa ? " aus FA " + x.fa.nr : "")}</h2>
+      {!zuBe && <div className="erp-za-info" data-erp-za-zeile={x.fa ? x.fa.nr : x.a.nr}>{zeilenKopf(x)}</div>}
       <div className="erp-formular erp-za-kopf" data-erp-za-kopf="">
         {zuBe
           ? <Feld f={{ name: "za_lieferant", label: "Lieferant", nurLesen: true }} wert={partnerText(lief)} setzen={() => {}} />
           : <LieferantSuche d={d} wert={liefId} setzen={lieferantWechseln} />}
-        <Feld f={{ name: "za_bestellart", label: "Bestellart", nurLesen: true }} wert="Auftrag / Lieferschein, Einzelbestellung" setzen={() => {}} />
+        {zuBe
+          ? <Feld f={{ name: "za_bestellart", label: "Bestellart", nurLesen: true }}
+            wert={(BESTELLARTEN.find((b) => b[0] === (zuBe.daten || {}).bestellart) || [0, "Auftrag / Lieferschein an Lieferant"])[1]} setzen={() => {}} />
+          : <Feld f={{ name: "za_bestellart", label: "Bestellart", auswahl: ZA_ARTEN }} wert={art} setzen={setArt} />}
         {zuBe
           ? <>
             <Feld f={{ name: "za_liefer", label: "Lieferbedingung", nurLesen: true }} wert={bedText(d, ld.liefer) || "–"} setzen={() => {}} />
@@ -198,23 +214,27 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
             <Feld f={{ name: "za_versand", label: "Versandbedingung", auswahl: versandWahl(d, bed.versand) }} wert={bed.versand}
               setzen={(v) => setBed((b) => ({ ...b, versand: v }))} />
           </>}
+        {!zuBe && <>
+          <Feld f={{ name: "za_vorschrift", label: "Bearbeitungsvorschrift", typ: "textarea", zeilen: 2 }} wert={w[0].vorschrift} setzen={(v) => setzen(0, "vorschrift", v)} />
+          <Feld f={{ name: "za_menge", label: "Menge", typ: "zahl" }} wert={w[0].menge} setzen={(v) => setzen(0, "menge", v)} />
+          <Feld f={{ name: "za_termin", label: "Termin", typ: "datum" }} wert={w[0].termin} setzen={(v) => setzen(0, "termin", v)} />
+          <Feld f={{ name: "za_bemerkung", label: "Bemerkung" }} wert={w[0].bemerkung} setzen={(v) => setzen(0, "bemerkung", v)} />
+          <p className="klein erp-feld--breit" data-erp-za-netto="">Nettogewicht: <b>{netto(0) ? kgText(netto(0)) : "–"}</b>
+            {!teilegewicht(zeileArtikel(d, x)) ? " (Teilegewicht fehlt im Artikel)" : ""}</p>
+        </>}
       </div>
       {zuBe && !zeilen.length && <p data-erp-za-keine="">Keine offenen externen Arbeitsgänge bei diesem Lieferanten.</p>}
       {zeilen.length > 1 && <div className="erp-ls-suche">
         <Suche wert={suche} setzen={setSuche} fokus platzhalter="FA, Artikel, Arbeitsgang …" />
         <small> {zeilen.length} Arbeitsgänge{angehakt.length ? ", " + angehakt.length + " angehakt" : ""}</small>
       </div>}
-      {zeilen.map((r, i) => {
+      {zuBe && zeilen.map((r, i) => {
         if (!zeigen[i]) return null;
         const a = zeileArtikel(d, r);
-        const idx = r.ohneFa ? r.a.idx : r.p ? posIdx(d, r.p) : "";
-        const kopfText = <>{r.fa ? <>FA <b>{r.fa.nr}</b> · </> : "Ohne FA · "}{artikelText(a)}{idx ? " · Index " + idx : ""}
-          <br /><small>Arbeitsgang {r.pos} {agCode(r.ag)}{r.fa && r.p ? ", FA-Menge " + mengeText(r.p.menge) : ""}</small></>;
+        const kopfText = zeilenKopf(r);
         return (
           <div key={(r.fa ? r.fa.id : r.a.id) + "|" + r.pos} className="erp-liste__zeile erp-wahlzeile erp-lswahl" data-erp-za-zeile={r.fa ? r.fa.nr : r.a.nr}>
-            {zuBe
-              ? <label className="feld-haken"><input type="checkbox" checked={w[i].an} onChange={(e) => setzen(i, "an", e.target.checked)} /><span>{kopfText}</span></label>
-              : <div className="feld-haken"><span>{kopfText}</span></div>}
+            <label className="feld-haken"><input type="checkbox" checked={w[i].an} onChange={(e) => setzen(i, "an", e.target.checked)} /><span>{kopfText}</span></label>
             <div className="erp-formular">
               <Feld f={{ name: "za_vorschrift", label: "Bearbeitungsvorschrift", typ: "textarea", zeilen: 2, breit: true }} wert={w[i].vorschrift} setzen={(v) => setzen(i, "vorschrift", v)} />
               <Feld f={{ name: "za_menge", label: "Menge", typ: "zahl" }} wert={w[i].menge} setzen={(v) => setzen(i, "menge", v)} />
@@ -227,10 +247,11 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
       })}
       {(zuBe || angehakt.length > 1) && <p className="klein" data-erp-za-netto-gesamt="">Nettogewicht gesamt{zuBe ? " (bisherige und neue Positionen)" : ""}: <b>{nettoGesamt ? kgText(nettoGesamt) : "–"}</b>
         {fehlendGewicht ? " (bei " + fehlendGewicht + " fehlt das Teilegewicht)" : ""}</p>}
-      <div className="dialog__knoepfe">
-        <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
+      {/* Knöpfe links (Patrick 12. Dezember 2026: „bestellung erstellen auch nach links“) */}
+      <div className="dialog__knoepfe erp-za-knoepfe">
         <button className="knopf knopf--haupt" disabled={laeuft || (zuBe && !zeilen.length)} data-erp-ja="" data-erp-za-los=""
           onClick={async () => { await tun(los); setLaeuft(false); }}>{zuBe ? "Positionen hinzufügen" : "Bestellung erstellen"}</button>
+        <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
       </div>
     </div>
   );

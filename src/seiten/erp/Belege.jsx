@@ -913,7 +913,10 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
         {/* Neue Position direkt in der Ansicht, ohne zuerst „Bearbeiten“ (Wunsch Patrick 25. November 2026) */}
         {/* Im Lieferschein nicht: dort nur „Positionen hinzufügen“ mit Lagerbuchung (Patrick 9. Dezember 2026:
             „nimm den knopf beim lieferschein weg“) */}
-        {typ !== "lieferschein" && <div><button type="button" className="knopf knopf--klein" data-erp-ansicht-neupos=""
+        {/* Auch nicht in der Bestellung ZA extern: dort reicht „Positionen hinzufügen“ (Patrick 12. Dezember 2026:
+            „den button + position braucht es nicht in der bestellung. position hinzufügen reicht“) */}
+        {typ !== "lieferschein" && !(typ === "bestellung" && (b.daten || {}).fremdleistung && !(b.daten || {}).gewatec)
+          && <div><button type="button" className="knopf knopf--klein" data-erp-ansicht-neupos=""
           onClick={() => {
             const alle = d.posJe.get(b.id) || [];
             const naechste = naechstePos(b.typ, alle.map((x) => x.pos));
