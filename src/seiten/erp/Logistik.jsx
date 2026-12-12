@@ -10,7 +10,6 @@ import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { teilMerken } from "../../teile/wiederherstellen.js";
 import { useGemerkt } from "../../bruecke.jsx";
 import { Tabelle, Suche, passt, useListeAnzeigen, ohneSuche, sucheLeer } from "./teile.jsx";
-import { briefBlatt } from "../../teile/briefkopf.js";
 import { poolDruckLaden, poolWbgDrucker, poolDrucken, pdfSeitenAlsJpg } from "../../teile/poolDruck.js";
 import { ZaFenster, zaTermin, offeneZaAnlegen } from "./ZaFenster.jsx";
 import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung, auftragOffen, lieferplanOeffnen } from "./Belege.jsx";
@@ -123,38 +122,70 @@ function lagerVon(d, p) {
   return { plaetze, menge: e.reduce((s2, x) => s2 + x.menge, 0) };
 }
 
-// Schrift und Zeilenabstand seit 1.1186.1 grösser (Patrick 11. Dezember 2026: „zu klein dargestellt“)
+// Schrift und Zeilenabstand seit 1.1186.1 grösser (Patrick 11. Dezember 2026: „zu klein dargestellt“).
+// Seit 1.1194.0 ohne Briefkopf und genau eingeteilt wie das Gewatec-Blatt (Patrick 12. Dezember 2026:
+// „braucht kein Briefkopf, der Druck soll genau so eingeteilt sein, A4“): A4 quer, auf jeder Seite
+// Titel, von/bis, „Seite x von y“ und Druckzeit oben, darunter die Spaltenköpfe. Die Seiten teilt das
+// Druckfenster selbst ein (messen, bis die Seite voll ist), weil der Browser „Seite x von y“ sonst
+// nicht an diese Stelle setzen kann. Ein Kunde bleibt wenn möglich auf einer Seite.
 function lieferplanDrucken(d, liste, von, bis) {
   const esc = alt.esc;
   const jetzt = new Date();
   const gruppen = new Map();
   liste.forEach((x) => { const k = x.b.partner_id || ""; if (!gruppen.has(k)) gruppen.set(k, []); gruppen.get(k).push(x); });
-  const inhalt = [...gruppen.entries()].map(([kid, zeilen]) => {
+  const bloecke = [...gruppen.entries()].map(([kid, zeilen]) => {
     const k = d.partnerMap.get(kid) || {};
-    return "<tbody class='gr'><tr class='kunde'><td colspan='10'>" + esc((k.nr || "") + "   " + (k.name || "ohne Kunde")) + "</td></tr>"
-      + zeilen.map(({ b, p, termin, offen }) => {
+    return {
+      kunde: "<tr class='kunde'><td colspan='9'><span class='knr'>" + esc(k.nr || "") + "</span>" + esc(k.name || "ohne Kunde") + "</td></tr>",
+      zeilen: zeilen.map(({ b, p, termin, offen }) => {
         const a = d.artikelMap.get(p.artikel_id);
         const l = lagerVon(d, p);
-        return "<tr><td>" + datumText(termin) + "</td><td>" + esc(b.nr + "-" + p.pos) + "</td><td>" + esc(a ? (a.bezeichnung || a.nr) : p.text || "")
-          + "</td><td>" + esc(a ? a.nr : "") + "</td><td class='lo'>" + esc(l.plaetze) + "</td><td class='r'>" + mengeText(l.menge) + "</td><td class='r'>" + mengeText(offen)
+        return "<tr class='z'><td class='t'>" + datumText(termin) + "</td><td>" + esc(b.nr + "-" + p.pos) + "</td><td class='ab'>" + esc(a ? (a.bezeichnung || a.nr) : p.text || "")
+          + "</td><td>" + esc(a ? a.nr : "") + "</td><td class='ab'>" + esc(l.plaetze) + "</td><td class='r'>" + mengeText(l.menge) + "</td><td class='r'>" + mengeText(offen)
           + "</td><td><span class='linie'></span></td><td><span class='linie'></span></td></tr>";
-      }).join("") + "</tbody>";
-  }).join("");
-  let roh = "<!doctype html><html><head><meta charset='utf-8'><title>Offene Lieferungen</title><style>"
-    + "body{font:11pt Arial,sans-serif;margin:0;color:#111}h1{font-size:18pt;margin:0;font-weight:700}"
-    + ".kopf{display:flex;align-items:baseline;gap:12mm;margin-bottom:4mm}.kopf b{font-size:12.5pt}.kopf .druck{margin-left:auto;font-size:10pt}"
-    + "table.ol{width:100%;border-collapse:collapse}table.ol thead th{border-bottom:1.5px solid #111;text-align:left;padding:4px 5px;font-size:10.5pt}"
-    + "table.ol td{padding:6px 5px 5px;vertical-align:bottom;line-height:1.35}.r{text-align:right}table.ol thead th.r{text-align:right}.lo{max-width:28mm;overflow:hidden;white-space:nowrap}"
-    + ".kunde td{font-weight:700;font-size:12.5pt;padding-top:14px}.gr{page-break-inside:avoid}"
-    + ".linie{display:block;border-bottom:1px solid #111;height:16px;min-width:30mm}.test{color:#b00;font-weight:bold}@media print{.test{display:none}}"
-    + "</style></head><body><!--INHALT--><p class='test'>TESTVERSION ERP</p>"
-    + "<div class='kopf'><h1>Offene Lieferungen</h1><b>von " + datumText(von) + "</b><b>bis " + datumText(bis) + "</b>"
-    + "<span class='druck'>Druck: " + datumText(jetzt.toISOString().slice(0, 10)) + " / " + jetzt.toTimeString().slice(0, 5) + "</span></div>"
-    + "<table class='ol'><thead><tr><th>Termin</th><th>Auftr. Nr</th><th>Artikel</th><th>Art. Nr.</th><th>Lagerort</th><th class='r'>Lag. Best.</th>"
-    + "<th class='r'>Menge</th><th>Rüstmenge</th><th>Verpackung</th></tr></thead>" + (inhalt || "<tbody><tr><td colspan='9'>Keine fälligen Lieferungen im Zeitraum.</td></tr></tbody>") + "</table>"
-    + "<script>setTimeout(()=>print(),400)</script></body></html>";
-  // Briefkopf wie bei allen Blättern, aber quer wie das Gewatec-Blatt (viele Spalten)
-  roh = briefBlatt(roh).replace("@page{size:A4;", "@page{size:A4 landscape;");
+      }),
+    };
+  });
+  const kopf = "<div class='kopf'><h1>Offene Lieferungen</h1><b class='von'>von " + datumText(von) + "</b><b class='bis'>bis " + datumText(bis) + "</b>"
+    + "<span class='snr'></span><span class='druck'>Druck: " + datumText(jetzt.toISOString().slice(0, 10)) + " / " + jetzt.toTimeString().slice(0, 5) + "</span></div>"
+    + "<table class='ol'><colgroup><col style='width:27mm'><col style='width:31mm'><col style='width:71mm'><col style='width:25mm'><col style='width:24mm'>"
+    + "<col style='width:20mm'><col style='width:18mm'><col style='width:30mm'><col style='width:31mm'></colgroup>"
+    + "<thead><tr><th class='t'>Termin</th><th>Auftr. Nr</th><th>Artikel</th><th>Art. Nr.</th><th>Lagerort</th><th class='r'>Lag. Best.</th>"
+    + "<th class='r'>Menge</th><th class='m'>Rüstmenge</th><th class='m'>Verpackung</th></tr></thead><tbody></tbody></table>";
+  // Seitenaufteilung im Druckfenster: Block für Block anhängen; passt er nicht mehr, neue Seite.
+  // Ein Kunde, der allein länger als eine Seite ist, wird zeilenweise geteilt (Kunde oben wiederholt).
+  const teilen = "(function(){var B=" + JSON.stringify(bloecke).replace(/</g, "\\u003c") + ",K=" + JSON.stringify(kopf).replace(/</g, "\\u003c") + ";"
+    + "var ziel=document.getElementById('blatt'),seiten=[];"
+    + "function neu(){var s=document.createElement('div');s.className='seite';s.innerHTML=K;ziel.appendChild(s);seiten.push(s);return s.querySelector('tbody');}"
+    + "function voll(tb){var s=tb.closest('.seite');return s.scrollHeight>s.clientHeight+1;}"
+    + "var tb=neu();"
+    + "if(!B.length){tb.innerHTML=\"<tr><td colspan='9' style='padding-top:6mm'>Keine fälligen Lieferungen im Zeitraum.</td></tr>\";}"
+    + "B.forEach(function(g,i){var abst=tb.children.length?\"<tr class='abst'><td colspan='9'></td></tr>\":'';"
+    + "var h=abst+g.kunde+g.zeilen.join('');var alt=tb.innerHTML;tb.insertAdjacentHTML('beforeend',h);if(!voll(tb))return;"
+    + "tb.innerHTML=alt;if(alt){tb=neu();tb.insertAdjacentHTML('beforeend',g.kunde+g.zeilen.join(''));if(!voll(tb))return;tb.innerHTML='';}"
+    + "tb.insertAdjacentHTML('beforeend',(tb.children.length?abst:'')+g.kunde);"
+    + "g.zeilen.forEach(function(z){tb.insertAdjacentHTML('beforeend',z);if(voll(tb)){tb.lastElementChild.remove();tb=neu();tb.insertAdjacentHTML('beforeend',g.kunde+z);}});});"
+    + "seiten.forEach(function(s,i){s.querySelector('.snr').textContent='Seite '+(i+1)+' von '+seiten.length;});"
+    + "setTimeout(function(){print();},400);})();";
+  const roh = "<!doctype html><html><head><meta charset='utf-8'><title>Offene Lieferungen</title><style>"
+    + "@page{size:A4 landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}"
+    + "body{font:11pt Arial,sans-serif;color:#111;background:#ccc}"
+    + ".seite{width:297mm;height:210mm;padding:12mm 9mm 10mm 10mm;background:#fff;margin:0 auto 6mm;overflow:hidden;page-break-after:always;break-after:page}"
+    + ".seite:last-child{page-break-after:auto;break-after:auto}"
+    + "@media print{body{background:#fff}.seite{margin:0}.test{display:none}}"
+    + ".kopf{display:flex;align-items:baseline;padding:0 1mm 2.5mm;border-bottom:1px solid #111}"
+    + ".kopf h1{font-size:15pt;margin:0;font-weight:700;width:60mm}.kopf b{font-size:12.5pt}.kopf .von{width:42mm}.kopf .bis{width:0;flex:1}"
+    + ".kopf .snr{width:34mm;font-size:10pt}.kopf .druck{width:52mm;font-size:10pt}"
+    + "table.ol{width:100%;border-collapse:collapse;table-layout:fixed}"
+    + "table.ol thead th{border-bottom:1px solid #111;text-align:left;padding:2mm 1.5mm 1mm;font-size:10.5pt;font-weight:700;white-space:nowrap}"
+    + "tr.z td{height:6.6mm}table.ol td{padding:1.3mm 1.5mm 0.9mm;vertical-align:bottom;line-height:1.3;white-space:nowrap}"
+    + ".t{padding-left:5mm!important}.ab{overflow:hidden;text-overflow:ellipsis}.r{text-align:right!important}.m{text-align:center!important}"
+    + ".kunde td{font-weight:700;font-size:12.5pt;padding:2mm 1.5mm 0.5mm 2.5mm}.knr{display:inline-block;width:15mm}"
+    + ".abst td{height:4mm;padding:0}"
+    + ".linie{display:block;border-bottom:1px solid #111;height:5mm;margin:0 1mm 0 2mm}"
+    + ".test{color:#b00;font-weight:bold;text-align:center;margin:3mm}"
+    + "</style></head><body><p class='test'>TESTVERSION ERP</p><div id='blatt'></div>"
+    + "<script>" + teilen + "</script></body></html>";
   const w = window.open("", "_blank");
   if (!w) { alt.meldung("Das Fenster wurde vom Browser blockiert.", "warn"); return; }
   w.document.write(roh);
