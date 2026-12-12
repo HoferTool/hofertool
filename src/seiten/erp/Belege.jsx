@@ -375,7 +375,11 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   // „unterteile in der suchliste für aufträge in auftragspositionen. sonst ist zu viel in einer zeile“).
   // Nr., Datum und Kunde stehen in jeder Zeile (Sortieren bleibt richtig), ab der zweiten Position grau.
   // Bei einer Suche nur die Positionen, auf die sie passt; passt sie nur zum Kopf (Nr., Kunde), alle.
-  const posKopf = ["Nr.", "Pos.", "Datum", "Kunde", "Artikel", "Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Material", bestName, "Menge", "Netto CHF", "Stand"];
+  const posKopf = ["Nr.", "Pos.", "Datum", "Kunde", "Artikel", "Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Material", bestName, "Menge", "Offene Menge", "Netto CHF", "Stand"];
+  // Offene Menge je Position (seit 1.1196.0, Patrick 12. Dezember 2026: „in der auftragsliste soll auch eine spalte
+  // mit der offenen menge angezeigt werden“): wie im Positionsfenster `auftragOffen`, also bei Rahmen mit Lieferplan
+  // die noch offenen Fälligkeiten plus nicht Eingeplantes; storniert und abgeschlossen sind nicht mehr offen.
+  const offenZelle = (b, x) => (!x ? "" : <span data-erp-offen="">{mengeText(/^(storniert|abgeschlossen)$/.test(b.status) ? 0 : auftragOffen(d, x))}</span>);
   const posBest = (b, x) => [...new Set([(b.daten || {}).ihre_nr, (x.daten || {}).ihre_nr, x.ihre_nr]
     .concat(((x.daten || {}).abrufe || []).map((a) => a.bemerkung)).filter((v) => v && String(v).trim()).map((v) => String(v).trim()))];
   const posPassend = (kopfText, pos, text) => {
@@ -400,7 +404,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
           <span data-erp-bezeichnung="">{k.bz.join(", ")}</span>, <span data-erp-kunden-art="">{k.ka.join(", ")}</span>,
           <span data-erp-zeichnung="">{k.zn.join(", ")}</span>, <span data-erp-material="">{k.mat.join(", ")}</span>,
           <span data-erp-bestellnr="">{kurzListe(x ? posBest(b, x) : posBest(b, {}))}</span>,
-          x ? mengeText(zahl(x.menge)) : "", x ? chf(posBetrag(x)) : "", stand[0]],
+          x ? mengeText(zahl(x.menge)) : "", offenZelle(b, x), x ? chf(posBetrag(x)) : "", stand[0]],
       };
     });
   };
@@ -414,7 +418,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
         key: b.key + ":" + i, artikel: z.artikel_id, klasse: "erp-gewatec" + (i ? " erp-pos-folge" : ""), klick: () => gwBelegOeffnen(d, b.typ, b.nr),
         zellen: [<b>{b.nr}</b>, (z.daten && z.daten.pos) || "", datumText(b.datum), gwPartner(d, b), gwArtikel(d, z) || "",
           k.bz.join(", "), k.ka.join(", "), k.zn.join(", "), k.mat.join(", "), kurzListe(posBest({}, z)),
-          mengeText(Number(z.menge) || 0) + (z.einheit ? " " + z.einheit : ""), chf(gwBetrag(z) || 0), stand],
+          mengeText(Number(z.menge) || 0) + (z.einheit ? " " + z.einheit : ""), z.erledigt ? "0" : "", chf(gwBetrag(z) || 0), stand],
       };
     });
   };
