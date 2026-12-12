@@ -997,7 +997,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
                 wert={mengeText(zahl(p.menge))} setzen={() => {}} />
                 : <Feld f={{ name: "menge", label: "Menge", typ: "zahl" }} wert={p.menge} setzen={(w) => setzen(i, "menge", w)} />}
               <Feld f={{ name: "einheit", label: "Einheit" }} wert={p.einheit} setzen={(w) => setzen(i, "einheit", w)} />
-              {/* Im Auftrag und in der Bestellung (seit 1.1198.0): Liste der bekannten Preise beim Antippen, Vorschlag nach Menge (seit 1.1197.0) */}
+              {/* Im Auftrag und in der Bestellung (seit 1.1199.0): Liste der bekannten Preise beim Antippen, Vorschlag nach Menge (seit 1.1197.0) */}
               {preis && (typ === "auftrag" || typ === "bestellung") ? <PreisFeld d={d} typ={typ} artikelId={p.artikel_id} menge={p.menge} preis={p.preis} pe={posPe(p)}
                 auto={!!p.daten.preisAuto} herkunft={p.daten.preisHerkunft || ""}
                 feld={<Feld f={{ name: "preis", label: "Preis CHF", typ: "zahl" }} wert={p.preis} setzen={(w) => setzen(i, "preis", w)} />}

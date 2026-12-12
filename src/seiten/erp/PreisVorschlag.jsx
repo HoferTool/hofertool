@@ -29,7 +29,7 @@ function kalkHolen(nr) {
 }
 
 // typ: "auftrag" (Verkaufspreise: Preisliste, Kalkulationen, Aufträge) oder "bestellung"
-// (Einkaufspreise: nur bisherige Bestellungen, seit 1.1198.0, Patrick 12. Dezember 2026: „alles was
+// (Einkaufspreise: nur bisherige Bestellungen, seit 1.1199.0, Patrick 12. Dezember 2026: „alles was
 // wir hier für den auftrag machen, soll auch bei bestellungen einfliessen“)
 export function usePreisQuellen(d, a, an, typ = "auftrag") {
   const verkauf = typ === "auftrag";

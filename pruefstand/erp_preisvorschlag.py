@@ -70,7 +70,7 @@ with sync_playwright() as p:
         pruefe(preis.input_value() == "5", "eingetippter Preis bleibt")
         preis.click(); pg.wait_for_timeout(200); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
         pruefe(f.locator("[data-erp-preisvorschlaege]").count() == 0 and pg.locator("[data-erp-beleg]").count() >= 1, "Escape schliesst nur die Liste")
-        # Bestellung (seit 1.1198.0): nur bisherige Bestellungen, keine Verkaufspreise
+        # Bestellung (seit 1.1199.0): nur bisherige Bestellungen, keine Verkaufspreise
         pg.on("dialog", lambda dl: dl.accept())
         pg.goto(f"http://127.0.0.1:{PORT}/index.html#/start", wait_until="domcontentloaded"); pg.reload(wait_until="domcontentloaded")
         pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
