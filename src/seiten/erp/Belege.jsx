@@ -2287,12 +2287,17 @@ function AusLsFenster({ d, zu, neu }) {
       let i = 1;
       for (const ls of hof) {
         for (const lp of (d.posJe.get(ls.id) || []).filter((x) => !folgePositionen(d, x.id, "rechnung").length)) {
-          const auf = d.posMap.get(lp.bezug_id);
+          // Aus dem Gewatec übernommene Lieferscheine hängen nicht über bezug_id am Auftrag, sondern über
+          // daten.auftrag_offen; ohne das kam die Rechnung ohne Preis (Patrick 12. Dezember 2026:
+          // „warum kommen keine preise in die erstellten rechnungen“)
+          const lpd = lp.daten || {};
+          const auf = d.posMap.get(lp.bezug_id) || (lpd.auftrag_offen && d.posMap.get(lpd.auftrag_offen)) || null;
           const a = d.artikelMap.get(lp.artikel_id);
           await einfuegen("erp_positionen", { beleg_id: re.id, pos: i, artikel_id: lp.artikel_id, text: lp.text, menge: lp.menge, einheit: lp.einheit,
-            // Preis samt Preiseinheit aus dem Auftrag, sonst aus der Preisliste nach Menge
-            ...(auf && auf.preis != null ? { preis: auf.preis, daten: { charge: lp.daten.charge, ls: ls.nr, pe: posPe(auf) } }
-              : (() => { const vp = preisFuerMenge(a, lp.menge); return { preis: vp ? vp.preis : null, daten: { charge: lp.daten.charge, ls: ls.nr, pe: vp ? vp.pe : 1 } }; })()),
+            // Preis samt Preiseinheit aus dem Auftrag, sonst vom Lieferschein selbst, sonst aus der Preisliste nach Menge
+            ...(auf && auf.preis != null ? { preis: auf.preis, daten: { charge: lpd.charge, ls: ls.nr, pe: posPe(auf) } }
+              : lp.preis != null ? { preis: lp.preis, daten: { charge: lpd.charge, ls: ls.nr, pe: posPe(lp) } }
+              : (() => { const vp = preisFuerMenge(a, lp.menge); return { preis: vp ? vp.preis : null, daten: { charge: lpd.charge, ls: ls.nr, pe: vp ? vp.pe : 1 } }; })()),
             bezug_id: lp.id });
           i += 1;
           // Unterpositionen der Auftragsposition: einmalige nur mit der ersten Rechnung
