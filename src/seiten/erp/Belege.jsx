@@ -753,6 +753,9 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
         : b.typ === "bestellung" ? beDrucken(d, b)
           // Beim Auftrag druckt „Drucken“ die Auftragsbestätigung wie im Gewatec (1.935.3)
           : b.typ === "auftrag" ? abDrucken(d, b) : belegDrucken(d, b))}>Drucken</button>}
+    {/* Rechnung per Mail wie im Gewatec (seit 1.1212.0, rechnungMail.js) */}
+    {b && !bearbeiten && (b.typ === "rechnung" || b.typ === "gutschrift") && !(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf" data-erp-re-mail=""
+      onClick={async () => { alt.meldung("Mail wird vorbereitet …"); try { await (await import("./rechnungMail.js")).rechnungenMailen(d, [b]); } catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); } }}>Per Mail</button>}
     {/* Druckeinstellungen gleich neben Drucken (seit 1.1209.0, Patrick 13. Dezember 2026: „wenn etwas
         direkt druckt, komme ich gar nicht ins feld druckeinstellungen … müsste schon im formular neben
         drucken stehen“, „das müssen alle sehen“). Ohne Vorschau gab es den Weg nur über die Vorschau. */}
@@ -2472,6 +2475,13 @@ function AusLsFenster({ d, zu, neu }) {
     if (neueIds.length > 1) {
       const frischD = await allesLaden();
       fensterOeffnen((zu2) => <NeueRechnungenFenster start={frischD} ids={neueIds} aussen={neu} zu={zu2} />);
+    } else if (neueIds.length === 1) {
+      // Eine einzige: gleich die Rechnung öffnen, zum Drucken oder Mailen (seit 1.1212.0, Patrick
+      // 13. Dezember 2026: „wenn ich eine rechnung erstelle und drucke, muss die rechnung direkt
+      // aufgehen, damit ich sie drucken kann“, „aktuell wird sie nicht geöffnet“)
+      const frischD = await allesLaden();
+      const b1 = frischD.belegMap.get(neueIds[0]);
+      if (b1) belegOeffnen(frischD, neu, b1);
     }
   };
   return (
@@ -2529,10 +2539,21 @@ function NeueRechnungenFenster({ start, ids, aussen, zu }) {
     if (!gewaehlt.length) { alt.meldung("Keine Rechnung gewählt.", "warn"); return; }
     setLaeuft(true);
     try {
-      const [{ rechnungenHtml }, { mehrereAufGeraetDrucken }] = await Promise.all([import("./formulare.js"), import("./DruckVorschau.jsx")]);
+      // Je Rechnung ein eigener Druckauftrag mit „Rechnung <Nr.>“ als Name (seit 1.1212.0)
+      const [{ rechnungenHtml }, { einzelnDrucken }] = await Promise.all([import("./formulare.js"), import("./DruckVorschau.jsx")]);
       const blaetter = await rechnungenHtml(d, gewaehlt);
-      await mehrereAufGeraetDrucken(blaetter, gewaehlt.length === 1 ? "Rechnung " + gewaehlt[0].nr : gewaehlt.length + " Rechnungen");
+      if (blaetter.length > 1) alt.meldung(blaetter.length + " Rechnungen: das Druckfenster kommt für jede einzeln.");
+      await einzelnDrucken(blaetter);
     } catch (e) { alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler"); }
+    setLaeuft(false);
+  };
+  // Mail wie aus dem Gewatec (seit 1.1212.0): je Rechnung eine Outlook-Nachricht mit PDF
+  const mailen = async () => {
+    if (!gewaehlt.length) { alt.meldung("Keine Rechnung gewählt.", "warn"); return; }
+    setLaeuft(true);
+    alt.meldung("Mails werden vorbereitet …");
+    try { await (await import("./rechnungMail.js")).rechnungenMailen(d, gewaehlt); }
+    catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); }
     setLaeuft(false);
   };
   const alleAn = liste.length > 0 && gewaehlt.length === liste.length;
@@ -2541,10 +2562,11 @@ function NeueRechnungenFenster({ start, ids, aussen, zu }) {
       fuss={<>
         <span className="gf-fuss__luecke" />
         <button type="button" className="knopf knopf--still" onClick={zu}>Schliessen</button>
+        <button type="button" className="knopf" data-erp-neue-re-mail="" disabled={!gewaehlt.length || laeuft} onClick={mailen}>Per Mail ({gewaehlt.length})</button>
         <button type="button" className="knopf knopf--haupt" data-erp-neue-re-drucken="" disabled={!gewaehlt.length || laeuft} onClick={drucken}>
           {laeuft ? "Wird vorbereitet …" : "Drucken (" + gewaehlt.length + ")"}</button>
       </>}>
-      <p className="klein">Öffnen zum Ansehen oder Anpassen; nach dem Schliessen geht es hier weiter. Drucken öffnet das Druckfenster mit allen gewählten Rechnungen, jede beginnt auf einer neuen Seite.</p>
+      <p className="klein">Öffnen zum Ansehen oder Anpassen; nach dem Schliessen geht es hier weiter. Drucken öffnet das Druckfenster für jede gewählte Rechnung einzeln (Dateiname „Rechnung Nr.“). Per Mail lädt je Rechnung eine Datei herunter, die in Outlook als fertige Nachricht mit dem PDF aufgeht.</p>
       <label className="feld-haken erp-wahlzeile">
         <input type="checkbox" checked={alleAn} data-erp-neue-re-alle="" onChange={(e) => setAn(e.target.checked ? new Set(liste.map((b) => b.id)) : new Set())} />
         <span><b>Alle</b></span>
