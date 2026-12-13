@@ -287,20 +287,29 @@ function faZuordnung(d) {
   faCache.set(d.belege, c);
   return c;
 }
-function lsBezug(d, b) {
+// Je Lieferschein-Position (seit 1.1207.0 eine Zeile je Position in der Liste)
+function lsPosBezug(d, x) {
   const au = new Set(), fa = new Set(), best = new Set();
   const fz = faZuordnung(d);
-  for (const x of d.posJe.get(b.id) || []) {
-    const ap = auftragsPosVon(d, x);
-    const ab = ap && d.belegMap.get(ap.beleg_id);
-    if (ab && ab.typ === "auftrag") {
-      au.add(String(ab.nr));
-      if ((ab.daten || {}).ihre_nr) best.add(String(ab.daten.ihre_nr).trim());
-    }
-    const ch = String((x.daten || {}).charge || "").trim();
-    if (ch && fz.nr.has(ch)) { fa.add(ch); continue; }
+  const ap = auftragsPosVon(d, x);
+  const ab = ap && d.belegMap.get(ap.beleg_id);
+  if (ab && ab.typ === "auftrag") {
+    au.add(String(ab.nr));
+    if ((ab.daten || {}).ihre_nr) best.add(String(ab.daten.ihre_nr).trim());
+  }
+  const ch = String((x.daten || {}).charge || "").trim();
+  if (ch && fz.nr.has(ch)) fa.add(ch);
+  else {
     const f = (ap && fz.jeAp.get(ap.id)) || (ab && fz.jeAb.get(ab.id + "/" + x.artikel_id));
     if (f) f.forEach((n) => fa.add(n));
+  }
+  return { au: [...au], fa: [...fa], best: [...best] };
+}
+function lsBezug(d, b) {
+  const au = new Set(), fa = new Set(), best = new Set();
+  for (const x of d.posJe.get(b.id) || []) {
+    const l = lsPosBezug(d, x);
+    l.au.forEach((v) => au.add(v)); l.fa.forEach((v) => fa.add(v)); l.best.forEach((v) => best.add(v));
   }
   return { au: [...au], fa: [...fa], best: [...best] };
 }
@@ -348,13 +357,13 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const kundenTreffer = useMemo(() => {
     const w = String(suche || "").trim().replace(/[,()*%]/g, " ").split(/\s+/)[0];
     // Bestellungen auch nach der Werkstoff-Nr. des Rohmaterials (seit 1.1201.0, Patrick 12. Dezember 2026)
-    if (!(mitKunde || mitArt) || !w) return [];
+    if (!(mitKunde || mitArt || mitAuFa) || !w) return [];
     const kl = w.toLowerCase();
     return [...d.artikelMap.values()].filter((a) => {
       const ad = a.daten || {};
       return [ad.kunden_nr, ad.ident, a.zeichnung, a.bezeichnung, artikelSuchZusatz(d, a)].some((v) => v && String(v).toLowerCase().includes(kl));
     }).map((a) => a.id);
-  }, [d, suche, mitKunde, mitArt]);
+  }, [d, suche, mitKunde, mitArt, mitAuFa]);
   const gw = useGewatecBelege({ an: mitGw && gwAn && !warten && !nurOffen, typen: [typ], suche, anzahl: gwAnzahl, artikelIds: kundenTreffer });
   // Alles, wonach die Suche findet, steht auch als Spalte in der Liste (seit 1.1054.0, Patrick 3. Dezember 2026:
   // „zeig mir in der liste alles an wonach auch gesucht werden kann … so wie du in den aufträgen 3 spalten hinzugefügt hast“)
@@ -390,14 +399,14 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const kundenText = (pos) => { const k = kundenNummern(d, pos); return [k.ka.join(" "), k.zn.join(" "), k.bz.join(" "), k.mt].join(" "); };
   const gwListe = gwBelege(d, gw.zeilen).filter((b) => !mitArt || arten.has(gwBestellArt(d, b)))
     .filter((b) => passt(suche, [b.nr, b.partner, b.pos.map((z) => (z.artikelcode || "") + " " + (z.text || "") + " " + (z.charge || "") + " " + (mitLs || mitAuFa ? z.bezug || "" : "")).join(" "),
-      mitKunde || mitArt ? kundenText(b.pos) : "", datumText(b.datum)].join(" ")));
+      mitKunde || mitArt || mitAuFa ? kundenText(b.pos) : "", datumText(b.datum)].join(" ")));
   const liste = warten ? [] : d.belege.filter((b) => b.typ === typ).filter((b) => {
     const p = d.partnerMap.get(b.partner_id) || {};
     // Auch die Bemerkungen im Lieferplan, dort stehen z. B. bei 10007 die Bestellnummern der Abrufe (Patrick 30. November 2026)
     const pos = (d.posJe.get(b.id) || []).map((x) => artikelText(d.artikelMap.get(x.artikel_id)) + " " + (x.text || "") + " "
       + ((x.daten || {}).abrufe || []).map((a) => a.bemerkung || "").join(" ")).join(" ");
     const vs = mitStand ? vsTexte(d, d.posJe.get(b.id) || [], "verpackung") + " " + vsTexte(d, d.posJe.get(b.id) || [], "liefer") + " " + zaTexte(b) : "";
-    const kn = mitKunde || mitArt ? kundenText(d.posJe.get(b.id) || []) : "";
+    const kn = mitKunde || mitArt || mitAuFa ? kundenText(d.posJe.get(b.id) || []) : "";
     // Rechnungen auch nach der Lieferscheinnummer (seit 1.1053.0, Patrick 3. Dezember 2026)
     const lsNr = mitLs ? (() => { const r = reBezug(d, b); return r.ls.concat(r.au, r.best).join(" ") + " " + ((b.daten || {}).text || ""); })()
       : mitAuFa ? (() => { const l = lsBezug(d, b); return l.au.concat(l.fa, l.best).join(" "); })() : "";
@@ -454,6 +463,47 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
       };
     });
   };
+  // Lieferscheine: eine Zeile je Position wie bei den Aufträgen, mit Kunden-Art.-Nr. und Zeichnungsnr.
+  // (seit 1.1207.0, Patrick 13. Dezember 2026: „die suchleiste der lieferscheine soll in lieferschein positionen
+  // gesplittet sein, es soll auch die zeichnungsnummer und die kunden artikel nr angezeigt werden“).
+  // Auftrag, FA Nr. und Bestellnr. stehen je Position. Die erste Zeile behält die Beleg-Id als Schlüssel.
+  const lsKopf = ["Nr.", "Pos.", "Datum", "Kunde", "Artikel", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Auftrag", "FA Nr.", bestName, "Menge", "Stand"];
+  const posTextLs = (x) => { const l = lsPosBezug(d, x); return [artikelText(d.artikelMap.get(x.artikel_id)), x.text || "", (x.daten || {}).charge || "",
+    kundenText([x]), l.au.join(" "), l.fa.join(" "), l.best.join(" ")].join(" "); };
+  const posZeilenLs = (b, stand) => {
+    const p = d.partnerMap.get(b.partner_id) || {};
+    const alle = d.posJe.get(b.id) || [];
+    const pos = posPassend([b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, datumText(b.datum)].join(" "), alle, posTextLs);
+    return (pos.length ? pos : [null]).map((x, i) => {
+      const a = x && d.artikelMap.get(x.artikel_id);
+      const ix = x && posIdx(d, x);
+      const k = x ? kundenNummern(d, [x]) : { ka: [], zn: [] };
+      const l = x ? lsPosBezug(d, x) : { au: [], fa: [], best: [] };
+      return {
+        key: i ? b.id + ":" + x.id : b.id, artikel: x ? x.artikel_id : null, klasse: stand[1] + (i ? " erp-pos-folge" : ""), klick: () => belegOeffnen(d, neu, b),
+        zellen: [<b>{b.nr}</b>, x ? x.pos ?? "" : "", datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)),
+          x ? (a ? a.nr + (ix ? " " + ix : "") : x.text || "") : "",
+          <span data-erp-kunden-art="">{k.ka.join(", ")}</span>, <span data-erp-zeichnung="">{k.zn.join(", ")}</span>,
+          <span data-erp-ls-auftrag="">{kurzListe(l.au)}</span>, <span data-erp-ls-fa="">{kurzListe(l.fa)}</span>,
+          <span data-erp-bestellnr="">{kurzListe([...new Set(l.best.concat(bestellNummern(b, x ? [x] : [])))])}</span>,
+          x ? mengeText(zahl(x.menge)) + (x.einheit && x.einheit !== "Stk" ? " " + x.einheit : "") : "", stand[0]],
+      };
+    });
+  };
+  const posZeilenGwLs = (b) => {
+    const pos = posPassend([b.nr, b.partner, datumText(b.datum)].join(" "), b.pos,
+      (z) => [z.artikelcode, z.text, z.charge, z.bezug, z.ihre_nr, kundenText([z])].filter(Boolean).join(" "));
+    const stand = gwStand(b);
+    return pos.map((z, i) => {
+      const k = kundenNummern(d, [z]);
+      return {
+        key: b.key + ":" + i, artikel: z.artikel_id, klasse: "erp-gewatec" + (i ? " erp-pos-folge" : ""), klick: () => gwBelegOeffnen(d, b.typ, b.nr),
+        zellen: [<b>{b.nr}</b>, (z.daten && z.daten.pos) || z.pos || "", datumText(b.datum), gwPartner(d, b), gwArtikel(d, z) || "",
+          k.ka.join(", "), k.zn.join(", "), z.bezug || "", "", z.ihre_nr || "",
+          mengeText(Number(z.menge) || 0) + (z.einheit && z.einheit !== "Stk" ? " " + z.einheit : ""), stand],
+      };
+    });
+  };
   const posZeilenGw = (b) => {
     const pos = posPassend([b.nr, b.partner, datumText(b.datum)].join(" "), b.pos,
       (z) => [z.artikelcode, z.text, z.charge, z.ihre_nr, kundenText([z])].filter(Boolean).join(" "));
@@ -474,7 +524,8 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
         {!ohneNeu && <button className="knopf knopf--haupt" data-erp-neu={typ}
           onClick={() => belegOeffnen(d, neu, null, { typ })}>+ {t.name}</button>}
         <Suche wert={suche} setzen={setSuche} platzhalter={mitKunde ? "Nr., Kunde, Artikel, Bezeichnung, Kunden-Art.-Nr., Zeichnung, Material …"
-          : mitLs ? "Nr., Kunde, Artikel, Lieferschein, Auftrag, Bestell-Nr. Kunde …" : "Nr., Kunde, Artikel …"} fokus />
+          : mitLs ? "Nr., Kunde, Artikel, Lieferschein, Auftrag, Bestell-Nr. Kunde …"
+          : mitAuFa ? "Nr., Kunde, Artikel, Kunden-Art.-Nr., Zeichnung, Auftrag, FA, Bestell-Nr. …" : "Nr., Kunde, Artikel …"} fokus />
         {!mitStand && <label className="feld-haken"><input type="checkbox" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
           <span>Nur offene</span></label>}
         {!mitStand && !mitArt && listeHaken}
@@ -491,6 +542,9 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
       {mitKunde ? <Tabelle name={"belege.pos." + typ} kopf={posKopf} lager={d}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
         zeilen={liste.flatMap(({ b, stand }) => posZeilenHt(b, stand)).concat(gwListe.flatMap(posZeilenGw))} /> :
+      mitAuFa ? <Tabelle name={"belege.pos." + typ} kopf={lsKopf} lager={d}
+        leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
+        zeilen={liste.flatMap(({ b, stand }) => posZeilenLs(b, stand)).concat(gwListe.flatMap(posZeilenGwLs))} /> :
       <Tabelle name={"belege." + typ} lager={d} kopf={["Nr.", "Datum", t.partner === "lieferant" ? "Lieferant" : "Kunde", "Artikel"].concat(zusatzKopf).concat(stkAn ? ["Stückzahl"] : []).concat([mitPreis(typ) ? "Netto CHF" : "Menge"])
           .concat(mitStand ? ["Verpackung", "Lieferanweisung", "ZA extern", "Planwand"] : []).concat(mitArt ? ["Zertifikat"] : mitFaZert ? ["Zertifikat / Prüfbericht"] : []).concat(["Stand"])}
         leer={warten ? sucheLeer(t.mehr) + " Oder „Nur offene“ anhaken." : "Keine " + t.mehr + " gefunden."}
