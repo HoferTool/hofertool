@@ -48,6 +48,10 @@ with sync_playwright() as p:
     pruefe(pg.evaluate("TEST.rahmenDruck || 0") == 1 and pg.locator("iframe[data-erp-druckrahmen]").count() == 1, "unsichtbarer Druckrahmen")
     pruefe(pg.evaluate("window.__gedruckt || 0") >= 1, "Druckfenster aufgerufen: %s" % pg.evaluate("window.__gedruckt || 0"))
     pruefe(not pg.evaluate("TEST.daten.druckauftraege.length"), "kein Auftrag an den Druck-Rechner")
+    pg.locator("[data-erp-beleg-druckeinst]").last.click()
+    pg.wait_for_selector("[data-erp-druckeinst]", timeout=8000)
+    pruefe(True, "Knopf Druckeinstellungen neben Drucken im Beleg")
+    pg.locator("[data-erp-druckeinst] [data-nein]").click(); pg.wait_for_timeout(300)
     pruefe("AUFTRAGSBEST" in pg.evaluate("TEST.letztesFormular || ''").upper(), "Formular ist die Auftragsbestätigung")
 
     # Rechnung ohne Einstellung: weiter die Vorschau
