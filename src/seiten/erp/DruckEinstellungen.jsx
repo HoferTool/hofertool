@@ -151,7 +151,10 @@ function DruckEinstellungen({ zu }) {
             </tbody>
           </table>
         </div>
-        <p className="erp-druckeinst__hinweis">Ohne Drucker (oder „Druckfenster auf diesem Gerät“) kommt immer die Vorschau, von dort geht es ins Druckfenster des Geräts.</p>
+        <p className="erp-druckeinst__hinweis" data-erp-druckeinst-pc="">Die Liste zeigt die Drucker des Druck-Rechners im Büro{stand.rechner ? " (" + stand.rechner + ")" : ""}.
+          Drucker, die nur auf deinem PC eingerichtet sind (z.B. „AB“), kann der Browser nicht auflisten: dafür „Druckfenster auf diesem Gerät“
+          wählen, dort steht jeder Drucker des PCs zur Wahl. Mit Vorschau „nein“ geht das Druckfenster gleich auf, sonst zuerst die Vorschau.
+          Soll ein PC-Drucker hier in der Liste stehen (Drucken ohne Druckfenster), muss er auch auf dem Druck-Rechner eingerichtet sein.</p>
       </div>}
     </GFenster>
   );
