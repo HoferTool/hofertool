@@ -135,7 +135,8 @@ with sync_playwright() as p:
     oben().locator("[data-erp-ab-drucken]").click()
     with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     t, s, u = blatt(pop, "ab")
-    pruefe("LIEFERPLAN:" in t and "KW 51/26" in t and "Netto-Warenwert in CHF" in t and "Mit freundlichen Grüssen" in t and "Ursprungswaren" in t, "Auftragsbestätigung wie Gewatec")
+    # KW 51/26 ist durch den Lieferschein ganz geliefert und fällt seit 1.1208.2 weg (nur offene Abrufe)
+    pruefe("LIEFERPLAN:" in t and "KW 51/26" not in t and "KW 2/27" in t and "Netto-Warenwert in CHF" in t and "Mit freundlichen Grüssen" in t and "Ursprungswaren" in t, "Auftragsbestätigung wie Gewatec")
     pruefe("110'000.00" in t, "AB: Betrag 100'000 × 110 / 100")
     zu()
 
