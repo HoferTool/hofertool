@@ -753,6 +753,11 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
         : b.typ === "bestellung" ? beDrucken(d, b)
           // Beim Auftrag druckt „Drucken“ die Auftragsbestätigung wie im Gewatec (1.935.3)
           : b.typ === "auftrag" ? abDrucken(d, b) : belegDrucken(d, b))}>Drucken</button>}
+    {/* Druckeinstellungen gleich neben Drucken (seit 1.1209.0, Patrick 13. Dezember 2026: „wenn etwas
+        direkt druckt, komme ich gar nicht ins feld druckeinstellungen … müsste schon im formular neben
+        drucken stehen“, „das müssen alle sehen“). Ohne Vorschau gab es den Weg nur über die Vorschau. */}
+    {b && !bearbeiten && !(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf knopf--still" data-erp-beleg-druckeinst=""
+      title="Druckeinstellungen" onClick={async () => (await import("./DruckEinstellungen.jsx")).druckEinstellungenOeffnen()}>⚙ Druckeinstellungen</button>}
     {/* FA: Begleitblatt für die Weiterbearbeitung und WBG direkt aus dem FA (seit 1.994.0, Patrick 1. Dezember 2026) */}
     {b && !bearbeiten && b.typ === "fertigung" && <button className="knopf" data-erp-fa-begleitblatt="" onClick={async () => {
       const [{ begleitblattDrucken }, { faDaten }] = await Promise.all([import("./formulare.js"), import("./faDaten.js")]);

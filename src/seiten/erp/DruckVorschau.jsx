@@ -22,6 +22,49 @@ export function aufGeraetDrucken(html) {
   w.document.open(); w.document.write(mitDruck); w.document.close();
 }
 
+// Druckfenster des Browsers ohne neues Fenster (seit 1.1208.0, Patrick 13. Dezember 2026:
+// „warum finde ich in der druckeinstellung nicht die drucker, welche ich bei mir auf dem pc
+// habe? ich will den AB auswählen können“). Die Druckerliste der Druckeinstellungen kommt vom
+// Druck-Rechner im Planbüro; die Drucker des eigenen PCs (z.B. „AB“) kann eine Web-App nicht
+// auflisten, die gibt es nur im Druckfenster. Steht ein Formular auf „Druckfenster auf diesem
+// Gerät“ und Vorschau „nein“, geht darum gleich das Druckfenster auf. Ein unsichtbarer Rahmen
+// statt window.open, weil der Browser ein neues Fenster nach dem Vorbereiten als Popup sperrt;
+// iPad und iPhone drucken aus einem Rahmen nicht, dort bleibt die Vorschau.
+export function imRahmenDrucken(html) {
+  const tipp = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (tipp) return false;
+  // Im abgelösten Auftragsfenster (eigenes Browserfenster) den Rahmen dort einhängen,
+  // sonst geht das Druckfenster im Hauptfenster dahinter auf (Patrick 13. Dezember 2026:
+  // „das druckfenster kommt hinter dem auftragsfenster, dass muss direkt nach vorne“)
+  let dok = document;
+  try { const d = window.__hoferMeldungDok && window.__hoferMeldungDok(); if (d && d.body) dok = d; } catch (e) { /* Hauptfenster */ }
+  const r = dok.createElement("iframe");
+  r.setAttribute("data-erp-druckrahmen", "");
+  r.setAttribute("aria-hidden", "true");
+  r.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  // Das Formular druckt sich selbst (setTimeout print) – ohne das Skript hier nachholen
+  const mitDruck = /setTimeout\(\(\)=>print\(\)/.test(html) ? html : html.replace("</body>", "<script>setTimeout(()=>print(),400)</script></body>");
+  r.srcdoc = mitDruck;
+  // Chrome nimmt für den PDF-Namen den Titel des Fensters, nicht den des Rahmens: im Auftrags-
+  // fenster stand dann „Auftrag … (Gesamtwert …)“ (Patrick 13. Dezember 2026: „das in der klammer
+  // darf nicht stehen“). Während des Druckens trägt das Fenster darum den Titel des Formulars.
+  const formTitel = ((mitDruck.match(/<title>([^<]*)<\/title>/i) || [])[1] || "").replace(/&amp;/g, "&").trim();
+  const vorherTitel = dok.title;
+  let zurueck = () => {};
+  if (formTitel) {
+    dok.title = formTitel;
+    zurueck = () => { if (dok.title === formTitel) dok.title = vorherTitel; zurueck = () => {}; };
+    r.addEventListener("load", () => { try { r.contentWindow.addEventListener("afterprint", () => zurueck()); } catch (e) { /* egal */ } });
+    setTimeout(() => zurueck(), 5 * 60 * 1000);
+  }
+  dok.body.appendChild(r);
+  try { dok.defaultView.focus(); } catch (e) { /* egal */ }
+  // Rahmen später wegräumen; print() blockiert, bis das Druckfenster zu ist
+  setTimeout(() => { try { r.remove(); } catch (e) { /* egal */ } }, 10 * 60 * 1000);
+  if (window.TEST) window.TEST.rahmenDruck = (window.TEST.rahmenDruck || 0) + 1;
+  return true;
+}
+
 // Mehrere Formulare als EIN Druckauftrag im Druckfenster des Browsers (seit 1.1203.0,
 // Patrick 12. Dezember 2026: „sobald ich drucke, soll das druckdialogfenster aufgehen, wo
 // ich den drucker wählen und die druckereinstellungen anpassen kann“). Jedes Formular wird
@@ -86,6 +129,8 @@ export async function formularDrucken({ html, titel, druck, extra }) {
     } catch (e) { alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler"); }
     return;
   }
+  // Druckfenster dieses Geräts ohne Vorschau (Drucker des eigenen PCs wählen, z.B. „AB“)
+  if (!druck.drucker && druck.vorschau === false && !extra && imRahmenDrucken(html)) return;
   fensterOeffnen((zu) => <Vorschau zu={zu} html={html} titel={titel} druck={druck} extra={extra} />);
 }
 
@@ -111,7 +156,7 @@ function Vorschau({ zu, html, titel, druck, extra }) {
   return (
     <GFenster titel={"Vorschau · " + titel} zu={zu} klasse="erp-vorschau" attr={{ "data-erp-vorschau": "" }}
       fuss={<>
-        {alt.istAdmin && alt.istAdmin() && <button type="button" className="knopf knopf--still" data-erp-vorschau-einst=""
+        {!(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf knopf--still" data-erp-vorschau-einst=""
           onClick={() => { zu(); druckEinstellungenOeffnen(); }}>Druckeinstellungen</button>}
         <span className="gf-fuss__luecke" />
         <button type="button" className="knopf" data-erp-vorschau-geraet="" disabled={!!extra && !seiten}

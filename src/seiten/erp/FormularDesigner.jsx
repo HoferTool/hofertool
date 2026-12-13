@@ -3,9 +3,10 @@
 // Patrick die festen Texte über Crystal Reports gesteuert; hier kann er sie je
 // Formular ändern oder ausschalten, die Schriftgrösse wählen und Strichcode
 // bzw. Bankverbindung ein- und ausschalten. Rechts zeigt eine Vorschau mit
-// Beispieldaten sofort, wie das Blatt aussieht. Speichern nur Admins.
+// Beispieldaten sofort, wie das Blatt aussieht. Speichern alle mit ERP-Zugang (seit 1.1210.0).
 import { useEffect, useMemo, useState } from "react";
 import { alt } from "../../bruecke.jsx";
+import { erpZugang } from "../../daten/erpRechte.js";
 import { useEntwurfZurueck } from "../../teile/lokalZurueck.js";
 import {
   FORMULARE, TEXTE, SCHALTER, BESTELLARTEN, formularEinstellungenLaden, formularEinstellungenSpeichern, formularVorschau,
@@ -21,7 +22,9 @@ export default function FormularDesigner() {
   const [art, setArt] = useState(gemerkt.art);
   const [laeuft, setLaeuft] = useState(false);
   gemerkt.form = form; gemerkt.art = art;
-  const admin = !!(alt.istAdmin && alt.istAdmin());
+  // Alle mit ERP-Zugang dürfen ändern (seit 1.1210.0, Patrick 13. Dezember 2026:
+  // „bis auf die benutzerrechte, müssen alle benutzer alle einstellungen machen können“)
+  const admin = erpZugang(alt.profil);
 
   useEffect(() => {
     formularEinstellungenLaden(true).then((e) => { setGespeichert(kopie(e)); setEntwurf(kopie(e)); },
@@ -102,7 +105,7 @@ export default function FormularDesigner() {
         })}
         <div className="knopfreihe" style={{ marginTop: 10 }}>
           {admin ? <button className="knopf knopf--haupt" id="fd-speichern" disabled={!geaendert || laeuft} onClick={speichern}>Speichern</button>
-            : <span className="klein">Ändern dürfen nur Admins.</span>}
+            : <span className="klein">Ändern dürfen nur Personen mit ERP-Zugang.</span>}
           {geaendert && <button className="knopf" onClick={() => setEntwurf(kopie(gespeichert))}>Verwerfen</button>}
         </div>
       </div>

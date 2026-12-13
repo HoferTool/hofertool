@@ -1,4 +1,4 @@
-# Testdurchlauf „ohne Gewatec“ (1.1208.0, Patrick 13. Dezember 2026: „ist sichergestellt, dass … alles
+# Testdurchlauf „ohne Gewatec“ (1.1211.0, Patrick 13. Dezember 2026: „ist sichergestellt, dass … alles
 # durchgängig funktioniert und gleich kommt“): Lieferscheine zu einem aus dem Gewatec übernommenen
 # Rahmenauftrag neu im HOFER-ERP, dann eine Sammelrechnung, Druck wie die Gewatec-Belege:
 # Abruf aus der Fälligkeit, AB-Nr. mit Position („-1“), Ident-Nr., Werkst.-Nr. und Zolltarif aus dem

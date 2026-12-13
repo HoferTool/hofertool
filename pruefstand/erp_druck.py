@@ -117,7 +117,11 @@ with sync_playwright() as p:
     pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
     gruppe = pg.evaluate("TEST.daten.profiles.find(x => x.id === 'u1').einstellungen.erpGruppe")
     beleg("lieferschein", "ls1")
-    oben().locator("[data-erp-drucken]").click(); pg.wait_for_timeout(4000)
+    oben().locator("[data-erp-drucken]").click()
+    # Seit den Beilagen (1.974.0) fragt der Lieferschein zuerst nach Beilagen
+    try: pg.locator("[data-erp-beilagen-drucken]").click(timeout=8000)
+    except Exception: pass
+    pg.wait_for_timeout(4000)
     a = auftraege()
     pruefe(pg.locator("[data-erp-vorschau]").count() == 0 and len(a) >= 1 and a[-1]["drucker"] == SPED and a[-1]["kopien"] == 1,
            "Gruppe: Lieferschein ohne Vorschau auf Spedition (%s): %s" % (gruppe, [x["drucker"] for x in a]))

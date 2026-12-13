@@ -32,7 +32,7 @@ with sync_playwright() as p:
         pg.wait_for_selector("[data-erp-held]"); pg.wait_for_timeout(1500)
         pruefe(pg.locator("[data-erp-gewatec]").count() == 1, "%d: Gewatec-Stand sichtbar" % breite)
         pruefe(pg.locator("[data-erp-teststand-knopf]").count() == 1, "%d: Testdaten zurücksetzen sichtbar" % breite)
-        pruefe(pg.locator("[data-erp-druckeinst-knopf]").count() == 0, "%d: Druckeinstellungen bleiben bei Admins" % breite)
+        pruefe(pg.locator("[data-erp-druckeinst-knopf]").count() == 1, "%d: Druckeinstellungen für alle (1.1210.0)" % breite)
         if breite == 1440: pg.screenshot(path="/tmp/erp-nutzer.png")
         # Teststand: zurücksetzen ja, merken nein
         pg.click("[data-erp-teststand-knopf]"); pg.wait_for_selector("[data-erp-teststand]"); pg.wait_for_timeout(400)
@@ -59,6 +59,10 @@ with sync_playwright() as p:
         pg.locator("[data-spalte-eintrag='Bezeichnung'] input").click(); pg.wait_for_timeout(300)
         gesp = pg.evaluate("TEST.daten.profiles.find(x => x.id === 'u1').einstellungen") or {}
         pruefe(any(k.startswith("spalten.") for k in gesp), "%d: Spalten am Konto gespeichert" % breite)
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+        # Formular-Designer: Speichern auch ohne Admin (1.1210.0, nur nicht die Benutzerrechte)
+        pg.click("[data-erp-stamm='formulare']"); pg.wait_for_timeout(1200)
+        pruefe(pg.locator("#fd-speichern").count() == 1, "%d: Formulare speichern auch ohne Admin" % breite)
         pruefe(not pf, "%d: keine Seitenfehler %s" % (breite, pf[:2]))
         pg.context.close()
     br.close()

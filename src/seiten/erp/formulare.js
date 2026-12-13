@@ -17,6 +17,8 @@ import { alt } from "../../bruecke.jsx";
 import { briefkopfHtml, BRIEF_CSS } from "../../teile/briefkopf.js";
 import { schreibenPruefen } from "../../daten/erpRechte.js";
 import { vsPunkte } from "./faDaten.js";
+// Ringbezug mit Belege.jsx ist harmlos: abrufVerteilung wird erst beim Drucken aufgerufen
+import { abrufVerteilung } from "./Belege.jsx";
 import { agArt } from "../../daten/faStand.js";
 import qrcode from "qrcode-generator";
 import { adresseText, chf, zahl, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
@@ -497,7 +499,7 @@ export const DRUCK_FORMULARE = [["re", "Rechnung"], ["ls", "Lieferschein"], ["ab
 //  für Formulare zum Anpassen“; die Texte hat er im Gewatec über
 //  Crystal Reports gesteuert). Je Formular: feste Texte ändern oder
 //  ausschalten, Schriftgrösse, Strichcode und Bankverbindung ein/aus.
-//  Gespeichert in app_config.formulare (nur Admin schreibt).
+//  Gespeichert in app_config.formulare (alle mit ERP-Zugang schreiben, seit 1.1210.0).
 //  Platzhalter in den Texten: {nr} {datum} {name} {kunde}
 // =================================================================
 export const FORMULARE = [["re", "Rechnung"], ["ls", "Lieferschein"], ["ab", "Auftragsbestätigung"], ["be", "Bestellung"], ["an", "Angebot"]];
@@ -630,13 +632,26 @@ function partnerInfo(d, b, anschrift) {
   return { p, pd, an: anschrift || hauptAdresse(p), tel: pd.telefon || kontakt.telefon || "", fax: pd.fax || faxNotiz, kontakt };
 }
 
+// Welche Abrufe einer Auftragsposition erledigt sind: im Gewatec abgehakt oder ganz geliefert
+// (gleiche Rechnung wie die Haken im Auftragsfenster, abrufVerteilung)
+function abrufErledigt(d, x) {
+  const abr = (x.daten || {}).abrufe || [];
+  if (!abr.length) return null;
+  let da = [];
+  try { da = abrufVerteilung(d, x); } catch { da = []; }
+  return abr.map((r, i) => !!(r && r.erledigt) || (zahl(r && r.menge) > 0 && (da[i] || 0) >= zahl(r.menge)));
+}
+
 // Lieferplan einer Position (Abrufe oder der eine Termin)
-function lieferplan(x, { datum, fettZeilen } = {}) {
+// erledigt: Liste je Abruf (gleiche Reihenfolge wie daten.abrufe), true = erledigt bzw. ganz geliefert.
+// Diese Abrufe fallen weg (AB, Patrick 13. Dezember 2026: „erledigte positionen in den lieferplänen
+// sollen auf der ab nicht gedruckt werden“); sind alle erledigt, entfällt der Lieferplan ganz.
+function lieferplan(x, { datum, fettZeilen, erledigt } = {}) {
   const xd = x.daten || {};
   const ein = esc(x.einheit || "Stk");
-  // Erledigte Fälligkeiten nicht mehr: die Gewatec-AB zeigt nur noch Offenes (Testdurchlauf 13. Dezember 2026,
-  // vorher standen bei laufenden Rahmenaufträgen alle früheren Abrufe auf der AB)
-  const abrufe = (xd.abrufe || []).filter((r) => (r.termin || r.kw || r.menge || r.abruf) && !r.erledigt);
+  const alle = (xd.abrufe || []).map((r, i) => ({ r, i })).filter(({ r }) => r && (r.termin || r.kw || r.menge || r.abruf));
+  const abrufe = (erledigt ? alle.filter(({ i }) => !erledigt[i]) : alle).map(({ r }) => r);
+  if (erledigt && alle.length && !abrufe.length) return "";
   const zeilen = abrufe.length
     ? abrufe.map((r) => [r.abruf ? "auf Abruf" : datum && r.termin ? datumText(r.termin) : r.kw ? "KW " + r.kw : r.termin ? "KW " + kwText(r.termin) : "auf Abruf", r.menge, r.bemerkung || ""])
     : [[datum && x.termin ? datumText(x.termin) : terminText(x) || "auf Abruf", x.menge, xd.lp_bemerkung || ""]];
@@ -857,7 +872,7 @@ function abDruckenBlatt(d, b) {
       + det([["Werkstoff", ai.werkstoff], ["Werkst. ID", ai.wnr], ["Zeichnung", ai.zeichnung], ["Ident-Nr.", ai.ident], ["Artikel-Code", ai.code],
         // Bemerkung nur, wenn sie nicht bloss die Artikelbezeichnung wiederholt (Testdurchlauf 13. Dezember 2026)
         ["Zolltarif-Nr.", ai.zoll], x.text && a && x.text !== a.bezeichnung && x.text !== ai.titel ? ["Bemerkung", x.text] : null], 62, 16)
-      + lieferplan(x) + "</td></tr>"
+      + lieferplan(x, { erledigt: abrufErledigt(d, x) }) + "</td></tr>"
       // Unterpositionen (z. B. einmalige Werkzeugkosten) wie im Gewatec als 1.1, 1.2 …
       + unterpos(x).map((u, k) => "<tr><td style='padding-top:6pt'>" + (i + 1) + "." + (k + 1) + "</td><td class='r nw' style='padding-top:6pt'>"
         + (u.art === "einheit" ? "" : mengeText(u.menge ?? 1) + " Stk") + "</td><td></td><td style='padding-top:6pt'>" + esc(u.text || "Unterposition")
