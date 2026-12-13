@@ -124,6 +124,7 @@ with sync_playwright() as p:
     pruefe("Bemerkung:" in t and "4500000383 Pos.10 v. 28.07.26" in t and "Bemerkung:Getriebedeckel" not in t.replace("\t", "").replace(" ", ""), "RE: Bemerkung = Abruf")
     pruefe("Werkst. Nr." in t and "CW400J" in t and "Zolltarif-Nr." in t and "420.0000.02" in t, "RE: Werkst.-Nr., Zolltarif, Ident-Nr.")
     pruefe("7'611.76" in t and "42.00" in t, "RE: Summe wie Gewatec (5'605.60 + 1'964.16 + 42.00)")
+    pruefe("Charge" not in t, "RE: ohne Charge wie im Gewatec")
     pruefe(t.count("Lieferschein %s" % ls1["nr"]) == 1, "RE: Lieferschein nicht nochmals als Nachtext")
     zu_alle(pg)
     pruefe(not PFL, "keine Seitenfehler: %s" % PFL[:3])
