@@ -28,6 +28,9 @@ import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { artikelFensterOeffnen, agFelder } from "./ArtikelFenster.jsx";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { useNamen } from "./Bewegungen.jsx";
+
+// Tabelle der beim Auftrag abgelegten Bestellungen fehlt noch (sql/erp-beleg-dateien.sql)
+const fehltBelegDateien = (e) => /erp_beleg_dateien|schema cache|does not exist|42P01|PGRST205/i.test(String((e && (e.message || e.code)) || e));
 import { ProtokolleGruppe } from "./ZaProtokolle.jsx";
 import { BestellZertifikate, FaZertifikate, useZertifikateJeBestellung, useZertifikateJeFa, ZertLinks, ZertZelle } from "./Zertifikate.jsx";
 import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBestellArt, GwHaken, GwHinweis, GW_TYPEN,
@@ -613,9 +616,58 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   // „PDF + Mail“ ins selbe Dokument unter die AB; nur solange das Fenster offen ist
   const [abBest, setAbBest] = useState([]);
   useEffect(() => { if (b && b.typ === "auftrag") import("./abMail.js").catch(() => {}); }, []);
+  // Seit 1.1219.0 (Patrick 13. Dezember 2026: „die angefügten bestellungen irgendwo im auftrag bleiben und
+  // geöffnet werden können“): jede angehängte Bestellung wird zusätzlich dauerhaft beim Auftrag abgelegt
+  // (Tabelle erp_beleg_dateien, Datei in der Ablage „zeichnungen“ unter erp/bestellungen/). Gespeicherte
+  // kommen beim nächsten Druck NICHT von selbst mit, nur die gerade hineingezogenen (abBest).
+  const [abGesp, setAbGesp] = useState({ liste: [], fehlt: false });
+  const abGespLaden = async () => {
+    if (!b || b.typ !== "auftrag" || (alt.istExtern && alt.istExtern())) return;
+    try {
+      const r = await alt.zeitlimit(alt.db.from("erp_beleg_dateien").select("*").eq("beleg_id", b.id).order("erstellt_am"), 15000, "Bestellungen laden");
+      if (r.error) throw r.error;
+      setAbGesp({ liste: r.data || [], fehlt: false });
+    } catch (f) { setAbGesp({ liste: [], fehlt: fehltBelegDateien(f) }); }
+  };
+  useEffect(() => { abGespLaden(); }, [b && b.id]);
+  const abBestAblegen = async (dateien) => {
+    let gut = 0;
+    for (const f of dateien) {
+      const pfad = "erp/bestellungen/" + String(b.nr || b.id).replace(/[^\w-]/g, "") + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".pdf";
+      try {
+        const r = await alt.zeitlimit(alt.db.storage.from("zeichnungen").upload(pfad, f, { contentType: "application/pdf", upsert: false }), 120000, "Bestellung ablegen");
+        if (r.error) throw r.error;
+        const url = alt.db.storage.from("zeichnungen").getPublicUrl(pfad).data.publicUrl;
+        const ein = await alt.zeitlimit(alt.db.from("erp_beleg_dateien").insert({ beleg_id: b.id, art: "bestellung", name: f.name || "Bestellung.pdf", url, pfad,
+          erstellt_von: (alt.meinName && alt.meinName()) || null }).select("*").single(), 15000, "Bestellung speichern");
+        if (ein.error) {
+          // Ohne Zeile bliebe die Datei verwaist in der Ablage
+          try { await alt.db.storage.from("zeichnungen").remove([pfad]); } catch { /* bleibt eben */ }
+          throw ein.error;
+        }
+        alt.merkeSchritt("Bestellung anhängen", alt.rueckWeg("erp_beleg_dateien", { id: ein.data.id }));
+        gut++;
+      } catch (f2) {
+        alt.meldung(fehltBelegDateien(f2) ? "Bestellung nur fürs Drucken angehängt: das Ablegen beim Auftrag ist auf dem Server noch nicht eingerichtet."
+          : "Bestellung " + (f.name || "") + " nicht beim Auftrag abgelegt: " + alt.fehlertext(f2), "warn");
+        break;
+      }
+    }
+    if (gut) abGespLaden();
+  };
+  const abGespWeg = async (x) => {
+    if (!(await alt.nachfragen({ titel: "Löschen", gefahr: true, bestaetigen: "Löschen", text: "Bestellung „" + (x.name || "") + "“ beim Auftrag löschen?" }))) return;
+    const vorher = await alt.rueckSichern("erp_beleg_dateien", { id: x.id });
+    const r = await alt.zeitlimit(alt.db.from("erp_beleg_dateien").delete().eq("id", x.id), 10000, "Bestellung löschen");
+    if (r.error) { alt.meldung(alt.fehlertext(r.error), "fehler"); return; }
+    // Die Datei bleibt in der Ablage, damit Strg + Z die Zeile samt Datei zurückholt („Nichts wird mehr von selbst gelöscht“)
+    if (vorher.length) alt.merkeSchritt("Bestellung löschen", alt.rueckRein("erp_beleg_dateien", vorher));
+    alt.meldung("Bestellung gelöscht.", "gut");
+    abGespLaden();
+  };
   const abBestDazu = (liste) => {
     const neu = [...(liste || [])].filter((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
-    if (neu.length) { setAbBest((v) => v.concat(neu)); alt.meldung("Bestellung angehängt: " + neu.map((f) => f.name).join(", "), "gut"); }
+    if (neu.length) { setAbBest((v) => v.concat(neu)); alt.meldung("Bestellung angehängt: " + neu.map((f) => f.name).join(", "), "gut"); abBestAblegen(neu); }
     else alt.meldung("Bitte eine PDF-Datei nehmen.", "warn");
   };
   const typ = kopf.typ;
@@ -754,6 +806,14 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       {(typ === "auftrag" || typ === "bestellung") && <KF label="Art" nurLesen wert={(kopf.art === "rahmen" ? "Rahmen" : "Einzel") + (typ === "bestellung" ? "bestellung" : "auftrag")} />}
       <KF label="Stand" nurLesen wert={<span className={"erp-schild " + stand[1]}>{stand[0]}</span>} />
       {kopf.daten.ihre_nr && <KF label={typ === "bestellung" ? "AB Lieferant" : "Ihre Bestellung"} nurLesen wert={kopf.daten.ihre_nr} />}
+      {/* Gespeicherte Kundenbestellungen (seit 1.1219.0): Klick öffnet die PDF, ✕ löscht */}
+      {b.typ === "auftrag" && abGesp.liste.length > 0 && <KF label={abGesp.liste.length > 1 ? "Bestellungen" : "Bestellung"} nurLesen wert={<span className="erp-ab-gesp" data-erp-ab-gesp="">
+        {abGesp.liste.map((x) => <span key={x.id} className="erp-ab-gesp-eintrag">
+          <button type="button" className="knopf knopf--klein knopf--still" data-erp-ab-gesp-oeffnen={x.id} title={"Bestellung öffnen" + (x.erstellt_von ? " (angehängt von " + x.erstellt_von + ")" : "")}
+            onClick={() => alt.betrachter(x.url, x.name || "Bestellung", true)}>📄 {x.name || "Bestellung"}</button>
+          {!(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf knopf--klein knopf--still" data-erp-ab-gesp-weg={x.id} title="Diese Bestellung beim Auftrag löschen" onClick={() => abGespWeg(x)}>✕</button>}
+        </span>)}
+      </span>} />}
       {/* FA aus der Planwand (seit 1.907.0, sql/erp-fa-aus-planwand.sql): Maschine und Stand beim Übernehmen */}
       {typ === "fertigung" && kopf.daten.planwand && <KF label="Planwand" nurLesen wert={"Maschine " + (kopf.daten.planwand.maschine || kopf.daten.planwand.maschine_nr || "–")
         + " · " + ({ geplant: "geplant", ruesten: "rüsten", laeuft: "läuft", fertig: "fertig" }[kopf.daten.planwand.stand] || kopf.daten.planwand.stand || "")} />}

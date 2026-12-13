@@ -31,6 +31,7 @@ SAAT = re.search(r'SAAT = """(.*?)"""', open(os.path.join(os.path.dirname(os.pat
 SAAT += """
 TEST.daten.app_config.push({ schluessel: 'erp_druck', wert: JSON.stringify({ standard: { ab: { drucker: 'geraet', vorschau: false } } }) });
 TEST.daten.druckauftraege = [];
+TEST.daten.erp_beleg_dateien = [];
 { const k = TEST.daten.erp_partner.find(x => x.id === 'k1') || {};
   k.daten = { ...(k.daten || {}), mail: 'info@muster.invalid', kontakte: [{ name: 'Muster', mail: 'einkauf@muster.invalid' }] }; }
 """
@@ -100,6 +101,23 @@ with sync_playwright() as p:
     # Entfernen
     oben().locator("[data-erp-ab-best-weg]").click(); pg.wait_for_timeout(200)
     pruefe("Bestellung anhängen" in oben().locator("[data-erp-ab-best]").inner_text(), "Bestellung wieder entfernt")
+
+    # Dauerhaft beim Auftrag (1.1219.0): Zeile in erp_beleg_dateien, Datei in der Ablage, im Kopf zu öffnen
+    gesp = pg.evaluate("TEST.daten.erp_beleg_dateien.map(x => ({ beleg_id: x.beleg_id, name: x.name, pfad: x.pfad }))")
+    pruefe(len(gesp) == 1 and gesp[0]["name"] == "Bestellung 4600000425.pdf" and gesp[0]["pfad"].startswith("erp/bestellungen/"), "Bestellung beim Auftrag gespeichert: %s" % gesp)
+    pruefe(oben().locator("[data-erp-ab-gesp-oeffnen]").count() == 1 and "4600000425" in oben().locator("[data-erp-ab-gesp]").inner_text(), "gespeicherte Bestellung im Auftrag sichtbar, auch nach Entfernen fürs Drucken")
+    oben().locator("[data-erp-ab-gesp-oeffnen]").first.click(); pg.wait_for_timeout(600)
+    pruefe(pg.locator(".betrachter").count() >= 1, "Klick öffnet die gespeicherte Bestellung")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    # Fenster zu und wieder auf: Bestellung bleibt
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
+    if pg.locator("[data-erp-beleg]").count(): pg.locator("[data-erp-beleg]").last.locator("[data-fenster-zu], .fenster-zu").first.click(); pg.wait_for_timeout(300)
+    pg.locator("[data-erp-zeile='ab1'], [data-erp-zeile^='ab1:']").first.click(); oben().wait_for(); pg.wait_for_timeout(600)
+    pruefe(oben().locator("[data-erp-ab-gesp-oeffnen]").count() == 1, "nach Neuöffnen ist die Bestellung noch da")
+    pruefe("Bestellung anhängen" in oben().locator("[data-erp-ab-best]").inner_text(), "gespeicherte kommt nicht von selbst in den Druck")
+    oben().locator("[data-erp-ab-gesp-weg]").first.click(); pg.wait_for_timeout(300)
+    pg.locator(".dialog-huelle").last.locator(".knopf--gefahr").click(); pg.wait_for_timeout(600)
+    pruefe(pg.evaluate("TEST.daten.erp_beleg_dateien.length") == 0 and oben().locator("[data-erp-ab-gesp-oeffnen]").count() == 0, "Löschen nach einer Nachfrage")
 
     # Auftrag im eigenen Browserfenster: die Datei gehört dorthin (Fehler „`pdf` must be of type …“, 1.1217.1)
     body2 = body + ";\nTEST.eigenesFenster = true;\n"
