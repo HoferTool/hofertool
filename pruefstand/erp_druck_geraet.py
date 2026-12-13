@@ -60,6 +60,19 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-erp-druckeinst-pc]", timeout=8000)
     t = pg.locator("[data-erp-druckeinst-pc]").inner_text()
     pruefe("PC-PROBE" in t and "AB" in t, "Druckeinstellungen erklären die Druckerliste: %s" % t[:80])
+
+    # Auftrag im eigenen Browserfenster: das Druckfenster geht dort auf, nicht im Hauptfenster dahinter
+    body3 = body + ";\nTEST.eigenesFenster = true;\n"
+    pg.unroute("**/cdn.jsdelivr.net/**")
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=body3))
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded"); pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+    pg.click("[data-erp-reiter='auftrag']"); pg.wait_for_timeout(300)
+    with pg.expect_popup() as po: pg.locator("[data-erp-zeile='ab1'], [data-erp-zeile^='ab1:']").first.click()
+    w = po.value; w.wait_for_selector("[data-erp-ab-drucken]", timeout=10000)
+    w.locator("[data-erp-ab-drucken]").click(); pg.wait_for_timeout(3000)
+    pruefe(w.locator("iframe[data-erp-druckrahmen]").count() == 1 and pg.locator("iframe[data-erp-druckrahmen]").count() == 0, "eigenes Fenster: Druckrahmen dort, nicht im Hauptfenster")
+    pruefe(w.evaluate("window.__gedruckt || 0") >= 1 and not pg.evaluate("window.__gedruckt || 0"), "eigenes Fenster: Druckfenster dort aufgerufen")
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

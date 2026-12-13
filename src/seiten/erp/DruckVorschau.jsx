@@ -33,14 +33,20 @@ export function aufGeraetDrucken(html) {
 export function imRahmenDrucken(html) {
   const tipp = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (tipp) return false;
-  const r = document.createElement("iframe");
+  // Im abgelösten Auftragsfenster (eigenes Browserfenster) den Rahmen dort einhängen,
+  // sonst geht das Druckfenster im Hauptfenster dahinter auf (Patrick 13. Dezember 2026:
+  // „das druckfenster kommt hinter dem auftragsfenster, dass muss direkt nach vorne“)
+  let dok = document;
+  try { const d = window.__hoferMeldungDok && window.__hoferMeldungDok(); if (d && d.body) dok = d; } catch (e) { /* Hauptfenster */ }
+  const r = dok.createElement("iframe");
   r.setAttribute("data-erp-druckrahmen", "");
   r.setAttribute("aria-hidden", "true");
   r.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   // Das Formular druckt sich selbst (setTimeout print) – ohne das Skript hier nachholen
   const mitDruck = /setTimeout\(\(\)=>print\(\)/.test(html) ? html : html.replace("</body>", "<script>setTimeout(()=>print(),400)</script></body>");
   r.srcdoc = mitDruck;
-  document.body.appendChild(r);
+  dok.body.appendChild(r);
+  try { dok.defaultView.focus(); } catch (e) { /* egal */ }
   // Rahmen später wegräumen; print() blockiert, bis das Druckfenster zu ist
   setTimeout(() => { try { r.remove(); } catch (e) { /* egal */ } }, 10 * 60 * 1000);
   if (window.TEST) window.TEST.rahmenDruck = (window.TEST.rahmenDruck || 0) + 1;
