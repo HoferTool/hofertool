@@ -178,6 +178,13 @@ function LesenPPS {
     $woBF = 'Aktuell = 1 AND BestellPosition IN (SELECT p.BestellPosition FROM "DBA"."vBestellPosition" p WHERE p.Erledigt = 0)'
     $erg["vBestellLieferFaelligkeit"] = @(Holen $verb $tr "vBestellLieferFaelligkeit" $woBF | Where-Object {
       (Feld $_ "Aktuell") -eq "1" -and $offBP.Contains((Feld $_ "BestellPosition")) })
+    # Lieferungen der Bestellungen mit Lieferschein des Lieferanten (Patrick 13. Dezember 2026:
+    # „die lieferung mit dem lieferscheineintrag müsste im lieferplan ersichtlich sein“; gefunden über die
+    # einmalige Suche nach LS 1326111030). Offene Positionen und alles der letzten 60 Tage; den ganzen Verlauf
+    # holt einmal der Teil „BlVoll“. Der Server merkt sie sich in gewatec_bestell_lieferungen.
+    $woBL = 'Aktuell = 1 AND (BestellPosition IN (SELECT p.BestellPosition FROM "DBA"."vBestellPosition" p WHERE p.Erledigt = 0) OR Lieferdatum >= ' + (Tag 60) + ' OR AktualisierungsDatum >= ' + (Tag 60) + ')'
+    $erg["vBestellLieferPosition"] = @(Holen $verb $tr "vBestellLieferPosition" $woBL | Where-Object {
+      (Feld $_ "Aktuell") -eq "1" -and ($offBP.Contains((Feld $_ "BestellPosition")) -or (AbTag $_ "Lieferdatum" 60) -or (AbTag $_ "AktualisierungsDatum" 60)) })
     # Lagerbewegungen der letzten 60 Tage (seit 9.12.2026, Patrick: „kannst du aus dem gewatec ziehen, was
     # über die FAs schon gebucht wurde?“). Der Server führt damit den Gewatec-Verlauf nach und hängt die
     # Fertigmeldungen an die Fertigungsaufträge (gewatec_fa_buchungen, sql/gewatec-fa-buchungen.sql)
@@ -523,6 +530,23 @@ function SucheBestellLieferung {
   if ($offen -eq 0) { Set-Content -Path (Join-Path $ordnerHier "gewatec-belief3.fertig") -Value (Get-Date -Format o) -Encoding UTF8 }
 }
 
+# Einmal alle Lieferungen der Bestellungen (vBestellLieferPosition, seit 13.12.2026) als „suche_blvoll“,
+# damit auch erledigte Bestellungen ihre Lieferungen zeigen; danach gewatec-blvoll.hochgeladen, nie mehr.
+function BlVoll {
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=PPS"); $verb.Open()
+  $tr = $verb.BeginTransaction()
+  try { $z = @(Holen $verb $tr "vBestellLieferPosition" "Aktuell = 1" | Where-Object { (Feld $_ "Aktuell") -eq "1" }) }
+  finally { $tr.Rollback(); $verb.Close() }
+  if ($z.Count -eq 0) { [IO.File]::WriteAllText((Join-Path $Ziel "suche_blvoll.000.json"), "[]", $utf8); return }
+  $k = 0
+  for ($i = 0; $i -lt $z.Count; $i += 2000) {
+    $json = ConvertTo-Json -InputObject @($z[$i..([Math]::Min($i + 1999, $z.Count - 1))]) -Compress -Depth 3
+    [IO.File]::WriteAllText((Join-Path $Ziel ("suche_blvoll." + $k.ToString("000") + ".json")), $json, $utf8)
+    $k++
+  }
+}
+
 function DokuUeberblick {
   if (Test-Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen")) { return }
   $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -574,6 +598,7 @@ if ($Teil) {
     if ($Teil -eq "Woop") { WoopTexte; exit 0 }
     if ($Teil -eq "Doku") { DokuUeberblick; exit 0 }
     if ($Teil -eq "BeLief") { SucheBestellLieferung; exit 0 }
+    if ($Teil -eq "BlVoll") { BlVoll; exit 0 }
     if ($Teil -eq "Suche") {
       if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen"))) { SucheTexte }
       AvgTexte; exit 0
@@ -931,6 +956,7 @@ try {
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-woop.hochgeladen"))) { $teile += "Woop" }
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen"))) { $teile += "Doku" }
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-belief3.hochgeladen"))) { $teile += "BeLief" }
+  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-blvoll.hochgeladen"))) { $teile += "BlVoll" }
   foreach ($t in $teile) {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
@@ -968,6 +994,7 @@ try {
       if ($sg.Name -eq "suche_woop") { Set-Content -Path (Join-Path $ordnerHier "gewatec-woop.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_doku") { Set-Content -Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_belief" -and (Test-Path (Join-Path $ordnerHier "gewatec-belief3.fertig"))) { Set-Content -Path (Join-Path $ordnerHier "gewatec-belief3.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
+      if ($sg.Name -eq "suche_blvoll") { Set-Content -Path (Join-Path $ordnerHier "gewatec-blvoll.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_avg") { Set-Content -Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
     } catch { Schreibe ("Textsuche nicht hochgeladen (" + $sg.Name + "): " + $_.Exception.Message) }
   }

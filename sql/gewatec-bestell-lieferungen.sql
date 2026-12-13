@@ -20,6 +20,12 @@
 --    Fremdleistungen bucht das Gewatec das Wegschicken als Zugang im Aussenlager
 --    und den Rücklauf als Abgang dort plus Zugang „ohne Buchung“.
 --  - Der Gewatec-Takt ruft sie nach jedem Abgleich über gewatec_fa_buchungen() auf.
+--  - Seit 13. Dezember 2026 (Patrick 13. Dezember 2026: „die lieferung mit dem lieferscheineintrag müsste im
+--    lieferplan ersichtlich sein“, Rohmaterial läuft ohne Lagerbuchung): Die Lieferungen aus dem Fenster
+--    „Bestellung: Lieferplan“ im Gewatec (Ansicht vBestellLieferPosition: Lieferdatum, Liefermenge,
+--    LieferscheinNr) merkt sich die Tabelle gewatec_bestell_lieferungen (der Takt lädt offene und neue,
+--    einmal alle als „suche_blvoll“). Hat eine Position solche Lieferungen, gelten nur sie; sonst wie
+--    bisher die Lagerbewegungen (ältere Daten).
 --
 --  Gefahrlos mehrfach ausführbar.
 -- =================================================================
@@ -56,18 +62,55 @@ where w.typ = 'wareneingang' and w.gw_key ~ '^WE[0-9]+-'
   and g.gw_id = substring(w.gw_key from '^WE([0-9]+)-')::int
   and g.menge <> 0 and w.menge is distinct from abs(g.menge);
 
+-- Lieferungen der Bestellungen aus dem Gewatec (vBestellLieferPosition), nur der Server schreibt
+create table if not exists public.gewatec_bestell_lieferungen (
+  gw_id int primary key,          -- BestellLieferposition
+  bestellpos int not null,        -- BestellPosition
+  datum date,
+  menge numeric,
+  ls text,
+  am timestamptz not null default now()
+);
+create index if not exists gw_best_lief_pos on public.gewatec_bestell_lieferungen (bestellpos);
+alter table public.gewatec_bestell_lieferungen enable row level security;
+revoke all on public.gewatec_bestell_lieferungen from anon, authenticated;
+
 create or replace function public.gw_bestell_lieferungen()
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare n int := 0;
+declare n int := 0; m int := 0;
 begin
+  -- Lieferplan-Lieferungen aus dem Gewatec übernehmen (neue dazu, geänderte nachführen)
+  with roh as (
+    select distinct on ((r.daten->>'BestellLieferposition')::int) r.daten d
+    from gewatec_roh r
+    where r.quelle in ('vBestellLieferPosition', 'suche_blvoll')
+      and coalesce(r.daten->>'BestellLieferposition', '') ~ '^[0-9]+$' and coalesce(r.daten->>'BestellPosition', '') ~ '^[0-9]+$'
+    order by (r.daten->>'BestellLieferposition')::int, r.id desc
+  ), x as (
+    insert into gewatec_bestell_lieferungen as g (gw_id, bestellpos, datum, menge, ls)
+    select (d->>'BestellLieferposition')::int, (d->>'BestellPosition')::int, gw_d(d->>'Lieferdatum'),
+      trim_scale(gw_n(d->>'Liefermenge')), nullif(trim(coalesce(d->>'LieferscheinNr', '')), '')
+    from roh
+    on conflict (gw_id) do update set bestellpos = excluded.bestellpos, datum = excluded.datum, menge = excluded.menge,
+      ls = excluded.ls, am = now()
+    where (g.bestellpos, g.datum, g.menge, g.ls) is distinct from (excluded.bestellpos, excluded.datum, excluded.menge, excluded.ls)
+    returning 1)
+  select count(*) into m from x;
+
   with liste as (
     select p.id, p.daten,
-      coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-          'nr', coalesce(g.ls_lieferant, ''), 'datum', (g.am at time zone 'Europe/Zurich')::date::text,
-          'menge', g.menge, 'gw', g.gw_id)) order by g.am, g.gw_id)
-        from erp_bewegungen_gewatec g
-        where g.bestellpos = (p.daten->'gewatec'->>'BestellPosition')::int
-          and g.menge > 0 and coalesce(g.lagerort, '') <> 'Aussenlager'), '[]'::jsonb) neu
+      coalesce(
+        (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+            'nr', coalesce(l.ls, ''), 'datum', l.datum::text, 'menge', l.menge, 'gw', l.gw_id)) order by l.datum, l.gw_id)
+          from gewatec_bestell_lieferungen l
+          where l.bestellpos = (p.daten->'gewatec'->>'BestellPosition')::int and coalesce(l.menge, 0) <> 0),
+        (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+            'nr', coalesce(g.ls_lieferant, ''), 'datum', (g.am at time zone 'Europe/Zurich')::date::text,
+            'menge', g.menge, 'gw', g.gw_id)) order by g.am, g.gw_id)
+          from erp_bewegungen_gewatec g
+          where g.bestellpos = (p.daten->'gewatec'->>'BestellPosition')::int
+            and g.menge > 0 and coalesce(g.lagerort, '') <> 'Aussenlager'),
+        '[]'::jsonb) neu
     from erp_positionen p
     join erp_belege b on b.id = p.beleg_id and b.typ = 'bestellung'
     where coalesce(p.daten->'gewatec'->>'BestellPosition', '') ~ '^[0-9]+$'
@@ -77,7 +120,7 @@ begin
     where p.id = l.id and l.neu is distinct from coalesce(l.daten->'lieferungen_gw', '[]'::jsonb)
     returning 1)
   select count(*) into n from x;
-  return jsonb_build_object('bestell_lieferungen', n);
+  return jsonb_build_object('bestell_lieferungen', n, 'gewatec_lieferplan_lieferungen', m);
 end $$;
 revoke all on function public.gw_bestell_lieferungen() from public, anon, authenticated;
 
@@ -87,4 +130,5 @@ notify pgrst, 'reload schema';
 
 select case when exists (select 1 from pg_proc where proname = 'gw_bestell_lieferungen')
              and exists (select 1 from information_schema.columns where table_name = 'erp_bewegungen_gewatec' and column_name = 'bestellpos')
+             and to_regclass('public.gewatec_bestell_lieferungen') is not null
             then 'ok' else 'FEHLT' end as probe;
