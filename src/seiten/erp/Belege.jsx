@@ -621,6 +621,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   // (Tabelle erp_beleg_dateien, Datei in der Ablage „zeichnungen“ unter erp/bestellungen/). Gespeicherte
   // kommen beim nächsten Druck NICHT von selbst mit, nur die gerade hineingezogenen (abBest).
   const [abGesp, setAbGesp] = useState({ liste: [], fehlt: false });
+  const [abGespOffen, setAbGespOffen] = useState(false);
   const abGespLaden = async () => {
     if (!b || b.typ !== "auftrag" || (alt.istExtern && alt.istExtern())) return;
     try {
@@ -806,14 +807,6 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       {(typ === "auftrag" || typ === "bestellung") && <KF label="Art" nurLesen wert={(kopf.art === "rahmen" ? "Rahmen" : "Einzel") + (typ === "bestellung" ? "bestellung" : "auftrag")} />}
       <KF label="Stand" nurLesen wert={<span className={"erp-schild " + stand[1]}>{stand[0]}</span>} />
       {kopf.daten.ihre_nr && <KF label={typ === "bestellung" ? "AB Lieferant" : "Ihre Bestellung"} nurLesen wert={kopf.daten.ihre_nr} />}
-      {/* Gespeicherte Kundenbestellungen (seit 1.1219.0): Klick öffnet die PDF, ✕ löscht */}
-      {b.typ === "auftrag" && abGesp.liste.length > 0 && <KF label={abGesp.liste.length > 1 ? "Bestellungen" : "Bestellung"} nurLesen wert={<span className="erp-ab-gesp" data-erp-ab-gesp="">
-        {abGesp.liste.map((x) => <span key={x.id} className="erp-ab-gesp-eintrag">
-          <button type="button" className="knopf knopf--klein knopf--still" data-erp-ab-gesp-oeffnen={x.id} title={"Bestellung öffnen" + (x.erstellt_von ? " (angehängt von " + x.erstellt_von + ")" : "")}
-            onClick={() => alt.betrachter(x.url, x.name || "Bestellung", true)}>📄 {x.name || "Bestellung"}</button>
-          {!(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf knopf--klein knopf--still" data-erp-ab-gesp-weg={x.id} title="Diese Bestellung beim Auftrag löschen" onClick={() => abGespWeg(x)}>✕</button>}
-        </span>)}
-      </span>} />}
       {/* FA aus der Planwand (seit 1.907.0, sql/erp-fa-aus-planwand.sql): Maschine und Stand beim Übernehmen */}
       {typ === "fertigung" && kopf.daten.planwand && <KF label="Planwand" nurLesen wert={"Maschine " + (kopf.daten.planwand.maschine || kopf.daten.planwand.maschine_nr || "–")
         + " · " + ({ geplant: "geplant", ruesten: "rüsten", laeuft: "läuft", fertig: "fertig" }[kopf.daten.planwand.stand] || kopf.daten.planwand.stand || "")} />}
@@ -841,6 +834,20 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
           onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; abBestDazu(l); }} />
       </label>
       {abBest.length > 0 && <button type="button" className="knopf knopf--klein knopf--still" data-erp-ab-best-weg="" title="Angehängte Bestellung wieder entfernen" onClick={() => setAbBest([])}>✕</button>}
+      {/* Gespeicherte Kundenbestellungen (seit 1.1219.0): ein Knopf mit aufklappbarer, rollbarer Liste statt
+          im Kopf (Patrick 13. Dezember 2026: „bei vielen abrufbestellungen wird das zu gross … kann auch eine
+          scroll down leiste sein“). Klick öffnet die PDF, ✕ löscht. */}
+      {abGesp.liste.length > 0 && <span className="erp-ab-gesp" data-erp-ab-gesp="">
+        <button type="button" className="knopf knopf--still" data-erp-ab-gesp-knopf="" aria-expanded={abGespOffen}
+          title="Beim Auftrag gespeicherte Bestellungen" onClick={() => setAbGespOffen((v) => !v)}>📄 Bestellungen ({abGesp.liste.length}) {abGespOffen ? "▴" : "▾"}</button>
+        {abGespOffen && <div className="erp-ab-gesp-liste" role="menu">
+          {abGesp.liste.slice().reverse().map((x) => <div key={x.id} className="erp-ab-gesp-eintrag">
+            <button type="button" className="knopf knopf--klein knopf--still" data-erp-ab-gesp-oeffnen={x.id} title={(x.name || "Bestellung") + (x.erstellt_von ? " (angehängt von " + x.erstellt_von + ")" : "")}
+              onClick={() => { setAbGespOffen(false); alt.betrachter(x.url, x.name || "Bestellung", true); }}>📄 {x.name || "Bestellung"}<small> · {datumText(String(x.erstellt_am || "").slice(0, 10))}</small></button>
+            <button type="button" className="knopf knopf--klein knopf--still" data-erp-ab-gesp-weg={x.id} title="Diese Bestellung beim Auftrag löschen" onClick={() => abGespWeg(x)}>✕</button>
+          </div>)}
+        </div>}
+      </span>}
       {typeof window.showDirectoryPicker === "function" && <button type="button" className="knopf knopf--still" data-erp-ab-ordner="" title="Ordner für die PDFs der Auftragsbestätigungen wählen (z.B. G:\Auftrag)"
         onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { const [{ rechnungOrdnerWaehlen }, { AB_ORDNER }] = await Promise.all([import("./rechnungMail.js"), import("./abMail.js")]); const h = await rechnungOrdnerWaehlen(win, AB_ORDNER); alt.meldung("Ordner für AB: " + h.name, "gut"); } catch (f) { if (f && f.name !== "AbortError") alt.meldung("Ordner wählen ging nicht: " + (f.message || f), "fehler"); } }}>📁 Ordner</button>}
       <button type="button" className="knopf" data-erp-ab-mail="" title="PDF (mit angehängter Bestellung) im Auftragsordner ablegen und als Mail in Outlook öffnen"

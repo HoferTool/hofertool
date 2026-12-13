@@ -20046,7 +20046,11 @@ body.dunkel .liste-fixiert > table > thead th { background-image: linear-gradien
 .erp-ab-bestellung { border-style: dashed !important; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .erp-ab-bestellung--da { border-style: solid !important; border-color: #2f7d32 !important; }
 
-/* Gespeicherte Kundenbestellungen im Auftragsfenster (1.1219.0): umbrechen statt seitlich rollen */
-.erp-ab-gesp { display: flex; flex-wrap: wrap; gap: 4px; }
-.erp-ab-gesp-eintrag { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
-.erp-ab-gesp-eintrag > button:first-child { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Gespeicherte Kundenbestellungen im Auftragsfenster (1.1219.1): Knopf in der Fussleiste, Liste klappt
+   nach oben auf und rollt bei vielen Abrufbestellungen, statt das Fenster zu vergrössern */
+.erp-ab-gesp { position: relative; display: inline-block; }
+.erp-ab-gesp-liste { position: absolute; bottom: calc(100% + 4px); left: 0; z-index: 30; min-width: 260px; max-width: min(420px, 90vw);
+  max-height: 260px; overflow-y: auto; background: #fff; border: 1px solid #b9c4d2; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 4px; }
+body.dunkel .erp-ab-gesp-liste { background: #1f2833; border-color: #44505e; }
+.erp-ab-gesp-eintrag { display: flex; align-items: center; gap: 2px; }
+.erp-ab-gesp-eintrag > button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
