@@ -45,6 +45,18 @@ export function imRahmenDrucken(html) {
   // Das Formular druckt sich selbst (setTimeout print) – ohne das Skript hier nachholen
   const mitDruck = /setTimeout\(\(\)=>print\(\)/.test(html) ? html : html.replace("</body>", "<script>setTimeout(()=>print(),400)</script></body>");
   r.srcdoc = mitDruck;
+  // Chrome nimmt für den PDF-Namen den Titel des Fensters, nicht den des Rahmens: im Auftrags-
+  // fenster stand dann „Auftrag … (Gesamtwert …)“ (Patrick 13. Dezember 2026: „das in der klammer
+  // darf nicht stehen“). Während des Druckens trägt das Fenster darum den Titel des Formulars.
+  const formTitel = ((mitDruck.match(/<title>([^<]*)<\/title>/i) || [])[1] || "").replace(/&amp;/g, "&").trim();
+  const vorherTitel = dok.title;
+  let zurueck = () => {};
+  if (formTitel) {
+    dok.title = formTitel;
+    zurueck = () => { if (dok.title === formTitel) dok.title = vorherTitel; zurueck = () => {}; };
+    r.addEventListener("load", () => { try { r.contentWindow.addEventListener("afterprint", () => zurueck()); } catch (e) { /* egal */ } });
+    setTimeout(() => zurueck(), 5 * 60 * 1000);
+  }
   dok.body.appendChild(r);
   try { dok.defaultView.focus(); } catch (e) { /* egal */ }
   // Rahmen später wegräumen; print() blockiert, bis das Druckfenster zu ist

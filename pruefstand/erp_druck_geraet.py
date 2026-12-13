@@ -78,6 +78,7 @@ with sync_playwright() as p:
     pruefe(w.locator("[data-erp-beleg-druckeinst]").count() == 1, "Mitarbeiter sieht Knopf Druckeinstellungen")
     w.locator("[data-erp-ab-drucken]").click(); pg.wait_for_timeout(3000)
     pruefe(w.locator("iframe[data-erp-druckrahmen]").count() == 1 and pg.locator("iframe[data-erp-druckrahmen]").count() == 0, "eigenes Fenster: Druckrahmen dort, nicht im Hauptfenster")
+    pruefe(w.title().startswith("Auftragsbestätigung") and "Gesamtwert" not in w.title(), "Fenstertitel beim Drucken = Formular (PDF-Name): %s" % w.title())
     pruefe(w.evaluate("window.__gedruckt || 0") >= 1 and not pg.evaluate("window.__gedruckt || 0"), "eigenes Fenster: Druckfenster dort aufgerufen")
     # Strg + P im abgelösten Fenster druckt wie der Knopf (die AB), nicht den Bildschirm
     vorher = w.evaluate("document.querySelectorAll('iframe[data-erp-druckrahmen]').length")
