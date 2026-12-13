@@ -14,6 +14,36 @@ import { jsPDF } from "jspdf";
 import { alt } from "../../bruecke.jsx";
 import { formularSeiten } from "./formularSeiten.js";
 import { BELEGTYP, datumText } from "../../daten/erp.js";
+import { kannOrdner, ordnerErlaubt, idbTun } from "../../teile/sicherung.js";
+
+// ---------- Ablageordner (seit 1.1213.0) ----------
+// Patrick 13. Dezember 2026: „dort wird einmal per mail versendet und einmal in einen ordner auf
+// laufwerk g rechnungen gespeichert. oder du speicherst mir auch direkt … dann kann ich gotomax
+// umgehen“. Den Ordner (G:\Rechnungen) wählt man einmal je Gerät in Chrome/Edge; der Griff liegt
+// in IndexedDB wie bei Sicherung und EB-PDF. Muss beim Klick zuerst kommen, solange der Browser
+// den Klick noch als Benutzeraktion zählt (Ordnerwahl und Erlaubnis brauchen das).
+const ORDNER_SCHLUESSEL = "rechnung-ordner";
+export async function rechnungOrdnerHolen() {
+  try { return (await idbTun("get", ORDNER_SCHLUESSEL)) || null; } catch (f) { return null; }
+}
+export async function rechnungOrdnerWaehlen() {
+  const h = await window.showDirectoryPicker({ id: "hofer-rechnungen", mode: "readwrite" });
+  try { await idbTun("put", h, ORDNER_SCHLUESSEL); } catch (f) { /* dann nur bis zum Neuladen */ }
+  return h;
+}
+async function ordnerBereit() {
+  if (!kannOrdner) return null;
+  let h = await rechnungOrdnerHolen();
+  if (h && (await ordnerErlaubt(h, true)) === "granted") return h;
+  alt.meldung("Bitte einmal den Ordner für die Rechnungen wählen (z.B. G:\\Rechnungen).");
+  try { h = await rechnungOrdnerWaehlen(); } catch (e) { return null; }
+  return (await ordnerErlaubt(h, true)) === "granted" ? h : null;
+}
+async function inOrdner(h, name, blob) {
+  const f = await h.getFileHandle(name, { create: true });
+  const w = await f.createWritable();
+  await w.write(blob); await w.close();
+}
 
 const b64Text = (txt) => btoa(unescape(encodeURIComponent(txt)));
 const zeilen76 = (s) => s.replace(/(.{76})/g, "$1\r\n");
@@ -53,11 +83,12 @@ export async function formularPdf(html) {
   } finally { seiten.forEach((s) => URL.revokeObjectURL(s.url)); }
 }
 
-export async function rechnungEml(d, b, blatt) {
+export async function rechnungEml(d, b, blatt, ordner) {
   const art = (BELEGTYP[b.typ] || BELEGTYP.rechnung).name;
   const an = rechnungEmpfaenger(d, b);
   const pdf = await formularPdf(blatt.html);
   const anhang = art + b.nr + ".pdf";
+  if (ordner) await inOrdner(ordner, anhang, pdf);
   const g = "----=_Hofer_R" + Date.now() + Math.random().toString(36).slice(2, 8);
   const eml = [
     "To: " + an.join(", "),
@@ -94,20 +125,23 @@ function herunterladen(blob, name) {
 
 // Je Rechnung eine .eml; gibt die Rechnungen ohne Mailadresse zurück
 export async function rechnungenMailen(d, belege) {
+  // Prüfstand: Ordner von aussen (TEST.rechnungOrdner), sonst wählen
+  const ordner = (window.TEST && window.TEST.rechnungOrdner !== undefined) ? window.TEST.rechnungOrdner : await ordnerBereit();
+  if (!ordner && kannOrdner && !window.TEST) alt.meldung("Ohne Ordner: die PDFs werden nicht abgelegt, nur die Mails vorbereitet.", "warn");
+  alt.meldung(belege.length === 1 ? "Rechnung wird vorbereitet …" : belege.length + " Rechnungen werden vorbereitet …");
   const { rechnungenHtml } = await import("./formulare.js");
   const blaetter = await rechnungenHtml(d, belege);
   const ohne = [];
   for (let i = 0; i < belege.length; i++) {
-    const m = await rechnungEml(d, belege[i], blaetter[i]);
+    const m = await rechnungEml(d, belege[i], blaetter[i], ordner);
     if (!m.an.length) ohne.push(belege[i].nr);
     if (window.TEST) (window.TEST.rechnungMails = window.TEST.rechnungMails || []).push({ ...m, text: rechnungMailText(belege[i]) });
     herunterladen(new Blob([m.eml], { type: "message/rfc822" }), m.name);
     // Chrome lässt mehrere Downloads kurz hintereinander nur mit kleiner Pause zu
     if (i < belege.length - 1) await new Promise((w) => setTimeout(w, 500));
   }
-  alt.meldung(belege.length === 1
-    ? "Mail für " + belege[0].nr + " ist bereit: die heruntergeladene Datei öffnen, dann in Outlook auf Senden."
-    : belege.length + " Mails sind bereit: jede heruntergeladene Datei öffnen, dann in Outlook auf Senden.", "gut");
+  alt.meldung((ordner ? (belege.length === 1 ? "PDF im Ordner „" + ordner.name + "“ abgelegt. " : belege.length + " PDFs im Ordner „" + ordner.name + "“ abgelegt. ") : "")
+    + (belege.length === 1 ? "Die Mail geht in Outlook auf." : "Die Mails gehen in Outlook auf."), "gut");
   if (ohne.length) alt.meldung("Ohne Mailadresse beim Kunden (bitte in Outlook eintragen): " + ohne.join(", "), "warn");
   return ohne;
 }

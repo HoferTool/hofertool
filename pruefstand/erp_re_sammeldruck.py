@@ -61,6 +61,7 @@ with sync_playwright() as p:
     # Per Mail: je Rechnung eine .eml mit Empfänger, Betreff, Text und PDF
     dl = []
     pg.on("download", lambda d: dl.append(d))
+    pg.evaluate("""TEST.abgelegt = []; TEST.rechnungOrdner = { name: 'Rechnungen', getFileHandle: async (n) => ({ createWritable: async () => ({ write: async (b) => TEST.abgelegt.push([n, b.size]), close: async () => {} }) }) }""")
     pg.locator("[data-erp-neue-re-mail]").click()
     pg.wait_for_function("(TEST.rechnungMails || []).length >= 2", timeout=60000)
     pg.wait_for_timeout(1500)
@@ -79,6 +80,8 @@ with sync_playwright() as p:
     pruefe(e0["len"] > 20000 and "application/pdf" in pg.evaluate("TEST.rechnungMails[0].eml"), "PDF hängt an (%d Zeichen)" % e0["len"])
     pdfb64 = pg.evaluate("(() => { const e = TEST.rechnungMails[0].eml; const i = e.indexOf('application/pdf'); return e.slice(i).split('\\r\\n\\r\\n')[1].slice(0, 200).replace(/\\r\\n/g, ''); })()")
     pruefe(base64.b64decode(pdfb64[:100])[:5] == b"%PDF-", "Anhang ist ein PDF")
+    ab = pg.evaluate("TEST.abgelegt")
+    pruefe(sorted(x[0] for x in ab) == sorted("Rechnung%s.pdf" % z for z in zeilen) and all(x[1] > 10000 for x in ab), "PDFs im Rechnungsordner abgelegt: %s" % ab)
     # Beleg: Knopf „Per Mail“
     pg.locator("[data-erp-neue-re-oeffnen]").first.click(); pg.wait_for_timeout(600)
     pruefe(pg.locator("[data-erp-re-mail]").count() == 1, "Rechnung hat Knopf Per Mail")

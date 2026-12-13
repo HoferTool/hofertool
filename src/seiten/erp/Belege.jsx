@@ -755,7 +755,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
           : b.typ === "auftrag" ? abDrucken(d, b) : belegDrucken(d, b))}>Drucken</button>}
     {/* Rechnung per Mail wie im Gewatec (seit 1.1212.0, rechnungMail.js) */}
     {b && !bearbeiten && (b.typ === "rechnung" || b.typ === "gutschrift") && !(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf" data-erp-re-mail=""
-      onClick={async () => { alt.meldung("Mail wird vorbereitet …"); try { await (await import("./rechnungMail.js")).rechnungenMailen(d, [b]); } catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); } }}>Per Mail</button>}
+      title="PDF im Rechnungsordner ablegen und als Mail in Outlook öffnen" onClick={async () => { try { await (await import("./rechnungMail.js")).rechnungenMailen(d, [b]); } catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); } }}>PDF + Mail</button>}
     {/* Druckeinstellungen gleich neben Drucken (seit 1.1209.0, Patrick 13. Dezember 2026: „wenn etwas
         direkt druckt, komme ich gar nicht ins feld druckeinstellungen … müsste schon im formular neben
         drucken stehen“, „das müssen alle sehen“). Ohne Vorschau gab es den Weg nur über die Vorschau. */}
@@ -2551,7 +2551,6 @@ function NeueRechnungenFenster({ start, ids, aussen, zu }) {
   const mailen = async () => {
     if (!gewaehlt.length) { alt.meldung("Keine Rechnung gewählt.", "warn"); return; }
     setLaeuft(true);
-    alt.meldung("Mails werden vorbereitet …");
     try { await (await import("./rechnungMail.js")).rechnungenMailen(d, gewaehlt); }
     catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); }
     setLaeuft(false);
@@ -2562,11 +2561,14 @@ function NeueRechnungenFenster({ start, ids, aussen, zu }) {
       fuss={<>
         <span className="gf-fuss__luecke" />
         <button type="button" className="knopf knopf--still" onClick={zu}>Schliessen</button>
-        <button type="button" className="knopf" data-erp-neue-re-mail="" disabled={!gewaehlt.length || laeuft} onClick={mailen}>Per Mail ({gewaehlt.length})</button>
+        {typeof window.showDirectoryPicker === "function" && <button type="button" className="knopf knopf--still" data-erp-re-ordner="" title="Ordner für die PDFs der Rechnungen wählen"
+          onClick={async () => { try { const h = await (await import("./rechnungMail.js")).rechnungOrdnerWaehlen(); alt.meldung("Rechnungsordner: " + h.name, "gut"); } catch (e) { /* abgebrochen */ } }}>📁 Ordner</button>}
+        <button type="button" className="knopf" data-erp-neue-re-mail="" disabled={!gewaehlt.length || laeuft} onClick={mailen}
+          title="PDF im Rechnungsordner ablegen und als Mail in Outlook öffnen">PDF + Mail ({gewaehlt.length})</button>
         <button type="button" className="knopf knopf--haupt" data-erp-neue-re-drucken="" disabled={!gewaehlt.length || laeuft} onClick={drucken}>
           {laeuft ? "Wird vorbereitet …" : "Drucken (" + gewaehlt.length + ")"}</button>
       </>}>
-      <p className="klein">Öffnen zum Ansehen oder Anpassen; nach dem Schliessen geht es hier weiter. Drucken öffnet das Druckfenster für jede gewählte Rechnung einzeln (Dateiname „Rechnung Nr.“). Per Mail lädt je Rechnung eine Datei herunter, die in Outlook als fertige Nachricht mit dem PDF aufgeht.</p>
+      <p className="klein">Öffnen zum Ansehen oder Anpassen; nach dem Schliessen geht es hier weiter. Drucken öffnet das Druckfenster für jede gewählte Rechnung einzeln (Dateiname „Rechnung Nr.“). Wähle dort den Drucker „Rechnungen“. „PDF + Mail“ geht ohne diesen Drucker: legt je Rechnung das PDF im Rechnungsordner ab (einmal wählen, z.B. G:\Rechnungen) und öffnet die Mail in Outlook.</p>
       <label className="feld-haken erp-wahlzeile">
         <input type="checkbox" checked={alleAn} data-erp-neue-re-alle="" onChange={(e) => setAn(e.target.checked ? new Set(liste.map((b) => b.id)) : new Set())} />
         <span><b>Alle</b></span>
