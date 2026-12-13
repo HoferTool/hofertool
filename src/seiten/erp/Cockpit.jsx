@@ -16,7 +16,7 @@ export function cockpitOeffnen(d, aussen, a) {
 }
 
 // Erledigte Menge je Belegart: geliefert, eingegangen, fertig gemeldet
-function erledigt(d, typ, p) {
+export function erledigt(d, typ, p) {
   if (typ === "auftrag") return folgePositionen(d, p.id, "lieferschein").reduce((s, x) => s + zahl(x.menge), 0) + gwGeliefert(d, p);
   if (typ === "bestellung") return (p.daten || {}).erledigt_gewatec ? zahl(p.menge) : eingegangen(d, p);
   if (typ === "fertigung") return gebucht(d, p.id, "fertig");

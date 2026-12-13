@@ -6,6 +6,7 @@
 import { alt } from "../../bruecke.jsx";
 import { einfuegen, aendern, HOFER_NR } from "../../daten/erp.js";
 import { indexVerlauf } from "./ArtikelFenster.jsx";
+import { indexVorbereiten, indexWechselOeffnen } from "./IndexWechsel.jsx";
 import { staffelRechnen, stundensatz } from "../../daten/kalkulation.js";
 
 const indexVon = (x) => { const s = String(x || "").trim(); return s === "-" ? "" : s; };
@@ -99,7 +100,11 @@ export async function artikelAusKalkulation(k, maschinen) {
   if (teile.preise) { zeile.preis = preis; daten.pe = pe; daten.preisliste = preisliste; }
   if (teile.ap) zeile.arbeitsplan = arbeitsplan;
   zeile.daten = daten;
+  // Neuer Index für einen bestehenden Artikel: offene Belege und Lager im Fenster umstellen (Patrick 13. Dezember 2026)
+  const idxWechsel = da && teile.idx && (da.idx || "") !== idx;
+  if (idxWechsel) await indexVorbereiten(da);
   if (da) await aendern("erp_artikel", da.id, zeile);
+  if (idxWechsel) await indexWechselOeffnen(da, da.idx || "", idx);
   else await einfuegen("erp_artikel", { art: "hofer", nr, ...zeile, aktiv: true, einheit: "Stk" });
   const was = [teile.idx && (idx ? "Ind. " + idx : "ohne Index"), teile.ap && arbeitsplan.length + " Arbeitsgänge",
     teile.preise && liste.length + (liste.length === 1 ? " Preis" : " Staffelpreise") + (waehrung !== "CHF" ? " (aus " + waehrung + " in CHF)" : "")]

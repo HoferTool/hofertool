@@ -27,6 +27,7 @@ import { ZiehListe } from "../../teile/ZiehListe.jsx";
 import { ArtikelZertifikate } from "./Zertifikate.jsx";
 import { erpNachHoco, feldName } from "../../daten/hocoErp.js";
 import { istHand, neueHandKennung, handAbgleichen, herkunftText } from "../../daten/rkMassnahmen.js";
+import { indexVorbereiten, indexWechselOeffnen } from "./IndexWechsel.jsx";
 import { kalkulationVonAussen } from "../Kalkulation.jsx";
 import { kalkPreiseText } from "../../daten/kalkulation.js";
 import { erpBereichDarf } from "../../daten/erpRechte.js";
@@ -62,10 +63,14 @@ export async function neuerIndex(d, a, fertig) {
   if (!w) return null;
   const neu = String(w.idx || "").trim();
   if (neu === (a.idx || "")) { alt.meldung("Das ist schon der aktuelle Index.", "warn"); return null; }
+  // Belege und Bewegungen ohne eigenen Index zuerst auf den alten festschreiben
+  const altIdx = await tun(() => indexVorbereiten(a));
+  if (altIdx === null) return null;
   const r = await tun(() => aendern("erp_artikel", a.id, { idx: neu, daten: indexVerlauf(a, neu, w.notiz), geaendert_am: new Date().toISOString() }),
     "Index von " + a.nr + " ist jetzt " + neu + ".");
   if (r !== null && a.art === "hofer") await erpNachHoco({ ...a, idx: neu }, a);
-  if (r !== null && fertig) await fertig();
+  // Offene Aufträge, Bestellungen, FAs und Lager auf den neuen Index umstellen (Fenster mit Häkchen)
+  if (r !== null) await tun(() => indexWechselOeffnen(a, altIdx, neu, fertig));
   return r;
 }
 
@@ -304,6 +309,9 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
         handVorher = VORSCHRIFTEN.flatMap(([k]) => vsPunkteMitHerkunft(vs0, k)).filter(istHand).map((p) => p.rk_id);
       } catch (f) { /* dann bleiben alte Massnahmen stehen */ }
     }
+    // Index im Feld geändert: wie „Neuer Index“ zuerst den alten festschreiben, danach das Fenster zum Umstellen
+    const idxWechsel = hofer && a && (a.idx || "") !== w.idx.trim();
+    const altIdx = idxWechsel ? await indexVorbereiten(a) : null;
     let r;
     // aendern kann ohne Zeile zurückkommen; dann gilt der Stand, den wir geschrieben haben,
     // sonst verlöre das Fenster seinen Artikel und hiesse wieder „neu“
@@ -321,6 +329,9 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
     // ins Fenster HOCO Nr. (seit 1.1050.0, Patrick 3. Dezember 2026)
     const nachHoco = hofer ? await erpNachHoco(n || r, a) : [];
     alt.meldung("Artikel " + artikelText(r) + " gespeichert" + (nachHoco.length ? ", in der HOCO Nr. nachgeführt: " + nachHoco.map(feldName).join(", ") + "." : "."), "gut");
+    if (idxWechsel) await tun(() => indexWechselOeffnen(r, altIdx, w.idx.trim(), async () => {
+      const n2 = await frisch(r.id); if (n2) { const f2 = formAus(n2, w.art, {}, d); setW(f2); setBasis(standText(f2)); }
+    }));
   };
 
   const schliessen = async () => { if (await schliessenFragen(geaendert, alt, speichern)) zu(); };
