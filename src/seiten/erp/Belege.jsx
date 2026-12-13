@@ -12,6 +12,7 @@ import { useState, useRef, useEffect, useMemo, lazy, Suspense } from "react";
 import { faStandAus, agArt } from "../../daten/faStand.js";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
+import { rohmaterialEingangOeffnen } from "../../teile/RohmaterialEingang.jsx";
 import { BESTELLARTEN } from "./formulare.js";
 import { beilagenFragen } from "./Beilagen.jsx";
 import { faAusCharge, useEndkontrolleJeFa, endkontrolleProbleme } from "../../daten/endkontrolleStand.js";
@@ -21,7 +22,7 @@ import {
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
-  belegNebenkosten, eingegangen, istBestellPos,
+  belegNebenkosten, eingegangen, istBestellPos, rmEingaenge, rmGeliefert,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -1567,6 +1568,7 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
   const lieferungen = erp.map((x) => ({ key: x.id, menge: zahl(x.menge), ls: d.belegMap.get(x.beleg_id) })).filter((z) => z.ls)
     .map((z) => ({ ...z, nr: z.ls.nr, datum: z.ls.datum || "" }))
     .concat(we.map((x) => ({ key: x.id, menge: Math.abs(zahl(x.menge)), nr: x.charge || "", datum: String(x.created_at || x.am || x.datum || "").slice(0, 10), ls: null })))
+    .concat(typ === "bestellung" ? rmEingaenge(p).map((e, i) => ({ key: "rm" + (e.k || i), menge: zahl(e.menge), nr: e.ls || "", datum: e.datum || "", ls: null, rm: true })) : [])
     .concat(gwL.map((g, i) => ({ key: "gw" + i, menge: zahl(g.menge), nr: g.nr || "", datum: g.datum || "", ls: typ === "bestellung" ? null : lsNr.get(g.nr) || null, gw: true })))
     .sort((u, v) => u.datum.localeCompare(v.datum) || String(u.nr).localeCompare(String(v.nr)));
   const gesamt = lieferungen.reduce((s, z) => s + z.menge, 0);
@@ -1629,13 +1631,13 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
             <thead><tr><th /><th className="rechts">Pos.</th><th>Datum</th><th>KW</th><th className="rechts">Menge</th><th>Lieferschein</th></tr></thead>
             <tbody>
               {!lieferungen.length && <tr><td colSpan={6} className="gf-tab__leer">Noch nichts geliefert.</td></tr>}
-              {lieferungen.map((z, i) => <tr key={z.key} className={"lp-gut" + (z.ls ? " lp-klick" : "")} data-erp-lp-lief={z.gw ? "gewatec" : "erp"}
+              {lieferungen.map((z, i) => <tr key={z.key} className={"lp-gut" + (z.ls ? " lp-klick" : "")} data-erp-lp-lief={z.gw ? "gewatec" : z.rm ? "rohmaterial" : "erp"}
                 onClick={z.ls ? () => belegOeffnen(d, aussen, z.ls) : undefined}>
                 <td><span className="lp-z lp-z--gut">●</span></td>
                 <td className="rechts">{i + 1}</td><td>{datumText(z.datum)}</td><td>{z.datum ? kwText(z.datum) : ""}</td>
                 <td className="rechts">{mengeText(z.menge)}</td><td>{z.ls ? <button type="button" className="gf-verweis lp-ls-link" data-erp-lp-ls={z.nr}
                   title="Lieferschein öffnen" onClick={(e) => { e.stopPropagation(); belegOeffnen(d, aussen, z.ls); }}>{z.nr} öffnen</button>
-                  : <span data-erp-lp-ls={z.nr} title="Lieferschein im Gewatec">{z.nr}</span>}</td>
+                  : <span data-erp-lp-ls={z.nr} title={z.rm ? "Rohmaterial-Eingang ohne Lagerbuchung" : "Lieferschein im Gewatec"}>{z.nr}</span>}</td>
               </tr>)}
             </tbody>
           </table></div>
@@ -1885,6 +1887,12 @@ function Aktionen({ d, b, aussen, frisch }) {
     k.push(<button key="we" className="knopf" data-erp-aktion="we" disabled={!!laeuft} onClick={los("we", async () => { const n = await frisch(); fensterOeffnen((zu) =>
       <EingangFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("we", "Wareneingang buchen")}</button>);
   }
+  // Rohmaterial-Eingang ohne Lagerbuchung (seit 1.1221.0, Patrick 13. Dezember 2026: „den button soll es auch
+  // im erp geben in der bestellung“), dasselbe Fenster wie in der Planwand; auch bei Gewatec-Bestellungen
+  if (b.typ === "bestellung" && b.status !== "storniert") {
+    k.push(<button key="rm" className="knopf" data-erp-aktion="rm-eingang" onClick={() =>
+      rohmaterialEingangOeffnen({ nr: b.nr, materialBez: "", nachher: () => frisch() })}>Rohmaterial-Eingang</button>);
+  }
   if (b.typ === "fertigung" && offen) {
     k.push(<button key="mat" className="knopf" data-erp-aktion="material" disabled={!!laeuft} onClick={los("material", async () => { const n = await frisch(); fensterOeffnen((zu) =>
       <MaterialFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("material", "Material entnehmen")}</button>);
@@ -1992,7 +2000,9 @@ export function abrufVerteilung(d, p, liste) {
   }
   // Lieferungen aus dem Gewatec ohne Gegenstück im HOFER-ERP (seit 1.1070.0); bei Bestellungen dazu
   // die Wareneingänge im HOFER-ERP (seit 1.1220.0)
+  // Rohmaterial-Eingänge ohne Lagerbuchung (seit 1.1221.0) gibt es nur an Bestellpositionen
   if (istBestellPos(d, p)) frei += p.id ? gebucht(d, p.id, "eingang") : 0;
+  frei += rmGeliefert(p);
   frei += gwGeliefert(d, p, istBestellPos(d, p) ? [] : undefined);
   // Im Gewatec erledigte Fälligkeiten (erledigt, seit 1.1070.0) zuerst: sie gelten als ganz geliefert und
   // nehmen, was im Gewatec darauf geliefert wurde (geliefert); Mehrlieferung bleibt Überlieferung wie im

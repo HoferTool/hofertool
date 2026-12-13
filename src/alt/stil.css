@@ -20054,3 +20054,21 @@ body.dunkel .liste-fixiert > table > thead th { background-image: linear-gradien
 body.dunkel .erp-ab-gesp-liste { background: #1f2833; border-color: #44505e; }
 .erp-ab-gesp-eintrag { display: flex; align-items: center; gap: 2px; }
 .erp-ab-gesp-eintrag > button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 1.1221.0 Rohmaterial-Eingang (Planwand-Auftrag und ERP-Bestellung) */
+.rm-eingang { width: min(560px, calc(100vw - 24px)); max-width: none; box-sizing: border-box; }
+.rm-eingang__zeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.rm-eingang__zeile .feld { flex: 1 1 180px; }
+.rm-eingang__wahl { display: flex; flex-wrap: wrap; gap: 4px; }
+.rm-eingang__felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.rm-eingang__felder input { width: 100%; box-sizing: border-box; }
+.rm-eingang__pos { margin: 8px 0; padding: 8px 10px; border: 1px solid #d5dbe3; border-radius: 8px; background: #f6f8fb; }
+.rm-eingang__liste { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 0.9em; }
+.rm-eingang__liste td { padding: 3px 6px; border-top: 1px solid #e3e7ee; }
+.rm-eingang__liste .rechts { text-align: right; white-space: nowrap; }
+.rm-eingang__fehler { color: #b3261e; }
+.auf-rm-eingang { margin-top: 6px; align-self: flex-start; }
+body.dunkel .rm-eingang__pos { background: #1f2630; border-color: #3a4452; }
+body.dunkel .rm-eingang__liste td { border-color: #3a4452; }
+body.dunkel .rm-eingang__fehler { color: #ff8a80 !important; }
+.rm-eingang__liste .rm-eingang__ls { white-space: nowrap; }

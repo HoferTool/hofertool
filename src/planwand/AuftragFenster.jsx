@@ -45,6 +45,7 @@ import { Lieferpositionen } from "./Lieferpositionen.jsx";
 import { erpDarfSchreiben, erpBereichDarf } from "../daten/erpRechte.js";
 import { faDruckenAusPlanwand } from "./faDrucken.js";
 import { erpArtikelOeffnen } from "../seiten/erp/erpFenster.js";
+import { rohmaterialEingangOeffnen, rohmaterialEingangDarf, bestellNummernIn } from "../teile/RohmaterialEingang.jsx";
 
 // Hinweis auf erledigte Probleme dieser HOCO Nr. (seit 1.634.0, Wunsch
 // Patrick 18. November 2026); nur wenn es welche gibt, nie für Externe
@@ -1033,7 +1034,13 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
                 <input type="checkbox" id="pl-m-trotzdem" checked={w.mTrotzdem}
                   disabled={nurLesen || !mSpalte}
                   onChange={(e) => setze("mTrotzdem", e.target.checked)} />
-                <span>M trotzdem zeigen</span></label></div>}
+                <span>M trotzdem zeigen</span></label>
+              {/* Rohmaterial-Eingang an die Bestellung buchen (seit 1.1221.0, Patrick 13. Dezember 2026),
+                  ohne Lagerbuchung; nicht für Externe */}
+              {auftrag && rohmaterialEingangDarf() && <button type="button" className="knopf knopf--klein auf-rm-eingang"
+                id="pl-rm-eingang" title="Eingang von Rohmaterial mit Datum, Menge und LS-Nr. an die Bestellung buchen"
+                onClick={() => rohmaterialEingangOeffnen({ nummern: bestellNummernIn(w.matMenge + " " + w.notiz),
+                  materialBez: w.matBez })}>+ Rohmaterial-Eingang</button>}</div>}
             {zeig("liefertermin") && <label className="feld"><span>Liefertermin</span>
               <input id="pl-liefer" type="text" readOnly={nurLesen} value={w.liefer}
                 onChange={(e) => setze("liefer", e.target.value)} /></label>}

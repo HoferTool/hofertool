@@ -465,7 +465,11 @@ export const gwGeliefert = (d, p, erp) => gwLieferungen(d, p, erp).reduce((s, g)
 // Eingegangen bei einer Bestellposition: Wareneingänge im HOFER-ERP und dazu die aus dem Gewatec
 // (daten.lieferungen_gw: nr = Lieferschein des Lieferanten, datum, menge, gw = Lagerbewegung; seit 1.1220.0,
 // Patrick 13. Dezember 2026 zu 2021005184: „warum sind hier keine lieferungen eingetragen?“)
-export const eingegangen = (d, p) => (p && p.id ? gebucht(d, p.id, "eingang") : 0) + gwGeliefert(d, p, []);
+export const eingegangen = (d, p) => (p && p.id ? gebucht(d, p.id, "eingang") : 0) + gwGeliefert(d, p, []) + rmGeliefert(p);
+// Rohmaterial-Eingänge ohne Lagerbuchung (daten.eingaenge_rm: k, datum, menge, ls, von, am; seit 1.1221.0,
+// Patrick 13. Dezember 2026: Knopf in der Planwand und in der Bestellung, sql/rohmaterial-eingang.sql)
+export const rmEingaenge = (p) => { const l = ((p && p.daten) || {}).eingaenge_rm; return Array.isArray(l) ? l : []; };
+export const rmGeliefert = (p) => rmEingaenge(p).reduce((s, e) => s + zahl(e.menge), 0);
 // Ist die Position eine Bestellposition?
 export const istBestellPos = (d, p) => !!(p && p.beleg_id && (d.belegMap.get(p.beleg_id) || {}).typ === "bestellung");
 
