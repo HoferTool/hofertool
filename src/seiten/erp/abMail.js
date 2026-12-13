@@ -164,16 +164,34 @@ export async function abEml(d, b, html, dateien, ordner) {
   return { eml, an, name: abName(b) + ".eml", anhang, groesse: pdf.size };
 }
 
+// Ablegen fragen (seit 1.1224.0, Patrick 13. Dezember 2026: „beim pdf und mail druck im auftrag soll
+// noch gefragt werden, ob das dokument nach G Auftrag gespeichert werden soll. manchmal will ich nur
+// drucken um zu überprüfen“). „Nein“ bereitet nur die Mail vor und lässt den Ordner unberührt, so
+// kommt eine Kontroll-AB nicht in den Verlauf der Datei. Escape oder daneben klicken bricht ganz ab.
+export function abAblegenFragen() {
+  return alt.auswahlDialog("Auftragsbestätigung ablegen?", [
+    { wert: "ja", text: "Ja, in G:\\Auftrag ablegen" },
+    { wert: "nein", text: "Nein, nur Mail (zur Kontrolle)" },
+  ], "Soll das PDF auch im Auftragsordner (G:\\Auftrag) gespeichert werden?");
+}
+
 export async function abMailen(d, b, dateien, win) {
-  const ordner = (window.TEST && window.TEST.abOrdner !== undefined) ? window.TEST.abOrdner : await ordnerBereit(win, AB_ORDNER);
-  if (!ordner && kannOrdnerIn(win) && !window.TEST) alt.meldung("Ohne Ordner: das PDF wird nicht abgelegt, nur die Mail vorbereitet.", "warn");
+  const testOrdner = window.TEST && window.TEST.abOrdner !== undefined;
+  let ablegen = true;
+  if (testOrdner ? window.TEST.abOrdner : kannOrdnerIn(win)) {
+    const w = await abAblegenFragen();
+    if (!w) return null;
+    ablegen = w === "ja";
+  }
+  const ordner = !ablegen ? null : testOrdner ? window.TEST.abOrdner : await ordnerBereit(win, AB_ORDNER);
+  if (ablegen && !ordner && kannOrdnerIn(win) && !window.TEST) alt.meldung("Ohne Ordner: das PDF wird nicht abgelegt, nur die Mail vorbereitet.", "warn");
   alt.meldung("Auftragsbestätigung wird vorbereitet …");
   const { abHtml } = await import("./formulare.js");
   const blatt = await abHtml(d, b);
   const m = await abEml(d, b, blatt.html, dateien, ordner);
   if (window.TEST) window.TEST.abMail = { ...m, text: abMailText(b), dateien: (dateien || []).length };
   herunterladen(new Blob([m.eml], { type: "message/rfc822" }), m.name, win);
-  alt.meldung((ordner ? "PDF im Ordner „" + ordner.name + "“ abgelegt. " : "") + "Die Mail geht in Outlook auf.", "gut");
+  alt.meldung((ordner ? "PDF im Ordner „" + ordner.name + "“ abgelegt. " : !ablegen ? "PDF nicht abgelegt. " : "") + "Die Mail geht in Outlook auf.", "gut");
   if (!m.an.length) alt.meldung("Beim Kunden ist keine Mailadresse hinterlegt: bitte in Outlook eintragen.", "warn");
   return m;
 }

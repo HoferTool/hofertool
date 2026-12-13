@@ -78,8 +78,19 @@ with sync_playwright() as p:
       if (!window.__dateien[n] && !(o && o.create)) throw new DOMException('fehlt', 'NotFoundError');
       return { getFile: async () => window.__dateien[n], createWritable: async () =>
       ({ write: async (b) => { window.__abgelegt.push([n, b.size]); window.__dateien[n] = new File([b], n, { type: 'application/pdf' }); }, close: async () => {} }) }; } }; }""")
+    # Abfrage „ablegen?“ (1.1224.0): „Nein“ macht nur die Mail, der Ordner bleibt leer
+    oben().locator("[data-erp-ab-mail]").click()
+    pg.locator(".dialog [data-w='nein']").wait_for(timeout=5000)
+    pruefe("G:\\Auftrag" in pg.locator(".dialog").last.inner_text(), "Abfrage nennt G:\\Auftrag")
+    with pg.expect_download(timeout=30000) as dl0:
+        pg.locator(".dialog [data-w='nein']").click()
+    pruefe(dl0.value.suggested_filename.endswith(".eml") and pg.evaluate("window.__abgelegt.length") == 0, "„Nein“: Mail ja, nichts im Ordner")
+    # Escape bricht ganz ab
+    oben().locator("[data-erp-ab-mail]").click(); pg.locator(".dialog [data-w='ja']").wait_for(timeout=5000)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(800)
+    pruefe(pg.evaluate("window.__abgelegt.length") == 0 and pg.locator(".dialog [data-w]").count() == 0, "Escape: abgebrochen, nichts abgelegt")
     with pg.expect_download(timeout=30000) as dl:
-        oben().locator("[data-erp-ab-mail]").click()
+        oben().locator("[data-erp-ab-mail]").click(); pg.locator(".dialog [data-w='ja']").click()
     name = dl.value.suggested_filename
     eml = open(dl.value.path(), "rb").read().decode("latin-1")
     pruefe(name == "Auftragsbestätigung 2026000640.eml", "Mail-Datei: %s" % name)
@@ -93,7 +104,7 @@ with sync_playwright() as p:
 
     # Verlauf: zweite AB (z.B. Abruf) kommt hinten an die Datei im Ordner, die Mail hat nur die neue
     with pg.expect_download(timeout=30000) as dl3:
-        oben().locator("[data-erp-ab-mail]").click()
+        oben().locator("[data-erp-ab-mail]").click(); pg.locator(".dialog [data-w='ja']").click()
     v = pg.evaluate("TEST.abVerlauf"); s3 = pg.evaluate("TEST.abSeiten")
     pruefe(v and v["vorher"] == 4 and v["gesamt"] == 8 and s3["gesamt"] == 4, "Datei im Ordner um die neue AB erweitert (%s), Mail nur neu (%s)" % (v, s3))
     pruefe(len(pg.evaluate("Object.keys(window.__dateien)")) == 1, "weiterhin eine Datei im Ordner")
@@ -140,7 +151,7 @@ with sync_playwright() as p:
       return { getFile: async () => window.__dateien[n], createWritable: async () =>
       ({ write: async (b) => { window.__abgelegt.push([n, b.size]); window.__dateien[n] = new File([b], n, { type: 'application/pdf' }); }, close: async () => {} }) }; } }; }""")
     with w.expect_download(timeout=30000) as dl2:
-        w.locator("[data-erp-ab-mail]").click()
+        w.locator("[data-erp-ab-mail]").click(); w.locator(".dialog [data-w='ja']").click()
     s2 = pg.evaluate("TEST.abSeiten")
     pruefe(dl2.value.suggested_filename.endswith(".eml") and s2 and s2["gesamt"] == s2["ab"] + 2, "eigenes Fenster: Mail mit Bestellung im PDF: %s" % s2)
     br.close()
