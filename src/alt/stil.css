@@ -20041,3 +20041,7 @@ body.dunkel .liste-fixiert > table > thead th { background-image: linear-gradien
    eigenen Kopf, der Trennstrich am rechten Rand. */
 .liste-fixiert .erp-breite-griff { right: 0; }
 .liste-fixiert .erp-breite-griff::after { left: auto; right: 0; }
+
+/* AB: Feld für die Kundenbestellung im Auftragsfenster (1.1217.0) */
+.erp-ab-bestellung { border-style: dashed !important; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erp-ab-bestellung--da { border-style: solid !important; border-color: #2f7d32 !important; }

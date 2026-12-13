@@ -27,7 +27,10 @@ import { ordnerErlaubt } from "../../teile/sicherung.js";
 // still verweigert (Patrick 13. Dezember 2026: „ich kann den speicherordner nicht wählen“). Auch
 // der gemerkte Ordner wird darum über die IndexedDB dieses Fensters gelesen.
 const ORDNER_SCHLUESSEL = "rechnung-ordner";
-const kannOrdnerIn = (win) => typeof (win || window).showDirectoryPicker === "function";
+// Seit 1.1217.0 auch für die Auftragsbestätigung (abMail.js, eigener Ordner G:\Auftrag):
+// art = { schluessel, id } wählt den gemerkten Ordner; ohne art der Rechnungsordner
+const RE_ART = { schluessel: ORDNER_SCHLUESSEL, id: "hofer-rechnungen" };
+export const kannOrdnerIn = (win) => typeof (win || window).showDirectoryPicker === "function";
 function idbIn(win, art, ...werte) {
   return new Promise((ok, nein) => {
     const r = (win || window).indexedDB.open("hofer-sicherung", 1);
@@ -44,34 +47,34 @@ function idbIn(win, art, ...werte) {
     };
   });
 }
-export async function rechnungOrdnerHolen(win) {
-  try { return (await idbIn(win, "get", ORDNER_SCHLUESSEL)) || null; } catch (f) { return null; }
+export async function rechnungOrdnerHolen(win, art = RE_ART) {
+  try { return (await idbIn(win, "get", art.schluessel)) || null; } catch (f) { return null; }
 }
-export async function rechnungOrdnerWaehlen(win) {
-  const h = await (win || window).showDirectoryPicker({ id: "hofer-rechnungen", mode: "readwrite" });
-  try { await idbIn(win, "put", h, ORDNER_SCHLUESSEL); } catch (f) { /* dann nur bis zum Neuladen */ }
+export async function rechnungOrdnerWaehlen(win, art = RE_ART) {
+  const h = await (win || window).showDirectoryPicker({ id: art.id, mode: "readwrite" });
+  try { await idbIn(win, "put", h, art.schluessel); } catch (f) { /* dann nur bis zum Neuladen */ }
   return h;
 }
-async function ordnerBereit(win) {
+export async function ordnerBereit(win, art = RE_ART) {
   if (!kannOrdnerIn(win)) return null;
-  let h = await rechnungOrdnerHolen(win);
+  let h = await rechnungOrdnerHolen(win, art);
   if (h && (await ordnerErlaubt(h, true)) === "granted") return h;
-  try { h = await rechnungOrdnerWaehlen(win); }
+  try { h = await rechnungOrdnerWaehlen(win, art); }
   catch (e) {
     if (e && e.name !== "AbortError") alt.meldung("Ordner wählen ging nicht: " + (e.message || e), "fehler");
     return null;
   }
   return (await ordnerErlaubt(h, true)) === "granted" ? h : null;
 }
-async function inOrdner(h, name, blob) {
+export async function inOrdner(h, name, blob) {
   const f = await h.getFileHandle(name, { create: true });
   const w = await f.createWritable();
   await w.write(blob); await w.close();
 }
 
-const b64Text = (txt) => btoa(unescape(encodeURIComponent(txt)));
-const zeilen76 = (s) => s.replace(/(.{76})/g, "$1\r\n");
-async function b64Blob(blob) {
+export const b64Text = (txt) => btoa(unescape(encodeURIComponent(txt)));
+export const zeilen76 = (s) => s.replace(/(.{76})/g, "$1\r\n");
+export async function b64Blob(blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -140,7 +143,7 @@ export async function rechnungEml(d, b, blatt, ordner) {
   return { eml, an, name: art + " " + b.nr + ".eml", anhang };
 }
 
-function herunterladen(blob, name, win) {
+export function herunterladen(blob, name, win) {
   const w = win || window;
   const a = w.document.createElement("a");
   a.href = w.URL.createObjectURL(blob); a.download = name;

@@ -609,6 +609,15 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   });
   const [bearbeiten, setBearbeiten] = useState(!b);
   const [laeuft, setLaeuft] = useState(false);
+  // Kundenbestellung zur AB (seit 1.1217.0, abMail.js): hineingezogene PDFs kommen beim Drucken und bei
+  // „PDF + Mail“ ins selbe Dokument unter die AB; nur solange das Fenster offen ist
+  const [abBest, setAbBest] = useState([]);
+  useEffect(() => { if (b && b.typ === "auftrag") import("./abMail.js").catch(() => {}); }, []);
+  const abBestDazu = (liste) => {
+    const neu = [...(liste || [])].filter((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+    if (neu.length) { setAbBest((v) => v.concat(neu)); alt.meldung("Bestellung angehängt: " + neu.map((f) => f.name).join(", "), "gut"); }
+    else alt.meldung("Bitte eine PDF-Datei nehmen.", "warn");
+  };
   const typ = kopf.typ;
   const t = BELEGTYP[typ];
 
@@ -758,7 +767,25 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       : b.typ === "rechnung" || b.typ === "gutschrift" || b.typ === "proforma" ? reDrucken(d, b)
         : b.typ === "bestellung" ? beDrucken(d, b)
           // Beim Auftrag druckt „Drucken“ die Auftragsbestätigung wie im Gewatec (1.935.3)
-          : b.typ === "auftrag" ? abDrucken(d, b) : belegDrucken(d, b))}>Drucken</button>}
+          : b.typ === "auftrag" ? (abBest.length ? abMitBest(d, b, abBest) : abDrucken(d, b)) : belegDrucken(d, b))}>Drucken</button>}
+    {/* AB wie die Rechnung (seit 1.1217.0, Patrick 13. Dezember 2026): Bestellung hineinziehen, dann
+        Drucken oder „PDF + Mail“ (Ordner G:\Auftrag, Outlook) mit der Bestellung unter der AB */}
+    {b && !bearbeiten && b.typ === "auftrag" && !(alt.istExtern && alt.istExtern()) && <>
+      {/* Eigenes Ablegen: das Auftragsfenster kann im eigenen Browserfenster stehen, dort greift dateiAblegen.js nicht */}
+      <label className={"knopf knopf--still erp-ab-bestellung" + (abBest.length ? " erp-ab-bestellung--da" : "")} data-erp-ab-best="" title="Kundenbestellung (PDF) hierher ziehen oder wählen: sie kommt beim Drucken und Mailen unter die AB"
+        onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("datei-ablegen-ziel"); }}
+        onDragLeave={(e) => e.currentTarget.classList.remove("datei-ablegen-ziel")}
+        onDrop={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove("datei-ablegen-ziel"); abBestDazu(e.dataTransfer && e.dataTransfer.files); }}>
+        📎 {abBest.length ? abBest.map((f) => f.name).join(", ") : "Bestellung anhängen"}
+        <input type="file" accept=".pdf,application/pdf" multiple hidden data-erp-ab-best-feld=""
+          onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; abBestDazu(l); }} />
+      </label>
+      {abBest.length > 0 && <button type="button" className="knopf knopf--klein knopf--still" data-erp-ab-best-weg="" title="Angehängte Bestellung wieder entfernen" onClick={() => setAbBest([])}>✕</button>}
+      {typeof window.showDirectoryPicker === "function" && <button type="button" className="knopf knopf--still" data-erp-ab-ordner="" title="Ordner für die PDFs der Auftragsbestätigungen wählen (z.B. G:\Auftrag)"
+        onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { const [{ rechnungOrdnerWaehlen }, { AB_ORDNER }] = await Promise.all([import("./rechnungMail.js"), import("./abMail.js")]); const h = await rechnungOrdnerWaehlen(win, AB_ORDNER); alt.meldung("Ordner für AB: " + h.name, "gut"); } catch (f) { if (f && f.name !== "AbortError") alt.meldung("Ordner wählen ging nicht: " + (f.message || f), "fehler"); } }}>📁 Ordner</button>}
+      <button type="button" className="knopf" data-erp-ab-mail="" title="PDF (mit angehängter Bestellung) im Auftragsordner ablegen und als Mail in Outlook öffnen"
+        onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { await (await import("./abMail.js")).abMailen(d, b, abBest, win); } catch (f) { alt.meldung("Mail ging nicht: " + ((f && f.message) || f), "fehler"); } }}>PDF + Mail</button>
+    </>}
     {/* Rechnung per Mail wie im Gewatec (seit 1.1212.0, rechnungMail.js) */}
     {b && !bearbeiten && (b.typ === "rechnung" || b.typ === "gutschrift") && !(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf" data-erp-re-mail=""
       title="PDF im Rechnungsordner ablegen und als Mail in Outlook öffnen" onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { await (await import("./rechnungMail.js")).rechnungenMailen(d, [b], win); } catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); } }}>PDF + Mail</button>}
@@ -2551,6 +2578,11 @@ function AusLsFenster({ d, zu, neu }) {
 // die rechnungen noch öffnen und anpassen können … ohne sie zu öffnen drucken können. entweder alle
 // oder einzelne anwählen“). Öffnen legt den Beleg über die Liste; nach dem Schliessen ist man wieder
 // hier, mit frisch geladenen Zahlen. Drucken geht über das Druckfenster des Browsers.
+// AB mit angehängter Bestellung drucken (abMail.js)
+async function abMitBest(d, b, dateien) {
+  try { await (await import("./abMail.js")).abMitBestellungDrucken(d, b, dateien); }
+  catch (e) { alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler"); }
+}
 function NeueRechnungenFenster({ start, ids, aussen, zu }) {
   const [d, setD] = useState(start);
   const liste = ids.map((id) => d.belegMap.get(id)).filter(Boolean);

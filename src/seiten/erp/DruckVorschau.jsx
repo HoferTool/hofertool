@@ -15,7 +15,10 @@ import { poolDrucken, poolDruckLaden, poolLebt, druckerKurz } from "../../teile/
 import { druckEinstellungenOeffnen } from "./DruckEinstellungen.jsx";
 
 // Druckfenster des Browsers mit dem Formular (wie vor 1.973.0)
-export function aufGeraetDrucken(html) {
+// seiten (seit 1.1217.0): fertige Seitenbilder mit Beilagen bzw. angehängter Bestellung; vorher
+// gingen die Beilagen über „Auf diesem Gerät drucken“ verloren, gedruckt wurde nur das Formular
+export function aufGeraetDrucken(html, seiten, titel) {
+  if (seiten && seiten.length) html = bilderHtml(seiten, titel || ((html.match(/<title>([^<]*)<\/title>/i) || [])[1] || ""));
   const w = window.open("", "_blank");
   if (!w) { alt.meldung("Das Druckfenster wurde vom Browser blockiert. Bitte Popups für das HoferTool erlauben.", "warn"); return; }
   const mitDruck = /setTimeout\(\(\)=>print\(\)/.test(html) ? html : html.replace("</body>", "<script>setTimeout(()=>print(),400)</script></body>");
@@ -101,6 +104,17 @@ export async function einzelnDrucken(blaetter) {
 // wie für den Pool-Rechner in A4-Seitenbilder zerlegt; so zählt „Seite x / y“ je Rechnung
 // und jede Rechnung beginnt auf einer neuen Seite. Das Fenster geht gleich beim Klick auf,
 // sonst blockiert der Browser es nach dem Vorbereiten als Popup.
+// A4-Seitenbilder als ein Druckblatt (gleicher Aufbau wie mehrereAufGeraetDrucken). Druckt sich
+// selbst, sobald alle Bilder geladen sind. titel = Dateiname beim Drucker „AB“ bzw. „Als PDF speichern“.
+export function bilderHtml(seiten, titel) {
+  return "<!doctype html><html><head><meta charset='utf-8'><title>" + alt.esc(titel || "") + "</title><style>"
+    + "@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}"
+    + ".s{width:210mm;height:296.5mm;overflow:hidden;break-after:page;page-break-after:always}.s:last-child{break-after:auto;page-break-after:auto}"
+    + ".s img{display:block;width:210mm;height:297mm}@media screen{body{background:#e9edf2}.s{margin:10px auto;box-shadow:0 0 6px rgba(0,0,0,.25)}}"
+    + "</style></head><body>" + seiten.map((s) => "<div class='s'><img src='" + s.url + "' alt=''></div>").join("")
+    + "<script>Promise.all([...document.images].map((i)=>i.complete?1:new Promise((r)=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>print(),300))</script></body></html>";
+}
+
 export async function mehrereAufGeraetDrucken(blaetter, titel) {
   const w = window.open("", "_blank");
   if (!w) { alt.meldung("Das Druckfenster wurde vom Browser blockiert. Bitte Popups für das HoferTool erlauben.", "warn"); return false; }
@@ -141,7 +155,7 @@ async function alleSeiten(html, extra) {
   return seiten;
 }
 
-export async function formularDrucken({ html, titel, druck, extra }) {
+export async function formularDrucken({ html, titel, druck, extra, extraDirekt }) {
   // Prüfstand: das fertige Formular als Text nachlesen (die Vorschau zeigt nur Bilder)
   if (typeof window !== "undefined" && window.TEST) window.TEST.letztesFormular = html;
   // Externe drucken nie über den Pool-Rechner (poolDruckerName)
@@ -161,6 +175,17 @@ export async function formularDrucken({ html, titel, druck, extra }) {
   }
   // Druckfenster dieses Geräts ohne Vorschau (Drucker des eigenen PCs wählen, z.B. „AB“)
   if (!druck.drucker && druck.vorschau === false && !extra && imRahmenDrucken(html)) return;
+  // AB mit angehängter Bestellung (seit 1.1217.0): Formular und Bestellung als Seitenbilder in EINEM
+  // Druckauftrag mit dem Titel der AB, damit der Drucker „AB“ (gotomaxx) beides in einer Datei hat
+  if (!druck.drucker && druck.vorschau === false && extra && extraDirekt) {
+    alt.meldung("Formular wird vorbereitet …");
+    const seiten = await alleSeiten(html, extra);
+    if (imRahmenDrucken(bilderHtml(seiten, titel))) {
+      setTimeout(() => seiten.forEach((s) => URL.revokeObjectURL(s.url)), 10 * 60 * 1000);
+      return;
+    }
+    seiten.forEach((s) => URL.revokeObjectURL(s.url));
+  }
   fensterOeffnen((zu) => <Vorschau zu={zu} html={html} titel={titel} druck={druck} extra={extra} />);
 }
 
@@ -190,7 +215,7 @@ function Vorschau({ zu, html, titel, druck, extra }) {
           onClick={() => { zu(); druckEinstellungenOeffnen(); }}>Druckeinstellungen</button>}
         <span className="gf-fuss__luecke" />
         <button type="button" className="knopf" data-erp-vorschau-geraet="" disabled={!!extra && !seiten}
-          onClick={() => { aufGeraetDrucken(html, extra ? seiten : null); if (!extra) zu(); }}>Auf diesem Gerät drucken</button>
+          onClick={() => { aufGeraetDrucken(html, extra ? seiten : null, titel); if (!extra) zu(); }}>Auf diesem Gerät drucken</button>
         {druck.drucker && <label className="erp-vorschau__kopien">Kopien
           <input type="number" min="1" max="20" value={kopien} data-erp-vorschau-kopien=""
             onChange={(e) => setKopien(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} /></label>}

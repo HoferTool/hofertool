@@ -1,0 +1,157 @@
+// =================================================================
+//  AUFTRAGSBESTÄTIGUNG MIT BESTELLUNG DRUCKEN UND MAILEN (seit 1.1217.0)
+//  Patrick 13. Dezember 2026: „können wir die ab auch gleich machen wie die
+//  rechnung mit dem druckvorgang? ich müsste einfach bei der ab vor dem druck
+//  noch per drag and drop die bestellung reinziehen können. diese müsste dann
+//  beim druck, bevor das mail erzeugt wird an die ab angehängt (ins selbe
+//  dokument darunter) werden. und auch so abgespeichert nach G Auftrag“.
+//  Wie bei der Rechnung (rechnungMail.js): „PDF + Mail“ legt das PDF im
+//  gewählten Ordner ab (eigener Ordner, einmal je Gerät, z.B. G:\Auftrag)
+//  und lädt eine .eml-Datei, die Outlook als fertige Nachricht öffnet.
+//  „Drucken“ geht weiter über den Drucker „AB“ (gotomaxx) bzw. die
+//  Druckeinstellungen, die Bestellung dann im selben Druckauftrag.
+// =================================================================
+import { jsPDF } from "jspdf";
+import { alt } from "../../bruecke.jsx";
+import { formularSeiten } from "./formularSeiten.js";
+import { datumText } from "../../daten/erp.js";
+import { ordnerBereit, kannOrdnerIn, inOrdner, b64Text, zeilen76, b64Blob, herunterladen } from "./rechnungMail.js";
+
+export const AB_ORDNER = { schluessel: "ab-ordner", id: "hofer-auftrag" };
+
+// Empfänger: Ansprechpartner aus „Ihr Zeichen“ (mit Mail), sonst die allgemeine Mail des Kunden
+export function abEmpfaenger(d, b) {
+  const pd = ((d.partnerMap.get(b.partner_id) || {}).daten) || {};
+  const zeichen = String((b.daten || {}).zeichen || "").trim().toLowerCase();
+  const k = zeichen && (pd.kontakte || []).find((x) => x && x.mail && String(x.name || "").trim().toLowerCase() === zeichen);
+  const roh = (k && k.mail) || pd.mail || pd.rechnung_mail || "";
+  return String(roh).split(/[;,\s]+/).filter((x) => x.includes("@"));
+}
+
+export const abName = (b) => "Auftragsbestätigung " + b.nr;
+
+export function abMailText(b) {
+  const bd = b.daten || {};
+  const name = (alt.meinName && alt.meinName()) || "";
+  return "Sehr geehrte Damen und Herren,\n\n"
+    + "besten Dank für Ihre Bestellung" + (bd.ihre_nr ? " " + bd.ihre_nr : "") + ". "
+    + "Anbei erhalten Sie unsere Auftragsbestätigung " + b.nr + " vom " + datumText(b.datum) + ".\n\n"
+    + "Mit freundlichen Grüssen\n"
+    + (name ? name + "\n" : "")
+    + "Hofer + Co Präzisionsdrehteile AG\n";
+}
+
+// Bestell-PDFs als A4-Seitenbilder (für Druck und Vorschau, gleiche Form wie formularSeiten)
+async function bestellSeiten(dateien) {
+  if (!dateien || !dateien.length) return [];
+  const { pdfjs } = await import("../../teile/PdfAnsicht.jsx");
+  const lib = await pdfjs();
+  const B = 1240, H = 1754; // A4 mit 150 Punkten je Zoll
+  const seiten = [];
+  for (const f of dateien) {
+    const aufgabe = lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false });
+    const doc = await aufgabe.promise;
+    try {
+      for (let i = 1; i <= doc.numPages; i++) {
+        const seite = await doc.getPage(i);
+        const v0 = seite.getViewport({ scale: 1 });
+        // Querformat drehen, damit es das A4-Blatt füllt
+        const quer = v0.width > v0.height;
+        const v = seite.getViewport({ scale: Math.min(B / (quer ? v0.height : v0.width), H / (quer ? v0.width : v0.height)), rotation: quer ? 90 : 0 });
+        const c = document.createElement("canvas"); c.width = Math.floor(v.width); c.height = Math.floor(v.height);
+        await seite.render({ canvasContext: c.getContext("2d"), viewport: v, canvas: c, intent: "print" }).promise;
+        const a4 = document.createElement("canvas"); a4.width = B; a4.height = H;
+        const g = a4.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, B, H);
+        g.drawImage(c, Math.round((B - c.width) / 2), Math.round((H - c.height) / 2));
+        seiten.push({ blob: await new Promise((ok) => a4.toBlob(ok, "image/jpeg", 0.9)) });
+      }
+    } finally { aufgabe.destroy(); }
+  }
+  return seiten;
+}
+
+// Ein PDF: AB oben, die Bestellung(en) darunter mit ihren Originalseiten (pdf-lib, bleibt scharf)
+export async function abGesamtPdf(html, dateien) {
+  const seiten = await formularSeiten(html);
+  let abBlob;
+  try {
+    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+    for (let i = 0; i < seiten.length; i++) {
+      if (i) doc.addPage("a4", "portrait");
+      doc.addImage(new Uint8Array(await seiten[i].blob.arrayBuffer()), "JPEG", 0, 0, 210, 297, undefined, "FAST");
+    }
+    abBlob = doc.output("blob");
+  } finally { seiten.forEach((s) => URL.revokeObjectURL(s.url)); }
+  if (!dateien || !dateien.length) return abBlob;
+  const { PDFDocument } = await import("pdf-lib");
+  const ziel = await PDFDocument.load(await abBlob.arrayBuffer());
+  for (const f of dateien) {
+    const quelle = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true });
+    (await ziel.copyPages(quelle, quelle.getPageIndices())).forEach((p) => ziel.addPage(p));
+  }
+  if (window.TEST) window.TEST.abSeiten = { ab: seiten.length, gesamt: ziel.getPageCount() };
+  return new Blob([await ziel.save()], { type: "application/pdf" });
+}
+
+// Dateiname mit Umlaut im Mail-Kopf als UTF-8-Wort (Outlook zeigt ihn so richtig an)
+const kopfWort = (t) => "=?UTF-8?B?" + b64Text(t) + "?=";
+
+export async function abEml(d, b, html, dateien, ordner) {
+  const an = abEmpfaenger(d, b);
+  const pdf = await abGesamtPdf(html, dateien);
+  const anhang = abName(b) + ".pdf";
+  if (ordner) await inOrdner(ordner, anhang, pdf);
+  const bd = b.daten || {};
+  const betreff = abName(b) + (bd.ihre_nr ? " zu Ihrer Bestellung " + bd.ihre_nr : "");
+  const g = "----=_Hofer_AB" + Date.now() + Math.random().toString(36).slice(2, 8);
+  const eml = [
+    "To: " + an.join(", "),
+    "Subject: " + kopfWort(betreff),
+    "X-Unsent: 1",
+    "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="' + g + '"',
+    "",
+    "--" + g,
+    'Content-Type: text/plain; charset="utf-8"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    zeilen76(b64Text(abMailText(b).replace(/\r?\n/g, "\r\n"))),
+    "",
+    "--" + g,
+    'Content-Type: application/pdf; name="' + kopfWort(anhang) + '"',
+    'Content-Disposition: attachment; filename="' + kopfWort(anhang) + '"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    zeilen76(await b64Blob(pdf)),
+    "",
+    "--" + g + "--",
+    "",
+  ].join("\r\n");
+  return { eml, an, name: abName(b) + ".eml", anhang, groesse: pdf.size };
+}
+
+export async function abMailen(d, b, dateien, win) {
+  const ordner = (window.TEST && window.TEST.abOrdner !== undefined) ? window.TEST.abOrdner : await ordnerBereit(win, AB_ORDNER);
+  if (!ordner && kannOrdnerIn(win) && !window.TEST) alt.meldung("Ohne Ordner: das PDF wird nicht abgelegt, nur die Mail vorbereitet.", "warn");
+  alt.meldung("Auftragsbestätigung wird vorbereitet …");
+  const { abHtml } = await import("./formulare.js");
+  const blatt = await abHtml(d, b);
+  const m = await abEml(d, b, blatt.html, dateien, ordner);
+  if (window.TEST) window.TEST.abMail = { ...m, text: abMailText(b), dateien: (dateien || []).length };
+  herunterladen(new Blob([m.eml], { type: "message/rfc822" }), m.name, win);
+  alt.meldung((ordner ? "PDF im Ordner „" + ordner.name + "“ abgelegt. " : "") + "Die Mail geht in Outlook auf.", "gut");
+  if (!m.an.length) alt.meldung("Beim Kunden ist keine Mailadresse hinterlegt: bitte in Outlook eintragen.", "warn");
+  return m;
+}
+
+// Drucken wie bisher (Druckeinstellungen „ab“), die Bestellung kommt im selben Druckauftrag dazu
+export async function abMitBestellungDrucken(d, b, dateien) {
+  const [{ abHtml }, { formularDrucken }, { druckEinstLaden, druckFuer }] = await Promise.all([
+    import("./formulare.js"), import("./DruckVorschau.jsx"), import("./druckEinst.js")]);
+  const blatt = await abHtml(d, b);
+  let druck = druckFuer(await druckEinstLaden(), blatt.form);
+  if (alt.istExtern && alt.istExtern()) druck = { ...druck, drucker: "" };
+  const extra = dateien && dateien.length ? () => bestellSeiten(dateien) : undefined;
+  await formularDrucken({ html: blatt.html, titel: blatt.titel, druck, extra, extraDirekt: true });
+}

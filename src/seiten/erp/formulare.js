@@ -852,6 +852,13 @@ function lsDruckenBlatt(d, b) {
 // =================================================================
 const SP_AB = [18, 58, 5, 217, 36, 57, 90];
 export const abDrucken = sicher(abDruckenBlatt);
+// AB als fertige Formular-HTML ohne Druck (seit 1.1217.0, abMail.js: Bestellung anhängen, PDF + Mail)
+export async function abHtml(d, b) {
+  try { await formularEinstellungenLaden(); } catch (e) { /* Standardtexte */ }
+  fangen = {};
+  try { abDruckenBlatt(d, b); return { html: fangen.html, titel: fangen.titel || ("Auftragsbestätigung " + b.nr), form: fangen.form || "ab" }; }
+  finally { fangen = null; }
+}
 function abDruckenBlatt(d, b) {
   const bd = b.daten || {};
   const { p, an, tel, fax, kontakt } = partnerInfo(d, b, bd.rechnung_an);
