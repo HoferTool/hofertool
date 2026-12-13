@@ -91,6 +91,26 @@ with sync_playwright() as p:
     # Entfernen
     oben().locator("[data-erp-ab-best-weg]").click(); pg.wait_for_timeout(200)
     pruefe("Bestellung anhängen" in oben().locator("[data-erp-ab-best]").inner_text(), "Bestellung wieder entfernt")
+
+    # Auftrag im eigenen Browserfenster: die Datei gehört dorthin (Fehler „`pdf` must be of type …“, 1.1217.1)
+    body2 = body + ";\nTEST.eigenesFenster = true;\n"
+    pg.unroute("**/cdn.jsdelivr.net/**")
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=body2))
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded"); pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+    pg.click("[data-erp-reiter='auftrag']"); pg.wait_for_timeout(300)
+    with pg.expect_popup() as po: pg.locator("[data-erp-zeile='ab1'], [data-erp-zeile^='ab1:']").first.click()
+    w = po.value; w.wait_for_selector("[data-erp-ab-best]", timeout=10000)
+    w.locator("[data-erp-ab-best]").evaluate("""(el, b) => { const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array(b)], 'Bestellung.pdf', { type: 'application/pdf' }));
+      el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }""", daten)
+    w.wait_for_timeout(300)
+    pg.evaluate("""() => { window.__abgelegt = []; TEST.abSeiten = null; TEST.abOrdner = { name: 'Auftrag', getFileHandle: async (n) => ({ createWritable: async () =>
+      ({ write: async (b) => window.__abgelegt.push([n, b.size]), close: async () => {} }) }) }; }""")
+    with w.expect_download(timeout=30000) as dl2:
+        w.locator("[data-erp-ab-mail]").click()
+    s2 = pg.evaluate("TEST.abSeiten")
+    pruefe(dl2.value.suggested_filename.endswith(".eml") and s2 and s2["gesamt"] == s2["ab"] + 2, "eigenes Fenster: Mail mit Bestellung im PDF: %s" % s2)
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

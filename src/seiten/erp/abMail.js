@@ -49,7 +49,7 @@ async function bestellSeiten(dateien) {
   const B = 1240, H = 1754; // A4 mit 150 Punkten je Zoll
   const seiten = [];
   for (const f of dateien) {
-    const aufgabe = lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false });
+    const aufgabe = lib.getDocument({ data: hier(await f.arrayBuffer()), isEvalSupported: false });
     const doc = await aufgabe.promise;
     try {
       for (let i = 1; i <= doc.numPages; i++) {
@@ -71,6 +71,8 @@ async function bestellSeiten(dateien) {
   return seiten;
 }
 
+const hier = (buf) => { const a = new Uint8Array(buf.byteLength); a.set(new Uint8Array(buf)); return a; };
+
 // Ein PDF: AB oben, die Bestellung(en) darunter mit ihren Originalseiten (pdf-lib, bleibt scharf)
 export async function abGesamtPdf(html, dateien) {
   const seiten = await formularSeiten(html);
@@ -87,7 +89,10 @@ export async function abGesamtPdf(html, dateien) {
   const { PDFDocument } = await import("pdf-lib");
   const ziel = await PDFDocument.load(await abBlob.arrayBuffer());
   for (const f of dateien) {
-    const quelle = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true });
+    // Kopie in diesem Fenster: die Datei kommt oft aus dem eigenen Browserfenster des Auftrags, ihr
+    // ArrayBuffer gehört dorthin und pdf-lib erkennt ihn nicht (Patrick 13. Dezember 2026:
+    // „`pdf` must be of type … but was actually of type NaN“)
+    const quelle = await PDFDocument.load(hier(await f.arrayBuffer()), { ignoreEncryption: true });
     (await ziel.copyPages(quelle, quelle.getPageIndices())).forEach((p) => ziel.addPage(p));
   }
   if (window.TEST) window.TEST.abSeiten = { ab: seiten.length, gesamt: ziel.getPageCount() };
