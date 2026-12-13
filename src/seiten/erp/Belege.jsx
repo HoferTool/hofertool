@@ -34,6 +34,7 @@ import { useGewatecBelege, useGwAn, gwBelege, gwArtikel, gwListenZeilen, gwBeste
 import { vsZeile } from "./faDaten.js";
 import { teilegewichtFragen } from "../../daten/teilegewicht.js";
 import { PreisFeld } from "./PreisVorschlag.jsx";
+import { BelegVerlauf, useErsteller } from "./BelegVerlauf.jsx";
 
 const heute = () => new Date().toISOString().slice(0, 10);
 const mitPreis = (typ) => typ !== "lieferschein" && typ !== "fertigung";
@@ -715,6 +716,9 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   // Knöpfe. Bearbeiten bleibt ein eigener Schritt, damit niemand aus
   // Versehen einen gebuchten Beleg ändert.
   const [reiter, setReiter] = useState("positionen");
+  // Ersteller im Kopf, Verlauf im eigenen Reiter (seit 1.1215.0, Patrick 13. Dezember 2026:
+  // „ich will irgendwo in den formularen sehen, wer der ersteller ist und wer was bearbeitet hat“)
+  const ersteller = useErsteller(b);
   const basis = useRef(bearbeiten ? standText([kopf, pos]) : "");
   const bearbeitenStarten = () => { basis.current = standText([kopf, pos]); setBearbeiten(true); };
   const geaendert = bearbeiten && standText([kopf, pos]) !== basis.current;
@@ -743,6 +747,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       {/* FA aus der Planwand (seit 1.907.0, sql/erp-fa-aus-planwand.sql): Maschine und Stand beim Übernehmen */}
       {typ === "fertigung" && kopf.daten.planwand && <KF label="Planwand" nurLesen wert={"Maschine " + (kopf.daten.planwand.maschine || kopf.daten.planwand.maschine_nr || "–")
         + " · " + ({ geplant: "geplant", ruesten: "rüsten", laeuft: "läuft", fertig: "fertig" }[kopf.daten.planwand.stand] || kopf.daten.planwand.stand || "")} />}
+      <KF label="Erstellt von" nurLesen wert={ersteller} menue={[["Verlauf ansehen", () => setReiter("verlauf")]]} />
       {bezug && <KF label="Aus" nurLesen wert={BELEGTYP[bezug.typ].name + " " + bezug.nr}
         menue={[[BELEGTYP[bezug.typ].name + " " + bezug.nr + " öffnen", () => belegOeffnen(d, aussen, bezug)]]} />}
     </>;
@@ -783,7 +788,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       : <button className="knopf knopf--haupt" data-erp-bearbeiten="" onClick={bearbeitenStarten}>Bearbeiten</button>}
   </>;
   return (
-    <GFenster titel={titel} kopf={kopfTeil} reiter={[["positionen", "Positionen"], ["kopf", "Kopfdaten"]]} aktiv={reiter} setAktiv={setReiter}
+    <GFenster titel={titel} kopf={kopfTeil} reiter={[["positionen", "Positionen"], ["kopf", "Kopfdaten"], ...(b ? [["verlauf", "Verlauf"]] : [])]} aktiv={reiter} setAktiv={setReiter}
       fuss={fuss} zu={schliessen} attr={{ "data-erp-beleg": b ? b.nr : "neu", "data-erp-typ": b ? b.typ : "" }}>
       {reiter === "positionen" && <>
         <Positionen d={d} kopf={kopf} pos={pos} setPos={setPos} bearbeiten={bearbeiten} b={b} aussen={aussen} frisch={frisch} starten={bearbeitenStarten} startFokus={fokusPos} />
@@ -799,6 +804,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       {reiter === "kopf" && (bearbeiten
         ? <KopfFelder d={d} kopf={kopf} setKopf={setKopf} setDaten={setDaten} teil="rest" />
         : <KopfAnsicht d={d} b={b} />)}
+      {reiter === "verlauf" && b && <BelegVerlauf d={d} b={b} />}
       {partner && partner.daten && partner.daten.hinweis && <p className="klein">Hinweis Partner: {partner.daten.hinweis}</p>}
     </GFenster>
   );
