@@ -6,6 +6,7 @@
 // Erledigtes kann den Gewatec-Verlauf (erp_belege_gewatec) mitnehmen; der hat keine Termine.
 import { useState, useMemo, useEffect, useRef } from "react";
 import { alt } from "../../bruecke.jsx";
+import { erpZugang } from "../../daten/erpRechte.js";
 import { useGemerkt } from "../../bruecke.jsx";
 import { teilMerken } from "../../teile/wiederherstellen.js";
 import { briefBlatt } from "../../teile/briefkopf.js";
@@ -645,7 +646,8 @@ function Umsatz({ d }) {
         <input value={uf.artikel} onChange={setU("artikel")} data-umsatz-filter="artikel" placeholder="Nr., Bezeichnung, Zeichnung" style={{ maxWidth: 200 }} /></label>
       <MaschinenWahl liste={maschinen} wahl={mAuswahl} setWahl={(w) => setUf((x) => ({ ...x, maschinen: w }))} />
       {mitFilter && <button className="knopf knopf--klein" data-umsatz-filter-weg="" onClick={() => setUf({ ...UMSATZ_FILTER_LEER })}>Filter weg</button>}
-      {alt.istAdmin && alt.istAdmin() && <button className="knopf knopf--klein" data-umsatz-budget="" onClick={budgetAendern}>Budget {jahr}</button>}
+      {/* Budget ist eine Einstellung: alle mit ERP-Zugang (seit 1.1210.0) */}
+      {erpZugang(alt.profil) && <button className="knopf knopf--klein" data-umsatz-budget="" onClick={budgetAendern}>Budget {jahr}</button>}
       <button className="knopf knopf--klein" onClick={drucken}>Drucken</button>
       {gw.laedt && <span className="klein">Gewatec lädt …</span>}
       {gw.fehlt && <span className="klein">Gewatec-Verlauf auf dem Server noch nicht eingerichtet, frühere Jahre fehlen.</span>}

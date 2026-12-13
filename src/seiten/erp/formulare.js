@@ -499,7 +499,7 @@ export const DRUCK_FORMULARE = [["re", "Rechnung"], ["ls", "Lieferschein"], ["ab
 //  für Formulare zum Anpassen“; die Texte hat er im Gewatec über
 //  Crystal Reports gesteuert). Je Formular: feste Texte ändern oder
 //  ausschalten, Schriftgrösse, Strichcode und Bankverbindung ein/aus.
-//  Gespeichert in app_config.formulare (nur Admin schreibt).
+//  Gespeichert in app_config.formulare (alle mit ERP-Zugang schreiben, seit 1.1210.0).
 //  Platzhalter in den Texten: {nr} {datum} {name} {kunde}
 // =================================================================
 export const FORMULARE = [["re", "Rechnung"], ["ls", "Lieferschein"], ["ab", "Auftragsbestätigung"], ["be", "Bestellung"], ["an", "Angebot"]];
