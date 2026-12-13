@@ -30,7 +30,8 @@ export function aufGeraetDrucken(html) {
 // Gerät“ und Vorschau „nein“, geht darum gleich das Druckfenster auf. Ein unsichtbarer Rahmen
 // statt window.open, weil der Browser ein neues Fenster nach dem Vorbereiten als Popup sperrt;
 // iPad und iPhone drucken aus einem Rahmen nicht, dort bleibt die Vorschau.
-export function imRahmenDrucken(html) {
+// fertig (seit 1.1212.0): wird gerufen, wenn das Druckfenster zu ist (für mehrere nacheinander)
+export function imRahmenDrucken(html, fertig) {
   const tipp = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (tipp) return false;
   // Im abgelösten Auftragsfenster (eigenes Browserfenster) den Rahmen dort einhängen,
@@ -54,15 +55,44 @@ export function imRahmenDrucken(html) {
   if (formTitel) {
     dok.title = formTitel;
     zurueck = () => { if (dok.title === formTitel) dok.title = vorherTitel; zurueck = () => {}; };
-    r.addEventListener("load", () => { try { r.contentWindow.addEventListener("afterprint", () => zurueck()); } catch (e) { /* egal */ } });
     setTimeout(() => zurueck(), 5 * 60 * 1000);
   }
+  let einmal = false;
+  const durch = () => { zurueck(); if (fertig && !einmal) { einmal = true; fertig(); } };
+  r.addEventListener("load", () => { try { r.contentWindow.addEventListener("afterprint", durch); } catch (e) { /* egal */ } });
   dok.body.appendChild(r);
   try { dok.defaultView.focus(); } catch (e) { /* egal */ }
   // Rahmen später wegräumen; print() blockiert, bis das Druckfenster zu ist
   setTimeout(() => { try { r.remove(); } catch (e) { /* egal */ } }, 10 * 60 * 1000);
-  if (window.TEST) window.TEST.rahmenDruck = (window.TEST.rahmenDruck || 0) + 1;
+  if (window.TEST) {
+    window.TEST.rahmenDruck = (window.TEST.rahmenDruck || 0) + 1;
+    (window.TEST.rahmenTitel = window.TEST.rahmenTitel || []).push(formTitel);
+    // Prüfstand: kein echtes Druckfenster, gleich weiter
+    if (fertig) setTimeout(durch, 50);
+  }
   return true;
+}
+
+// Mehrere Formulare je als EIGENER Druckauftrag (seit 1.1212.0, Patrick 13. Dezember 2026: „wenn ich
+// alle drucke, geht ein dokument mit dem nahmen 2 rechnungen auf. das ist falsch. es müssen die
+// rechnungen separat mit der rechnungsnummer als dateinamen generiert werden“). Der Drucker
+// „Rechnungen“ bzw. „Als PDF speichern“ macht so je Rechnung eine Datei mit ihrem Titel
+// („Rechnung 2026009634“). Der Browser zeigt je Auftrag ein Druckfenster; das nächste geht auf,
+// sobald das vorherige zu ist. iPad/iPhone drucken nicht aus einem Rahmen: dort wie bisher alles
+// in einem Fenster.
+export async function einzelnDrucken(blaetter) {
+  let n = 0;
+  for (const b of blaetter) {
+    const ok = await new Promise((fertig) => {
+      // Sicherheitsnetz: geht afterprint verloren, nach 10 Minuten trotzdem weiter
+      const t = setTimeout(() => fertig(true), 10 * 60 * 1000);
+      if (!imRahmenDrucken(b.html, () => { clearTimeout(t); fertig(true); })) { clearTimeout(t); fertig(false); }
+    });
+    if (!ok) return n ? n : mehrereAufGeraetDrucken(blaetter, blaetter.length + " Formulare").then(() => blaetter.length);
+    n++;
+    await new Promise((w) => setTimeout(w, 400));
+  }
+  return n;
 }
 
 // Mehrere Formulare als EIN Druckauftrag im Druckfenster des Browsers (seit 1.1203.0,
