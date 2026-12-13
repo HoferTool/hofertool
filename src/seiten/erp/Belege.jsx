@@ -1235,12 +1235,14 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
               {typ === "auftrag" && b && p.id && p.artikel_id && b.status !== "storniert" && <button type="button" className="knopf knopf--klein" data-erp-pos-ls=""
                 title="Lieferschein nur für diese Position"
                 onClick={async () => { const n = await frisch(); fensterOeffnen((zu2) => <LieferscheinFenster d={n} b={b} nurPos={p.id} zu={zu2} fertig={frisch} aussen={aussen} />); }}>Liefern</button>}
+              {/* Text in derselben Zeile wie Menge und Preis (1.1223.0, Patrick 13. Dezember 2026:
+                  „positionen in der höhe kompakter“); auf schmalen Geräten bricht er um */}
+              <Feld f={{ name: "text", label: "Text (ohne Artikel: freie Position)" }} wert={p.text} setzen={(w) => setzen(i, "text", w)} />
             </div>
-            <Feld f={{ name: "text", label: "Text (ohne Artikel: freie Position)", breit: true }} wert={p.text} setzen={(w) => setzen(i, "text", w)} />
             {typ === "bestellung" && <Feld f={{ name: "vorschrift", label: "Bearbeitungsvorschrift", typ: "textarea", breit: true }}
               wert={p.daten.vorschrift || ""} setzen={(w) => setzen(i, "daten", { ...p.daten, vorschrift: w })} />}
             {typ === "auftrag" && <UnterposEdit d={d} p={p} setzen={(liste) => setzen(i, "daten", { ...p.daten, unterpos: liste })} />}
-            {(lpModus || (p.daten.abrufe || []).length > 0) && <div className="erp-feld--breit"><div className="lp-legende">Lieferplan</div>
+            {(lpModus || (p.daten.abrufe || []).length > 0) && <div className="erp-feld--breit erp-pos__lp">
               <LieferplanAnsicht d={d} aussen={aussen} p={p} typ={typ} ohneMenge={lpModus}
                 zeilen={(p.daten.abrufe || []).map((x) => ({ ...x, kw: x.kw || (x.termin ? kwText(x.termin) : ""), menge: x.menge ?? "" }))}
                 setZeilen={(z) => {

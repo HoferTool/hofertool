@@ -20072,3 +20072,48 @@ body.dunkel .rm-eingang__pos { background: #1f2630; border-color: #3a4452; }
 body.dunkel .rm-eingang__liste td { border-color: #3a4452; }
 body.dunkel .rm-eingang__fehler { color: #ff8a80 !important; }
 .rm-eingang__liste .rm-eingang__ls { white-space: nowrap; }
+
+/* Block „1.1223.0“: Positionen in Belegen niedriger (Patrick 13. Dezember 2026:
+   „kannst du positionen in der höhe kompakter machen?“). Gilt nur für die Karten
+   im Bearbeiten: kleinere Abstände, niedrigere Felder, Text in der Mengen-Zeile,
+   „+ Unterposition“ als kleiner Knopf, Summen als schmale Leiste. Auf Touch-Geräten
+   bleiben die Felder etwas höher, damit sie sich gut antippen lassen. */
+.erp-liste .erp-pos { padding: 0 8px 6px; margin-bottom: 10px; }
+.erp-liste .erp-pos .erp-pos__kopf { margin: 0 -8px 6px; padding: 3px 8px; gap: 8px; }
+.erp-pos__kopf .knopf { padding: 2px 9px; min-height: 26px; line-height: 1.1; }
+.erp-pos__nr { font-size: 12px; padding: 1px 8px; }
+.erp-liste .erp-pos .erp-liste__zeile { gap: 4px 8px; margin-bottom: 4px; }
+.erp-pos .feld { margin-bottom: 0; }
+.erp-pos .feld > span { margin-bottom: 1px; font-size: 12px; line-height: 1.25; }
+.erp-pos .feld input:not([type="checkbox"]), .erp-pos .feld select, .erp-pos .erp-feld-nurlesen,
+.erp-pos .lp-tab input:not([type="checkbox"]) {
+  height: 28px; min-height: 28px; padding: 2px 7px; font-size: 14px; line-height: 22px; }
+.erp-pos .erp-feld-nurlesen { display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.erp-pos .erp-liste__zeile > .erp-feld:has(> [data-erp-feld="menge"]) { flex: 0 1 110px; }
+.erp-pos .erp-liste__zeile > .erp-feld:has(> [data-erp-feld="einheit"]) { flex: 0 1 70px; }
+.erp-pos .erp-liste__zeile > .erp-feld:has(> [data-erp-feld="pe"]) { flex: 1 1 120px; max-width: 170px; }
+.erp-pos .erp-liste__zeile > .erp-feld:has(> [data-erp-feld="text"]) { flex: 3 1 220px; }
+.erp-pos .erp-liste__zeile > .erp-feld:has(> [data-erp-feld="preis"]) { flex: 1 1 90px; }
+.erp-pos .erp-liste__zeile > [data-erp-pos-ls] { order: 99; height: 28px; min-height: 28px; padding: 0 12px; }
+/* Unterpositionen: „+ Unterposition“ klein und links statt über die ganze Breite */
+.erp-pos .erp-up--edit { margin-top: 4px; gap: 4px; }
+.erp-pos .erp-up--edit > [data-erp-up-neu] { align-self: flex-start; padding: 2px 10px; min-height: 26px; font-size: 13px; }
+.erp-pos .erp-up--edit .erp-liste__zeile { margin-bottom: 0; }
+.erp-pos .lp-legende { margin: 0 0 2px; font-size: 12px; }
+/* Lieferplan */
+.erp-pos .erp-pos__lp { margin-top: 6px; }
+.erp-pos .lp { gap: 5px; }
+.erp-pos .lp-seiten { gap: 8px; }
+.erp-pos .lp-titel { font-size: 12px; margin-bottom: 2px; }
+.erp-pos .lp-tab th, .erp-pos .lp-tab td { padding-top: 3px; padding-bottom: 3px; }
+.erp-pos .lp-tab .knopf { padding: 1px 8px; min-height: 26px; }
+.erp-pos .lp .gf-knoepfe { margin: 4px 0 0; gap: 8px; align-items: center; }
+.erp-pos .lp [data-erp-lp-neu] { padding: 2px 10px; min-height: 26px; font-size: 13px; }
+.erp-pos .lp-summen { display: flex; flex-wrap: wrap; gap: 4px; }
+.erp-pos .lp-summen > div > span { white-space: nowrap; }
+.erp-pos .lp-summen > div { flex: 1 1 130px; padding: 2px 8px; font-size: 12px; align-items: baseline; }
+@media (pointer: coarse) {
+  .erp-pos .feld input:not([type="checkbox"]), .erp-pos .feld select, .erp-pos .erp-feld-nurlesen,
+  .erp-pos .lp-tab input:not([type="checkbox"]), .erp-pos .erp-liste__zeile > [data-erp-pos-ls] { height: 34px; min-height: 34px; font-size: 16px; }
+  .erp-pos__kopf .knopf, .erp-pos .erp-up--edit > [data-erp-up-neu], .erp-pos .lp [data-erp-lp-neu], .erp-pos .lp-tab .knopf { min-height: 32px; }
+}
