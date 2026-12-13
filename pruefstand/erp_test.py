@@ -98,10 +98,13 @@ with sync_playwright() as p:
     neuer_beleg(pg, "bestellung", "l1", "X8CrNiS18-9 rd 12", "100")
     be = [b for b in tabelle(pg, "erp_belege") if b["typ"] == "bestellung"]
     pruefe(len(be) == 1 and be[0]["nr"] == "2026000001", "Bestellung gespeichert: %s" % [b["nr"] for b in be])
-    oben(pg).locator("[data-erp-aktion='we']").click(); pg.wait_for_selector("[data-erp-wepos]")
-    pg.locator(".dialog [data-erp-ja]").last.click(); pg.wait_for_timeout(800)
-    we = [x for x in tabelle(pg, "erp_bewegungen") if x["art"] == "eingang"]
-    pruefe(len(we) == 1 and we[0]["menge"] == 100 and we[0]["charge"].startswith("WE-2026000001-"), "Wareneingang gebucht: %s" % we)
+    # Rohmaterial läuft seit 1.1221.1 ohne Lagerbuchung: kein Knopf „Wareneingang buchen“, nur „Rohmaterial-Eingang“
+    pruefe(oben(pg).locator("[data-erp-aktion='we']").count() == 0 and oben(pg).locator("[data-erp-aktion='rm-eingang']").count() == 1,
+           "Rohmaterial-Bestellung: nur Rohmaterial-Eingang, kein Lager-Wareneingang")
+    # Bestand für die Materialentnahme weiter unten wie aus dem Lagerabgleich
+    pg.evaluate("""() => { const p = TEST.daten.erp_positionen.find(x => x.beleg_id === TEST.daten.erp_belege.find(b => b.typ === 'bestellung').id);
+      TEST.daten.erp_bewegungen.push({ id: 'we-test', artikel_id: p.artikel_id, lager_id: (TEST.daten.erp_lager[0] || {}).id || null, charge: 'WE-2026000001-10',
+        menge: 100, art: 'eingang', beleg_id: p.beleg_id, position_id: p.id, created_at: new Date().toISOString() }); }""")
     pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(300)
 
     # Auftrag Index B

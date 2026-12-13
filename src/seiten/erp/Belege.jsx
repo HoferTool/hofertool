@@ -1883,13 +1883,19 @@ function Aktionen({ d, b, aussen, frisch }) {
       const n = await frisch(); const { ZaFenster } = await import("./ZaFenster.jsx");
       fensterOeffnen((zu) => <ZaFenster d={n} zuBe={n.belegMap.get(b.id) || b} zu={zu} fertig={frisch} aussen={aussen} />); })}>{text("zapos", "Positionen hinzufügen")}</button>);
   }
-  if (b.typ === "bestellung" && offen) {
+  // Rohmaterial läuft ohne Lagerbuchung (Patrick 13. Dezember 2026: „im erp bei wareneingang buchen ist immer
+  // noch der knopf fürs lager“): bei Rohmaterial-Bestellungen nur „Rohmaterial-Eingang“, sonst wie bisher
+  const rohBestellung = b.typ === "bestellung" && (() => {
+    const arten = (d.posJe.get(b.id) || []).map((p) => (d.artikelMap.get(p.artikel_id) || {}).art).filter(Boolean);
+    return arten.includes("rohmaterial") && !arten.includes("hofer");
+  })();
+  if (b.typ === "bestellung" && offen && !rohBestellung) {
     k.push(<button key="we" className="knopf" data-erp-aktion="we" disabled={!!laeuft} onClick={los("we", async () => { const n = await frisch(); fensterOeffnen((zu) =>
       <EingangFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("we", "Wareneingang buchen")}</button>);
   }
   // Rohmaterial-Eingang ohne Lagerbuchung (seit 1.1221.0, Patrick 13. Dezember 2026: „den button soll es auch
   // im erp geben in der bestellung“), dasselbe Fenster wie in der Planwand; auch bei Gewatec-Bestellungen
-  if (b.typ === "bestellung" && b.status !== "storniert") {
+  if (rohBestellung && b.status !== "storniert") {
     k.push(<button key="rm" className="knopf" data-erp-aktion="rm-eingang" onClick={() =>
       rohmaterialEingangOeffnen({ nr: b.nr, materialBez: "", nachher: () => frisch() })}>Rohmaterial-Eingang</button>);
   }

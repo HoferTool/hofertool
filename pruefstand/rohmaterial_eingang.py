@@ -15,8 +15,9 @@ def pruefe(ok, text):
 SAAT = re.search(r'SAAT = """(.*?)"""', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "formulare_gewatec.py")).read(), re.S).group(1)
 SAAT += """
 TEST.daten.erp_lager = [{ id: 'L1', name: 'Lager 1', aktiv: true }];
+TEST.daten.erp_artikel.push({ id: 'rma', art: 'rohmaterial', nr: 'RM-1', bezeichnung: 'X14CrMoS17 rd 033 mm h9', einheit: 'kg', aktiv: true, daten: {} });
 TEST.daten.erp_belege.push({ id: 'rmb', typ: 'bestellung', nr: '2026009999', partner_id: 'l1', status: 'offen', datum: '2026-12-01', daten: {} });
-TEST.daten.erp_positionen.push({ id: 'rmp', beleg_id: 'rmb', pos: 10, artikel_id: 'a2', text: 'X14CrMoS17 rd 033 mm h9', menge: 900, einheit: 'kg', preis: 3,
+TEST.daten.erp_positionen.push({ id: 'rmp', beleg_id: 'rmb', pos: 10, artikel_id: 'rma', text: 'X14CrMoS17 rd 033 mm h9', menge: 900, einheit: 'kg', preis: 3,
   daten: { pe: 1, lieferungen_gw: [{ nr: '77', datum: '2026-12-02', menge: 100, gw: 1 }] } });
 // Server-Funktionen aus sql/rohmaterial-eingang.sql nachgebildet
 TEST.rpc.rm_bestellung = ({ p_nr }) => { const b = TEST.daten.erp_belege.find(x => x.typ === 'bestellung' && x.nr === p_nr);
@@ -77,6 +78,7 @@ with sync_playwright() as p:
     pg.locator("#inhalt .erp-tabelle tbody tr", has_text="2026009999").first.click(); pg.wait_for_timeout(800)
     k = pg.locator("[data-erp-aktion='rm-eingang']")
     pruefe(k.count() >= 1, "Knopf Rohmaterial-Eingang in der Bestellung")
+    pruefe(pg.locator("[data-erp-aktion='we']").count() == 0, "kein Knopf Wareneingang (Lager) bei Rohmaterial")
     k.first.click(); pg.wait_for_selector("#rm-eingang"); pg.wait_for_timeout(500)
     pruefe(pg.input_value("#rm-nr") == "2026009999", "Bestell-Nr. vorgegeben")
     # Die Seite ist neu geladen, die Testdaten wieder wie am Anfang
