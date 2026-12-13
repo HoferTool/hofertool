@@ -6,7 +6,7 @@
 //  Oben wählt man, für wen es gilt (alle, eine ERP-Gruppe oder eine
 //  Person), darunter je Formular Drucker, Fach, Kopien und Vorschau.
 //  Leer heisst „wie darüber“ (Person → Gruppe → Standard, druckEinst.js).
-//  Nur Admins; gespeichert in app_config „erp_druck“.
+//  Alle mit ERP-Zugang (seit 1.1209.1, vorher nur Admins); gespeichert in app_config „erp_druck“.
 // =================================================================
 import { useState, useEffect } from "react";
 import { alt } from "../../bruecke.jsx";
@@ -18,7 +18,9 @@ import { gruppenLaden } from "../../daten/erpRechte.js";
 import { poolDruckLaden, druckerKurz } from "../../teile/poolDruck.js";
 
 export function druckEinstellungenOeffnen() {
-  if (!(alt.istAdmin && alt.istAdmin())) { alt.meldung("Die Druckeinstellungen ändern nur Admins.", "warn"); return; }
+  // Seit 1.1209.1 für alle mit ERP-Zugang (Patrick 13. Dezember 2026: „nein das müssen alle sehen“),
+  // in der Datenbank `sql/erp-druck-alle.sql`; Externe kommen nie ins ERP
+  if (alt.istExtern && alt.istExtern()) return;
   fensterOeffnen((zu) => <DruckEinstellungen zu={zu} />);
 }
 

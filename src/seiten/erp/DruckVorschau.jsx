@@ -144,7 +144,7 @@ function Vorschau({ zu, html, titel, druck, extra }) {
   return (
     <GFenster titel={"Vorschau · " + titel} zu={zu} klasse="erp-vorschau" attr={{ "data-erp-vorschau": "" }}
       fuss={<>
-        {alt.istAdmin && alt.istAdmin() && <button type="button" className="knopf knopf--still" data-erp-vorschau-einst=""
+        {!(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf knopf--still" data-erp-vorschau-einst=""
           onClick={() => { zu(); druckEinstellungenOeffnen(); }}>Druckeinstellungen</button>}
         <span className="gf-fuss__luecke" />
         <button type="button" className="knopf" data-erp-vorschau-geraet="" disabled={!!extra && !seiten}
