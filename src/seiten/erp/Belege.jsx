@@ -755,7 +755,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
           : b.typ === "auftrag" ? abDrucken(d, b) : belegDrucken(d, b))}>Drucken</button>}
     {/* Rechnung per Mail wie im Gewatec (seit 1.1212.0, rechnungMail.js) */}
     {b && !bearbeiten && (b.typ === "rechnung" || b.typ === "gutschrift") && !(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf" data-erp-re-mail=""
-      title="PDF im Rechnungsordner ablegen und als Mail in Outlook öffnen" onClick={async () => { try { await (await import("./rechnungMail.js")).rechnungenMailen(d, [b]); } catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); } }}>PDF + Mail</button>}
+      title="PDF im Rechnungsordner ablegen und als Mail in Outlook öffnen" onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { await (await import("./rechnungMail.js")).rechnungenMailen(d, [b], win); } catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); } }}>PDF + Mail</button>}
     {/* Druckeinstellungen gleich neben Drucken (seit 1.1209.0, Patrick 13. Dezember 2026: „wenn etwas
         direkt druckt, komme ich gar nicht ins feld druckeinstellungen … müsste schon im formular neben
         drucken stehen“, „das müssen alle sehen“). Ohne Vorschau gab es den Weg nur über die Vorschau. */}
@@ -2533,6 +2533,8 @@ function NeueRechnungenFenster({ start, ids, aussen, zu }) {
   const [an, setAn] = useState(() => new Set(ids));
   const [laeuft, setLaeuft] = useState(false);
   const gewaehlt = liste.filter((b) => an.has(b.id));
+  // Mail-Teil vorladen: die Ordnerwahl braucht den Klick noch „frisch“
+  useEffect(() => { import("./rechnungMail.js").catch(() => {}); }, []);
   const nachladen = async () => { aussen(); try { setD(await allesLaden()); } catch (e) { /* Liste bleibt wie sie war */ } };
   const umschalten = (id, ja) => setAn((s) => { const n = new Set(s); if (ja) n.add(id); else n.delete(id); return n; });
   const drucken = async () => {
@@ -2548,10 +2550,11 @@ function NeueRechnungenFenster({ start, ids, aussen, zu }) {
     setLaeuft(false);
   };
   // Mail wie aus dem Gewatec (seit 1.1212.0): je Rechnung eine Outlook-Nachricht mit PDF
-  const mailen = async () => {
+  const mailen = async (e) => {
+    const win = e && e.currentTarget ? e.currentTarget.ownerDocument.defaultView : window;
     if (!gewaehlt.length) { alt.meldung("Keine Rechnung gewählt.", "warn"); return; }
     setLaeuft(true);
-    try { await (await import("./rechnungMail.js")).rechnungenMailen(d, gewaehlt); }
+    try { await (await import("./rechnungMail.js")).rechnungenMailen(d, gewaehlt, win); }
     catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); }
     setLaeuft(false);
   };
@@ -2562,7 +2565,7 @@ function NeueRechnungenFenster({ start, ids, aussen, zu }) {
         <span className="gf-fuss__luecke" />
         <button type="button" className="knopf knopf--still" onClick={zu}>Schliessen</button>
         {typeof window.showDirectoryPicker === "function" && <button type="button" className="knopf knopf--still" data-erp-re-ordner="" title="Ordner für die PDFs der Rechnungen wählen"
-          onClick={async () => { try { const h = await (await import("./rechnungMail.js")).rechnungOrdnerWaehlen(); alt.meldung("Rechnungsordner: " + h.name, "gut"); } catch (e) { /* abgebrochen */ } }}>📁 Ordner</button>}
+          onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { const h = await (await import("./rechnungMail.js")).rechnungOrdnerWaehlen(win); alt.meldung("Rechnungsordner: " + h.name, "gut"); } catch (f) { if (f && f.name !== "AbortError") alt.meldung("Ordner wählen ging nicht: " + (f.message || f), "fehler"); } }}>📁 Ordner</button>}
         <button type="button" className="knopf" data-erp-neue-re-mail="" disabled={!gewaehlt.length || laeuft} onClick={mailen}
           title="PDF im Rechnungsordner ablegen und als Mail in Outlook öffnen">PDF + Mail ({gewaehlt.length})</button>
         <button type="button" className="knopf knopf--haupt" data-erp-neue-re-drucken="" disabled={!gewaehlt.length || laeuft} onClick={drucken}>

@@ -14,7 +14,7 @@ import { jsPDF } from "jspdf";
 import { alt } from "../../bruecke.jsx";
 import { formularSeiten } from "./formularSeiten.js";
 import { BELEGTYP, datumText } from "../../daten/erp.js";
-import { kannOrdner, ordnerErlaubt, idbTun } from "../../teile/sicherung.js";
+import { ordnerErlaubt } from "../../teile/sicherung.js";
 
 // ---------- Ablageordner (seit 1.1213.0) ----------
 // Patrick 13. Dezember 2026: „dort wird einmal per mail versendet und einmal in einen ordner auf
@@ -22,21 +22,45 @@ import { kannOrdner, ordnerErlaubt, idbTun } from "../../teile/sicherung.js";
 // umgehen“. Den Ordner (G:\Rechnungen) wählt man einmal je Gerät in Chrome/Edge; der Griff liegt
 // in IndexedDB wie bei Sicherung und EB-PDF. Muss beim Klick zuerst kommen, solange der Browser
 // den Klick noch als Benutzeraktion zählt (Ordnerwahl und Erlaubnis brauchen das).
+// win = das Browserfenster, in dem geklickt wurde: Das Test ERP läuft im eigenen Browserfenster,
+// der Klick zählt nur dort. Ordnerwahl, Erlaubnis und Download über das Hauptfenster wurden darum
+// still verweigert (Patrick 13. Dezember 2026: „ich kann den speicherordner nicht wählen“). Auch
+// der gemerkte Ordner wird darum über die IndexedDB dieses Fensters gelesen.
 const ORDNER_SCHLUESSEL = "rechnung-ordner";
-export async function rechnungOrdnerHolen() {
-  try { return (await idbTun("get", ORDNER_SCHLUESSEL)) || null; } catch (f) { return null; }
+const kannOrdnerIn = (win) => typeof (win || window).showDirectoryPicker === "function";
+function idbIn(win, art, ...werte) {
+  return new Promise((ok, nein) => {
+    const r = (win || window).indexedDB.open("hofer-sicherung", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("griffe");
+    r.onerror = () => nein(r.error);
+    r.onsuccess = () => {
+      // Wirft put (z.B. Griff nicht speicherbar), sonst hinge das Versprechen für immer
+      try {
+        const tx = r.result.transaction("griffe", art === "get" ? "readonly" : "readwrite");
+        const q = tx.objectStore("griffe")[art](...werte);
+        q.onsuccess = () => ok(q.result);
+        q.onerror = () => nein(q.error);
+      } catch (f) { nein(f); }
+    };
+  });
 }
-export async function rechnungOrdnerWaehlen() {
-  const h = await window.showDirectoryPicker({ id: "hofer-rechnungen", mode: "readwrite" });
-  try { await idbTun("put", h, ORDNER_SCHLUESSEL); } catch (f) { /* dann nur bis zum Neuladen */ }
+export async function rechnungOrdnerHolen(win) {
+  try { return (await idbIn(win, "get", ORDNER_SCHLUESSEL)) || null; } catch (f) { return null; }
+}
+export async function rechnungOrdnerWaehlen(win) {
+  const h = await (win || window).showDirectoryPicker({ id: "hofer-rechnungen", mode: "readwrite" });
+  try { await idbIn(win, "put", h, ORDNER_SCHLUESSEL); } catch (f) { /* dann nur bis zum Neuladen */ }
   return h;
 }
-async function ordnerBereit() {
-  if (!kannOrdner) return null;
-  let h = await rechnungOrdnerHolen();
+async function ordnerBereit(win) {
+  if (!kannOrdnerIn(win)) return null;
+  let h = await rechnungOrdnerHolen(win);
   if (h && (await ordnerErlaubt(h, true)) === "granted") return h;
-  alt.meldung("Bitte einmal den Ordner für die Rechnungen wählen (z.B. G:\\Rechnungen).");
-  try { h = await rechnungOrdnerWaehlen(); } catch (e) { return null; }
+  try { h = await rechnungOrdnerWaehlen(win); }
+  catch (e) {
+    if (e && e.name !== "AbortError") alt.meldung("Ordner wählen ging nicht: " + (e.message || e), "fehler");
+    return null;
+  }
   return (await ordnerErlaubt(h, true)) === "granted" ? h : null;
 }
 async function inOrdner(h, name, blob) {
@@ -116,18 +140,19 @@ export async function rechnungEml(d, b, blatt, ordner) {
   return { eml, an, name: art + " " + b.nr + ".eml", anhang };
 }
 
-function herunterladen(blob, name) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
+function herunterladen(blob, name, win) {
+  const w = win || window;
+  const a = w.document.createElement("a");
+  a.href = w.URL.createObjectURL(blob); a.download = name;
+  w.document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 8000);
 }
 
 // Je Rechnung eine .eml; gibt die Rechnungen ohne Mailadresse zurück
-export async function rechnungenMailen(d, belege) {
+export async function rechnungenMailen(d, belege, win) {
   // Prüfstand: Ordner von aussen (TEST.rechnungOrdner), sonst wählen
-  const ordner = (window.TEST && window.TEST.rechnungOrdner !== undefined) ? window.TEST.rechnungOrdner : await ordnerBereit();
-  if (!ordner && kannOrdner && !window.TEST) alt.meldung("Ohne Ordner: die PDFs werden nicht abgelegt, nur die Mails vorbereitet.", "warn");
+  const ordner = (window.TEST && window.TEST.rechnungOrdner !== undefined) ? window.TEST.rechnungOrdner : await ordnerBereit(win);
+  if (!ordner && kannOrdnerIn(win) && !window.TEST) alt.meldung("Ohne Ordner: die PDFs werden nicht abgelegt, nur die Mails vorbereitet.", "warn");
   alt.meldung(belege.length === 1 ? "Rechnung wird vorbereitet …" : belege.length + " Rechnungen werden vorbereitet …");
   const { rechnungenHtml } = await import("./formulare.js");
   const blaetter = await rechnungenHtml(d, belege);
@@ -136,7 +161,7 @@ export async function rechnungenMailen(d, belege) {
     const m = await rechnungEml(d, belege[i], blaetter[i], ordner);
     if (!m.an.length) ohne.push(belege[i].nr);
     if (window.TEST) (window.TEST.rechnungMails = window.TEST.rechnungMails || []).push({ ...m, text: rechnungMailText(belege[i]) });
-    herunterladen(new Blob([m.eml], { type: "message/rfc822" }), m.name);
+    herunterladen(new Blob([m.eml], { type: "message/rfc822" }), m.name, win);
     // Chrome lässt mehrere Downloads kurz hintereinander nur mit kleiner Pause zu
     if (i < belege.length - 1) await new Promise((w) => setTimeout(w, 500));
   }
