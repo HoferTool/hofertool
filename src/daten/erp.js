@@ -179,13 +179,26 @@ export function naechstePartnerNr(d, art) {
 // ERP): app_config.erp_nummern {typ: {jahr: start}}, die nächste Nummer ist
 // nie kleiner als der Startwert und nie kleiner als die höchste + 1.
 export const NUMMERN_KONFIG = "erp_nummern";
+// Gemeinsame Kreise wie im Gewatec: die Gutschrift zählt im Kreis der Rechnung mit (seit 1.1213.0, Patrick
+// 13. Dezember 2026: „gutschriften und rechnungen müssen über den selben nummernkreis laufen. gutschrift ist
+// wie eine rechnung“). Vorher bekam die erste ERP-Gutschrift 2026009504, die es als Gewatec-Rechnung schon gab;
+// für die Fibu müssen Rechnungs- und Gutschriftnummern zusammen eindeutig sein. Die Datenbank sperrt doppelte
+// Nummern über beide Arten (sql/erp-nummernkreis-re-gs.sql). Bestellung/Wareneingang: noch nicht (Abschaltliste).
+export const KREIS_VON = { gutschrift: "rechnung" };
+export const kreisTyp = (typ) => KREIS_VON[typ] || typ;
+// alle Belegarten, die im Kreis dieser Art mitzählen (rechnung → rechnung, gutschrift)
+export const kreisTypen = (typ) => [kreisTyp(typ), ...Object.keys(KREIS_VON).filter((t) => KREIS_VON[t] === kreisTyp(typ))];
 export const NUMMERNKREISE = [
   // Fertigungsaufträge mit 6 Stellen wie die FA Nr. der WBGs (2026008598): seit 1.907.0
   // stehen die FAs der Planwand im Test ERP, neue zählen dort weiter (Wunsch Patrick 27. November 2026)
   // Seit 1.993.1 alle Formulare mit 6 Stellen (Jahr + 6 = 2026015426) wie im Gewatec (Patrick 1. Dezember 2026:
   // „formularnummern müssen immer neunstellig sein. beim lieferschein … generierst du nicht“); vorher 4 Stellen
-  ...Object.entries(BELEGTYP).map(([typ, t]) => ({ typ, name: t.mehr, muster: (j) => String(j), stellen: 6 })),
-  { typ: "kalkulation", name: "Kalkulationen", muster: (j) => String(j), stellen: 4 },
+  ...Object.entries(BELEGTYP).filter(([typ]) => !KREIS_VON[typ]).map(([typ, t]) => ({ typ,
+    name: kreisTypen(typ).map((x) => BELEGTYP[x].mehr).join(" und "), muster: (j) => String(j), stellen: 6 })),
+  // Kalkulationen seit 1.1213.0 ebenfalls 10-stellig (Patrick 13. Dezember 2026: „wir stellen bei kalkulationen
+  // im neuen erp auch auf 10 stellen um. also 2026007603 anstelle von 20267603“). Die WinKalk-Nummern (8-stellig)
+  // bleiben, wie sie sind; die laufende Nr. zählt aus beiden Formen weiter (20267602 → 2026007603).
+  { typ: "kalkulation", name: "Kalkulationen", muster: (j) => String(j), stellen: 6 },
 ];
 export const nummerText = (kreis, jahr, n) => kreis.muster(jahr) + String(n).padStart(kreis.stellen, "0");
 export const startWert = (nummern, typ, jahr) => {
@@ -199,18 +212,22 @@ export const startWert = (nummern, typ, jahr) => {
 // Jahre weiter, beim Jahreswechsel wechselt nur das Jahr vorne
 // (20260145 → 20270146). Startwerte früherer Jahre gelten weiter.
 export function naechsteNummer(nummern, typ, vorhandene, jahr = new Date().getFullYear()) {
-  const kreis = NUMMERNKREISE.find((k) => k.typ === typ);
+  const kreis = NUMMERNKREISE.find((k) => k.typ === kreisTyp(typ));
   let hoch = 0;
   vorhandene.forEach((n) => {
     const m = /^(20\d\d)(\d+)$/.exec(String(n || ""));
     if (m && Number(m[1]) <= jahr) hoch = Math.max(hoch, parseInt(m[2], 10) || 0);
   });
   let start = 1;
-  Object.keys((nummern || {})[typ] || {}).forEach((j) => { if (Number(j) <= jahr) start = Math.max(start, startWert(nummern, typ, j)); });
+  // Startwerte aller Arten des Kreises (ein früher gespeicherter Gutschrift-Startwert zählt weiter mit)
+  kreisTypen(typ).forEach((t) => Object.keys((nummern || {})[t] || {}).forEach((j) => {
+    if (Number(j) <= jahr) start = Math.max(start, startWert(nummern, t, j));
+  }));
   return nummerText(kreis, jahr, Math.max(hoch + 1, start));
 }
 export function naechsteBelegNr(d, typ) {
-  return naechsteNummer(d.nummern, typ, d.belege.filter((b) => b.typ === typ).map((b) => b.nr));
+  const typen = kreisTypen(typ);
+  return naechsteNummer(d.nummern, typ, d.belege.filter((b) => typen.includes(b.typ)).map((b) => b.nr));
 }
 export async function nummernLaden() {
   const r = await alt.zeitlimit(alt.db.from("app_config").select("wert").eq("schluessel", NUMMERN_KONFIG).maybeSingle(), 8000, "Nummernkreise");

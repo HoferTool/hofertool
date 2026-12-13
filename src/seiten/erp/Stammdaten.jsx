@@ -9,7 +9,7 @@ import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import {
   einfuegen, aendern, loeschen, naechstePartnerNr, ARTIKELART, HOFER_NR, bestand, mengeText, chf,
   mapsLink, artikelText, zahl, buchen, peKurz, LAGERARTEN, lagerartText, lagerName, istHoferLager, HOFER_LAGERARTEN, lagerplatzId,
-  NUMMERNKREISE, naechsteNummer, nummerText, nummernSpeichern,
+  NUMMERNKREISE, kreisTypen, naechsteNummer, nummerText, nummernSpeichern,
   artikelSuchZusatz, artikelMaterial,
 } from "../../daten/erp.js";
 import { stundensatz } from "../../daten/kalkulation.js";
@@ -299,7 +299,7 @@ function Nummernkreise({ d, neu }) {
   });
   const [laeuft, setLaeuft] = useState(false);
   const geaendert = NUMMERNKREISE.some((k) => jahre.some((j) => (w[k.typ][j] || "") !== String((d.nummern || {})[k.typ]?.[j] || "")));
-  const vorhandene = (typ) => typ === "kalkulation" ? (kalk || []) : d.belege.filter((b) => b.typ === typ).map((b) => b.nr);
+  const vorhandene = (typ) => typ === "kalkulation" ? (kalk || []) : d.belege.filter((b) => kreisTypen(typ).includes(b.typ)).map((b) => b.nr);
   const speichern = async () => {
     const neuW = { ...(d.nummern || {}) };
     for (const k of NUMMERNKREISE) {

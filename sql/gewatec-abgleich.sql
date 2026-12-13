@@ -283,13 +283,17 @@ begin
     where v.typ in ('lieferschein', 'rechnung', 'gutschrift') and coalesce(v.nr, '') <> '' and v.datum >= p_ab
       and not coalesce((v.daten->>'nebenkosten')::boolean, false)
     group by v.typ, v.nr;
-  -- Nummer schon von einem im HOFER-ERP selbst angelegten Beleg besetzt: nicht überschreiben, nur melden
+  -- Nummer schon von einem im HOFER-ERP selbst angelegten Beleg besetzt: nicht überschreiben, nur melden.
+  -- Rechnung und Gutschrift teilen sich einen Nummernkreis wie im Gewatec (seit 1.1213.0, Patrick 13. Dezember
+  -- 2026: „gutschrift ist wie eine rechnung“): eine Gewatec-Gutschrift prallt auch auf eine ERP-Rechnung gleicher Nr.
   select coalesce(jsonb_agg(e.typ || ' ' || e.nr), '[]') into liste from t_e e
-    where exists (select 1 from erp_belege b where b.typ = e.typ and b.nr = e.nr and not b.daten ? 'gewatec');
+    where exists (select 1 from erp_belege b where b.nr = e.nr and not b.daten ? 'gewatec'
+      and (b.typ = e.typ or (b.typ in ('rechnung', 'gutschrift') and e.typ in ('rechnung', 'gutschrift'))));
   if jsonb_array_length(liste) > 0 then
     hin := hin || ('Gewatec-Beleg nicht übernommen, Nummer im HOFER-ERP schon vergeben: ' || (select string_agg(x, ', ') from jsonb_array_elements_text(liste) x));
   end if;
-  delete from t_e e where exists (select 1 from erp_belege b where b.typ = e.typ and b.nr = e.nr);
+  delete from t_e e where exists (select 1 from erp_belege b where b.nr = e.nr
+    and (b.typ = e.typ or (b.typ in ('rechnung', 'gutschrift') and e.typ in ('rechnung', 'gutschrift'))));
   -- Gewatec-Kopf je Beleg
   create temp table t_ek on commit drop as
     select e.*, case when e.typ = 'lieferschein' then

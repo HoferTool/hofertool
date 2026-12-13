@@ -175,12 +175,17 @@ with sync_playwright() as p:
     pruefe(len(re) == 1 and len(rp) == 1 and rp[0]["menge"] == 150 and rp[0]["preis"] == 2.4, "Rechnung aus LS: %s" % rp)
 
     # Gutschrift aus der Rechnung
-    pg.locator("[data-erp-zeile='%s']" % re[0]["id"]).click(); oben(pg).wait_for()
+    # Seit 1.1212.0 geht eine einzelne Rechnung nach dem Erstellen gleich auf
+    if not pg.locator("[data-erp-beleg]").count():
+        pg.locator("[data-erp-zeile='%s']" % re[0]["id"]).click()
+    oben(pg).wait_for()
     oben(pg).locator("[data-erp-aktion='gs']").click(); pg.wait_for_timeout(400)
     oben(pg).locator("input[data-erp-feld='menge']").last.fill("10")
     oben(pg).locator("[data-erp-speichern]").click(); pg.wait_for_timeout(800)
     gs = [b for b in tabelle(pg, "erp_belege") if b["typ"] == "gutschrift"]
     pruefe(len(gs) == 1 and gs[0]["bezug_id"] == re[0]["id"], "Gutschrift aus Rechnung")
+    # Rechnung und Gutschrift teilen sich einen Nummernkreis (seit 1.1213.0, wie im Gewatec)
+    pruefe(gs and int(gs[0]["nr"]) == int(re[0]["nr"]) + 1, "Gutschrift zählt im Rechnungskreis weiter: RE %s, GS %s" % (re[0]["nr"], gs and gs[0]["nr"]))
     while pg.locator("[data-erp-beleg]").count(): pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(200)
 
     # Fibu: Rechnung und Gutschrift
@@ -580,6 +585,8 @@ with sync_playwright() as p:
     naechst = pg.inner_text("[data-erp-nrnaechst='auftrag']")
     pruefe(naechst == "%d000458" % j, "Vorschau nächste Nummer: %s" % naechst)
     folge = pg.inner_text("[data-erp-nrfolge='auftrag']")
+    pruefe(pg.inner_text("[data-erp-nrnaechst='kalkulation']") == "%d006001" % j, "Kalkulation 10-stellig: %s" % pg.inner_text("[data-erp-nrnaechst='kalkulation']"))
+    pruefe(pg.locator("[data-erp-nrstart='gutschrift-%d']" % j).count() == 0 and "Rechnungen und Gutschriften" in pg.inner_text("body"), "Ein Kreis für Rechnungen und Gutschriften")
     pruefe(folge == "%d000458" % (j + 1), "Nächstes Jahr zählt weiter: %s" % folge)
     pg.screenshot(path=BILD + "/erp-nummern.png")
     pg.click("#erp-nr-speichern"); pg.wait_for_timeout(700)
