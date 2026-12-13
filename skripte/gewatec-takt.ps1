@@ -443,6 +443,57 @@ function Abfrage($verb, $tr, [string]$sql) {
   $rd.Close()
   return $zeilen.ToArray()
 }
+# Einmalige Suche (Patrick 13. Dezember 2026, Bestellung 2026008793): Wo legt das Gewatec die
+# Lieferungen einer Bestellung mit Lieferschein ab (Fenster „Bestellung: Lieferplan“, Rohmaterial
+# ohne Lagerbuchung)? Sucht in allen Ansichten nach der Lieferschein-Nr. 1326111030 und listet die
+# Ansichten mit Liefer/Eingang/Avis/Bestell im Namen samt Spalten. NUR LESEND, je Lauf höchstens
+# 12 Minuten, merkt sich den Stand. Quelle „suche_belief“ in gewatec_roh; danach nie mehr.
+$BELIEF_NR = "1326111030"
+function SucheBestellLieferung {
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $standS = Join-Path $ordnerHier "gewatec-belief-stand.txt"
+  $trefferS = Join-Path $ordnerHier "gewatec-belief-treffer.txt"
+  $erledigt = New-Object 'System.Collections.Generic.HashSet[string]'
+  if (Test-Path $standS) { foreach ($l in [IO.File]::ReadAllLines($standS, [Text.Encoding]::UTF8)) { [void]$erledigt.Add($l) } }
+  $start = Get-Date; $offen = 0; $ansichten = @()
+  $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=PPS"); $verb.Open()
+  $tr = $verb.BeginTransaction()
+  try {
+    $views = @{}
+    foreach ($r in $verb.GetSchema("Tables").Rows) { if ([string]$r["TABLE_TYPE"] -eq "VIEW" -and @('SYS','dbo','rs_systabgroup') -notcontains [string]$r["TABLE_SCHEM"]) { $views[[string]$r["TABLE_SCHEM"] + "." + [string]$r["TABLE_NAME"]] = $true } }
+    $spalten = @($verb.GetSchema("Columns").Rows | Where-Object { $views.ContainsKey([string]$_["TABLE_SCHEM"] + "." + [string]$_["TABLE_NAME"]) })
+    foreach ($g in @($spalten | Group-Object { [string]$_["TABLE_SCHEM"] + "." + [string]$_["TABLE_NAME"] })) {
+      if ($g.Name -match "(?i)liefer|eingang|avis|bestell|waren") { $ansichten += @{ ansicht = $g.Name; spalten = (@($g.Group | ForEach-Object { [string]$_["COLUMN_NAME"] }) -join ", ") } }
+    }
+    foreach ($c in $spalten) {
+      $schema = [string]$c["TABLE_SCHEM"]; $tab = [string]$c["TABLE_NAME"]; $sp = [string]$c["COLUMN_NAME"]; $typ = [string]$c["TYPE_NAME"]
+      $text = $typ -match "(?i)char|text|string"
+      $zahl = $typ -match "(?i)int|numeric|decimal|double|float" -and $tab -match "(?i)liefer|eingang|avis|bestell|waren"
+      if (-not ($text -or $zahl)) { continue }
+      $kenn = "$schema|$tab|$sp"
+      if ($erledigt.Contains($kenn)) { continue }
+      if (((Get-Date) - $start).TotalMinutes -ge 12) { $offen++; continue }
+      try {
+        $bef = $verb.CreateCommand(); $bef.Transaction = $tr; $bef.CommandTimeout = 120
+        $wo = if ($text) { '"' + $sp + '" LIKE ' + "'%" + $BELIEF_NR + "%'" } else { '"' + $sp + '" = ' + $BELIEF_NR }
+        $bef.CommandText = 'SELECT TOP 3 * FROM "' + $schema + '"."' + $tab + '" WHERE ' + $wo
+        $rd = $bef.ExecuteReader()
+        $bsp = @()
+        while ($rd.Read()) { $z = [ordered]@{}; for ($i = 0; $i -lt $rd.FieldCount; $i++) { $w = Wert $rd $i; if ($w -ne "") { $z[$rd.GetName($i)] = $w } }; $bsp += $z }
+        $rd.Close()
+        if ($bsp.Count) { [IO.File]::AppendAllText($trefferS, (ConvertTo-Json -InputObject @{ ansicht = "$schema.$tab"; spalte = $sp; zeilen = $bsp } -Compress -Depth 4) + "`n", $utf8) }
+      } catch { }
+      [IO.File]::AppendAllText($standS, $kenn + "`n", $utf8); [void]$erledigt.Add($kenn)
+    }
+  } finally { $tr.Rollback(); $verb.Close() }
+  $treffer = @()
+  if (Test-Path $trefferS) { $treffer = @([IO.File]::ReadAllLines($trefferS, [Text.Encoding]::UTF8) | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json }) }
+  $alle = @(@{ art = "stand"; fertig = ($offen -eq 0); offen = $offen; durchsucht = $erledigt.Count; nr = $BELIEF_NR; am = (Get-Date).ToString("yyyy-MM-dd HH:mm") }) +
+    @($ansichten | ForEach-Object { @{ art = "ansicht"; ansicht = $_.ansicht; spalten = $_.spalten } }) + @($treffer | ForEach-Object { @{ art = "treffer"; t = $_ } })
+  [IO.File]::WriteAllText((Join-Path $Ziel "suche_belief.000.json"), (ConvertTo-Json -InputObject $alle -Compress -Depth 6), $utf8)
+  if ($offen -eq 0) { Set-Content -Path (Join-Path $ordnerHier "gewatec-belief.fertig") -Value (Get-Date -Format o) -Encoding UTF8 }
+}
+
 function DokuUeberblick {
   if (Test-Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen")) { return }
   $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -493,6 +544,7 @@ if ($Teil) {
     $script:pmZertZeilen = $null
     if ($Teil -eq "Woop") { WoopTexte; exit 0 }
     if ($Teil -eq "Doku") { DokuUeberblick; exit 0 }
+    if ($Teil -eq "BeLief") { SucheBestellLieferung; exit 0 }
     if ($Teil -eq "Suche") {
       if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen"))) { SucheTexte }
       AvgTexte; exit 0
@@ -849,11 +901,12 @@ try {
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen")) -or -not (Test-Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen"))) { $teile += "Suche" }
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-woop.hochgeladen"))) { $teile += "Woop" }
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen"))) { $teile += "Doku" }
+  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-belief.hochgeladen"))) { $teile += "BeLief" }
   foreach ($t in $teile) {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
     $null = $p.Handle
-    if (-not $p.WaitForExit($(if ($t -eq "Suche" -or $t -eq "Woop") { 15 } else { 10 }) * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"
+    if (-not $p.WaitForExit($(if ($t -eq "Suche" -or $t -eq "Woop" -or $t -eq "BeLief") { 15 } else { 10 }) * 60000)) { try { $p.Kill() } catch { }; Schreibe "$t lesen nach 10 Minuten abgebrochen"
       # Der Dokumente-Überblick ist nur eine Nachschau: bricht er ab, nicht jeden Takt wieder 10 Minuten warten
       if ($t -eq "Doku") { Set-Content -Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen") -Value "abgebrochen" -Encoding UTF8 }
       continue }
@@ -885,6 +938,7 @@ try {
       if ($sg.Name -eq "suche_texte" -and (Test-Path (Join-Path $ordnerHier "gewatec-suche2.fertig"))) { Set-Content -Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_woop") { Set-Content -Path (Join-Path $ordnerHier "gewatec-woop.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_doku") { Set-Content -Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
+      if ($sg.Name -eq "suche_belief" -and (Test-Path (Join-Path $ordnerHier "gewatec-belief.fertig"))) { Set-Content -Path (Join-Path $ordnerHier "gewatec-belief.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_avg") { Set-Content -Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
     } catch { Schreibe ("Textsuche nicht hochgeladen (" + $sg.Name + "): " + $_.Exception.Message) }
   }
