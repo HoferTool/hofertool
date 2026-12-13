@@ -21,7 +21,7 @@ import {
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
-  belegNebenkosten,
+  belegNebenkosten, eingegangen, istBestellPos,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -81,7 +81,8 @@ export function belegStand(d, b) {
     return [["offen", "teilgeliefert", "geliefert"][a], a === 2 ? "erp-gut" : ""];
   }
   if (b.typ === "bestellung") {
-    const a = anteil((p) => gebucht(d, p.id, "eingang"));
+    // Im Gewatec ausgelieferte Positionen (erledigt_gewatec, seit 1.1220.0) gelten als ganz eingegangen
+    const a = anteil((p) => ((p.daten || {}).erledigt_gewatec ? zahl(p.menge) : eingegangen(d, p)));
     return [["bestellt", "teilweise eingegangen", "eingegangen"][a], a === 2 ? "erp-gut" : ""];
   }
   if (b.typ === "fertigung") {
@@ -1297,6 +1298,8 @@ function UnterposEdit({ d, p, setzen }) {
 }
 
 export function geliefert(d, p) {
+  // Bei einer Bestellung: eingegangen (ERP-Wareneingänge und Gewatec-Lieferungen, seit 1.1220.0)
+  if (istBestellPos(d, p)) return eingegangen(d, p);
   const erp = p.id ? folgePositionen(d, p.id, "lieferschein") : [];
   return erp.reduce((s, x) => s + zahl(x.menge), 0) + gwGeliefert(d, p, erp);
 }
@@ -1306,6 +1309,7 @@ export function geliefert(d, p) {
 // mit 2 × 260 auf 2 × 250 erledigt hat offen 500, nicht 480), dazu was noch nicht eingeplant ist
 export function auftragOffen(d, p) {
   const abr = (p.daten || {}).abrufe || [];
+  if ((p.daten || {}).erledigt_gewatec) return 0;
   if (!abr.length) return Math.max(0, zahl(p.menge) - geliefert(d, p));
   const da = abrufVerteilung(d, p);
   const offen = abr.reduce((s, z, i) => s + Math.max(0, zahl(z.menge) - da[i]), 0);
@@ -1367,7 +1371,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
     return n;
   });
   const artGesperrt = !p.neu && (d.bewegungen.some((x) => x.position_id === p.id) || d.positionen.some((x) => x.bezug_id === p.id));
-  const ist = b.typ === "auftrag" ? geliefert(d, p) : b.typ === "bestellung" ? gebucht(d, p.id, "eingang")
+  const ist = b.typ === "auftrag" ? geliefert(d, p) : b.typ === "bestellung" ? eingegangen(d, p)
     : b.typ === "fertigung" ? gebucht(d, p.id, "fertig") : 0;
   const istText = { auftrag: "Geliefert", bestellung: "Eingegangen", fertigung: "Fertig gemeldet" }[b.typ];
   const folge = d.positionen.filter((x) => x.bezug_id === p.id).map((x) => ({ x, f: d.belegMap.get(x.beleg_id) })).filter((z) => z.f);
@@ -1475,7 +1479,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
         </div>
         <div>
           {istText && <KF label={istText} nurLesen rechts wert={mengeText(ist) + " " + (p.einheit || "")} />}
-          {istText && <KF label="Offene Menge" nurLesen rechts wert={mengeText(b.typ === "auftrag" ? auftragOffen(d, p) : Math.max(0, zahl(p.menge) - ist)) + " " + (p.einheit || "")} />}
+          {istText && <KF label="Offene Menge" nurLesen rechts wert={mengeText(b.typ === "auftrag" || b.typ === "bestellung" ? auftragOffen(d, p) : Math.max(0, zahl(p.menge) - ist)) + " " + (p.einheit || "")} />}
           {!lpModus && (p.daten.abrufe || []).length > 0 && <KF label="Lieferplan" nurLesen wert={(p.daten.abrufe || []).length + " Fälligkeiten"}
             menue={[["Lieferplan öffnen", () => lieferplanOeffnen(d, aussen, b, p, frisch)]]} />}
           <KF label="Text" name="text" typ="textarea" zeilen={4} wert={w.text} setzen={set("text")} breit />
@@ -1556,11 +1560,14 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
   // Gewatec-Lieferschein, den es im HOFER-ERP gibt, lässt sich auch öffnen
   const erp = p.id ? folgePositionen(d, p.id, "lieferschein") : [];
   const lsNr = new Map();
-  const gwL = gwLieferungen(d, p, erp);
+  const gwL = gwLieferungen(d, p, typ === "bestellung" ? [] : erp);
+  // Bei Bestellungen: Wareneingänge im HOFER-ERP (Bewegung „eingang“) und aus dem Gewatec (seit 1.1220.0)
+  const we = typ === "bestellung" && p.id ? d.bewegungen.filter((x) => x.position_id === p.id && x.art === "eingang") : [];
   if (gwL.length) d.belege.forEach((x) => { if (x.typ === "lieferschein") lsNr.set(x.nr, x); });
   const lieferungen = erp.map((x) => ({ key: x.id, menge: zahl(x.menge), ls: d.belegMap.get(x.beleg_id) })).filter((z) => z.ls)
     .map((z) => ({ ...z, nr: z.ls.nr, datum: z.ls.datum || "" }))
-    .concat(gwL.map((g, i) => ({ key: "gw" + i, menge: zahl(g.menge), nr: g.nr || "", datum: g.datum || "", ls: lsNr.get(g.nr) || null, gw: true })))
+    .concat(we.map((x) => ({ key: x.id, menge: Math.abs(zahl(x.menge)), nr: x.charge || "", datum: String(x.created_at || x.am || x.datum || "").slice(0, 10), ls: null })))
+    .concat(gwL.map((g, i) => ({ key: "gw" + i, menge: zahl(g.menge), nr: g.nr || "", datum: g.datum || "", ls: typ === "bestellung" ? null : lsNr.get(g.nr) || null, gw: true })))
     .sort((u, v) => u.datum.localeCompare(v.datum) || String(u.nr).localeCompare(String(v.nr)));
   const gesamt = lieferungen.reduce((s, z) => s + z.menge, 0);
   const heute0 = heute();
@@ -1757,7 +1764,7 @@ function posStand(d, b, p) {
     const fa = folgePositionen(d, p.id, "fertigung").reduce((s, x) => s + zahl(x.menge), 0);
     return mengeText(geliefert(d, p)) + " geliefert" + (fa ? " · " + mengeText(fa) + " in FA" : "");
   }
-  if (b.typ === "bestellung") return mengeText(gebucht(d, p.id, "eingang")) + " eingegangen";
+  if (b.typ === "bestellung") return mengeText(eingegangen(d, p)) + " eingegangen" + ((p.daten || {}).erledigt_gewatec ? " · erledigt" : "");
   if (b.typ === "fertigung") return mengeText(gebucht(d, p.id, "fertig")) + " fertig";
   if (b.typ === "lieferschein") return folgePositionen(d, p.id, "rechnung").length ? "verrechnet" : "";
   return "";
@@ -1983,8 +1990,10 @@ export function abrufVerteilung(d, p, liste) {
     }
     frei += m;
   }
-  // Lieferungen aus dem Gewatec ohne Gegenstück im HOFER-ERP (seit 1.1070.0)
-  frei += gwGeliefert(d, p);
+  // Lieferungen aus dem Gewatec ohne Gegenstück im HOFER-ERP (seit 1.1070.0); bei Bestellungen dazu
+  // die Wareneingänge im HOFER-ERP (seit 1.1220.0)
+  if (istBestellPos(d, p)) frei += p.id ? gebucht(d, p.id, "eingang") : 0;
+  frei += gwGeliefert(d, p, istBestellPos(d, p) ? [] : undefined);
   // Im Gewatec erledigte Fälligkeiten (erledigt, seit 1.1070.0) zuerst: sie gelten als ganz geliefert und
   // nehmen, was im Gewatec darauf geliefert wurde (geliefert); Mehrlieferung bleibt Überlieferung wie im
   // Gewatec und deckt keine offene Fälligkeit (2026006819: 2 × 260 auf 2 × 250, die 500 bleiben offen)
@@ -2237,7 +2246,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
 export function EingangFenster({ d, b, zu, fertig }) {
   const pos = (d.posJe.get(b.id) || []).filter((p) => p.artikel_id);
   const [w, setW] = useState(() => pos.map((p) => {
-    const offen = Math.max(0, zahl(p.menge) - gebucht(d, p.id, "eingang"));
+    const offen = auftragOffen(d, p);
     return { an: offen > 0, menge: String(offen), charge: "WE-" + b.nr + "-" + p.pos, lief: "", ...lagerStart(d, d.artikelMap.get(p.artikel_id)) };
   }));
   const setzen = (i, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, [name]: v } : x)));
@@ -2264,7 +2273,7 @@ export function EingangFenster({ d, b, zu, fertig }) {
         <div key={p.id} className="erp-liste__zeile erp-wahlzeile" data-erp-wepos={p.pos}>
           <label className="feld-haken"><input type="checkbox" checked={w[i].an} onChange={(e) => setzen(i, "an", e.target.checked)} />
             <span><b>{p.pos}</b> {artikelText(d.artikelMap.get(p.artikel_id))}<br />
-              <small>bestellt {mengeText(p.menge)}, eingegangen {mengeText(gebucht(d, p.id, "eingang"))}</small></span></label>
+              <small>bestellt {mengeText(p.menge)}, eingegangen {mengeText(eingegangen(d, p))}</small></span></label>
           <Feld f={{ name: "menge", label: "Menge", typ: "zahl" }} wert={w[i].menge} setzen={(v) => setzen(i, "menge", v)} />
           <Feld f={{ name: "charge", label: "Charge" }} wert={w[i].charge} setzen={(v) => setzen(i, "charge", v)} />
           <Feld f={{ name: "lief", label: "Charge / Zeugnis Lieferant" }} wert={w[i].lief} setzen={(v) => setzen(i, "lief", v)} />

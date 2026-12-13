@@ -462,6 +462,12 @@ export function gwLieferungen(d, p, erp) {
   return gw.filter((g) => !schon.has((g.nr || "") + "/" + Number(g.pos)));
 }
 export const gwGeliefert = (d, p, erp) => gwLieferungen(d, p, erp).reduce((s, g) => s + zahl(g.menge), 0);
+// Eingegangen bei einer Bestellposition: Wareneingänge im HOFER-ERP und dazu die aus dem Gewatec
+// (daten.lieferungen_gw: nr = Lieferschein des Lieferanten, datum, menge, gw = Lagerbewegung; seit 1.1220.0,
+// Patrick 13. Dezember 2026 zu 2021005184: „warum sind hier keine lieferungen eingetragen?“)
+export const eingegangen = (d, p) => (p && p.id ? gebucht(d, p.id, "eingang") : 0) + gwGeliefert(d, p, []);
+// Ist die Position eine Bestellposition?
+export const istBestellPos = (d, p) => !!(p && p.beleg_id && (d.belegMap.get(p.beleg_id) || {}).typ === "bestellung");
 
 // ---------- Preise mit Preiseinheit und Preisliste ----------
 // Ein Preis gilt pro 1, 100 oder 1000 Stk (Wunsch Patrick 21. November 2026).

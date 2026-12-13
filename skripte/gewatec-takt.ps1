@@ -173,8 +173,11 @@ function LesenPPS {
     $offBP = Menge @($BP | Where-Object { (Feld $_ "Erledigt") -eq "0" }) "BestellPosition"
     $erg["vBestellung"] = @($BK | Where-Object { $neuB.Contains((Feld $_ "Bestellung")) -or $offB.Contains((Feld $_ "Bestellung")) })
     $erg["vBestellPosition"] = @($BP | Where-Object { (Feld $_ "Erledigt") -eq "0" -or $neuB.Contains((Feld $_ "Bestellung")) })
-    $erg["vBestellLieferFaelligkeit"] = @(Holen $verb $tr "vBestellLieferFaelligkeit" "Aktuell = 1 AND Erledigt = 0" | Where-Object {
-      (Feld $_ "Aktuell") -eq "1" -and (Feld $_ "Erledigt") -eq "0" -and $offBP.Contains((Feld $_ "BestellPosition")) })
+    # Alle aktuellen Fälligkeiten der offenen Bestellpositionen, auch die erledigten (seit 1.1220.0): so trägt die
+    # Bestellung im HOFER-ERP den ganzen Lieferplan, und eine Position ohne offene Fälligkeit ist ausgeliefert
+    $woBF = 'Aktuell = 1 AND BestellPosition IN (SELECT p.BestellPosition FROM "DBA"."vBestellPosition" p WHERE p.Erledigt = 0)'
+    $erg["vBestellLieferFaelligkeit"] = @(Holen $verb $tr "vBestellLieferFaelligkeit" $woBF | Where-Object {
+      (Feld $_ "Aktuell") -eq "1" -and $offBP.Contains((Feld $_ "BestellPosition")) })
     # Lagerbewegungen der letzten 60 Tage (seit 9.12.2026, Patrick: „kannst du aus dem gewatec ziehen, was
     # über die FAs schon gebucht wurde?“). Der Server führt damit den Gewatec-Verlauf nach und hängt die
     # Fertigmeldungen an die Fertigungsaufträge (gewatec_fa_buchungen, sql/gewatec-fa-buchungen.sql)

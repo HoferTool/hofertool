@@ -15,7 +15,7 @@ import { SortKopf } from "./teile.jsx";
 import { useSpalten } from "./spalten.jsx";
 import { belegOeffnen, geliefert, bestellArt, abrufVerteilung } from "./Belege.jsx";
 import { useGewatecBelege, gwBelegOeffnen, gwBestellArt } from "./GewatecBelege.jsx";
-import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, belegSumme } from "../../daten/erp.js";
+import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, eingegangen, belegSumme } from "../../daten/erp.js";
 import { erpDarfSchreiben } from "../../daten/erpRechte.js";
 
 const JOURNALE = [["auftrag", "Auftragsjournal"], ["bestellung", "Bestelljournal"], ["umsatz", "Umsatzentwicklung"]];
@@ -52,7 +52,7 @@ function journalZeilen(d, typ) {
     (d.posJe.get(b.id) || []).forEach((p, pi) => {
       const a = d.artikelMap.get(p.artikel_id) || {};
       const pd = p.daten || {};
-      const da = typ === "auftrag" ? geliefert(d, p) : gebucht(d, p.id, "eingang") + zahl(pd.geliefert_gewatec);
+      const da = typ === "auftrag" ? geliefert(d, p) : eingegangen(d, p) + zahl(pd.geliefert_gewatec);
       // Wert je Stück wie im Beleg (mit Rabatt und Teuerung)
       const preis = zahl(p.menge) > 0 ? posBetrag(p) / zahl(p.menge) : p.preis != null ? zahl(p.preis) / (posPe(p) || 1) : 0;
       // Gewählte Fälligkeiten der Lieferscheine zuerst (abrufVerteilung), nur bei Aufträgen

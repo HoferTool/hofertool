@@ -22,6 +22,11 @@
 --  Gefahrlos mehrfach ausführbar.
 -- =================================================================
 
+-- Bestellposition im Gewatec (BestellungsPos) je Lagerbewegung, seit 1.1220.0: so findet eine
+-- Bestellung im HOFER-ERP ihre Wareneingänge aus dem Gewatec (sql/gewatec-bestell-lieferungen.sql)
+alter table public.erp_bewegungen_gewatec add column if not exists bestellpos int;
+create index if not exists erp_bew_gw_bestellpos on public.erp_bewegungen_gewatec (bestellpos) where bestellpos is not null;
+
 create or replace function public.gw_fa_buchungen_rechnen()
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare n_bew int := 0; n_pos int := 0;
@@ -61,23 +66,29 @@ begin
       nullif(d->>'LieferscheinNrLieferant', '') ls_lieferant,
       nullif(trim(coalesce(d->>'Bemerkung', '')), '') bemerkung,
       nullif(d->>'Username', '') wer,
-      coalesce(d->>'ohneBuchung', '0') = '1' ohne_buchung
+      coalesce(d->>'ohneBuchung', '0') = '1' ohne_buchung,
+      nullif(nullif(d->>'BestellungsPos', ''), '0')::numeric::int bestellpos
     from roh
     left join art on art.gw = roh.d->>'ArtikelID'
     left join kd on kd.gw = coalesce(nullif(roh.d->>'Kundenstamm', ''), roh.d->>'kdstamm')
     left join lf on lf.gw = roh.d->>'Lieferantenstamm'
   ), x as (
     insert into erp_bewegungen_gewatec as g (gw_id, artikel_id, gw_artikel, artikelcode, am, menge, einheit, lagerort,
-      endlager, idx, charge, fa, ls_intern, kunde, lieferant, ls_lieferant, bemerkung, wer, ohne_buchung)
+      endlager, idx, charge, fa, ls_intern, kunde, lieferant, ls_lieferant, bemerkung, wer, ohne_buchung, bestellpos)
     select gw_id, artikel_id, gw_artikel, artikelcode, am, menge, einheit, lagerort,
-      endlager, idx, charge, fa, ls_intern, kunde, lieferant, ls_lieferant, bemerkung, wer, ohne_buchung from neu
+      endlager, idx, charge, fa, ls_intern, kunde, lieferant, ls_lieferant, bemerkung, wer, ohne_buchung, bestellpos from neu
     on conflict (gw_id) do update set
       artikel_id = coalesce(excluded.artikel_id, g.artikel_id), am = excluded.am, menge = excluded.menge,
       lagerort = excluded.lagerort, endlager = excluded.endlager, idx = excluded.idx, charge = excluded.charge,
-      fa = excluded.fa, bemerkung = excluded.bemerkung, ohne_buchung = excluded.ohne_buchung
-    where (g.am, g.menge, g.lagerort, g.endlager, g.idx, g.charge, g.fa, g.bemerkung, g.ohne_buchung, g.artikel_id)
+      fa = excluded.fa, bemerkung = excluded.bemerkung, ohne_buchung = excluded.ohne_buchung,
+      ls_lieferant = coalesce(excluded.ls_lieferant, g.ls_lieferant), lieferant = coalesce(excluded.lieferant, g.lieferant),
+      bestellpos = coalesce(excluded.bestellpos, g.bestellpos)
+    where (g.am, g.menge, g.lagerort, g.endlager, g.idx, g.charge, g.fa, g.bemerkung, g.ohne_buchung, g.artikel_id,
+           g.ls_lieferant, g.lieferant, g.bestellpos)
       is distinct from (excluded.am, excluded.menge, excluded.lagerort, excluded.endlager, excluded.idx,
-                        excluded.charge, excluded.fa, excluded.bemerkung, excluded.ohne_buchung, coalesce(excluded.artikel_id, g.artikel_id))
+                        excluded.charge, excluded.fa, excluded.bemerkung, excluded.ohne_buchung, coalesce(excluded.artikel_id, g.artikel_id),
+                        coalesce(excluded.ls_lieferant, g.ls_lieferant), coalesce(excluded.lieferant, g.lieferant),
+                        coalesce(excluded.bestellpos, g.bestellpos))
     returning 1)
   select count(*) into n_bew from x;
 
@@ -116,6 +127,10 @@ begin
   -- fehlt die Funktion noch, bleibt es bei den FA-Buchungen
   if exists (select 1 from pg_proc where proname = 'gw_bestand_fa_charge') then
     erg := erg || gw_bestand_fa_charge();
+  end if;
+  -- und die Wareneingänge an die Bestellungen hängen (sql/gewatec-bestell-lieferungen.sql, seit 1.1220.0)
+  if exists (select 1 from pg_proc where proname = 'gw_bestell_lieferungen') then
+    erg := erg || gw_bestell_lieferungen();
   end if;
   return erg;
 end $$;

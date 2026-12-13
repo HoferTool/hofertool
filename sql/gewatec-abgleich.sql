@@ -556,30 +556,37 @@ begin
   -- 3. Offene Bestellungen, Einzel- und Rahmenbestellungen (Wunsch Patrick 2. Dezember 2026: „bestellungen welche
   --    im gewatec offen sind als richtige bestellungen übernehmen“, „dort gibt es auch rahmenbestellungen und
   --    einzelbestellungen“).
-  --    Offen = Position nicht erledigt, Bestellung nicht deaktiviert, und es kommt noch etwas:
-  --    - mit offenen Liefertermin(en): offene Menge = Summe der offenen Termine. Ein Termin „auf Abruf“
-  --      (Abruf = 1 oder 31.12.) macht daraus eine Rahmenbestellung mit Lieferplan, wie bei den Aufträgen.
-  --    - ohne offenen Termin: bestellte Menge minus Wareneingänge im Gewatec (erp_belege_gewatec).
-  --      Die Liefermenge im Gewatec ist nicht die gelieferte Menge (sie steht meist gleich der Menge),
-  --      darum nahm die frühere Regel „Liefermenge < Menge“ fast keine Rohmaterial-Bestellung mit.
-  --    Die Position bekommt als Menge die noch offene Menge, die ursprüngliche steht in daten.bestellt.
+  --    Offen = Position nicht erledigt, Bestellung nicht deaktiviert, und sie hat noch mindestens eine offene
+  --    Fälligkeit. Ein Termin „auf Abruf“ (Abruf = 1 oder 31.12.) macht daraus eine Rahmenbestellung mit
+  --    Lieferplan, wie bei den Aufträgen.
+  --    Seit 1.1220.0 (Patrick 13. Dezember 2026: „wenn im gewatec noch lieferungen offen sind, aber die
+  --    bestellung auf ausgeliefert gesetzt ist, muss er im erp auch auf erledigt sein“): ohne offene Fälligkeit
+  --    ist die Position im Gewatec ausgeliefert, auch wenn weniger kam. Vorher rechnete der Abgleich dann
+  --    „Menge minus Wareneingänge“ und liess so 91 Rohmaterial-Bestellungen offen.
+  --    Die Position trägt wie ein Auftrag alle Fälligkeiten (erledigte mit erledigt = true, sofern der Takt sie
+  --    mitliefert) und als Menge deren Summe; die Wareneingänge aus dem Gewatec hängt gw_bestell_lieferungen()
+  --    als daten.lieferungen_gw an (sql/gewatec-bestell-lieferungen.sql), offen rechnet die App wie beim Auftrag.
+  --    Die ursprüngliche Bestellmenge steht in daten.bestellt.
   create temp table t_bf on commit drop as
     select daten->>'BestellPosition' bp, gw_d(daten->>'Faelligkeitsdatum') t,
       trim_scale(coalesce(gw_n(daten->>'AngezeigteMenge'), gw_n(daten->>'Faelligkeitsmenge'), 0)) m,
       coalesce(daten->>'Bemerkung', '') bem,
-      (daten->>'Abruf' = '1' or to_char(gw_d(daten->>'Faelligkeitsdatum'), 'MM-DD') = '12-31') ab
+      (daten->>'Abruf' = '1' or to_char(gw_d(daten->>'Faelligkeitsdatum'), 'MM-DD') = '12-31') ab,
+      coalesce(daten->>'Erledigt', '0') <> '0' erl
     from (select distinct on (daten->>'BestellFaelligkeitspos') daten from gewatec_roh
-          where quelle = 'vBestellLieferFaelligkeit' and daten->>'Aktuell' = '1' and coalesce(daten->>'Erledigt', '0') = '0'
+          where quelle = 'vBestellLieferFaelligkeit' and daten->>'Aktuell' = '1'
           order by daten->>'BestellFaelligkeitspos', am desc) x;
   create temp table t_bfa on commit drop as
     select bp,
       jsonb_agg(case when ab then jsonb_build_object('kw', '', 'bis', t::text, 'abruf', true, 'menge', m, 'termin', '', 'bemerkung', bem)
-        else jsonb_build_object('kw', to_char(t, 'IW/IY'), 'menge', m, 'termin', t::text, 'bemerkung', bem) end order by ab, t) abrufe,
-      sum(m) menge, coalesce(min(t) filter (where not ab), min(t)) termin, bool_or(ab) rahmen
+        else jsonb_build_object('kw', to_char(t, 'IW/IY'), 'menge', m, 'termin', t::text, 'bemerkung', bem) end
+        || case when erl then '{"erledigt": true}'::jsonb else '{}'::jsonb end order by ab, t) abrufe,
+      sum(m) menge, coalesce(min(t) filter (where not ab and not erl), min(t) filter (where not erl), min(t)) termin,
+      bool_or(ab) rahmen, count(*) filter (where not erl) offene
     from t_bf where m > 0 group by bp;
   create temp table t_bp on commit drop as
     select p.d, p.artikel_id, p.idx, p.einheit, p.fremd, p.kd, p.datum,
-      trim_scale(coalesce(f.menge, greatest(gw_n(p.d->>'Menge') - coalesce(w.da, 0), 0))) offen,
+      case when coalesce(f.offene, 0) > 0 then trim_scale(f.menge) else 0 end offen,
       coalesce(f.abrufe, '[]'::jsonb) abrufe, f.termin, coalesce(f.rahmen, false) rahmen, f.bp is not null mit_termin
     from (select distinct on (r.daten->>'BestellPosition') r.daten d, a.id artikel_id, a.idx, a.einheit, a.art = 'hofer' fremd,
             k.daten kd, gw_d(k.daten->>'Bestelldatum') datum
@@ -587,13 +594,7 @@ begin
           left join gewatec_roh k on k.quelle = 'vBestellung' and k.daten->>'Bestellung' = r.daten->>'Bestellung'
           where r.quelle = 'vBestellPosition' and r.daten->>'Erledigt' = '0' and coalesce(k.daten->>'Deaktiv', '0') = '0'
           order by r.daten->>'BestellPosition', r.am desc, k.am desc) p
-    left join t_bfa f on f.bp = p.d->>'BestellPosition'
-    left join lateral (select sum(v.menge) da from erp_belege_gewatec v
-       where v.typ = 'wareneingang' and v.nr = p.d->>'BestellIDIntern'
-         and (v.daten->>'pos')::numeric = gw_n(p.d->>'BestellPosNr')
-         -- nur echte Eingänge mit Lagerbuchung: Zeilen „WE-<hash>“ ohne Datum kamen aus der Verlaufs-Übernahme
-         -- (vReEingangBe ohne Lagerbewegung, Menge = Bestellmenge) und hätten offene Bestellungen als geliefert gezählt
-         and v.gw_key not like 'WE-%' and v.datum is not null) w on true;
+    left join t_bfa f on f.bp = p.d->>'BestellPosition';
   delete from t_bp where offen <= 0;
   if (select count(*) from t_bp) < 5 then
     hinweise := hinweise || 'Bestellungen übersprungen: zu wenige offene Bestellpositionen geliefert'::text;
@@ -645,6 +646,17 @@ begin
     where b.typ = 'bestellung' and b.status = 'offen' and b.daten ? 'gewatec'
       and exists (select 1 from t_bp o where o.d->>'BestellIDIntern' = b.nr)
       and b.art is distinct from case when exists (select 1 from t_bp o where o.rahmen and o.d->>'BestellIDIntern' = b.nr) then 'rahmen' else 'einzel' end;
+    -- im Gewatec ausgelieferte Positionen einer sonst noch offenen Bestellung: erledigt_gewatec (zählen nicht
+    -- mehr als offen, wie bei den Aufträgen), kommt eine wieder, fällt die Marke weg
+    update erp_positionen p set daten = p.daten || '{"erledigt_gewatec": true}'::jsonb
+    from erp_belege b
+    where b.id = p.beleg_id and b.typ = 'bestellung' and b.status = 'offen' and b.daten ? 'gewatec'
+      and p.daten->'gewatec' ? 'BestellPosition' and not p.daten ? 'erledigt_gewatec'
+      and not exists (select 1 from t_bp o where o.d->>'BestellPosition' = p.daten->'gewatec'->>'BestellPosition');
+    update erp_positionen p set daten = p.daten - 'erledigt_gewatec'
+    from erp_belege b
+    where b.id = p.beleg_id and b.typ = 'bestellung' and b.status = 'offen' and b.daten ? 'gewatec' and p.daten ? 'erledigt_gewatec'
+      and exists (select 1 from t_bp o where o.d->>'BestellPosition' = p.daten->'gewatec'->>'BestellPosition');
     -- im Gewatec erledigt → abgeschlossen
     with x as (update erp_belege b set status = 'abgeschlossen', geaendert_am = now()
     where b.typ = 'bestellung' and b.status = 'offen' and b.daten ? 'gewatec'
@@ -710,18 +722,26 @@ begin
       'bestaetigt', gw_d(p.daten->>'Bestaetigungsdatum'), 'zeichnung_idx', nullif(trim(p.daten->>'Zeichnungsindex'), '')))
   from gewatec_roh p left join gewatec_roh k on k.quelle = 'vBestellung' and k.daten->>'Bestellung' = p.daten->>'Bestellung'
   where p.quelle = 'vBestellPosition';
-  -- Wareneingänge
+  -- Wareneingänge. Menge aus der Lagerbewegung (seit 1.1220.0): BuchungsMenge in vReEingangBe ist die
+  -- verrechnete Menge (2021005184: viermal 75'000 statt 2'470, 1'441, 1'088, 4'955)
   insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, gw_artikel, text, menge, einheit, preis, preis_pro, betrag, charge, bezug, ihre_nr, daten)
   select distinct on (w.daten) 'WE' || (w.daten->>'lagerbewegung') || '-' || left(md5(w.daten::text), 12), 'wareneingang', w.daten->>'BestellIDIntern',
     coalesce(gw_d(w.daten->>'buchung'), gw_d(w.daten->>'lieferscheindatumlieferant')), 'lieferant', gw_n(w.daten->>'lieferantenstamm')::int,
-    gw_n(w.daten->>'ArtikelID')::int, trim(w.daten->>'BestellposTextZeile1'), gw_n(w.daten->>'BuchungsMenge'),
+    gw_n(w.daten->>'ArtikelID')::int, trim(w.daten->>'BestellposTextZeile1'), coalesce(lb.menge, gw_n(w.daten->>'BuchungsMenge')),
     coalesce((select v.einheit from erp_belege_gewatec v where v.typ = 'bestellung' and v.nr = w.daten->>'BestellIDIntern' limit 1), ''),
     gw_n(w.daten->>'Preis'), gw_pe(w.daten->>'PPro'),
-    round(gw_n(w.daten->>'BuchungsMenge') * gw_n(w.daten->>'Preis') / gw_pe(w.daten->>'PPro'), 2), '', w.daten->>'BestellIDIntern',
+    round(coalesce(lb.menge, gw_n(w.daten->>'BuchungsMenge')) * gw_n(w.daten->>'Preis') / gw_pe(w.daten->>'PPro'), 2), '', w.daten->>'BestellIDIntern',
     coalesce(trim(w.daten->>'lieferscheinnrlieferant'), ''),
     jsonb_strip_nulls(jsonb_build_object('pos', gw_n(w.daten->>'BestellPosNr')::int, 'ls_datum', gw_d(w.daten->>'lieferscheindatumlieferant'),
       'bemerkung', nullif(trim(w.daten->>'Bemerkung'), '')))
-  from gewatec_roh w where w.quelle = 'vReEingangBe' and coalesce(w.daten->>'lagerbewegung', '') <> '';
+  from gewatec_roh w
+  -- (zuerst im Verlauf, Schlüssel gw_id; eine ganz neue steht erst in gewatec_roh)
+  left join lateral (select coalesce(
+      (select abs(g.menge) from erp_bewegungen_gewatec g
+        where (w.daten->>'lagerbewegung') ~ '^[0-9]+$' and g.gw_id = (w.daten->>'lagerbewegung')::int),
+      (select gw_n(l.daten->>'BuchungsMenge') from gewatec_roh l
+        where l.quelle = 'vLagerbewegung' and l.daten->>'Lagerbewegung' = w.daten->>'lagerbewegung' order by l.id desc limit 1)) menge) lb on true
+  where w.quelle = 'vReEingangBe' and coalesce(w.daten->>'lagerbewegung', '') <> '';
   -- Aufträge
   insert into t_v (gw_key, typ, nr, datum, partner_art, gw_partner, gw_artikel, text, menge, einheit, preis, preis_pro, betrag, charge, bezug, ihre_nr, daten)
   select 'AU' || (p.daten->>'AuftragsPosition'), 'auftrag', p.daten->>'AuftragsIDIntern', gw_d(p.daten->>'Auftragsdatum'), 'kunde',
