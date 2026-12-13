@@ -60,6 +60,7 @@ const FELDNAME = {
   "daten.anschrift": "Lieferanschrift", "daten.rechnung_an": "Rechnungsanschrift", "daten.liefer": "Lieferbedingung",
   "daten.zahlung": "Zahlungsbedingung", "daten.vortext": "Vortext", "daten.text": "Nachtext", "daten.abrufe": "Lieferplan",
   "daten.fibu_am": "Fibu", "daten.bestellart": "Bestellart", "daten.idx": "Index", "daten.gewicht_brutto": "Gewicht brutto",
+  "daten.auftrag_offen": "Zum Auftrag",
 };
 const WAS = { beleg_neu: "erstellt", beleg: "Kopf geändert", beleg_weg: "gelöscht", pos_neu: "neu", pos: "geändert", pos_weg: "gelöscht" };
 const wasText = (z) => (z.was.startsWith("pos") ? "Position " + (z.pos != null ? z.pos + " " : "") : "") + (WAS[z.was] || z.was);
@@ -69,8 +70,14 @@ function wertText(d, feld, w) {
   if (w == null || w === "") return "leer";
   if (feld === "artikel_id") { const a = d.artikelMap.get(w); return a ? a.nr : "anderer Artikel"; }
   if (feld === "partner_id") { const p = d.partnerMap.get(w); return p ? p.name : "anderer"; }
-  if (feld === "bezug_id") { const x = d.belegMap.get(w); return x ? x.nr : "anderer"; }
+  // Verknüpfungen (Beleg oder Position) als „Beleg-Nr. Pos.“, nie als Kennung
   const s = String(w);
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s)) {
+    const x = d.belegMap.get(s);
+    if (x) return x.nr;
+    const pp = d.posMap && d.posMap.get(s), pb = pp && d.belegMap.get(pp.beleg_id);
+    return pb ? pb.nr + " Pos. " + pp.pos : "anderer Beleg";
+  }
   return s.length > 60 ? s.slice(0, 57) + "…" : s;
 }
 
