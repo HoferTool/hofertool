@@ -167,7 +167,8 @@ with sync_playwright() as p:
     pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(300)
     while pg.locator("[data-erp-beleg]").count(): pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(200)
 
-    # Rechnung aus Lieferschein, Preis aus dem Auftrag
+    # Rechnung aus Lieferschein, Preis aus dem Auftrag; der Lieferschein hat Porto (für die Gutschrift-Frage, 1.1216.0)
+    pg.evaluate("TEST.daten.erp_belege.filter(b => b.typ === 'lieferschein').forEach(b => { b.daten = { ...(b.daten || {}), porto: '12.50' }; })")
     pg.click("[data-erp-reiter='rechnung']"); pg.click("[data-erp-aktion='re-ls']"); pg.wait_for_selector("[data-erp-lswahl]")
     pg.locator(".dialog:has([data-erp-lswahl]) [data-erp-ja]").click(); pg.wait_for_timeout(900)
     re = [b for b in tabelle(pg, "erp_belege") if b["typ"] == "rechnung"]
@@ -180,10 +181,16 @@ with sync_playwright() as p:
         pg.locator("[data-erp-zeile='%s']" % re[0]["id"]).click()
     oben(pg).wait_for()
     oben(pg).locator("[data-erp-aktion='gs']").click(); pg.wait_for_timeout(400)
-    oben(pg).locator("input[data-erp-feld='menge']").last.fill("10")
+    # Porto und Verpackung: es fragt (Patrick 13. Dezember 2026: „es soll fragen“)
+    frage = pg.locator(".dialog:has-text('Porto und Verpackung')")
+    pruefe(frage.count() == 1 and "12.50" in frage.inner_text(), "fragt nach Porto und Verpackung")
+    frage.locator("[data-ja]").click(); pg.wait_for_timeout(500)
+    oben(pg).locator("input[data-erp-feld='menge']").first.fill("10")
     oben(pg).locator("[data-erp-speichern]").click(); pg.wait_for_timeout(800)
     gs = [b for b in tabelle(pg, "erp_belege") if b["typ"] == "gutschrift"]
     pruefe(len(gs) == 1 and gs[0]["bezug_id"] == re[0]["id"], "Gutschrift aus Rechnung")
+    gp = [x for x in tabelle(pg, "erp_positionen") if gs and x["beleg_id"] == gs[0]["id"]]
+    pruefe(len(gp) == 2 and any(x["preis"] == 12.5 and "Porto" in (x["text"] or "") for x in gp), "Porto als eigene Zeile gutgeschrieben: %s" % [(x["text"], x["preis"]) for x in gp])
     # Rechnung und Gutschrift teilen sich einen Nummernkreis (seit 1.1214.0, wie im Gewatec)
     pruefe(gs and int(gs[0]["nr"]) == int(re[0]["nr"]) + 1, "Gutschrift zählt im Rechnungskreis weiter: RE %s, GS %s" % (re[0]["nr"], gs and gs[0]["nr"]))
     while pg.locator("[data-erp-beleg]").count(): pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(200)

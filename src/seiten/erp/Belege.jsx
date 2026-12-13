@@ -21,6 +21,7 @@ import {
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
+  belegNebenkosten,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -1790,7 +1791,7 @@ function Aktionen({ d, b, aussen, frisch }) {
       <FertigFenster d={n} b={b} zu={zu} fertig={frisch} />); })}>{text("fertig", "Fertig melden")}</button>);
   }
   if (b.typ === "rechnung") {
-    k.push(<button key="gs" className="knopf" data-erp-aktion="gs" onClick={() => belegOeffnen(d, aussen, null, kopieVorlage(d, b, "gutschrift"))}>
+    k.push(<button key="gs" className="knopf" data-erp-aktion="gs" onClick={() => gutschriftAusRechnung(d, aussen, b)}>
       Gutschrift aus Rechnung</button>);
   }
   const folge = d.belege.filter((x) => x.bezug_id === b.id || (d.posJe.get(x.id) || [])
@@ -1806,6 +1807,23 @@ function Aktionen({ d, b, aussen, frisch }) {
 }
 
 // Gutschrift aus Rechnung, Proforma aus Auftrag: Positionen mit Verweis
+// Gutschrift aus Rechnung (seit 1.1216.0, Patrick 13. Dezember 2026 zu Porto und Verpackung:
+// „es soll fragen“). Porto und Verpackung der Rechnung kommen nicht still mit; hat die Rechnung
+// welche, fragt es, und mit „Ja“ steht der Betrag als eigene Pauschal-Zeile in der Gutschrift
+// (dort noch änderbar oder löschbar). Die Gewatec-Kopfwerte (hausporto) werden nicht mehr
+// mitkopiert, sonst zählten sie in der Gutschrift still mit.
+async function gutschriftAusRechnung(d, aussen, b) {
+  const v = kopieVorlage(d, b, "gutschrift");
+  if (v.daten.gewatec) v.daten = { ...v.daten, gewatec: { ...v.daten.gewatec, hausporto: null, hausverpackung: null } };
+  const neben = belegNebenkosten(d, b);
+  if (neben > 0) {
+    const ja = await alt.nachfragen({ titel: "Porto und Verpackung", bestaetigen: "Ja, gutschreiben", abbrechen: "Nein",
+      text: "Die Rechnung " + b.nr + " enthält Porto und Verpackung von CHF " + chf(neben) + ". Sollen diese auch gutgeschrieben werden?" });
+    if (ja) v.positionen = [...v.positionen, { id: null, artikel_id: null, text: "Porto u. Verpackung zu Rechnung " + b.nr, menge: 1, einheit: "Pausch.",
+      preis: neben, bezug_id: null, termin: null, daten: { pauschal: true } }];
+  }
+  belegOeffnen(d, aussen, null, v);
+}
 function kopieVorlage(d, b, typ) {
   const p = d.partnerMap.get(b.partner_id);
   const pd = (p && p.daten) || {};
