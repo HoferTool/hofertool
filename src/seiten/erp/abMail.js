@@ -99,6 +99,28 @@ export async function abGesamtPdf(html, dateien) {
   return new Blob([await ziel.save()], { type: "application/pdf" });
 }
 
+// Verlauf in G:\Auftrag (seit 1.1218.0, Patrick 13. Dezember 2026: „am besten wäre, wenn die datei
+// um das was dazu kommt erweitert wird. dann sieht man immer den vollen verlauf in der abgespeicherten
+// datei“): Liegt die AB schon im Ordner (Rahmenbestellung, dann Abrufe), kommt die neue AB mit ihrer
+// Bestellung hinten an die bestehende Datei. Die Mail bekommt nur die neue AB mit ihrer Bestellung.
+async function mitVerlauf(ordner, name, neu) {
+  let alt0 = null;
+  try { alt0 = await (await ordner.getFileHandle(name)).getFile(); } catch (f) { return neu; }
+  if (!alt0 || !alt0.size) return neu;
+  try {
+    const { PDFDocument } = await import("pdf-lib");
+    const ziel = await PDFDocument.load(hier(await alt0.arrayBuffer()), { ignoreEncryption: true });
+    const dazu = await PDFDocument.load(hier(await neu.arrayBuffer()));
+    (await ziel.copyPages(dazu, dazu.getPageIndices())).forEach((p) => ziel.addPage(p));
+    if (window.TEST) window.TEST.abVerlauf = { vorher: ziel.getPageCount() - dazu.getPageCount(), gesamt: ziel.getPageCount() };
+    return new Blob([await ziel.save()], { type: "application/pdf" });
+  } catch (f) {
+    // Alte Datei unlesbar: nicht überschreiben, die neue daneben ablegen
+    alt.meldung("Die bestehende Datei „" + name + "“ liess sich nicht erweitern; die neue AB liegt daneben.", "warn");
+    throw Object.assign(new Error("daneben"), { daneben: true });
+  }
+}
+
 // Dateiname mit Umlaut im Mail-Kopf als UTF-8-Wort (Outlook zeigt ihn so richtig an)
 const kopfWort = (t) => "=?UTF-8?B?" + b64Text(t) + "?=";
 
@@ -106,7 +128,13 @@ export async function abEml(d, b, html, dateien, ordner) {
   const an = abEmpfaenger(d, b);
   const pdf = await abGesamtPdf(html, dateien);
   const anhang = abName(b) + ".pdf";
-  if (ordner) await inOrdner(ordner, anhang, pdf);
+  if (ordner) {
+    try { await inOrdner(ordner, anhang, await mitVerlauf(ordner, anhang, pdf)); }
+    catch (f) {
+      if (!(f && f.daneben)) throw f;
+      await inOrdner(ordner, abName(b) + " " + new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-") + ".pdf", pdf);
+    }
+  }
   const bd = b.daten || {};
   const betreff = abName(b) + (bd.ihre_nr ? " zu Ihrer Bestellung " + bd.ihre_nr : "");
   const g = "----=_Hofer_AB" + Date.now() + Math.random().toString(36).slice(2, 8);

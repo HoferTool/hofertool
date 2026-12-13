@@ -73,8 +73,10 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-erp-vorschau]").count() == 0 and not pg.evaluate("TEST.daten.druckauftraege.length"), "keine Vorschau, kein Pool-Auftrag")
 
     # PDF + Mail: Ordner, PDF mit Bestellung darunter, .eml an den Ansprechpartner
-    pg.evaluate("""() => { window.__abgelegt = []; TEST.abOrdner = { name: 'Auftrag', getFileHandle: async (n) => ({ createWritable: async () =>
-      ({ write: async (b) => window.__abgelegt.push([n, b.size]), close: async () => {} }) }) }; }""")
+    pg.evaluate("""() => { window.__abgelegt = []; window.__dateien = {}; TEST.abOrdner = { name: 'Auftrag', getFileHandle: async (n, o) => {
+      if (!window.__dateien[n] && !(o && o.create)) throw new DOMException('fehlt', 'NotFoundError');
+      return { getFile: async () => window.__dateien[n], createWritable: async () =>
+      ({ write: async (b) => { window.__abgelegt.push([n, b.size]); window.__dateien[n] = new File([b], n, { type: 'application/pdf' }); }, close: async () => {} }) }; } }; }""")
     with pg.expect_download(timeout=30000) as dl:
         oben().locator("[data-erp-ab-mail]").click()
     name = dl.value.suggested_filename
@@ -87,6 +89,13 @@ with sync_playwright() as p:
     pruefe("To: einkauf@muster.invalid" in eml and "X-Unsent: 1" in eml, "Mail an den Ansprechpartner aus „Ihr Zeichen“, als Entwurf")
     m = pg.evaluate("TEST.abMail")
     pruefe("Auftragsbestätigung 2026000640" in m["text"] and "4600000425" in m["text"], "Mailtext nennt AB und Bestellung")
+
+    # Verlauf: zweite AB (z.B. Abruf) kommt hinten an die Datei im Ordner, die Mail hat nur die neue
+    with pg.expect_download(timeout=30000) as dl3:
+        oben().locator("[data-erp-ab-mail]").click()
+    v = pg.evaluate("TEST.abVerlauf"); s3 = pg.evaluate("TEST.abSeiten")
+    pruefe(v and v["vorher"] == 4 and v["gesamt"] == 8 and s3["gesamt"] == 4, "Datei im Ordner um die neue AB erweitert (%s), Mail nur neu (%s)" % (v, s3))
+    pruefe(len(pg.evaluate("Object.keys(window.__dateien)")) == 1, "weiterhin eine Datei im Ordner")
 
     # Entfernen
     oben().locator("[data-erp-ab-best-weg]").click(); pg.wait_for_timeout(200)
@@ -105,8 +114,10 @@ with sync_playwright() as p:
       dt.items.add(new File([new Uint8Array(b)], 'Bestellung.pdf', { type: 'application/pdf' }));
       el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }""", daten)
     w.wait_for_timeout(300)
-    pg.evaluate("""() => { window.__abgelegt = []; TEST.abSeiten = null; TEST.abOrdner = { name: 'Auftrag', getFileHandle: async (n) => ({ createWritable: async () =>
-      ({ write: async (b) => window.__abgelegt.push([n, b.size]), close: async () => {} }) }) }; }""")
+    pg.evaluate("""() => { window.__abgelegt = []; TEST.abSeiten = null; window.__dateien = {}; TEST.abOrdner = { name: 'Auftrag', getFileHandle: async (n, o) => {
+      if (!window.__dateien[n] && !(o && o.create)) throw new DOMException('fehlt', 'NotFoundError');
+      return { getFile: async () => window.__dateien[n], createWritable: async () =>
+      ({ write: async (b) => { window.__abgelegt.push([n, b.size]); window.__dateien[n] = new File([b], n, { type: 'application/pdf' }); }, close: async () => {} }) }; } }; }""")
     with w.expect_download(timeout=30000) as dl2:
         w.locator("[data-erp-ab-mail]").click()
     s2 = pg.evaluate("TEST.abSeiten")
