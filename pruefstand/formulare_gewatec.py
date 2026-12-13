@@ -109,7 +109,7 @@ with sync_playwright() as p:
     oben().locator("[data-erp-drucken]").click()
     with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     t, s, u = blatt(pop, "rechnung")
-    pruefe("Unsere UID Nr." in t and "Unsere AB 2026000640 / Lieferschein 2026015407 vom 27.11.2026" in t, "Rechnung: Kopf und Bezug zu AB und Lieferschein")
+    pruefe("Unsere UID Nr." in t and "Unsere AB 2026000640-10 / Lieferschein 2026015407-10 vom 27.11.2026" in t, "Rechnung: Kopf und Bezug zu AB und Lieferschein")
     pruefe("Summe Porto u. Verpackung" in t and "42.00" in t, "Rechnung: Verpackung aus dem Lieferschein")
     # 5096 × 110 / 100 = 5605.60, 528 × 3.72 = 1964.16, + 42 = 7611.76, MwSt 8.1 % = 616.55
     pruefe("7'611.76" in t and "616.55" in t and "8'228.31" in t, "Rechnung: Summen mit Verpackung und MwSt")
@@ -124,7 +124,7 @@ with sync_playwright() as p:
     pg.locator("[data-erp-beilagen-drucken]").click(timeout=15000)
     with pg.expect_popup() as pop: pg.locator("[data-erp-vorschau-geraet]").last.click(timeout=15000)
     t, s, u = blatt(pop, "lieferschein")
-    pruefe("Auftragsbestätigung: 2026000640 vom 27.11.2026" in t and "Gelieferte Menge" in t and "Ware erhalten" in t, "Lieferschein wie Gewatec")
+    pruefe("Auftragsbestätigung: 2026000640-10 vom 27.11.2026" in t and "Gelieferte Menge" in t and "Ware erhalten" in t, "Lieferschein wie Gewatec")
     # 1.997.0: Vor- und Nachtext; Vortext vor der ersten Position, Nachtext danach
     pruefe(0 <= t.find("Vortext Probe LS") < t.find("Auftragsbestätigung: 2026000640") < t.find("Nachtext Probe LS"), "Lieferschein: Vortext vor, Nachtext nach den Positionen")
     pruefe("CHF" in t and "42.00" in t and "präferenzbegünstigte Schweizer Ursprungswaren" in t, "Lieferschein: Verpackungskosten und Ursprung")

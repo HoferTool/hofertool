@@ -20,7 +20,7 @@ import { vsPunkte } from "./faDaten.js";
 import { agArt } from "../../daten/faStand.js";
 import qrcode from "qrcode-generator";
 import { adresseText, chf, zahl, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
-  posBetrag, kwText, hauptAdresse, auftragsPosVon, lsPositionenZu, BELEGTYP, unterpos, upBetrag } from "../../daten/erp.js";
+  posBetrag, kwText, hauptAdresse, auftragsPosVon, lsPositionenZu, BELEGTYP, unterpos, upBetrag, gwLieferungen, identNr } from "../../daten/erp.js";
 
 const esc = (t) => alt.esc(t == null ? "" : String(t));
 const n = (v) => { const m = /-?\d[\d']*(?:[.,]\d+)?/.exec(String(v ?? "")); return m ? Number(m[0].replace(/'/g, "").replace(",", ".")) || 0 : 0; };
@@ -513,7 +513,9 @@ export const TEXTE = {
     ["hinweis", "Hinweis unten", "Bitte Teilen Sie uns eventuelle Lieferverzögerungen umgehend mit.\nWichtig! Unbedingt die Bestellnummer {nr} auf allen Korrespondenzen vermerken."],
     ["ab_bitte", "Bitte um Auftragsbestätigung (Rohmaterial, ZA)", "Bitte senden Sie uns eine Auftragsbestätigung!"],
     ["lieferadresse", "Lieferadresse (nur Rohmaterial)", "Lieferadresse:  " + ADRESSE_HOFER], ["gruss", "Gruss", GRUSS]],
-  an: [["schluss", "Schlusstext", "Ihrem Auftrag, dem wir unsere volle Aufmerksamkeit schenken werden, sehen wir gerne entgegen.\nFür allfällige weitere Fragen stehen wir Ihnen jederzeit zur Verfügung."],
+  // Gültigkeit wie im Gewatec-Angebot; gilt, wenn in der Kalkulation keine eigene steht (Testdurchlauf 13. Dezember 2026)
+  an: [["gueltig", "Gültigkeit (wenn in der Kalkulation leer)", "Offerte freibleibend, gültig 1 Monat ab Offertdatum. (Materialpreisveränderungen ausgenommen)"],
+    ["schluss", "Schlusstext", "Ihrem Auftrag, dem wir unsere volle Aufmerksamkeit schenken werden, sehen wir gerne entgegen.\nFür allfällige weitere Fragen stehen wir Ihnen jederzeit zur Verfügung."],
     ["gruss", "Gruss", GRUSS]],
 };
 // Schalter je Formular: [Name, Bezeichnung, Standard]
@@ -567,17 +569,41 @@ function artikelInfo(d, a, x) {
   const ad = (a && a.daten) || {};
   const ix = x ? posIdx(d, x) : (a && a.idx) || "";
   const roh = ad.rohmaterial_id && d.artikelMap.get(ad.rohmaterial_id);
+  const rd = (roh && roh.daten) || {};
   const werkstoff = (roh && roh.bezeichnung) || ad.material || "";
   const wid = (q) => (/\b(1\.\d{4}|CW\d{3}[A-Z])\b/.exec(q || "") || [])[1] || "";
+  // Werkstoff-Nr. und Zolltarif stehen bei den aus dem Gewatec übernommenen Artikeln im Stamm
+  // (Rohmaterial daten.werkstoff bzw. gewatec.IdentNr, Artikel gewatec.Zolltarifnummer), nicht im Text;
+  // ohne sie fehlten „Werkst. Nr.“ und „Zolltarif-Nr.“ auf Rechnung und Lieferschein (Testdurchlauf 13. Dezember 2026)
   return {
-    ad, ix, werkstoff, wnr: wid(werkstoff) || wid(a && a.bezeichnung),
+    ad, ix, werkstoff, wnr: rd.werkstoff || (rd.gewatec || {}).IdentNr || wid(werkstoff) || wid(a && a.bezeichnung),
     titel: a ? (a.bezeichnung || artikelIdxText(a, ix)) : (x && x.text) || "",
     zeichnung: a && (a.zeichnung || ix) ? (a.zeichnung || "") + " / Index: " + (ix || "--") : "",
-    ident: ad.kunden_nr || ad.ident || "", code: a ? a.nr : "", zoll: ad.zolltarif || "",
+    ident: identNr(a), code: a ? a.nr : "", zoll: ad.zolltarif || (ad.gewatec || {}).Zolltarifnummer || "",
   };
 }
 const peZahl = (x) => String(posPe(x));
 const bedText = (d, id) => (d.bedingungen.find((x) => x.id === id) || {}).text || "";
+
+// Abruf einer Lieferschein-Position wie im Gewatec („Abruf: 4501038383 Pos.10 v. 28.07.26“): die
+// Bemerkung der beim Lieferschein gewählten Fälligkeit der Auftragsposition. Sonst der Positionstext,
+// aber nicht, wenn er nur die Artikelbezeichnung wiederholt (vorher stand dort „Abruf: Getriebedeckel …“,
+// Testdurchlauf 13. Dezember 2026)
+function abrufText(d, lp, a) {
+  if (!lp) return "";
+  const ld = lp.daten || {};
+  const ap = auftragsPosVon(d, lp);
+  const f = ld.faelligkeit;
+  const abr = ap && f && (((ap.daten || {}).abrufe || [])[f.i]);
+  if (abr && String(abr.bemerkung || "").trim()) return String(abr.bemerkung).trim();
+  const t = String(lp.text || "").trim();
+  return t && !(a && (t === a.bezeichnung || t === artikelIdxText(a, ld.idx))) && !(ap && t === String(ap.text || "").trim() && a) ? t : "";
+}
+// Bestelldatum des Kunden: bei einigen aus dem Gewatec übernommenen Aufträgen fehlt es im Kopf, steht aber
+// in der Position (gewatec.BestellDatum); im Gewatec-Druck stand es (Testdurchlauf 13. Dezember 2026)
+const gwBestellDatum = (ap) => String((((ap && ap.daten) || {}).gewatec || {}).BestellDatum || "").slice(0, 10);
+// „2026006640-1“: Beleg-Nr. mit Positionsnummer wie im Gewatec
+const nrPos = (b, pos) => esc(b.nr) + (pos != null && pos !== "" ? "-" + esc(String(Number(pos) || pos)) : "");
 
 // Liefer-, Versand- und Zahlungsbedingung: zuerst vom Beleg selbst, sonst
 // vom Beleg, aus dem er entstand (Lieferschein → Auftrag, Rechnung →
@@ -599,14 +625,18 @@ function partnerInfo(d, b, anschrift) {
   const p = d.partnerMap.get(b.partner_id) || {};
   const pd = p.daten || {};
   const kontakt = (pd.kontakte || [])[0] || {};
-  return { p, pd, an: anschrift || hauptAdresse(p), tel: pd.telefon || kontakt.telefon || "", fax: pd.fax || "", kontakt };
+  // Fax: bei aus dem Gewatec übernommenen Kunden steht er oft nur in der Notiz („Fax: 0041 …“)
+  const faxNotiz = (/Fax:?\s*(\+?[\d][\d ]{6,}\d)/i.exec(pd.notiz || "") || [])[1] || "";
+  return { p, pd, an: anschrift || hauptAdresse(p), tel: pd.telefon || kontakt.telefon || "", fax: pd.fax || faxNotiz, kontakt };
 }
 
 // Lieferplan einer Position (Abrufe oder der eine Termin)
 function lieferplan(x, { datum, fettZeilen } = {}) {
   const xd = x.daten || {};
   const ein = esc(x.einheit || "Stk");
-  const abrufe = (xd.abrufe || []).filter((r) => r.termin || r.kw || r.menge || r.abruf);
+  // Erledigte Fälligkeiten nicht mehr: die Gewatec-AB zeigt nur noch Offenes (Testdurchlauf 13. Dezember 2026,
+  // vorher standen bei laufenden Rahmenaufträgen alle früheren Abrufe auf der AB)
+  const abrufe = (xd.abrufe || []).filter((r) => (r.termin || r.kw || r.menge || r.abruf) && !r.erledigt);
   const zeilen = abrufe.length
     ? abrufe.map((r) => [r.abruf ? "auf Abruf" : datum && r.termin ? datumText(r.termin) : r.kw ? "KW " + r.kw : r.termin ? "KW " + kwText(r.termin) : "auf Abruf", r.menge, r.bemerkung || ""])
     : [[datum && x.termin ? datumText(x.termin) : terminText(x) || "auf Abruf", x.menge, xd.lp_bemerkung || ""]];
@@ -654,8 +684,9 @@ function reDruckenBlatt(d, b) {
     const lsd = (ls && ls.daten) || {};
     if (ls && !ersterLs) ersterLs = ls;
     const ihre = abd.ihre_nr || lsd.ihre_nr || (!ls && bd.ihre_nr);
-    const ihreDat = abd.ihre_datum || lsd.ihre_datum;
-    const bem = x.text && a ? x.text : (lp && lp.text) || "";
+    const ihreDat = abd.ihre_datum || lsd.ihre_datum || gwBestellDatum(ap);
+    const bem = lp ? abrufText(d, lp, a) || (x.text && a && x.text !== lp.text && x.text !== a.bezeichnung ? x.text : "")
+      : (x.text && a && x.text !== a.bezeichnung ? x.text : "");
     const neuLs = ls && !lsGesehen.has(ls.id);
     if (ls) lsGesehen.add(ls.id);
     const verp = neuLs ? n(lsd.verp_kosten) : 0;
@@ -665,7 +696,7 @@ function reDruckenBlatt(d, b) {
       + "<tr><td style='padding:3pt 0 0 3pt'>" + (i + 1) + ".0</td><td colspan='7' style='padding:3pt 0 0 15pt'>"
       + (ihre ? "Ihre Bestellung " + esc(ihre) + (ihreDat ? " v. " + datumText(ihreDat) : "") + (abd.zeichen ? "  " + esc(abd.zeichen) : "") + "<br>" : "")
       + (bem ? "Bemerkung:<span style='display:inline-block;width:12pt'></span>" + esc(bem) + "<br>" : "")
-      + (ab || ls ? "<b>" + [ab ? "Unsere AB " + esc(ab.nr) : "", ls ? "Lieferschein " + esc(ls.nr) + " vom " + datumText(ls.datum) : ""].filter(Boolean).join(" / ") + "</b>" : "")
+      + (ab || ls ? "<b>" + [ab ? "Unsere AB " + nrPos(ab, ap.pos) : "", ls ? "Lieferschein " + nrPos(ls, lp.pos) + " vom " + datumText(ls.datum) : ""].filter(Boolean).join(" / ") + "</b>" : "")
       + "</td></tr>"
       + "<tr><td></td><td class='r b nw' style='padding-top:8pt'>" + mengeText(x.menge) + " " + esc(x.einheit || "Stk") + "</td><td></td>"
       + "<td style='padding-top:8pt'>" + esc(ai.titel) + "</td><td class='r nw' style='padding-top:8pt'>" + chf(x.preis).replace(".", ",") + "</td><td></td>"
@@ -735,19 +766,22 @@ function lsDruckenBlatt(d, b) {
     const gesamt = ap ? n(ap.menge) : 0;
     const gel = ap ? lsPositionenZu(d, ap.id)
       .filter((y) => { const lb = d.belegMap.get(y.beleg_id); return lb && lb.status !== "storniert" && vorher(lb); })
-      .reduce((s2, y) => s2 + n(y.menge), 0) : n(x.menge);
+      .reduce((s2, y) => s2 + n(y.menge), 0)
+      // dazu die Lieferungen aus dem Gewatec bis zu diesem Datum: sonst zeigte der erste Lieferschein
+      // nach dem Wechsel bei laufenden Rahmenaufträgen nur seine eigene Menge (Testdurchlauf 13. Dezember 2026)
+      + gwLieferungen(d, ap, lsPositionenZu(d, ap.id)).filter((g) => String(g.datum || "") <= String(b.datum || "")).reduce((s2, g) => s2 + n(g.menge), 0) : n(x.menge);
     const kg = ai.ad.gewicht ? n(ai.ad.gewicht) * n(x.menge) : 0;
     netto += kg;
     const ein = esc(x.einheit || "Stk");
     const ihreNr = abd.ihre_nr || bd.ihre_nr;
-    const ihreDat = abd.ihre_datum || bd.ihre_datum;
+    const ihreDat = abd.ihre_datum || bd.ihre_datum || gwBestellDatum(ap);
     const zeichen = abd.zeichen || bd.zeichen;
     const mz = (l, w) => "<tr class='b'><td style='width:140pt'>" + l + "</td><td style='width:10pt'>:</td><td class='r' style='width:56pt'>" + mengeText(w) + "</td><td style='padding-left:4pt'>" + ein + "</td></tr>";
     return "<table class='sp pos" + (i ? " strich" : "") + "'>" + colgroup(SP_LS)
       + "<tr><td colspan='5' style='padding:4pt 0 0 6pt' class='b'>" + (i + 1) + ".00</td></tr>"
       + "<tr><td colspan='5' style='padding:3pt 0 0 3pt'>"
-      + (ab ? "Auftragsbestätigung: " + esc(ab.nr) + " vom " + datumText(ab.datum) + "<br>" : "")
-      + (ihreNr ? "Ihre Bestellung " + esc(ihreNr) + (ihreDat ? " vom " + datumText(ihreDat) : "") + (x.text && a ? " Abruf: " + esc(x.text) : "")
+      + (ab ? "Auftragsbestätigung: " + nrPos(ab, ap.pos) + " vom " + datumText(ab.datum) + "<br>" : "")
+      + (ihreNr ? "Ihre Bestellung " + esc(ihreNr) + (ihreDat ? " vom " + datumText(ihreDat) : "") + (abrufText(d, x, a) ? " Abruf: " + esc(abrufText(d, x, a)) : "")
         + (zeichen ? " Zeichen: " + esc(zeichen) : "") : "") + "</td></tr>"
       + "<tr><td></td><td class='r b nw' style='padding-top:15pt'>" + mengeText(x.menge) + " " + ein + "</td><td></td>"
       + "<td class='b' style='padding-top:15pt'>" + esc(ai.titel) + "</td><td style='padding-top:15pt'>" + (kg ? kg.toFixed(2).replace(".", ",") + " kg" : "") + "</td></tr>"
@@ -815,13 +849,14 @@ function abDruckenBlatt(d, b) {
     const ai = artikelInfo(d, a, x);
     return "<table class='sp pos" + (i ? " strich" : "") + "'>" + colgroup(SP_AB)
       + "<tr><td class='b' style='padding-top:5pt'>" + (i + 1) + ".0</td><td colspan='2'></td><td colspan='4' class='b' style='padding-top:5pt'>"
-      + (bd.ihre_nr ? "Ihre Bestellung " + esc(bd.ihre_nr) + (bd.ihre_datum ? " vom " + datumText(bd.ihre_datum) : "") : "") + "</td></tr>"
+      + (bd.ihre_nr ? "Ihre Bestellung " + esc(bd.ihre_nr) + ((bd.ihre_datum || gwBestellDatum(x)) ? " vom " + datumText(bd.ihre_datum || gwBestellDatum(x)) : "") : "") + "</td></tr>"
       + "<tr><td></td><td class='r nw' style='padding-top:6pt'>" + mengeText(x.menge) + " " + esc(x.einheit || "Stk") + "</td><td></td>"
       + "<td style='padding-top:6pt'>" + esc(ai.titel) + "</td><td class='nw' style='padding-top:6pt'>" + chf(x.preis).replace(".", ",") + "</td>"
       + "<td style='padding:6pt 0 0 4pt'>" + peZahl(x) + "</td><td class='r' style='padding-top:6pt'>" + chf(posBetrag(x)) + "</td></tr>"
       + "<tr><td colspan='2'></td><td></td><td colspan='4' style='padding-top:6pt'>"
       + det([["Werkstoff", ai.werkstoff], ["Werkst. ID", ai.wnr], ["Zeichnung", ai.zeichnung], ["Ident-Nr.", ai.ident], ["Artikel-Code", ai.code],
-        ["Zolltarif-Nr.", ai.zoll], x.text && a ? ["Bemerkung", x.text] : null], 62, 16)
+        // Bemerkung nur, wenn sie nicht bloss die Artikelbezeichnung wiederholt (Testdurchlauf 13. Dezember 2026)
+        ["Zolltarif-Nr.", ai.zoll], x.text && a && x.text !== a.bezeichnung && x.text !== ai.titel ? ["Bemerkung", x.text] : null], 62, 16)
       + lieferplan(x) + "</td></tr>"
       // Unterpositionen (z. B. einmalige Werkzeugkosten) wie im Gewatec als 1.1, 1.2 …
       + unterpos(x).map((u, k) => "<tr><td style='padding-top:6pt'>" + (i + 1) + "." + (k + 1) + "</td><td class='r nw' style='padding-top:6pt'>"
@@ -1002,8 +1037,11 @@ function angebotDruckenBlatt({ k, nr, zeilen, adresse, datumText: dt, teile, sam
     + "</table>";
   const kopfZeile = "<table class='sp sp9' style='margin:2pt 0'>" + colgroup(SP_AN) + "<tr><th>POS</th><th class='r'>MENGE</th><th></th><th>ME</th>"
     + "<th colspan='3' style='padding-left:44pt'>Preis (exkl. MwSt.)</th><th>PRO</th><th></th></tr></table>";
+  // „Anfrage“ ist meist ein Datum; aus WinKalk kommt oft die Art („Mail“), dann „Ihre Anfrage Mail“ statt „vom Mail“
+  const anfrageDatum = /^\d{4}-\d\d-\d\d/.test(String(kopf.anfrage || ""));
   const anfrageText = kopf.anfrage || kopf.anfrage_nr
-    ? "Ihre Anfrage" + (kopf.anfrage_nr ? " Nr. " + kopf.anfrage_nr : "") + (kopf.anfrage ? " vom " + dt(kopf.anfrage) : "") : "";
+    ? "Ihre Anfrage" + (kopf.anfrage_nr ? " Nr. " + kopf.anfrage_nr : "")
+      + (kopf.anfrage ? (anfrageDatum ? " vom " + dt(kopf.anfrage) : " " + String(kopf.anfrage).trim()) : "") : "";
   // Sammelangebot (Wunsch Patrick 28. November 2026): alle Kalkulationen mit
   // derselben Sammelnummer als Positionen in einem Angebot
   const mitte = teile && teile.length
@@ -1016,7 +1054,7 @@ function angebotDruckenBlatt({ k, nr, zeilen, adresse, datumText: dt, teile, sam
   const inhalt = (anfrageText ? "<p class='b' style='margin:0 0 15pt'>" + esc(anfrageText) + "</p>" : "<div style='height:27pt'></div>")
     + mitte
     + "<div style='margin-top:30pt'>" + det([["Lieferfrist", ag.lieferzeit], ["Lieferbedingung", ag.lieferbed], ["Versandbedingung", ag.versand], ["Zahlungsbedingung", ag.zahlung]], 89, 12) + "</div>"
-    + (ag.gueltig ? "<p style='white-space:pre-line;margin:12pt 0 0'>" + esc(ag.gueltig) + "</p>" : "")
+    + (ag.gueltig ? "<p style='white-space:pre-line;margin:12pt 0 0'>" + esc(ag.gueltig) + "</p>" : absatz(text("an", "gueltig"), 12))
     + absatz(text("an", "schluss"), 7)
     + gruss("an", 291, sb.name, 72);
   return blattOeffnen({

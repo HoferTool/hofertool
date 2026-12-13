@@ -20,7 +20,7 @@ import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
-  artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN,
+  artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -210,7 +210,7 @@ function kundenNummern(d, pos) {
     const a = d.artikelMap.get(x.artikel_id);
     if (!a) return;
     const ad = a.daten || {};
-    const k = String(ad.kunden_nr || ad.ident || "").trim();
+    const k = identNr(a);
     if (k) ka.add(k);
     if (a.zeichnung) zn.add(String(a.zeichnung).trim());
     if (a.bezeichnung) bz.add(String(a.bezeichnung).trim());
@@ -987,7 +987,7 @@ function ArtikelAngaben({ a, idx }) {
     {f("idx", "Index", a ? idx : "", "erp-feld--schmal")}
     {f("bez", "Bezeichnung", a ? a.bezeichnung : "", "erp-feld--bez")}
     {f("zeichnung", "Zeichnung", a ? a.zeichnung : "")}
-    {f("ident", "Ident-Nr. Kunde", a ? ad.kunden_nr || ad.ident : "")}
+    {f("ident", "Ident-Nr. Kunde", a ? identNr(a) : "")}
   </>;
 }
 
@@ -1331,7 +1331,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
       return <>
         <KF label="Index" nurLesen wert={w.artikel_id === p.artikel_id ? posIdx(d, p) : na.idx || ""} />
         <KF label="Zeichnung" nurLesen wert={na.zeichnung || ""} />
-        <KF label="Ident-Nr. Kunde" nurLesen wert={nd.kunden_nr || nd.ident || ""} />
+        <KF label="Ident-Nr. Kunde" nurLesen wert={identNr(na)} />
       </>;
     })()}
   </>;
@@ -2359,8 +2359,14 @@ function lsAuftragsPos(d, lp) {
   return auf && (d.belegMap.get(auf.beleg_id) || {}).typ === "auftrag" ? auf : null;
 }
 function AusLsFenster({ d, zu, neu }) {
-  const liste = lsOffen(d).sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
+  // nach Datum, am selben Tag nach Nummer: die Positionen der Sammelrechnung kommen in Lieferschein-Reihenfolge
+  // wie im Gewatec (vorher am selben Tag rückwärts, Testdurchlauf 13. Dezember 2026)
+  const liste = lsOffen(d).sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || String(a.nr).localeCompare(String(b.nr)));
   const [an, setAn] = useState(() => new Set(liste.map((b) => b.id)));
+  // Sammelrechnung für diesen Lauf, auch wenn der Kunde im Stamm keine hat: im Gewatec hat man je Faktura-Lauf
+  // gewählt; Faulhaber, USM, Glutz u. a. bekamen dort Sammelrechnungen, im Stamm ist aber bei keinem Kunden
+  // „Sammelrechnung“ gesetzt (Testdurchlauf 13. Dezember 2026)
+  const [sammelLauf, setSammelLauf] = useState(false);
   const gwSt = useGewatecBelege({ an: true, typen: ["lieferschein"], offen: true, anzahl: 5000 });
   const schon = gwVerrechnet(d);
   const gwListe = gwBelege(d, gwSt.zeilen).filter((g) => !schon.has(String(g.nr))).sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
@@ -2393,7 +2399,7 @@ function AusLsFenster({ d, zu, neu }) {
     const gruppen = new Map();
     wahl.forEach((x) => {
       const p = d.partnerMap.get(x.partner_id) || {};
-      const k = (p.daten || {}).sammel ? "k" + x.partner_id : "l" + (x.ls ? x.ls.id : x.g.key);
+      const k = sammelLauf || (p.daten || {}).sammel ? "k" + x.partner_id : "l" + (x.ls ? x.ls.id : x.g.key);
       if (!gruppen.has(k)) gruppen.set(k, []);
       gruppen.get(k).push(x);
     });
@@ -2415,7 +2421,9 @@ function AusLsFenster({ d, zu, neu }) {
           anschrift: (ls0 && ls0.daten.rechnung_an) || (an2[1] || an2[0] || [])[1],
           ihre_nr: ihre,
           ...(gws.length ? { gw_ls: gws.map((g) => g.nr) } : {}),
-          text: "Lieferschein " + teil.map((x) => (x.ls || x.g).nr + " vom " + datumText((x.ls || x.g).datum)).join(", ") } });
+          // Liste der Lieferscheine nur zum Anzeigen, nicht als Nachtext: jede Position nennt ihren Lieferschein
+          // schon („Unsere AB … / Lieferschein … vom …“), die Gewatec-Rechnung hat keine solche Zeile
+          ls_liste: "Lieferschein " + teil.map((x) => (x.ls || x.g).nr + " vom " + datumText((x.ls || x.g).datum)).join(", ") } });
       // Damit die nächste Nummer weiterzählt, ohne neu zu laden
       d2 = { ...d2, belege: d2.belege.concat([re]) };
       neueIds.push(re.id);
@@ -2465,6 +2473,8 @@ function AusLsFenster({ d, zu, neu }) {
     <div className="dialog erp-fenster erp-fenster--breit" role="dialog">
       <h2>Rechnungen aus Lieferscheinen</h2>
       <p className="klein">Kunden mit Sammelrechnung bekommen eine Rechnung für alle gewählten Lieferscheine, alle anderen eine je Lieferschein. Der Preis kommt immer aus dem Auftrag; fehlt er, wird keine Rechnung erstellt.</p>
+      <label className="feld-haken" data-erp-sammel-lauf=""><input type="checkbox" checked={sammelLauf} onChange={(e) => setSammelLauf(e.target.checked)} />
+        <span>Sammelrechnung: alle gewählten Lieferscheine eines Kunden auf eine Rechnung</span></label>
       {liste.length ? liste.map((ls) => {
         const p = d.partnerMap.get(ls.partner_id) || {};
         return (
@@ -2543,7 +2553,7 @@ function NeueRechnungenFenster({ start, ids, aussen, zu }) {
             <label className="feld-haken erp-wahlzeile">
               <input type="checkbox" checked={an.has(b.id)} onChange={(e) => umschalten(b.id, e.target.checked)} />
               <span><b>{b.nr}</b> {datumText(b.datum)} · {partnerText(p)}<br />
-                <small>CHF {chf(s.brutto)}{ohnePreis ? " · Position ohne Preis" : ""}{(b.daten || {}).text ? " · " + b.daten.text : ""}</small></span>
+                <small>CHF {chf(s.brutto)}{ohnePreis ? " · Position ohne Preis" : ""}{(b.daten || {}).ls_liste || (b.daten || {}).text ? " · " + ((b.daten || {}).ls_liste || b.daten.text) : ""}</small></span>
             </label>
             <button type="button" className="knopf knopf--klein" data-erp-neue-re-oeffnen={b.nr} onClick={() => belegOeffnen(d, nachladen, b)}>Öffnen</button>
           </div>);

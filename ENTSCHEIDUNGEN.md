@@ -253,6 +253,8 @@ Altes Projekt `yvbtgiqtndxqqxhjshnl` und altes Repository `syshen69/hofer`. Alle
 
 ## Offene Punkte
 
+- **Testdurchlauf ohne Gewatec (13. Dezember 2026, 1.1208.0):** Kette Lieferschein → Rechnung → Gutschrift → TAF mit echten Faulhaber-Daten im Prüfstand gleich wie im Gewatec (Betrag auf den Rappen, TAF-Buchung identisch). Druck: AB- und LS-Nr. mit Position („2026006640-1“), Abruf aus der Fälligkeit, Ident-Nr. aus `gewatec.IdentNr` (`identNr`), Werkst.-Nr./Zolltarif aus dem Gewatec-Stamm, Sammelrechnung je Lauf per Häkchen (im Stamm hat noch kein Kunde „Sammelrechnung“; Faulhaber, USM, Glutz, GT Joysticks, Ringele, Ferag, RWM, EAO bekamen im Gewatec Sammelrechnungen). Bewusst anders als Gewatec: Charge steht auf der Rechnung, Ursprungserklärung statt „ausreichend bearbeitet“ auf dem LS (Patrick 27. November). Weiter offen: Nummernkreis RE+GS (Abschaltliste Punkt 2, die erste ERP-Gutschrift bekäme 2026009504, die es als Gewatec-Rechnung gibt).
+
 1. ~~`solarlog.ps1` umstellen~~ erledigt am 5. Oktober 2026. ~~`solarlog-alt.ps1` am Solar-Rechner löschen~~ erledigt am 6. Oktober 2026 (alles Alte abgeschaltet).
 2. Datenbank-Passwort und Secret Key des neuen Projekts neu setzen — sie standen im Chat.
 3. ~~Sicherung in Betrieb nehmen~~ erledigt am 8. Oktober 2026: `sql/sicherung-konto.sql` ausgeführt, Sicherungsgerät ist der Pool-Rechner (Ordner „Sicherung HoferTool“, ab 18 Uhr, „Sichern auch als“ gesetzt), erste Sicherung 127 MB. Die Aufgabe „HoferTool“ läuft auf PCWIN-10PLANBÜR (Solar, Pool, Zeichnungen, Einrichtblätter gemeldet).

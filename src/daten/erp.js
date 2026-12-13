@@ -247,6 +247,14 @@ export const naechstePos = (typ, vorhandene = []) => {
 export const chf = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, "'");
 export const mengeText = (n) => alt.zahlText(Math.round((Number(n) || 0) * 1000) / 1000);
 
+// Ident-Nr. des Kunden wie im Gewatec: von Hand eingetragen (kunden_nr), sonst die Gewatec-Ident-Nr.
+// (gewatec.IdentNr), erst dann daten.ident. Bei rund 1'450 übernommenen Artikeln steht in daten.ident die
+// Zeichnungsnummer, gedruckt wurde dann „Ident-Nr. 420.4454.00“ statt „420.4454.02“ (Testdurchlauf 13. Dezember 2026)
+export function identNr(a) {
+  const ad = (a && a.daten) || {};
+  return String(ad.kunden_nr || (a && a.art !== "rohmaterial" && (ad.gewatec || {}).IdentNr) || ad.ident || "").trim();
+}
+
 export function artikelText(a) {
   if (!a) return "–";
   return a.nr + (a.idx ? " Ind. " + a.idx : "") + (a.bezeichnung ? " · " + a.bezeichnung : "");
