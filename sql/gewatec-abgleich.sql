@@ -369,11 +369,16 @@ begin
     from gewatec_roh k
     where b.typ in ('rechnung', 'gutschrift') and b.daten ? 'aus_abgleich' and not b.daten ? 'fibu_am'
       and k.quelle = 'vRechnungskopf' and k.daten->>'RechnungsIDIntern' = b.nr and k.daten->>'FIBUUebergabe' = '1';
-  -- Auftrag inzwischen abgeschlossen: Lieferscheinposition jetzt fest mit der Auftragsposition verbinden
-  update erp_positionen p set bezug_id = (p.daten->>'auftrag_offen')::uuid, daten = p.daten - 'auftrag_offen'
-    from erp_belege b, erp_positionen ap, erp_belege ab
-    where b.id = p.beleg_id and b.typ = 'lieferschein' and b.daten ? 'aus_abgleich' and p.daten ? 'auftrag_offen' and p.bezug_id is null
-      and ap.id = (p.daten->>'auftrag_offen')::uuid and ab.id = ap.beleg_id and ab.status <> 'offen';
+  -- Lieferscheinpositionen mit dem Auftrag verbinden: ins Leere zeigende neu über die Gewatec-Nummer, bei
+  -- inzwischen abgeschlossenem Auftrag fest (gw_ls_auftrag_verknuepfen aus sql/gewatec-ls-auftrag.sql, seit 1.1206.0)
+  if to_regprocedure('public.gw_ls_auftrag_verknuepfen()') is not null then
+    perform public.gw_ls_auftrag_verknuepfen();
+  else
+    update erp_positionen p set bezug_id = (p.daten->>'auftrag_offen')::uuid, daten = p.daten - 'auftrag_offen'
+      from erp_belege b, erp_positionen ap, erp_belege ab
+      where b.id = p.beleg_id and b.typ = 'lieferschein' and b.daten ? 'aus_abgleich' and p.daten ? 'auftrag_offen' and p.bezug_id is null
+        and ap.id = (p.daten->>'auftrag_offen')::uuid and ab.id = ap.beleg_id and ab.status <> 'offen';
+  end if;
 
   return jsonb_build_object('zahlen', z, 'details', det, 'hinweise', to_jsonb(hin));
 end $$;

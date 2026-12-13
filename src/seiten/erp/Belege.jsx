@@ -18,7 +18,7 @@ import { faAusCharge, useEndkontrolleJeFa, endkontrolleProbleme } from "../../da
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
-  partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
+  partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN,
 } from "../../daten/erp.js";
@@ -245,8 +245,8 @@ function reBezug(d, b) {
     // Kette Rechnung → Lieferschein → Auftrag: auch Auftragsnr. und Bestellnr. des Kunden
     // („und in rechnungen auch auftragsnummer und bestellnummer kunde“, Patrick 3. Dezember 2026)
     let q = x, tiefe = 0;
-    while (q && q.bezug_id && tiefe++ < 4) {
-      q = d.posMap.get(q.bezug_id);
+    while (q && tiefe++ < 4) {
+      q = auftragsPosVon(d, q);
       const vb = q && d.belegMap.get(q.beleg_id);
       if (!vb) break;
       dazu(vb, q);
@@ -265,6 +265,44 @@ function reBezug(d, b) {
   });
   for (let bz = b.bezug_id && d.belegMap.get(b.bezug_id), t = 0; bz && t < 4; bz = bz.bezug_id && d.belegMap.get(bz.bezug_id), t++) dazu(bz);
   return { ls: [...ls], au: [...au], best: [...best] };
+}
+// Auftrags-, FA- und Bestellnummern eines Lieferscheins (seit 1.1206.0, Patrick 13. Dezember 2026: „in der
+// suchleiste lieferscheine soll auch die auftragsnummer und die fa nr stehen“). Auftrag über die Positionen
+// (auch daten.auftrag_offen der Gewatec-Lieferscheine); FA: Charge = FA-Nr., sonst FAs zur Auftragsposition,
+// sonst FAs zum Auftrag mit demselben Artikel. Die Zuordnungen je Datenstand einmal aufgebaut.
+const faCache = new WeakMap();
+function faZuordnung(d) {
+  let c = faCache.get(d.belege);
+  if (c) return c;
+  c = { nr: new Set(), jeAp: new Map(), jeAb: new Map() };
+  const add = (m, k, v) => { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(v); };
+  for (const f of d.belege) {
+    if (f.typ !== "fertigung") continue;
+    c.nr.add(String(f.nr));
+    for (const q of d.posJe.get(f.id) || []) {
+      if (q.bezug_id) add(c.jeAp, q.bezug_id, String(f.nr));
+      if (f.bezug_id) add(c.jeAb, f.bezug_id + "/" + q.artikel_id, String(f.nr));
+    }
+  }
+  faCache.set(d.belege, c);
+  return c;
+}
+function lsBezug(d, b) {
+  const au = new Set(), fa = new Set(), best = new Set();
+  const fz = faZuordnung(d);
+  for (const x of d.posJe.get(b.id) || []) {
+    const ap = auftragsPosVon(d, x);
+    const ab = ap && d.belegMap.get(ap.beleg_id);
+    if (ab && ab.typ === "auftrag") {
+      au.add(String(ab.nr));
+      if ((ab.daten || {}).ihre_nr) best.add(String(ab.daten.ihre_nr).trim());
+    }
+    const ch = String((x.daten || {}).charge || "").trim();
+    if (ch && fz.nr.has(ch)) { fa.add(ch); continue; }
+    const f = (ap && fz.jeAp.get(ap.id)) || (ab && fz.jeAb.get(ab.id + "/" + x.artikel_id));
+    if (f) f.forEach((n) => fa.add(n));
+  }
+  return { au: [...au], fa: [...fa], best: [...best] };
 }
 // Bestellnr. des Kunden (bzw. AB des Lieferanten): Kopf, dazu bei Aufträgen die Bemerkungen der Abrufe im Lieferplan
 function bestellNummern(b, pos) {
@@ -305,6 +343,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const [gwAnzahl, setGwAnzahl] = useState(400);
   const mitKunde = typ === "auftrag";
   const mitLs = typ === "rechnung" || typ === "gutschrift";
+  const mitAuFa = typ === "lieferschein";
   // Gewatec-Zeilen sucht der Server: Artikel, deren Kunden-Artikel- oder Zeichnungsnr. passt, mitschicken
   const kundenTreffer = useMemo(() => {
     const w = String(suche || "").trim().replace(/[,()*%]/g, " ").split(/\s+/)[0];
@@ -322,7 +361,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   const bestName = t.partner === "lieferant" ? "AB Lieferant" : "Bestellnr. Kunde";
   const mitBest = typ !== "fertigung";
   const zusatzKopf = (mitKunde ? ["Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Material"] : [])
-    .concat(mitLs ? ["Lieferschein", "Auftrag"] : []).concat(mitBest ? [bestName] : []);
+    .concat(mitLs ? ["Lieferschein", "Auftrag"] : []).concat(mitAuFa ? ["Auftrag", "FA Nr."] : []).concat(mitBest ? [bestName] : []);
   const zusatzZellen = (b, pos) => {
     const z = [];
     if (mitKunde) {
@@ -332,7 +371,10 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     }
     const r = mitLs ? reBezug(d, b) : null;
     if (r) z.push(<span data-erp-re-ls="">{kurzListe(r.ls)}</span>, <span data-erp-re-auftrag="">{kurzListe(r.au)}</span>);
-    if (mitBest) z.push(<span data-erp-bestellnr="">{kurzListe(r ? [...new Set(r.best.concat(bestellNummern(b, pos)))] : bestellNummern(b, pos))}</span>);
+    const l = mitAuFa ? lsBezug(d, b) : null;
+    if (l) z.push(<span data-erp-ls-auftrag="">{kurzListe(l.au)}</span>, <span data-erp-ls-fa="">{kurzListe(l.fa)}</span>);
+    const mehr = r ? r.best : l ? l.best : [];
+    if (mitBest) z.push(<span data-erp-bestellnr="">{kurzListe([...new Set(mehr.concat(bestellNummern(b, pos)))])}</span>);
     return z;
   };
   // Gewatec-Zeilen: dieselben Spalten aus den Gewatec-Angaben
@@ -341,12 +383,13 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     if (mitKunde) { const k = kundenNummern(d, pos); z.push(kurzListe(k.bz), kurzListe(k.ka), kurzListe(k.zn), kurzListe(k.mat)); }
     const u = (f) => [...new Set(pos.map(f).filter(Boolean).map(String))];
     if (mitLs) z.push(kurzListe(u((x) => x.bezug)), "");
+    if (mitAuFa) z.push(kurzListe(u((x) => x.bezug)), "");
     if (mitBest) z.push(kurzListe(u((x) => x.ihre_nr)));
     return z;
   };
   const kundenText = (pos) => { const k = kundenNummern(d, pos); return [k.ka.join(" "), k.zn.join(" "), k.bz.join(" "), k.mt].join(" "); };
   const gwListe = gwBelege(d, gw.zeilen).filter((b) => !mitArt || arten.has(gwBestellArt(d, b)))
-    .filter((b) => passt(suche, [b.nr, b.partner, b.pos.map((z) => (z.artikelcode || "") + " " + (z.text || "") + " " + (z.charge || "") + " " + (mitLs ? z.bezug || "" : "")).join(" "),
+    .filter((b) => passt(suche, [b.nr, b.partner, b.pos.map((z) => (z.artikelcode || "") + " " + (z.text || "") + " " + (z.charge || "") + " " + (mitLs || mitAuFa ? z.bezug || "" : "")).join(" "),
       mitKunde || mitArt ? kundenText(b.pos) : "", datumText(b.datum)].join(" ")));
   const liste = warten ? [] : d.belege.filter((b) => b.typ === typ).filter((b) => {
     const p = d.partnerMap.get(b.partner_id) || {};
@@ -356,7 +399,8 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     const vs = mitStand ? vsTexte(d, d.posJe.get(b.id) || [], "verpackung") + " " + vsTexte(d, d.posJe.get(b.id) || [], "liefer") + " " + zaTexte(b) : "";
     const kn = mitKunde || mitArt ? kundenText(d.posJe.get(b.id) || []) : "";
     // Rechnungen auch nach der Lieferscheinnummer (seit 1.1053.0, Patrick 3. Dezember 2026)
-    const lsNr = mitLs ? (() => { const r = reBezug(d, b); return r.ls.concat(r.au, r.best).join(" ") + " " + ((b.daten || {}).text || ""); })() : "";
+    const lsNr = mitLs ? (() => { const r = reBezug(d, b); return r.ls.concat(r.au, r.best).join(" ") + " " + ((b.daten || {}).text || ""); })()
+      : mitAuFa ? (() => { const l = lsBezug(d, b); return l.au.concat(l.fa, l.best).join(" "); })() : "";
     return passt(suche, [b.nr, p.nr, p.name, (b.daten || {}).ihre_nr, pos, vs, kn, lsNr, datumText(b.datum)].join(" "));
   }).map((b) => ({ b, stand: belegStand(d, b) }))
     .filter((x) => !nurOffen || !/^(geliefert|eingegangen|fertig|verrechnet|in Fibu|storniert|abgeschlossen)$/.test(x.stand[0]))
@@ -808,8 +852,11 @@ function AnschriftFeld({ titel, name, wahl, wert, setzen }) {
 
 function KopfAnsicht({ d, b }) {
   const p = d.partnerMap.get(b.partner_id);
-  const bd = b.daten || {};
-  const bez = d.belegMap.get(b.bezug_id);
+  // Gewatec-Lieferscheine hängen nur über die Positionen am Auftrag (seit 1.1206.0)
+  const bez = d.belegMap.get(b.bezug_id) || (b.typ === "lieferschein"
+    && (d.posJe.get(b.id) || []).map((x) => auftragsPosVon(d, x)).filter(Boolean).map((ap) => d.belegMap.get(ap.beleg_id)).find(Boolean)) || null;
+  const bd = { ...((bez && bez.typ === "auftrag" && bez.daten) ? { ihre_nr: bez.daten.ihre_nr, ihre_datum: bez.daten.ihre_datum, zeichen: bez.daten.zeichen } : {}),
+    ...Object.fromEntries(Object.entries(b.daten || {}).filter(([, v]) => v !== "" && v != null)) };
   const bed = (id) => (d.bedingungen.find((x) => x.id === id) || {}).text;
   const zeilen = [
     [BELEGTYP[b.typ].partner === "lieferant" ? "Lieferant" : "Kunde", partnerText(p)],
@@ -2254,8 +2301,7 @@ function gwAuftragsPos(d, z) {
 // Auftragsposition zu einer Lieferschein-Position: über bezug_id, bei aus dem Gewatec übernommenen
 // Lieferscheinen über daten.auftrag_offen (seit 1.1202.1)
 function lsAuftragsPos(d, lp) {
-  const lpd = lp.daten || {};
-  const auf = d.posMap.get(lp.bezug_id) || (lpd.auftrag_offen && d.posMap.get(lpd.auftrag_offen)) || null;
+  const auf = auftragsPosVon(d, lp);
   return auf && (d.belegMap.get(auf.beleg_id) || {}).typ === "auftrag" ? auf : null;
 }
 function AusLsFenster({ d, zu, neu }) {

@@ -410,6 +410,22 @@ export function folgePositionen(d, positionId, typ) {
   return d.positionen.filter((p) => p.bezug_id === positionId && (!typ || (d.belegMap.get(p.beleg_id) || {}).typ === typ));
 }
 
+// Auftragsposition einer Lieferschein-Position: über bezug_id, bei aus dem Gewatec übernommenen
+// Lieferscheinen zu einem noch offenen Auftrag über daten.auftrag_offen (dort bewusst ohne bezug_id, damit
+// die offene Menge nicht doppelt sinkt). Ohne das fehlten Auftragsbestätigung und „Ihre Bestellung“ auf den
+// Gewatec-Lieferscheinen (seit 1.1206.0, Patrick 13. Dezember 2026: „warum haben die lieferscheine aus gewatec
+// keine bestellnummer, auftragsnummer etc.?“)
+export function auftragsPosVon(d, p) {
+  if (!p) return null;
+  const pd = p.daten || {};
+  return (p.bezug_id && d.posMap.get(p.bezug_id)) || (pd.auftrag_offen && d.posMap.get(pd.auftrag_offen)) || null;
+}
+// Lieferschein-Positionen zu einer Auftragsposition, auch die über daten.auftrag_offen verknüpften
+export function lsPositionenZu(d, apId) {
+  return d.positionen.filter((p) => (p.bezug_id === apId || (p.daten || {}).auftrag_offen === apId)
+    && (d.belegMap.get(p.beleg_id) || {}).typ === "lieferschein");
+}
+
 // Lieferungen einer Gewatec-Auftragsposition aus dem Gewatec (daten.lieferungen_gw: nr, pos, datum, menge,
 // seit 1.1070.0; Patrick 4. Dezember 2026: „es müssen alle daten drin sein inkl. lieferungen“), ohne die,
 // die schon als verknüpfte Lieferschein-Position im HOFER-ERP stehen (gleiche Lieferschein-Nr. und Position)

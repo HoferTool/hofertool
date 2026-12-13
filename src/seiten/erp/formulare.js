@@ -20,7 +20,7 @@ import { vsPunkte } from "./faDaten.js";
 import { agArt } from "../../daten/faStand.js";
 import qrcode from "qrcode-generator";
 import { adresseText, chf, zahl, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
-  posBetrag, kwText, hauptAdresse, folgePositionen, BELEGTYP, unterpos, upBetrag } from "../../daten/erp.js";
+  posBetrag, kwText, hauptAdresse, auftragsPosVon, lsPositionenZu, BELEGTYP, unterpos, upBetrag } from "../../daten/erp.js";
 
 const esc = (t) => alt.esc(t == null ? "" : String(t));
 const n = (v) => { const m = /-?\d[\d']*(?:[.,]\d+)?/.exec(String(v ?? "")); return m ? Number(m[0].replace(/'/g, "").replace(",", ".")) || 0 : 0; };
@@ -648,7 +648,7 @@ function reDruckenBlatt(d, b) {
     const ai = artikelInfo(d, a, x);
     const lp = x.bezug_id && d.posMap.get(x.bezug_id);
     const ls = lp && d.belegMap.get(lp.beleg_id);
-    const ap = lp && lp.bezug_id && d.posMap.get(lp.bezug_id);
+    const ap = lp && auftragsPosVon(d, lp);
     const ab = ap && d.belegMap.get(ap.beleg_id);
     const abd = (ab && ab.daten) || {};
     const lsd = (ls && ls.daten) || {};
@@ -729,11 +729,11 @@ function lsDruckenBlatt(d, b) {
   const bloecke = pos.map((x, i) => {
     const a = d.artikelMap.get(x.artikel_id);
     const ai = artikelInfo(d, a, x);
-    const ap = x.bezug_id && d.posMap.get(x.bezug_id);
+    const ap = auftragsPosVon(d, x);
     const ab = ap && d.belegMap.get(ap.beleg_id);
     const abd = (ab && ab.daten) || {};
     const gesamt = ap ? n(ap.menge) : 0;
-    const gel = ap ? folgePositionen(d, ap.id, "lieferschein")
+    const gel = ap ? lsPositionenZu(d, ap.id)
       .filter((y) => { const lb = d.belegMap.get(y.beleg_id); return lb && lb.status !== "storniert" && vorher(lb); })
       .reduce((s2, y) => s2 + n(y.menge), 0) : n(x.menge);
     const kg = ai.ad.gewicht ? n(ai.ad.gewicht) * n(x.menge) : 0;
