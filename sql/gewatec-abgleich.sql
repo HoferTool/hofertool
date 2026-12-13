@@ -284,7 +284,7 @@ begin
       and not coalesce((v.daten->>'nebenkosten')::boolean, false)
     group by v.typ, v.nr;
   -- Nummer schon von einem im HOFER-ERP selbst angelegten Beleg besetzt: nicht überschreiben, nur melden.
-  -- Rechnung und Gutschrift teilen sich einen Nummernkreis wie im Gewatec (seit 1.1213.0, Patrick 13. Dezember
+  -- Rechnung und Gutschrift teilen sich einen Nummernkreis wie im Gewatec (seit 1.1214.0, Patrick 13. Dezember
   -- 2026: „gutschrift ist wie eine rechnung“): eine Gewatec-Gutschrift prallt auch auf eine ERP-Rechnung gleicher Nr.
   select coalesce(jsonb_agg(e.typ || ' ' || e.nr), '[]') into liste from t_e e
     where exists (select 1 from erp_belege b where b.nr = e.nr and not b.daten ? 'gewatec'

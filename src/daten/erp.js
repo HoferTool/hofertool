@@ -179,7 +179,7 @@ export function naechstePartnerNr(d, art) {
 // ERP): app_config.erp_nummern {typ: {jahr: start}}, die nächste Nummer ist
 // nie kleiner als der Startwert und nie kleiner als die höchste + 1.
 export const NUMMERN_KONFIG = "erp_nummern";
-// Gemeinsame Kreise wie im Gewatec: die Gutschrift zählt im Kreis der Rechnung mit (seit 1.1213.0, Patrick
+// Gemeinsame Kreise wie im Gewatec: die Gutschrift zählt im Kreis der Rechnung mit (seit 1.1214.0, Patrick
 // 13. Dezember 2026: „gutschriften und rechnungen müssen über den selben nummernkreis laufen. gutschrift ist
 // wie eine rechnung“). Vorher bekam die erste ERP-Gutschrift 2026009504, die es als Gewatec-Rechnung schon gab;
 // für die Fibu müssen Rechnungs- und Gutschriftnummern zusammen eindeutig sein. Die Datenbank sperrt doppelte
@@ -195,7 +195,7 @@ export const NUMMERNKREISE = [
   // „formularnummern müssen immer neunstellig sein. beim lieferschein … generierst du nicht“); vorher 4 Stellen
   ...Object.entries(BELEGTYP).filter(([typ]) => !KREIS_VON[typ]).map(([typ, t]) => ({ typ,
     name: kreisTypen(typ).map((x) => BELEGTYP[x].mehr).join(" und "), muster: (j) => String(j), stellen: 6 })),
-  // Kalkulationen seit 1.1213.0 ebenfalls 10-stellig (Patrick 13. Dezember 2026: „wir stellen bei kalkulationen
+  // Kalkulationen seit 1.1214.0 ebenfalls 10-stellig (Patrick 13. Dezember 2026: „wir stellen bei kalkulationen
   // im neuen erp auch auf 10 stellen um. also 2026007603 anstelle von 20267603“). Die WinKalk-Nummern (8-stellig)
   // bleiben, wie sie sind; die laufende Nr. zählt aus beiden Formen weiter (20267602 → 2026007603).
   { typ: "kalkulation", name: "Kalkulationen", muster: (j) => String(j), stellen: 6 },

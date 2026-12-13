@@ -184,7 +184,7 @@ with sync_playwright() as p:
     oben(pg).locator("[data-erp-speichern]").click(); pg.wait_for_timeout(800)
     gs = [b for b in tabelle(pg, "erp_belege") if b["typ"] == "gutschrift"]
     pruefe(len(gs) == 1 and gs[0]["bezug_id"] == re[0]["id"], "Gutschrift aus Rechnung")
-    # Rechnung und Gutschrift teilen sich einen Nummernkreis (seit 1.1213.0, wie im Gewatec)
+    # Rechnung und Gutschrift teilen sich einen Nummernkreis (seit 1.1214.0, wie im Gewatec)
     pruefe(gs and int(gs[0]["nr"]) == int(re[0]["nr"]) + 1, "Gutschrift zählt im Rechnungskreis weiter: RE %s, GS %s" % (re[0]["nr"], gs and gs[0]["nr"]))
     while pg.locator("[data-erp-beleg]").count(): pg.locator("[data-erp-beleg] [data-nein]").last.click(); pg.wait_for_timeout(200)
 

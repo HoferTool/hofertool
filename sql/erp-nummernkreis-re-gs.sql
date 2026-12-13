@@ -1,6 +1,6 @@
 -- Rechnung und Gutschrift: ein gemeinsamer Nummernkreis (wie im Gewatec)
 -- Patrick 13. Dezember 2026: „gutschriften und rechnungen müssen über den selben nummernkreis laufen.
--- gutschrift ist wie eine rechnung“. Die App vergibt die nächste Nummer seit 1.1213.0 über beide Arten
+-- gutschrift ist wie eine rechnung“. Die App vergibt die nächste Nummer seit 1.1214.0 über beide Arten
 -- (src/daten/erp.js, naechsteBelegNr). Diese Datei sorgt dafür, dass die Datenbank keine Rechnung und
 -- Gutschrift mit derselben Nummer mehr zulässt, auch wenn zwei Leute gleichzeitig eine anlegen.
 -- Der Gewatec-Abgleich (gw_belege_echt in sql/gewatec-abgleich.sql) prüft seit demselben Tag ebenfalls
