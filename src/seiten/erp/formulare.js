@@ -718,7 +718,8 @@ function reDruckenBlatt(d, b) {
       + "<td style='padding:8pt 0 0 2pt'>" + peZahl(x) + "</td><td class='r' style='padding-top:8pt'>" + chf(posBetrag(x)) + "</td></tr>"
       + "<tr><td colspan='2'></td><td></td><td colspan='5' style='padding:2pt 0 0'>"
       + det([["Zeichnung", ai.zeichnung], ["Ident-Nr.", ai.ident], ["Artikel-Code", ai.code], ["Material", ai.werkstoff], ["Werkst. Nr.", ai.wnr],
-        ["Zolltarif-Nr.", ai.zoll], x.daten && x.daten.charge ? ["Charge", x.daten.charge] : null])
+        // ohne Charge wie im Gewatec (Patrick 13. Dezember 2026: „ja“, Charge auf der Rechnung weg)
+        ["Zolltarif-Nr.", ai.zoll]])
       + "</td></tr>"
       + (verp ? neben("Verpackung", verp) : "") + (porto ? neben("Porto", porto) : "")
       + "<tr><td colspan='8' style='height:4pt'></td></tr></table>";
