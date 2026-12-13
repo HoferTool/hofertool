@@ -19,6 +19,7 @@ import { alt } from "../bruecke.jsx";
 import { schreibleisteAnbinden } from "./schreibleiste.js";
 import { datumTastenAnbinden } from "./datumTasten.js";
 import { kwAnzeigeAnbinden } from "./kwAnzeige.js";
+import { strgPAnbinden } from "./strgP.js";
 
 const LAGE = "hofer.eigenesFenster.lage";
 const offen = new Set();
@@ -118,6 +119,7 @@ export function inEigenesFenster(huelle, zu, { titel, lage, still } = {}) {
   schreibleisteAnbinden(d);
   datumTastenAnbinden(d);
   kwAnzeigeAnbinden(d);
+  strgPAnbinden(d);
 
   eintrittBeenden(huelle);
   huelle.classList.add("dialog-huelle--eigen");

@@ -79,6 +79,10 @@ with sync_playwright() as p:
     w.locator("[data-erp-ab-drucken]").click(); pg.wait_for_timeout(3000)
     pruefe(w.locator("iframe[data-erp-druckrahmen]").count() == 1 and pg.locator("iframe[data-erp-druckrahmen]").count() == 0, "eigenes Fenster: Druckrahmen dort, nicht im Hauptfenster")
     pruefe(w.evaluate("window.__gedruckt || 0") >= 1 and not pg.evaluate("window.__gedruckt || 0"), "eigenes Fenster: Druckfenster dort aufgerufen")
+    # Strg + P im abgelösten Fenster druckt wie der Knopf (die AB), nicht den Bildschirm
+    vorher = w.evaluate("document.querySelectorAll('iframe[data-erp-druckrahmen]').length")
+    w.locator("[data-erp-beleg]").last.click(position={"x": 5, "y": 5}); w.keyboard.press("Control+p"); pg.wait_for_timeout(3000)
+    pruefe(w.evaluate("document.querySelectorAll('iframe[data-erp-druckrahmen]').length") == vorher + 1, "Strg + P im eigenen Fenster druckt die AB")
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])
