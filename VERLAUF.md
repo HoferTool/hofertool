@@ -34,6 +34,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1234.0 (14. Dezember 2026): Plus- und Minustaste im Datumsfeld
+
+In jedem Datumsfeld setzt „+“ einen Tag vor und „−“ einen Tag zurück, auch auf dem Ziffernblock; im leeren Datumsfeld zählen beide ab heute (`src/teile/datumTasten.js`, Prüfung `datum_plus_minus.py`).
+
 ## 1.1205.1 (13. Dezember 2026): Prüfung zeichnung_entfernen robuster
 
 Je nach Datum räumt die Planwand im Prüfstand nach dem Laden eine Überlappung auf; dieser Schritt landete manchmal nach dem Entfernen der Zeichnung oben auf dem Rückgängig-Stapel, dann holte Strg + Z die Zeichnung nicht zurück. Der Test drückt jetzt bis zu dreimal Strg + Z und wartet auf das Ergebnis statt fester Zeiten. App unverändert.

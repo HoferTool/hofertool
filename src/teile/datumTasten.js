@@ -7,9 +7,19 @@
 //  in dem genau ein Datum steht (17.11.26, 17.11.2026, 2026-11-17).
 //  H setzt heute, wie schon im Kopf von HOFERCAM. Die Schreibweise des
 //  Felds bleibt, wie sie war. Ein Feld mit anderem Text tippt normal.
+//  Seit 1.1234.0 (Wunsch Patrick 14. Dezember 2026): Plus einen Tag vor,
+//  Minus einen Tag zurück, auch auf dem Ziffernblock; im leeren
+//  Datumsfeld zählen Plus und Minus ab heute.
 // =================================================================
 
-const SCHRITT = { t: [0, 0, 1], w: [0, 0, 7], m: [0, 1, 0], j: [1, 0, 0], "-": [0, 0, -1] };
+const SCHRITT = { t: [0, 0, 1], w: [0, 0, 7], m: [0, 1, 0], j: [1, 0, 0], "-": [0, 0, -1], "+": [0, 0, 1] };
+
+// Ziffernblock und ältere Browser melden die Tasten teils anders
+function tasteName(e) {
+  if (e.key === "Subtract" || e.code === "NumpadSubtract") return "-";
+  if (e.key === "Add" || e.code === "NumpadAdd") return "+";
+  return String(e.key || "").toLowerCase();
+}
 
 const zwei = (n) => String(n).padStart(2, "0");
 
@@ -61,7 +71,7 @@ function wertSetzen(feld, wert) {
 
 function tasteVerarbeiten(e) {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-  const taste = e.key === "Subtract" ? "-" : String(e.key || "").toLowerCase();
+  const taste = tasteName(e);
   if (!SCHRITT[taste] && taste !== "h") return;
   const feld = e.target;
   if (!feld || feld.tagName !== "INPUT" || feld.readOnly || feld.disabled) return;
@@ -72,10 +82,12 @@ function tasteVerarbeiten(e) {
   let gelesen = typ === "date"
     ? (feld.value ? datumLesen(feld.value) : null)
     : datumLesen(feld.value);
-  // Leeres Datumsfeld: nur H (heute) tut etwas
+  // Leeres Datumsfeld: H setzt heute, Plus und Minus zählen ab heute
   if (!gelesen) {
-    if (typ === "date" && taste === "h") gelesen = { datum: new Date(), art: { iso: true } };
-    else return;
+    if (typ === "date" && (taste === "h" || taste === "+" || taste === "-")) {
+      const h = new Date();
+      gelesen = { datum: new Date(h.getFullYear(), h.getMonth(), h.getDate()), art: { iso: true } };
+    } else return;
   }
   // In einem Textfeld mit Markierung eines Teils tippt man wohl gerade neu
   if (typ !== "date" && feld.selectionStart != null && feld.selectionEnd - feld.selectionStart > 0
