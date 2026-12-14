@@ -32,7 +32,10 @@ with sync_playwright() as p:
     k = pg.locator("[data-wi='knopf']")
     pruefe(k.count() == 1, "Knopf in der Anzeige")
     b = k.bounding_box()
-    pruefe(abs(b["x"] + b["width"] / 2 - 960) < 5 and abs(b["y"] + b["height"] / 2 - 540) < 5, "Knopf in der Mitte: %s" % b)
+    # Seit 1.1229.2 unten in der Mitte bei den Spielen (Tafel 900/962), grösser
+    tb = pg.locator(".ib-voll .ib-blatt").bounding_box(); f = tb["width"] / 1920
+    pruefe(abs(b["x"] + b["width"] / 2 - (tb["x"] + 900 * f)) < 3 and abs(b["y"] + b["height"] / 2 - (tb["y"] + 962 * f)) < 3
+           and abs(b["width"] - 196 * f) < 2, "Knopf unten mittig: %s" % b)
     pg.screenshot(path=BILD + "/wichteln-knopf.png")
     k.click(); pg.wait_for_selector("[data-wi='pin']")
     for z in "1234": pg.click("[data-wi-taste='%s']" % z)

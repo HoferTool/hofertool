@@ -20229,3 +20229,7 @@ body.dunkel .erp-partner-suche__liste li.markiert { background: #2f3d52; }
   font-size: clamp(48px, 9vh, 120px); font-weight: 900; animation: none; }
 .wi-trommel span { font-size: clamp(120px, 30vh, 360px); line-height: 1; animation: wi-wackeln .12s infinite; }
 .wi-wolke { animation: wi-wolke-kommt .35s ease-out; }
+/* 1.1229.2: Wichtel-Knopf grösser, Zeichen wächst mit */
+.wi-knopf { width: 196px; height: 196px; font-size: 25px; }
+.wi-knopf span:last-child { font-size: 1em; }
+.wi-knopf__zeichen { font-size: 2.9em; }

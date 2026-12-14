@@ -751,6 +751,28 @@ function Anzeige({ huelle, mass, melden }) {
   // der Mitte des Pausenraums, dahinter PIN und Drehrad (Wichteln.jsx)
   const [wichteln, setWichteln] = useState(false);
   const wichtelZu = useCallback(() => setWichteln(false), []);
+  // Seit 1.1229.2 unten in der Mitte bei den Spielen und grösser (Patrick
+  // 14. Dezember 2026): Lage in Punkten der Tafel (1920 × 1080, Lücke
+  // zwischen Versandpalette und Hallenrunde), umgerechnet auf die
+  // eingepasste Tafel am Bildschirm
+  const [wichtelLage, setWichtelLage] = useState(null);
+  useEffect(() => {
+    if (mass.id !== "pausenraum") return undefined;
+    const messen = () => {
+      const b = huelle.querySelector(".ib-blatt"), h = huelle.getBoundingClientRect();
+      if (!b) return;
+      const r = b.getBoundingClientRect(), f = r.width / 1920;
+      setWichtelLage((vorher) => {
+        const neu = { left: r.left - h.left + 900 * f, top: r.top - h.top + 962 * f, d: 196 * f };
+        return vorher && Math.abs(vorher.left - neu.left) < 1 && Math.abs(vorher.top - neu.top) < 1 && Math.abs(vorher.d - neu.d) < 1 ? vorher : neu;
+      });
+    };
+    messen();
+    const t0 = setTimeout(messen, 150);
+    const t = setInterval(messen, 1000);
+    window.addEventListener("resize", messen);
+    return () => { clearTimeout(t0); clearInterval(t); window.removeEventListener("resize", messen); };
+  }, [mass.id, huelle, aufbau]);
 
   const kopfTipp = (e) => {
     const r = huelle.getBoundingClientRect();
@@ -772,7 +794,9 @@ function Anzeige({ huelle, mass, melden }) {
         onClick={() => infoboardSchliessen()}>Schliessen</button>}
       {zu && <div className="ib-voll__aufloesung">{aufloesungText()}</div>}
       {mass.id === "pausenraum" && wichtelZeit() && !schoner && !gross && !wichteln && (
-        <button type="button" className="wi-knopf" data-wi="knopf" onPointerDown={(e) => e.stopPropagation()}
+        <button type="button" className="wi-knopf" data-wi="knopf"
+          style={wichtelLage ? { left: wichtelLage.left, top: wichtelLage.top, width: wichtelLage.d, height: wichtelLage.d, fontSize: wichtelLage.d * 0.13 } : undefined}
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setWichteln(true)}><span className="wi-knopf__zeichen">🎁</span><span>Wichteln</span></button>
       )}
       {wichteln && <Suspense fallback={null}><Wichteln zu={wichtelZu} /></Suspense>}
