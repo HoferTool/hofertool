@@ -929,6 +929,82 @@ function anschriften(p, typ) {
   return [["haupt", haupt]].concat((pd.anschriften || []).filter((a) => !typ || a.typ === typ).map((a, i) => ["a" + i, a]));
 }
 
+// Partner (Kunde/Lieferant) im Belegkopf mit Textsuche: Nr., Name oder Ort tippen,
+// Treffer erscheinen darunter (Patrick, 14. Dezember 2026: beim Lieferanten kam nur die Auswahlliste).
+// Eigene Liste statt <datalist>, damit es auf PC, iPad und im eigenen Browserfenster gleich läuft.
+function PartnerSuche({ label, liste, wert, setzen }) {
+  const text = (p) => p.nr + " " + p.name;
+  const gewaehlt = liste.find((p) => p.id === wert);
+  const [t, setT] = useState(gewaehlt ? text(gewaehlt) : "");
+  const [offen, setOffen] = useState(false);
+  const [mark, setMark] = useState(0);
+  const [lage, setLage] = useState(null);
+  const feld = useRef(null);
+  // Wechselt der Partner von aussen (Vorlage, Laden), Text nachziehen
+  useEffect(() => { if (!offen) setT(gewaehlt ? text(gewaehlt) : ""); }, [wert, gewaehlt && gewaehlt.name]);
+  const q = t.trim().toLowerCase();
+  const alleZeigen = !q || (gewaehlt && t === text(gewaehlt));
+  const treffer = (alleZeigen ? liste : liste.filter((p) => {
+    const s = (text(p) + " " + (hauptAdresse(p).ort || "")).toLowerCase();
+    return q.split(/\s+/).every((w) => s.includes(w));
+  })).slice(0, 60);
+  const lageMessen = () => {
+    const r = feld.current && feld.current.getBoundingClientRect();
+    if (!r) return;
+    const win = feld.current.ownerDocument.defaultView;
+    const unten = win.innerHeight - r.bottom - 8, oben = r.top - 8;
+    const nachOben = unten < 180 && oben > unten;
+    setLage({ left: r.left, minWidth: r.width, maxWidth: Math.max(r.width, Math.min(520, win.innerWidth - r.left - 8)), ...(nachOben ? { bottom: win.innerHeight - r.top + 2, maxHeight: Math.min(320, oben) } : { top: r.bottom + 2, maxHeight: Math.min(320, unten) }) });
+  };
+  const auf = () => { lageMessen(); setOffen(true); };
+  const waehlen = (p) => { setzen(p ? p.id : ""); setT(p ? text(p) : ""); setOffen(false); };
+  const taste = (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); if (!offen) auf(); setMark((m) => Math.min(m + 1, treffer.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setMark((m) => Math.max(m - 1, 0)); }
+    else if (e.key === "Enter" && offen && treffer[mark]) { e.preventDefault(); waehlen(treffer[mark]); }
+  };
+  // Escape schliesst nur die Trefferliste, nicht das Fenster. Die zentrale Escape-Behandlung
+  // (app.js) hört schon in der Fangphase am document, darum hier noch früher am window abfangen.
+  useEffect(() => {
+    if (!offen || !feld.current) return;
+    const win = feld.current.ownerDocument.defaultView;
+    const esc = (e) => {
+      if (e.key !== "Escape" || e.target !== feld.current) return;
+      e.preventDefault(); e.stopPropagation();
+      setOffen(false); setT(gewaehlt ? text(gewaehlt) : "");
+    };
+    win.addEventListener("keydown", esc, true);
+    return () => win.removeEventListener("keydown", esc, true);
+  }, [offen, wert]);
+  return (
+    <label className="gf-f erp-partner-suche">
+      <span className="gf-l">{label}</span>
+      <span className="erp-partner-suche__huelle">
+        <input ref={feld} type="text" value={t} data-erp-feld="partner_id" placeholder="Nr. oder Name tippen …" autoComplete="off"
+          role="combobox" aria-expanded={offen} data-ohne-leiste=""
+          onChange={(e) => { setT(e.target.value); setMark(0); if (!offen) auf(); if (!e.target.value.trim()) setzen(""); }}
+          onFocus={(e) => { e.target.select(); auf(); }} onClick={() => { if (!offen) auf(); }}
+          onBlur={() => setTimeout(() => { setOffen(false); setT((x) => {
+            // Ein eindeutiger Treffer gilt als gewählt, sonst bleibt der bisherige Partner
+            const qq = x.trim().toLowerCase();
+            const einer = qq && liste.filter((p) => text(p).toLowerCase().includes(qq));
+            if (einer && einer.length === 1 && einer[0].id !== wert) { setzen(einer[0].id); return text(einer[0]); }
+            return gewaehlt ? text(gewaehlt) : (qq ? x : "");
+          }); }, 150)}
+          onKeyDown={taste} />
+        {offen && lage && <ul className="erp-partner-suche__liste" style={lage} role="listbox">
+          {!treffer.length && <li className="erp-partner-suche__leer">Kein Treffer</li>}
+          {treffer.map((p, i) => <li key={p.id} role="option" data-partner-id={p.id} aria-selected={p.id === wert}
+            className={(i === mark ? "markiert " : "") + (p.id === wert ? "gewaehlt" : "")}
+            onMouseDown={(e) => { e.preventDefault(); waehlen(p); }} onMouseEnter={() => setMark(i)}>
+            <b>{p.nr}</b> {p.name}{hauptAdresse(p).ort ? <span className="klein"> · {hauptAdresse(p).ort}</span> : null}</li>)}
+        </ul>}
+      </span>
+    </label>
+  );
+}
+
+
 function KopfFelder({ d, kopf, setKopf, setDaten, teil, art }) {
   const typ = kopf.typ;
   const t = BELEGTYP[typ];
@@ -942,11 +1018,11 @@ function KopfFelder({ d, kopf, setKopf, setDaten, teil, art }) {
     setKopf((k) => ({ ...k, partner_id: id, daten: { ...k.daten, liefer: pd.liefer || k.daten.liefer || "", zahlung: pd.zahlung || k.daten.zahlung || "",
       mwst: pd.mwst ?? k.daten.mwst, anschrift: anschriften(p, anschriftTyp)[anschriften(p, anschriftTyp).length > 1 ? 1 : 0][1] } }));
   };
-  const pAuswahl = [["", "— wählen —"]].concat(d.partner.filter((p) => p.art === t.partner && p.aktiv)
-    .sort((a, b) => a.nr.localeCompare(b.nr)).map((p) => [p.id, p.nr + " " + p.name]));
+  const pListe = useMemo(() => d.partner.filter((p) => p.art === t.partner && p.aktiv)
+    .sort((a, b) => String(a.nr).localeCompare(String(b.nr))), [d.partner, t.partner]);
   const setK = (name) => (w) => setKopf((k) => ({ ...k, [name]: w }));
   if (teil === "oben") return <>
-    {typ !== "fertigung" && <KF label={t.partner === "lieferant" ? "Lieferant" : "Kunde"} name="partner_id" wert={kopf.partner_id} setzen={partnerWahl} auswahl={pAuswahl} />}
+    {typ !== "fertigung" && <PartnerSuche label={t.partner === "lieferant" ? "Lieferant" : "Kunde"} liste={pListe} wert={kopf.partner_id} setzen={partnerWahl} />}
     {/* Beim Auftrag steht das Bestelldatum vorne und „Datum“ hinten vor „Ihre Bestellung“ (Patrick, 12. Dezember 2026) */}
     {typ === "auftrag"
       ? <KF label="Bestelldatum" name="ihre_datum" typ="datum" wert={kopf.daten.ihre_datum} setzen={(w) => setDaten("ihre_datum", w)} />

@@ -20117,3 +20117,14 @@ body.dunkel .rm-eingang__fehler { color: #ff8a80 !important; }
   .erp-pos .lp-tab input:not([type="checkbox"]), .erp-pos .erp-liste__zeile > [data-erp-pos-ls] { height: 34px; min-height: 34px; font-size: 16px; }
   .erp-pos__kopf .knopf, .erp-pos .erp-up--edit > [data-erp-up-neu], .erp-pos .lp [data-erp-lp-neu], .erp-pos .lp-tab .knopf { min-height: 32px; }
 }
+
+/* 1.1226.0 Partner-Suche im Belegkopf (Kunde/Lieferant tippen statt Auswahlliste) */
+.erp-partner-suche__huelle { display: block; min-width: 0; }
+.erp-partner-suche__liste { position: fixed; z-index: 100000; margin: 0; padding: 2px 0; list-style: none; overflow-y: auto; box-sizing: border-box;
+  min-width: 220px; background: #fff; color: #1a2330; border: 1px solid #b8c2cf; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.erp-partner-suche__liste li { padding: 6px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.erp-partner-suche__liste li.markiert { background: #e3edf9; }
+.erp-partner-suche__liste li.gewaehlt { font-weight: 600; }
+.erp-partner-suche__leer { color: #6b7685; cursor: default; }
+body.dunkel .erp-partner-suche__liste { background: #1f2733; border-color: #3a4656; }
+body.dunkel .erp-partner-suche__liste li.markiert { background: #2f3d52; }

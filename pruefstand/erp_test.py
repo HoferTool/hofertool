@@ -57,7 +57,7 @@ def oben(pg):
 def neuer_beleg(pg, typ, partner, artikel, menge, preis=None):
     pg.click("[data-erp-reiter='%s']" % typ); pg.click("[data-erp-neu='%s']" % typ)
     f = oben(pg); f.wait_for()
-    f.locator("select[data-erp-feld='partner_id']").select_option(partner)
+    f.locator("input[data-erp-feld='partner_id']").click(); f.locator("[data-partner-id='%s']" % partner).click()
     # seit 1.1198.0 ist die erste Position beim neuen Beleg gleich offen
     if typ != "lieferschein":
         pruefe(f.locator("input[data-erp-feld='artikel']").count() == 1, typ + " neu: erste Position gleich offen (1.1198.0)")
@@ -614,7 +614,7 @@ with sync_playwright() as p:
         if pg.locator(".dialog-huelle [data-ja]").count(): pg.locator(".dialog-huelle [data-ja]").last.click(); pg.wait_for_timeout(200)
     pg.click("[data-erp-reiter='bestellung']"); pg.click("[data-erp-neu='bestellung']")
     f = oben(pg); f.wait_for()
-    f.locator("select[data-erp-feld='partner_id']").select_option("l1")
+    f.locator("input[data-erp-feld='partner_id']").click(); f.locator("[data-partner-id='%s']" % "l1").click()
     for _ in range(2):
         f.locator("[data-erp-neupos]").click()
         f.locator("input[data-erp-feld='artikel']").last.fill("X8CrNiS18-9 rd 12")

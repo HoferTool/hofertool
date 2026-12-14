@@ -36,7 +36,7 @@ with sync_playwright() as p:
         pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
         pg.click("[data-erp-reiter='auftrag']"); pg.click("[data-erp-neu='auftrag']")
         f = pg.locator("[data-erp-beleg]").last; f.wait_for()
-        f.locator("select[data-erp-feld='partner_id']").select_option("k1")
+        f.locator("input[data-erp-feld='partner_id']").click(); f.locator("[data-partner-id='%s']" % "k1").click()
         pruefe(f.locator("input[data-erp-feld='artikel']").count() == 1, "Auftrag neu: erste Position gleich offen (1.1198.0)")
         f.locator("input[data-erp-feld='artikel']").last.fill("10099-0594"); pg.wait_for_timeout(300)
         preis = f.locator("input[data-erp-feld='preis']").last
@@ -77,7 +77,7 @@ with sync_playwright() as p:
         pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
         pg.click("[data-erp-reiter='bestellung']"); pg.click("[data-erp-neu='bestellung']")
         f = pg.locator("[data-erp-beleg]").last; f.wait_for()
-        f.locator("select[data-erp-feld='partner_id']").select_option("l2")
+        f.locator("input[data-erp-feld='partner_id']").click(); f.locator("[data-partner-id='%s']" % "l2").click()
         f.locator("input[data-erp-feld='artikel']").last.fill("10099-0594"); pg.wait_for_timeout(300)
         preis = f.locator("input[data-erp-feld='preis']").last
         f.locator("[data-erp-lp-zeile]").nth(0).locator("input[data-erp-feld='menge']").fill("15000"); pg.wait_for_timeout(500)
