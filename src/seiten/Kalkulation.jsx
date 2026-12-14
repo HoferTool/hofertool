@@ -1941,17 +1941,28 @@ function Ergebnis({ k, rechnung }) {
 function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
   const f = (name) => ({ wert: k.angebot[name], setzen: (w) => setze("angebot." + name, w) });
   const [laeuft, setLaeuft] = useState(false);
-  async function pdf() {
+  // Kunde aus dem Kundenstamm, für die Mailadresse beim „PDF + Mail“
+  const stamm = useErpStamm();
+  // Angebot drucken oder als Mail (seit 1.1226.0, angebotMail.js: PDF + .eml für Outlook, ohne Ablage)
+  async function ausgeben(args, mail, win) {
+    if (mail) {
+      const { angebotMailen } = await import("./erp/angebotMail.js");
+      await angebotMailen(args, kundeAusStamm(k.kopf, stamm.partner), win);
+    } else {
+      const { angebotDrucken } = await import("./erp/formulare.js");
+      await angebotDrucken(args);
+    }
+  }
+  async function pdf(mail, win) {
     setLaeuft(true);
     // Seit 1.935.0 wie das Angebot aus dem Gewatec, als Druckblatt im
     // eigenen Fenster (Drucken → „Als PDF speichern“), gleich wie die
     // übrigen Formulare
     try {
-      const { angebotDrucken } = await import("./erp/formulare.js");
-      angebotDrucken({ k, nr, datumText, adresse: [k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n"),
-        zeilen: angebotZeilen(rechnung), werkz: werkzZeilen(rechnung) });
+      await ausgeben({ k, nr, datumText, adresse: [k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n"),
+        zeilen: angebotZeilen(rechnung), werkz: werkzZeilen(rechnung) }, mail, win);
     }
-    catch (e) { alt.meldung(alt.fehlertext(e), "fehler"); }
+    catch (e) { alt.meldung((mail ? "Mail ging nicht: " : "") + alt.fehlertext(e), "fehler"); }
     setLaeuft(false);
   }
   // Sammelangebot (Wunsch Patrick 28. November 2026): alle Kalkulationen mit
@@ -1960,7 +1971,7 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
   // zählt mit ihrem aktuellen (auch ungespeicherten) Stand.
   const sammel = String(k.kopf.sammel || "").trim();
   const andere = sammel ? (liste || []).filter((x) => x.id !== eigeneId && String(kopfAusListe(x).sammel || "").trim().toLowerCase() === sammel.toLowerCase()) : [];
-  async function sammelPdf() {
+  async function sammelPdf(mail, win) {
     setLaeuft(true);
     try {
       const teile = [{ k, nr, zeilen: angebotZeilen(rechnung), werkz: werkzZeilen(rechnung) }];
@@ -1972,10 +1983,9 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
         teile.push({ k: kk, nr: e.nr, zeilen: angebotZeilen(r), werkz: werkzZeilen(r) });
       }
       teile.sort((a, b) => String(a.nr || "").localeCompare(String(b.nr || "")));
-      const { angebotDrucken } = await import("./erp/formulare.js");
-      angebotDrucken({ k, nr, datumText, adresse: [k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n"),
-        zeilen: angebotZeilen(rechnung), teile, sammel });
-    } catch (e) { alt.meldung(alt.fehlertext(e), "fehler"); }
+      await ausgeben({ k, nr, datumText, adresse: [k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n"),
+        zeilen: angebotZeilen(rechnung), teile, sammel }, mail, win);
+    } catch (e) { alt.meldung((mail ? "Mail ging nicht: " : "") + alt.fehlertext(e), "fehler"); }
     setLaeuft(false);
   }
   return (
@@ -1990,16 +2000,21 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
         <F label="Zahlungsbedingung" id="kalk-zahlung" text liste="kalk-zahlung-liste" hinweis="Aus der Liste wählen oder frei schreiben" {...f("zahlung")} />
         <datalist id="kalk-zahlung-liste">{ZAHLUNGSBEDINGUNGEN.map(([kurz, t]) => <option key={kurz} value={t}>{kurz}</option>)}</datalist>
         <F label="Schlusstext" id="kalk-gueltig" mehrzeilig {...f("gueltig")} />
-        <button className="knopf knopf--haupt knopf--breit" id="kalk-pdf" disabled={laeuft || !rechnung.length} onClick={pdf}>
+        <button className="knopf knopf--haupt knopf--breit" id="kalk-pdf" disabled={laeuft || !rechnung.length} onClick={() => pdf(false)}>
           {laeuft ? "Angebot wird erstellt …" : "Angebot drucken / PDF"}</button>
+        <button type="button" className="knopf knopf--breit" id="kalk-mail" disabled={laeuft || !rechnung.length}
+          title="Angebot als PDF an eine Mail in Outlook hängen (an „Ihr Zeichen“ bzw. die Mail des Kunden)"
+          onClick={(e) => pdf(true, e.currentTarget.ownerDocument.defaultView)}>PDF + Mail</button>
         <F label="Sammelangebot" id="kalk-sammel" text platz="Sammelnummer oder Text, gleich bei allen Kalkulationen" wert={k.kopf.sammel} setzen={(w) => setze("kopf.sammel", w)} />
         {sammel && <div className="hinweis" id="kalk-sammel-info">
           <p>{andere.length ? "Zusammen mit " + andere.length + (andere.length === 1 ? " weiteren Kalkulation" : " weiteren Kalkulationen") + ":"
             : "Noch keine andere Kalkulation mit „" + sammel + "“. Gespeicherte Kalkulationen mit demselben Eintrag kommen dazu."}</p>
           {andere.length > 0 && <ul className="kalk-artikel-da__liste">{andere.map((x) => (
             <li key={x.id} data-kalk-sammel={x.id}><b>{x.nr || "ohne Nr."}</b>{x.artikel ? " · " + x.artikel : ""}{kopfAusListe(x).bezeichnung ? " · " + kopfAusListe(x).bezeichnung : ""}</li>))}</ul>}
-          <button className="knopf knopf--breit" id="kalk-sammel-pdf" disabled={laeuft || !rechnung.length} onClick={sammelPdf}>
+          <button className="knopf knopf--breit" id="kalk-sammel-pdf" disabled={laeuft || !rechnung.length} onClick={() => sammelPdf(false)}>
             Sammelangebot drucken / PDF ({andere.length + 1} {andere.length ? "Positionen" : "Position"})</button>
+          <button type="button" className="knopf knopf--breit" id="kalk-sammel-mail" disabled={laeuft || !rechnung.length}
+            onClick={(e) => sammelPdf(true, e.currentTarget.ownerDocument.defaultView)}>Sammelangebot PDF + Mail</button>
         </div>}
       </section>
       <section className="karte kalk-blatt" id="kalk-vorschau" aria-label="Vorschau des Angebots">

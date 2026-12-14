@@ -855,6 +855,9 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       <button type="button" className="knopf" data-erp-ab-mail="" title="PDF (mit angehängter Bestellung) im Auftragsordner ablegen und als Mail in Outlook öffnen"
         onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { await (await import("./abMail.js")).abMailen(d, b, abBest, win); } catch (f) { alt.meldung("Mail ging nicht: " + ((f && f.message) || f), "fehler"); } }}>PDF + Mail</button>
     </>}
+    {/* Bestellung per Mail, ohne Ablage (seit 1.1226.0, bestellMail.js) */}
+    {b && !bearbeiten && b.typ === "bestellung" && !(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf" data-erp-be-mail=""
+      title="Bestellung als PDF an eine Mail in Outlook hängen" onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { await (await import("./bestellMail.js")).bestellungMailen(d, b, win); } catch (f) { alt.meldung("Mail ging nicht: " + ((f && f.message) || f), "fehler"); } }}>PDF + Mail</button>}
     {/* Rechnung per Mail wie im Gewatec (seit 1.1212.0, rechnungMail.js) */}
     {b && !bearbeiten && (b.typ === "rechnung" || b.typ === "gutschrift") && !(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf" data-erp-re-mail=""
       title="PDF im Rechnungsordner ablegen und als Mail in Outlook öffnen" onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { await (await import("./rechnungMail.js")).rechnungenMailen(d, [b], win); } catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); } }}>PDF + Mail</button>}

@@ -938,6 +938,13 @@ function agOhneCode(text, code) {
   return m && /\d/.test(m[1]) ? m[2] : t;
 }
 export const beDrucken = sicher(beDruckenBlatt);
+// Bestellung als fertige Formular-HTML ohne Druck (seit 1.1226.0, bestellMail.js: PDF + Mail)
+export async function beHtml(d, b) {
+  try { await formularEinstellungenLaden(); } catch (e) { /* Standardtexte */ }
+  fangen = {};
+  try { beDruckenBlatt(d, b); return { html: fangen.html, titel: fangen.titel || ("Bestellung " + b.nr), form: fangen.form || "be" }; }
+  finally { fangen = null; }
+}
 function beDruckenBlatt(d, b) {
   const bd = b.daten || {};
   const art = bestellart(d, b);
@@ -1035,6 +1042,13 @@ function beDruckenBlatt(d, b) {
 // =================================================================
 const SP_AN = [42, 51, 8, 42, 102, 6, 59, 20, 151];
 export const angebotDrucken = sicher(angebotDruckenBlatt);
+// Angebot als fertige Formular-HTML ohne Druck (seit 1.1226.0, angebotMail.js: PDF + Mail)
+export async function angebotHtml(args) {
+  try { await formularEinstellungenLaden(); } catch (e) { /* Standardtexte */ }
+  fangen = {};
+  try { angebotDruckenBlatt(args); return { html: fangen.html, titel: fangen.titel || ("Angebot " + (args.nr || "")), form: fangen.form || "an" }; }
+  finally { fangen = null; }
+}
 function angebotDruckenBlatt({ k, nr, zeilen, adresse, datumText: dt, teile, sammel, werkz }) {
   const sb = sachbearbeiter();
   const kopf = k.kopf || {};
