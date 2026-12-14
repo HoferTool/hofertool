@@ -1,4 +1,4 @@
-# Prüft die Textsuche für Kunde/Lieferant im Belegkopf (seit 1.1226.0):
+# Prüft die Textsuche für Kunde/Lieferant im Belegkopf (seit 1.1228.0):
 # Tippen filtert nach Nr., Name oder Ort, Enter/Klick wählt, Escape schliesst nur die Liste
 import time, os
 from pruefstand import server_starten, FAKE, CH, PORT

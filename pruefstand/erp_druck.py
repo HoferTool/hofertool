@@ -126,6 +126,21 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-erp-vorschau]").count() == 0 and len(a) >= 1 and a[-1]["drucker"] == SPED and a[-1]["kopien"] == 1,
            "Gruppe: Lieferschein ohne Vorschau auf Spedition (%s): %s" % (gruppe, [x["drucker"] for x in a]))
     zu()
+    # Knopf „Vorschau“ (seit 1.1227.0): zeigt den Lieferschein trotz „Vorschau nein“, druckt nichts
+    vorher = len(auftraege())
+    beleg("lieferschein", "ls1")
+    oben().locator("[data-erp-vorschau-knopf]").click()
+    pg.wait_for_selector("[data-erp-vorschau-seiten]", timeout=20000)
+    pg.wait_for_timeout(1500)
+    pruefe(len(auftraege()) == vorher and pg.locator("[data-erp-beilagen-drucken]").count() == 0, "Vorschau-Knopf: Vorschau offen, kein Druckauftrag")
+    pg.locator("[data-erp-vorschau] [data-nein]").click(); pg.wait_for_timeout(300)
+    # Danach druckt „Drucken“ wieder direkt (der Schalter gilt nur einmal)
+    oben().locator("[data-erp-drucken]").click()
+    try: pg.locator("[data-erp-beilagen-drucken]").click(timeout=8000)
+    except Exception: pass
+    pg.wait_for_timeout(4000)
+    pruefe(pg.locator("[data-erp-vorschau]").count() == 0 and len(auftraege()) == vorher + 1, "nach der Vorschau druckt Drucken wieder direkt")
+    zu()
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

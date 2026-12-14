@@ -156,7 +156,19 @@ async function alleSeiten(html, extra) {
   return seiten;
 }
 
+// Knopf „Vorschau“ neben „Drucken“ (seit 1.1227.0, Patrick 14. Dezember 2026: „kannst du mir in den
+// formularen neben dem druckknopf noch ein knopf vorschau machen?“). Läuft über denselben Weg wie
+// Drucken, nur kommt immer die Vorschau, auch wenn das Formular sonst direkt auf den Drucker geht.
+// Ein zeitlich begrenzter Schalter statt eines neuen Parameters, damit alle Druckwege (Rechnung,
+// AB mit Bestellung, Lieferschein …) ohne Umbau mitkommen.
+let vorschauZwang = 0;
+export async function nurVorschau(fn) {
+  vorschauZwang = Date.now() + 60 * 1000;
+  try { return await fn(); } finally { vorschauZwang = 0; }
+}
+
 export async function formularDrucken({ html: mitKopf, titel, druck, extra, extraDirekt }) {
+  if (vorschauZwang > Date.now()) { vorschauZwang = 0; druck = { ...druck, vorschau: true }; }
   // Briefkopf nach den Druckeinstellungen (seit 1.1225.0): „nein“ lässt den blauen Balken weg,
   // sein Platz bleibt frei (vorgedrucktes Briefpapier). Die Vorschau kann es noch umschalten.
   const html = druck.briefkopf === false ? ohneBriefkopf(mitKopf) : mitKopf;

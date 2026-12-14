@@ -823,6 +823,15 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
         : b.typ === "bestellung" ? beDrucken(d, b)
           // Beim Auftrag druckt „Drucken“ die Auftragsbestätigung wie im Gewatec (1.935.3)
           : b.typ === "auftrag" ? (abBest.length ? abMitBest(d, b, abBest) : abDrucken(d, b)) : belegDrucken(d, b))}>Drucken</button>}
+    {/* Vorschau neben Drucken (seit 1.1227.0): zeigt das Formular, ohne zu drucken; drucken lässt
+        es sich danach aus der Vorschau. Beim Lieferschein nur das Formular, ohne Beilagen-Abfrage. */}
+    {b && !bearbeiten && ["auftrag", "lieferschein", "rechnung", "gutschrift", "proforma", "bestellung"].includes(b.typ) && <button type="button" className="knopf knopf--still" data-erp-vorschau-knopf=""
+      title="Formular am Bildschirm ansehen, ohne zu drucken" onClick={async () => {
+        const { nurVorschau } = await import("./DruckVorschau.jsx");
+        nurVorschau(() => (b.typ === "lieferschein" ? lsDrucken(d, b)
+          : b.typ === "bestellung" ? beDrucken(d, b)
+            : b.typ === "auftrag" ? (abBest.length ? abMitBest(d, b, abBest) : abDrucken(d, b)) : reDrucken(d, b)));
+      }}>Vorschau</button>}
     {/* AB wie die Rechnung (seit 1.1217.0, Patrick 13. Dezember 2026): Bestellung hineinziehen, dann
         Drucken oder „PDF + Mail“ (Ordner G:\Auftrag, Outlook) mit der Bestellung unter der AB */}
     {b && !bearbeiten && b.typ === "auftrag" && !(alt.istExtern && alt.istExtern()) && <>
@@ -855,6 +864,9 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       <button type="button" className="knopf" data-erp-ab-mail="" title="PDF (mit angehängter Bestellung) im Auftragsordner ablegen und als Mail in Outlook öffnen"
         onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { await (await import("./abMail.js")).abMailen(d, b, abBest, win); } catch (f) { alt.meldung("Mail ging nicht: " + ((f && f.message) || f), "fehler"); } }}>PDF + Mail</button>
     </>}
+    {/* Bestellung per Mail, ohne Ablage (seit 1.1226.0, bestellMail.js) */}
+    {b && !bearbeiten && b.typ === "bestellung" && !(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf" data-erp-be-mail=""
+      title="Bestellung als PDF an eine Mail in Outlook hängen" onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { await (await import("./bestellMail.js")).bestellungMailen(d, b, win); } catch (f) { alt.meldung("Mail ging nicht: " + ((f && f.message) || f), "fehler"); } }}>PDF + Mail</button>}
     {/* Rechnung per Mail wie im Gewatec (seit 1.1212.0, rechnungMail.js) */}
     {b && !bearbeiten && (b.typ === "rechnung" || b.typ === "gutschrift") && !(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf" data-erp-re-mail=""
       title="PDF im Rechnungsordner ablegen und als Mail in Outlook öffnen" onClick={async (e) => { const win = e.currentTarget.ownerDocument.defaultView; try { await (await import("./rechnungMail.js")).rechnungenMailen(d, [b], win); } catch (e) { alt.meldung("Mail ging nicht: " + ((e && e.message) || e), "fehler"); } }}>PDF + Mail</button>}
