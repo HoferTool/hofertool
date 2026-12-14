@@ -1793,12 +1793,15 @@ export const artAusPos = (liste) => (liste.some((p) => (((p.daten || {}).abrufe)
 // Erste Fälligkeit aus Termin und Menge einer Position ohne Lieferplan
 function lpStart(p) {
   const kw = p.termin_kw || (p.termin ? kwText(p.termin) : "");
-  return [{ termin: p.termin || "", kw, menge: p.menge ?? "", bemerkung: "" }];
+  // Ältere ZA-extern-Bestellungen hatten die Bemerkung nur in daten.lp_bemerkung (bis 1.1233.0)
+  return [{ termin: p.termin || "", kw, menge: p.menge ?? "", bemerkung: (p.daten && p.daten.lp_bemerkung) || "" }];
 }
 // Felder der Position zum Speichern aus den Fälligkeiten. _lpNeu: die Position hatte vorher keinen Lieferplan
 function lpFelder(p, zeilen, kw) {
   const l = lpAbrufe(zeilen);
   const daten = { ...(p.daten || {}) };
+  // Die Bemerkung steht jetzt im Lieferplan; die alte Ablage fällt weg, sonst käme sie nach Leeren wieder
+  delete daten.lp_bemerkung;
   const menge = lpSumme(l);
   const hatte = !p._lpNeu && (((p.daten || {}).abrufe) || []).length > 0;
   if (!hatte && l.length <= 1 && !(l[0] && (l[0].abruf || l[0].bemerkung))) {

@@ -13,7 +13,7 @@ import { belegOeffnen } from "./Belege.jsx";
 import { zaZuordnung } from "../../daten/za.js";
 import { teilegewichtFragen } from "../../daten/teilegewicht.js";
 import { BESTELLARTEN } from "./formulare.js";
-import { allesLaden, einfuegen, naechsteBelegNr, naechstePos, posSchritt, zahl, mengeText, artikelText, partnerText, posIdx } from "../../daten/erp.js";
+import { allesLaden, einfuegen, naechsteBelegNr, naechstePos, posSchritt, zahl, kwText, mengeText, artikelText, partnerText, posIdx } from "../../daten/erp.js";
 
 const heute = () => new Date().toISOString().slice(0, 10);
 
@@ -176,7 +176,10 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
       await einfuegen("erp_positionen", { beleg_id: be.id, pos: n, artikel_id: a ? a.id : null, text: "", menge: zahl(v.menge),
         einheit: (r.p && r.p.einheit) || (a && a.einheit) || "Stk", termin: v.termin,
         daten: { fremdleistung: true, ...(idx ? { idx } : {}), ...(r.ohneFa ? {} : { fa_id: r.fa.id, fa_nr: r.fa.nr }), ag_pos: r.pos, ag_code: agCode(r.ag),
-          vorschrift: String(v.vorschrift || "").trim(), ...(v.bemerkung.trim() ? { lp_bemerkung: v.bemerkung.trim() } : {}) } });
+          vorschrift: String(v.vorschrift || "").trim(),
+          // Bemerkung als Fälligkeit im Lieferplan, damit sie dort in der Spalte Bemerkung steht und
+          // nicht nur gedruckt wird (Patrick 14. Dezember 2026)
+          ...(v.bemerkung.trim() ? { abrufe: [{ termin: v.termin, kw: kwText(v.termin), menge: zahl(v.menge), bemerkung: v.bemerkung.trim() }] } : {}) } });
       n += schritt;
     }
     alt.meldung(zuBe ? "Positionen zu Bestellung " + be.nr + " hinzugefügt." : "Bestellung ZA extern " + be.nr + " erstellt.", "gut");

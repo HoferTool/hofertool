@@ -313,7 +313,9 @@ with sync_playwright() as p:
     be = pg.evaluate("""() => { const b = TEST.daten.erp_belege.filter(x => x.typ === 'bestellung' && (x.daten||{}).bestellart === 'auftrag_ls').pop();
       const p = b && TEST.daten.erp_positionen.filter(q => q.beleg_id === b.id); return b && { art: b.art, fl: b.daten.fremdleistung, pos: p.map(q => q.daten) }; }""")
     pruefe(be and be["art"] == "einzel" and be["fl"] and len(be["pos"]) == 1 and be["pos"][0].get("vorschrift") == "Härten\nauf 60 HRC"
-           and be["pos"][0].get("lp_bemerkung") == "bitte rasch", "ZA extern: Einzelbestellung Auftrag/Lieferschein angelegt: %s" % be)
+           and (be["pos"][0].get("abrufe") or [{}])[0].get("bemerkung") == "bitte rasch", "ZA extern: Einzelbestellung Auftrag/Lieferschein angelegt, Bemerkung im Lieferplan: %s" % be)
+    lpBem = pg.evaluate("""() => { const f = [...document.querySelectorAll('.dialog')].pop(); return !!f && ([...f.querySelectorAll('input,textarea')].some(e => e.value === 'bitte rasch') || f.textContent.includes('bitte rasch')); }""")
+    pruefe(lpBem, "ZA extern: Bemerkung steht in der Bestellung im Lieferplan")
     pruefe(oben(pg).count() == 1 and pg.locator("[data-erp-aktion='zapos']").count() == 1, "neue Bestellung geht auf, mit Positionen hinzufügen")
     pruefe(oben(pg).locator("[data-erp-ansicht-neupos]").count() == 0, "Bestellung ZA extern: ohne Knopf + Position")
     # Druck: Arbeitsgangname nicht, Vorschrift und Bemerkung schon
