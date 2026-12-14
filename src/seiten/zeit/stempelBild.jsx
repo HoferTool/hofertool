@@ -148,7 +148,58 @@ function pfiff() {
     o.start(t + z); tr.start(t + z); o.stop(t + z + d); tr.stop(t + z + d);
   });
 }
-const TOENE = { "renz-kommen": flinte, "schreck-kommen": schreck, "semiz-kommen": pfiff };
+// Motor für Iviano Ferrari (Wunsch Patrick 14. Dezember 2026): roter Sportwagen
+// kommt beim Kommen angebraust und bremst, beim Gehen dreht er hoch und braust weg.
+// Abgestimmt auf die Bilder in ferrari-kommen.webp / ferrari-gehen.webp (3 s im Kreis).
+// punkte: [Zeit s, Drehzahl-Ton Hz, Lautstärke], dazwischen gleitend.
+function motorTon(c, t0, punkte) {
+  const verz = c.createWaveShaper(), kurve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; kurve[i] = Math.tanh(x * 3); }
+  verz.curve = kurve;
+  const tief = c.createBiquadFilter(); tief.type = "lowpass"; tief.frequency.value = 1400; tief.Q.value = 2;
+  const g = c.createGain(); g.gain.value = 0.0001;
+  verz.connect(tief); tief.connect(g); g.connect(c.destination);
+  const ende = punkte[punkte.length - 1][0];
+  for (const [teil, art, laut] of [[1, "sawtooth", 0.5], [0.5, "square", 0.35], [2.01, "sawtooth", 0.15]]) {
+    const o = c.createOscillator(); o.type = art;
+    const og = c.createGain(); og.gain.value = laut;
+    punkte.forEach(([z, f], i) => {
+      if (i === 0) o.frequency.setValueAtTime(f * teil, t0 + z);
+      else o.frequency.linearRampToValueAtTime(f * teil, t0 + z);
+    });
+    o.connect(og); og.connect(verz); o.start(t0); o.stop(t0 + ende + 0.05);
+  }
+  punkte.forEach(([z, , l], i) => {
+    if (i === 0) g.gain.setValueAtTime(Math.max(l, 0.0001), t0 + z);
+    else g.gain.linearRampToValueAtTime(Math.max(l, 0.0001), t0 + z);
+  });
+}
+function quietschen(c, t0, dauer, laut) {
+  // Reifen bzw. Bremsen: Rauschen durch ein enges Band, leicht schwankend
+  const n = Math.ceil(c.sampleRate * dauer), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const q = c.createBufferSource(); q.buffer = b;
+  const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2300; f.Q.value = 9;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(laut, t0 + 0.08);
+  g.gain.setValueAtTime(laut, t0 + dauer - 0.2); g.gain.linearRampToValueAtTime(0.0001, t0 + dauer);
+  q.connect(f); f.connect(g); g.connect(c.destination); q.start(t0); q.stop(t0 + dauer);
+}
+function ferrariKommen() {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime;
+  motorTon(c, t, [[0, 230, 0.05], [0.5, 210, 0.35], [0.7, 150, 0.3], [1.15, 95, 0.22], [1.4, 48, 0.12], [2.6, 46, 0.1], [2.9, 46, 0.0001]]);
+  quietschen(c, t + 0.6, 0.6, 0.12);
+}
+function ferrariGehen() {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime;
+  motorTon(c, t, [[0, 46, 0.1], [0.26, 46, 0.12], [0.4, 240, 0.4], [0.58, 60, 0.15], [0.7, 50, 0.12],
+    [0.84, 280, 0.45], [1.02, 90, 0.25], [1.15, 110, 0.4], [1.6, 260, 0.4], [1.7, 170, 0.35], [2.1, 300, 0.2], [2.6, 330, 0.0001]]);
+  quietschen(c, t + 0.95, 0.6, 0.14);
+}
+const TOENE = { "renz-kommen": flinte, "schreck-kommen": schreck, "semiz-kommen": pfiff,
+  "ferrari-kommen": ferrariKommen, "ferrari-gehen": ferrariGehen };
 
 const fotos = new Map(); // "name-art" -> Promise<string|null>
 

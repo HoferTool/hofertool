@@ -384,6 +384,13 @@ with sync_playwright() as p:
     pruefe(pg.get_attribute("[data-ze-stempelbild]", "src").split("?")[0].endswith("feuerwehr-gehen.webp"), "Anna: Feuerwehr-Animation beim Gehen")
     pg.screenshot(path=BILD + "/zeit-panel-animation.png")
     pg.click("#ze-panel-zurueck"); pg.wait_for_timeout(300)
+    # 1.1236.0: Ferrari-Animation (mit Motorton) für Iviano Ferrari
+    pg.evaluate("() => { TEST.rpc.zeit_stempel_bild = (a) => a.p_person === 'u2' ? 'ferrari' : null; }")
+    pg.click("[data-ze-panel='u2']"); pg.click("#ze-panel-knopf"); pg.wait_for_selector("#ze-bestaetigt")
+    pg.wait_for_function("() => { const i = document.querySelector('[data-ze-stempelbild]'); return i && i.complete && i.naturalWidth > 0; }", timeout=8000)
+    pruefe(pg.get_attribute("[data-ze-stempelbild]", "src").split("?")[0].endswith("ferrari-gehen.webp"), "Ferrari-Animation beim Gehen")
+    pg.wait_for_timeout(1200); pg.screenshot(path=BILD + "/zeit-panel-ferrari.png")
+    pg.click("#ze-panel-zurueck"); pg.wait_for_timeout(300)
     pruefe(not pf, "keine Fehler im Browser: %s" % pf)
     br.close()
 
