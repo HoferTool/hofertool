@@ -20359,3 +20359,19 @@ body.dunkel .bk__haken.an { background: var(--marke); }
 /* Aufzählung • / 1. 2. 3. in der Farbpalette (1.1241.0) */
 .aufz-zeichen { display: inline-flex; align-items: center; }
 .eba-pf-liste { margin-left: 2px; }
+/* Arbeitskleider → Artikel (seit 1.1241.0) */
+.bk__artikel-leiste { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 10px; }
+.bk__artikeltabelle tbody tr { cursor: default; }
+.bk__artikeltabelle td { white-space: normal; }
+.bk__beschr { display: block; color: var(--gedaempft); font-size: .78rem; }
+.bk__knoepfe { white-space: nowrap; text-align: right; }
+.bk__archivkopf td { font-weight: 700; color: var(--gedaempft); padding-top: 14px; }
+/* Arbeitskleider: Kategorien und Grössentabelle (seit 1.1241.0) */
+.bk__kategorie { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--gedaempft); padding: 10px 8px 2px; }
+.bk__kat-wahl { flex: 0 1 180px !important; }
+.bk__kat-wahl select { display: block; width: 100%; }
+.bk__groesse h3 { margin: 16px 0 6px; font-size: .95rem; color: var(--marke); }
+.bk__masse td, .bk__masse th { text-align: center; }
+.bk__masse td:first-child, .bk__masse th:first-child { text-align: left; }
+.bk__masse tbody tr { cursor: default; }

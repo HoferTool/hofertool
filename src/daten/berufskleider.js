@@ -15,22 +15,16 @@ const SH = ["XS", "S", "M", "L", "XL", "XXL"];
 const TOP = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
 const SCHUH = ["35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48"];
 
-// Artikel für Hoodie und Jacke bei BRW
-export const ARTIKEL = [
-  ["536292", "Sweatjacke STENSO Remo, navy blau"],
-  // Archiv seit 1.1240.0 (Patrick 14. Dezember 2026: „mach das ins
-  // Archiv“): nicht mehr zur Auswahl, nur noch bei Personen, die sie haben
-  ["536918", "Basic Hoody Full Zip CLIQUE 021034 dark navy", true],
-  ["598368", "Basic Cardigan CLIQUE 021038 dunkel marine", true],
-  ["599421", "Fleecejacke PAYPER Norway navy blau", true],
-];
-// Shorts Planam Norrit: Grösse → BRW-Artikelnummer
-export const SHORTS_NR = [["XS", "SP439414"], ["S", "SP439925"], ["M", "SP439926"], ["L", "SP440571"]];
-export const STICK = ["Texova GmbH", "Fliederweg 17", "4562 Biberist", "info@texova.ch"];
+// Die Artikel (Nummer, Bezeichnung, Kleidungsstück, Grösse, Lieferant,
+// Archiv) stehen seit 1.1242.0 in der Tabelle berufskleider_artikel
+// (sql/berufskleider-artikel.sql) und werden im Unterreiter „Artikel“
+// erfasst wie bei den Bestellungen (Wunsch Patrick 14. Dezember 2026:
+// „Bestellnummern ersetzen mit Artikel, Erfassung wie bei Bestellungen“).
+export const ARTIKEL_TABELLE = "berufskleider_artikel";
 
 // k = Schlüssel in daten, gr = Grössenliste. Je Person und Stück:
-// x = trägt dieses Stück (Häkchen), g = Grösse, a = Art (beim Hoodie
-// Artikel aus ARTIKEL, sonst frei), n = Anzahl, d = zuletzt bezogen.
+// x = trägt dieses Stück (Häkchen), g = Grösse, a = Art (Artikelnummer
+// aus berufskleider_artikel, ohne Artikel für das Stück freier Text), n = Anzahl, d = zuletzt bezogen.
 // Seit 1.1239.0 nur angekreuzte Stücke (Wunsch Patrick 14. Dezember 2026:
 // „nicht alle Mitarbeiter brauchen alle Kleider, ich will pro Person
 // ankreuzen, wer was hat, und nur diese erscheinen dann mit Grösse, Art
@@ -41,10 +35,17 @@ export const STUECKE = [
   { k: "latz", t: "Latzhosen Planam", gr: HOSE },
   { k: "tshirt", grp: "Oberteile", t: "T-Shirt", gr: TOP },
   { k: "pulli", t: "Pullover", gr: TOP },
-  { k: "hoodie", t: "Hoodie & Jacke", gr: TOP, artikel: true },
+  { k: "hoodie", t: "Hoodie & Jacke", gr: TOP },
   { k: "schuhe", grp: "Schuhe", t: "Arbeitsschuhe", gr: SCHUH },
   { k: "finken", t: "Arbeitsfinken", gr: SCHUH },
 ];
+// Kategorien der Personen (seit 1.1242.0, Wunsch Patrick 14. Dezember
+// 2026: „mach mal Kategorien für die Leute: QS, Mechaniker, Logistik,
+// Pädu und Mischu bei Büro“); Spalte kategorie, leer = ohne
+export const KATEGORIEN = [["qs", "QS"], ["mechaniker", "Mechaniker"], ["logistik", "Logistik"], ["buero", "Büro"], ["", "Ohne Kategorie"]];
+export const kategorieRang = (p) => { const i = KATEGORIEN.findIndex(([k]) => k === (p.kategorie || "")); return i < 0 ? KATEGORIEN.length : i; };
+export const nachKategorie = (liste) => [...liste].sort((a, b) => kategorieRang(a) - kategorieRang(b) || (a.name || "").localeCompare(b.name || "", "de"));
+
 export const FELDER = [["g", "Grösse"], ["a", "Art"], ["n", "Anzahl"], ["d", "Zuletzt bezogen"]];
 // Spalten des Excel: je Stück alle Felder
 export const SPALTEN = STUECKE.flatMap((s) => FELDER.map(([fk, t]) => [s, fk, t]));
@@ -52,10 +53,24 @@ export const SPALTEN = STUECKE.flatMap((s) => FELDER.map(([fk, t]) => [s, fk, t]
 export const wert = (p, k, fk) => { const v = ((p.daten || {})[k] || {})[fk]; return v == null || v === true || v === false ? "" : String(v); };
 export const traegt = (p, s) => ((p.daten || {})[s.k] || {}).x === true;
 export const datumCh = (d) => { if (!d) return ""; const [y, m, t] = d.split("-"); return t + "." + m + "." + y; };
-export const artText = (s, v) => { if (!v || !s.artikel) return v; const a = ARTIKEL.find((x) => x[0] === v); return a ? a[1] : v; };
+// Schlüssel, unter dem eine Person einen Artikel trägt: die Nummer, ohne
+// Nummer die Bezeichnung (so passen auch die alten Hoodie-Einträge)
+export const artikelSchluessel = (a) => a.nummer || a.bezeichnung;
+export const artText = (artikel, s, v) => {
+  if (!v) return v;
+  const a = (artikel || []).find((x) => x.stueck === s.k && artikelSchluessel(x) === v);
+  return a ? a.bezeichnung + (a.groesse ? " " + a.groesse : "") : v;
+};
+
+export async function artikelLaden() {
+  const r = await alt.zeitlimit(alt.db.from(ARTIKEL_TABELLE).select("*")
+    .order("erstellt_am", { ascending: true }), 10000, "Arbeitskleider-Artikel");
+  if (r && r.error) throw r.error;
+  return (r && r.data) || [];
+}
 
 export async function laden() {
-  const r = await alt.zeitlimit(alt.db.from(TABELLE).select("id, name, daten, erstellt_am")
+  const r = await alt.zeitlimit(alt.db.from(TABELLE).select("*")
     .order("name", { ascending: true }), 10000, "Arbeitskleider");
   if (r && r.error) throw r.error;
   return (r && r.data) || [];

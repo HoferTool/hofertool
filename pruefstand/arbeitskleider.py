@@ -13,8 +13,13 @@ def pruefe(name, ok):
 SAAT = """(() => { const t = setInterval(() => { if (window.TEST && TEST.daten) {
   TEST.daten.berufskleider = [
     { id: 'b1', name: 'Anna Probe', daten: { bund: { x: true, g: '46', n: '2' }, schuhe: { x: true, g: '42', d: '2025-07-03' } }, erstellt_am: '2026-12-01' },
-    { id: 'b2', name: 'Beat Muster', daten: { bund: { x: true, g: '46' }, hoodie: { x: true, g: 'L', a: '536292', n: '1' }, latz: { g: '50' } }, erstellt_am: '2026-12-01' },
+    { id: 'b2', name: 'Beat Muster', kategorie: 'buero', daten: { bund: { x: true, g: '46' }, hoodie: { x: true, g: 'L', a: '536292', n: '1' }, latz: { g: '50' } }, erstellt_am: '2026-12-01' },
     { id: 'b3', name: 'Cora Leer', daten: {}, erstellt_am: '2026-12-01' } ];
+  TEST.daten.berufskleider_artikel = [
+    { id: 'a1', nummer: '536292', bezeichnung: 'Sweatjacke Probe', stueck: 'hoodie', groesse: '', lieferant: 'BRW', beschreibung: '', archiv: false, erstellt_am: '2026-12-01T00:00:01Z' },
+    { id: 'a2', nummer: '599421', bezeichnung: 'Fleecejacke Alt', stueck: 'hoodie', groesse: '', lieferant: 'BRW', beschreibung: '', archiv: true, erstellt_am: '2026-12-01T00:00:02Z' },
+    { id: 'a3', nummer: 'SP439926', bezeichnung: 'Shorts Probe', stueck: 'shorts', groesse: 'M', lieferant: 'BRW', beschreibung: '', archiv: false, erstellt_am: '2026-12-01T00:00:03Z' },
+    { id: 'a4', nummer: '', bezeichnung: 'HOCO Stick', stueck: '', groesse: '', lieferant: 'Texova GmbH', beschreibung: 'Fliederweg 17', archiv: false, erstellt_am: '2026-12-01T00:00:04Z' } ];
   ROLLE
   clearInterval(t); } }, 5); })();"""
 
@@ -47,6 +52,7 @@ with sync_playwright() as p:
     pg.locator("#bk-x-shorts").check(); pg.wait_for_timeout(400)
     pg.locator("#bk-x-hoodie").check(); pg.wait_for_timeout(400)
     pruefe("Auswahl ohne Archiv-Artikel", pg.locator("#bk-hoodie-a option").count() == 2)
+    pruefe("T-Shirt ohne Artikel: freier Text", pg.locator("input#bk-tshirt-a").count() == 1)
     pg.locator("#bk-x-hoodie").uncheck(); pg.wait_for_timeout(400)
     pruefe("Häkchen gespeichert", pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b3').daten.tshirt.x") == True)
     pg.select_option("#bk-tshirt-g", "XL"); pg.wait_for_timeout(500)
@@ -56,7 +62,7 @@ with sync_playwright() as p:
     d = pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b3').daten")
     pruefe("Anzahl 5 gespeichert", d.get("tshirt", {}).get("n") == "5")
     pg.select_option("#bk-shorts-g", "M"); pg.wait_for_timeout(400)
-    pruefe("BRW-Nummer zu Shorts M", "SP439926" in pg.inner_text(".bk__bearbeiten"))
+    pruefe("Artikelnummer zu Shorts M", "BRW SP439926" in pg.inner_text(".bk__bearbeiten"))
     pg.fill("#bk-tshirt-a", "rot"); pg.fill("#bk-tshirt-d", "2026-12-01"); pg.wait_for_timeout(500)
     d = pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b3').daten")
     pruefe("Art und zuletzt bezogen gespeichert", d["tshirt"].get("a") == "rot" and d["tshirt"].get("d") == "2026-12-01")
@@ -72,14 +78,43 @@ with sync_playwright() as p:
     # Übersicht und Summen
     pg.locator("[data-bk-teil='uebersicht']").click(); pg.wait_for_timeout(300)
     t = pg.inner_text(".bk__tabelle")
-    pruefe("Übersicht mit Datum und Art", "03.07.2025" in t and "Sweatjacke" in t and "rot" in t)
+    pruefe("Übersicht mit Datum und Art", "03.07.2025" in t and "Sweatjacke Probe" in t and "rot" in t)
     pruefe("Übersicht ohne nicht angekreuzte Latzhose", "50" not in pg.inner_text(".bk__tabelle tbody tr:nth-child(2)"))
     pruefe("Übersicht ohne seitliches Rollen des Fensters",
            pg.evaluate("document.querySelector('.dialog--einstellungen').scrollWidth <= document.querySelector('.dialog--einstellungen').clientWidth + 1"))
     pruefe("kein Reiter Summen", pg.locator("[data-bk-teil='summen']").count() == 0)
-    pg.locator("[data-bk-teil='nummern']").click(); pg.wait_for_timeout(300)
-    pruefe("Bestellnummern", "Texova" in pg.inner_text(".bk__nummern"))
-    pruefe("Archiv mit drei Artikeln", pg.locator(".bk__archiv tbody tr").count() == 3 and "599421" in pg.inner_text(".bk__archiv"))
+    pruefe("kein Reiter Bestellnummern", pg.locator("[data-bk-teil='nummern']").count() == 0)
+    pg.locator("[data-bk-teil='artikel']").click(); pg.wait_for_timeout(300)
+    pruefe("Artikel: 3 aktiv + Archiv", pg.locator(".bk__artikeltabelle tbody tr[data-artikel]").count() == 4 and pg.locator(".bk__artikeltabelle tr.bk__archiv").count() == 1)
+    pg.locator("#bk-artikel-neu").click(); pg.wait_for_timeout(400)
+    pg.locator("[role=dialog] form input").first.fill("tx100")
+    pg.locator("[role=dialog] form input").nth(1).fill("T-Shirt Probe")
+    pg.locator("[role=dialog] form select").first.select_option("tshirt")
+    pg.locator("[role=dialog] form select").nth(1).select_option("BRW")
+    pg.locator("[data-ja]").click(); pg.wait_for_timeout(700)
+    neu = pg.evaluate("TEST.daten.berufskleider_artikel.find(x => x.bezeichnung === 'T-Shirt Probe')")
+    pruefe("neuer Artikel gespeichert", neu and neu["nummer"] == "TX100" and neu["stueck"] == "tshirt" and neu["lieferant"] == "BRW")
+    pg.locator("tr[data-artikel='536292'] [data-bk-archiv]").click(); pg.wait_for_timeout(600)
+    pruefe("ins Archiv gelegt", pg.evaluate("TEST.daten.berufskleider_artikel.find(x => x.id === 'a1').archiv") == True)
+    pg.locator("tr[data-artikel='HOCO Stick'] [data-bk-loeschen]").click(); pg.wait_for_timeout(300)
+    pg.locator("[data-ja]").click(); pg.wait_for_timeout(600)
+    pruefe("Artikel gelöscht nach einer Nachfrage", pg.evaluate("TEST.daten.berufskleider_artikel.length") == 4)
+    pg.screenshot(path="/tmp/bk-artikel.png") if os.environ.get("BILD") else None
+    pg.locator("[data-bk-teil='erfassen']").click(); pg.wait_for_timeout(200)
+    pg.locator(".bk__person", has_text="Cora").click(); pg.wait_for_timeout(300)
+    pruefe("T-Shirt jetzt mit Artikelauswahl", pg.locator("select#bk-tshirt-a option", has_text="TX100").count() == 1)
+
+    # Kategorie
+    pg.locator(".bk__person", has_text="Anna Probe").click(); pg.wait_for_timeout(300)
+    pg.select_option("#bk-kategorie", "qs"); pg.wait_for_timeout(500)
+    pruefe("Kategorie gespeichert", pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b1').kategorie") == "qs")
+    l = pg.inner_text(".bk__personen ul").upper()
+    pruefe("Liste nach Kategorie", l.index("QS") < l.index("ANNA") < l.index("BÜRO") < l.index("BEAT") < l.index("OHNE KATEGORIE") < l.index("CORA"))
+    pg.locator("[data-bk-teil='groessen']").click(); pg.wait_for_timeout(300)
+    g = pg.inner_text(".bk__groessen").upper()
+    pruefe("Grössentabelle Planam", "SCHLANKE GRÖSSEN" in g and "OBERSCHENKELWEITE" in g and "68/70" in g)
+    pg.screenshot(path="/tmp/bk-groessen.png") if os.environ.get("BILD") else None
+    pg.locator("[data-bk-teil='erfassen']").click(); pg.wait_for_timeout(200)
 
     # Neue Person und entfernen
     pg.locator("[data-bk-teil='erfassen']").click(); pg.wait_for_timeout(200)

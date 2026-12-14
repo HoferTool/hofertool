@@ -14,26 +14,33 @@
 import { useEffect, useRef, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { useSeitenSuche } from "../teile/seitenSuche.js";
-import { TABELLE, STUECKE, ARTIKEL, SHORTS_NR, STICK, wert, traegt, datumCh, artText, laden, excelHerunterladen } from "../daten/berufskleider.js";
+import { TABELLE, ARTIKEL_TABELLE, STUECKE, wert, traegt, datumCh, artText, artikelSchluessel, laden, artikelLaden, excelHerunterladen, KATEGORIEN, nachKategorie } from "../daten/berufskleider.js";
+import { PLANAM } from "../daten/planamGroessen.js";
 
 // Welcher Unterreiter und welche Person zuletzt offen war
 // „Summen für Bestellung“ ist seit 1.1239.0 weg (Patrick: „das brauch ich nicht“)
+// „Bestellnummern“ ist seit 1.1242.0 der Unterreiter „Artikel“
 let merkTeil = "erfassen";
 let merkId = null;
 
-const TEILE = [["erfassen", "Erfassen"], ["uebersicht", "Übersicht"], ["nummern", "Bestellnummern"]];
+const TEILE = [["erfassen", "Erfassen"], ["uebersicht", "Übersicht"], ["artikel", "Artikel"], ["groessen", "Grössentabelle"]];
 
 export default function Arbeitskleider() {
   const [liste, setListe] = useState(null);
   const [teil, setTeil] = useState(merkTeil);
   const [id, setId] = useState(merkId);
   const [filter, setFilter] = useState("");
+  const [artikel, setArtikel] = useState([]);
   // Immer der neuste Stand: zwei schnelle Änderungen (Feld verlassen und
   // gleich das nächste ändern) dürfen sich nicht gegenseitig überschreiben
   const stand = useRef(null);
   stand.current = liste;
 
-  const neuLaden = () => laden().then(setListe).catch((f) => { setListe([]); alt.meldung(alt.fehlertext(f), "fehler"); });
+  const artikelNeu = () => artikelLaden().then(setArtikel).catch(() => setArtikel([]));
+  const neuLaden = () => {
+    artikelNeu();
+    return laden().then(setListe).catch((f) => { setListe([]); alt.meldung(alt.fehlertext(f), "fehler"); });
+  };
   useEffect(() => {
     neuLaden();
     // Nach Strg + Z / Wiederholen den Stand aus der Datenbank holen
@@ -78,8 +85,15 @@ export default function Arbeitskleider() {
     alt.merkeSchritt("Arbeitskleider: Name " + p.name, alt.rueckSetz(TABELLE, { name: p.name }, { id: p.id }));
   };
 
+  const kategorieAendern = async (p, kategorie) => {
+    setListe((l) => l.map((x) => (x.id === p.id ? { ...x, kategorie } : x)));
+    const { error } = await alt.db.from(TABELLE).update({ kategorie }).eq("id", p.id);
+    if (error) { alt.meldung("Kategorie geht noch nicht: sql/berufskleider.sql einspielen. " + alt.fehlertext(error), "fehler"); neuLaden(); return; }
+    alt.merkeSchritt("Arbeitskleider: Kategorie " + p.name, alt.rueckSetz(TABELLE, { kategorie: p.kategorie || "" }, { id: p.id }));
+  };
+
   const neuePerson = async () => {
-    const { data, error } = await alt.db.from(TABELLE).insert({ name: "Neue Person", daten: {} }).select("id, name, daten, erstellt_am").single();
+    const { data, error } = await alt.db.from(TABELLE).insert({ name: "Neue Person", daten: {} }).select("*").single();
     if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
     alt.merkeSchritt("Arbeitskleider: neue Person", alt.rueckWeg(TABELLE, { id: data.id }));
     setListe((l) => [...l, data]);
@@ -127,10 +141,13 @@ export default function Arbeitskleider() {
             <input type="search" placeholder="Name suchen …" aria-label="Person suchen" value={filter}
               onChange={(e) => setFilter(e.target.value)} />
             <ul>
-              {liste.filter((p) => (p.name || "").toLowerCase().includes(filter.toLowerCase())).map((p) => {
+              {nachKategorie(liste).filter((p) => (p.name || "").toLowerCase().includes(filter.toLowerCase())).map((p, i, alle) => {
                 const n = STUECKE.filter((s) => traegt(p, s)).length;
+                // Überschrift, wo eine neue Kategorie beginnt
+                const kat = p.kategorie || "", neueKat = i === 0 || (alle[i - 1].kategorie || "") !== kat;
                 return (
                   <li key={p.id}>
+                    {neueKat && <div className="bk__kategorie">{(KATEGORIEN.find(([k]) => k === kat) || [, kat])[1]}</div>}
                     <button className={"bk__person" + (person && p.id === person.id ? " aktiv" : "")} onClick={() => waehlen(p.id)}>
                       <span>{p.name || "(ohne Name)"}</span>
                       <span className={"bk__zahl" + (n ? "" : " bk__zahl--leer")} title={n + " Kleidungsstücke angekreuzt"}>{n}</span>
@@ -140,7 +157,7 @@ export default function Arbeitskleider() {
             </ul>
             <button className="knopf knopf--klein" id="bk-neu" onClick={neuePerson}>+ Person</button>
           </aside>
-          {person ? <Bearbeiten key={person.id} p={person} feldAendern={feldAendern} nameAendern={nameAendern} entfernen={entfernen} />
+          {person ? <Bearbeiten key={person.id} p={person} artikel={artikel} feldAendern={feldAendern} nameAendern={nameAendern} kategorieAendern={kategorieAendern} entfernen={entfernen} />
             : <p className="leer">Noch keine Personen erfasst.</p>}
         </div>
       )}
@@ -154,44 +171,31 @@ export default function Arbeitskleider() {
                 <tr><th>Name</th>{STUECKE.map((s) => <th key={s.k}>{s.t}</th>)}</tr>
               </thead>
               <tbody>
-                {liste.map((p) => (
+                {nachKategorie(liste).map((p, i, alle) => [
+                  (i === 0 || (alle[i - 1].kategorie || "") !== (p.kategorie || "")) &&
+                    <tr key={"k" + i} className="bk__archivkopf"><td colSpan={STUECKE.length + 1}>{(KATEGORIEN.find(([k]) => k === (p.kategorie || "")) || [, p.kategorie])[1]}</td></tr>,
                   <tr key={p.id} onClick={() => { waehlen(p.id); teilWaehlen("erfassen"); }}>
                     <td className="bk__name">{p.name}</td>
                     {STUECKE.map((s) => {
                       if (!traegt(p, s)) return <td key={s.k} className="bk__s">–</td>;
-                      const g = wert(p, s.k, "g"), rest = [artText(s, wert(p, s.k, "a")), wert(p, s.k, "n") && wert(p, s.k, "n") + "×",
+                      const g = wert(p, s.k, "g"), rest = [artText(artikel, s, wert(p, s.k, "a")), wert(p, s.k, "n") && wert(p, s.k, "n") + "×",
                         wert(p, s.k, "d") && datumCh(wert(p, s.k, "d"))].filter(Boolean).join(" · ");
                       return <td key={s.k}><b className="bk__g">{g || "?"}</b>{rest && <span className="bk__s"> {rest}</span>}</td>;
                     })}
-                  </tr>))}
+                  </tr>])}
               </tbody>
             </table>
           </div>
         </>
       )}
 
-      {teil === "nummern" && (
-        <div className="bk__nummern">
-          <table className="tabelle">
-            <thead><tr><th>Shorts Planam Norrit (BRW)</th><th>Grösse</th><th>BRW Artikelnr.</th></tr></thead>
-            <tbody>{SHORTS_NR.map(([g, nr]) => <tr key={g}><td>Shorts PLANAM NORIT kornblumenblau/schwarz</td><td>{g}</td><td>{nr}</td></tr>)}</tbody>
-          </table>
-          <table className="tabelle">
-            <thead><tr><th>Hoodie / Jacke (BRW)</th><th>BRW Art.</th></tr></thead>
-            <tbody>{ARTIKEL.filter((a) => !a[2]).map(([nr, t]) => <tr key={nr}><td>{t}</td><td>{nr}</td></tr>)}</tbody>
-          </table>
-          <table className="tabelle bk__archiv">
-            <thead><tr><th>Archiv Hoodie / Jacke (nicht mehr bestellen)</th><th>BRW Art.</th></tr></thead>
-            <tbody>{ARTIKEL.filter((a) => a[2]).map(([nr, t]) => <tr key={nr}><td>{t}</td><td>{nr}</td></tr>)}</tbody>
-          </table>
-          <div className="bk__stick"><b>HOCO Stick</b>{STICK.map((z) => <div key={z}>{z}</div>)}</div>
-        </div>
-      )}
+      {teil === "artikel" && <ArtikelListe artikel={artikel} neu={artikelNeu} />}
+      {teil === "groessen" && <Groessentabelle />}
     </section>
   );
 }
 
-function Bearbeiten({ p, feldAendern, nameAendern, entfernen }) {
+function Bearbeiten({ p, artikel, feldAendern, nameAendern, kategorieAendern, entfernen }) {
   const [name, setName] = useState(p.name);
   useEffect(() => setName(p.name), [p.name]);
 
@@ -200,17 +204,21 @@ function Bearbeiten({ p, feldAendern, nameAendern, entfernen }) {
     const weiter = (e) => feldAendern(p, s.k, fk, e.target.value);
     if (fk === "n") return <input key={id + v} id={id} aria-label={s.t + " Anzahl"} type="number" min="0" step="1" inputMode="numeric" placeholder="–" defaultValue={v} onBlur={(e) => { if (e.target.value !== v) weiter(e); }} />;
     if (fk === "d") return <input id={id} aria-label={s.t + " zuletzt bezogen"} type="date" value={v} onChange={weiter} />;
-    if (fk === "a" && s.artikel) {
-      // Archivierte nur, wenn die Person ihn schon hat
-      const bekannt = ARTIKEL.some((a) => a[0] === v);
+    if (fk === "a") {
+      // Artikel zu diesem Kleidungsstück zur Auswahl, archivierte nur,
+      // wenn die Person ihn schon hat; ohne Artikel freier Text
+      const zum = artikel.filter((x) => x.stueck === s.k);
+      if (!zum.length) return <input key={id + v} id={id} aria-label={s.t + " Art"} type="text" placeholder="z. B. Farbe, Modell" defaultValue={v} onBlur={(e) => { if (e.target.value.trim() !== v) feldAendern(p, s.k, fk, e.target.value.trim()); }} />;
+      const bekannt = zum.some((x) => artikelSchluessel(x) === v);
       return (
         <select id={id} aria-label={s.t + " Art"} value={v} onChange={weiter}>
           <option value="">–</option>
           {v && !bekannt && <option value={v}>{v}</option>}
-          {ARTIKEL.filter((a) => !a[2] || a[0] === v).map(([nr, t, archiv]) => <option key={nr} value={nr}>{nr} · {t}{archiv ? " (Archiv)" : ""}</option>)}
+          {zum.filter((x) => !x.archiv || artikelSchluessel(x) === v).map((x) => (
+            <option key={x.id} value={artikelSchluessel(x)}>
+              {[x.nummer, x.bezeichnung + (x.groesse ? " " + x.groesse : "")].filter(Boolean).join(" · ")}{x.archiv ? " (Archiv)" : ""}</option>))}
         </select>);
     }
-    if (fk === "a") return <input key={id + v} id={id} aria-label={s.t + " Art"} type="text" placeholder="z. B. Farbe, Modell" defaultValue={v} onBlur={(e) => { if (e.target.value.trim() !== v) feldAendern(p, s.k, fk, e.target.value.trim()); }} />;
     const reihe = s.gr.includes(v) || !v ? s.gr : [v, ...s.gr];
     return (
       <select id={id} aria-label={s.t + " Grösse"} value={v} onChange={weiter}>
@@ -227,6 +235,11 @@ function Bearbeiten({ p, feldAendern, nameAendern, entfernen }) {
         <label>Name
           <input id="bk-name" value={name} autoComplete="off" onChange={(e) => setName(e.target.value)}
             onBlur={() => nameAendern(p, name)} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }} /></label>
+        <label className="bk__kat-wahl">Kategorie
+          <select id="bk-kategorie" value={p.kategorie || ""} onChange={(e) => kategorieAendern(p, e.target.value)}>
+            {KATEGORIEN.map(([k, t]) => <option key={k} value={k}>{k ? t : "–"}</option>)}
+            {p.kategorie && !KATEGORIEN.some(([k]) => k === p.kategorie) && <option value={p.kategorie}>{p.kategorie}</option>}
+          </select></label>
         <button className="knopf knopf--klein knopf--gefahr" id="bk-weg" onClick={() => entfernen(p)}>Entfernen</button>
       </div>
       <div className="bk__wahl" role="group" aria-label="Welche Kleider hat diese Person?">
@@ -239,10 +252,12 @@ function Bearbeiten({ p, feldAendern, nameAendern, entfernen }) {
       {getragen.length ? <>
         <div className="bk__zeile bk__zeile--kopf"><span>Kleidungsstück</span><span>Grösse</span><span>Art</span><span>Anzahl</span><span>Zuletzt bezogen</span></div>
         {getragen.map((s) => {
-          const nr = s.k === "shorts" ? SHORTS_NR.find((x) => x[0] === wert(p, "shorts", "g")) : null;
+          // Gibt es zur gewählten Grösse einen eigenen Artikel, steht seine Nummer darunter
+          const g = wert(p, s.k, "g");
+          const nr = g && artikel.find((x) => x.stueck === s.k && x.groesse === g && x.nummer && !x.archiv);
           return (
             <div key={s.k} className="bk__zeile bk__zeile--voll" data-stueck={s.k}>
-              <span className="bk__stueck">{s.t}{nr && <small>BRW {nr[1]}</small>}</span>
+              <span className="bk__stueck">{s.t}{nr && <small>{(nr.lieferant ? nr.lieferant + " " : "Nr. ") + nr.nummer}</small>}</span>
               <span>{feld(s, "g")}</span>
               <span>{feld(s, "a")}</span>
               <span>{feld(s, "n")}</span>
@@ -250,6 +265,125 @@ function Bearbeiten({ p, feldAendern, nameAendern, entfernen }) {
             </div>);
         })}
       </> : <p className="leer">Noch nichts angekreuzt. Oben ankreuzen, welche Kleider diese Person hat.</p>}
+    </div>
+  );
+}
+
+// Unterreiter „Artikel“ (seit 1.1242.0): Liste wie bei den Bestellungen,
+// Neuer Artikel, Bearbeiten, Kopieren, Löschen mit einer Nachfrage;
+// archivierte stehen grau darunter
+function ArtikelListe({ artikel, neu }) {
+  const [archivZeigen, setArchivZeigen] = useState(true);
+  const stueckName = (k) => (STUECKE.find((s) => s.k === k) || {}).t || "Allgemein";
+
+  const fenster = async (a, kopie) => {
+    const lieferanten = await alt.ladeLieferanten().catch(() => []);
+    const namen = [...new Set([...artikel.map((x) => x.lieferant), ...lieferanten.map((l) => l.name)].filter(Boolean))].sort();
+    const w = await alt.dialogFelder({
+      titel: !a ? "Neuer Artikel" : kopie ? "Artikel kopieren" : "Artikel bearbeiten",
+      text: kopie ? "Ändere, was beim neuen Artikel anders ist, und speichere. Der bisherige bleibt, wie er ist." : undefined,
+      felder: [
+        { name: "nummer", label: "Artikelnummer", wert: a ? a.nummer : "", gross: true },
+        { name: "bezeichnung", label: "Bezeichnung", wert: a ? a.bezeichnung : "", pflicht: true },
+        { name: "stueck", label: "Kleidungsstück", wert: a ? a.stueck : "", auswahl: [["", "Allgemein (z. B. Besticken)"], ...STUECKE.map((s) => [s.k, s.t])] },
+        { name: "groesse", label: "Grösse", wert: a ? a.groesse : "", hinweis: "Nur, wenn die Nummer je Grösse anders ist, sonst leer lassen." },
+        { name: "lieferant", label: "Lieferant", wert: a ? a.lieferant : "", auswahl: [["", "– bitte wählen –"], ...namen.map((n) => [n, n])].concat(a && a.lieferant && !namen.includes(a.lieferant) ? [[a.lieferant, a.lieferant]] : []) },
+        { name: "beschreibung", label: "Beschreibung", typ: "textarea", zeilen: 2, wert: a ? a.beschreibung : "" },
+        { name: "archiv", label: "Archiv (nicht mehr zur Auswahl)", typ: "haken", wert: a ? a.archiv : false },
+      ],
+      bestaetigen: a && kopie ? "Als neuen Artikel speichern" : "Speichern",
+    });
+    if (!w) return;
+    w.nummer = w.nummer.toUpperCase();
+    if (a && !kopie) {
+      const vorher = {}; Object.keys(w).forEach((k) => { vorher[k] = a[k]; });
+      const { error } = await alt.db.from(ARTIKEL_TABELLE).update(w).eq("id", a.id);
+      if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
+      alt.merkeSchritt("Arbeitskleider: Artikel " + w.bezeichnung, alt.rueckSetz(ARTIKEL_TABELLE, vorher, { id: a.id }));
+    } else {
+      const { data, error } = await alt.db.from(ARTIKEL_TABELLE).insert(w).select("id").single();
+      if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
+      alt.merkeSchritt("Arbeitskleider: neuer Artikel " + w.bezeichnung, alt.rueckWeg(ARTIKEL_TABELLE, { id: data.id }));
+    }
+    alt.meldung("Artikel gespeichert.", "gut");
+    neu();
+  };
+
+  const loeschen = async (a) => {
+    const ja = await alt.nachfragen({ titel: "Artikel löschen",
+      text: "Soll „" + [a.nummer, a.bezeichnung].filter(Boolean).join(" · ") + "“ gelöscht werden? Wer ihn hat, behält den Eintrag."
+        + " Soll er nur nicht mehr zur Auswahl stehen, besser ins Archiv legen.",
+      bestaetigen: "Löschen", gefahr: true });
+    if (!ja) return;
+    const vorher = await alt.rueckSichern(ARTIKEL_TABELLE, { id: a.id });
+    const { error } = await alt.db.from(ARTIKEL_TABELLE).delete().eq("id", a.id);
+    if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
+    alt.merkeSchritt("Arbeitskleider: Artikel " + a.bezeichnung + " gelöscht", alt.rueckRein(ARTIKEL_TABELLE, vorher));
+    neu();
+  };
+
+  const archivUmschalten = async (a) => {
+    const { error } = await alt.db.from(ARTIKEL_TABELLE).update({ archiv: !a.archiv }).eq("id", a.id);
+    if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
+    alt.merkeSchritt("Arbeitskleider: Artikel " + a.bezeichnung + (a.archiv ? " aus dem Archiv" : " ins Archiv"),
+      alt.rueckSetz(ARTIKEL_TABELLE, { archiv: a.archiv }, { id: a.id }));
+    neu();
+  };
+
+  const zeile = (a) => (
+    <tr key={a.id} className={a.archiv ? "bk__archiv" : ""} data-artikel={a.nummer || a.bezeichnung}>
+      <td className="bk__name">{a.nummer}</td>
+      <td>{a.bezeichnung}{a.beschreibung && <small className="bk__beschr">{a.beschreibung}</small>}</td>
+      <td>{stueckName(a.stueck)}</td>
+      <td>{a.groesse}</td>
+      <td>{a.lieferant}</td>
+      <td className="bk__knoepfe">
+        <button className="knopf knopf--klein knopf--still" title="Bearbeiten" data-bk-bearbeiten="" onClick={() => fenster(a)}>✎</button>
+        <button className="knopf knopf--klein knopf--still" title="Kopieren" onClick={() => fenster(a, true)}>⧉</button>
+        <button className="knopf knopf--klein knopf--still" data-bk-archiv="" title={a.archiv ? "Aus dem Archiv holen" : "Ins Archiv"} onClick={() => archivUmschalten(a)}>{a.archiv ? "↩" : "🗄"}</button>
+        <button className="knopf knopf--klein knopf--still" title="Löschen" data-bk-loeschen="" onClick={() => loeschen(a)}>✕</button>
+      </td>
+    </tr>);
+  const aktiv = artikel.filter((a) => !a.archiv), archiv = artikel.filter((a) => a.archiv);
+  const kopf = <thead><tr><th>Artikelnummer</th><th>Bezeichnung</th><th>Kleidungsstück</th><th>Grösse</th><th>Lieferant</th><th></th></tr></thead>;
+
+  return (
+    <div className="bk__artikel">
+      <div className="bk__artikel-leiste">
+        <button className="knopf knopf--klein knopf--haupt" id="bk-artikel-neu" onClick={() => fenster(null)}>+ Neuer Artikel</button>
+        {archiv.length > 0 && (
+          <label className="feld-haken"><input type="checkbox" checked={archivZeigen} onChange={(e) => setArchivZeigen(e.target.checked)} /><span>Archiv zeigen ({archiv.length})</span></label>)}
+      </div>
+      <div className="bk__rollen">
+        <table className="tabelle bk__tabelle bk__artikeltabelle">
+          {kopf}
+          <tbody>
+            {aktiv.length ? aktiv.map(zeile) : <tr><td colSpan={6} className="leer">Noch keine Artikel.</td></tr>}
+            {archivZeigen && archiv.length > 0 && <tr className="bk__archivkopf"><td colSpan={6}>Archiv (nicht mehr bestellen)</td></tr>}
+            {archivZeigen && archiv.map(zeile)}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// Unterreiter „Grössentabelle“ (seit 1.1242.0): Körpermasstabelle Planam
+function Groessentabelle() {
+  return (
+    <div className="bk__groessen">
+      <p className="es-gruppe__text">Körpermasstabelle Planam, Warnschutz- und Arbeitskleidung. Alle Masse in cm, nur für Planam-Produkte.</p>
+      {PLANAM.map((t) => (
+        <div key={t.titel} className="bk__groesse">
+          <h3>{t.titel}</h3>
+          <div className="bk__rollen">
+            <table className="tabelle bk__tabelle bk__masse">
+              <thead><tr><th>{t.kopf}</th>{t.groessen.map((g) => <th key={g}>{g}</th>)}</tr></thead>
+              <tbody>{t.zeilen.map(([name, ...w]) => (
+                <tr key={name}><td className="bk__name">{name}</td>{w.map((x, i) => <td key={i}>{x}</td>)}</tr>))}</tbody>
+            </table>
+          </div>
+        </div>))}
     </div>
   );
 }
