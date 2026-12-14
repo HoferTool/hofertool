@@ -68,9 +68,17 @@ with sync_playwright() as p:
     pruefe(name in pg.locator("[data-wi='gezogen']").inner_text(), "Gezogener in der Liste")
     st = pg.evaluate("JSON.parse(localStorage.getItem('hofer.wichteln'))")
     pruefe(len(st["gezogen"]) == 1 and st["gezogen"][0]["name"] == name, "am Gerät gemerkt")
+    # Enter dreht, Leertaste bestätigt (1.1232.0)
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("[data-wi='wolke']", timeout=10000)
+    pg.wait_for_selector("[data-wi='name']", timeout=16000); pg.wait_for_timeout(500)
+    pg.keyboard.press(" "); pg.wait_for_timeout(500)
+    st = pg.evaluate("JSON.parse(localStorage.getItem('hofer.wichteln'))")
+    pruefe(len(st["gezogen"]) == 2 and pg.locator("[data-wi='name']").count() == 0, "Enter dreht, Leertaste weiter: %d" % len(st["gezogen"]))
+    name = st["gezogen"][1]["name"] if len(st["gezogen"]) > 1 else name
     # Einstellungen: jemand nicht dabei
     pg.click("[data-wi='einstellen']"); pg.wait_for_selector("[data-wi='einstellungen']")
-    anders = [n for n in NAMEN if n != name][0]
+    anders = [n for n in NAMEN if n not in [x["name"] for x in st["gezogen"]]][0]
     pg.click("[data-wi-name='%s']" % anders); pg.click(".wi-haupt"); pg.wait_for_timeout(300)
     pruefe(anders not in pg.locator("[data-wi='rad']").text_content(), "abwesend nicht im Rad")
     # Escape schliesst nur das Wichteln, nicht die Anzeige

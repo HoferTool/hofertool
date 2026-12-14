@@ -31,12 +31,13 @@ import { weissesHuhn, ZUSATZ } from "./feste.js";
 const PIN_HASH = "b8739f900a741ebca01187e787aec7fac381d2ac6d490cad3a86a591413c28d3";
 const SPEICHER = "hofer.wichteln";
 const TON = "hofer.wichteln.ton";
-const DREH_MS = 9000;
+// Seit 1.1232.0 kürzer (Patrick: „bis ein Name kommt, ist etwas zu lange“)
+const DREH_MS = 7000;
 // So lange vor dem Halt kommt die Wolke über den Zeiger
-const WOLKE_VOR_MS = 5500;
-const TROMMEL_MS = 2600;
+const WOLKE_VOR_MS = 4200;
+const TROMMEL_MS = 1800;
 // Animationen langsamer abspielen (Patrick 14. Dezember 2026: „zu schnell zum Sehen“)
-const LANGSAM = 1.7;
+const LANGSAM = 1.3;
 const FARBEN = ["#c8102e", "#0f7a3d", "#d4a017", "#1d4f91", "#9b1b30", "#13643a", "#b8860b", "#2a6fdb"];
 
 async function pinRichtig(pin) {
@@ -393,7 +394,7 @@ const ANIMATIONEN = [
         if (!weg) {
           monster(g, cx + Math.sin(t * 30) * (treffer ? 6 : 0) * u, cy, r, t, treffer ? 1 : 0);
           if (t < 1.1) {
-            g.fillStyle = "#fff"; g.beginPath(); g.roundRect(cx + 150 * u, cy - 330 * u, 520 * u, 110 * u, 30 * u); g.fill();
+            g.fillStyle = "#fff"; g.fillRect(cx + 150 * u, cy - 330 * u, 520 * u, 110 * u);
             g.fillStyle = "#111"; g.font = `700 ${38 * u}px system-ui,sans-serif`; g.textAlign = "center";
             g.fillText("Grrr … keine Geschenke!", cx + 410 * u, cy - 262 * u);
           }
@@ -421,7 +422,8 @@ const ANIMATIONEN = [
       raketen.forEach((r) => { ton.whoosh(r.s); ton.knall(r.s + 0.8); });
       ton.fanfare(3.6);
       return (g, t, dt) => {
-        g.fillStyle = "rgba(4,8,20,.35)"; g.fillRect(0, 0, W, H);
+        // Erstes Bild ganz dunkel, danach Nachleuchten der Funken
+        g.fillStyle = t < 0.1 ? "#040814" : "rgba(4,8,20,.35)"; g.fillRect(0, 0, W, H);
         for (const r of raketen) {
           const a = (t - r.s) / 0.8;
           if (a < 0) continue;
@@ -476,7 +478,8 @@ function Animation({ art, ton, fertig }) {
   useEffect(() => {
     const el = lw.current; if (!el) return undefined;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const W = el.clientWidth, H = el.clientHeight;
+    // Ohne gemessene Grösse (gerade erst eingeblendet) den ganzen Bildschirm nehmen
+    const W = el.clientWidth || window.innerWidth, H = el.clientHeight || window.innerHeight;
     el.width = W * dpr; el.height = H * dpr;
     const g = el.getContext("2d"); g.scale(dpr, dpr);
     const u = Math.min(W / 1920, H / 1080) * 1.6;
@@ -488,11 +491,25 @@ function Animation({ art, ton, fertig }) {
     const tonL = { ...ton, glocken: z(ton.glocken), gackern: z(ton.gackern), whoosh: z(ton.whoosh), pop: z(ton.pop),
       knall: z(ton.knall), knurren: z(ton.knurren), fanfare: z(ton.fanfare),
       brummen: (a = 0, d = 2.5) => ton.brummen(a * LANGSAM, d * LANGSAM) };
-    const zeichner = art.start({ W, H, u, ton: tonL, huhn, welt });
+    // Ein Huhn, das noch nicht geladen ist, kann das ganze Bild verschlucken
+    // (Patrick: „manche Animationen sieht man nicht, aber man hört was“):
+    // darum erst loslegen, wenn es da ist, höchstens 1 Sekunde warten
+    let zeichner = null, fehlerGemeldet = false;
     let vorher = performance.now(), start = vorher, raf = 0, gemeldet = false;
     const schritt = (jetzt) => {
+      if (!zeichner) {
+        if (!(huhn.complete && huhn.naturalWidth) && jetzt - start < 1000) { raf = requestAnimationFrame(schritt); return; }
+        start = vorher = jetzt;
+        const bild = huhn.complete && huhn.naturalWidth ? huhn : document.createElement("canvas");
+        zeichner = art.start({ W, H, u, ton: tonL, huhn: bild, welt });
+      }
       const t = (jetzt - start) / 1000 / LANGSAM, dt = Math.min(0.05, (jetzt - vorher) / 1000) / LANGSAM; vorher = jetzt;
-      try { zeichner(g, t, dt); } catch (e) { /* eine Animation darf nie das Wichteln aufhalten */ }
+      g.save();
+      try { zeichner(g, t, dt); } catch (e) {
+        // Eine Animation darf das Wichteln nie aufhalten; gemerkt wird es trotzdem
+        if (!fehlerGemeldet) { fehlerGemeldet = true; try { alt.fehlerMerken?.("Wichteln " + art.id, String((e && e.message) || e)); } catch (f) { /* egal */ } }
+      }
+      g.restore();
       if (t >= art.dauer && !gemeldet) { gemeldet = true; fertig(); return; }
       raf = requestAnimationFrame(schritt);
     };
@@ -507,7 +524,7 @@ function Nachspiel() {
   const lw = useRef(null);
   useEffect(() => {
     const el = lw.current; if (!el) return undefined;
-    const W = el.clientWidth, H = el.clientHeight; el.width = W; el.height = H;
+    const W = el.clientWidth || window.innerWidth, H = el.clientHeight || window.innerHeight; el.width = W; el.height = H;
     const g = el.getContext("2d"); const u = Math.min(W / 1920, H / 1080) * 1.6;
     const welt = teilchenWelt(); let raf = 0, vorher = performance.now();
     welt.explosion(W / 2, H * 0.45, 140, u, ["konfetti", "konfetti", "stern", "span"]);
@@ -725,6 +742,29 @@ export default function Wichteln({ zu }) {
     };
     requestAnimationFrame(schritt);
   };
+
+  // Enter oder Leertaste: drehen bzw. nach dem Namen weiter (Patrick
+  // 14. Dezember 2026: „einfach mit Enter oder Leertaste bestätigen und
+  // wieder drehen“)
+  const tasteRef = useRef(null);
+  tasteRef.current = () => {
+    if (einstellen) return;
+    if (phase === "bereit") drehen();
+    else if (phase === "name") weiter();
+  };
+  useEffect(() => {
+    if (!offen) return undefined;
+    const taste = (e) => {
+      if ((e.key !== "Enter" && e.key !== " ") || e.repeat || e.defaultPrevented) return;
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      e.preventDefault();
+      // Sonst löst ein angeklickter Knopf mit Fokus dieselbe Taste ein zweites Mal aus
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      tasteRef.current();
+    };
+    window.addEventListener("keydown", taste);
+    return () => window.removeEventListener("keydown", taste);
+  }, [offen]);
 
   const animationFertig = useCallback(() => { setPhase("name"); ton.fanfare(); }, [ton]);
 
