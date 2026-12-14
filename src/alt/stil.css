@@ -20223,3 +20223,9 @@ body.dunkel .erp-partner-suche__liste li.markiert { background: #2f3d52; }
   .wi-radplatz { height: auto; width: 92vw; max-width: 92vw; }
   .wi-seite { width: 92vw; flex: 1; }
 }
+/* 1.1229.1: Trommelwirbel auf schwarzem Bildschirm, gross */
+.wi-trommel { position: absolute; inset: 0; left: 0; bottom: 0; transform: none; z-index: 6; border-radius: 0; padding: 0;
+  background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh;
+  font-size: clamp(48px, 9vh, 120px); font-weight: 900; animation: none; }
+.wi-trommel span { font-size: clamp(120px, 30vh, 360px); line-height: 1; animation: wi-wackeln .12s infinite; }
+.wi-wolke { animation: wi-wolke-kommt .35s ease-out; }

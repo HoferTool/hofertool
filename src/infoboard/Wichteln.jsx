@@ -12,7 +12,9 @@
 //  Ablauf: Knopf 🎁 in der Mitte der Pausenraum-Anzeige (nur im Dezember)
 //  → PIN → Rad mit allen Vornamen (Funktion wichtel_namen aus
 //  sql/wichteln.sql) → „Drehen“: das Rad dreht rund 9 Sekunden; kurz vor
-//  dem Halt legt sich eine Schneewolke über den Zeiger, man sieht nur noch
+//  dem Halt verschwindet das ganze Rad (seit 1.1229.1 schon 5.5 Sekunden
+//  vorher, Patrick: „die ganze Fläche verschwinden und viel früher“; vorher
+//  nur eine Wolke über dem Zeiger), man sieht nur noch
 //  die Namen daneben → eine von sechs Animationen (nie zweimal dieselbe
 //  hintereinander) → Name gross mit „Geh Geschenk Nr. X holen“. Die
 //  Geschenknummer ist zufällig aus den noch freien Nummern. Gezogenes
@@ -31,7 +33,10 @@ const SPEICHER = "hofer.wichteln";
 const TON = "hofer.wichteln.ton";
 const DREH_MS = 9000;
 // So lange vor dem Halt kommt die Wolke über den Zeiger
-const WOLKE_VOR_MS = 2300;
+const WOLKE_VOR_MS = 5500;
+const TROMMEL_MS = 2600;
+// Animationen langsamer abspielen (Patrick 14. Dezember 2026: „zu schnell zum Sehen“)
+const LANGSAM = 1.7;
 const FARBEN = ["#c8102e", "#0f7a3d", "#d4a017", "#1d4f91", "#9b1b30", "#13643a", "#b8860b", "#2a6fdb"];
 
 async function pinRichtig(pin) {
@@ -478,10 +483,15 @@ function Animation({ art, ton, fertig }) {
     const huhn = new Image();
     huhn.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(weissesHuhn(ZUSATZ.samichlaus));
     const welt = teilchenWelt();
-    const zeichner = art.start({ W, H, u, ton, huhn, welt });
+    // Zeitlupe: Bild und Ton um LANGSAM gestreckt
+    const z = (f) => (a = 0, ...r) => f(a * LANGSAM, ...r);
+    const tonL = { ...ton, glocken: z(ton.glocken), gackern: z(ton.gackern), whoosh: z(ton.whoosh), pop: z(ton.pop),
+      knall: z(ton.knall), knurren: z(ton.knurren), fanfare: z(ton.fanfare),
+      brummen: (a = 0, d = 2.5) => ton.brummen(a * LANGSAM, d * LANGSAM) };
+    const zeichner = art.start({ W, H, u, ton: tonL, huhn, welt });
     let vorher = performance.now(), start = vorher, raf = 0, gemeldet = false;
     const schritt = (jetzt) => {
-      const t = (jetzt - start) / 1000, dt = Math.min(0.05, (jetzt - vorher) / 1000); vorher = jetzt;
+      const t = (jetzt - start) / 1000 / LANGSAM, dt = Math.min(0.05, (jetzt - vorher) / 1000) / LANGSAM; vorher = jetzt;
       try { zeichner(g, t, dt); } catch (e) { /* eine Animation darf nie das Wichteln aufhalten */ }
       if (t >= art.dauer && !gemeldet) { gemeldet = true; fertig(); return; }
       raf = requestAnimationFrame(schritt);
@@ -566,13 +576,13 @@ function Rad({ namen, gRef, wolke, gewinner }) {
       <text textAnchor="middle" dominantBaseline="central" fontSize="70">🎄</text>
       {wolke && (
         <g className="wi-wolke" data-wi="wolke">
-          <path d={`M0 0 L${w1x} ${w1y} A${R + 20} ${R + 20} 0 0 1 ${w2x} ${w2y} Z`} fill="#dfe9f5" stroke="#dfe9f5" strokeWidth="40" strokeLinejoin="round" filter="url(#wi-weich)" />
-          <path d={`M0 0 L${w1x} ${w1y} A${R + 20} ${R + 20} 0 0 1 ${w2x} ${w2y} Z`} fill="#f4f8fd" stroke="#f4f8fd" strokeWidth="14" strokeLinejoin="round" />
-          {Array.from({ length: 9 }, (_, i) => {
-            const [x, y] = pkt(-halb + (i / 8) * halb * 2, R + 6);
-            return <circle key={i} cx={x} cy={y} r={40} fill="#fff" />;
+          <circle r={R + 34} fill="#0b1a38" stroke="#c9a24a" strokeWidth="14" />
+          {Array.from({ length: 14 }, (_, i) => {
+            const [x, y] = pkt(i * 360 / 14 + 10, R * (i % 2 ? 0.55 : 0.82));
+            return <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize="54" fill="#dfe9f5" opacity=".7">❄</text>;
           })}
-          <text x="0" y={-R * 0.62} textAnchor="middle" dominantBaseline="middle" fontSize="110" fill="#1d4f91" className="wi-frage">?</text>
+          <text x="0" y="-30" textAnchor="middle" dominantBaseline="middle" fontSize="300" fill="#f2c230" className="wi-frage">?</text>
+          <text x="0" y="190" textAnchor="middle" dominantBaseline="middle" fontSize="56" fontWeight="800" fill="#fff">Wer ist's?</text>
         </g>
       )}
       {/* Zeiger oben: ein Tannenbaum-Dreieck */}
@@ -706,11 +716,11 @@ export default function Wichteln({ zu }) {
       if (!wolkeDa && DREH_MS - (jetzt - t0) < WOLKE_VOR_MS) { wolkeDa = true; setWolke(true); ton.whoosh(); }
       if (k < 1) requestAnimationFrame(schritt);
       else {
-        setPhase("trommel"); ton.trommel(1.3);
+        setPhase("trommel"); ton.trommel(TROMMEL_MS / 1000);
         const frei = ANIMATIONEN.filter((a) => !zuletzt.current.includes(a.id));
         const art = wahl(frei.length ? frei : ANIMATIONEN);
         zuletzt.current = [art.id, ...zuletzt.current].slice(0, 3);
-        setTimeout(() => { setErgebnis({ name: imRad[ziel], nr, index: ziel, art, spruch: wahl(SPRUECHE) }); setPhase("animation"); }, 1300);
+        setTimeout(() => { setErgebnis({ name: imRad[ziel], nr, index: ziel, art, spruch: wahl(SPRUECHE) }); setPhase("animation"); }, TROMMEL_MS);
       }
     };
     requestAnimationFrame(schritt);
@@ -773,7 +783,7 @@ export default function Wichteln({ zu }) {
         </div>
       </div>
 
-      {phase === "trommel" && <div className="wi-trommel">🥁 Trommelwirbel …</div>}
+      {phase === "trommel" && <div className="wi-trommel" data-wi="trommel"><span>🥁</span>Trommelwirbel …</div>}
       {phase === "animation" && ergebnis && <Animation art={ergebnis.art} ton={ton} fertig={animationFertig} />}
       {phase === "name" && ergebnis && (
         <div className="wi-name" data-wi="name">
