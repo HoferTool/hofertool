@@ -86,14 +86,22 @@ with sync_playwright() as p:
     pruefe("kein Reiter Bestellnummern", pg.locator("[data-bk-teil='nummern']").count() == 0)
     pg.locator("[data-bk-teil='artikel']").click(); pg.wait_for_timeout(300)
     pruefe("Artikel: 3 aktiv + Archiv", pg.locator(".bk__artikeltabelle tbody tr[data-artikel]").count() == 4 and pg.locator(".bk__artikeltabelle tr.bk__archiv").count() == 1)
-    pg.locator("#bk-artikel-neu").click(); pg.wait_for_timeout(400)
-    pg.locator("[role=dialog] form input").first.fill("tx100")
-    pg.locator("[role=dialog] form input").nth(1).fill("T-Shirt Probe")
+    # Neuer Artikel wie im Pad Mode: im Fenster der Bestellungen wählen
+    pg.locator("#bk-artikel-neu").click(); pg.wait_for_selector("#pd-such")
+    pg.fill("#pd-such", "MTEC"); pg.wait_for_selector("#pd-treffer [data-w='a1']", timeout=5000)
+    pg.click("#pd-treffer [data-w='a1']"); pg.wait_for_timeout(200)
+    pg.locator("[data-werkzeugwahl] button", has_text="Übernehmen").click(); pg.wait_for_timeout(500)
     pg.locator("[role=dialog] form select").first.select_option("tshirt")
-    pg.locator("[role=dialog] form select").nth(1).select_option("BRW")
     pg.locator("[data-ja]").click(); pg.wait_for_timeout(700)
-    neu = pg.evaluate("TEST.daten.berufskleider_artikel.find(x => x.bezeichnung === 'T-Shirt Probe')")
-    pruefe("neuer Artikel gespeichert", neu and neu["nummer"] == "TX100" and neu["stueck"] == "tshirt" and neu["lieferant"] == "BRW")
+    neu = pg.evaluate("TEST.daten.berufskleider_artikel.find(x => x.artikel_id === 'a1')")
+    pruefe("neuer Artikel aus den Bestellungen", neu and neu["nummer"] == "MTEC-452410" and neu["stueck"] == "tshirt")
+    # Bestellen: Fenster Neue Bestellposition mit dem Artikel, Ziel Arbeitskleider
+    vorher = pg.evaluate("(TEST.daten.order_items || []).length")
+    pg.locator("tr[data-artikel='MTEC-452410'] [data-bk-bestellen]").click(); pg.wait_for_selector("#pd-ja")
+    pruefe("Ziel Arbeitskleider vorgegeben", pg.input_value("#pd-zielfrei") == "Arbeitskleider")
+    pg.click("#pd-ja"); pg.wait_for_timeout(800)
+    pruefe("Position in Bestellungen (Offen)", pg.evaluate("(TEST.daten.order_items || []).length") == vorher + 1
+           and pg.evaluate("TEST.daten.order_items.at(-1).article_id") == "a1")
     pg.locator("tr[data-artikel='536292'] [data-bk-archiv]").click(); pg.wait_for_timeout(600)
     pruefe("ins Archiv gelegt", pg.evaluate("TEST.daten.berufskleider_artikel.find(x => x.id === 'a1').archiv") == True)
     pg.locator("tr[data-artikel='HOCO Stick'] [data-bk-loeschen]").click(); pg.wait_for_timeout(300)
@@ -102,7 +110,15 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/bk-artikel.png") if os.environ.get("BILD") else None
     pg.locator("[data-bk-teil='erfassen']").click(); pg.wait_for_timeout(200)
     pg.locator(".bk__person", has_text="Cora").click(); pg.wait_for_timeout(300)
-    pruefe("T-Shirt jetzt mit Artikelauswahl", pg.locator("select#bk-tshirt-a option", has_text="TX100").count() == 1)
+    pruefe("T-Shirt jetzt mit Artikelauswahl", pg.locator("select#bk-tshirt-a option", has_text="MTEC-452410").count() == 1)
+
+    # Bestellen aus der Person: Menge = Anzahl, Ziel mit Namen
+    pg.select_option("#bk-tshirt-a", label=pg.locator("select#bk-tshirt-a option", has_text="MTEC-452410").inner_text())
+    pg.wait_for_timeout(400)
+    pg.locator("[data-bk-bestellen='tshirt']").click(); pg.wait_for_selector("#pd-ja")
+    pruefe("Bestellen aus der Person: Menge und Ziel", pg.input_value("#pd-zielfrei") == "Arbeitskleider Cora Leer"
+           and pg.input_value("#pd-menge") == "5")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
 
     # Kategorie
     pg.locator(".bk__person", has_text="Anna Probe").click(); pg.wait_for_timeout(300)
@@ -110,6 +126,10 @@ with sync_playwright() as p:
     pruefe("Kategorie gespeichert", pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b1').kategorie") == "qs")
     l = pg.inner_text(".bk__personen ul").upper()
     pruefe("Liste nach Kategorie", l.index("QS") < l.index("ANNA") < l.index("BÜRO") < l.index("BEAT") < l.index("OHNE KATEGORIE") < l.index("CORA"))
+    pg.locator("[data-bk-kat='buero']").click(); pg.wait_for_timeout(200)
+    pruefe("Kategorie eingeklappt", pg.locator(".bk__person", has_text="Beat").count() == 0)
+    pg.locator("[data-bk-kat='buero']").click(); pg.wait_for_timeout(200)
+    pruefe("Kategorie wieder offen", pg.locator(".bk__person", has_text="Beat").count() == 1)
     pg.locator("[data-bk-teil='groessen']").click(); pg.wait_for_timeout(300)
     g = pg.inner_text(".bk__groessen").upper()
     pruefe("Grössentabelle Planam", "SCHLANKE GRÖSSEN" in g and "OBERSCHENKELWEITE" in g and "68/70" in g)

@@ -61,6 +61,11 @@ select * from (values
 ) v(nummer, bezeichnung, stueck, groesse, lieferant, beschreibung, archiv, erstellt_am)
 where not exists (select 1 from public.berufskleider_artikel);
 
+-- Seit 1.1243.0 (Patrick: „mach die Artikel und Bestellung gleich wie beim
+-- Pad Mode“): Verweis auf den Artikel der Bestellungen (articles), damit
+-- „Bestellen“ das Fenster „Neue Bestellposition“ mit diesem Artikel öffnet
+alter table public.berufskleider_artikel add column if not exists artikel_id uuid;
+
 notify pgrst, 'reload schema';
 
 select case when exists (select 1 from information_schema.tables

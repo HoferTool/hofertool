@@ -65,9 +65,10 @@ notify pgrst, 'reload schema';
 select case when exists (select 1 from information_schema.tables
   where table_schema = 'public' and table_name = 'berufskleider') then 'ok' else 'FEHLT' end as berufskleider;
 
--- Seit 1.1242.0: Kategorie je Person (QS, Mechaniker, Logistik, Büro),
+-- Seit 1.1242.0: Kategorie je Person (QS, Produktion, Logistik, Büro; bis 1.1242.x Mechaniker),
 -- Wunsch Patrick 14. Dezember 2026: „mach mal Kategorien für die Leute“
 alter table public.berufskleider add column if not exists kategorie text not null default '';
 notify pgrst, 'reload schema';
 select case when exists (select 1 from information_schema.columns where table_name = 'berufskleider'
   and column_name = 'kategorie') then 'ok' else 'FEHLT' end as kategorie;
+update public.berufskleider set kategorie = 'produktion' where kategorie = 'mechaniker';

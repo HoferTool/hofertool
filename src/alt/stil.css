@@ -20309,7 +20309,7 @@ body.dunkel .bk__person.aktiv { background: var(--marke); }
 .bk__kopf { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
 .bk__kopf label { flex: 1 1 220px; font-size: .78rem; color: var(--gedaempft); }
 .bk__kopf input { display: block; width: 100%; font-size: 1.3rem; font-weight: 700; }
-.bk__zeile { display: grid; grid-template-columns: minmax(120px, 1.3fr) minmax(70px, .7fr) minmax(100px, 1.4fr) minmax(60px, .5fr) minmax(120px, 1fr);
+.bk__zeile { display: grid; grid-template-columns: minmax(120px, 1.3fr) minmax(70px, .7fr) minmax(100px, 1.4fr) minmax(60px, .5fr) minmax(120px, 1fr) auto;
   gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--linie);
   border-left: 3px solid transparent; }
 .bk__zeile--kopf { font-size: .75rem; color: var(--gedaempft); border-left: 0; }
@@ -20367,11 +20367,15 @@ body.dunkel .bk__haken.an { background: var(--marke); }
 .bk__knoepfe { white-space: nowrap; text-align: right; }
 .bk__archivkopf td { font-weight: 700; color: var(--gedaempft); padding-top: 14px; }
 /* Arbeitskleider: Kategorien und Grössentabelle (seit 1.1241.0) */
-.bk__kategorie { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
-  color: var(--gedaempft); padding: 10px 8px 2px; }
+.bk__kategorie { font: inherit; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--gedaempft); padding: 10px 8px 2px; background: none; border: 0; cursor: pointer;
+  width: 100%; text-align: left; }
+.bk__kategorie small { font-weight: 400; }
+.bk__kategorie:hover { color: var(--marke); }
 .bk__kat-wahl { flex: 0 1 180px !important; }
 .bk__kat-wahl select { display: block; width: 100%; }
 .bk__groesse h3 { margin: 16px 0 6px; font-size: .95rem; color: var(--marke); }
 .bk__masse td, .bk__masse th { text-align: center; }
 .bk__masse td:first-child, .bk__masse th:first-child { text-align: left; }
 .bk__masse tbody tr { cursor: default; }
+.bk__bestell { border: 0; background: none; cursor: pointer; padding: 0 2px; font-size: .9rem; }

@@ -16,6 +16,7 @@ import { alt } from "../bruecke.jsx";
 import { useSeitenSuche } from "../teile/seitenSuche.js";
 import { TABELLE, ARTIKEL_TABELLE, STUECKE, wert, traegt, datumCh, artText, artikelSchluessel, laden, artikelLaden, excelHerunterladen, KATEGORIEN, nachKategorie } from "../daten/berufskleider.js";
 import { PLANAM } from "../daten/planamGroessen.js";
+import { positionOeffnen, werkzeugWaehlen } from "../seiten/bestellungen/PositionFenster.jsx";
 
 // Welcher Unterreiter und welche Person zuletzt offen war
 // „Summen für Bestellung“ ist seit 1.1239.0 weg (Patrick: „das brauch ich nicht“)
@@ -31,6 +32,22 @@ export default function Arbeitskleider() {
   const [id, setId] = useState(merkId);
   const [filter, setFilter] = useState("");
   const [artikel, setArtikel] = useState([]);
+  // Eingeklappte Kategorien je Gerät (seit 1.1243.0, Patrick: „man soll
+  // Kategorien einklappen können, dass man nicht zu viel auf einmal sieht“)
+  const [zu, setZu] = useState(() => { try { return JSON.parse(localStorage.getItem("hofer.bk.zu")) || []; } catch (f) { return []; } });
+  const umklappen = (k) => setZu((z) => {
+    const n = z.includes(k) ? z.filter((x) => x !== k) : [...z, k];
+    try { localStorage.setItem("hofer.bk.zu", JSON.stringify(n)); } catch (f) { /* dann nur bis zum Neuladen */ }
+    return n;
+  });
+  const katName = (k) => (KATEGORIEN.find(([x]) => x === k) || [, k])[1];
+  const katKopf = (k, anzahl, imTisch) => {
+    const offen = !zu.includes(k);
+    const knopf = (
+      <button type="button" className="bk__kategorie" data-bk-kat={k || "ohne"} aria-expanded={offen} onClick={(e) => { e.stopPropagation(); umklappen(k); }}>
+        <span>{offen ? "▾" : "▸"}</span> {katName(k)} <small>({anzahl})</small></button>);
+    return imTisch ? <tr key={"k" + k} className="bk__archivkopf"><td colSpan={STUECKE.length + 1}>{knopf}</td></tr> : knopf;
+  };
   // Immer der neuste Stand: zwei schnelle Änderungen (Feld verlassen und
   // gleich das nächste ändern) dürfen sich nicht gegenseitig überschreiben
   const stand = useRef(null);
@@ -143,21 +160,24 @@ export default function Arbeitskleider() {
             <ul>
               {nachKategorie(liste).filter((p) => (p.name || "").toLowerCase().includes(filter.toLowerCase())).map((p, i, alle) => {
                 const n = STUECKE.filter((s) => traegt(p, s)).length;
-                // Überschrift, wo eine neue Kategorie beginnt
+                // Überschrift, wo eine neue Kategorie beginnt; eingeklappt nur
+                // die Überschrift (beim Suchen immer alles offen)
                 const kat = p.kategorie || "", neueKat = i === 0 || (alle[i - 1].kategorie || "") !== kat;
+                const versteckt = !filter && zu.includes(kat);
+                if (versteckt && !neueKat) return null;
                 return (
                   <li key={p.id}>
-                    {neueKat && <div className="bk__kategorie">{(KATEGORIEN.find(([k]) => k === kat) || [, kat])[1]}</div>}
-                    <button className={"bk__person" + (person && p.id === person.id ? " aktiv" : "")} onClick={() => waehlen(p.id)}>
+                    {neueKat && katKopf(kat, alle.filter((x) => (x.kategorie || "") === kat).length)}
+                    {!versteckt && <button className={"bk__person" + (person && p.id === person.id ? " aktiv" : "")} onClick={() => waehlen(p.id)}>
                       <span>{p.name || "(ohne Name)"}</span>
                       <span className={"bk__zahl" + (n ? "" : " bk__zahl--leer")} title={n + " Kleidungsstücke angekreuzt"}>{n}</span>
-                    </button>
+                    </button>}
                   </li>);
               })}
             </ul>
             <button className="knopf knopf--klein" id="bk-neu" onClick={neuePerson}>+ Person</button>
           </aside>
-          {person ? <Bearbeiten key={person.id} p={person} artikel={artikel} feldAendern={feldAendern} nameAendern={nameAendern} kategorieAendern={kategorieAendern} entfernen={entfernen} />
+          {person ? <Bearbeiten key={person.id} p={person} artikel={artikel} artikelNeu={artikelNeu} feldAendern={feldAendern} nameAendern={nameAendern} kategorieAendern={kategorieAendern} entfernen={entfernen} />
             : <p className="leer">Noch keine Personen erfasst.</p>}
         </div>
       )}
@@ -173,14 +193,18 @@ export default function Arbeitskleider() {
               <tbody>
                 {nachKategorie(liste).map((p, i, alle) => [
                   (i === 0 || (alle[i - 1].kategorie || "") !== (p.kategorie || "")) &&
-                    <tr key={"k" + i} className="bk__archivkopf"><td colSpan={STUECKE.length + 1}>{(KATEGORIEN.find(([k]) => k === (p.kategorie || "")) || [, p.kategorie])[1]}</td></tr>,
-                  <tr key={p.id} onClick={() => { waehlen(p.id); teilWaehlen("erfassen"); }}>
+                    katKopf(p.kategorie || "", alle.filter((x) => (x.kategorie || "") === (p.kategorie || "")).length, true),
+                  !zu.includes(p.kategorie || "") && <tr key={p.id} onClick={() => { waehlen(p.id); teilWaehlen("erfassen"); }}>
                     <td className="bk__name">{p.name}</td>
                     {STUECKE.map((s) => {
                       if (!traegt(p, s)) return <td key={s.k} className="bk__s">–</td>;
                       const g = wert(p, s.k, "g"), rest = [artText(artikel, s, wert(p, s.k, "a")), wert(p, s.k, "n") && wert(p, s.k, "n") + "×",
                         wert(p, s.k, "d") && datumCh(wert(p, s.k, "d"))].filter(Boolean).join(" · ");
-                      return <td key={s.k}><b className="bk__g">{g || "?"}</b>{rest && <span className="bk__s"> {rest}</span>}</td>;
+                      // Antippen der Art legt sie wie im Pad Mode in die Bestellungen (Offen)
+                      const art = artikel.find((x) => x.stueck === s.k && artikelSchluessel(x) === wert(p, s.k, "a"));
+                      return <td key={s.k}><b className="bk__g">{g || "?"}</b>{rest && <span className="bk__s"> {rest}</span>}
+                        {art && <button type="button" className="bk__bestell" title={"Bestellen: " + art.bezeichnung} data-bk-bestellen-ueb={s.k}
+                          onClick={(e) => { e.stopPropagation(); bkBestellen(art, { name: p.name, stueck: s.t, groesse: g, anzahl: +wert(p, s.k, "n") || 1 }, artikelNeu); }}>🛒</button>}</td>;
                     })}
                   </tr>])}
               </tbody>
@@ -195,7 +219,7 @@ export default function Arbeitskleider() {
   );
 }
 
-function Bearbeiten({ p, artikel, feldAendern, nameAendern, kategorieAendern, entfernen }) {
+function Bearbeiten({ p, artikel, artikelNeu, feldAendern, nameAendern, kategorieAendern, entfernen }) {
   const [name, setName] = useState(p.name);
   useEffect(() => setName(p.name), [p.name]);
 
@@ -250,7 +274,7 @@ function Bearbeiten({ p, artikel, feldAendern, nameAendern, kategorieAendern, en
               onChange={(e) => feldAendern(p, s.k, "x", e.target.checked)} />{s.t}</label>))}
       </div>
       {getragen.length ? <>
-        <div className="bk__zeile bk__zeile--kopf"><span>Kleidungsstück</span><span>Grösse</span><span>Art</span><span>Anzahl</span><span>Zuletzt bezogen</span></div>
+        <div className="bk__zeile bk__zeile--kopf"><span>Kleidungsstück</span><span>Grösse</span><span>Art</span><span>Anzahl</span><span>Zuletzt bezogen</span><span></span></div>
         {getragen.map((s) => {
           // Gibt es zur gewählten Grösse einen eigenen Artikel, steht seine Nummer darunter
           const g = wert(p, s.k, "g");
@@ -262,6 +286,15 @@ function Bearbeiten({ p, artikel, feldAendern, nameAendern, kategorieAendern, en
               <span>{feld(s, "a")}</span>
               <span>{feld(s, "n")}</span>
               <span>{feld(s, "d")}</span>
+              <span><button className="knopf knopf--klein" data-bk-bestellen={s.k} title="In Bestellungen → Offen legen, wie im Pad Mode"
+                onClick={() => {
+                  // Gewählte Art, sonst der Artikel zur Grösse, sonst der einzige des Stücks
+                  const a = wert(p, s.k, "a");
+                  const zum = artikel.filter((x) => x.stueck === s.k && !x.archiv);
+                  const art = artikel.find((x) => x.stueck === s.k && artikelSchluessel(x) === a)
+                    || (g && zum.find((x) => x.groesse === g)) || (zum.length === 1 ? zum[0] : null);
+                  bkBestellen(art, { name: p.name, stueck: s.t + (art ? "" : a ? " " + a : ""), groesse: g, anzahl: +wert(p, s.k, "n") || 1 }, artikelNeu);
+                }}>Bestellen</button></span>
             </div>);
         })}
       </> : <p className="leer">Noch nichts angekreuzt. Oben ankreuzen, welche Kleider diese Person hat.</p>}
@@ -269,43 +302,48 @@ function Bearbeiten({ p, artikel, feldAendern, nameAendern, kategorieAendern, en
   );
 }
 
-// Unterreiter „Artikel“ (seit 1.1242.0): Liste wie bei den Bestellungen,
-// Neuer Artikel, Bearbeiten, Kopieren, Löschen mit einer Nachfrage;
+// Unterreiter „Artikel“ (seit 1.1242.0, seit 1.1243.0 wie im Pad Mode):
+// Neuer Artikel über das Fenster der Bestellungen, Bestellen, Bearbeiten, Archiv, Löschen mit einer Nachfrage;
 // archivierte stehen grau darunter
 function ArtikelListe({ artikel, neu }) {
   const [archivZeigen, setArchivZeigen] = useState(true);
   const stueckName = (k) => (STUECKE.find((s) => s.k === k) || {}).t || "Allgemein";
 
-  const fenster = async (a, kopie) => {
-    const lieferanten = await alt.ladeLieferanten().catch(() => []);
-    const namen = [...new Set([...artikel.map((x) => x.lieferant), ...lieferanten.map((l) => l.name)].filter(Boolean))].sort();
-    const w = await alt.dialogFelder({
-      titel: !a ? "Neuer Artikel" : kopie ? "Artikel kopieren" : "Artikel bearbeiten",
-      text: kopie ? "Ändere, was beim neuen Artikel anders ist, und speichere. Der bisherige bleibt, wie er ist." : undefined,
-      felder: [
-        { name: "nummer", label: "Artikelnummer", wert: a ? a.nummer : "", gross: true },
-        { name: "bezeichnung", label: "Bezeichnung", wert: a ? a.bezeichnung : "", pflicht: true },
-        { name: "stueck", label: "Kleidungsstück", wert: a ? a.stueck : "", auswahl: [["", "Allgemein (z. B. Besticken)"], ...STUECKE.map((s) => [s.k, s.t])] },
-        { name: "groesse", label: "Grösse", wert: a ? a.groesse : "", hinweis: "Nur, wenn die Nummer je Grösse anders ist, sonst leer lassen." },
-        { name: "lieferant", label: "Lieferant", wert: a ? a.lieferant : "", auswahl: [["", "– bitte wählen –"], ...namen.map((n) => [n, n])].concat(a && a.lieferant && !namen.includes(a.lieferant) ? [[a.lieferant, a.lieferant]] : []) },
-        { name: "beschreibung", label: "Beschreibung", typ: "textarea", zeilen: 2, wert: a ? a.beschreibung : "" },
-        { name: "archiv", label: "Archiv (nicht mehr zur Auswahl)", typ: "haken", wert: a ? a.archiv : false },
-      ],
-      bestaetigen: a && kopie ? "Als neuen Artikel speichern" : "Speichern",
-    });
+  // Neuer Artikel wie im Pad Mode (seit 1.1243.0, Patrick: „mach die
+  // Artikel und Bestellung gleich wie beim Pad Mode“): zuerst im Fenster
+  // der Bestellungen suchen oder neu anlegen (werkzeugWaehlen), dann nur
+  // noch Kleidungsstück und Grösse dazu
+  const neuerArtikel = async () => {
+    const h = await werkzeugWaehlen();
+    if (!h) return;
+    const w = await zuordnen(null, h);
     if (!w) return;
-    w.nummer = w.nummer.toUpperCase();
-    if (a && !kopie) {
-      const vorher = {}; Object.keys(w).forEach((k) => { vorher[k] = a[k]; });
-      const { error } = await alt.db.from(ARTIKEL_TABELLE).update(w).eq("id", a.id);
-      if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
-      alt.merkeSchritt("Arbeitskleider: Artikel " + w.bezeichnung, alt.rueckSetz(ARTIKEL_TABELLE, vorher, { id: a.id }));
-    } else {
-      const { data, error } = await alt.db.from(ARTIKEL_TABELLE).insert(w).select("id").single();
-      if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
-      alt.merkeSchritt("Arbeitskleider: neuer Artikel " + w.bezeichnung, alt.rueckWeg(ARTIKEL_TABELLE, { id: data.id }));
-    }
+    const zeile = Object.assign(ausHauptartikel(h), w);
+    const { data, error } = await alt.db.from(ARTIKEL_TABELLE).insert(zeile).select("id").single();
+    if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
+    alt.merkeSchritt("Arbeitskleider: neuer Artikel " + zeile.bezeichnung, alt.rueckWeg(ARTIKEL_TABELLE, { id: data.id }));
     alt.meldung("Artikel gespeichert.", "gut");
+    neu();
+  };
+
+  // Kleidungsstück, Grösse und Archiv eines Artikels
+  const zuordnen = (a, h) => alt.dialogFelder({
+    titel: a ? "Artikel bearbeiten" : "Artikel zuordnen",
+    text: [(a || {}).nummer || (h || {}).article_number, (a || {}).bezeichnung || (h || {}).name].filter(Boolean).join(" · "),
+    felder: [
+      { name: "stueck", label: "Kleidungsstück", wert: a ? a.stueck : "", auswahl: [["", "Allgemein (z. B. Besticken)"], ...STUECKE.map((s) => [s.k, s.t])] },
+      { name: "groesse", label: "Grösse", wert: a ? a.groesse : "", hinweis: "Nur, wenn die Nummer je Grösse anders ist, sonst leer lassen." },
+      { name: "archiv", label: "Archiv (nicht mehr zur Auswahl)", typ: "haken", wert: a ? a.archiv : false },
+    ],
+  });
+
+  const bearbeiten = async (a) => {
+    const w = await zuordnen(a);
+    if (!w) return;
+    const vorher = {}; Object.keys(w).forEach((k) => { vorher[k] = a[k]; });
+    const { error } = await alt.db.from(ARTIKEL_TABELLE).update(w).eq("id", a.id);
+    if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
+    alt.merkeSchritt("Arbeitskleider: Artikel " + a.bezeichnung, alt.rueckSetz(ARTIKEL_TABELLE, vorher, { id: a.id }));
     neu();
   };
 
@@ -338,8 +376,8 @@ function ArtikelListe({ artikel, neu }) {
       <td>{a.groesse}</td>
       <td>{a.lieferant}</td>
       <td className="bk__knoepfe">
-        <button className="knopf knopf--klein knopf--still" title="Bearbeiten" data-bk-bearbeiten="" onClick={() => fenster(a)}>✎</button>
-        <button className="knopf knopf--klein knopf--still" title="Kopieren" onClick={() => fenster(a, true)}>⧉</button>
+        <button className="knopf knopf--klein" data-bk-bestellen="" onClick={() => bkBestellen(a, null, neu)}>Bestellen</button>
+        <button className="knopf knopf--klein knopf--still" title="Bearbeiten" data-bk-bearbeiten="" onClick={() => bearbeiten(a)}>✎</button>
         <button className="knopf knopf--klein knopf--still" data-bk-archiv="" title={a.archiv ? "Aus dem Archiv holen" : "Ins Archiv"} onClick={() => archivUmschalten(a)}>{a.archiv ? "↩" : "🗄"}</button>
         <button className="knopf knopf--klein knopf--still" title="Löschen" data-bk-loeschen="" onClick={() => loeschen(a)}>✕</button>
       </td>
@@ -350,7 +388,7 @@ function ArtikelListe({ artikel, neu }) {
   return (
     <div className="bk__artikel">
       <div className="bk__artikel-leiste">
-        <button className="knopf knopf--klein knopf--haupt" id="bk-artikel-neu" onClick={() => fenster(null)}>+ Neuer Artikel</button>
+        <button className="knopf knopf--klein knopf--haupt" id="bk-artikel-neu" onClick={neuerArtikel}>+ Neuer Artikel</button>
         {archiv.length > 0 && (
           <label className="feld-haken"><input type="checkbox" checked={archivZeigen} onChange={(e) => setArchivZeigen(e.target.checked)} /><span>Archiv zeigen ({archiv.length})</span></label>)}
       </div>
@@ -386,4 +424,35 @@ function Groessentabelle() {
         </div>))}
     </div>
   );
+}
+
+// Felder aus dem Artikel der Bestellungen (artikel_uebersicht)
+function ausHauptartikel(h) {
+  return { artikel_id: h.id, nummer: h.article_number || "", bezeichnung: h.name || "",
+    lieferant: h.supplier_name || "", beschreibung: h.description || "" };
+}
+
+// Bestellen wie im Pad Mode: Fenster „Neue Bestellposition“ mit dem
+// Artikel, Ziel „Anderes“ mit dem Namen der Person. Ist der Artikel noch
+// nicht mit einem Artikel der Bestellungen verbunden (die alten BRW-
+// Nummern), zuerst dort suchen oder anlegen und die Verbindung merken.
+async function bkBestellen(a, info, neu) {
+  let h = null;
+  if (a && a.artikel_id) {
+    const r = await alt.db.from("artikel_uebersicht").select("*").eq("id", a.artikel_id).maybeSingle();
+    h = r && r.data;
+  }
+  if (!h) {
+    h = await werkzeugWaehlen({ suche: a ? (a.nummer || a.bezeichnung) : "" });
+    if (!h) return;
+    if (a) {
+      const { error } = await alt.db.from(ARTIKEL_TABELLE).update(ausHauptartikel(h)).eq("id", a.id);
+      if (error) alt.meldung(alt.fehlertext(error), "warn");
+      else if (neu) neu();
+    }
+  }
+  const notiz = info ? ["Arbeitskleider " + info.name, info.stueck, info.groesse && "Grösse " + info.groesse].filter(Boolean).join(", ") : "Arbeitskleider";
+  positionOeffnen(null, {
+    artikel: h, notiz, menge: info && info.anzahl ? info.anzahl : 1, zielFrei: info ? "Arbeitskleider " + info.name : "Arbeitskleider",
+  });
 }

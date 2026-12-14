@@ -76,7 +76,7 @@ function PositionFenster({ zu, fertig, vorgabe }) {
   const [sucht, setSucht] = useState(false);
   const [suchFehler, setSuchFehler] = useState(null);
   const [gewaehlt, setGewaehlt] = useState(vorgabe.artikel || null);
-  const [menge, setMenge] = useState("1");
+  const [menge, setMenge] = useState(String(vorgabe.menge || 1));
   const [frist, setFrist] = useState("");
   // Liefertermin für den Lieferanten (frei, etwa „KW23“), steht nur
   // auf dem Bestell-PDF, wenn etwas drin ist (seit 1.300.0)
@@ -85,13 +85,15 @@ function PositionFenster({ zu, fertig, vorgabe }) {
   // Lager ist der Normalfall und deshalb vorgewählt. Es wird nicht
   // verbucht, sondern steht wie jedes andere Ziel in der Historie.
   // Kommt die Bestellung von einer Maschine, geht sie dorthin
-  const [zielArt, setZielArt] = useState(vorgabe.maschine || vorgabe.maschineId ? "maschine" : "lager");
+  // vorgabe.zielFrei: Ziel „Anderes“ mit diesem Text, etwa „Arbeitskleider
+  // Anna Muster“ beim Bestellen aus Einstellungen → Arbeitskleider (seit 1.1243.0)
+  const [zielArt, setZielArt] = useState(vorgabe.zielFrei ? "andere" : vorgabe.maschine || vorgabe.maschineId ? "maschine" : "lager");
   const [zielWahl, setZielWahl] = useState(() => {
     if (vorgabe.maschine) return alt.maschineZielText(vorgabe.maschine);
     const m = vorgabe.maschineId && (alt.best.alleMaschinen || []).find((x) => x.id === vorgabe.maschineId);
     return m ? alt.maschineZielText(m) : "";
   });
-  const [zielFrei, setZielFrei] = useState("");
+  const [zielFrei, setZielFrei] = useState(vorgabe.zielFrei || "");
   const [maschinen, setMaschinen] = useState(
     (alt.best.alleMaschinen && alt.best.alleMaschinen.length) ? alt.best.alleMaschinen : null);
   const [personen, setPersonen] = useState(null);

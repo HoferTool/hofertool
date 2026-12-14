@@ -40,9 +40,9 @@ export const STUECKE = [
   { k: "finken", t: "Arbeitsfinken", gr: SCHUH },
 ];
 // Kategorien der Personen (seit 1.1242.0, Wunsch Patrick 14. Dezember
-// 2026: „mach mal Kategorien für die Leute: QS, Mechaniker, Logistik,
+// 2026: „mach mal Kategorien für die Leute: QS, Mechaniker (seit 1.1243.0 Produktion), Logistik,
 // Pädu und Mischu bei Büro“); Spalte kategorie, leer = ohne
-export const KATEGORIEN = [["qs", "QS"], ["mechaniker", "Mechaniker"], ["logistik", "Logistik"], ["buero", "Büro"], ["", "Ohne Kategorie"]];
+export const KATEGORIEN = [["qs", "QS"], ["produktion", "Produktion"], ["logistik", "Logistik"], ["buero", "Büro"], ["", "Ohne Kategorie"]];
 export const kategorieRang = (p) => { const i = KATEGORIEN.findIndex(([k]) => k === (p.kategorie || "")); return i < 0 ? KATEGORIEN.length : i; };
 export const nachKategorie = (liste) => [...liste].sort((a, b) => kategorieRang(a) - kategorieRang(b) || (a.name || "").localeCompare(b.name || "", "de"));
 
