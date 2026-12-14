@@ -20408,3 +20408,4 @@ body.dunkel .bk__ueb th, body.dunkel .bk__ueb .bk__ueb-name { background: var(--
 .bk__lief { white-space: nowrap; }
 .bk__lief .bs-logo, .bk__lief .bs-kuerzel { display: inline-grid; vertical-align: middle; width: 26px; height: 26px; border-radius: 7px; font-size: .68rem; margin-right: 6px; }
 .bk__lief .bs-logo img { width: 20px; height: 20px; }
+.bk__preis { white-space: nowrap; text-align: right; }

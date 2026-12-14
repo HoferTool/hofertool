@@ -310,7 +310,7 @@ function ArtikelListe({ artikel, neu }) {
     if (!h) return;
     const w = await zuordnen(null, h);
     if (!w) return;
-    await lieferantUebernehmen(w, h.id);
+    if (!await uebernehmen(w, h.id)) return;
     const zeile = Object.assign(ausHauptartikel(h), w);
     // Hinzufügen, Löschen und Archivieren fragen einmal nach (Patrick
     // 14. Dezember 2026: „Artikel hinzufügen, löschen etc. muss bestätigt werden“)
@@ -324,41 +324,62 @@ function ArtikelListe({ artikel, neu }) {
     neu();
   };
 
-  // Kleidungsstück, Grösse und Archiv eines Artikels
-  const zuordnen = (a, h) => alt.dialogFelder({
-    titel: a ? "Artikel bearbeiten" : "Artikel zuordnen",
-    text: [(a || {}).nummer || (h || {}).article_number, (a || {}).bezeichnung || (h || {}).name].filter(Boolean).join(" · "),
-    felder: [
-      { name: "stueck", label: "Kleidungsstück", wert: a ? a.stueck : "", auswahl: [["", "Allgemein (z. B. Besticken)"], ...STUECKE.map((s) => [s.k, s.t])] },
-      { name: "groesse", label: "Grösse", wert: a ? a.groesse : "", hinweis: "Nur, wenn die Nummer je Grösse anders ist, sonst leer lassen." },
-      { name: "lieferant_id", label: "Lieferant", wert: a ? ((liefZu(a.lieferant) || {}).id || "") : ((h || {}).supplier_id || (liefZu((h || {}).supplier_name) || {}).id || ""),
-        auswahl: [["", "– kein Lieferant –"], ...lieferanten.map((l) => [l.id, l.name])] },
-      { name: "archiv", label: "Archiv (nicht mehr zur Auswahl)", typ: "haken", wert: a ? a.archiv : false },
-    ],
-  });
+  // Alle Angaben eines Artikels in einem Fenster (seit 1.1245.0, Patrick:
+  // „wo kann ich die Daten der Artikel bearbeiten, Preis, Lieferant etc.?“).
+  // Nummer, Bezeichnung, Lieferant und Beschreibung gehören dem Artikel der
+  // Bestellungen und werden dort mitgeändert; Preis, Kleidungsstück, Grösse
+  // und Archiv nur in der Kleider-Liste.
+  const zuordnen = (a, h) => {
+    const q = a || ausHauptartikel(h || {});
+    return alt.dialogFelder({
+      titel: a ? "Artikel bearbeiten" : "Neuer Kleider-Artikel",
+      felder: [
+        { name: "nummer", label: "Artikelnummer", wert: q.nummer },
+        { name: "bezeichnung", label: "Bezeichnung", wert: q.bezeichnung, pflicht: true },
+        { name: "lieferant_id", label: "Lieferant", wert: (!a && h && h.supplier_id) || (liefZu(q.lieferant) || {}).id || "",
+          auswahl: [["", "– kein Lieferant –"], ...lieferanten.map((l) => [l.id, l.name])] },
+        { name: "preis", label: "Preis CHF (netto, je Stück)", wert: a && a.preis != null ? Number(a.preis).toFixed(2) : "", dezimal: true, platzhalter: "z. B. 23.00" },
+        { name: "beschreibung", label: "Beschreibung", typ: "textarea", wert: q.beschreibung },
+        { name: "stueck", label: "Kleidungsstück", wert: a ? a.stueck : "", auswahl: [["", "Allgemein (z. B. Besticken)"], ...STUECKE.map((s) => [s.k, s.t])] },
+        { name: "groesse", label: "Grösse", wert: a ? a.groesse : "", hinweis: "Nur, wenn die Nummer je Grösse anders ist, sonst leer lassen." },
+        { name: "archiv", label: "Archiv (nicht mehr zur Auswahl)", typ: "haken", wert: a ? a.archiv : false },
+      ],
+    });
+  };
 
-  // Lieferant gewählt: Name in die Kleider-Liste, und beim verbundenen
-  // Artikel der Bestellungen den Lieferanten mitziehen, damit Bestellen
-  // beim richtigen Lieferanten landet
-  const lieferantUebernehmen = async (w, artikelId) => {
+  // Werte aus dem Fenster aufbereiten und den verbundenen Artikel der
+  // Bestellungen nachführen, damit Bestellen beim richtigen Lieferanten mit
+  // der richtigen Nummer landet. false = nicht speichern.
+  const uebernehmen = async (w, artikelId) => {
     const l = lieferanten.find((x) => x.id === w.lieferant_id);
     delete w.lieferant_id;
     w.lieferant = l ? l.name : "";
+    w.nummer = String(w.nummer || "").trim();
+    w.bezeichnung = String(w.bezeichnung || "").trim();
+    w.beschreibung = String(w.beschreibung || "").trim();
+    const p = String(w.preis || "").replace(/['’\s]/g, "").replace(",", ".").replace(/^chf/i, "");
+    if (p && !isFinite(Number(p))) { alt.meldung("Der Preis ist keine Zahl.", "warn"); return false; }
+    w.preis = p ? Math.round(Number(p) * 100) / 100 : null;
     if (artikelId) {
-      const { error } = await alt.db.from("articles").update({ supplier_id: l ? l.id : null }).eq("id", artikelId);
-      if (error) alt.meldung("Lieferant beim Artikel der Bestellungen nicht geändert: " + alt.fehlertext(error), "warn");
+      const { error } = await alt.db.from("articles").update({ article_number: w.nummer || null, name: w.bezeichnung,
+        description: w.beschreibung || null, supplier_id: l ? l.id : null }).eq("id", artikelId);
+      if (error) {
+        const m = String(error.message || "").toLowerCase();
+        alt.meldung(m.includes("duplicate") || m.includes("unique") ? "Diese Artikelnummer gibt es schon." : alt.fehlertext(error), "fehler");
+        return false;
+      }
     }
     return w;
   };
 
   const bearbeiten = async (a) => {
     const w = await zuordnen(a);
-    if (!w) return;
-    await lieferantUebernehmen(w, a.artikel_id);
+    if (!w || !await uebernehmen(w, a.artikel_id)) return;
     const vorher = {}; Object.keys(w).forEach((k) => { vorher[k] = a[k]; });
     const { error } = await alt.db.from(ARTIKEL_TABELLE).update(w).eq("id", a.id);
-    if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
+    if (error) { alt.meldung(/preis/.test(alt.fehlertext(error)) ? "Preis geht noch nicht: sql/berufskleider-ablage.sql einspielen." : alt.fehlertext(error), "fehler"); return; }
     alt.merkeSchritt("Arbeitskleider: Artikel " + a.bezeichnung, alt.rueckSetz(ARTIKEL_TABELLE, vorher, { id: a.id }));
+    alt.meldung("Gespeichert.", "gut");
     neu();
   };
 
@@ -411,6 +432,7 @@ function ArtikelListe({ artikel, neu }) {
       <td>{a.bezeichnung}{a.beschreibung && <small className="bk__beschr">{a.beschreibung}</small>}</td>
       <td>{stueckName(a.stueck)}</td>
       <td>{a.groesse}</td>
+      <td className="bk__preis">{a.preis != null && a.preis !== "" ? "CHF " + Number(a.preis).toFixed(2) : ""}</td>
       <td className="bk__lief">{a.lieferant && <><Logo lief={liefZu(a.lieferant)} name={a.lieferant} />{a.lieferant}</>}</td>
       <td className="bk__knoepfe">
         <button className="knopf knopf--klein" data-bk-bestellen="" onClick={() => bkBestellen(a, null, neu)}>Bestellen</button>
@@ -422,7 +444,7 @@ function ArtikelListe({ artikel, neu }) {
       </td>
     </tr>);
   const aktiv = artikel.filter((a) => !a.archiv), archiv = artikel.filter((a) => a.archiv);
-  const kopf = <thead><tr><th>Bild</th><th>Artikelnummer</th><th>Bezeichnung</th><th>Kleidungsstück</th><th>Grösse</th><th>Lieferant</th><th></th></tr></thead>;
+  const kopf = <thead><tr><th>Bild</th><th>Artikelnummer</th><th>Bezeichnung</th><th>Kleidungsstück</th><th>Grösse</th><th>Preis</th><th>Lieferant</th><th></th></tr></thead>;
 
   return (
     <div className="bk__artikel">
@@ -435,8 +457,8 @@ function ArtikelListe({ artikel, neu }) {
         <table className="tabelle bk__tabelle bk__artikeltabelle">
           {kopf}
           <tbody>
-            {aktiv.length ? aktiv.map(zeile) : <tr><td colSpan={7} className="leer">Noch keine Artikel.</td></tr>}
-            {archivZeigen && archiv.length > 0 && <tr className="bk__archivkopf"><td colSpan={7}>Archiv (nicht mehr bestellen)</td></tr>}
+            {aktiv.length ? aktiv.map(zeile) : <tr><td colSpan={8} className="leer">Noch keine Artikel.</td></tr>}
+            {archivZeigen && archiv.length > 0 && <tr className="bk__archivkopf"><td colSpan={8}>Archiv (nicht mehr bestellen)</td></tr>}
             {archivZeigen && archiv.map(zeile)}
           </tbody>
         </table>

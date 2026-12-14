@@ -72,3 +72,10 @@ select case when exists (select 1 from information_schema.columns where table_na
 -- data:-Adresse), Patrick: „Musterbild zu den Sweatjacken“
 alter table public.berufskleider_artikel add column if not exists bild text;
 notify pgrst, 'reload schema';
+
+-- Seit 1.1245.0: Preis je Kleider-Artikel (CHF), Patrick: „wo kann ich die
+-- Daten der Artikel bearbeiten, Preis, Lieferant etc.?“
+alter table public.berufskleider_artikel add column if not exists preis numeric(10,2);
+notify pgrst, 'reload schema';
+select case when exists (select 1 from information_schema.columns where table_name = 'berufskleider_artikel'
+  and column_name = 'preis') then 'ok' else 'FEHLT' end as preis;
