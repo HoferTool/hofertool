@@ -20128,3 +20128,98 @@ body.dunkel .rm-eingang__fehler { color: #ff8a80 !important; }
 .erp-partner-suche__leer { color: #6b7685; cursor: default; }
 body.dunkel .erp-partner-suche__liste { background: #1f2733; border-color: #3a4656; }
 body.dunkel .erp-partner-suche__liste li.markiert { background: #2f3d52; }
+
+/* ===== 1.1229.0 Wichteln im Pausenraum (Wichteln.jsx) ===== */
+.wi-knopf { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7;
+  width: 150px; height: 150px; border-radius: 50%; border: 5px solid #f2c230; cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #e8344f, #9b1b30); color: #fff !important;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font: 800 20px/1 system-ui, sans-serif; box-shadow: 0 10px 30px rgba(155,27,48,.45), 0 0 0 0 rgba(242,194,48,.6);
+  animation: wi-puls 2.4s ease-in-out infinite; }
+.wi-knopf__zeichen { font-size: 56px; line-height: 1; }
+@keyframes wi-puls { 0%,100% { box-shadow: 0 10px 30px rgba(155,27,48,.45), 0 0 0 0 rgba(242,194,48,.55); }
+  50% { box-shadow: 0 10px 30px rgba(155,27,48,.45), 0 0 0 22px rgba(242,194,48,0); } }
+.wi-huelle { position: absolute; inset: 0; z-index: 20; overflow: hidden; color: #fff;
+  background: radial-gradient(120% 90% at 50% 0%, #17325e 0%, #0a1630 55%, #060c1c 100%);
+  font-family: system-ui, sans-serif; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
+.wi-huelle--pin { align-items: center; justify-content: center; }
+.wi-huelle button { font-family: inherit; cursor: pointer; }
+.wi-pin { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.wi-pin__titel { font-size: 44px; font-weight: 800; }
+.wi-pin__punkte { display: flex; gap: 18px; }
+.wi-pin__punkte span { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #f2c230; }
+.wi-pin__punkte span.voll { background: #f2c230; }
+.wi-pin--falsch .wi-pin__punkte { animation: wi-wackeln .4s; }
+.wi-pin--falsch .wi-pin__punkte span { border-color: #ff5a5a; }
+@keyframes wi-wackeln { 25% { transform: translateX(-14px); } 75% { transform: translateX(14px); } }
+.wi-pin__tasten { display: grid; grid-template-columns: repeat(3, 96px); gap: 14px; }
+.wi-pin__tasten button { height: 84px; border-radius: 20px; border: 0; font-size: 34px; font-weight: 700;
+  background: rgba(255,255,255,.12); color: #fff !important; }
+.wi-pin__tasten button:active { background: rgba(255,255,255,.3); }
+.wi-kopf { display: flex; align-items: center; justify-content: space-between; padding: 1.6vh 2vw 0; }
+.wi-titel { font-size: clamp(22px, 3.4vh, 44px); font-weight: 800; }
+.wi-titel small { display: block; font-size: .5em; font-weight: 500; opacity: .75; }
+.wi-kopf__knoepfe { display: flex; gap: 12px; }
+.wi-kopf__knoepfe button { width: 64px; height: 64px; border-radius: 50%; border: 0; font-size: 28px;
+  background: rgba(255,255,255,.14); color: #fff !important; }
+.wi-kopf__knoepfe button:disabled { opacity: .35; }
+.wi-mitte { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 3vw; padding: 1vh 2vw 2vh; }
+.wi-radplatz { height: 100%; aspect-ratio: 1; max-width: 62vw; display: flex; align-items: center; justify-content: center; }
+.wi-rad { width: 100%; height: 100%; filter: drop-shadow(0 18px 40px rgba(0,0,0,.5)); }
+.wi-rad text { font-family: system-ui, sans-serif; paint-order: stroke; stroke: rgba(0,0,0,.25); stroke-width: 3px; }
+.wi-lampe { animation: wi-blinken .8s steps(2) infinite; }
+@keyframes wi-blinken { 50% { opacity: .35; } }
+.wi-wolke { animation: wi-wolke-kommt .5s ease-out; }
+@keyframes wi-wolke-kommt { from { opacity: 0; transform: translateY(-60px); } }
+.wi-frage { animation: wi-frage 1s ease-in-out infinite; }
+@keyframes wi-frage { 50% { opacity: .5; } }
+.wi-stueck--treffer path { stroke: #fff36b; stroke-width: 10; }
+.wi-seite { width: min(30vw, 480px); display: flex; flex-direction: column; gap: 16px; max-height: 100%; min-height: 0; }
+.wi-drehen { padding: 22px 30px; border-radius: 999px; border: 0; font-size: clamp(26px, 4vh, 48px); font-weight: 900;
+  background: linear-gradient(180deg, #f6d35b, #d4a017); color: #3a2300 !important; box-shadow: 0 8px 0 #8a6400, 0 14px 30px rgba(0,0,0,.4); }
+.wi-drehen:active { transform: translateY(4px); box-shadow: 0 4px 0 #8a6400; }
+.wi-drehen:disabled { filter: grayscale(.6); opacity: .6; }
+.wi-zahl { font-size: 20px; opacity: .85; text-align: center; }
+.wi-liste { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.wi-liste__zeile { display: flex; justify-content: space-between; padding: 8px 16px; border-radius: 12px; background: rgba(255,255,255,.08); font-size: 20px; }
+.wi-liste__zeile b { color: #f2c230 !important; }
+.wi-hinweis { font-size: 24px; text-align: center; padding: 20px; opacity: .9; }
+.wi-hinweis--gross { font-size: 48px; font-weight: 800; }
+.wi-trommel { position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); z-index: 3; font-size: 40px; font-weight: 800;
+  padding: 14px 30px; border-radius: 999px; background: rgba(0,0,0,.55); animation: wi-wackeln .15s infinite; }
+.wi-leinwand { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; }
+.wi-leinwand--hinten { z-index: 0; pointer-events: none; }
+.wi-name { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+  background: rgba(5,10,25,.72); }
+.wi-name__karte { position: relative; z-index: 1; text-align: center; padding: 4vh 5vw; border-radius: 36px; max-width: 90vw;
+  background: linear-gradient(160deg, #b3122f, #6d0d1f); border: 6px solid #f2c230; box-shadow: 0 30px 80px rgba(0,0,0,.6);
+  animation: wi-karte .6s cubic-bezier(.2,1.6,.4,1); }
+@keyframes wi-karte { from { transform: scale(.2) rotate(-8deg); opacity: 0; } }
+.wi-name__spruch { font-size: clamp(18px, 3vh, 34px); opacity: .9; font-style: italic; }
+.wi-name__name { font-size: clamp(60px, 15vh, 200px); font-weight: 900; line-height: 1.05; margin: 1vh 0;
+  text-shadow: 0 6px 0 rgba(0,0,0,.25); overflow-wrap: anywhere; }
+.wi-name__auftrag { font-size: clamp(26px, 5vh, 64px); font-weight: 800; }
+.wi-name__nr { display: inline-block; padding: 0 .35em; border-radius: 16px; background: #f2c230; color: #5a1220 !important;
+  animation: wi-nr 1s ease-in-out infinite; }
+@keyframes wi-nr { 50% { transform: scale(1.12) rotate(-3deg); } }
+.wi-name__wo { font-size: clamp(16px, 2.6vh, 28px); opacity: .85; margin: 1.4vh 0 2.4vh; }
+.wi-einstellen { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+.wi-einstellen__box { width: min(900px, 94vw); max-height: 90vh; overflow: auto; padding: 28px; border-radius: 24px; background: #12234a; }
+.wi-einstellen__box h3 { margin: 0 0 16px; font-size: 30px; }
+.wi-einstellen__zeile { display: flex; align-items: center; gap: 14px; font-size: 24px; }
+.wi-einstellen__zeile button { width: 56px; height: 56px; border-radius: 14px; border: 0; font-size: 30px; background: rgba(255,255,255,.15); color: #fff !important; }
+.wi-einstellen__text { margin: 18px 0 10px; font-size: 18px; opacity: .85; }
+.wi-einstellen__namen { display: flex; flex-wrap: wrap; gap: 8px; }
+.wi-einstellen__namen button { padding: 10px 16px; border-radius: 999px; border: 2px solid #3ddc84; background: rgba(61,220,132,.15); color: #fff !important; font-size: 18px; }
+.wi-einstellen__namen button.weg { border-color: #777; background: transparent; text-decoration: line-through; opacity: .55; }
+.wi-einstellen__namen button.gezogen { border-color: #f2c230; }
+.wi-einstellen__unten { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 22px; }
+.wi-einstellen__unten button { padding: 14px 20px; border-radius: 14px; border: 0; font-size: 18px; font-weight: 700; background: rgba(255,255,255,.15); color: #fff !important; }
+.wi-einstellen__unten button:disabled { opacity: .4; }
+.wi-einstellen__unten .wi-rot { background: #c8102e; }
+.wi-einstellen__unten .wi-haupt { background: #d4a017; color: #3a2300 !important; }
+@media (max-aspect-ratio: 1/1) {
+  .wi-mitte { flex-direction: column; }
+  .wi-radplatz { height: auto; width: 92vw; max-width: 92vw; }
+  .wi-seite { width: 92vw; flex: 1; }
+}

@@ -15,7 +15,10 @@
 //  Anzeige nach jedem Anmelden und Neuladen von selbst auf.
 // =================================================================
 import { logoGroesse } from "./EmpfangKopf.jsx";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { wichtelZeit } from "./wichtelZeit.js";
+// Wichtel-Drehrad (Dezember 2026) erst laden, wenn es jemand öffnet
+const Wichteln = lazy(() => import("./Wichteln.jsx"));
 import { createRoot } from "react-dom/client";
 import { alt } from "../bruecke.jsx";
 import { Tafel } from "./Tafel.jsx";
@@ -715,7 +718,7 @@ function Anzeige({ huelle, mass, melden }) {
   // Escape schliesst, solange kein Fenster offen ist
   useEffect(() => {
     const taste = (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".dialog-huelle, .pad-skizze-gross")) return;
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".dialog-huelle, .pad-skizze-gross, .wi-huelle")) return;
       // Vor allen anderen, sonst fragt Escape darunter „Abmelden?“
       e.preventDefault(); e.stopPropagation();
       infoboardSchliessen();
@@ -744,6 +747,11 @@ function Anzeige({ huelle, mass, melden }) {
   const loslassen = () => { clearTimeout(halten.current); halten.current = null; };
   useEffect(() => loslassen, []);
 
+  // Wichteln (Wunsch Patrick 14. Dezember 2026): im Dezember ein Knopf in
+  // der Mitte des Pausenraums, dahinter PIN und Drehrad (Wichteln.jsx)
+  const [wichteln, setWichteln] = useState(false);
+  const wichtelZu = useCallback(() => setWichteln(false), []);
+
   const kopfTipp = (e) => {
     const r = huelle.getBoundingClientRect();
     const oben = e.clientY - r.top < r.height * 0.2;
@@ -763,6 +771,11 @@ function Anzeige({ huelle, mass, melden }) {
       {zu && <button type="button" className="ib-voll__zu" data-ib="schliessen"
         onClick={() => infoboardSchliessen()}>Schliessen</button>}
       {zu && <div className="ib-voll__aufloesung">{aufloesungText()}</div>}
+      {mass.id === "pausenraum" && wichtelZeit() && !schoner && !gross && !wichteln && (
+        <button type="button" className="wi-knopf" data-wi="knopf" onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => setWichteln(true)}><span className="wi-knopf__zeichen">🎁</span><span>Wichteln</span></button>
+      )}
+      {wichteln && <Suspense fallback={null}><Wichteln zu={wichtelZu} /></Suspense>}
     </div>
   );
 }
