@@ -2693,7 +2693,10 @@ function NeueRechnungenFenster({ start, ids, aussen, zu }) {
     try {
       // Je Rechnung ein eigener Druckauftrag mit „Rechnung <Nr.>“ als Name (seit 1.1212.0)
       const [{ rechnungenHtml }, { einzelnDrucken }] = await Promise.all([import("./formulare.js"), import("./DruckVorschau.jsx")]);
-      const blaetter = await rechnungenHtml(d, gewaehlt);
+      let blaetter = await rechnungenHtml(d, gewaehlt);
+      // Briefkopf nach den Druckeinstellungen der Rechnung (seit 1.1225.0)
+      const [{ druckEinstLaden, druckFuer }, { ohneBriefkopf }] = await Promise.all([import("./druckEinst.js"), import("../../teile/briefkopf.js")]);
+      if (druckFuer(await druckEinstLaden(), "re").briefkopf === false) blaetter = blaetter.map((b) => ({ ...b, html: ohneBriefkopf(b.html) }));
       if (blaetter.length > 1) alt.meldung(blaetter.length + " Rechnungen: das Druckfenster kommt für jede einzeln.");
       await einzelnDrucken(blaetter);
     } catch (e) { alt.meldung("Drucken ging nicht: " + ((e && e.message) || e), "fehler"); }

@@ -113,3 +113,13 @@ export function briefBlatt(doc) {
   if (s >= 0) { skript = innen.slice(s); innen = innen.slice(0, s); }
   return doc.slice(0, a + 6) + briefDruckHtml(innen) + skript + doc.slice(z);
 }
+
+// Fertiges Druckblatt ohne Briefkopf, z.B. für vorgedrucktes Briefpapier (seit 1.1225.0,
+// Druckeinstellungen „Briefkopf: nein“). Der Balken wird nur unsichtbar, sein Platz bleibt,
+// damit Anschrift und Inhalt genau dort stehen, wo das Papier sie erwartet.
+export const OHNE_BRIEFKOPF = "<style data-ohne-briefkopf>.hbrief{visibility:hidden!important}</style>";
+export function ohneBriefkopf(html) {
+  html = String(html || "");
+  if (html.includes("data-ohne-briefkopf")) return html;
+  return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, OHNE_BRIEFKOPF + "</head>") : OHNE_BRIEFKOPF + html;
+}

@@ -13,6 +13,7 @@ import { GFenster } from "./Stamm.jsx";
 import { formularSeiten } from "./formularSeiten.js";
 import { poolDrucken, poolDruckLaden, poolLebt, druckerKurz } from "../../teile/poolDruck.js";
 import { druckEinstellungenOeffnen } from "./DruckEinstellungen.jsx";
+import { ohneBriefkopf } from "../../teile/briefkopf.js";
 
 // Druckfenster des Browsers mit dem Formular (wie vor 1.973.0)
 // seiten (seit 1.1217.0): fertige Seitenbilder mit Beilagen bzw. angehängter Bestellung; vorher
@@ -155,7 +156,10 @@ async function alleSeiten(html, extra) {
   return seiten;
 }
 
-export async function formularDrucken({ html, titel, druck, extra, extraDirekt }) {
+export async function formularDrucken({ html: mitKopf, titel, druck, extra, extraDirekt }) {
+  // Briefkopf nach den Druckeinstellungen (seit 1.1225.0): „nein“ lässt den blauen Balken weg,
+  // sein Platz bleibt frei (vorgedrucktes Briefpapier). Die Vorschau kann es noch umschalten.
+  const html = druck.briefkopf === false ? ohneBriefkopf(mitKopf) : mitKopf;
   // Prüfstand: das fertige Formular als Text nachlesen (die Vorschau zeigt nur Bilder)
   if (typeof window !== "undefined" && window.TEST) window.TEST.letztesFormular = html;
   // Externe drucken nie über den Pool-Rechner (poolDruckerName)
@@ -186,10 +190,13 @@ export async function formularDrucken({ html, titel, druck, extra, extraDirekt }
     }
     seiten.forEach((s) => URL.revokeObjectURL(s.url));
   }
-  fensterOeffnen((zu) => <Vorschau zu={zu} html={html} titel={titel} druck={druck} extra={extra} />);
+  fensterOeffnen((zu) => <Vorschau zu={zu} html={mitKopf} titel={titel} druck={druck} extra={extra} />);
 }
 
-function Vorschau({ zu, html, titel, druck, extra }) {
+function Vorschau({ zu, html: mitKopf, titel, druck, extra }) {
+  // Briefkopf für diesen einen Druck umschalten, Vorgabe aus den Druckeinstellungen
+  const [briefkopf, setBriefkopf] = useState(druck.briefkopf !== false);
+  const html = briefkopf ? mitKopf : ohneBriefkopf(mitKopf);
   const [seiten, setSeiten] = useState(null);
   const [fehler, setFehler] = useState("");
   const [kopien, setKopien] = useState(druck.kopien || 1);
@@ -197,6 +204,8 @@ function Vorschau({ zu, html, titel, druck, extra }) {
   const [laeuft, setLaeuft] = useState(false);
   useEffect(() => {
     let weg = false, gemacht = null;
+    setSeiten(null);
+    if (typeof window !== "undefined" && window.TEST) window.TEST.letztesFormular = html;
     alleSeiten(html, extra).then((s) => { gemacht = s; if (!weg) setSeiten(s); else s.forEach((x) => URL.revokeObjectURL(x.url)); },
       (e) => { if (!weg) setFehler((e && e.message) || String(e)); });
     poolDruckLaden().then((k) => { if (!weg) setPool(k); }, () => {});
@@ -213,6 +222,8 @@ function Vorschau({ zu, html, titel, druck, extra }) {
       fuss={<>
         {!(alt.istExtern && alt.istExtern()) && <button type="button" className="knopf knopf--still" data-erp-vorschau-einst=""
           onClick={() => { zu(); druckEinstellungenOeffnen(); }}>Druckeinstellungen</button>}
+        <label className="erp-vorschau__kopien" title="Aus für vorgedrucktes Briefpapier">
+          <input type="checkbox" checked={briefkopf} data-erp-vorschau-briefkopf="" onChange={(e) => setBriefkopf(e.target.checked)} />Briefkopf</label>
         <span className="gf-fuss__luecke" />
         <button type="button" className="knopf" data-erp-vorschau-geraet="" disabled={!!extra && !seiten}
           onClick={() => { aufGeraetDrucken(html, extra ? seiten : null, titel); if (!extra) zu(); }}>Auf diesem Gerät drucken</button>

@@ -4,7 +4,8 @@
 //  fenster zu machen, wo wir selber einstellen können?“, „geht das auch
 //  pro benutzer oder benutzergruppe?“
 //  Oben wählt man, für wen es gilt (alle, eine ERP-Gruppe oder eine
-//  Person), darunter je Formular Drucker, Fach, Kopien und Vorschau.
+//  Person), darunter je Formular Drucker, Fach, Kopien, Vorschau und
+//  (seit 1.1225.0) Briefkopf ja/nein.
 //  Leer heisst „wie darüber“ (Person → Gruppe → Standard, druckEinst.js).
 //  Alle mit ERP-Zugang (seit 1.1209.1, vorher nur Admins); gespeichert in app_config „erp_druck“.
 // =================================================================
@@ -122,11 +123,12 @@ function DruckEinstellungen({ zu }) {
         {!drucker.length && <p className="erp-vorschau__warn">Der Druck-Rechner im Büro hat noch keine Drucker gemeldet.</p>}
         <div className="erp-druckeinst__tabelle">
           <table>
-            <thead><tr><th>Formular</th><th>Drucker</th><th>Fach</th><th>Kopien</th><th>Vorschau</th></tr></thead>
+            <thead><tr><th>Formular</th><th>Drucker</th><th>Fach</th><th>Kopien</th><th>Vorschau</th><th>Briefkopf</th></tr></thead>
             <tbody>
               {FORMULARE.map(([form, name]) => {
                 const z = zeilen[form] || {};
                 const f = z.drucker && z.drucker !== GERAET ? (faecher[z.drucker] || []) : [];
+                const kopfWert = z.briefkopf === undefined || z.briefkopf === "" ? "" : z.briefkopf ? "ja" : "nein";
                 const vorschau = z.vorschau === undefined || z.vorschau === "" ? "" : z.vorschau ? "ja" : "nein";
                 return <tr key={form} data-erp-druckeinst-form={form}>
                   <td>{name}</td>
@@ -148,6 +150,11 @@ function DruckEinstellungen({ zu }) {
                     <option value="ja">ja</option>
                     <option value="nein">nein, gleich drucken</option>
                   </select></td>
+                  <td><select value={kopfWert} data-feld="briefkopf" onChange={(x) => setzen(form, "briefkopf", x.target.value === "" ? "" : x.target.value === "ja")}>
+                    <option value="">({istStandard ? "ja" : "wie darüber"})</option>
+                    <option value="ja">ja, drucken</option>
+                    <option value="nein">nein (vorgedrucktes Papier)</option>
+                  </select></td>
                 </tr>;
               })}
             </tbody>
@@ -156,6 +163,7 @@ function DruckEinstellungen({ zu }) {
         <p className="erp-druckeinst__hinweis" data-erp-druckeinst-pc="">Die Liste zeigt die Drucker des Druck-Rechners im Büro{stand.rechner ? " (" + stand.rechner + ")" : ""}.
           Drucker, die nur auf deinem PC eingerichtet sind (z.B. „AB“), kann der Browser nicht auflisten: dafür „Druckfenster auf diesem Gerät“
           wählen, dort steht jeder Drucker des PCs zur Wahl. Mit Vorschau „nein“ geht das Druckfenster gleich auf, sonst zuerst die Vorschau.
+          Briefkopf „nein“ lässt den blauen Kopf weg (für vorgedrucktes Briefpapier), der Platz bleibt frei; in der Vorschau lässt er sich noch umschalten.
           Soll ein PC-Drucker hier in der Liste stehen (Drucken ohne Druckfenster), muss er auch auf dem Druck-Rechner eingerichtet sein.</p>
       </div>}
     </GFenster>
