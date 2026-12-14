@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("#ze-wichtel-knopf").count() == 1, "Knopf Wichteln im Dezember")
     pg.click("#ze-wichtel-knopf"); pg.wait_for_selector("#ze-wichtel-nr")
     pruefe(pg.inner_text("#ze-wichtel-nr") == "17", "eigene Nummer angezeigt")
-    pruefe("Freitag" in pg.inner_text("#ze-wichtel") and "niemandem" in pg.inner_text("#ze-wichtel"), "Anleitung dabei")
+    pruefe("Freitagmittag" in pg.inner_text("#ze-wichtel") and "Post-it" in pg.inner_text("#ze-wichtel") and "niemandem" in pg.inner_text("#ze-wichtel"), "Anleitung dabei")
     pg.screenshot(path="/tmp/wichtel-nummer.png")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     pruefe(pg.locator("#ze-wichtel").count() == 0 and pg.locator("#ze-knopf").count() == 1, "Escape schliesst nur das Fenster")

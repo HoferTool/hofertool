@@ -44,8 +44,8 @@ export function WichtelNummer({ zu }) {
             <div className="wn-klein">Deine geheime Geschenknummer</div>
             <div className="wn-nr" id="ze-wichtel-nr">{nr}</div>
             <ol className="wn-liste">
-              <li>Schreib die Nummer <b>{nr}</b> gross auf einen Zettel und kleb ihn auf dein Geschenk.</li>
-              <li>Bring das Geschenk am <b>Freitag</b> mit und stell es auf den Tisch vor dem Eingang zum Wintergarten.</li>
+              <li>Schreib die Nummer <b>{nr}</b> auf einen <b>gelben Post-it-Zettel</b> und kleb ihn auf dein Geschenk.</li>
+              <li>Stell das Geschenk <b>bis Freitagmittag</b> auf den Tisch vor dem Eingang zum Wintergarten, sobald der Tisch dort steht. Am besten so, dass dich nicht viele dabei sehen.</li>
               <li><b>Psst!</b> Verrat deine Nummer niemandem.</li>
               <li>Im Pausenraum dreht das Wichtel-Rad: wer gezogen wird, holt das Geschenk mit der Nummer, die das Rad sagt. Dein eigenes bekommst du nie.</li>
             </ol>
