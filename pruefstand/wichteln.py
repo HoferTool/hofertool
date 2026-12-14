@@ -32,7 +32,7 @@ with sync_playwright() as p:
     k = pg.locator("[data-wi='knopf']")
     pruefe(k.count() == 1, "Knopf in der Anzeige")
     b = k.bounding_box()
-    # Seit 1.1232.0 in der Mitte der Spiele (Tafel 960/774), grösser
+    # Seit 1.1233.0 in der Mitte der Spiele (Tafel 960/774), grösser
     tb = pg.locator(".ib-voll .ib-blatt").bounding_box(); f = tb["width"] / 1920
     pruefe(abs(b["x"] + b["width"] / 2 - (tb["x"] + 960 * f)) < 3 and abs(b["y"] + b["height"] / 2 - (tb["y"] + 774 * f)) < 3
            and abs(b["width"] - 196 * f) < 2, "Knopf unten mittig: %s" % b)
@@ -68,7 +68,7 @@ with sync_playwright() as p:
     pruefe(name in pg.locator("[data-wi='gezogen']").inner_text(), "Gezogener in der Liste")
     st = pg.evaluate("JSON.parse(localStorage.getItem('hofer.wichteln'))")
     pruefe(len(st["gezogen"]) == 1 and st["gezogen"][0]["name"] == name, "am Gerät gemerkt")
-    # Enter dreht, Leertaste bestätigt (1.1232.0)
+    # Enter dreht, Leertaste bestätigt (1.1233.0)
     pg.keyboard.press("Enter")
     pg.wait_for_selector("[data-wi='wolke']", timeout=10000)
     pg.wait_for_selector("[data-wi='name']", timeout=16000); pg.wait_for_timeout(500)

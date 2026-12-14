@@ -1,5 +1,5 @@
 // =================================================================
-//  WINTER IM PAUSENRAUM (seit 1.1232.0, Wunsch Patrick 14. Dezember 2026:
+//  WINTER IM PAUSENRAUM (seit 1.1233.0, Wunsch Patrick 14. Dezember 2026:
 //  „das ganze etwas winterlich schöner, die ganze Oberfläche, Schnee und so“)
 //
 //  Nur im Dezember und nur in der Anzeige: leise fallender Schnee über

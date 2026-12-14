@@ -31,7 +31,7 @@ import { weissesHuhn, ZUSATZ } from "./feste.js";
 const PIN_HASH = "b8739f900a741ebca01187e787aec7fac381d2ac6d490cad3a86a591413c28d3";
 const SPEICHER = "hofer.wichteln";
 const TON = "hofer.wichteln.ton";
-// Seit 1.1232.0 kürzer (Patrick: „bis ein Name kommt, ist etwas zu lange“)
+// Seit 1.1233.0 kürzer (Patrick: „bis ein Name kommt, ist etwas zu lange“)
 const DREH_MS = 7000;
 // So lange vor dem Halt kommt die Wolke über den Zeiger
 const WOLKE_VOR_MS = 4200;
