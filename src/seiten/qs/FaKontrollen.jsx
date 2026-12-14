@@ -12,8 +12,10 @@
 import { zaZuordnung, zaGehoertZu } from "../../daten/za.js";
 import { massnahmenFragen } from "../../teile/RkMassnahmen.jsx";
 import { teilegewichtFuerHoco } from "../../daten/teilegewicht.js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { alt } from "../../bruecke.jsx";
+import { fensterOeffnen } from "../../teile/Fenster.jsx";
+import { Betrachter } from "../../teile/Betrachter.jsx";
 import { aendern } from "../../daten/erp.js";
 import { faStandRechnen, faPlanwandLaden, istKontrolle, agArt } from "../../daten/faStand.js";
 
@@ -78,13 +80,13 @@ async function laden() {
 }
 
 // Arbeitsgang i frisch lesen und ändern, damit nichts Gleichzeitiges verloren geht
-async function agSetzen(fa, i, werte, meldungText) {
+async function agSetzen(fa, i, werte, meldungText, still) {
   const r = await alt.db.from("erp_belege").select("daten").eq("id", fa.id).maybeSingle();
   if (r.error) throw r.error;
   const daten = (r.data && r.data.daten) || fa.daten || {};
   const ap = (daten.ap || []).map((x, j) => (j === i ? { ...x, ...werte } : x));
   await aendern("erp_belege", fa.id, { daten: { ...daten, ap } });
-  alt.meldung(meldungText, "gut");
+  if (!still) alt.meldung(meldungText, "gut");
 }
 
 // Seit 1.1171.0 (Patrick 10. Dezember 2026: „diese sollten doch bei End- und
@@ -107,31 +109,39 @@ export function useFaKontrollen() {
   const starten = async (t) => {
     // Teilegewicht fehlt im Artikel: zuerst nachfragen (seit 1.1065.0)
     if (t.job && t.job.job_number) await teilegewichtFuerHoco(t.job.job_number, t.ag.art === "end" ? "die Endkontrolle" : "die Zwischenkontrolle");
+    const beginn = { begonnen_am: new Date().toISOString(), begonnen_von: alt.meineProfilId ? alt.meineProfilId() : null };
     try {
-      await agSetzen(t.fa, t.i, { begonnen_am: new Date().toISOString(), begonnen_von: alt.meineProfilId ? alt.meineProfilId() : null },
-        (t.ag.bez || "Kontrolle") + " für FA " + t.fa.nr + " gestartet.");
+      await agSetzen(t.fa, t.i, beginn, (t.ag.bez || "Kontrolle") + " für FA " + t.fa.nr + " gestartet.");
       neu();
-    } catch (e) { alt.meldung("Nicht gestartet: " + ((e && e.message) || e), "fehler"); }
+    } catch (e) { alt.meldung("Nicht gestartet: " + ((e && e.message) || e), "fehler"); return; }
+    // Gleich das Kontrollfenster mit Zeichnung öffnen (seit 1.1246.0)
+    kontrolleOeffnen({ ...t, ag: { ...t.ag, ...beginn } });
   };
-  const quittieren = async (t) => {
-    const visa = await visaLaden();
-    const ich = String((alt.meineInitialen && alt.meineInitialen()) || "").trim().toUpperCase();
-    const w = await alt.dialogFelder({
-      titel: (t.ag.bez || "Kontrolle") + " abschliessen · FA " + t.fa.nr, bestaetigen: "Erledigt",
-      felder: [{ name: "visum", label: "Visum", pflicht: true, wert: visa.some((v) => v.k === ich) ? ich : "",
-        auswahl: [["", "– wählen –"], ...visa.map((v) => [v.k, v.k + (v.name ? " · " + v.name : "")])] },
-        // Freiwillige Beschreibung (seit 1.1175.0, Patrick 10. Dezember 2026: „man soll, wenn
-        // man will, eine Beschreibung reinschreiben können, muss man aber nicht“); steht danach
-        // am Arbeitsgang des FA (daten.ap[i].bemerkung)
-        { name: "bemerkung", label: "Beschreibung / Bemerkung (freiwillig)", typ: "textarea", zeilen: 3,
-          platzhalter: "z. B. was geprüft wurde, Auffälligkeiten …" }],
-    });
-    if (!w || !w.visum) return;
+  // Seit 1.1246.0 (Patrick 14. Dezember 2026: „wenn man eine End- oder
+  // Zwischenkontrolle macht, soll es ein Feld öffnen mit Zeichnung und links
+  // daneben eine Spalte für Bemerkungen (falls nötig), und dann soll es dort
+  // wieder quittiert werden“): Quittieren geschieht im Kontrollfenster, nicht
+  // mehr in einer kleinen Rückfrage.
+  const kontrolleOeffnen = (t) => {
+    const stand = { text: String(t.ag.bemerkung || ""), fertig: false };
+    fensterOeffnen((zu) => <KontrolleFenster t={t} stand={stand} zu={zu} quittieren={(w) => quittieren(t, w, stand, zu)} />,
+      () => {
+        // Ohne Quittieren geschlossen: die angefangene Bemerkung bleibt am Arbeitsgang
+        if (stand.fertig) return;
+        const b = stand.text.trim();
+        if (b === String(t.ag.bemerkung || "").trim()) return;
+        agSetzen(t.fa, t.i, { bemerkung: b || null }, "", true).then(neu)
+          .catch((e) => alt.fehlerMerken && alt.fehlerMerken("FA-Kontrolle Bemerkung", String((e && e.message) || e)));
+      }, "betrachter-huelle pbk-huelle");
+  };
+  const quittieren = async (t, w, stand, zu) => {
     const bemerkung = String(w.bemerkung || "").trim();
     try {
       await agSetzen(t.fa, t.i, { erledigt_am: new Date().toISOString(), erledigt_von: alt.meineProfilId ? alt.meineProfilId() : null, visum: w.visum,
         bemerkung: bemerkung || null,
         begonnen_am: t.ag.begonnen_am || new Date().toISOString() }, (t.ag.bez || "Kontrolle") + " für FA " + t.fa.nr + " erledigt.");
+      stand.fertig = true;
+      zu();
       neu();
       // Endkontrolle: Massnahmen aus Reklamationen „über die gesamte Menge wirksam?“ (seit 1.1045.0)
       if (t.ag.art === "end" && t.job && t.job.job_number) {
@@ -139,17 +149,80 @@ export function useFaKontrollen() {
       }
     } catch (e) { alt.meldung("Nicht quittiert: " + ((e && e.message) || e), "fehler"); }
   };
-  return { liste: liste || [], fehler, starten, quittieren, darf, neu };
+  return { liste: liste || [], fehler, starten, oeffnen: kontrolleOeffnen, darf, neu };
 }
 
 // Starten oder Quittieren je nach Stand des Arbeitsgangs
 export function FaKnopf({ t, fk }) {
   if (!fk.darf) return null;
   return t.ag.begonnen_am
-    ? <button type="button" className="knopf knopf--klein knopf--haupt" data-pbfa-quittieren={t.fa.nr} onClick={() => fk.quittieren(t)}>Quittieren</button>
+    ? <button type="button" className="knopf knopf--klein knopf--haupt" data-pbfa-quittieren={t.fa.nr} onClick={() => fk.oeffnen(t)}>Quittieren</button>
     : <button type="button" className="knopf knopf--klein" data-pbfa-starten={t.fa.nr} onClick={() => fk.starten(t)}>Starten</button>;
 }
 
 // Kurzer Text eines FA-Eintrags für die Spalte
 export const faText = (t) => (t.ag.bez || "Kontrolle") + (t.menge ? " · " + alt.zahlText(t.menge) + " Stk" : "")
   + (t.ag.begonnen_am ? " · gestartet " + datumText(t.ag.begonnen_am) : " · steht an");
+
+// Kontrollfenster: links Bemerkung, Visum und Quittieren, rechts die Zeichnung
+// der HOCO Nr. im gewohnten Betrachter (Zoom, Drucken, Suche). Am Handy und
+// am iPad hoch steht die Spalte oben, die Zeichnung darunter.
+function KontrolleFenster({ t, stand, zu, quittieren }) {
+  const hoco = (t.job && t.job.job_number) || "";
+  const [adresse, setAdresse] = useState(undefined); // undefined = lädt, null = keine
+  const [visa, setVisa] = useState([]);
+  const [visum, setVisum] = useState("");
+  const [text, setText] = useState(stand.text);
+  const [laeuft, setLaeuft] = useState(false);
+  const feld = useRef(null);
+  useEffect(() => {
+    let weg = false;
+    if (!hoco) { setAdresse(null); return undefined; }
+    alt.db.from("hoco_parts").select("zeichnung_url").eq("hoco_nr", hoco).maybeSingle()
+      .then(({ data }) => { if (!weg) setAdresse((data && data.zeichnung_url) || null); }, () => { if (!weg) setAdresse(null); });
+    return () => { weg = true; };
+  }, [hoco]);
+  useEffect(() => {
+    visaLaden().then((v) => {
+      setVisa(v);
+      const ich = String((alt.meineInitialen && alt.meineInitialen()) || "").trim().toUpperCase();
+      if (v.some((x) => x.k === ich)) setVisum((alt2) => alt2 || ich);
+    });
+  }, []);
+  const tippen = (w) => { setText(w); stand.text = w; };
+  const art = t.ag.art === "end" ? "Endkontrolle" : "Zwischenkontrolle";
+  const titel = (t.ag.bez || art) + " · " + (hoco || "FA " + t.fa.nr);
+  const los = async () => {
+    if (!visum) { alt.meldung("Bitte zuerst das Visum wählen.", "warn"); return; }
+    setLaeuft(true);
+    try { await quittieren({ visum, bemerkung: text }); } finally { setLaeuft(false); }
+  };
+  const istBild = /\.(png|jpe?g|gif|webp)(\?|$)/i.test(adresse || "");
+  return (
+    <div className="pbk" data-pbk={t.fa.nr}>
+      <aside className="pbk__seite">
+        <h2 className="pbk__titel">{titel}</h2>
+        <p className="pbk__info">FA {t.fa.nr}{t.menge ? " · " + alt.zahlText(t.menge) + " Stk" : ""}{t.job && t.job.maschine ? " · " + t.job.maschine : ""}</p>
+        <label className="pbk__label" htmlFor="pbk-bemerkung">Bemerkungen (falls nötig)</label>
+        <textarea id="pbk-bemerkung" ref={feld} className="pbk__text" data-pbk-bemerkung="" value={text}
+          placeholder="z. B. was geprüft wurde, Auffälligkeiten …" onChange={(e) => tippen(e.target.value)} />
+        <label className="pbk__label" htmlFor="pbk-visum">Visum</label>
+        <select id="pbk-visum" className="pbk__visum" data-pbk-visum="" value={visum} onChange={(e) => setVisum(e.target.value)}>
+          <option value="">– wählen –</option>
+          {visa.map((v) => <option key={v.k} value={v.k}>{v.k + (v.name ? " · " + v.name : "")}</option>)}
+        </select>
+        <div className="pbk__knoepfe">
+          <button type="button" className="knopf knopf--haupt pbk__quittieren" data-pbk-quittieren="" disabled={laeuft || !visum} onClick={los}>
+            {laeuft ? "Speichert …" : "✓ Quittieren"}</button>
+          <button type="button" className="knopf" data-pbk-spaeter="" onClick={zu}>Später</button>
+        </div>
+        <p className="klein pbk__hinweis">„Später“ schliesst das Fenster, die Bemerkung bleibt gespeichert.</p>
+      </aside>
+      <div className="pbk__zeichnung">
+        {adresse === undefined ? <div className="pdfansicht__laden">Zeichnung wird geladen …</div>
+          : adresse ? <Betrachter adresse={adresse} titel={"Zeichnung " + hoco} art={istBild ? "bild" : "pdf"} zu={zu} />
+          : <div className="betrachter"><div className="betrachter__buehne"><div className="abruf-leer" data-pbk-keine=""><b>Keine Zeichnung vorhanden</b></div></div></div>}
+      </div>
+    </div>
+  );
+}

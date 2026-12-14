@@ -20409,3 +20409,31 @@ body.dunkel .bk__ueb th, body.dunkel .bk__ueb .bk__ueb-name { background: var(--
 .bk__lief .bs-logo, .bk__lief .bs-kuerzel { display: inline-grid; vertical-align: middle; width: 26px; height: 26px; border-radius: 7px; font-size: .68rem; margin-right: 6px; }
 .bk__lief .bs-logo img { width: 20px; height: 20px; }
 .bk__preis { white-space: nowrap; text-align: right; }
+
+/* QS: Kontrollfenster der FA-Kontrollen, links Bemerkung und Quittieren,
+   rechts die Zeichnung (1.1246.0) */
+.pbk { display: flex; width: 100%; height: 100%; min-height: 0; background: #12161b; }
+.pbk__seite { flex: none; width: 320px; max-width: 36vw; display: flex; flex-direction: column; gap: 8px;
+              padding: 16px; background: #fff; color: #1a1f27; overflow-y: auto; box-sizing: border-box; }
+.pbk__titel { margin: 0; font-size: 1.1rem; }
+.pbk__info { margin: 0 0 6px; color: #5b6470; font-size: .85rem; }
+.pbk__label { font-weight: 600; font-size: .85rem; }
+.pbk__text { flex: 1; min-height: 140px; width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit;
+             border: 1px solid #c9d0d9; border-radius: 8px; resize: vertical; }
+.pbk__visum { width: 100%; padding: 9px 10px; font: inherit; border: 1px solid #c9d0d9; border-radius: 8px; }
+.pbk__knoepfe { display: flex; gap: 8px; margin-top: 6px; }
+.pbk__quittieren { flex: 1; font-size: 1rem; padding: 12px; }
+.pbk__hinweis { margin: 0; color: #5b6470; }
+.pbk__zeichnung { flex: 1; min-width: 0; min-height: 0; display: flex; }
+.pbk__zeichnung > .betrachter, .pbk__zeichnung > .pdfansicht__laden { flex: 1; min-width: 0; overflow: hidden; }
+.pbk .betrachter__kopf, .pbk .betrachter__knoepfe { flex-wrap: wrap; }
+.pbk .betrachter__knoepfe { flex: 0 1 auto; justify-content: flex-end; }
+body.dunkel .pbk__seite { background: #1d2430; }
+body.dunkel .pbk__text, body.dunkel .pbk__visum { background: #12161b; border-color: #47505c; }
+body.dunkel .pbk__info, body.dunkel .pbk__hinweis { color: #b6bfcb !important; }
+@media (max-width: 700px) {
+  .pbk { flex-direction: column; overflow-y: auto; }
+  .pbk__seite { width: 100%; max-width: none; }
+  .pbk__text { flex: none; min-height: 90px; }
+  .pbk__zeichnung { flex: none; height: 75dvh; }
+}
