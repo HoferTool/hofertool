@@ -26,6 +26,7 @@ import EinrichtblattPdf from "./EinrichtblattPdf.jsx";
 import RadioSender from "./Radio.jsx";
 import Temp from "./Temp.jsx";
 import Wartung from "./Wartung.jsx";
+import Arbeitskleider from "./Arbeitskleider.jsx";
 import { bestellmailOeffnen } from "./Bestellmail.jsx";
 import { meldungenVerwalten } from "../teile/anmeldeMeldungen.jsx";
 import { adressenAus, verteilerLaden, verteilerSpeichern } from "../teile/ferienTermin.js";
@@ -51,6 +52,10 @@ import { mobilGeraet } from "../seiten/zeit/app.js";
 // ausser Externen und Dienst (Temp-Ordner, seit 1.310.0 hier statt im Menü).
 const REITER = [["allgemein", "Allgemein"], ["temp", "Temp", "temp"], ["dokumente", "Dokumente", "dok"], ["backup", "Backup", "dok"],
                 ["wartung", "Wartung", "wartung"],
+                // Arbeitskleider seit 1.1238.0 (Wunsch Patrick 14. Dezember
+                // 2026: „welchen jeder sieht und anpassen kann von jedem“),
+                // wie Wartung alle ausser Externen und Dienst
+                ["arbeitskleider", "Arbeitskleider", "wartung"],
                 // Eigene Reiter seit 1.430.0 (Wunsch Patrick 5. November 2026:
                 // „mach Radio und Outlook je separat Reiter bei Einstellungen“),
                 // vorher beides unter Allgemein; nur Admins wie vorher
@@ -105,6 +110,7 @@ function Einstellungen({ zu }) {
   else if (offen === "farben") inhalt = <Farben />;
   else if (offen === "temp") inhalt = <Temp />;
   else if (offen === "wartung") inhalt = <Wartung />;
+  else if (offen === "arbeitskleider") inhalt = <Arbeitskleider />;
   else if (offen === "outlook") inhalt = <><Mailkonto /><FerienVerteiler /></>;
   else if (offen === "radio") inhalt = <RadioSender />;
   else if (offen === "symbole") inhalt = <><Symbole /><MahnBilder /></>;

@@ -20287,3 +20287,62 @@ body.dunkel .pb-prod__qs { color: #8fe0a5 !important; }
 .ppl-stand { margin: 8px 0 0; }
 .ppl .dialog__knoepfe { flex-wrap: wrap; }
 .ppl .dialog__knoepfe .knopf { white-space: nowrap; flex: 1 1 auto; min-width: max-content; overflow: visible; }
+
+/* Einstellungen → Arbeitskleider (seit 1.1238.0). Nur Farben aus den
+   Variablen, damit der dunkle Modus von selbst stimmt. */
+.bk__teile { margin: 10px 0 14px; }
+.bk__erfassen { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; }
+.bk__personen { display: flex; flex-direction: column; gap: 8px; background: var(--grund);
+  border-radius: var(--radius); padding: 10px; min-width: 0; }
+.bk__personen input { width: 100%; }
+.bk__personen ul { list-style: none; margin: 0; padding: 0; max-height: 560px; overflow: auto; }
+.bk__person { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  border: 0; background: none; color: inherit; text-align: left; padding: 6px 8px;
+  border-radius: 6px; font: inherit; font-size: .9rem; cursor: pointer; }
+.bk__person:hover { background: var(--marke-hell); }
+.bk__person.aktiv { background: var(--marke); color: #fff; font-weight: 600; }
+body.dunkel .bk__person.aktiv { background: var(--marke); }
+.bk__zahl { flex: none; font-size: .72rem; font-weight: 600; padding: 1px 7px; border-radius: 10px;
+  background: var(--linie); }
+.bk__zahl--leer { opacity: .55; }
+.bk__bearbeiten { min-width: 0; }
+.bk__kopf { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
+.bk__kopf label { flex: 1 1 220px; font-size: .78rem; color: var(--gedaempft); }
+.bk__kopf input { display: block; width: 100%; font-size: 1.3rem; font-weight: 700; }
+.bk__zeile { display: grid; grid-template-columns: minmax(130px, 1.4fr) minmax(80px, .8fr) minmax(70px, .6fr) minmax(140px, 1.6fr);
+  gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--linie);
+  border-left: 3px solid transparent; }
+.bk__zeile--kopf { font-size: .75rem; color: var(--gedaempft); border-left: 0; }
+.bk__zeile--voll { border-left-color: var(--marke); }
+.bk__zeile select, .bk__zeile input { width: 100%; }
+.bk__stueck { font-weight: 600; font-size: .9rem; }
+.bk__stueck small { display: block; font-weight: 400; color: var(--gedaempft); }
+.bk__nichts { color: var(--gedaempft); text-align: center; display: block; }
+.bk__gruppe { font-weight: 700; color: var(--marke); padding: 14px 8px 2px; }
+.bk__rollen { overflow-x: auto; max-width: 100%; }
+.bk__tabelle td, .bk__tabelle th { white-space: nowrap; }
+.bk__tabelle tbody tr { cursor: pointer; }
+.bk__tabelle tbody tr:hover { background: var(--marke-hell); }
+.bk__name, .bk__g { font-weight: 600; }
+.bk__s { color: var(--gedaempft); }
+.bk__summen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px 22px; }
+.bk__summe { border-top: 3px solid var(--marke); padding-top: 6px; }
+.bk__summe h3 { margin: 0 0 6px; font-size: .95rem; display: flex; justify-content: space-between; }
+.bk__summe h3 span { color: var(--gedaempft); font-weight: 400; }
+.bk__balken { display: grid; grid-template-columns: 40px minmax(0, 1fr) 30px; gap: 8px; align-items: center;
+  font-size: .85rem; margin-bottom: 3px; }
+.bk__balken span:nth-child(2) { height: 10px; border-radius: 5px; background: var(--marke); }
+.bk__balken b { text-align: right; }
+.bk__nummern { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px; align-items: start; }
+.bk__nummern .tabelle { width: 100%; }
+.bk__stick { background: var(--grund); border-left: 3px solid var(--marke); padding: 12px 14px; font-size: .9rem; }
+.bk__stick b { display: block; }
+@media (max-width: 760px) {
+  .bk__erfassen { grid-template-columns: 1fr; }
+  .bk__personen ul { max-height: 200px; }
+}
+@media (max-width: 560px) {
+  .bk__zeile--kopf { display: none; }
+  .bk__zeile { grid-template-columns: 1fr 1fr; }
+  .bk__stueck, .bk__zeile > span:last-child { grid-column: 1 / -1; }
+}

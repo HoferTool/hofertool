@@ -59,6 +59,7 @@ const PFADE = {
   symbole: <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 16V8l4 5 4-5v8" /></>,
   temp: <><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M12 16v-5M9.5 13.5 12 11l2.5 2.5" /></>,
   wartung: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a1.8 1.8 0 0 0 2.5 2.5l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.5 2.5-2.3-.6-.6-2.3z" />,
+  arbeitskleider: <path d="M9 3 4 6l2 4 2-1v12h8V9l2 1 2-4-5-3a3 3 0 0 1-6 0z" />,
   outlook: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 6.5 8.5 7 8.5-7" /></>,
   radio: <><rect x="3" y="9" width="18" height="11" rx="2" /><circle cx="15.5" cy="14.5" r="2.5" /><path d="M6.5 13h3M6.5 16h3M7 9l10-5" /></>,
   erprechte: <><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /><path d="M12 14v2.5" /></>,
