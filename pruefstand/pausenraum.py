@@ -81,6 +81,8 @@ with sync_playwright() as p:
     # Anzeige
     pg.set_viewport_size({"width": 1920, "height": 1080})
     pg.click("[data-ib='anzeige']"); pg.wait_for_selector(".ib-voll--pausenraum .ib-kachel"); pg.wait_for_timeout(1500)
+    # Im Dezember steht der Wichtel-Knopf (1.1229.0) mitten auf der Test-Kachel
+    pg.add_style_tag(content=".wi-knopf { display: none !important; }")
     pg.screenshot(path=BILD + "/pausenraum-anzeige.png")
     pg.locator(".ib-voll [data-ibkachel='Menüplan']").click(); pg.wait_for_timeout(1500)
     pruefe(pg.locator(".ib-voll [data-ib='gross']").count() == 1, "Antippen öffnet den Inhalt gross")
