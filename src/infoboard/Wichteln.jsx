@@ -714,7 +714,16 @@ export default function Wichteln({ zu }) {
     ton.weck();
     const n = imRad.length, s = 360 / n;
     const ziel = zufallGanz(n);
-    const nr = freieNr[zufallGanz(freieNr.length)];
+    // Seit 1.1235.0 kommt die Nummer aus der Datenbank (geheime Nummern aus
+    // HOFERTIME): nie das eigene Geschenk, am Schluss bleibt niemand mit dem
+    // eigenen übrig. Ohne Antwort zufällig wie vorher.
+    let nr = freieNr[zufallGanz(freieNr.length)];
+    Promise.resolve(alt.db.rpc("wichtel_geschenk", {
+      p_vorname: imRad[ziel], p_vergeben: stand.gezogen.map((x) => x.nr), p_weg: stand.weg, p_offen: imRad,
+    })).then(({ data, error }) => {
+      const z = Number(Array.isArray(data) ? Object.values(data[0] || {})[0] : data);
+      if (!error && z > 0) nr = z;
+    }, () => {});
     // Endwinkel: der Zeiger oben zeigt auf Stück „ziel“, irgendwo in dessen Mitte
     const imStueck = (ziel + zufall(0.2, 0.8)) * s;
     const start = winkel.current;

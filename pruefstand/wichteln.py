@@ -19,7 +19,7 @@ with sync_playwright() as p:
     ctx = br.new_context(viewport={"width": 1920, "height": 1080})
     pg = ctx.new_page()
     pf = []; pg.on("pageerror", lambda e: pf.append(str(e)[:200]))
-    MIT = FAKE + ";\nTEST.rpc.wichtel_namen = () => %s;\n" % str(NAMEN).replace("'", '"')
+    MIT = FAKE + ";\nTEST.rpc.wichtel_namen = () => %s;\nTEST.rpc.wichtel_geschenk = () => 17;\n" % str(NAMEN).replace("'", '"')
     pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=MIT))
     for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
         pg.route(u, lambda r: r.abort())
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-wi='name']", timeout=14000); pg.wait_for_timeout(800)
     name = pg.locator(".wi-name__name").inner_text()
     nr = pg.locator("[data-wi='nr']").inner_text()
-    pruefe(name in NAMEN and nr.startswith("Nr. ") and 1 <= int(nr[4:]) <= 6, "Name und Nummer: %s %s" % (name, nr))
+    pruefe(name in NAMEN and nr.startswith("Nr. ") and int(nr[4:]) == 17, "Name und Nummer aus der Datenbank: %s %s" % (name, nr))
     pg.screenshot(path=BILD + "/wichteln-name.png")
     pg.click("[data-wi='weiter']"); pg.wait_for_timeout(500)
     txt = pg.locator("[data-wi='rad']").text_content()

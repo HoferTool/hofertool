@@ -20267,3 +20267,16 @@ body.dunkel .erp-roh-filter[data-erp-roh-filter="aus"] { background: transparent
     radial-gradient(.62em .46em at 56% 66%, #fff 97%, transparent 100%),
     radial-gradient(.75em .52em at 82% 56%, #fff 97%, transparent 100%),
     linear-gradient(#fff, #fff) 0 100% / 100% 50% no-repeat; }
+/* 1.1235.0 Wichtel-Nummer in HOFERTIME (WichtelNummer.jsx) */
+.ze-wichtel-knopf { background: linear-gradient(180deg, #e8344f, #9b1b30) !important; color: #fff !important; border-color: #9b1b30 !important; }
+.wn-huelle { position: fixed; inset: 0; z-index: 90; background: rgba(5,12,30,.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.wn-karte { width: min(520px, 100%); max-height: 92vh; overflow: auto; border-radius: 24px; padding: 24px 22px; text-align: center;
+  background: linear-gradient(160deg, #b3122f, #6d0d1f); border: 5px solid #f2c230; color: #fff; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.wn-karte, .wn-karte * { color: #fff !important; }
+.wn-titel { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+.wn-klein { font-size: 16px; opacity: .85; }
+.wn-nr { display: inline-block; min-width: 1.6em; margin: 6px 0 14px; padding: 0 .25em; border-radius: 22px; font-size: 96px; font-weight: 900; line-height: 1.1;
+  background: #f2c230; color: #5a1220 !important; }
+.wn-liste { text-align: left; margin: 0 0 18px; padding-left: 22px; font-size: 16px; line-height: 1.45; }
+.wn-liste li { margin-bottom: 6px; }
+.wn-karte .knopf { background: #f2c230 !important; color: #3a2300 !important; border: 0; font-weight: 800; padding: 12px 26px; }

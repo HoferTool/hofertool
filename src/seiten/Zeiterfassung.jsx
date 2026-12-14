@@ -27,6 +27,8 @@ import { wlanOeffnen } from "./zeit/WlanLink.jsx";
 import { stempelBildHolen, StempelBild, stempelBildDauer } from "./zeit/stempelBild.jsx";
 import Auswertung from "./zeit/Auswertung.jsx";
 import Kiosk from "./zeit/Kiosk.jsx";
+import { WichtelNummer } from "./zeit/WichtelNummer.jsx";
+import { wichtelZeit } from "../infoboard/wichtelZeit.js";
 import { ABWESENHEITEN } from "../daten/abwesenheit.js";
 
 const gemerkt = { reiter: "ich", person: null, ansicht: "woche", bezug: null, offen: null };
@@ -197,6 +199,7 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
   const [laeuft, setLaeuft] = useState(false);
   const [bestaetigt, setBestaetigt] = useState(null);
   const [animation, setAnimation] = useState(null);
+  const [wichtel, setWichtel] = useState(false);
   useEffect(() => {
     if (!animation) return undefined;
     const t = setTimeout(() => setAnimation(null), stempelBildDauer(animation.bild, animation.art));
@@ -288,6 +291,7 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
   const zumTag = (d) => { setAnsicht("woche"); setBezug(d); setOffen(d); };
   return (
     <>
+      {wichtel && <WichtelNummer zu={() => setWichtel(false)} />}
       {bestaetigt && <Bestaetigung b={bestaetigt} />}
       {animation && !bestaetigt && <div className={"ze-bestaetigt ze-bestaetigt--bild ze-bestaetigt--" + animation.art} id="ze-stempelbild" onClick={() => setAnimation(null)}>
         <StempelBild name={animation.bild} art={animation.art} />
@@ -328,6 +332,7 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
           {eigene && konto && (konto.ohne_passwort || konto.nur_zeit) &&
             <button className="knopf knopf--klein" id="ze-pin-aendern" onClick={pinAendern}>🔑 PIN ändern</button>}
           {eigene && <button className="knopf knopf--klein" id="ze-wlan-knopf" onClick={wlanOeffnen}>📶 WLAN-Stempeln</button>}
+          {eigene && wichtelZeit() && <button className="knopf knopf--klein ze-wichtel-knopf" id="ze-wichtel-knopf" onClick={() => setWichtel(true)}>🎁 Wichteln</button>}
           {admin && <button className="knopf knopf--klein" id="ze-einst" onClick={() => profilOeffnen(personId, name, einst, neu)}>👤 Profil</button>}
           {(admin || eigene) && monatslohn && <button className="knopf knopf--klein" id="ze-umbuchen" onClick={() => umbuchen(personId, name, einst, neu, !admin)}>⇄ Umbuchen</button>}
           {admin && einst && <button className="knopf knopf--klein" id="ze-buchung" onClick={() => buchungAnlegen(personId, name, einst, neu)}>＋ Buchung</button>}
