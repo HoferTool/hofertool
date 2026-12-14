@@ -26,26 +26,31 @@ export const ARTIKEL = [
 export const SHORTS_NR = [["XS", "SP439414"], ["S", "SP439925"], ["M", "SP439926"], ["L", "SP440571"]];
 export const STICK = ["Texova GmbH", "Fliederweg 17", "4562 Biberist", "info@texova.ch"];
 
-// k = Schlüssel in daten, f = Felder [Schlüssel, Beschriftung, Art]
-// (Art: Liste der Grössen, "int" = Anzahl, "date" = bestellt am,
-// "art" = Artikel aus ARTIKEL)
+// k = Schlüssel in daten, gr = Grössenliste. Je Person und Stück:
+// x = trägt dieses Stück (Häkchen), g = Grösse, a = Art (beim Hoodie
+// Artikel aus ARTIKEL, sonst frei), n = Anzahl, d = zuletzt bezogen.
+// Seit 1.1239.0 nur angekreuzte Stücke (Wunsch Patrick 14. Dezember 2026:
+// „nicht alle Mitarbeiter brauchen alle Kleider, ich will pro Person
+// ankreuzen, wer was hat, und nur diese erscheinen dann mit Grösse, Art
+// und wann zuletzt bezogen“).
 export const STUECKE = [
-  { k: "bund", grp: "Hosen", t: "Bundhosen Planam Norrit", f: [["g", "Grösse", HOSE], ["n", "Anzahl", "int"]] },
-  { k: "shorts", t: "Shorts Planam Norrit", f: [["g", "Grösse", SH], ["n", "Anzahl", "int"]] },
-  { k: "latz", t: "Latzhosen Planam", f: [["g", "Grösse", HOSE], ["n", "Anzahl", "int"]] },
-  { k: "tshirt", grp: "Oberteile", t: "T-Shirt", f: [["g", "Grösse", TOP], ["n", "Anzahl", "int"]] },
-  { k: "pulli", t: "Pullover", f: [["g", "Grösse", TOP], ["n", "Anzahl", "int"]] },
-  { k: "hoodie", t: "Hoodie & Jacke", f: [["g", "Grösse", TOP], ["n", "Anzahl", "int"], ["a", "Artikel", "art"]] },
-  { k: "schuhe", grp: "Schuhe", t: "Arbeitsschuhe", f: [["g", "Grösse", SCHUH], ["d", "Bestellt", "date"]] },
-  { k: "finken", t: "Arbeitsfinken", f: [["g", "Grösse", SCHUH], ["d", "Bestellt", "date"]] },
+  { k: "bund", grp: "Hosen", t: "Bundhosen Planam Norrit", gr: HOSE },
+  { k: "shorts", t: "Shorts Planam Norrit", gr: SH },
+  { k: "latz", t: "Latzhosen Planam", gr: HOSE },
+  { k: "tshirt", grp: "Oberteile", t: "T-Shirt", gr: TOP },
+  { k: "pulli", t: "Pullover", gr: TOP },
+  { k: "hoodie", t: "Hoodie & Jacke", gr: TOP, artikel: true },
+  { k: "schuhe", grp: "Schuhe", t: "Arbeitsschuhe", gr: SCHUH },
+  { k: "finken", t: "Arbeitsfinken", gr: SCHUH },
 ];
-// Spalten der Übersicht (beim Hoodie Artikel vor Anzahl wie in Patricks Excel)
-export const SPALTEN = STUECKE.flatMap((s) => (s.k === "hoodie" ? ["g", "a", "n"] : s.f.map((f) => f[0]))
-  .map((fk) => [s, fk, s.f.find((f) => f[0] === fk)[1]]));
+export const FELDER = [["g", "Grösse"], ["a", "Art"], ["n", "Anzahl"], ["d", "Zuletzt bezogen"]];
+// Spalten des Excel: je Stück alle Felder
+export const SPALTEN = STUECKE.flatMap((s) => FELDER.map(([fk, t]) => [s, fk, t]));
 
-export const wert = (p, k, fk) => ((p.daten || {})[k] || {})[fk] || "";
-export const hat = (p, s) => s.f.some((f) => wert(p, s.k, f[0]) !== "");
+export const wert = (p, k, fk) => { const v = ((p.daten || {})[k] || {})[fk]; return v == null || v === true || v === false ? "" : String(v); };
+export const traegt = (p, s) => ((p.daten || {})[s.k] || {}).x === true;
 export const datumCh = (d) => { if (!d) return ""; const [y, m, t] = d.split("-"); return t + "." + m + "." + y; };
+export const artText = (s, v) => { if (!v || !s.artikel) return v; const a = ARTIKEL.find((x) => x[0] === v); return a ? a[1] : v; };
 
 export async function laden() {
   const r = await alt.zeitlimit(alt.db.from(TABELLE).select("id, name, daten, erstellt_am")
@@ -54,33 +59,22 @@ export async function laden() {
   return (r && r.data) || [];
 }
 
-// Stückzahl je Grösse über alle (ohne Anzahl = 1 Stück); Schuhe und
-// Finken zählen je Person ein Paar
-export function summen(liste, s) {
-  const m = {};
-  liste.forEach((p) => {
-    const g = wert(p, s.k, "g"); if (!g) return;
-    m[g] = (m[g] || 0) + (s.k === "schuhe" || s.k === "finken" ? 1 : (+wert(p, s.k, "n") || 1));
-  });
-  const reihe = s.f[0][2];
-  return Object.keys(m).sort((a, b) => (reihe.indexOf(a) + 1 || 99) - (reihe.indexOf(b) + 1 || 99)).map((g) => [g, m[g]]);
-}
-
 // Excel wie Patricks Vorlage: Name, je Stück Grösse/Anzahl/Artikel/Datum
 export async function excelHerunterladen(liste) {
   const m = await import("xlsx");
   const X = m.default && m.default.utils ? m.default : m;
   const k1 = ["Name"], k2 = [""];
-  STUECKE.forEach((s) => { const n = SPALTEN.filter(([x]) => x === s).length; k1.push(s.t, ...Array(n - 1).fill("")); });
+  STUECKE.forEach((s) => k1.push(s.t, ...Array(FELDER.length - 1).fill("")));
   SPALTEN.forEach(([, , t]) => k2.push(t));
   const zeilen = liste.map((p) => [p.name, ...SPALTEN.map(([s, fk]) => {
+    if (!traegt(p, s)) return "";
     const v = wert(p, s.k, fk);
     if (fk === "d") return datumCh(v);
     return /^\d+$/.test(v) && fk === "n" ? +v : v;
   })]);
   const ws = X.utils.aoa_to_sheet([["Berufskleider Grössen Mitarbeiter"], k1, k2, ...zeilen]);
   const merges = []; let c = 1;
-  STUECKE.forEach((s) => { const n = SPALTEN.filter(([x]) => x === s).length; if (n > 1) merges.push({ s: { r: 1, c }, e: { r: 1, c: c + n - 1 } }); c += n; });
+  STUECKE.forEach(() => { merges.push({ s: { r: 1, c }, e: { r: 1, c: c + FELDER.length - 1 } }); c += FELDER.length; });
   ws["!merges"] = merges;
   ws["!cols"] = [{ wch: 28 }, ...SPALTEN.map(() => ({ wch: 11 }))];
   const wb = X.utils.book_new();

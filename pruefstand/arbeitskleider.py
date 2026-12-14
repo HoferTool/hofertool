@@ -12,8 +12,8 @@ def pruefe(name, ok):
 
 SAAT = """(() => { const t = setInterval(() => { if (window.TEST && TEST.daten) {
   TEST.daten.berufskleider = [
-    { id: 'b1', name: 'Anna Probe', daten: { bund: { g: '46', n: '2' }, schuhe: { g: '42', d: '2025-07-03' } }, erstellt_am: '2026-12-01' },
-    { id: 'b2', name: 'Beat Muster', daten: { bund: { g: '46' }, hoodie: { g: 'L', a: '536292', n: '1' } }, erstellt_am: '2026-12-01' },
+    { id: 'b1', name: 'Anna Probe', daten: { bund: { x: true, g: '46', n: '2' }, schuhe: { x: true, g: '42', d: '2025-07-03' } }, erstellt_am: '2026-12-01' },
+    { id: 'b2', name: 'Beat Muster', daten: { bund: { x: true, g: '46' }, hoodie: { x: true, g: 'L', a: '536292', n: '1' }, latz: { g: '50' } }, erstellt_am: '2026-12-01' },
     { id: 'b3', name: 'Cora Leer', daten: {}, erstellt_am: '2026-12-01' } ];
   ROLLE
   clearInterval(t); } }, 5); })();"""
@@ -38,8 +38,14 @@ with sync_playwright() as p:
     pg.locator("[data-einst='arbeitskleider']").click(); pg.wait_for_timeout(800)
     txt = pg.inner_text("#einst-inhalt")
     pruefe("drei Personen", "Anna Probe" in txt and "Beat Muster" in txt and "Cora Leer" in txt and "3 Personen" in txt)
-    pruefe("eine ohne Grössen", "1 ohne erfasste" in txt)
+    pruefe("eine ohne Kleider", "1 ohne angekreuzte" in txt)
+    pg.locator(".bk__person", has_text="Beat Muster").click(); pg.wait_for_timeout(300)
+    pruefe("Beat: nur angekreuzte Stücke", pg.locator(".bk__zeile[data-stueck]").count() == 2 and pg.locator("#bk-latz-g").count() == 0)
     pg.locator(".bk__person", has_text="Cora Leer").click(); pg.wait_for_timeout(300)
+    pruefe("Cora: ohne Häkchen keine Zeilen", pg.locator(".bk__zeile[data-stueck]").count() == 0)
+    pg.locator("#bk-x-tshirt").check(); pg.wait_for_timeout(400)
+    pg.locator("#bk-x-shorts").check(); pg.wait_for_timeout(400)
+    pruefe("Häkchen gespeichert", pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b3').daten.tshirt.x") == True)
     pg.select_option("#bk-tshirt-g", "XL"); pg.wait_for_timeout(500)
     d = pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b3').daten")
     pruefe("T-Shirt XL gespeichert", d.get("tshirt", {}).get("g") == "XL")
@@ -48,6 +54,12 @@ with sync_playwright() as p:
     pruefe("Anzahl 5 gespeichert", d.get("tshirt", {}).get("n") == "5")
     pg.select_option("#bk-shorts-g", "M"); pg.wait_for_timeout(400)
     pruefe("BRW-Nummer zu Shorts M", "SP439926" in pg.inner_text(".bk__bearbeiten"))
+    pg.fill("#bk-tshirt-a", "rot"); pg.fill("#bk-tshirt-d", "2026-12-01"); pg.wait_for_timeout(500)
+    d = pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b3').daten")
+    pruefe("Art und zuletzt bezogen gespeichert", d["tshirt"].get("a") == "rot" and d["tshirt"].get("d") == "2026-12-01")
+    pg.locator("#bk-x-shorts").uncheck(); pg.wait_for_timeout(400)
+    pruefe("Häkchen weg: Zeile weg", pg.locator("#bk-shorts-g").count() == 0)
+    pg.screenshot(path="/tmp/bk-haken.png") if os.environ.get("BILD") else None
     pg.fill("#bk-name", "Cora Voll"); pg.keyboard.press("Enter"); pg.wait_for_timeout(500)
     pruefe("Name geändert", pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b3').name") == "Cora Voll")
     # Strg + Z nimmt den Namen zurück
@@ -56,12 +68,12 @@ with sync_playwright() as p:
 
     # Übersicht und Summen
     pg.locator("[data-bk-teil='uebersicht']").click(); pg.wait_for_timeout(300)
-    pruefe("Übersicht mit Datum", "03.07.2025" in pg.inner_text(".bk__tabelle"))
+    t = pg.inner_text(".bk__tabelle")
+    pruefe("Übersicht mit Datum und Art", "03.07.2025" in t and "Sweatjacke" in t and "rot" in t)
+    pruefe("Übersicht ohne nicht angekreuzte Latzhose", "50" not in pg.inner_text(".bk__tabelle tbody tr:nth-child(2)"))
     pruefe("Übersicht ohne seitliches Rollen des Fensters",
            pg.evaluate("document.querySelector('.dialog--einstellungen').scrollWidth <= document.querySelector('.dialog--einstellungen').clientWidth + 1"))
-    pg.locator("[data-bk-teil='summen']").click(); pg.wait_for_timeout(300)
-    s = pg.inner_text(".bk__summen")
-    pruefe("Summe Bundhosen 46 = 3", "Bundhosen Planam Norrit3 Stk." in s.replace("\n", "") and "46\n\n3" in s or "463" in s.replace("\n", "").replace(" ", ""))
+    pruefe("kein Reiter Summen", pg.locator("[data-bk-teil='summen']").count() == 0)
     pg.locator("[data-bk-teil='nummern']").click(); pg.wait_for_timeout(300)
     pruefe("Bestellnummern", "Texova" in pg.inner_text(".bk__nummern"))
 

@@ -5,8 +5,9 @@
 --  weiteren Reiter mit Arbeitskleidern, welchen jeder sieht und
 --  anpassen kann von jedem“. Je Person eine Zeile mit Name und den
 --  Grössen, Anzahlen, Artikeln und Bestelldaten als JSON (daten), z. B.
---  {"bund":{"g":"46","n":"3"},"hoodie":{"g":"L","a":"536292","n":"1"},
---   "schuhe":{"g":"43","d":"2025-06-18"}}.
+--  {"bund":{"x":true,"g":"46","n":"3"},"hoodie":{"x":true,"g":"L","a":"536292"},
+--   "schuhe":{"x":true,"g":"43","d":"2025-06-18"}}; x = Person hat dieses
+--  Stück (Häkchen, seit 1.1239.0), a = Art, d = zuletzt bezogen.
 --  Lesen und ändern: alle Angemeldeten ausser Externen und Dienst.
 --  Die Personendaten stehen nur hier, nie im Repository.
 --

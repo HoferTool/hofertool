@@ -6,25 +6,32 @@
 //  Grössen aller Personen. Aufbau nach Patricks Seite „Berufskleider
 //  Grössen“: Erfassen (Person links, Stücke rechts), Übersicht, Summen
 //  für die Bestellung, Bestellnummern; Excel-Export.
+//  Seit 1.1239.0 kreuzt man je Person an, welche Stücke sie trägt; nur
+//  diese erscheinen mit Grösse, Art, Anzahl und „zuletzt bezogen“.
 //  Jede Änderung wird sofort gespeichert und lässt sich mit Strg + Z
 //  zurücknehmen (merkeSchritt).
 // =================================================================
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { useSeitenSuche } from "../teile/seitenSuche.js";
-import { TABELLE, STUECKE, SPALTEN, ARTIKEL, SHORTS_NR, STICK, wert, hat, datumCh, laden, summen, excelHerunterladen } from "../daten/berufskleider.js";
+import { TABELLE, STUECKE, ARTIKEL, SHORTS_NR, STICK, wert, traegt, datumCh, artText, laden, excelHerunterladen } from "../daten/berufskleider.js";
 
 // Welcher Unterreiter und welche Person zuletzt offen war
+// „Summen für Bestellung“ ist seit 1.1239.0 weg (Patrick: „das brauch ich nicht“)
 let merkTeil = "erfassen";
 let merkId = null;
 
-const TEILE = [["erfassen", "Erfassen"], ["uebersicht", "Übersicht"], ["summen", "Summen für Bestellung"], ["nummern", "Bestellnummern"]];
+const TEILE = [["erfassen", "Erfassen"], ["uebersicht", "Übersicht"], ["nummern", "Bestellnummern"]];
 
 export default function Arbeitskleider() {
   const [liste, setListe] = useState(null);
   const [teil, setTeil] = useState(merkTeil);
   const [id, setId] = useState(merkId);
   const [filter, setFilter] = useState("");
+  // Immer der neuste Stand: zwei schnelle Änderungen (Feld verlassen und
+  // gleich das nächste ändern) dürfen sich nicht gegenseitig überschreiben
+  const stand = useRef(null);
+  stand.current = liste;
 
   const neuLaden = () => laden().then(setListe).catch((f) => { setListe([]); alt.meldung(alt.fehlertext(f), "fehler"); });
   useEffect(() => {
@@ -48,12 +55,14 @@ export default function Arbeitskleider() {
   const person = liste.find((p) => p.id === id) || liste[0] || null;
 
   // Ein Feld ändern: nur daten dieser Person schreiben
-  const feldAendern = async (p, k, fk, v) => {
+  const feldAendern = async (alt0, k, fk, v) => {
+    const p = (stand.current || []).find((x) => x.id === alt0.id) || alt0;
     if (fk === "n" && v !== "") v = String(Math.max(0, Math.round(+v)));
     const daten = { ...(p.daten || {}), [k]: { ...((p.daten || {})[k] || {}), [fk]: v } };
     if (!v) delete daten[k][fk];
     if (!Object.keys(daten[k]).length) delete daten[k];
-    setListe((l) => l.map((x) => (x.id === p.id ? { ...x, daten } : x)));
+    stand.current = (stand.current || []).map((x) => (x.id === p.id ? { ...x, daten } : x));
+    setListe(stand.current);
     const { error } = await alt.db.from(TABELLE).update({ daten }).eq("id", p.id);
     if (error) { alt.meldung(alt.fehlertext(error), "fehler"); neuLaden(); return; }
     const s = STUECKE.find((x) => x.k === k);
@@ -92,14 +101,14 @@ export default function Arbeitskleider() {
     waehlen(rest[0] ? rest[0].id : null);
   };
 
-  const ohne = liste.filter((p) => !STUECKE.some((s) => hat(p, s))).length;
+  const ohne = liste.filter((p) => !STUECKE.some((s) => traegt(p, s))).length;
 
   return (
     <section className="karte es-gruppe bk">
       <div className="es-gruppe__kopf">
         <div className="es-gruppe__titel">
           <h2>Arbeitskleider</h2>
-          <p className="es-gruppe__text">{liste.length} Personen · {ohne} ohne erfasste Grössen. Änderungen werden sofort für alle gespeichert.</p>
+          <p className="es-gruppe__text">{liste.length} Personen · {ohne} ohne angekreuzte Kleider. Änderungen werden sofort für alle gespeichert.</p>
         </div>
         <div className="es-gruppe__aktionen">
           <button className="knopf knopf--klein" id="bk-excel"
@@ -119,12 +128,12 @@ export default function Arbeitskleider() {
               onChange={(e) => setFilter(e.target.value)} />
             <ul>
               {liste.filter((p) => (p.name || "").toLowerCase().includes(filter.toLowerCase())).map((p) => {
-                const n = STUECKE.filter((s) => hat(p, s)).length;
+                const n = STUECKE.filter((s) => traegt(p, s)).length;
                 return (
                   <li key={p.id}>
                     <button className={"bk__person" + (person && p.id === person.id ? " aktiv" : "")} onClick={() => waehlen(p.id)}>
                       <span>{p.name || "(ohne Name)"}</span>
-                      <span className={"bk__zahl" + (n ? "" : " bk__zahl--leer")} title={n + " von " + STUECKE.length + " Kleidungsstücken erfasst"}>{n}/{STUECKE.length}</span>
+                      <span className={"bk__zahl" + (n ? "" : " bk__zahl--leer")} title={n + " Kleidungsstücke angekreuzt"}>{n}</span>
                     </button>
                   </li>);
               })}
@@ -138,42 +147,25 @@ export default function Arbeitskleider() {
 
       {teil === "uebersicht" && (
         <>
-          <p className="es-gruppe__text">Fett = Grösse, grau = Anzahl, Artikel oder Datum. Zeile antippen, um die Person zu bearbeiten.</p>
+          <p className="es-gruppe__text">Nur angekreuzte Kleider: fett die Grösse, dahinter Art, Anzahl und wann zuletzt bezogen. Zeile antippen, um die Person zu bearbeiten.</p>
           <div className="bk__rollen">
             <table className="tabelle bk__tabelle">
               <thead>
-                <tr><th rowSpan={2}>Name</th>{STUECKE.map((s) => <th key={s.k} colSpan={s.f.length}>{s.t}</th>)}</tr>
-                <tr>{SPALTEN.map(([s, fk, t]) => <th key={s.k + fk}>{t}</th>)}</tr>
+                <tr><th>Name</th>{STUECKE.map((s) => <th key={s.k}>{s.t}</th>)}</tr>
               </thead>
               <tbody>
                 {liste.map((p) => (
                   <tr key={p.id} onClick={() => { waehlen(p.id); teilWaehlen("erfassen"); }}>
                     <td className="bk__name">{p.name}</td>
-                    {SPALTEN.map(([s, fk]) => {
-                      const v = wert(p, s.k, fk);
-                      return <td key={s.k + fk} className={fk === "g" ? "bk__g" : "bk__s"}>{fk === "d" ? datumCh(v) : v}</td>;
+                    {STUECKE.map((s) => {
+                      if (!traegt(p, s)) return <td key={s.k} className="bk__s">–</td>;
+                      const g = wert(p, s.k, "g"), rest = [artText(s, wert(p, s.k, "a")), wert(p, s.k, "n") && wert(p, s.k, "n") + "×",
+                        wert(p, s.k, "d") && datumCh(wert(p, s.k, "d"))].filter(Boolean).join(" · ");
+                      return <td key={s.k}><b className="bk__g">{g || "?"}</b>{rest && <span className="bk__s"> {rest}</span>}</td>;
                     })}
                   </tr>))}
               </tbody>
             </table>
-          </div>
-        </>
-      )}
-
-      {teil === "summen" && (
-        <>
-          <p className="es-gruppe__text">Stückzahl je Grösse über alle Personen (ohne Anzahl = 1 Stück), für Sammelbestellungen.</p>
-          <div className="bk__summen">
-            {STUECKE.map((s) => {
-              const z = summen(liste, s), max = Math.max(1, ...z.map((x) => x[1])), tot = z.reduce((a, x) => a + x[1], 0);
-              return (
-                <div key={s.k} className="bk__summe">
-                  <h3>{s.t}<span>{tot ? tot + " Stk." : ""}</span></h3>
-                  {z.length ? z.map(([g, n]) => (
-                    <div key={g} className="bk__balken"><span>{g}</span><span style={{ width: (n / max * 100) + "%" }} /><b>{n}</b></div>))
-                    : <p className="leer">Noch nichts erfasst.</p>}
-                </div>);
-            })}
           </div>
         </>
       )}
@@ -200,28 +192,29 @@ function Bearbeiten({ p, feldAendern, nameAendern, entfernen }) {
   useEffect(() => setName(p.name), [p.name]);
 
   const feld = (s, fk) => {
-    const f = s.f.find((x) => x[0] === fk);
-    if (!f) return <span className="bk__nichts">–</span>;
-    const [, lab, art] = f, v = wert(p, s.k, fk), al = s.t + " " + lab, id = "bk-" + s.k + "-" + fk;
+    const v = wert(p, s.k, fk), id = "bk-" + s.k + "-" + fk;
     const weiter = (e) => feldAendern(p, s.k, fk, e.target.value);
-    if (art === "int") return <input key={id + v} id={id} aria-label={al} type="number" min="0" step="1" inputMode="numeric" placeholder="–" defaultValue={v} onBlur={(e) => { if (e.target.value !== v) weiter(e); }} />;
-    if (art === "date") return <input id={id} aria-label={al} type="date" value={v} onChange={weiter} />;
-    if (art === "art") {
+    if (fk === "n") return <input key={id + v} id={id} aria-label={s.t + " Anzahl"} type="number" min="0" step="1" inputMode="numeric" placeholder="–" defaultValue={v} onBlur={(e) => { if (e.target.value !== v) weiter(e); }} />;
+    if (fk === "d") return <input id={id} aria-label={s.t + " zuletzt bezogen"} type="date" value={v} onChange={weiter} />;
+    if (fk === "a" && s.artikel) {
       const bekannt = ARTIKEL.some((a) => a[0] === v);
       return (
-        <select id={id} aria-label={al} value={v} onChange={weiter}>
+        <select id={id} aria-label={s.t + " Art"} value={v} onChange={weiter}>
           <option value="">–</option>
           {v && !bekannt && <option value={v}>{v}</option>}
           {ARTIKEL.map(([nr, t]) => <option key={nr} value={nr}>{nr} · {t}</option>)}
         </select>);
     }
-    const reihe = art.includes(v) || !v ? art : [v, ...art];
+    if (fk === "a") return <input key={id + v} id={id} aria-label={s.t + " Art"} type="text" placeholder="z. B. Farbe, Modell" defaultValue={v} onBlur={(e) => { if (e.target.value.trim() !== v) feldAendern(p, s.k, fk, e.target.value.trim()); }} />;
+    const reihe = s.gr.includes(v) || !v ? s.gr : [v, ...s.gr];
     return (
-      <select id={id} aria-label={al} value={v} onChange={weiter}>
+      <select id={id} aria-label={s.t + " Grösse"} value={v} onChange={weiter}>
         <option value="">–</option>
         {reihe.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>);
   };
+
+  const getragen = STUECKE.filter((s) => traegt(p, s));
 
   return (
     <div className="bk__bearbeiten">
@@ -231,21 +224,27 @@ function Bearbeiten({ p, feldAendern, nameAendern, entfernen }) {
             onBlur={() => nameAendern(p, name)} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }} /></label>
         <button className="knopf knopf--klein knopf--gefahr" id="bk-weg" onClick={() => entfernen(p)}>Entfernen</button>
       </div>
-      <div className="bk__zeile bk__zeile--kopf"><span>Kleidungsstück</span><span>Grösse</span><span>Anzahl</span><span>Artikel / bestellt am</span></div>
-      {STUECKE.map((s) => {
-        const nr = s.k === "shorts" ? SHORTS_NR.find((x) => x[0] === wert(p, "shorts", "g")) : null;
-        const extra = s.f.find((f) => f[0] === "a" || f[0] === "d");
-        return (
-          <div key={s.k}>
-            {s.grp && <div className="bk__gruppe">{s.grp}</div>}
-            <div className={"bk__zeile" + (hat(p, s) ? " bk__zeile--voll" : "")} data-stueck={s.k}>
+      <div className="bk__wahl" role="group" aria-label="Welche Kleider hat diese Person?">
+        <div className="bk__wahl-titel">Welche Kleider hat {p.name || "diese Person"}?</div>
+        {STUECKE.map((s) => (
+          <label key={s.k} className={"bk__haken" + (traegt(p, s) ? " an" : "")}>
+            <input type="checkbox" id={"bk-x-" + s.k} checked={traegt(p, s)}
+              onChange={(e) => feldAendern(p, s.k, "x", e.target.checked)} />{s.t}</label>))}
+      </div>
+      {getragen.length ? <>
+        <div className="bk__zeile bk__zeile--kopf"><span>Kleidungsstück</span><span>Grösse</span><span>Art</span><span>Anzahl</span><span>Zuletzt bezogen</span></div>
+        {getragen.map((s) => {
+          const nr = s.k === "shorts" ? SHORTS_NR.find((x) => x[0] === wert(p, "shorts", "g")) : null;
+          return (
+            <div key={s.k} className="bk__zeile bk__zeile--voll" data-stueck={s.k}>
               <span className="bk__stueck">{s.t}{nr && <small>BRW {nr[1]}</small>}</span>
               <span>{feld(s, "g")}</span>
+              <span>{feld(s, "a")}</span>
               <span>{feld(s, "n")}</span>
-              <span>{extra ? feld(s, extra[0]) : <span className="bk__nichts">–</span>}</span>
-            </div>
-          </div>);
-      })}
+              <span>{feld(s, "d")}</span>
+            </div>);
+        })}
+      </> : <p className="leer">Noch nichts angekreuzt. Oben ankreuzen, welche Kleider diese Person hat.</p>}
     </div>
   );
 }
