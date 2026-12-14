@@ -50,6 +50,10 @@ with sync_playwright() as p:
     t = text_aus(eml)
     pruefe("Anbei erhalten Sie unser Angebot 20260021" in t, "Mailtext: %s" % t[:120].replace("\n", " | "))
     pruefe("ablegen?" not in pg.locator("body").inner_text(), "keine Rückfrage zur Ablage")
+    # Knopf „Vorschau“ (seit 1.1227.0): Angebot in der Druckvorschau, ohne Druckfenster
+    pg.click("#kalk-pdf-vorschau"); pg.wait_for_selector("[data-erp-vorschau-seiten]", timeout=20000)
+    pruefe(not pg.evaluate("TEST.rahmenDruck || 0"), "Vorschau: Angebot am Bildschirm, nichts gedruckt")
+    pg.locator("[data-erp-vorschau] [data-nein]").click(); pg.wait_for_timeout(300)
     # Zweite Kalkulation ohne Zeichen: allgemeine Kundenmail, Sammelangebot auch per Mail
     pg.locator("#kalk-zurueck").first.click(); pg.wait_for_timeout(500)
     pg.fill("#kalk-suche", "20260022"); pg.wait_for_selector("[data-kalk='kk2']"); pg.wait_for_timeout(500)

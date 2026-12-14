@@ -1944,8 +1944,12 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
   // Kunde aus dem Kundenstamm, für die Mailadresse beim „PDF + Mail“
   const stamm = useErpStamm();
   // Angebot drucken oder als Mail (seit 1.1226.0, angebotMail.js: PDF + .eml für Outlook, ohne Ablage)
+  // mail === "vorschau" (seit 1.1227.0): Knopf „Vorschau“, zeigt das Angebot immer in der Druckvorschau
   async function ausgeben(args, mail, win) {
-    if (mail) {
+    if (mail === "vorschau") {
+      const [{ angebotDrucken }, { nurVorschau }] = await Promise.all([import("./erp/formulare.js"), import("./erp/DruckVorschau.jsx")]);
+      await nurVorschau(() => angebotDrucken(args));
+    } else if (mail) {
       const { angebotMailen } = await import("./erp/angebotMail.js");
       await angebotMailen(args, kundeAusStamm(k.kopf, stamm.partner), win);
     } else {
@@ -1962,7 +1966,7 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
       await ausgeben({ k, nr, datumText, adresse: [k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n"),
         zeilen: angebotZeilen(rechnung), werkz: werkzZeilen(rechnung) }, mail, win);
     }
-    catch (e) { alt.meldung((mail ? "Mail ging nicht: " : "") + alt.fehlertext(e), "fehler"); }
+    catch (e) { alt.meldung((mail === true ? "Mail ging nicht: " : "") + alt.fehlertext(e), "fehler"); }
     setLaeuft(false);
   }
   // Sammelangebot (Wunsch Patrick 28. November 2026): alle Kalkulationen mit
@@ -1985,7 +1989,7 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
       teile.sort((a, b) => String(a.nr || "").localeCompare(String(b.nr || "")));
       await ausgeben({ k, nr, datumText, adresse: [k.kopf.kunde, ...adresseZeilen(k.kopf)].filter(Boolean).join("\n"),
         zeilen: angebotZeilen(rechnung), teile, sammel }, mail, win);
-    } catch (e) { alt.meldung((mail ? "Mail ging nicht: " : "") + alt.fehlertext(e), "fehler"); }
+    } catch (e) { alt.meldung((mail === true ? "Mail ging nicht: " : "") + alt.fehlertext(e), "fehler"); }
     setLaeuft(false);
   }
   return (
@@ -2005,6 +2009,8 @@ function Angebot({ k, setze, nr, rechnung, maschinen, liste, eigeneId }) {
         <button type="button" className="knopf knopf--breit" id="kalk-mail" disabled={laeuft || !rechnung.length}
           title="Angebot als PDF an eine Mail in Outlook hängen (an „Ihr Zeichen“ bzw. die Mail des Kunden)"
           onClick={(e) => pdf(true, e.currentTarget.ownerDocument.defaultView)}>PDF + Mail</button>
+        <button type="button" className="knopf knopf--breit" id="kalk-pdf-vorschau" disabled={laeuft || !rechnung.length} onClick={() => pdf("vorschau")}
+          title="Angebot am Bildschirm ansehen, ohne zu drucken">Vorschau</button>
         <F label="Sammelangebot" id="kalk-sammel" text platz="Sammelnummer oder Text, gleich bei allen Kalkulationen" wert={k.kopf.sammel} setzen={(w) => setze("kopf.sammel", w)} />
         {sammel && <div className="hinweis" id="kalk-sammel-info">
           <p>{andere.length ? "Zusammen mit " + andere.length + (andere.length === 1 ? " weiteren Kalkulation" : " weiteren Kalkulationen") + ":"

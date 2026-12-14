@@ -823,6 +823,15 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
         : b.typ === "bestellung" ? beDrucken(d, b)
           // Beim Auftrag druckt „Drucken“ die Auftragsbestätigung wie im Gewatec (1.935.3)
           : b.typ === "auftrag" ? (abBest.length ? abMitBest(d, b, abBest) : abDrucken(d, b)) : belegDrucken(d, b))}>Drucken</button>}
+    {/* Vorschau neben Drucken (seit 1.1227.0): zeigt das Formular, ohne zu drucken; drucken lässt
+        es sich danach aus der Vorschau. Beim Lieferschein nur das Formular, ohne Beilagen-Abfrage. */}
+    {b && !bearbeiten && ["auftrag", "lieferschein", "rechnung", "gutschrift", "proforma", "bestellung"].includes(b.typ) && <button type="button" className="knopf knopf--still" data-erp-vorschau-knopf=""
+      title="Formular am Bildschirm ansehen, ohne zu drucken" onClick={async () => {
+        const { nurVorschau } = await import("./DruckVorschau.jsx");
+        nurVorschau(() => (b.typ === "lieferschein" ? lsDrucken(d, b)
+          : b.typ === "bestellung" ? beDrucken(d, b)
+            : b.typ === "auftrag" ? (abBest.length ? abMitBest(d, b, abBest) : abDrucken(d, b)) : reDrucken(d, b)));
+      }}>Vorschau</button>}
     {/* AB wie die Rechnung (seit 1.1217.0, Patrick 13. Dezember 2026): Bestellung hineinziehen, dann
         Drucken oder „PDF + Mail“ (Ordner G:\Auftrag, Outlook) mit der Bestellung unter der AB */}
     {b && !bearbeiten && b.typ === "auftrag" && !(alt.istExtern && alt.istExtern()) && <>
