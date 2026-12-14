@@ -188,7 +188,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1243.0";
+const APP_VERSION = "1.1244.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -10178,6 +10178,13 @@ async function sucheArtikel(text, filter) {
   // (Wunsch Patrick 30. Oktober 2026); zaehlen: nur die Anzahl der Treffer
   const anzahl = (filter && filter.anzahl) || 50;
   const zaehlen = !!(filter && filter.zaehlen);
+  // Arbeitskleider haben eine eigene Ablage (articles.kleider, seit 1.1244.0,
+  // Wunsch Patrick 14. Dezember 2026: „Kleider-Artikel sollen eine eigene
+  // Ablage haben und nicht mit den Werkzeugen zusammen sein“): ohne
+  // filter.kleider nur Werkzeuge, mit filter.kleider nur Kleider
+  const kleider = !!(filter && filter.kleider);
+  const passt = (a) => !!(a && a.kleider) === kleider;
+  let mitKleider = true;
   const abfragen = (mitSpezial) => {
     let abfrage = zaehlen
       ? db.from("artikel_uebersicht").select("id", { count: "exact", head: true })
@@ -10185,6 +10192,7 @@ async function sucheArtikel(text, filter) {
     if (filter && filter.bez) abfrage = abfrage.eq("name", filter.bez);
     if (filter && filter.lief) abfrage = abfrage.eq("supplier_name", filter.lief);
     if (mitSpezial && filter && typeof filter.spezial === "boolean") abfrage = abfrage.eq("spezial", filter.spezial);
+    if (mitKleider) abfrage = abfrage.eq("kleider", kleider);
     // Auch die Beschreibung, die unter der Bezeichnung steht („Ø1.00
     // Mikrobohrer“), Wunsch Patrick 26. Oktober 2026
     // Dazu Einheit und die HOCO Nummern der Spezialwerkzeuge (seit 1.285.0)
@@ -10199,6 +10207,12 @@ async function sucheArtikel(text, filter) {
   };
   const hocoJe = t ? await hocoJeArtikel() : {};
   let { data, error, count } = await abfragen(true);
+  // Ohne Spalte kleider (sql/berufskleider-ablage.sql) sind alle Werkzeuge
+  if (error && /kleider/.test(String(error.message || ""))) {
+    if (kleider) return zaehlen ? 0 : [];
+    mitKleider = false;
+    ({ data, error, count } = await abfragen(true));
+  }
   // Kennt die Datenbank die Spalte noch nicht (sql/spezialwerkzeuge-getrennt.sql),
   // ist jeder Artikel ein normaler
   if (error && /spezial/.test(String(error.message || ""))) {
@@ -10207,12 +10221,12 @@ async function sucheArtikel(text, filter) {
   }
   if (error) throw error;
   if (zaehlen) return typeof count === "number" ? count : (data || []).length;
-  const genau = data || [];
+  const genau = (data || []).filter(passt);
   if (!t) return genau;
   // Dahinter ähnlich geschriebene (seit 1.255.0, src/daten/aehnlich.js);
   // fehlen die, bleiben eben nur die genauen
   try {
-    const alle = await artikelVorrat(filter);
+    const alle = (await artikelVorrat(filter)).filter(passt);
     return genau.concat(aehnlicheTreffer(t, alle,
       (a) => [a.article_number, a.name, a.description, a.supplier_name].concat(hocoJe[a.id] || []), genau, 20));
   } catch (f) {

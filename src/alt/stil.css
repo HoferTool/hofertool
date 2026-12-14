@@ -20379,3 +20379,32 @@ body.dunkel .bk__haken.an { background: var(--marke); }
 .bk__masse td:first-child, .bk__masse th:first-child { text-align: left; }
 .bk__masse tbody tr { cursor: default; }
 .bk__bestell { border: 0; background: none; cursor: pointer; padding: 0 2px; font-size: .9rem; }
+/* Arbeitskleider: schlanke Übersicht (seit 1.1244.0) */
+.bk__ueb-rollen { max-height: 70vh; overflow: auto; }
+.bk__ueb { border-collapse: separate; border-spacing: 0; font-size: .85rem; }
+.bk__ueb th { position: sticky; top: 0; z-index: 2; background: var(--flaeche); white-space: nowrap; text-align: center; }
+.bk__ueb td { text-align: center; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid var(--linie); }
+.bk__ueb .bk__ueb-name { position: sticky; left: 0; z-index: 1; background: var(--flaeche); text-align: left; white-space: nowrap; }
+.bk__ueb th.bk__ueb-name { z-index: 3; }
+.bk__ueb tbody tr:nth-child(even) td { background: var(--grund); }
+.bk__ueb tbody tr:hover td { background: var(--marke-hell); }
+body.dunkel .bk__ueb th, body.dunkel .bk__ueb .bk__ueb-name { background: var(--flaeche); }
+.bk__ueb-person { border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; padding: 0; color: inherit; }
+.bk__ueb-person:hover { color: var(--marke); text-decoration: underline; }
+.bk__ueb-oben { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.bk__ueb-oben b { font-size: .95rem; }
+.bk__ueb-anz { font-size: .75rem; color: var(--gedaempft); }
+.bk__ueb-unten { font-size: .7rem; color: var(--gedaempft); white-space: nowrap; }
+.bk__ueb-kat td { background: var(--flaeche) !important; position: sticky; left: 0; }
+/* Musterbilder der Kleider-Artikel (seit 1.1244.0) */
+.bk__bild { width: 44px; height: 44px; object-fit: contain; border-radius: 4px; background: #fff;
+  border: 1px solid var(--linie); cursor: zoom-in; display: inline-flex; align-items: center; justify-content: center; }
+.bk__bild--leer { cursor: default; color: var(--gedaempft); background: none; }
+.bk__bild--klein { width: 34px; height: 34px; flex: none; }
+.bk__bildzelle { width: 52px; }
+.bk__art { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.bk__art select, .bk__art input { flex: 1; min-width: 0; }
+/* Arbeitskleider: Lieferant mit Logo wie in den Bestellungen (1.1244.0) */
+.bk__lief { white-space: nowrap; }
+.bk__lief .bs-logo, .bk__lief .bs-kuerzel { display: inline-grid; vertical-align: middle; width: 26px; height: 26px; border-radius: 7px; font-size: .68rem; margin-right: 6px; }
+.bk__lief .bs-logo img { width: 20px; height: 20px; }

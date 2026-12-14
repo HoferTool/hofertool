@@ -118,6 +118,8 @@ function PositionFenster({ zu, fertig, vorgabe }) {
   const [vorschlag, setVorschlag] = useState([]);
   const vorschlagNr = useRef(0);
   const vorschlagHolen = (text, hersteller) => {
+    // Gelernte Vorschläge sind Werkzeuge, bei den Arbeitskleidern keine
+    if (vorgabe.kleider) return;
     const nr = ++vorschlagNr.current;
     vorschlaege(text, hersteller, vorgabe.ohne || null).then((l) => {
       if (nr === vorschlagNr.current) setVorschlag(l);
@@ -154,7 +156,8 @@ function PositionFenster({ zu, fertig, vorgabe }) {
     const nr = ++suchNr.current;
     setSucht(true);
     try {
-      const liste = await alt.sucheArtikel(t);
+      // Aus den Arbeitskleidern nur Kleider, sonst nur Werkzeuge (seit 1.1244.0)
+      const liste = await alt.sucheArtikel(t, vorgabe.kleider ? { kleider: true } : undefined);
       // Nur das Ergebnis der letzten Suche zählt
       if (nr !== suchNr.current) return;
       setTreffer(liste); setSuchFehler(null);
@@ -211,6 +214,12 @@ function PositionFenster({ zu, fertig, vorgabe }) {
   const spezial = !!vorgabe.spezial;
   const neuAnlegen = async (nummer) => {
     const a = await alt.artikelSchnellAnlegen(typeof nummer === "string" ? nummer : suche.trim(), null, !!spezial);
+    // Neu angelegt aus den Arbeitskleidern: gehört in deren eigene Ablage
+    if (a && vorgabe.kleider) {
+      const { error } = await alt.db.from("articles").update({ kleider: true }).eq("id", a.id);
+      if (error) alt.meldung("Als Arbeitskleid markieren ging nicht: " + alt.fehlertext(error), "warn");
+      else a.kleider = true;
+    }
     if (a) waehlen(a);
   };
 

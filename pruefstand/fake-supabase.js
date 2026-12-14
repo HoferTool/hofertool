@@ -559,7 +559,7 @@ function bauer(tabelle) {
             return Object.assign({}, a, {
               supplier_name: l ? l.name : null,
               supplier_website: l ? l.website : null,
-              gesamtbestand: 0, unter_mindestbestand: false, spezial: !!a.spezial });
+              gesamtbestand: 0, unter_mindestbestand: false, spezial: !!a.spezial, kleider: !!a.kleider });
           }).filter((z) => zustand.filter.every((f) => passt(z, f)));
           if (zustand.grenze) treffer = treffer.slice(0, zustand.grenze);
         }

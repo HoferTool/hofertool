@@ -17,6 +17,8 @@ import { useSeitenSuche } from "../teile/seitenSuche.js";
 import { TABELLE, ARTIKEL_TABELLE, STUECKE, wert, traegt, datumCh, artText, artikelSchluessel, laden, artikelLaden, excelHerunterladen, KATEGORIEN, nachKategorie } from "../daten/berufskleider.js";
 import { PLANAM } from "../daten/planamGroessen.js";
 import { positionOeffnen, werkzeugWaehlen } from "../seiten/bestellungen/PositionFenster.jsx";
+import { betrachter } from "../teile/Betrachter.jsx";
+import { Logo } from "../seiten/bestellungen/teile.jsx";
 
 // Welcher Unterreiter und welche Person zuletzt offen war
 // „Summen für Bestellung“ ist seit 1.1239.0 weg (Patrick: „das brauch ich nicht“)
@@ -41,12 +43,12 @@ export default function Arbeitskleider() {
     return n;
   });
   const katName = (k) => (KATEGORIEN.find(([x]) => x === k) || [, k])[1];
-  const katKopf = (k, anzahl, imTisch) => {
+  const katKopf = (k, anzahl, imTisch, breite) => {
     const offen = !zu.includes(k);
     const knopf = (
       <button type="button" className="bk__kategorie" data-bk-kat={k || "ohne"} aria-expanded={offen} onClick={(e) => { e.stopPropagation(); umklappen(k); }}>
         <span>{offen ? "▾" : "▸"}</span> {katName(k)} <small>({anzahl})</small></button>);
-    return imTisch ? <tr key={"k" + k} className="bk__archivkopf"><td colSpan={STUECKE.length + 1}>{knopf}</td></tr> : knopf;
+    return imTisch ? <tr key={"k" + k} className="bk__archivkopf bk__ueb-kat"><td colSpan={breite || STUECKE.length + 1}>{knopf}</td></tr> : knopf;
   };
   // Immer der neuste Stand: zwei schnelle Änderungen (Feld verlassen und
   // gleich das nächste ändern) dürfen sich nicht gegenseitig überschreiben
@@ -182,36 +184,8 @@ export default function Arbeitskleider() {
         </div>
       )}
 
-      {teil === "uebersicht" && (
-        <>
-          <p className="es-gruppe__text">Nur angekreuzte Kleider: fett die Grösse, dahinter Art, Anzahl und wann zuletzt bezogen. Zeile antippen, um die Person zu bearbeiten.</p>
-          <div className="bk__rollen">
-            <table className="tabelle bk__tabelle">
-              <thead>
-                <tr><th>Name</th>{STUECKE.map((s) => <th key={s.k}>{s.t}</th>)}</tr>
-              </thead>
-              <tbody>
-                {nachKategorie(liste).map((p, i, alle) => [
-                  (i === 0 || (alle[i - 1].kategorie || "") !== (p.kategorie || "")) &&
-                    katKopf(p.kategorie || "", alle.filter((x) => (x.kategorie || "") === (p.kategorie || "")).length, true),
-                  !zu.includes(p.kategorie || "") && <tr key={p.id} onClick={() => { waehlen(p.id); teilWaehlen("erfassen"); }}>
-                    <td className="bk__name">{p.name}</td>
-                    {STUECKE.map((s) => {
-                      if (!traegt(p, s)) return <td key={s.k} className="bk__s">–</td>;
-                      const g = wert(p, s.k, "g"), rest = [artText(artikel, s, wert(p, s.k, "a")), wert(p, s.k, "n") && wert(p, s.k, "n") + "×",
-                        wert(p, s.k, "d") && datumCh(wert(p, s.k, "d"))].filter(Boolean).join(" · ");
-                      // Antippen der Art legt sie wie im Pad Mode in die Bestellungen (Offen)
-                      const art = artikel.find((x) => x.stueck === s.k && artikelSchluessel(x) === wert(p, s.k, "a"));
-                      return <td key={s.k}><b className="bk__g">{g || "?"}</b>{rest && <span className="bk__s"> {rest}</span>}
-                        {art && <button type="button" className="bk__bestell" title={"Bestellen: " + art.bezeichnung} data-bk-bestellen-ueb={s.k}
-                          onClick={(e) => { e.stopPropagation(); bkBestellen(art, { name: p.name, stueck: s.t, groesse: g, anzahl: +wert(p, s.k, "n") || 1 }, artikelNeu); }}>🛒</button>}</td>;
-                    })}
-                  </tr>])}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+      {teil === "uebersicht" && <Uebersicht liste={liste} artikel={artikel} zu={zu} katKopf={katKopf}
+        oeffnen={(pid) => { waehlen(pid); teilWaehlen("erfassen"); }} artikelNeu={artikelNeu} />}
 
       {teil === "artikel" && <ArtikelListe artikel={artikel} neu={artikelNeu} />}
       {teil === "groessen" && <Groessentabelle />}
@@ -229,18 +203,25 @@ function Bearbeiten({ p, artikel, artikelNeu, feldAendern, nameAendern, kategori
     if (fk === "n") return <input key={id + v} id={id} aria-label={s.t + " Anzahl"} type="number" min="0" step="1" inputMode="numeric" placeholder="–" defaultValue={v} onBlur={(e) => { if (e.target.value !== v) weiter(e); }} />;
     if (fk === "d") return <input id={id} aria-label={s.t + " zuletzt bezogen"} type="date" value={v} onChange={weiter} />;
     if (fk === "a") {
-      // Artikel zu diesem Kleidungsstück zur Auswahl, archivierte nur,
-      // wenn die Person ihn schon hat; ohne Artikel freier Text
-      const zum = artikel.filter((x) => x.stueck === s.k);
-      if (!zum.length) return <input key={id + v} id={id} aria-label={s.t + " Art"} type="text" placeholder="z. B. Farbe, Modell" defaultValue={v} onBlur={(e) => { if (e.target.value.trim() !== v) feldAendern(p, s.k, fk, e.target.value.trim()); }} />;
-      const bekannt = zum.some((x) => artikelSchluessel(x) === v);
+      // Alle erfassten Kleider-Artikel zur Auswahl (seit 1.1244.0, Patrick:
+      // „alle Artikel sollen im Dropdown kommen, die erfasst sind“), die zu
+      // diesem Stück zuerst; archivierte nur, wenn die Person ihn schon hat;
+      // ohne Artikel freier Text
+      const sichtbar = artikel.filter((x) => !x.archiv || artikelSchluessel(x) === v);
+      if (!sichtbar.length) return <input key={id + v} id={id} aria-label={s.t + " Art"} type="text" placeholder="z. B. Farbe, Modell" defaultValue={v} onBlur={(e) => { if (e.target.value.trim() !== v) feldAendern(p, s.k, fk, e.target.value.trim()); }} />;
+      const eigene = sichtbar.filter((x) => x.stueck === s.k), andere = sichtbar.filter((x) => x.stueck !== s.k);
+      const bekannt = artikel.some((x) => artikelSchluessel(x) === v);
+      const opt = (x) => (
+        <option key={x.id} value={artikelSchluessel(x)}>
+          {[x.nummer, x.bezeichnung + (x.groesse ? " " + x.groesse : "")].filter(Boolean).join(" · ")}{x.archiv ? " (Archiv)" : ""}</option>);
       return (
         <select id={id} aria-label={s.t + " Art"} value={v} onChange={weiter}>
           <option value="">–</option>
           {v && !bekannt && <option value={v}>{v}</option>}
-          {zum.filter((x) => !x.archiv || artikelSchluessel(x) === v).map((x) => (
-            <option key={x.id} value={artikelSchluessel(x)}>
-              {[x.nummer, x.bezeichnung + (x.groesse ? " " + x.groesse : "")].filter(Boolean).join(" · ")}{x.archiv ? " (Archiv)" : ""}</option>))}
+          {eigene.length > 0 && andere.length > 0 ? <>
+            <optgroup label={s.t}>{eigene.map(opt)}</optgroup>
+            <optgroup label="Weitere Artikel">{andere.map(opt)}</optgroup>
+          </> : sichtbar.map(opt)}
         </select>);
     }
     const reihe = s.gr.includes(v) || !v ? s.gr : [v, ...s.gr];
@@ -283,7 +264,11 @@ function Bearbeiten({ p, artikel, artikelNeu, feldAendern, nameAendern, kategori
             <div key={s.k} className="bk__zeile bk__zeile--voll" data-stueck={s.k}>
               <span className="bk__stueck">{s.t}{nr && <small>{(nr.lieferant ? nr.lieferant + " " : "Nr. ") + nr.nummer}</small>}</span>
               <span>{feld(s, "g")}</span>
-              <span>{feld(s, "a")}</span>
+              <span className="bk__art">{feld(s, "a")}{(() => {
+                const x = wert(p, s.k, "a") && artikel.find((y) => artikelSchluessel(y) === wert(p, s.k, "a"));
+                return x && x.bild ? <img className="bk__bild bk__bild--klein" src={x.bild} alt="" title={x.bezeichnung}
+                  onClick={() => betrachter(x.bild, x.bezeichnung, false)} /> : null;
+              })()}</span>
               <span>{feld(s, "n")}</span>
               <span>{feld(s, "d")}</span>
               <span><button className="knopf knopf--klein" data-bk-bestellen={s.k} title="In Bestellungen → Offen legen, wie im Pad Mode"
@@ -292,6 +277,7 @@ function Bearbeiten({ p, artikel, artikelNeu, feldAendern, nameAendern, kategori
                   const a = wert(p, s.k, "a");
                   const zum = artikel.filter((x) => x.stueck === s.k && !x.archiv);
                   const art = artikel.find((x) => x.stueck === s.k && artikelSchluessel(x) === a)
+                    || artikel.find((x) => a && artikelSchluessel(x) === a)
                     || (g && zum.find((x) => x.groesse === g)) || (zum.length === 1 ? zum[0] : null);
                   bkBestellen(art, { name: p.name, stueck: s.t + (art ? "" : a ? " " + a : ""), groesse: g, anzahl: +wert(p, s.k, "n") || 1 }, artikelNeu);
                 }}>Bestellen</button></span>
@@ -307,6 +293,11 @@ function Bearbeiten({ p, artikel, artikelNeu, feldAendern, nameAendern, kategori
 // archivierte stehen grau darunter
 function ArtikelListe({ artikel, neu }) {
   const [archivZeigen, setArchivZeigen] = useState(true);
+  // Lieferanten aus den Bestellungen (seit 1.1244.0, Patrick: „Lieferanten
+  // sollen von hier ausgewählt werden können“): Auswahl im Fenster und Logo
+  const [lieferanten, setLieferanten] = useState([]);
+  useEffect(() => { alt.ladeLieferanten().then(setLieferanten).catch(() => {}); }, []);
+  const liefZu = (name) => lieferanten.find((l) => (l.name || "").trim().toLowerCase() === String(name || "").trim().toLowerCase());
   const stueckName = (k) => (STUECKE.find((s) => s.k === k) || {}).t || "Allgemein";
 
   // Neuer Artikel wie im Pad Mode (seit 1.1243.0, Patrick: „mach die
@@ -314,11 +305,18 @@ function ArtikelListe({ artikel, neu }) {
   // der Bestellungen suchen oder neu anlegen (werkzeugWaehlen), dann nur
   // noch Kleidungsstück und Grösse dazu
   const neuerArtikel = async () => {
-    const h = await werkzeugWaehlen();
+    // Gesucht und angelegt wird nur in der eigenen Ablage der Kleider (seit 1.1244.0)
+    const h = await werkzeugWaehlen({ kleider: true });
     if (!h) return;
     const w = await zuordnen(null, h);
     if (!w) return;
+    await lieferantUebernehmen(w, h.id);
     const zeile = Object.assign(ausHauptartikel(h), w);
+    // Hinzufügen, Löschen und Archivieren fragen einmal nach (Patrick
+    // 14. Dezember 2026: „Artikel hinzufügen, löschen etc. muss bestätigt werden“)
+    if (!await alt.nachfragen({ titel: "Artikel hinzufügen?",
+      text: [zeile.nummer, zeile.bezeichnung, w.groesse && "Grösse " + w.groesse].filter(Boolean).join(" · "),
+      bestaetigen: "Hinzufügen" })) return;
     const { data, error } = await alt.db.from(ARTIKEL_TABELLE).insert(zeile).select("id").single();
     if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
     alt.merkeSchritt("Arbeitskleider: neuer Artikel " + zeile.bezeichnung, alt.rueckWeg(ARTIKEL_TABELLE, { id: data.id }));
@@ -333,13 +331,30 @@ function ArtikelListe({ artikel, neu }) {
     felder: [
       { name: "stueck", label: "Kleidungsstück", wert: a ? a.stueck : "", auswahl: [["", "Allgemein (z. B. Besticken)"], ...STUECKE.map((s) => [s.k, s.t])] },
       { name: "groesse", label: "Grösse", wert: a ? a.groesse : "", hinweis: "Nur, wenn die Nummer je Grösse anders ist, sonst leer lassen." },
+      { name: "lieferant_id", label: "Lieferant", wert: a ? ((liefZu(a.lieferant) || {}).id || "") : ((h || {}).supplier_id || (liefZu((h || {}).supplier_name) || {}).id || ""),
+        auswahl: [["", "– kein Lieferant –"], ...lieferanten.map((l) => [l.id, l.name])] },
       { name: "archiv", label: "Archiv (nicht mehr zur Auswahl)", typ: "haken", wert: a ? a.archiv : false },
     ],
   });
 
+  // Lieferant gewählt: Name in die Kleider-Liste, und beim verbundenen
+  // Artikel der Bestellungen den Lieferanten mitziehen, damit Bestellen
+  // beim richtigen Lieferanten landet
+  const lieferantUebernehmen = async (w, artikelId) => {
+    const l = lieferanten.find((x) => x.id === w.lieferant_id);
+    delete w.lieferant_id;
+    w.lieferant = l ? l.name : "";
+    if (artikelId) {
+      const { error } = await alt.db.from("articles").update({ supplier_id: l ? l.id : null }).eq("id", artikelId);
+      if (error) alt.meldung("Lieferant beim Artikel der Bestellungen nicht geändert: " + alt.fehlertext(error), "warn");
+    }
+    return w;
+  };
+
   const bearbeiten = async (a) => {
     const w = await zuordnen(a);
     if (!w) return;
+    await lieferantUebernehmen(w, a.artikel_id);
     const vorher = {}; Object.keys(w).forEach((k) => { vorher[k] = a[k]; });
     const { error } = await alt.db.from(ARTIKEL_TABELLE).update(w).eq("id", a.id);
     if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
@@ -360,7 +375,26 @@ function ArtikelListe({ artikel, neu }) {
     neu();
   };
 
+  // Musterbild (seit 1.1244.0): verkleinert als JPEG in der Datenbank; auf
+  // Wunsch für alle Artikel mit gleicher Bezeichnung (die Grössen einer Jacke)
+  const bildSetzen = async (a, datei) => {
+    let bild;
+    try { bild = await verkleinern(datei, 360); } catch (f) { alt.meldung("Bild lässt sich nicht lesen.", "warn"); return; }
+    const gleiche = artikel.filter((x) => x.bezeichnung === a.bezeichnung && x.id !== a.id);
+    let ids = [a.id];
+    if (gleiche.length && await alt.nachfragen({ titel: "Musterbild auch für die anderen?",
+      text: "Es gibt noch " + gleiche.length + " Artikel „" + a.bezeichnung + "“ (andere Grössen). Das Bild auch dort einsetzen?",
+      bestaetigen: "Ja, für alle", abbrechen: "Nur für diesen" })) ids = ids.concat(gleiche.map((x) => x.id));
+    const { error } = await alt.db.from(ARTIKEL_TABELLE).update({ bild }).in("id", ids);
+    if (error) { alt.meldung(/bild/.test(alt.fehlertext(error)) ? "Musterbild geht noch nicht: sql/berufskleider-ablage.sql einspielen." : alt.fehlertext(error), "fehler"); return; }
+    alt.meldung("Musterbild gespeichert.", "gut");
+    neu();
+  };
+
   const archivUmschalten = async (a) => {
+    if (!await alt.nachfragen({ titel: a.archiv ? "Aus dem Archiv holen?" : "Ins Archiv legen?",
+      text: [a.nummer, a.bezeichnung].filter(Boolean).join(" · ") + (a.archiv ? "" : ". Er steht dann nicht mehr zur Auswahl."),
+      bestaetigen: a.archiv ? "Zurückholen" : "Ins Archiv" })) return;
     const { error } = await alt.db.from(ARTIKEL_TABELLE).update({ archiv: !a.archiv }).eq("id", a.id);
     if (error) { alt.meldung(alt.fehlertext(error), "fehler"); return; }
     alt.merkeSchritt("Arbeitskleider: Artikel " + a.bezeichnung + (a.archiv ? " aus dem Archiv" : " ins Archiv"),
@@ -370,20 +404,25 @@ function ArtikelListe({ artikel, neu }) {
 
   const zeile = (a) => (
     <tr key={a.id} className={a.archiv ? "bk__archiv" : ""} data-artikel={a.nummer || a.bezeichnung}>
+      <td className="bk__bildzelle">
+        {a.bild ? <img className="bk__bild" src={a.bild} alt="" onClick={() => betrachter(a.bild, a.bezeichnung, false)} />
+          : <span className="bk__bild bk__bild--leer">–</span>}</td>
       <td className="bk__name">{a.nummer}</td>
       <td>{a.bezeichnung}{a.beschreibung && <small className="bk__beschr">{a.beschreibung}</small>}</td>
       <td>{stueckName(a.stueck)}</td>
       <td>{a.groesse}</td>
-      <td>{a.lieferant}</td>
+      <td className="bk__lief">{a.lieferant && <><Logo lief={liefZu(a.lieferant)} name={a.lieferant} />{a.lieferant}</>}</td>
       <td className="bk__knoepfe">
         <button className="knopf knopf--klein" data-bk-bestellen="" onClick={() => bkBestellen(a, null, neu)}>Bestellen</button>
         <button className="knopf knopf--klein knopf--still" title="Bearbeiten" data-bk-bearbeiten="" onClick={() => bearbeiten(a)}>✎</button>
+        <label className="knopf knopf--klein knopf--still" title="Musterbild wählen" data-bk-bild="">🖼
+          <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; if (f) bildSetzen(a, f); }} /></label>
         <button className="knopf knopf--klein knopf--still" data-bk-archiv="" title={a.archiv ? "Aus dem Archiv holen" : "Ins Archiv"} onClick={() => archivUmschalten(a)}>{a.archiv ? "↩" : "🗄"}</button>
         <button className="knopf knopf--klein knopf--still" title="Löschen" data-bk-loeschen="" onClick={() => loeschen(a)}>✕</button>
       </td>
     </tr>);
   const aktiv = artikel.filter((a) => !a.archiv), archiv = artikel.filter((a) => a.archiv);
-  const kopf = <thead><tr><th>Artikelnummer</th><th>Bezeichnung</th><th>Kleidungsstück</th><th>Grösse</th><th>Lieferant</th><th></th></tr></thead>;
+  const kopf = <thead><tr><th>Bild</th><th>Artikelnummer</th><th>Bezeichnung</th><th>Kleidungsstück</th><th>Grösse</th><th>Lieferant</th><th></th></tr></thead>;
 
   return (
     <div className="bk__artikel">
@@ -396,8 +435,8 @@ function ArtikelListe({ artikel, neu }) {
         <table className="tabelle bk__tabelle bk__artikeltabelle">
           {kopf}
           <tbody>
-            {aktiv.length ? aktiv.map(zeile) : <tr><td colSpan={6} className="leer">Noch keine Artikel.</td></tr>}
-            {archivZeigen && archiv.length > 0 && <tr className="bk__archivkopf"><td colSpan={6}>Archiv (nicht mehr bestellen)</td></tr>}
+            {aktiv.length ? aktiv.map(zeile) : <tr><td colSpan={7} className="leer">Noch keine Artikel.</td></tr>}
+            {archivZeigen && archiv.length > 0 && <tr className="bk__archivkopf"><td colSpan={7}>Archiv (nicht mehr bestellen)</td></tr>}
             {archivZeigen && archiv.map(zeile)}
           </tbody>
         </table>
@@ -443,7 +482,7 @@ async function bkBestellen(a, info, neu) {
     h = r && r.data;
   }
   if (!h) {
-    h = await werkzeugWaehlen({ suche: a ? (a.nummer || a.bezeichnung) : "" });
+    h = await werkzeugWaehlen({ suche: a ? (a.nummer || a.bezeichnung) : "", kleider: true });
     if (!h) return;
     if (a) {
       const { error } = await alt.db.from(ARTIKEL_TABELLE).update(ausHauptartikel(h)).eq("id", a.id);
@@ -453,6 +492,71 @@ async function bkBestellen(a, info, neu) {
   }
   const notiz = info ? ["Arbeitskleider " + info.name, info.stueck, info.groesse && "Grösse " + info.groesse].filter(Boolean).join(", ") : "Arbeitskleider";
   positionOeffnen(null, {
-    artikel: h, notiz, menge: info && info.anzahl ? info.anzahl : 1, zielFrei: info ? "Arbeitskleider " + info.name : "Arbeitskleider",
+    artikel: h, notiz, kleider: true, menge: info && info.anzahl ? info.anzahl : 1, zielFrei: info ? "Arbeitskleider " + info.name : "Arbeitskleider",
+  });
+}
+
+// Übersicht (seit 1.1244.0 schlanker, Patrick: „die Übersicht ist gar nicht
+// übersichtlich“): nur Spalten, die jemand angekreuzt hat, je Zelle fett die
+// Grösse mit Anzahl, darunter klein Artikelnummer und Datum; Name bleibt
+// beim seitlichen Rollen stehen; 🛒 legt den Artikel in die Bestellungen
+function Uebersicht({ liste, artikel, zu, katKopf, oeffnen, artikelNeu }) {
+  const spalten = STUECKE.filter((s) => liste.some((p) => traegt(p, s)));
+  const kurzDatum = (d) => { if (!d) return ""; const [y, m, t] = d.split("-"); return t + "." + m + "." + y.slice(2); };
+  return (
+    <>
+      <p className="es-gruppe__text">Nur angekreuzte Kleider. Fett die Grösse, darunter Artikel und wann zuletzt bezogen. Name antippen zum Bearbeiten, 🛒 zum Bestellen.</p>
+      <div className="bk__rollen bk__ueb-rollen">
+        <table className="tabelle bk__ueb">
+          <thead>
+            <tr><th className="bk__ueb-name">Name</th>{spalten.map((s) => <th key={s.k}>{s.t}</th>)}</tr>
+          </thead>
+          <tbody>
+            {nachKategorie(liste).map((p, i, alle) => {
+              const kat = p.kategorie || "";
+              const kopf = (i === 0 || (alle[i - 1].kategorie || "") !== kat) &&
+                katKopf(kat, alle.filter((x) => (x.kategorie || "") === kat).length, true, spalten.length + 1);
+              if (zu.includes(kat)) return kopf;
+              return [kopf,
+                <tr key={p.id}>
+                  <td className="bk__ueb-name"><button type="button" className="bk__ueb-person" onClick={() => oeffnen(p.id)}>{p.name || "(ohne Name)"}</button></td>
+                  {spalten.map((s) => {
+                    if (!traegt(p, s)) return <td key={s.k} className="bk__ueb-leer"></td>;
+                    const g = wert(p, s.k, "g"), n = wert(p, s.k, "n"), d = wert(p, s.k, "d"), a = wert(p, s.k, "a");
+                    const art = a && artikel.find((x) => artikelSchluessel(x) === a);
+                    return (
+                      <td key={s.k} title={[s.t, g && "Grösse " + g, artText(artikel, s, a), n && n + " Stück", d && "zuletzt bezogen " + datumCh(d)].filter(Boolean).join("\n")}>
+                        <div className="bk__ueb-oben"><b>{g || "?"}</b>{n && <span className="bk__ueb-anz">{n}×</span>}
+                          {art && <button type="button" className="bk__bestell" title={"Bestellen: " + art.bezeichnung} data-bk-bestellen-ueb={s.k}
+                            onClick={() => bkBestellen(art, { name: p.name, stueck: s.t, groesse: g, anzahl: +n || 1 }, artikelNeu)}>🛒</button>}</div>
+                        {(a || d) && <div className="bk__ueb-unten">{[art ? (art.nummer || art.bezeichnung) : a, kurzDatum(d)].filter(Boolean).join(" · ")}</div>}
+                      </td>);
+                  })}
+                </tr>];
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+// Bild auf höchstens „max“ Pixel verkleinern, als JPEG-data:-Adresse
+function verkleinern(datei, max) {
+  return new Promise((ok, nein) => {
+    const url = URL.createObjectURL(datei);
+    const img = new Image();
+    img.onload = () => {
+      const f = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/jpeg", 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); nein(new Error("Bild")); };
+    img.src = url;
   });
 }
