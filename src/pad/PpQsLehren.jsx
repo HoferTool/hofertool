@@ -48,6 +48,8 @@ export function lehrenVorgaben(zeilen) {
   return { wichtig: [...wichtig.values()], andere: [...andere.values()] };
 }
 
+const zeitKurz = (iso) => { const d = new Date(iso); return d.toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" }); };
+
 export const lehrenText = (l) => (l || []).map((x) => x.text + (x.nr && !String(x.text).includes(x.nr) ? " (" + x.nr + ")" : "")).join(" · ");
 
 const passt = (p, s) => !s || s.toLowerCase().split(/\s+/).every((w) => ((p.nr || "") + " " + pmText(p) + " " + (p.typ || "")).toLowerCase().includes(w));
@@ -100,7 +102,7 @@ function Wahl({ gleich, liste, empfohlen, jetzt, nehmen, zu, weg }) {
   );
 }
 
-function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
+function Fenster({ hoco, vorgaben, alt0, mitProtokoll, prodVisum, qs, fertig }) {
   const [liste, setListe] = useState(null);
   useEffect(() => { let weg = false; laden().then((l) => { if (!weg) setListe(l); }); return () => { weg = true; }; }, []);
   const lehren = vorgaben.wichtig.filter((v) => !v.stift);
@@ -175,20 +177,27 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, fertig }) {
       {offen === -2 ? <Wahl gleich={[]} liste={liste} empfohlen={() => false} jetzt={null}
         nehmen={(x) => { setExtra((g) => [...g, x]); setOffen(-1); }} weg={() => setOffen(-1)} /> : null}
 
+      {/* Stand der Bestätigungen (seit 1.1237.0): Produktion „✓ Ausgefüllt“, danach die QS */}
+      {prodVisum || qs ? <p className="ppl-stand klein" data-pplstand="">
+        {prodVisum ? <>Ausgefüllt: <b>{prodVisum}</b></> : "Noch nicht ausgefüllt"}
+        {qs ? <> · QS geprüft: <b>{qs.visum}</b>{qs.am ? " am " + zeitKurz(qs.am) : ""}</> : null}</p> : null}
+
       <div className="dialog__knoepfe">
         <button type="button" className="knopf knopf--still" data-nein="" onClick={() => fertig(null)}>Abbrechen</button>
         {mitProtokoll ? <button type="button" className="knopf" data-ppldruck="" onClick={() => ergebnis("drucken")}>🖨 Protokoll</button> : null}
         <button type="button" className="knopf knopf--haupt" data-pplok="" onClick={() => ergebnis("speichern")}>Speichern</button>
         <button type="button" className="knopf knopf--haupt" data-pplfertig="" title="Das von Hand ausgefüllte Protokoll mit Visum bestätigen" onClick={() => ergebnis("fertig")}>✓ Ausgefüllt</button>
+        {/* seit 1.1237.0 (Patrick 14. Dezember 2026: „PP QS soll auch QS bestätigen können, dass es gemacht wurde“) */}
+        <button type="button" className="knopf knopf--haupt ppl-qs" data-pplqs="" title="Die QS bestätigt mit ihrem Visum, dass die Prüfung gemacht wurde" onClick={() => ergebnis("qs")}>✓ QS geprüft</button>
       </div>
     </div>
   );
 }
 
-// Öffnet das Fenster; gibt { was: "speichern" | "drucken", liste } oder null zurück
-export function lehrenWaehlen({ hoco, zeilen, alt0, mitProtokoll }) {
+// Öffnet das Fenster; gibt { was: "speichern" | "drucken" | "fertig" | "qs", liste } oder null zurück
+export function lehrenWaehlen({ hoco, zeilen, alt0, mitProtokoll, prodVisum, qs }) {
   const vorgaben = lehrenVorgaben(zeilen);
-  return wertFenster(null, (fertig) => <Fenster hoco={hoco} vorgaben={vorgaben} alt0={alt0} mitProtokoll={mitProtokoll} fertig={fertig} />);
+  return wertFenster(null, (fertig) => <Fenster hoco={hoco} vorgaben={vorgaben} alt0={alt0} mitProtokoll={mitProtokoll} prodVisum={prodVisum} qs={qs} fertig={fertig} />);
 }
 
 // Merkt die Liste beim Auftrag, ohne die übrigen Werte der PP QS anzutasten

@@ -20280,3 +20280,10 @@ body.dunkel .erp-roh-filter[data-erp-roh-filter="aus"] { background: transparent
 .wn-liste { text-align: left; margin: 0 0 18px; padding-left: 22px; font-size: 16px; line-height: 1.45; }
 .wn-liste li { margin-bottom: 6px; }
 .wn-karte .knopf { background: #f2c230 !important; color: #3a2300 !important; border: 0; font-weight: 800; padding: 12px 26px; }
+
+/* 1.1237.0: PP QS, Bestätigung der QS (Pad-Fenster und Erstteil-Hinweis) */
+.pb-prod__qs { display: block; margin-top: 3px; color: #146c2e; }
+body.dunkel .pb-prod__qs { color: #8fe0a5 !important; }
+.ppl-stand { margin: 8px 0 0; }
+.ppl .dialog__knoepfe { flex-wrap: wrap; }
+.ppl .dialog__knoepfe .knopf { white-space: nowrap; flex: 1 1 auto; min-width: max-content; overflow: visible; }

@@ -32,12 +32,17 @@ export function ProdSelbstHinweis({ jobId, hoco }) {
   const le = p && p.werte && p.werte._lehren;
   const lehren = le && (le.liste || []).length
     ? <small className="pb-prod__lehren" data-pbprodlehren="">Benutzte Lehren: <b>{lehrenText(le.liste)}</b>{le.von ? " · " + le.von : ""}{le.am ? " · " + zeitText(le.am) : ""}</small> : null;
+  // seit 1.1237.0: Bestätigung der QS, dass die PP QS gemacht wurde
+  const q = p && p.werte && p.werte._qs;
+  const qs = q && q.visum
+    ? <small className="pb-prod__qs" data-pbprodqs="">✓ QS geprüft: <b>{q.visum}</b>{q.am ? " am " + zeitText(q.am) : ""}</small> : null;
   if (!p || !p.erledigt_am) {
     const st = p ? prodStand(p.werte, masse) : null;
     return <div className="pb-prod pb-prod--offen" id="pb-prod" data-pbprod="offen">
       <b>Prod-Selbstprüfung (PP QS): noch nicht erledigt</b>
       {st && st.ok + st.abw ? <small> · {st.ok + st.abw} von {st.gesamt} Massen abgehakt</small> : null}
       {lehren}
+      {qs}
     </div>;
   }
   const st = prodStand(p.werte, masse);
@@ -55,6 +60,7 @@ export function ProdSelbstHinweis({ jobId, hoco }) {
           </ul>
         : <small> · alle {st.gesamt} Masse i.O.</small>}
       {lehren}
+      {qs}
     </div>
   );
 }
@@ -62,6 +68,10 @@ export function ProdSelbstHinweis({ jobId, hoco }) {
 // Kurzer Vermerk für die Liste „anstehend“
 export function prodKurz(p) {
   if (!p) return "";
+  const q = p.werte && p.werte._qs && p.werte._qs.visum ? " · QS ✓ " + p.werte._qs.visum : "";
+  return prodKurzOhneQs(p) + q;
+}
+function prodKurzOhneQs(p) {
   const le = p.werte && p.werte._lehren && (p.werte._lehren.liste || []).length;
   if (!p.erledigt_am) return le ? " · PP QS Lehre ✓" : " · PP QS läuft";
   const abw = Object.values(p.werte || {}).filter((v) => v && !v.ok && String(v.ist || "").trim()).length;

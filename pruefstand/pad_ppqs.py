@@ -133,7 +133,24 @@ with sync_playwright() as p:
     if not opts: fehler.append("Keine Visa zur Wahl")
     elif not r or not r.get("erledigt_am") or r.get("visum") != opts[0]: fehler.append("Ausgefüllt nicht gespeichert: " + str(r and {k: r.get(k) for k in ("visum", "erledigt_am")}))
     if "Ausgefüllt" not in k.inner_text(): fehler.append("Kachel zeigt Ausgefüllt nicht: " + k.inner_text())
+    # Seit 1.1237.0: „✓ QS geprüft“, die QS bestätigt mit ihrem Kürzel
     k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
+    if "Ausgefüllt" not in pg.inner_text("[data-pplstand]"): fehler.append("Stand Ausgefüllt fehlt im Fenster")
+    pg.click("[data-pplqs]"); pg.wait_for_selector(".dialog-huelle select", timeout=5000)
+    sel = pg.locator(".dialog-huelle select").last
+    qopts = [o for o in sel.locator("option").evaluate_all("os => os.map(o => o.value)") if o]
+    if qopts: sel.select_option(qopts[0])
+    pg.locator(".dialog-huelle button", has_text="Bestätigen").last.click(); pg.wait_for_timeout(1000)
+    r = pg.evaluate("(jid) => (TEST.daten.prod_selbstpruefung || []).find(x => x.job_id === jid)", jid)
+    q = r and (r.get("werte") or {}).get("_qs")
+    if not qopts: fehler.append("Keine QS-Visa zur Wahl")
+    elif not q or q.get("visum") != qopts[0] or not q.get("am"): fehler.append("QS nicht gespeichert: " + str(q))
+    if r and len(((r.get("werte") or {}).get("_lehren") or {}).get("liste", [])) != 2: fehler.append("Lehren durch QS-Bestätigung verloren")
+    if r and r.get("visum") != opts[0]: fehler.append("Visum Produktion durch QS-Bestätigung verloren")
+    if "QS" not in k.inner_text(): fehler.append("Kachel zeigt QS nicht: " + k.inner_text())
+    k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
+    if "QS geprüft" not in pg.inner_text("[data-pplstand]"): fehler.append("Stand QS fehlt im Fenster")
+    pg.screenshot(path=os.environ.get("BILD4", "/tmp/ppqs-qs.png"))
     pg.click("[data-pplehren] [data-nein]"); pg.wait_for_timeout(300)
     pg.click("#pad [data-padzu]"); pg.wait_for_timeout(400)
     # QS stellt auf läuft: Meldung im Pad, Kachel wieder Art. Info
