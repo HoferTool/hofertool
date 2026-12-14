@@ -264,6 +264,10 @@ async function configLaden(schluessel, name) {
       .in("schluessel", schluessel), 6000, name);
     ((r && r.data) || []).forEach((x) => { werte[x.schluessel] = x.wert; });
   } catch (f) { /* leer lassen */ }
+  // Wann geladen: das Alter einer Meldung zählt ab hier, nicht ab „jetzt“.
+  // Sonst zeigt ein Tab, den der Browser schlafen gelegt hat, beim
+  // Zurückkommen fälschlich „meldet sich nicht“ (14. Dezember 2026).
+  Object.defineProperty(werte, "_geladen", { value: Date.now(), enumerable: false });
   return werte;
 }
 
@@ -272,8 +276,12 @@ function useNachsehen(laden) {
   const [auffrischen, setAuffrischen] = useState(0);
   const { daten } = useDaten(laden, [auffrischen]);
   useEffect(() => {
-    const t = setInterval(() => setAuffrischen((n) => n + 1), 60000);
-    return () => clearInterval(t);
+    const neu = () => setAuffrischen((n) => n + 1);
+    const t = setInterval(neu, 60000);
+    // Zurück auf der Seite: sofort frisch holen, nicht bis zu einer Minute alten Stand zeigen
+    const sichtbar = () => { if (document.visibilityState === "visible") neu(); };
+    document.addEventListener("visibilitychange", sichtbar);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", sichtbar); };
   }, []);
   return { daten, neu: () => setAuffrischen((n) => n + 1) };
 }
@@ -344,7 +352,7 @@ function DruckerFormular({ werte }) {
     alt.meldung(drucker ? "Drucker gespeichert. „Drucken“ fragt jetzt, wohin." : "Drucken über den Pool-Rechner ist aus.");
   };
 
-  const sek = st && st.gesehen ? (Date.now() - new Date(st.gesehen).getTime()) / 1000 : null;
+  const sek = st && st.gesehen ? ((werte._geladen || Date.now()) - new Date(st.gesehen).getTime()) / 1000 : null;
   return (
     <>
       <Zeile titel="Drucker Planbüro WBG" text="So heisst er auf dem Pool-Rechner. Leer = nur auf dem eigenen Gerät drucken.">
