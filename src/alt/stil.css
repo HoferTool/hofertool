@@ -20233,3 +20233,11 @@ body.dunkel .erp-partner-suche__liste li.markiert { background: #2f3d52; }
 .wi-knopf { width: 196px; height: 196px; font-size: 25px; }
 .wi-knopf span:last-child { font-size: 1em; }
 .wi-knopf__zeichen { font-size: 2.9em; }
+
+/* Rohmaterial-Filter in der Artikelsuche der Bestellung (seit 1.1231.0): kleiner Schalter oben rechts im Feld */
+.erp-feld--artnr { position: relative; }
+.erp-roh-filter { position: absolute; top: 0; right: 0; border: 1px solid #c9a227; background: #fff6d6; color: #6b5200;
+  border-radius: 9px; font-size: 11px; line-height: 1.4; padding: 0 7px; cursor: pointer; white-space: nowrap; max-width: 70%; overflow: hidden; text-overflow: ellipsis; }
+.erp-roh-filter[data-erp-roh-filter="aus"] { background: transparent; border-color: #aab; color: #556; }
+body.dunkel .erp-roh-filter { background: #4a3d10; border-color: #c9a227; }
+body.dunkel .erp-roh-filter[data-erp-roh-filter="aus"] { background: transparent; border-color: #667; }
