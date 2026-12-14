@@ -60,6 +60,10 @@ with sync_playwright() as p:
     pruefe(pg.locator(".schreibleiste__zeichengruppe").is_visible(), "Zeichen Ø und ± bei den Farben")
     pg.locator(".schreibleiste__zeichen[title^=Plus]").tap(); pg.keyboard.type("1 ")
     pg.locator(".schreibleiste__zeichen[title^=Durch]").tap(); pg.keyboard.type("8")
+    # Aufzählung (1.1241.0): Knopf setzt • vorne an die Zeile
+    pruefe(pg.locator(".schreibleiste [data-sl-liste]").count() == 2, "Knöpfe Aufzählung in der Leiste")
+    pg.locator(".schreibleiste [data-sl-liste=punkt]").tap(); pg.wait_for_timeout(100)
+    pruefe(fe.inner_text().startswith("• "), "Aufzählungspunkt vorne an der Zeile")
     pg.screenshot(path="s_schreibleiste_pad.png")
     pg.locator(".dialog [data-ja]").click(); pg.wait_for_timeout(1200)
     gesp = [x for x in pg.evaluate("() => TEST.daten.hoco_type_data.map(x => x.pad_info)") if x and "Ø8" in x]

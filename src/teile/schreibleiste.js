@@ -28,6 +28,7 @@
 import { alt } from "../bruecke.jsx";
 import { ZEICHEN, FORM_LAGE } from "./zeichenListe.js";
 import { markierBlaseAnbinden } from "./markierBlase.js";
+import { aufzaehlung, aufzaehlungEnter, aufzSvg, AUFZ_KNOEPFE } from "./aufzaehlung.js";
 const TEXT_TYPEN = new Set(["text", "search", ""]);
 const FARBEN = [["Schwarz", null, "#000000"], ["Rot", "#e03030"], ["Blau", "#1f5fd6"], ["Grün", "#1a8f3c"], ["Orange", "#e07a00"]];
 // Flächen, deren Inhalt FettText.jsx mit Farbe und Grösse speichert
@@ -174,6 +175,20 @@ export function schreibleisteAnbinden(d) {
     feld.dispatchEvent(new w.Event("input", { bubbles: true }));
   }
 
+  // Aufzählung • bzw. 1. 2. 3. (seit 1.1241.0, teile/aufzaehlung.js)
+  function aufzaehlen(art) {
+    if (!feld) return;
+    let r = gemerkt && feld.contains(gemerkt.commonAncestorContainer) ? gemerkt : null;
+    if (!r) {
+      const sel = d.getSelection();
+      if (sel && sel.rangeCount && feld.contains(sel.getRangeAt(0).commonAncestorContainer)) r = sel.getRangeAt(0);
+    }
+    if (!r) { meldung("Zuerst ins Feld tippen oder Zeilen markieren, dann die Aufzählung wählen."); return; }
+    if (d.activeElement !== feld) feld.focus({ preventScroll: true });
+    const neu = aufzaehlung(feld, r, art);
+    if (neu) gemerkt = neu.cloneRange();
+  }
+
   function knopf(text, titel, tun, klasse) {
     const b = d.createElement("button");
     b.type = "button";
@@ -246,6 +261,11 @@ export function schreibleisteAnbinden(d) {
     zahlFeld = zahl;
     fmt.appendChild(knopf("Normal", "Grösse wieder normal", () => formatieren({ groesse: null })));
     AUSR.forEach(([a, titel, breiten]) => fmt.appendChild(knopf(ausrSvg(a, breiten), titel, () => ausrichten(a), "schreibleiste__ausr")));
+    AUFZ_KNOEPFE.forEach(([a, titel]) => {
+      const b = knopf(aufzSvg(a), titel, () => aufzaehlen(a), "schreibleiste__liste");
+      b.setAttribute("data-sl-liste", a);
+      fmt.appendChild(b);
+    });
     const zg = d.createElement("span");
     zg.className = "schreibleiste__zeichengruppe";
     zg.innerHTML = '<span class="schreibleiste__titel">Zeichen</span>';
@@ -332,6 +352,11 @@ export function schreibleisteAnbinden(d) {
   w.addEventListener("resize", neuLegen, { passive: true });
   if (w.visualViewport) w.visualViewport.addEventListener("resize", neuLegen);
   d.addEventListener("input", neuLegen, true);
+  // Enter in einer Aufzählung: nächste Zeile gleich mit Zeichen
+  d.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.defaultPrevented || e.shiftKey || !feld || !format || !feld.contains(e.target)) return;
+    if (aufzaehlungEnter(feld)) e.preventDefault();
+  });
 }
 
 if (typeof document !== "undefined") schreibleisteAnbinden(document);

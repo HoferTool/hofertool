@@ -14131,7 +14131,7 @@ body.dunkel .pl-todo__weg:hover * , body.dunkel .pl-todo__weg:hover { color: #ff
   border: 2px solid var(--linie-stark); border-radius: 6px; background: #fff; color: #334; cursor: pointer; }
 .eba-pf-ausr button.aktiv { background: #1f6feb; border-color: #1f6feb; color: #fff; }
 body.dunkel .eba-pf-ausr button { background: #1d2733; }
-.schreibleiste__ausr { display: inline-flex; align-items: center; justify-content: center; }
+.schreibleiste__ausr, .schreibleiste__liste { display: inline-flex; align-items: center; justify-content: center; }
 
 /* HOFERCAM: alle Knöpfe über dem NC-Code vorne gleich neben „Werkzeug“
    (seit 1.579.1, Wunsch Patrick 16. November 2026: „bring alle Buttons
@@ -20355,3 +20355,7 @@ body.dunkel .bk__haken.an { background: var(--marke); }
   .bk__stueck, .bk__zeile > span:last-child { grid-column: 1 / -1; }
 }
 .bk__archiv { opacity: .7; }
+
+/* Aufzählung • / 1. 2. 3. in der Farbpalette (1.1241.0) */
+.aufz-zeichen { display: inline-flex; align-items: center; }
+.eba-pf-liste { margin-left: 2px; }

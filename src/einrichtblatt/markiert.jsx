@@ -13,6 +13,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { ZEICHEN, FORM_LAGE } from "../teile/zeichenListe.js";
+import { aufzaehlung, aufzaehlungEnter, aufzSvg, AUFZ_KNOEPFE } from "../teile/aufzaehlung.js";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const gleich = (s) => String(s == null ? "" : s).replace(/ /g, " ").replace(/\r/g, "").trim();
@@ -195,6 +196,19 @@ export function zeichenEinsetzen(z, feld) {
   return true;
 }
 
+// Aufzählung mit • oder 1. 2. 3. (seit 1.1241.0, teile/aufzaehlung.js)
+// an der Zeile mit der Schreibmarke bzw. den markierten Zeilen
+export function aufzaehlen(art, feld) {
+  const g = gemerkt;
+  if (!g || !g.el.isConnected || (feld && g.el !== feld)) return false;
+  if (g.el.hasAttribute("data-nur-lesen") || !g.el.contains(g.range.commonAncestorContainer)) return false;
+  g.el.focus({ preventScroll: true });
+  const r = aufzaehlung(g.el, g.range, art);
+  if (!r) return false;
+  gemerkt = { el: g.el, range: r.cloneRange() };
+  return true;
+}
+
 // Grösse an der Markierung in Punkten, für − und +
 export function markierteGroesse(feld, start = 12) {
   const g = markierung(feld);
@@ -302,7 +316,9 @@ export function RichFeld({ text, html, aendern, einzeilig, nurLesen, className, 
       }
       if (e.key !== "Enter") return;
       e.preventDefault();
-      if (!einzeilig) document.execCommand("insertLineBreak");
+      if (einzeilig) return;
+      // in einer Aufzählung geht es mit dem nächsten Zeichen weiter
+      if (!aufzaehlungEnter(e.currentTarget)) document.execCommand("insertLineBreak");
     }}
     onPaste={(e) => {
       e.preventDefault();
@@ -360,6 +376,12 @@ export function MarkierLeiste({ ohneMarkierung, hinweis, feld, start = 12, min =
         {AUSR_KNOEPFE.map(([a, titel]) => <button key={a} type="button" title={titel} aria-label={titel}
           data-pf-ausr-knopf={a} onMouseDown={behalten} onClick={() => ausrichten(a)}><AusrZeichen a={a} /></button>)}
       </span>
+      <span className="eba-pf-ausr eba-pf-liste" data-pf-liste="">
+        {AUFZ_KNOEPFE.map(([a, titel, zeichen]) => <button key={a} type="button" title={titel} aria-label={titel}
+          data-pf-liste-knopf={a} onMouseDown={behalten}
+          onClick={() => { if (!aufzaehlen(a, feld)) alt.meldung("Zuerst ins Feld tippen oder Zeilen markieren, dann die Aufzählung wählen.", "warn"); }}>
+          <AufzZeichen a={a} /></button>)}
+      </span>
       <span className="eba-pf-zeichen" data-pf-zeichen="">
         <span>Zeichen</span>
         {ZEICHEN.map(([z, titel]) => <button key={z} type="button"
@@ -413,6 +435,10 @@ export function AusrZeichen({ a }) {
   return <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
     {[0, 1, 2, 3].map((i) => <rect key={i} x={x(i)} y={1 + i * 3.4} width={[14, 9, 14, 9][i]} height="1.8" rx=".9" fill="currentColor" />)}
   </svg>;
+}
+
+function AufzZeichen({ a }) {
+  return <span className="aufz-zeichen" dangerouslySetInnerHTML={{ __html: aufzSvg(a) }} />;
 }
 
 // Text mit Formatierung als HTML zum Hineinsetzen (gültig oder nur Text)
