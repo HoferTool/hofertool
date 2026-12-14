@@ -18,9 +18,11 @@ const SCHUH = ["35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45",
 // Artikel für Hoodie und Jacke bei BRW
 export const ARTIKEL = [
   ["536292", "Sweatjacke STENSO Remo, navy blau"],
-  ["536918", "Basic Hoody Full Zip CLIQUE 021034 dark navy"],
-  ["598368", "Basic Cardigan CLIQUE 021038 dunkel marine"],
-  ["599421", "Fleecejacke PAYPER Norway navy blau"],
+  // Archiv seit 1.1240.0 (Patrick 14. Dezember 2026: „mach das ins
+  // Archiv“): nicht mehr zur Auswahl, nur noch bei Personen, die sie haben
+  ["536918", "Basic Hoody Full Zip CLIQUE 021034 dark navy", true],
+  ["598368", "Basic Cardigan CLIQUE 021038 dunkel marine", true],
+  ["599421", "Fleecejacke PAYPER Norway navy blau", true],
 ];
 // Shorts Planam Norrit: Grösse → BRW-Artikelnummer
 export const SHORTS_NR = [["XS", "SP439414"], ["S", "SP439925"], ["M", "SP439926"], ["L", "SP440571"]];

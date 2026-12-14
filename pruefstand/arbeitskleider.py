@@ -45,6 +45,9 @@ with sync_playwright() as p:
     pruefe("Cora: ohne Häkchen keine Zeilen", pg.locator(".bk__zeile[data-stueck]").count() == 0)
     pg.locator("#bk-x-tshirt").check(); pg.wait_for_timeout(400)
     pg.locator("#bk-x-shorts").check(); pg.wait_for_timeout(400)
+    pg.locator("#bk-x-hoodie").check(); pg.wait_for_timeout(400)
+    pruefe("Auswahl ohne Archiv-Artikel", pg.locator("#bk-hoodie-a option").count() == 2)
+    pg.locator("#bk-x-hoodie").uncheck(); pg.wait_for_timeout(400)
     pruefe("Häkchen gespeichert", pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b3').daten.tshirt.x") == True)
     pg.select_option("#bk-tshirt-g", "XL"); pg.wait_for_timeout(500)
     d = pg.evaluate("TEST.daten.berufskleider.find(x => x.id === 'b3').daten")
@@ -76,6 +79,7 @@ with sync_playwright() as p:
     pruefe("kein Reiter Summen", pg.locator("[data-bk-teil='summen']").count() == 0)
     pg.locator("[data-bk-teil='nummern']").click(); pg.wait_for_timeout(300)
     pruefe("Bestellnummern", "Texova" in pg.inner_text(".bk__nummern"))
+    pruefe("Archiv mit drei Artikeln", pg.locator(".bk__archiv tbody tr").count() == 3 and "599421" in pg.inner_text(".bk__archiv"))
 
     # Neue Person und entfernen
     pg.locator("[data-bk-teil='erfassen']").click(); pg.wait_for_timeout(200)

@@ -20354,3 +20354,4 @@ body.dunkel .bk__haken.an { background: var(--marke); }
   .bk__zeile { grid-template-columns: 1fr 1fr; }
   .bk__stueck, .bk__zeile > span:last-child { grid-column: 1 / -1; }
 }
+.bk__archiv { opacity: .7; }

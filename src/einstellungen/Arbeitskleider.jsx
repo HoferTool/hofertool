@@ -178,7 +178,11 @@ export default function Arbeitskleider() {
           </table>
           <table className="tabelle">
             <thead><tr><th>Hoodie / Jacke (BRW)</th><th>BRW Art.</th></tr></thead>
-            <tbody>{ARTIKEL.map(([nr, t]) => <tr key={nr}><td>{t}</td><td>{nr}</td></tr>)}</tbody>
+            <tbody>{ARTIKEL.filter((a) => !a[2]).map(([nr, t]) => <tr key={nr}><td>{t}</td><td>{nr}</td></tr>)}</tbody>
+          </table>
+          <table className="tabelle bk__archiv">
+            <thead><tr><th>Archiv Hoodie / Jacke (nicht mehr bestellen)</th><th>BRW Art.</th></tr></thead>
+            <tbody>{ARTIKEL.filter((a) => a[2]).map(([nr, t]) => <tr key={nr}><td>{t}</td><td>{nr}</td></tr>)}</tbody>
           </table>
           <div className="bk__stick"><b>HOCO Stick</b>{STICK.map((z) => <div key={z}>{z}</div>)}</div>
         </div>
@@ -197,12 +201,13 @@ function Bearbeiten({ p, feldAendern, nameAendern, entfernen }) {
     if (fk === "n") return <input key={id + v} id={id} aria-label={s.t + " Anzahl"} type="number" min="0" step="1" inputMode="numeric" placeholder="–" defaultValue={v} onBlur={(e) => { if (e.target.value !== v) weiter(e); }} />;
     if (fk === "d") return <input id={id} aria-label={s.t + " zuletzt bezogen"} type="date" value={v} onChange={weiter} />;
     if (fk === "a" && s.artikel) {
+      // Archivierte nur, wenn die Person ihn schon hat
       const bekannt = ARTIKEL.some((a) => a[0] === v);
       return (
         <select id={id} aria-label={s.t + " Art"} value={v} onChange={weiter}>
           <option value="">–</option>
           {v && !bekannt && <option value={v}>{v}</option>}
-          {ARTIKEL.map(([nr, t]) => <option key={nr} value={nr}>{nr} · {t}</option>)}
+          {ARTIKEL.filter((a) => !a[2] || a[0] === v).map(([nr, t, archiv]) => <option key={nr} value={nr}>{nr} · {t}{archiv ? " (Archiv)" : ""}</option>)}
         </select>);
     }
     if (fk === "a") return <input key={id + v} id={id} aria-label={s.t + " Art"} type="text" placeholder="z. B. Farbe, Modell" defaultValue={v} onBlur={(e) => { if (e.target.value.trim() !== v) feldAendern(p, s.k, fk, e.target.value.trim()); }} />;
