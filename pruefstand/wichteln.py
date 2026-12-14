@@ -32,7 +32,7 @@ with sync_playwright() as p:
     k = pg.locator("[data-wi='knopf']")
     pruefe(k.count() == 1, "Knopf in der Anzeige")
     b = k.bounding_box()
-    # Seit 1.1230.0 in der Mitte der Spiele (Tafel 960/774), grösser
+    # Seit 1.1232.0 in der Mitte der Spiele (Tafel 960/774), grösser
     tb = pg.locator(".ib-voll .ib-blatt").bounding_box(); f = tb["width"] / 1920
     pruefe(abs(b["x"] + b["width"] / 2 - (tb["x"] + 960 * f)) < 3 and abs(b["y"] + b["height"] / 2 - (tb["y"] + 774 * f)) < 3
            and abs(b["width"] - 196 * f) < 2, "Knopf unten mittig: %s" % b)

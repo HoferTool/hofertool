@@ -132,6 +132,10 @@ begin
   if exists (select 1 from pg_proc where proname = 'gw_bestell_lieferungen') then
     erg := erg || gw_bestell_lieferungen();
   end if;
+  -- und die Lieferanschriften der Lieferanten und neue Versand-Kürzel (sql/erp-lieferanten-lieferanschriften.sql, seit 1.1230.0)
+  if exists (select 1 from pg_proc where proname = 'gw_lieferanschriften') then
+    erg := erg || gw_lieferanschriften();
+  end if;
   return erg;
 end $$;
 revoke all on function public.gewatec_fa_buchungen() from public, anon;

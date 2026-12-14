@@ -752,7 +752,7 @@ function Anzeige({ huelle, mass, melden }) {
   // der Mitte des Pausenraums, dahinter PIN und Drehrad (Wichteln.jsx)
   const [wichteln, setWichteln] = useState(false);
   const wichtelZu = useCallback(() => setWichteln(false), []);
-  // Seit 1.1229.2 grösser, seit 1.1230.0 in der Mitte der Spiele, die
+  // Seit 1.1229.2 grösser, seit 1.1232.0 in der Mitte der Spiele, die
   // rundherum stehen (Patrick 14. Dezember 2026): Lage in Punkten der
   // Tafel (1920 × 1080), umgerechnet auf die eingepasste Tafel
   const [wichtelLage, setWichtelLage] = useState(null);

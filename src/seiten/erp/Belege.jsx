@@ -1139,15 +1139,45 @@ function KopfAnsicht({ d, b }) {
   </>;
 }
 
+// Rohmaterial-Lieferanten: bisher nur Rohmaterial bestellt (mindestens eine Position, kein anderer Artikel).
+// Die Daten sind sauber getrennt (Notz, Steeltec, Wieland … nur Rohmaterial; Galvaniker nur Hofer-Artikel).
+const rohLiefCache = new WeakMap();
+function rohLieferanten(d) {
+  let m = rohLiefCache.get(d.belege);
+  if (m) return m;
+  const je = new Map();
+  for (const b of d.belege) {
+    if (b.typ !== "bestellung" || !b.partner_id) continue;
+    const arten = je.get(b.partner_id) || new Set();
+    for (const p of d.posJe.get(b.id) || []) { const a = d.artikelMap.get(p.artikel_id); if (a) arten.add(a.art); }
+    je.set(b.partner_id, arten);
+  }
+  m = new Set([...je].filter(([, arten]) => arten.size === 1 && arten.has("rohmaterial")).map(([id]) => id));
+  rohLiefCache.set(d.belege, m);
+  return m;
+}
+// Artikelsuche in der Bestellung nur mit Rohmaterial (seit 1.1231.0, Patrick 14. Dezember 2026: „bei der
+// artikelsuche für die bestellung rohmaterial, möchte ich das nur rohmaterial artikel angezeigt werden“):
+// bei Bestellart Rohmaterial, oder ohne Bestellart, wenn beim Lieferanten bisher nur Rohmaterial bestellt wurde
+export function nurRohmaterial(d, typ, kopfDaten, partnerId) {
+  if (typ !== "bestellung") return false;
+  const art = (kopfDaten || {}).bestellart;
+  if (art) return art === "rohmaterial";
+  return !!partnerId && rohLieferanten(d).has(partnerId);
+}
+
 // Artikel per Eingabe mit Vorschlägen: bei tausenden Artikeln ist eine Auswahl zu lang
 let listenNr = 0;
-function ArtikelWahl({ d, wert, setzen, gesperrt, aussen }) {
+function ArtikelWahl({ d, wert, setzen, gesperrt, aussen, nurRoh }) {
   const [nr] = useState(() => "erp-art-" + (++listenNr));
   const a = d.artikelMap.get(wert);
   // Im Feld steht nur die Artikel-Nr., die übrigen Angaben in eigenen Feldern daneben
   // (Wunsch Patrick 25. November 2026); die Vorschläge zeigen weiter Nr. und Bezeichnung
   const [text, setText] = useState(a ? a.nr : "");
-  const liste = d.artikel.filter((x) => x.aktiv).slice(0, 5000);
+  // „alle zeigen“ hebt den Rohmaterial-Filter für dieses Feld auf
+  const [alle, setAlle] = useState(false);
+  const filter = nurRoh && !alle;
+  const liste = d.artikel.filter((x) => x.aktiv && (!filter || x.art === "rohmaterial" || x.id === wert)).slice(0, 5000);
   // Rohmaterial mit Werkstoff-Nr. im Vorschlag, damit man auch nach „1.0737“ suchen kann
   // (seit 1.1201.0, Patrick 12. Dezember 2026: „ich will in der bestellung auch nach der werkst nr suchen können“)
   const vorschlag = (x) => {
@@ -1163,6 +1193,9 @@ function ArtikelWahl({ d, wert, setzen, gesperrt, aussen }) {
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); artikelFensterOeffnen(d, aussen, a); }}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); artikelFensterOeffnen(d, aussen, a); } }}>Artikel-Nr.</span>
         : <span>Artikel-Nr.</span>}
+      {nurRoh && !gesperrt && <button type="button" className="erp-roh-filter" data-erp-roh-filter={filter ? "an" : "aus"}
+        title={filter ? "Es werden nur Rohmaterial-Artikel vorgeschlagen. Tippen zeigt alle Artikel." : "Tippen zeigt wieder nur Rohmaterial."}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAlle(!alle); }}>{filter ? "nur Rohmaterial ✕" : "alle Artikel · nur Rohmaterial?"}</button>}
       <input list={nr} value={text} disabled={gesperrt} data-erp-feld="artikel" placeholder="Nr. tippen …"
         onChange={(e) => {
           const v = e.target.value;
@@ -1215,6 +1248,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
   }, []);
   const typ = kopf.typ;
   const preis = mitPreis(typ);
+  const nurRoh = nurRohmaterial(d, typ, kopf.daten, kopf.partner_id);
   // Aufträge und Bestellungen: Menge und Termin kommen aus dem Lieferplan (seit 1.1191.0)
   const lpModus = mitLp(typ);
   const kw = kwKunde(d, kopf.partner_id);
@@ -1303,7 +1337,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
                 onClick={() => setPos((l) => l.filter((_, j) => j !== i))}>✕</button>
             </div>
             <div className="erp-liste__zeile">
-              <ArtikelWahl d={d} wert={p.artikel_id} setzen={(w) => setzen(i, "artikel_id", w)} gesperrt={gesperrt} aussen={aussen} />
+              <ArtikelWahl d={d} wert={p.artikel_id} setzen={(w) => setzen(i, "artikel_id", w)} gesperrt={gesperrt} aussen={aussen} nurRoh={nurRoh} />
               <ArtikelAngaben a={d.artikelMap.get(p.artikel_id)} idx={p.id && p.artikel_id === (d.posMap.get(p.id) || {}).artikel_id ? posIdx(d, p) : (d.artikelMap.get(p.artikel_id) || {}).idx} />
             </div>
             <div className="erp-liste__zeile">
@@ -1526,7 +1560,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
     <KF label="Position" nurLesen wert={p.pos} />
     {artGesperrt
       ? <KF label="Artikel" nurLesen wert={a ? artikelIdxText(a, posIdx(d, p)) : p.text || "freie Position"} menue={artMenue} />
-      : <ArtikelWahl d={d} wert={w.artikel_id} setzen={set("artikel_id")} aussen={aussen} />}
+      : <ArtikelWahl d={d} wert={w.artikel_id} setzen={set("artikel_id")} aussen={aussen} nurRoh={nurRohmaterial(d, b.typ, b.daten, b.partner_id)} />}
     <KF label="Matchcode" nurLesen wert={(d.artikelMap.get(w.artikel_id) || {}).bezeichnung || ""} />
     {(() => {
       const na = d.artikelMap.get(w.artikel_id);
