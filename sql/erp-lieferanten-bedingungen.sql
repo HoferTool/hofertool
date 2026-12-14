@@ -17,7 +17,8 @@ alter table public.erp_bedingungen drop constraint if exists erp_bedingungen_art
 alter table public.erp_bedingungen add constraint erp_bedingungen_art_check
   check (art in ('liefer', 'zahlung', 'versand'));
 
-insert into public.erp_bedingungen (art, code, text) values
+-- seit sql/erp-lieferanten-lieferanschriften.sql (14.12.2026) tragen sie die Gewatec-Kürzel: dann nichts mehr eintragen
+insert into public.erp_bedingungen (art, code, text) select * from (values
   ('versand', '03', 'Lieferung überbracht'), ('versand', '04', 'an Blumenhaus, Kyburg'),
   ('versand', '05', 'an Galvano Wullimann, 2545 Selzach'), ('versand', '06', 'an Liechti AG, 3172 Niederwangen'),
   ('versand', '07', 'an WBC Härterei, 8608 Bubikon'), ('versand', '08', 'Lieferung abgeholt'),
@@ -32,6 +33,8 @@ insert into public.erp_bedingungen (art, code, text) values
   ('versand', '25', 'via Planzer Trasporti SA, 6934 Bioggio'), ('versand', '26', 'via Schenker Storen, Schönenwerd'),
   ('versand', '27', 'abgeholt per Camion Ferag'), ('versand', '28', 'per SpediFux'),
   ('versand', '29', 'abgeholt'), ('versand', '30', 'per DHL')
+) v(art, code, text)
+where not exists (select 1 from public.erp_bedingungen b where b.art = 'versand' and b.code = 'LÜ')
 on conflict (art, code) do update set text = excluded.text;
 
 -- 2a. Lieferbedingung aus dem Gewatec-Lieferantenstamm (Lieferanten-Code → Gewatec-Nummer)
