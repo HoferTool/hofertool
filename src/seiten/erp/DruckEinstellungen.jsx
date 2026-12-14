@@ -8,8 +8,12 @@
 //  (seit 1.1225.0) Briefkopf ja/nein.
 //  Leer heisst „wie darüber“ (Person → Gruppe → Standard, druckEinst.js).
 //  Alle mit ERP-Zugang (seit 1.1209.1, vorher nur Admins); gespeichert in app_config „erp_druck“.
+//  Seit 1.1232.0 öffnet das Fenster auf der eigenen Person statt auf „Alle“
+//  (Patrick 14. Dezember 2026: am Spedi-PC mit Ivianos Login den Lieferschein
+//  eingestellt, danach war es bei Patrick auch so, weil es unter „Alle“ landete).
+//  Wer „Alle“ speichert, wird einmal gefragt.
 // =================================================================
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { GFenster } from "./Stamm.jsx";
@@ -54,13 +58,16 @@ function DruckEinstellungen({ zu }) {
   const [gruppen, setGruppen] = useState([]);
   const [leute, setLeute] = useState([]);
   const [pool, setPool] = useState(null);
-  const [wahl, setWahl] = useState("standard");
+  // Eigene Person zuerst: Einstellungen sollen pro Benutzer gelten, „Alle“ nur bewusst
+  const eigen = (alt.profil && alt.profil.id) ? "p:" + alt.profil.id : "standard";
+  const [wahl, setWahl] = useState(eigen);
+  const standardVorher = useRef("{}"); // gespeicherter Stand von „Alle“, um Änderungen daran zu erkennen
   const [zeilen, setZeilen] = useState({});
   const [geaendert, setGeaendert] = useState(false);
   const [speichert, setSpeichert] = useState(false);
 
   useEffect(() => {
-    druckEinstLaden(true).then((x) => { setE(kopie(x)); setZeilen(kopie(stufeHolen(x, "standard"))); });
+    druckEinstLaden(true).then((x) => { setE(kopie(x)); setZeilen(kopie(stufeHolen(x, eigen))); standardVorher.current = JSON.stringify(x.standard || {}); });
     gruppenLaden().then((g) => setGruppen(g || []), () => {});
     poolDruckLaden(true).then(setPool, () => {});
     alt.db.from("profiles").select("id, full_name, email, role").then((r) => {
@@ -83,11 +90,18 @@ function DruckEinstellungen({ zu }) {
     setGeaendert(true);
   };
   const speichern = async () => {
+    const neu = stufeSetzen(kopie(e), wahl, zeilen);
+    // Nachfragen nur, wenn sich „Alle“ wirklich ändert (auch wenn danach eine andere Stufe gewählt ist)
+    if (JSON.stringify(neu.standard || {}) !== standardVorher.current) {
+      const ok = await alt.nachfragen({ titel: "Für alle speichern?",
+        text: "Diese Einstellungen gelten dann für alle, die keine eigene haben. Nur für dich: oben bei „Gilt für“ deinen Namen wählen.",
+        bestaetigen: "Für alle speichern" });
+      if (!ok) return;
+    }
     setSpeichert(true);
     try {
-      const neu = stufeSetzen(kopie(e), wahl, zeilen);
       await druckEinstSpeichern(neu);
-      setE(neu); setGeaendert(false);
+      setE(neu); setGeaendert(false); standardVorher.current = JSON.stringify(neu.standard || {});
       alt.meldung("Druckeinstellungen gespeichert.", "gut");
     } catch (f) { alt.meldung("Speichern ging nicht: " + ((f && f.message) || f), "fehler"); }
     setSpeichert(false);
