@@ -16,7 +16,7 @@
 // =================================================================
 import { logoGroesse } from "./EmpfangKopf.jsx";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { wichtelZeit } from "./wichtelZeit.js";
+import { wichtelZeit, winterZeit } from "./wichtelZeit.js";
 // Wichtel-Drehrad (Dezember 2026) erst laden, wenn es jemand öffnet
 const Wichteln = lazy(() => import("./Wichteln.jsx"));
 const Winter = lazy(() => import("./Winter.jsx"));
@@ -800,7 +800,7 @@ function Anzeige({ huelle, mass, melden }) {
           onClick={() => setWichteln(true)}><span className="wi-knopf__zeichen">🎁</span><span>Wichteln</span></button>
       )}
       {wichteln && <Suspense fallback={null}><Wichteln zu={wichtelZu} /></Suspense>}
-      {mass.id === "pausenraum" && wichtelZeit() && !schoner && <Suspense fallback={null}><Winter huelle={huelle} /></Suspense>}
+      {mass.id === "pausenraum" && winterZeit() && !schoner && <Suspense fallback={null}><Winter huelle={huelle} /></Suspense>}
     </div>
   );
 }

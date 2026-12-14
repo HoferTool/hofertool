@@ -85,6 +85,16 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
     pruefe(pg.locator(".wi-huelle").count() == 0 and pg.locator(".ib-voll--pausenraum").count() == 1, "Escape schliesst nur das Wichteln")
     pruefe(not pf, "keine Seitenfehler: %s" % pf[:3])
+    # Ab Freitag, 18. Dezember 2026, 22:00 ist der Knopf weg, der Schnee bleibt
+    pg = br.new_context(viewport={"width": 1920, "height": 1080}).new_page()
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=MIT))
+    for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
+        pg.route(u, lambda r: r.abort())
+    pg.clock.set_system_time(datetime(2026, 12, 18, 22, 1))
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded"); pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1000)
+    pg.evaluate("location.hash='#/pausenraum'"); pg.wait_for_selector(".ib-gestalten--pausenraum"); pg.wait_for_timeout(500)
+    pg.click("[data-ib='anzeige']"); pg.wait_for_selector(".ib-voll--pausenraum"); pg.wait_for_timeout(1000)
+    pruefe(pg.locator("[data-wi='knopf']").count() == 0 and pg.locator("[data-ib='winter']").count() == 1, "nach 18.12. 22:00 kein Knopf, Schnee bleibt")
     br.close()
 
 print("Fehler:", "keine" if not fehler else len(fehler))
