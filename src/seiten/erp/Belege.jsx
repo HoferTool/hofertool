@@ -2096,14 +2096,25 @@ async function faErstellen(d, b, aussen) {
   const p = pos.find((x) => x.id === w.pos);
   const a = d.artikelMap.get(p.artikel_id);
   if (!a) { alt.meldung("Den Artikel dieser Position gibt es nicht mehr im HOFER-ERP.", "warn"); return; }
+  // Arbeitsplan vor dem Anlegen anpassen (seit 1.1250.0, Patrick 15. Dezember 2026: „egal wo“)
+  const { arbeitsplanAnpassen, apGeaendert } = await import("../../planwand/FaArbeitsplan.jsx");
+  const apArt = a.arbeitsplan || [];
+  const apFa = await arbeitsplanAnpassen({ titel: "Arbeitsplan für den FA · " + (a.nr || ""), ap: apArt, bestaetigen: "Erstellen",
+    text: mengeText(zahl(w.menge)) + ". Arbeitsgänge prüfen und bei Bedarf anpassen, dann „Erstellen“." });
+  if (!apFa) return;
   const fa = await tun(async () => {
     const kopf = await einfuegen("erp_belege", { typ: "fertigung", nr: naechsteBelegNr(d, "fertigung"), partner_id: b.partner_id,
-      datum: heute(), bezug_id: b.id, daten: { ap: (a.arbeitsplan || []).map((x) => ({ ...x, erledigt_am: null })) } });
+      datum: heute(), bezug_id: b.id, daten: { ap: apFa.map((x) => ({ ...x, erledigt_am: null })),
+        ...(apGeaendert(apArt, apFa) ? { ap_angepasst: true } : {}) } });
     await einfuegen("erp_positionen", { beleg_id: kopf.id, pos: 10, artikel_id: a.id, menge: zahl(w.menge), einheit: p.einheit,
       termin: w.termin || null, bezug_id: p.id, daten: {} });
     return kopf;
   }, "Fertigungsauftrag erstellt.");
-  if (fa) { const n = await allesLaden(); aussen(); belegOeffnen(n, aussen, n.belegMap.get(fa.id)); }
+  if (fa) {
+    const n = await allesLaden(); aussen(); belegOeffnen(n, aussen, n.belegMap.get(fa.id));
+    // Gleich die WBG dazu (seit 1.1250.0, Patrick 15. Dezember 2026)
+    try { await (await import("../../planwand/faDrucken.js")).wbgZumFa(fa.nr); } catch (_) { /* Meldung kommt von dort */ }
+  }
 }
 
 // Bestand eines Artikels als Auswahl. Nur genau dieser Artikel samt Index:

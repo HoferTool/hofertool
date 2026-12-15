@@ -86,6 +86,12 @@ export async function faAusPlanwand(auftrag, idx) {
   if (!w) return null;
   const menge = zahl(w.menge);
   if (!(menge > 0)) { alt.meldung("Bitte eine Menge über 0 eingeben.", "warn"); return null; }
+  // Danach der Arbeitsplan zum Anpassen (seit 1.1250.0, Patrick 15. Dezember 2026: „wenn man auf fa
+  // erstellen drückt, egal wo, soll noch ein fenster mit dem arbeitsplan aufgehen“)
+  const { arbeitsplanAnpassen, apGeaendert } = await import("./FaArbeitsplan.jsx");
+  const apFa = await arbeitsplanAnpassen({ titel: "Arbeitsplan für den FA · " + hoco,
+    text: alt.zahlText(menge) + " Stk" + (idx ? ", Index " + idx : "") + ". Arbeitsgänge prüfen und bei Bedarf anpassen, dann „FA erstellen“.", ap });
+  if (!apFa) return null;
 
   const kauf = auftraege.find((x) => String(x.p.id) === String(w.kauf)) || null;
   let kopf = null;
@@ -102,7 +108,9 @@ export async function faAusPlanwand(auftrag, idx) {
         // Verknüpfter Kundenauftrag für WBG und Begleitblatt, sonst Lager-FA
         ...(kauf ? { kunde_auftrag: { id: kauf.b.id, nr: kauf.b.nr, pos: kauf.p.pos, position_id: kauf.p.id, ihre_nr: (kauf.b.daten || {}).ihre_nr || null } }
           : { lager_fa: true }),
-        ap: ap.map((x) => ({ ...x, erledigt_am: null })),
+        ap: apFa.map((x) => ({ ...x, erledigt_am: null })),
+        // Von Hand angepasst: der FA behält seinen eigenen Arbeitsplan (apZusammen in faDrucken.js)
+        ...(apGeaendert(ap, apFa) ? { ap_angepasst: true } : {}),
         // Nicht „aus_planwand“: sonst schlösse der Auslöser jobs_erp_fa den FA, sobald der Auftrag auf
         // der Planwand fertig ist. Fertig ist er erst mit der vollen Menge eingelagert (1.987.0).
         aus_knopf: true,
@@ -118,6 +126,9 @@ export async function faAusPlanwand(auftrag, idx) {
     auftrag.fa_nr = nr;
     auftrag.fa_erstellt = true;
     alt.meldung("FA " + nr + " erstellt" + (kauf ? ", verknüpft mit Auftrag " + kauf.b.nr + "." : " als Lager-FA."), "gut");
+    // Gleich die WBG dazu (seit 1.1250.0, Patrick 15. Dezember 2026: „sobald der fa erstellt ist, soll
+    // gleich mit dem fa der warenbegleitschein erstellt werden“); ein Fehler dort lässt den FA stehen
+    try { await (await import("./faDrucken.js")).wbgZumFa(nr); } catch (_) { /* Meldung kommt von dort */ }
     return nr;
   } catch (e) {
     // Halb angelegt nützt niemandem: den FA wieder wegnehmen
