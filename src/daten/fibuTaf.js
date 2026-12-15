@@ -52,6 +52,20 @@ export function plzOrt(plz, ort) {
   return [p, o];
 }
 
+// Aus dem Gewatec übernommene Kunden haben die Strasse teils in Name 2 statt im Strassenfeld
+// (z. B. FAULHABER „Lengnaustrasse 13“), dann stünde im Export „Road=“ leer (Patrick 15. Dezember 2026).
+// Darum: Strasse leer → Name 2 bzw. Name 3 nehmen, wenn das wie eine Strasse aussieht (Wort + Hausnummer).
+const SIEHT_WIE_STRASSE = /(strasse|straße|str\.|weg|gasse|platz|allee|ring|rain|matt|rue|route|chemin|via|street|road|ulica|ul\.)\b.*\d|\D\s\d+\s*[a-z]?\s*$/i;
+export function strasseVon(ad = {}) {
+  const s = String(ad.strasse || "").trim();
+  if (s) return s;
+  for (const n of [ad.name2, ad.name3]) {
+    const t = String(n || "").trim();
+    if (t && !/postfach|case postale|eori|uid|mwst/i.test(t) && SIEHT_WIE_STRASSE.test(t)) return t;
+  }
+  return "";
+}
+
 const TRENN = "/*-------------------------------------------------------------------------*/";
 
 // summe(b) liefert { netto, steuer } des Belegs (belegSumme aus erp.js).
@@ -87,7 +101,7 @@ export function fibuTaf(d, belege, summe) {
       const lc = landCode(ad.land);
       const name = wert(p.name || "");
       kunden.set(key, {
-        adr: `{Adr AdrId=${key} Sort=${name} Corp=${name} Road=${wert(ad.strasse)} ACode=${wert(plz)} City=${wert(ort)} CCode=${lc} Lang=${lc}}`,
+        adr: `{Adr AdrId=${key} Sort=${name} Corp=${name} Road=${wert(strasseVon(ad))} ACode=${wert(plz)} City=${wert(ort)} CCode=${lc} Lang=${lc}}`,
         pkd: `{PKd PkKey=${key} Sort=${name} AdrId=${key} Text=${name} AccId=${konto} GAcc=${ERLOES} ZabId=${wert(code(pd.zahlung) || code(bd.zahlung) || ZAHLUNG_STANDARD)}}`,
       });
     }
