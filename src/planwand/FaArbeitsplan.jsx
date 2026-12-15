@@ -10,6 +10,8 @@
 import { useState } from "react";
 import { wertFenster } from "../teile/Dialoge.jsx";
 import { ArbeitsplanReiter } from "../seiten/erp/ArtikelFenster.jsx";
+import { aendern } from "../daten/erp.js";
+import { alt } from "../bruecke.jsx";
 
 let zaehler = 0;
 const schluessel = () => "fa-ag" + Date.now().toString(36) + "-" + (++zaehler);
@@ -17,22 +19,29 @@ const schluessel = () => "fa-ag" + Date.now().toString(36) + "-" + (++zaehler);
 function FaArbeitsplan({ titel, text, ap, bestaetigen, fertig }) {
   const [w, setW] = useState({ arbeitsplan: ap.map((x) => ({ ...x, _k: schluessel() })) });
   const set = (name) => (wert) => setW((v) => ({ ...v, [name]: wert }));
+  // Wahl (Patrick 15. Dezember 2026: „ich will wählen können, ob der arbeitsplan abgeändert werden
+  // soll, oder nur für diesen fa“); Vorgabe nur dieser FA, damit der Artikel nie aus Versehen ändert
+  const [imArtikel, setImArtikel] = useState(false);
   return (
     <div className="dialog erp-fenster erp-fenster--breit" role="dialog" aria-modal="true" data-fa-arbeitsplan="">
       <h2>{titel}</h2>
       {text && <p className="klein">{text}</p>}
       <ArbeitsplanReiter w={w} setW={setW} set={set} nurAp
-        hinweis="Änderungen hier gelten nur für diesen FA, der Arbeitsplan im Artikel bleibt. Am Griff ziehen ändert die Reihenfolge, Doppelklick bearbeitet." />
+        hinweis="Am Griff ziehen ändert die Reihenfolge, Doppelklick bearbeitet." />
+      <div className="gf-zeile fa-ap-wahl" data-fa-ap-wahl="">
+        <label><input type="radio" name="fa-ap-wahl" checked={!imArtikel} onChange={() => setImArtikel(false)} data-fa-ap-nur-fa="" /> Änderungen nur für diesen FA</label>
+        <label><input type="radio" name="fa-ap-wahl" checked={imArtikel} onChange={() => setImArtikel(true)} data-fa-ap-artikel="" /> Auch im Arbeitsplan des Artikels speichern</label>
+      </div>
       <div className="dialog__knoepfe">
         <button type="button" className="knopf knopf--still" data-nein="" onClick={() => fertig(null)}>Abbrechen</button>
         <button type="button" className="knopf knopf--haupt" data-ja="" data-fa-ap-ok=""
-          onClick={() => fertig(w.arbeitsplan.map(({ _k, ...x }, i) => ({ ...x, pos: (i + 1) * 10 })))}>{bestaetigen || "FA erstellen"}</button>
+          onClick={() => fertig({ ap: w.arbeitsplan.map(({ _k, ...x }, i) => ({ ...x, pos: (i + 1) * 10 })), imArtikel })}>{bestaetigen || "FA erstellen"}</button>
       </div>
     </div>
   );
 }
 
-// Gibt den angepassten Arbeitsplan zurück (Positionen neu der Reihe nach) oder null bei Abbruch
+// Gibt { ap, imArtikel } zurück (ap mit Positionen neu der Reihe nach) oder null bei Abbruch
 export function arbeitsplanAnpassen({ titel, text, ap, bestaetigen }) {
   return wertFenster(null, (fertig) => <FaArbeitsplan titel={titel} text={text} ap={ap || []} bestaetigen={bestaetigen} fertig={fertig} />);
 }
@@ -42,4 +51,17 @@ export function arbeitsplanAnpassen({ titel, text, ap, bestaetigen }) {
 export function apGeaendert(alt, neu) {
   const glatt = (l) => JSON.stringify((l || []).map(({ pos, ...x }) => x));
   return glatt(alt) !== glatt(neu);
+}
+
+// Gewählt „auch im Artikel“: den Arbeitsplan des Artikels ersetzen (mit Rückgängig über aendern).
+// Gibt true zurück, wenn es geklappt hat; sonst bleibt die Änderung nur im FA.
+export async function apInsArtikel(artikel, ap) {
+  try {
+    await aendern("erp_artikel", artikel.id, { arbeitsplan: ap, geaendert_am: new Date().toISOString() });
+    artikel.arbeitsplan = ap;
+    return true;
+  } catch (e) {
+    alt.meldung("Arbeitsplan im Artikel nicht gespeichert (gilt nur für diesen FA): " + ((e && e.message) || e), "warn");
+    return false;
+  }
 }

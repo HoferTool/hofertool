@@ -88,10 +88,13 @@ export async function faAusPlanwand(auftrag, idx) {
   if (!(menge > 0)) { alt.meldung("Bitte eine Menge über 0 eingeben.", "warn"); return null; }
   // Danach der Arbeitsplan zum Anpassen (seit 1.1250.0, Patrick 15. Dezember 2026: „wenn man auf fa
   // erstellen drückt, egal wo, soll noch ein fenster mit dem arbeitsplan aufgehen“)
-  const { arbeitsplanAnpassen, apGeaendert } = await import("./FaArbeitsplan.jsx");
-  const apFa = await arbeitsplanAnpassen({ titel: "Arbeitsplan für den FA · " + hoco,
+  const { arbeitsplanAnpassen, apGeaendert, apInsArtikel } = await import("./FaArbeitsplan.jsx");
+  const apWahl = await arbeitsplanAnpassen({ titel: "Arbeitsplan für den FA · " + hoco,
     text: alt.zahlText(menge) + " Stk" + (idx ? ", Index " + idx : "") + ". Arbeitsgänge prüfen und bei Bedarf anpassen, dann „FA erstellen“.", ap });
-  if (!apFa) return null;
+  if (!apWahl) return null;
+  const apFa = apWahl.ap;
+  // Gewählt „auch im Artikel“ und geändert: zuerst den Artikel, dann gilt für den FA wieder der Artikel
+  const apEigen = apGeaendert(ap, apFa) && !(apWahl.imArtikel && await apInsArtikel(artikel, apFa));
 
   const kauf = auftraege.find((x) => String(x.p.id) === String(w.kauf)) || null;
   let kopf = null;
@@ -110,7 +113,7 @@ export async function faAusPlanwand(auftrag, idx) {
           : { lager_fa: true }),
         ap: apFa.map((x) => ({ ...x, erledigt_am: null })),
         // Von Hand angepasst: der FA behält seinen eigenen Arbeitsplan (apZusammen in faDrucken.js)
-        ...(apGeaendert(ap, apFa) ? { ap_angepasst: true } : {}),
+        ...(apEigen ? { ap_angepasst: true } : {}),
         // Nicht „aus_planwand“: sonst schlösse der Auslöser jobs_erp_fa den FA, sobald der Auftrag auf
         // der Planwand fertig ist. Fertig ist er erst mit der vollen Menge eingelagert (1.987.0).
         aus_knopf: true,
