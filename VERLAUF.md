@@ -36,6 +36,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1246.1 (15. Dezember 2026): Prüfstand über Weihnachten und mit Wichtel-Knopf
+
+Am 14. Dezember waren alle Prüfläufe rot. (1) Die Testdaten liegen um den heutigen Montag und fielen in die ausgeblendeten Betriebsferien KW 52/53 (ferien, doppelklick, materialplatz, planwand_symbole …): `fake-supabase.js` blendet in dieser Zeit keine Wochen aus, `betriebsferien.py` prüft weiter die Vorgabe. (2) Der Wichtel-Knopf (1.1230.0) lag über den Kacheln, die spiele, spiel_kugellager, spiel_palette, spiel_pause, eier und menueplan anlegen: dort ist er im Test ausgeblendet. (3) `andere_nutzer` kennt den neuen Reiter Arbeitskleider (1.1238.0). App unverändert.
+
 ## 1.1234.0 (14. Dezember 2026): Plus- und Minustaste im Datumsfeld
 
 In jedem Datumsfeld setzt „+“ einen Tag vor und „−“ einen Tag zurück, auch auf dem Ziffernblock; im leeren Datumsfeld zählen beide ab heute (`src/teile/datumTasten.js`, Prüfung `datum_plus_minus.py`).

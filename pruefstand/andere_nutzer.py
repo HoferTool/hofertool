@@ -127,7 +127,8 @@ with sync_playwright() as p:
     reiter = pg.evaluate("[...document.querySelectorAll('[data-einst]')].map(k => k.dataset.einst)")
     print("Reiter ohne Admin:", reiter)
     # Seit 1.310.0 Temp, seit 1.337.0 Wartung (mit Schreibrecht) dazu
-    if reiter != ["allgemein", "temp", "wartung"]: fehler.append("Nicht-Admin sieht mehr als Allgemein, Temp, Wartung")
+    # Seit 1.1238.0 Arbeitskleider für alle (Wunsch Patrick 14. Dezember 2026)
+    if reiter != ["allgemein", "temp", "wartung", "arbeitskleider"]: fehler.append("Nicht-Admin sieht mehr als Allgemein, Temp, Wartung, Arbeitskleider")
     fehler += f; pg.close()
 
     # 5. Planwand (111.123.0): dazu Dokumente und Backup, mit allen Knöpfen,
@@ -139,7 +140,7 @@ with sync_playwright() as p:
     # Seit 1.12.3 nur noch Allgemein, Dokumente und Backup (Wunsch Patrick, 9. Oktober 2026)
     # Seit 1.310.0 dazu Temp (alle ausser Externen und Dienst), Wartung nicht für Gerätekonten
     # Seit 1.505.1 auch Wartung (Vorlagen sehen alle ausser Externen und Dienst)
-    if sorted(reiter) != sorted(["allgemein", "temp", "dokumente", "backup", "wartung"]): fehler.append("Planwand sieht andere Reiter als Allgemein, Temp, Dokumente, Backup, Wartung")
+    if sorted(reiter) != sorted(["allgemein", "temp", "dokumente", "backup", "wartung", "arbeitskleider"]): fehler.append("Planwand sieht andere Reiter als Allgemein, Temp, Dokumente, Backup, Wartung, Arbeitskleider")
     if pg.locator("#np").count(): fehler.append("Planwand sieht Passwortfeld")
     da = pg.evaluate("[!!document.getElementById('bestellmail-oeffnen'), !!document.getElementById('pin-feld')]")
     print("Bestellmail, Planwand-PIN:", da)

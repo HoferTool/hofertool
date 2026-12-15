@@ -5,6 +5,9 @@ from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
 server_starten(); time.sleep(0.4)
 fehler = []
+# Der Prüfstand blendet um Weihnachten keine Wochen aus (fake-supabase.js);
+# hier gilt wieder die Vorgabe KW 52 und 53.
+OHNE_TESTFERIEN = ";\nTEST.daten.app_config = TEST.daten.app_config.filter(z => z.schluessel !== 'betriebsferien_kw');\n"
 def pruefe(name, ok):
     print(("ok   " if ok else "FALSCH ") + name)
     if not ok: fehler.append(name)
@@ -33,7 +36,7 @@ with sync_playwright() as p:
     pg = br.new_context(viewport={"width": 1440, "height": 900}).new_page()
     f = []; pg.on("pageerror", lambda e: f.append(str(e)[:200]))
     pg.clock.set_fixed_time("2026-12-14T10:00:00+01:00")
-    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=FAKE))
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=FAKE + OHNE_TESTFERIEN))
     for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
         pg.route(u, lambda r: r.abort())
     pg.goto(f"http://127.0.0.1:{PORT}/index.html#planwand", wait_until="domcontentloaded")

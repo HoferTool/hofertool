@@ -25,6 +25,22 @@ const montag = (() => {
   return iso(d);
 })();
 
+// Die Planwand blendet die Betriebsferien (KW 52 und 53) aus. Die Testdaten
+// liegen um den heutigen Montag; fallen sie in diese Wochen (Mitte Dezember
+// bis Anfang Januar), fehlen Balken und Ferien, und viele Prüfungen werden rot
+// (14. Dezember 2026). In dieser Zeit blendet der Prüfstand darum keine Wochen
+// aus; betriebsferien.py nimmt den Eintrag wieder weg und prüft die Vorgabe.
+function kwVon(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+}
+const testNaheFerien = (() => {
+  const d = new Date(montag + "T12:00:00"); d.setDate(d.getDate() - 14);
+  for (let i = 0; i < 70; i++) { if (kwVon(d) >= 52) return true; d.setDate(d.getDate() + 1); }
+  return false;
+})();
+
 const P1 = "p-lang", P2 = "p-kurz";
 const M = [];
 for (let i = 1; i <= 7; i++) {
@@ -110,7 +126,7 @@ const daten = {
   farb_material: FARBEN.map((f, i) => ({
     farbe: f, material: ["Stahl", "Alu", "Messing", "Titan"][i % 4],
     buchstabe: ["S", "A", "M", "T"][i % 4], sortierung: i })),
-  app_config: [{ schluessel: "planwand_pin", wert: "0000" }],
+  app_config: [{ schluessel: "planwand_pin", wert: "0000" }].concat(testNaheFerien ? [{ schluessel: "betriebsferien_kw", wert: [] }] : []),
   machine_types: [
     { id: "t1", name: "Star SR-32J", beschreibung: "Langdreher", is_active: true,
       blatt_url: null },

@@ -28,6 +28,9 @@ with sync_playwright() as p:
         pg.route(u, lambda r: r.abort())
     pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
+    # Der Wichtel-Knopf (Dezember, seit 1.1230.0 mitten bei den Spielen) liegt
+    # über den Kacheln, die der Test neu anlegt; er ist hier nicht Thema.
+    pg.add_style_tag(content=".wi-knopf { display: none !important; }")
     pg.evaluate("location.hash='#/pausenraum'"); pg.wait_for_selector(".ib-gestalten--pausenraum"); pg.wait_for_timeout(1200)
 
     # Neue Kachel „Spiele“ mit allen Spielen zur Auswahl
