@@ -543,12 +543,10 @@ function Uebersicht({ liste, artikel, zu, katKopf, oeffnen, artikelNeu }) {
             })}</tr>
           </thead>
           <tbody>
-            {nachKategorie(liste).map((p, i, alle) => {
-              const kat = p.kategorie || "";
-              const kopf = (i === 0 || (alle[i - 1].kategorie || "") !== kat) &&
-                katKopf(kat, alle.filter((x) => (x.kategorie || "") === kat).length, true, spalten.length + 1);
-              if (zu.includes(kat)) return kopf;
-              return [kopf,
+            {/* Alle auf einmal nach Namen, ohne Abteilungen (seit 1.1254.1, Patrick: „bei der
+                übersicht sollen die namen nicht nach abteilung getrennt sein, alle auf einmal“) */}
+            {[...liste].sort((a, b) => (a.name || "").localeCompare(b.name || "", "de")).map((p) => {
+              return (
                 <tr key={p.id}>
                   <td className="bk__ueb-name"><button type="button" className="bk__ueb-person" onClick={() => oeffnen(p.id)}>{p.name || "(ohne Name)"}</button></td>
                   {spalten.map((s) => {
@@ -563,7 +561,7 @@ function Uebersicht({ liste, artikel, zu, katKopf, oeffnen, artikelNeu }) {
                         {(a || d) && <div className="bk__ueb-unten">{[art ? (art.nummer || art.bezeichnung) : a, kurzDatum(d)].filter(Boolean).join(" · ")}</div>}
                       </td>);
                   })}
-                </tr>];
+                </tr>);
             })}
           </tbody>
         </table>
