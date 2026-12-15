@@ -1,6 +1,7 @@
 // Test ERP: Hauptseite mit Reitern. Lädt alle ERP-Tabellen auf einmal,
 // für die Testversion sind es wenige Zeilen.
 import { teilMerken } from "../../teile/wiederherstellen.js";
+import { teststandOeffnen } from "./Teststand.jsx";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useDaten, useGemerkt } from "../../bruecke.jsx";
 import { allesLaden } from "../../daten/erp.js";
@@ -286,6 +287,7 @@ function ErpHeld() {
           {/* Druckeinstellungen für alle im ERP (seit 1.1209.1 bzw. Knopf hier seit 1.1210.0) */}
           <button type="button" className="erp-held__status erp-held__test" data-erp-druckeinst-knopf=""
             onClick={druckEinstellungenOeffnen} title="Drucker, Fach, Kopien und Vorschau je Formular, Gruppe und Person">🖨 Druck</button>
+          <TeststandKnopf />
         </div>
       </div>
     </div>
@@ -346,6 +348,30 @@ function GewatecStand() {
   );
 }
 
-// Knopf „Testdaten zurücksetzen“ ist seit dem Echtstart (16. Dezember 2026, 1.1251.0)
-// weg: er hätte sonst echte Belege gelöscht (Patrick 15. Dezember 2026: „1 und 2 ja“).
-// Ebenso „TESTVERSION ERP“ auf den Drucken und das Schild „Testversion“ im Kopf.
+// Knopf zum Teststand: heisst „Teststand merken“, solange keiner gemerkt ist, danach
+// „Testdaten zurücksetzen“ (Patrick 29. November 2026: „das müsste ja vorher passieren“).
+// Echtstart 16. Dezember 2026: nur bis 15. Dezember 2026, 20:00 Schweizer Zeit sichtbar
+// (Patrick 15.12.: „nur den testknopf bis 20:00 herstellen“), danach verschwindet er von
+// selbst; die Datenbank sperrt die Funktionen ab dann ebenfalls (sql/erp-echtstart-teststand-weg.sql).
+// „TESTVERSION ERP“ auf den Drucken und das Schild „Testversion“ bleiben weg (1.1251.0).
+export const TESTSTAND_BIS = Date.parse("2026-12-15T19:00:00Z");
+function TeststandKnopf() {
+  const [gemerkt, setGemerkt] = useState(null);
+  const [offen, setOffen] = useState(() => Date.now() < TESTSTAND_BIS);
+  const laden = () => alt.db.from("app_config").select("wert").eq("schluessel", "erp_teststand").maybeSingle()
+    .then((r) => setGemerkt(!!(r && r.data && r.data.wert)), () => setGemerkt(false));
+  useEffect(() => {
+    laden();
+    window.addEventListener("hofer-erp-teststand", laden);
+    // jede Minute prüfen, damit der Knopf um 20:00 auch ohne Neuladen verschwindet
+    const t = setInterval(() => setOffen(Date.now() < TESTSTAND_BIS), 60000);
+    return () => { window.removeEventListener("hofer-erp-teststand", laden); clearInterval(t); };
+  }, []);
+  if (!offen) return null;
+  // Ohne gemerkten Stand gibt es für Nicht-Admins nichts zu tun: merken dürfen nur Admins
+  if (!gemerkt && !(alt.istAdmin && alt.istAdmin())) return null;
+  return (
+    <button type="button" className="erp-held__status erp-held__test" data-erp-teststand-knopf="" onClick={teststandOeffnen}
+      title="Teststand merken und Testdaten zurücksetzen (nur bis 15.12.2026, 20:00)">{gemerkt ? "↺ Testdaten zurücksetzen" : "🧪 Teststand merken"}</button>
+  );
+}

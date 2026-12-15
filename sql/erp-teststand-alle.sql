@@ -1,5 +1,5 @@
 -- =================================================================
--- ACHTUNG seit ERP-Echtstart 16.12.2026: nicht mehr einspielen, siehe erp-echtstart-teststand-weg.sql
+-- ACHTUNG seit ERP-Echtstart 16.12.2026: nicht mehr einspielen (hebt die 20:00-Sperre auf), siehe erp-echtstart-teststand-weg.sql
 --  HOFER-ERP: TESTDATEN ZURÜCKSETZEN FÜR ALLE MIT ERP-ZUGANG
 --  (Patrick 9. Dezember 2026: „auch testdaten zurücksetzen“)
 --  Bisher durften nur Admins auf den gemerkten Teststand zurücksetzen.
