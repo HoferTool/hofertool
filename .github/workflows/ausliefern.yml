@@ -31,7 +31,8 @@ env:
   TEST: claude/project-thread-cvve9p
 
 permissions:
-  contents: read
+  # write: für den Zweig server-app (fertige Fassung für LNX01, siehe unten)
+  contents: write
   pages: write
   id-token: write
 
@@ -56,6 +57,25 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+      # Fertig gebaute Live-Fassung (nur main, ohne Vorschau/Test) in den
+      # Zweig server-app legen. Der eigene Server HOF-CHSO-LNX01 schaut
+      # jede Minute nach und liefert sie intern unter
+      # https://api.hofertool.ch:9443/ aus, damit die PCs im Haus die App
+      # auch ohne Internet laden (Patrick 15. Dezember 2026). Immer ein
+      # einzelner Stand ohne Vorgeschichte, damit das Repository nicht
+      # wächst; unveränderte Dateien (Videos, Bibliotheken) überträgt Git
+      # nicht nochmals. Schlägt das fehl, geht Pages trotzdem raus.
+      - name: Fassung für den eigenen Server
+        continue-on-error: true
+        run: |
+          git fetch --depth 1 origin server-app || true
+          export GIT_INDEX_FILE="$RUNNER_TEMP/server-app-index"
+          git --work-tree=dist add -A -f .
+          baum=$(git write-tree)
+          stand=$(git -c user.name="Hofer Tool" -c user.email="hofertool@users.noreply.github.com" \
+            commit-tree "$baum" -m "Fassung $(git rev-parse --short HEAD)")
+          git push -f origin "$stand:refs/heads/server-app"
 
       - name: Vorschau-Zweig holen
         id: vorschau

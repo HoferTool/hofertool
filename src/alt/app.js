@@ -188,7 +188,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1254.3";
+const APP_VERSION = "1.1255.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -1999,10 +1999,16 @@ function fehlertext(e) {
 //  Verbindung zur Datenbank
 // -----------------------------------------------------------------
 
-const ANBIETER = [
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
-  "https://esm.sh/@supabase/supabase-js@2",
-];
+// Die Bibliothek kommt aus dem Internet (jsdelivr, esm.sh) und als letzter
+// Rückfall aus der App selbst (npm, eigener Baustein). Auf dem eigenen
+// Server (https://api.hofertool.ch:9443/, seit 1.1255.0) zuerst die eigene,
+// damit die PCs im Haus die App auch ohne Internet und mit Strg + F5 laden
+// (Strg + F5 übergeht den Offline-Vorrat).
+const EIGENE_BIBLIOTHEK = "eigene";
+const ANBIETER = location.hostname === "api.hofertool.ch"
+  ? [EIGENE_BIBLIOTHEK, "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"]
+  : ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+     "https://esm.sh/@supabase/supabase-js@2", EIGENE_BIBLIOTHEK];
 
 let db = null;
 
@@ -2109,7 +2115,9 @@ async function verbinden() {
   let letzter = null;
   for (const adresse of ANBIETER) {
     try {
-      const modul = await zeitlimit(import(adresse), 8000, "Bibliothek");
+      const modul = await zeitlimit(adresse === EIGENE_BIBLIOTHEK
+        ? import("@supabase/supabase-js")
+        : import(/* @vite-ignore */ adresse), 8000, "Bibliothek");
       if (modul && modul.createClient) {
         return modul.createClient(SUPABASE_URL, SUPABASE_KEY, {
           global: { fetch: (...a) => schonenderAbruf(...a) },

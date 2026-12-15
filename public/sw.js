@@ -91,6 +91,10 @@ self.addEventListener("fetch", (e) => {
 
   // Daten von Supabase: nicht hier, das macht die App selbst
   if (/supabase\.co$/.test(url.hostname)) return;
+  // Ebenso der eigene Server: seit 1.1255.0 kommt die App im Haus auch
+  // von https://api.hofertool.ch:9443/, gleicher Name wie die Datenbank.
+  // Deren Antworten dürfen nie als Seite oder Programmdatei gemerkt werden.
+  if (url.hostname === "api.hofertool.ch" && /^\/(rest|auth|realtime|functions|graphql|pg)\//.test(url.pathname)) return;
 
   // Die Vorschau der neuen Fassung unter .../vorschau/ hat ihren eigenen
   // Helfer. Ohne diese Zeile würde ihre Seite hier als gemerkte Fassung

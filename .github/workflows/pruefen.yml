@@ -7,7 +7,7 @@ name: Prüfen
 on:
   pull_request:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, server-app]
   schedule:
     # Mo–Fr 00:00 Schweizer Winterzeit (01:00 im Sommer); sonntags ist
     # das Infoboard den ganzen Tag im Nachtmodus
