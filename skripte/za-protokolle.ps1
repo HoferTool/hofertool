@@ -60,12 +60,12 @@ $U = ($E.supabase_url).TrimEnd("/")
 $KEY = $E.anon_key
 
 # kennungen: schon hochgeladen (auch von anderen Rechnern, aus der App gelernt)
-$stand = @{ token = $null; ablauf = 0; auffrischen = $null; kennungen = @(); gemeldet = $null; meldung = $null; suche = $null }
+$stand = @{ token = $null; ablauf = 0; auffrischen = $null; kennungen = @(); gemeldet = $null; meldung = $null; suche = $null; befund = $null }
 if (Test-Path $standDatei) {
   try {
     $g = Get-Content -Raw -Path $standDatei -Encoding UTF8 | ConvertFrom-Json
     $stand.token = $g.token; $stand.ablauf = [double]$g.ablauf; $stand.auffrischen = $g.auffrischen
-    $stand.gemeldet = $g.gemeldet; $stand.meldung = $g.meldung; $stand.suche = $g.suche
+    $stand.gemeldet = $g.gemeldet; $stand.meldung = $g.meldung; $stand.suche = $g.suche; $stand.befund = $g.befund
     if ($g.kennungen) { $stand.kennungen = @($g.kennungen) }
   } catch { }
 }
@@ -100,18 +100,68 @@ function OrdnerFinden([string]$ausApp) {
   foreach ($k in $kand) {
     try { $p = PfadAufloesen $k; if ($p -and (Test-Path -LiteralPath $p)) { return $p } } catch { }
   }
+  # 15.12.2026: Ordner nicht da. Oft stimmt nur die Schreibweise des letzten Ordners nicht
+  # ("LieferantenprotokolleZA" statt "Lieferantenprotokolle ZA Extern"): im übergeordneten
+  # Ordner einen Unterordner nehmen, der mit "Lieferantenprotokoll" beginnt (ohne Leerzeichen
+  # verglichen). Nur lesen, es wird nichts angelegt.
+  foreach ($k in $kand) {
+    try {
+      $p = PfadAufloesen $k
+      if (-not $p) { continue }
+      $oben = Split-Path -Parent $p.TrimEnd("\")
+      if (-not $oben -or -not (Test-Path -LiteralPath $oben)) { continue }
+      $ziel = ((Split-Path -Leaf $p.TrimEnd("\")) -replace '\s', '').ToLower()
+      $treffer = @(Get-ChildItem -LiteralPath $oben -Directory -ErrorAction Stop | Where-Object {
+        $n = ($_.Name -replace '\s', '').ToLower(); $n -eq $ziel -or $n.StartsWith("lieferantenprotokoll") })
+      if ($treffer.Count -ge 1) { return $treffer[0].FullName }
+    } catch { }
+  }
   return $null
+}
+
+# Wo bricht der Pfad ab? -> "\\server\freigabe\a (da) | b fehlt, vorhanden: x, y, z"
+# Nur Ordnernamen, damit man aus der Ferne sieht, wie der Ordner wirklich heisst.
+function PfadPruefen([string]$roh) {
+  try {
+    $p = PfadAufloesen $roh
+    if (-not $p) { return "" }
+    $p = $p.TrimEnd("\")
+    $teile = @($p -split '\\' | Where-Object { $_ -ne "" })
+    $anfang = 0; $bis = ""
+    if ($p.StartsWith("\\")) {
+      if ($teile.Count -lt 2) { return "Pfad unvollständig" }
+      $bis = "\\" + $teile[0] + "\" + $teile[1]; $anfang = 2
+      if (-not (Test-Path -LiteralPath $bis)) { return ("Freigabe " + $bis + " nicht erreichbar (Konto " + $env:USERNAME + ")") }
+    } else {
+      $bis = $teile[0]; $anfang = 1
+      if (-not (Test-Path -LiteralPath ($bis + "\"))) { return ("Laufwerk " + $bis + " fehlt") }
+    }
+    for ($i = $anfang; $i -lt $teile.Count; $i++) {
+      $weiter = $bis + "\" + $teile[$i]
+      if (-not (Test-Path -LiteralPath $weiter)) {
+        $da = @(Get-ChildItem -LiteralPath $bis -Directory -ErrorAction SilentlyContinue | Select-Object -First 40 | ForEach-Object { $_.Name })
+        return ($bis + " ist da, aber nicht """ + $teile[$i] + """. Vorhanden: " + ($da -join ", "))
+      }
+      $bis = $weiter
+    }
+    return ($bis + " ist da, aber nicht lesbar")
+  } catch { return ("Prüfen ging nicht: " + $_.Exception.Message) }
 }
 
 function SucheMelden([string]$ausApp, [string]$fehler) {
   try {
+    $pruefung = ""
+    if ($Ordner) { $pruefung = PfadPruefen $Ordner }
+    elseif ($E.za_protokoll_ordner) { $pruefung = PfadPruefen ([string]$E.za_protokoll_ordner) }
+    elseif ($ausApp) { $pruefung = PfadPruefen $ausApp }
+    # Sofort melden, wenn sich der Befund geändert hat (Pfad in der App neu gesetzt), sonst stündlich
     $alt = 1e9; try { if ($stand.suche) { $alt = ((Get-Date) - [datetime]$stand.suche).TotalMinutes } } catch { }
-    if ($alt -lt 60) { return }
+    if ($alt -lt 60 -and $stand.befund -eq ($ausApp + "|" + $pruefung)) { return }
     $konto = $env:USERNAME; try { $konto = [Security.Principal.WindowsIdentity]::GetCurrent().Name } catch { }
     Aendern "Post" "app_config?on_conflict=schluessel" @{ schluessel = ("za_protokoll_suche:" + $env:COMPUTERNAME);
       wert = (@{ zeit = (Get-Date).ToUniversalTime().ToString("o"); rechner = $env:COMPUTERNAME; konto = $konto; ausApp = $ausApp
-        gefunden = $false; fehler = $fehler } | ConvertTo-Json -Compress) } "resolution=merge-duplicates"
-    $stand.suche = (Get-Date).ToString("o"); StandSichern
+        gefunden = $false; fehler = $fehler; pruefung = $pruefung } | ConvertTo-Json -Compress) } "resolution=merge-duplicates"
+    $stand.suche = (Get-Date).ToString("o"); $stand.befund = ($ausApp + "|" + $pruefung); StandSichern
   } catch { }
 }
 

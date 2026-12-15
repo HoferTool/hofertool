@@ -466,7 +466,17 @@ function PoolFormular({ werte }) {
 // ---------- Lieferantenprotokolle ZA extern (seit 1.1186.0, nur lesen) ----------
 //  za-protokolle.ps1 lädt neue Scans aus diesem Ordner hoch, die App weist sie der
 //  Bestellung ZA extern und dem FA zu (Logistik → Lieferantenprotokolle ZA).
-const zaProtLaden = () => configLaden(["za_protokoll_pfad", "za_protokoll_status"], "Lieferantenprotokolle");
+// Dazu die Meldungen der Rechner, die den Ordner nicht finden (za_protokoll_suche:<Rechner>),
+// damit hier steht, warum nichts ankommt (15. Dezember 2026: Ordner nie gefunden, nirgends sichtbar)
+const zaProtLaden = async () => {
+  const werte = await configLaden(["za_protokoll_pfad", "za_protokoll_status"], "Lieferantenprotokolle");
+  try {
+    const r = await alt.zeitlimit(alt.db.from("app_config").select("schluessel, wert")
+      .like("schluessel", "za_protokoll_suche:%").limit(20), 6000, "Lieferantenprotokolle");
+    werte._suche = ((r && r.data) || []).map((x) => jsonOder(x.wert, null)).filter(Boolean);
+  } catch (_) { werte._suche = []; }
+  return werte;
+};
 
 function ZaProtokollOrdner() {
   const { daten } = useNachsehen(zaProtLaden);
@@ -483,6 +493,8 @@ function ZaProtokollOrdner() {
 function ZaProtFormular({ werte }) {
   const [pfad, setPfad] = useState(werte.za_protokoll_pfad || "");
   const st = jsonOder(werte.za_protokoll_status, null);
+  // Nur Suchmeldungen, die neuer sind als die letzte Meldung mit gefundenem Ordner
+  const suche = (werte._suche || []).filter((x) => x && x.zeit && !(st && st.zeit && st.zeit > x.zeit));
   const admin = alt.darfDokumenteUndSicherung();
   const speichern = async () => {
     const r = await alt.db.from("app_config").upsert([{ schluessel: "za_protokoll_pfad", wert: pfad.trim() }]);
@@ -498,6 +510,12 @@ function ZaProtFormular({ werte }) {
       <div className="knopfreihe es-knopfreihe es-knopfreihe--ende">
         <div id="za-prot-stand" className="dokpfad-stand">
           <Lebt stand={st}>{st && st.ordner ? " · " + st.ordner + " (" + (st.dateien || 0) + " Dateien)" : ""}</Lebt>
+          {suche.map((x) => (
+            <div key={x.rechner} className="klein" data-za-prot-suche="" style={{ color: "var(--gefahr)" }}>
+              Ordner nicht gefunden auf {x.rechner} ({alt.datumZeitKurz(x.zeit)}{x.konto ? ", Konto " + x.konto : ""})
+              {x.pruefung ? ": " + x.pruefung : ""}{x.fehler ? " · " + x.fehler : ""}
+            </div>
+          ))}
         </div>
         {admin && <button className="knopf knopf--klein" id="za-prot-speichern" onClick={speichern}>Ordner speichern</button>}
       </div>
