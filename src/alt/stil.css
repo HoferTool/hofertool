@@ -20493,3 +20493,11 @@ body.dunkel .interne-links__nur, body.dunkel .interne-links__nur * { color: #ff8
 
 /* Arbeitskleider → Lieferanten (seit 1.1257.0): zwei Knöpfe neben der Suche mit Abstand */
 .bk__lieferanten .bs-leiste__knopf { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* Planungshinweise einzeln zur Kenntnis nehmen (1.1258.0): Knopf je Punkt, erledigte Punkte grün */
+.ph-haken__zeile { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; width: 100%; }
+.ph-haken__text { font-weight: 600; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.ph-haken__knopf { flex: none; padding: 4px 10px; font-size: .9em; }
+.ph-haken__ok { flex: none; color: #2b8a3e; font-weight: 700; font-size: 1.2em; }
+.ph-haken--fertig .ph-haken__text { font-weight: 400; opacity: .7; }
+.ph-fenster .ph-haken .ph-dateien { margin-left: 0; }

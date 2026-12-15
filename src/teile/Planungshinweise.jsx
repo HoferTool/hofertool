@@ -64,58 +64,77 @@ export function hinweiseSpeichern(liste, wer) {
 const datumKurz = (iso) => { const s = String(iso || "").slice(0, 10).split("-"); return s.length === 3 ? s[2] + "." + s[1] + "." + s[0] : ""; };
 export const erstText = (p) => "neu" + (p.hand_von ? " von " + p.hand_von : "") + (p.hand_am ? ", " + datumKurz(p.hand_am) : "");
 
+// Jeder neue Punkt wird einzeln zur Kenntnis genommen und sofort gespeichert (seit 1.1258.0, Patrick
+// 15. Dezember 2026: „ich will die planunghinweise aus dem artikel einzeln zur kentniss nehmen können.
+// aktuell geht es nur wenn ich alle neuen anklicke“). Die übrigen neuen Punkte bleiben offen und kommen
+// bei der nächsten Kalkulation oder beim nächsten Auftrag wieder. Einen Knopf „alle“ gibt es bewusst
+// nicht, damit jeder Punkt für sich gelesen wird.
 function HinweisFenster({ a, punkte, bilder, anlass, zu }) {
   const erst = punkte.filter(istErst);
   const bekannt = punkte.filter((p) => !istErst(p));
-  const [haken, setHaken] = useState({});
-  const [laeuft, setLaeuft] = useState(false);
-  const [erledigt, setErledigt] = useState(false);
-  const alleHaken = erst.every((_, i) => haken[i]);
-  const quittieren = async () => {
-    if (laeuft || !alleHaken) return;
-    setLaeuft(true);
-    try {
-      // Frisch lesen und nur die abgehakten Punkte markieren, damit nichts anderes überschrieben wird
-      const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("daten").eq("id", a.id).limit(1), 8000, "Artikel");
-      if (r.error) throw r.error;
-      const daten = { ...(((r.data || [])[0] || {}).daten || {}) };
-      const wer = (alt.meinName && alt.meinName()) || "", jetzt = new Date().toISOString();
-      const texte = new Set(erst.map((p) => p.text));
-      const neuePunkte = hinweisPunkte(daten).map((p) => (istErst(p) && texte.has(p.text) ? { ...p, kenntnis_von: wer, kenntnis_am: jetzt } : p));
-      daten.planungshinweise = { ...(daten.planungshinweise || {}), punkte: neuePunkte };
-      const w = await alt.zeitlimit(alt.db.from("erp_artikel").update({ daten }).eq("id", a.id), 8000, "Artikel");
-      if (w.error) throw w.error;
-      alt.meldung("Planungshinweise zur Kenntnis genommen.", "gut");
-      setErledigt(true);
-      if (!bekannt.length) zu();
-    } catch (f) { alt.meldung("Nicht gespeichert: " + ((f && f.message) || f), "fehler"); }
-    setLaeuft(false);
+  const [fertig, setFertig] = useState({});   // Index in erst → { wer, am }
+  const [laeuft, setLaeuft] = useState({});
+  const [kette] = useState(() => ({ p: Promise.resolve() }));
+  const offen = erst.filter((_, i) => !fertig[i]).length;
+  const quittieren = (i) => {
+    if (laeuft[i] || fertig[i]) return;
+    setLaeuft((l) => ({ ...l, [i]: true }));
+    const p = erst[i];
+    // Nacheinander speichern, damit zwei schnelle Klicks sich nicht gegenseitig überschreiben
+    kette.p = kette.p.then(async () => {
+      try {
+        // Frisch lesen und nur diesen Punkt markieren, damit nichts anderes überschrieben wird
+        const r = await alt.zeitlimit(alt.db.from("erp_artikel").select("daten").eq("id", a.id).limit(1), 8000, "Artikel");
+        if (r.error) throw r.error;
+        const daten = { ...(((r.data || [])[0] || {}).daten || {}) };
+        const wer = (alt.meinName && alt.meinName()) || "", jetzt = new Date().toISOString();
+        let getroffen = false;
+        const neuePunkte = hinweisPunkte(daten).map((q) => {
+          if (getroffen || !istErst(q) || q.text !== p.text) return q;
+          getroffen = true;
+          return { ...q, kenntnis_von: wer, kenntnis_am: jetzt };
+        });
+        daten.planungshinweise = { ...(daten.planungshinweise || {}), punkte: neuePunkte };
+        const w = await alt.zeitlimit(alt.db.from("erp_artikel").update({ daten }).eq("id", a.id), 8000, "Artikel");
+        if (w.error) throw w.error;
+        setFertig((f) => ({ ...f, [i]: { wer, am: jetzt } }));
+        alt.meldung("Hinweis zur Kenntnis genommen.", "gut");
+      } catch (f) { alt.meldung("Nicht gespeichert: " + ((f && f.message) || f), "fehler"); }
+      setLaeuft((l) => ({ ...l, [i]: false }));
+    });
   };
+  const alleFertig = erst.length > 0 && offen === 0;
   return (
     <div className="dialog ph-fenster" role="dialog" aria-modal="true" data-ph-fenster={a.nr || ""}>
       <h2>Planungshinweise · {a.nr}{a.bezeichnung ? " " + a.bezeichnung : ""}</h2>
       <p className="klein">{anlass === "kalkulation" ? "Für diese Kalkulation beachten." : "Für diesen Auftrag beachten."}</p>
-      {erst.length > 0 && !erledigt && <section className="ph-erst" data-ph-erst="">
-        <p><b>Zuerst behandeln</b>, jeden Punkt einzeln abhaken:</p>
+      {erst.length > 0 && !alleFertig && <section className="ph-erst" data-ph-erst="">
+        <p><b>Zuerst behandeln</b>, jeden Punkt einzeln zur Kenntnis nehmen ({offen} offen):</p>
         <ul className="ph-haken">{erst.map((p, i) => (
-          <li key={i}><label><input type="checkbox" data-ph-haken={i} checked={!!haken[i]}
-            onChange={(e) => setHaken({ ...haken, [i]: e.target.checked })} />
-            <span>{p.text}<small> · {erstText(p)}</small></span></label><PunktDateien dateien={p.dateien} /></li>))}</ul>
-        <button className="knopf knopf--haupt" data-ph-ok="" disabled={laeuft || !alleHaken} onClick={quittieren}>
-          {laeuft ? "Wird gespeichert …" : "Zur Kenntnis genommen"}</button>
+          <li key={i} className={fertig[i] ? "ph-haken--fertig" : ""} data-ph-neu={i}>
+            <div className="ph-haken__zeile">
+              <span className="ph-haken__text">{p.text}<small> · {fertig[i] ? "zur Kenntnis genommen" : erstText(p)}</small></span>
+              {fertig[i] ? <span className="ph-haken__ok" aria-label="zur Kenntnis genommen">✓</span>
+                : <button type="button" className="knopf knopf--haupt ph-haken__knopf" data-ph-ok={i} disabled={!!laeuft[i]}
+                  onClick={() => quittieren(i)}>{laeuft[i] ? "Wird gespeichert …" : "Zur Kenntnis genommen"}</button>}
+            </div>
+            <PunktDateien dateien={p.dateien} /></li>))}</ul>
       </section>}
-      {bekannt.length > 0 && <section className="ph-bekannt" data-ph-bekannt="">
+      {(bekannt.length > 0 || alleFertig) && <section className="ph-bekannt" data-ph-bekannt="">
         {erst.length > 0 && <p><b>Bekannte Hinweise</b></p>}
-        <ul className="ph-liste">{bekannt.map((p, i) => <li key={i} data-ph-punkt="">{p.text}<PunktDateien dateien={p.dateien} /></li>)}</ul>
+        <ul className="ph-liste">
+          {alleFertig && erst.map((p, i) => <li key={"e" + i} data-ph-punkt="">{p.text}<PunktDateien dateien={p.dateien} /></li>)}
+          {bekannt.map((p, i) => <li key={i} data-ph-punkt="">{p.text}<PunktDateien dateien={p.dateien} /></li>)}
+        </ul>
       </section>}
       {bilder.length > 0 && <div className="erp-notiz__bilder ph-bilder">
         {bilder.map((b) => <div key={b.pfad || b.url} className="erp-notiz__bild">
           <img src={b.url} alt={b.name || "Bild"} onClick={() => alt.betrachter(b.url, b.name || "Bild", false)} /></div>)}
       </div>}
       <div className="dialog__knoepfe">
-        {/* „Später“ lässt die neuen Punkte offen: sie kommen bei der nächsten Kalkulation oder beim nächsten Auftrag wieder */}
-        <button className={"knopf" + (erst.length > 0 && !erledigt ? " knopf--still" : " knopf--haupt")} data-ph-zu="" data-fokus="" onClick={zu}>
-          {erst.length > 0 && !erledigt ? "Später" : "Alle zur Kenntnis genommen"}</button>
+        {/* „Später“ lässt die noch offenen Punkte offen: sie kommen bei der nächsten Kalkulation oder beim nächsten Auftrag wieder */}
+        <button className={"knopf" + (offen > 0 ? " knopf--still" : " knopf--haupt")} data-ph-zu="" data-fokus="" onClick={zu}>
+          {offen > 0 ? "Später" : "Schliessen"}</button>
       </div>
     </div>
   );
