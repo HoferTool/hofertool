@@ -18,6 +18,7 @@ SAAT = """(() => { const t = setInterval(() => { if (window.TEST && TEST.daten) 
     { id: 'b1', name: 'Anna Probe', kategorie: 'qs', daten: { hoodie: { x: true, g: 'M', n: '2' }, tshirt: { x: true, g: 'S' } }, erstellt_am: '2026-12-01' },
     { id: 'b2', name: 'Beat Muster', kategorie: 'buero', daten: { hoodie: { x: true }, tshirt: { x: true, g: 'L' } }, erstellt_am: '2026-12-01' },
     { id: 'b3', name: 'Cora Leer', daten: {}, erstellt_am: '2026-12-01' } ];
+  for (let i = 1; i <= 11; i++) TEST.daten.berufskleider.push({ id: 'p' + i, name: 'Prod Person ' + i, kategorie: 'produktion', daten: { hoodie: { x: true, g: 'L', n: '1' } }, erstellt_am: '2026-12-01' });
   TEST.daten.berufskleider_artikel = [
     { id: 'a1', nummer: '536292', bezeichnung: 'Sweatjacke Probe', stueck: 'hoodie', groesse: '', archiv: false, bild: 'BILD', erstellt_am: '2026-12-01T00:00:01Z' } ];
   clearInterval(t); } }, 5); })();""".replace("BILD", BILD)
@@ -44,10 +45,13 @@ with sync_playwright() as p:
     pruefe("PDF erzeugt", roh[:4] == b"%PDF" and "Ausf" in dl.value.suggested_filename)
     try:
         import fitz
-        txt = fitz.open(pfad)[0].get_text()
+        dok = fitz.open(pfad)
+        pruefe("je Abteilung ein Blatt (Produktion, Büro, ohne)", dok.page_count == 3)
+        pruefe("Produktion ganz auf einem Blatt", "Produktion" in dok[0].get_text() and "Prod Person 11" in dok[0].get_text())
+        txt = "".join(s.get_text() for s in dok)
         pruefe("nur Personen mit Lücken", "Beat Muster" in txt and "Anna Probe" not in txt)
         pruefe("Titel und Felder", "bitte ergänzen" in txt and "hab ich" in txt)
-        if os.environ.get("BILD"): fitz.open(pfad)[0].get_pixmap(dpi=80).save("/tmp/bk-formular.png")
+        if os.environ.get("BILD"): [dok[i].get_pixmap(dpi=80).save("/tmp/bk-formular%d.png" % i) for i in range(dok.page_count)]
     except ImportError:
         pass
     pruefe("keine Seitenfehler", not f)

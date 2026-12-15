@@ -10,6 +10,9 @@
 //  kommen nicht aufs Blatt. Mit Vektoren gezeichnet, damit es scharf druckt.
 //  Unter den Spaltenköpfen stehen die Musterbilder der Artikel, damit jeder
 //  sieht, welches Stück gemeint ist.
+//  Seit 1.1253.1 jede Abteilung auf einem eigenen Blatt (Patrick: „jedes
+//  blatt eine abteilung“), damit man die Blätter verteilen kann; die
+//  Zeilen werden dafür so niedrig wie nötig.
 // =================================================================
 import { jsPDF } from "jspdf";
 import { alt } from "../bruecke.jsx";
@@ -17,7 +20,9 @@ import { BRIEF_HOEHE, briefkopfAufSeite } from "../teile/briefkopf.js";
 import { STUECKE, KATEGORIEN, wert, traegt, nachKategorie, musterBild } from "./berufskleider.js";
 
 const B = 297, H = 210, RAND = 12;
-const NAME_B = 46, KOPF_H = 9, ZEILE_H = 14, KAT_H = 6.5;
+const NAME_B = 46, KOPF_H = 9, KAT_H = 6.5;
+// Zeilenhöhe je Abteilung: so hoch wie möglich, damit eine Abteilung auf ein Blatt passt
+const ZEILE_MAX = 16, ZEILE_MIN = 9.5;
 const BLAU = [0, 56, 132];
 
 // Ein Feld gilt als erfasst, wenn das Stück angekreuzt ist und eine Grösse hat
@@ -47,15 +52,15 @@ export async function formularPdf(liste, artikel = []) {
     if (!m) return null;
     try { const e = pdf.getImageProperties(m.bild); return { bild: m.bild, v: e.width / e.height, art: e.fileType || "JPEG" }; } catch (f) { return null; }
   });
-  const BILD_H = muster.some(Boolean) ? 20 : 0;
+  const BILD_H = muster.some(Boolean) ? 18 : 0;
   const katName = (k) => (KATEGORIEN.find(([x]) => x === k) || [, k || "Ohne Kategorie"])[1];
 
   // Kopf einer Seite: Briefkopf, Titel, Spaltenköpfe; gibt die erste freie Höhe zurück
-  const seitenKopf = async (erste) => {
+  const seitenKopf = async (erste, abteilung) => {
     await briefkopfAufSeite(pdf, B);
     let y = BRIEF_HOEHE + 8;
     pdf.setTextColor(0); pdf.setFont("helvetica", "bold"); pdf.setFontSize(15);
-    pdf.text("Arbeitskleider: bitte ergänzen", RAND, y);
+    pdf.text("Arbeitskleider " + abteilung + ": bitte ergänzen", RAND, y);
     pdf.setFont("helvetica", "normal"); pdf.setFontSize(8.5); pdf.setTextColor(70);
     pdf.text("Stand " + heuteCh, B - RAND, y, { align: "right" });
     if (erste) {
@@ -99,57 +104,67 @@ export async function formularPdf(liste, artikel = []) {
   };
   const linie = (x, y, b) => { pdf.setDrawColor(150); pdf.setLineWidth(0.2); pdf.line(x, y, x + b, y); };
 
-  const zelle = (p, s, x, y) => {
+  // Zelle: oben „hab ich“, unten eine Schreiblinie für Grösse und Anzahl
+  const zelle = (p, s, x, y, zh) => {
     const g = wert(p, s.k, "g"), n = wert(p, s.k, "n");
     if (feldFertig(p, s)) {
       pdf.setFillColor(236, 239, 244);
-      pdf.rect(x, y, spB, ZEILE_H, "F");
+      pdf.rect(x, y, spB, zh, "F");
       pdf.setTextColor(0); pdf.setFont("helvetica", "bold"); pdf.setFontSize(11);
-      pdf.text(g, x + spB / 2, y + 6.3, { align: "center" });
+      pdf.text(g, x + spB / 2, y + zh / 2 + (n ? 0 : 1.3), { align: "center" });
       if (n) {
         pdf.setFont("helvetica", "normal"); pdf.setFontSize(7.5); pdf.setTextColor(90);
-        pdf.text(n + " Stück", x + spB / 2, y + 10.8, { align: "center" });
+        pdf.text(n + " Stück", x + spB / 2, y + zh - 1.6, { align: "center" });
       }
       return;
     }
     // Leer zum Ausfüllen; ist das Stück schon angekreuzt, steht der Haken schon da
     pdf.setFont("helvetica", "normal"); pdf.setFontSize(7.5); pdf.setTextColor(40);
-    kaestchen(x + 2, y + 1.6, traegt(p, s));
-    pdf.text("hab ich", x + 6.6, y + 4.3);
-    const lx = x + 2, lb = spB - 4;
-    pdf.text("Grösse", lx, y + 8.6);
-    linie(lx + 9.5, y + 8.9, lb - 9.5);
-    pdf.text("Anzahl", lx, y + 12.6);
-    linie(lx + 9.5, y + 12.9, lb - 9.5);
-    if (n) { pdf.setTextColor(0); pdf.text(n, lx + 11, y + 12.3); }
+    kaestchen(x + 2, y + 1.2, traegt(p, s));
+    pdf.text("hab ich", x + 6.6, y + 3.9);
+    const lx = x + 2, by = y + zh - 1.6;
+    const anzX = x + spB - 15;
+    pdf.text("Grösse", lx, by);
+    linie(lx + 9.5, by + 0.3, anzX - lx - 11);
+    pdf.text("Anz.", anzX, by);
+    linie(anzX + 6, by + 0.3, x + spB - 2 - anzX - 6);
+    if (n) { pdf.setTextColor(0); pdf.text(n, anzX + 7, by - 0.3); }
   };
 
-  let y = await seitenKopf(true);
+  // Je Abteilung ein eigenes Blatt
   const unten = H - 12;
-  let kat = null;
-  for (const p of leute) {
-    const k = p.kategorie || "";
-    const neueKat = k !== kat;
-    // Person nie von ihrer Gruppenüberschrift trennen
-    if (y + ZEILE_H + (neueKat ? KAT_H : 0) > unten) { pdf.addPage(); y = await seitenKopf(false); kat = null; }
-    if (k !== kat) {
-      pdf.setFillColor(214, 222, 236);
-      pdf.rect(RAND, y, B - 2 * RAND, KAT_H, "F");
-      pdf.setTextColor(...BLAU); pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.5);
-      pdf.text(katName(k).toUpperCase() + (neueKat ? "" : " (Fortsetzung)"), RAND + 2, y + KAT_H / 2 + 1.2);
-      y += KAT_H; kat = k;
+  const gruppen = [];
+  leute.forEach((p) => { const k = p.kategorie || ""; const g = gruppen[gruppen.length - 1];
+    if (g && g.k === k) g.leute.push(p); else gruppen.push({ k, leute: [p] }); });
+  for (let gi = 0; gi < gruppen.length; gi++) {
+    const { k, leute: wer } = gruppen[gi];
+    if (gi) pdf.addPage();
+    let y = await seitenKopf(true, katName(k));
+    const zh = Math.max(ZEILE_MIN, Math.min(ZEILE_MAX, (unten - y - KAT_H) / wer.length));
+    let fortsetzung = false;
+    for (let i = 0; i < wer.length; i++) {
+      // Passt sie trotz niedriger Zeilen nicht, geht es auf einem Folgeblatt weiter
+      if (i && y + zh > unten) { pdf.addPage(); y = await seitenKopf(false, katName(k)); fortsetzung = true; }
+      if (!i || fortsetzung) {
+        pdf.setFillColor(214, 222, 236);
+        pdf.rect(RAND, y, B - 2 * RAND, KAT_H, "F");
+        pdf.setTextColor(...BLAU); pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.5);
+        pdf.text(katName(k).toUpperCase() + (fortsetzung ? " (Fortsetzung)" : "") + "  ·  " + wer.length + " Personen", RAND + 2, y + KAT_H / 2 + 1.2);
+        y += KAT_H; fortsetzung = false;
+      }
+      const p = wer[i];
+      pdf.setTextColor(0); pdf.setFont("helvetica", "bold"); pdf.setFontSize(9.5);
+      const nz = pdf.splitTextToSize(p.name || "(ohne Name)", NAME_B - 4).slice(0, 2);
+      pdf.text(nz, RAND + 2, y + zh / 2 + 1.2 - (nz.length - 1) * 1.8);
+      spalten.forEach((s, j) => zelle(p, s, RAND + NAME_B + j * spB, y, zh));
+      // Gitter
+      pdf.setDrawColor(170); pdf.setLineWidth(0.2);
+      pdf.line(RAND, y + zh, B - RAND, y + zh);
+      for (let j = 0; j <= spalten.length; j++) pdf.line(RAND + NAME_B + j * spB, y, RAND + NAME_B + j * spB, y + zh);
+      pdf.line(RAND, y, RAND, y + zh); pdf.line(B - RAND, y, B - RAND, y + zh);
+      y += zh;
     }
-    pdf.setTextColor(0); pdf.setFont("helvetica", "bold"); pdf.setFontSize(9.5);
-    pdf.text(pdf.splitTextToSize(p.name || "(ohne Name)", NAME_B - 4).slice(0, 2), RAND + 2, y + 6);
-    spalten.forEach((s, i) => zelle(p, s, RAND + NAME_B + i * spB, y));
-    // Gitter
-    pdf.setDrawColor(170); pdf.setLineWidth(0.2);
-    pdf.line(RAND, y + ZEILE_H, B - RAND, y + ZEILE_H);
-    for (let i = 0; i <= spalten.length; i++) pdf.line(RAND + NAME_B + i * spB, y, RAND + NAME_B + i * spB, y + ZEILE_H);
-    pdf.line(RAND, y, RAND, y + ZEILE_H); pdf.line(B - RAND, y, B - RAND, y + ZEILE_H);
-    y += ZEILE_H;
   }
-
   // Fusszeile mit Seitenzahl
   const seiten = pdf.getNumberOfPages();
   for (let i = 1; i <= seiten; i++) {
