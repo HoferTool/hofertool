@@ -5,6 +5,7 @@
 // Warum alles über Bewegungen: Bestand, Liefermengen und Herkunft rechnet
 // die App aus erp_bewegungen. So gibt es keinen zweiten Stand, der
 // auseinanderlaufen kann, und jede Charge lässt sich zurückverfolgen.
+import { planungshinweiseZeigen } from "../../teile/Planungshinweise.jsx";
 import { useMassnahmen, RkListe } from "../../teile/RkMassnahmen.jsx";
 import { punkteFuerArt } from "../../daten/rkMassnahmen.js";
 import { fibuTaf, ansi, tafName } from "../../daten/fibuTaf.js";
@@ -1337,7 +1338,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
                 onClick={() => setPos((l) => l.filter((_, j) => j !== i))}>✕</button>
             </div>
             <div className="erp-liste__zeile">
-              <ArtikelWahl d={d} wert={p.artikel_id} setzen={(w) => setzen(i, "artikel_id", w)} gesperrt={gesperrt} aussen={aussen} nurRoh={nurRoh} />
+              <ArtikelWahl d={d} wert={p.artikel_id} setzen={(w) => { if (typ === "auftrag" && w && w !== p.artikel_id) planungshinweiseZeigen(w, "auftrag"); setzen(i, "artikel_id", w); }} gesperrt={gesperrt} aussen={aussen} nurRoh={nurRoh} />
               <ArtikelAngaben a={d.artikelMap.get(p.artikel_id)} idx={p.id && p.artikel_id === (d.posMap.get(p.id) || {}).artikel_id ? posIdx(d, p) : (d.artikelMap.get(p.artikel_id) || {}).idx} />
             </div>
             <div className="erp-liste__zeile">
@@ -1560,7 +1561,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
     <KF label="Position" nurLesen wert={p.pos} />
     {artGesperrt
       ? <KF label="Artikel" nurLesen wert={a ? artikelIdxText(a, posIdx(d, p)) : p.text || "freie Position"} menue={artMenue} />
-      : <ArtikelWahl d={d} wert={w.artikel_id} setzen={set("artikel_id")} aussen={aussen} nurRoh={nurRohmaterial(d, b.typ, b.daten, b.partner_id)} />}
+      : <ArtikelWahl d={d} wert={w.artikel_id} setzen={(x) => { if (b.typ === "auftrag" && x && x !== w.artikel_id) planungshinweiseZeigen(x, "auftrag"); set("artikel_id")(x); }} aussen={aussen} nurRoh={nurRohmaterial(d, b.typ, b.daten, b.partner_id)} />}
     <KF label="Matchcode" nurLesen wert={(d.artikelMap.get(w.artikel_id) || {}).bezeichnung || ""} />
     {(() => {
       const na = d.artikelMap.get(w.artikel_id);

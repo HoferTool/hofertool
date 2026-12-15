@@ -262,6 +262,37 @@ function LesenPPS {
         (Feld $z "Groesse"), (Feld $z "DokumentName"), (Feld $z "GueltigBis"), (Feld $z "ModulName"), (Feld $z "QuellKriterium1")) -join "`t")
     }
     $script:pmZertZeilen = $pmz
+    # Reklamationen (Patrick 15. Dezember 2026: „die daten aus dem reklamationsmanagement von gewatec ins
+    # hofer erp übernehmen … alle als abgeschlossen“). Die Reklamationstabellen sind nicht lesbar, nur die
+    # angehängten Dokumente (Quellmodul 6001): Nr. in QuellKriterium1, Artikel (Modul 1) und Kunde (2) bzw.
+    # Lieferant (3) in Kriterium1. Je Dokument eine Zeile, zusammengefasst über alle Verknüpfungen.
+    try {
+      $rkPers = @{}
+      foreach ($z in (Holen $verb $tr "vDoku" "QuellModul = 6001")) { $rkPers[(Feld $z "Doku")] = (Feld $z "PersName") }
+      $rkDok = [ordered]@{}
+      foreach ($z in (Holen $verb $tr "vDokuSuche" "Quellmodul = 6001")) {
+        if ((Feld $z "Quellmodul") -ne "6001") { continue }
+        $doku = Feld $z "Doku"; if (-not $doku) { continue }
+        if (-not $rkDok.Contains($doku)) {
+          $rkDok[$doku] = @{ nr = (Feld $z "QuellKriterium1").Trim(); art = "kunde"; hoco = ""; teil = ""; partner = ""
+            datum = (Feld $z "Datum"); pfad = (Feld $z "PathFilename"); endung = (Feld $z "Extension"); name = (Feld $z "DokumentName")
+            orig = (Feld $z "OriginalFileName"); typ = (Feld $z "DokuTypText"); pers = [string]$rkPers[$doku] }
+        }
+        $e = $rkDok[$doku]
+        if ((Feld $z "DokuTypText") -match "Lieferant") { $e.art = "lieferant" }
+        switch (Feld $z "Modul") {
+          "1" { $e.hoco = (Feld $z "Kriterium1").Trim(); $k3 = (Feld $z "Kriterium3").Trim(); $e.teil = $(if ($k3) { $k3 } else { (Feld $z "Kriterium2").Trim() }) }
+          "2" { if (-not $e.partner) { $e.partner = (Feld $z "Kriterium1").Trim() } }
+          "3" { $e.partner = (Feld $z "Kriterium1").Trim(); $e.art = "lieferant" }
+        }
+      }
+      $rkz = New-Object System.Collections.Generic.List[string]
+      foreach ($k in $rkDok.Keys) {
+        $e = $rkDok[$k]; if (-not $e.nr) { continue }
+        $rkz.Add((@($k, $e.nr, $e.art, $e.hoco, $e.teil, $e.partner, $e.datum, $e.pfad, $e.endung, $e.name, $e.orig, $e.pers, $e.typ) | ForEach-Object { ([string]$_) -replace "[`t`r`n]", " " }) -join "`t")
+      }
+      $script:rkZeilen = $rkz
+    } catch { Schreibe ("Reklamationen nicht gelesen: " + $_.Exception.Message) }
     # Findet er keine, steht im Protokoll, welche Module es gibt (damit man die Zuordnung nachbessern kann)
     if (-not $zert.Count) { $script:zertModule = (($module.Keys | Sort-Object | ForEach-Object { "$_ ($($module[$_]))" }) -join ", ") }
   } finally { $tr.Rollback(); $verb.Close() }
@@ -608,6 +639,7 @@ if ($Teil) {
     [IO.File]::WriteAllLines((Join-Path $Ziel ("kontrolle-" + $Teil + ".txt")), [string[]]@($script:kontrolle), (New-Object System.Text.UTF8Encoding($false)))
     if ($script:faZeilen) { [IO.File]::WriteAllLines((Join-Path $Ziel "fas.txt"), [string[]]$script:faZeilen, (New-Object System.Text.UTF8Encoding($false))) }
     if ($script:pmZertZeilen) { [IO.File]::WriteAllLines((Join-Path $Ziel "pm-zertifikate.txt"), [string[]]$script:pmZertZeilen, (New-Object System.Text.UTF8Encoding($false))) }
+    if ($script:rkZeilen) { [IO.File]::WriteAllLines((Join-Path $Ziel "reklamationen.txt"), [string[]]$script:rkZeilen, (New-Object System.Text.UTF8Encoding($false))) }
     if ($script:zertZeilen) { [IO.File]::WriteAllLines((Join-Path $Ziel "zertifikate.txt"), [string[]]$script:zertZeilen, (New-Object System.Text.UTF8Encoding($false))) }
     if ($script:zertModule) { [IO.File]::WriteAllLines((Join-Path $Ziel "zert-module.txt"), [string[]]@($script:zertModule), (New-Object System.Text.UTF8Encoding($false))) }
     # je Ansicht Stücke zu 400 Zeilen (q.000.json, q.001.json …); so muss der Hauptlauf nichts mehr umwandeln
@@ -941,6 +973,61 @@ function PmZertifikateHochladen([string]$liste) {
   if ($neu -gt 0 -or $fehlt -gt 0) { Schreibe ("Prüfmittel-Zertifikate: $neu hochgeladen" + $(if ($fehlt) { ", $fehlt Dateien nicht gefunden" } else { "" })) }
 }
 
+# ---------- Reklamationen aus dem Gewatec (15. Dezember 2026) ----------
+# Je Dokument: Datei nach zeichnungen/reklamationen/gewatec/<Nr>-<Doku>.<endung>, dann gewatec_reklamation
+# (sql/reklamationen-gewatec.sql) legt die Reklamation abgeschlossen an und hängt die Datei an.
+# Fehlt die Datei, kommt die Reklamation trotzdem. Stand in gewatec-rk-stand.txt.
+$rkStandDatei = Join-Path $ordnerHier "gewatec-rk-stand.txt"
+function ReklamationenHochladen([string]$liste) {
+  if (-not (Test-Path $liste)) { return }
+  $fertig = New-Object 'System.Collections.Generic.HashSet[string]'
+  if (Test-Path $rkStandDatei) { foreach ($l in [IO.File]::ReadAllLines($rkStandDatei)) { if ($l) { [void]$fertig.Add($l) } } }
+  $wurzelDa = Test-Path -LiteralPath $FA_WURZEL
+  $start = Get-Date; $neu = 0; $fehlt = 0
+  foreach ($zeile in [IO.File]::ReadAllLines($liste, [Text.Encoding]::UTF8)) {
+    $f = $zeile.Split("`t"); if ($f.Count -lt 13) { continue }
+    $doku = $f[0]; if (-not $doku -or $fertig.Contains($doku)) { continue }
+    if (((Get-Date) - $start).TotalMinutes -ge 5) { break }
+    $endung = $f[8].ToLower(); if (-not $endung) { $endung = ".pdf" }
+    $datei = $null
+    if ($wurzelDa) {
+      foreach ($o in @($endung.TrimStart("."), "pdf", "jpg", "jpeg")) {
+        $k = [IO.Path]::Combine($FA_WURZEL, $o, $f[7])
+        if ($f[7] -and (Test-Path -LiteralPath $k)) { $datei = $k; break }
+      }
+    } else { continue }
+    $schritt = "Datei"
+    try {
+      Anmelden
+      $dj = $null
+      if ($datei) {
+        $art = if ($endung -eq ".pdf") { "application/pdf" } elseif ($endung -match "jpe?g") { "image/jpeg" } elseif ($endung -eq ".png") { "image/png" } else { "application/octet-stream" }
+        $pfad = "reklamationen/gewatec/" + ($f[1] -replace '[^\w.-]', '') + "-$doku$endung"
+        $schritt = "Ablage"
+        Invoke-RestMethod -Method Post -Uri "$U/storage/v1/object/zeichnungen/$pfad" -Headers @{ apikey = $KEY; Authorization = "Bearer " + $stand.token; "x-upsert" = "true" } `
+          -ContentType $art -InFile $datei -TimeoutSec 300 | Out-Null
+        $name = if ($f[9] -and $f[9] -notmatch '^\d{12,}$') { $f[9] } elseif ($f[10]) { [IO.Path]::GetFileNameWithoutExtension($f[10]) } else { $f[12] }
+        $dj = @{ name = ($name + $endung); url = "$U/storage/v1/object/public/zeichnungen/$pfad"; pfad = $pfad; gw_doku = $doku
+          typ = $(if ($endung -eq ".pdf") { "pdf" } elseif ($endung -match "jpe?g|png|gif|bmp") { "bild" } else { "datei" }) }
+      } else { $fehlt++ }
+      $pers = $f[11]; $t = $pers.Split(","); if ($t.Count -eq 2) { $pers = ($t[1].Trim() + " " + $t[0].Trim()).Trim() }
+      $p = @{ nr = $f[1]; art = $f[2]; hoco = $f[3]; teil = $f[4]; partner_nr = $f[5]; datum = $f[6]; bearbeiter = $pers }
+      if ($dj) { $p.datei = $dj }
+      $schritt = "Tabelle"
+      Rpc "gewatec_reklamation" ('{"p":' + (ConvertTo-Json -InputObject $p -Compress -Depth 4) + '}') | Out-Null
+      [void]$fertig.Add($doku); Add-Content -Path $rkStandDatei -Value $doku -Encoding ASCII
+      if ($dj) { $neu++ }
+    } catch {
+      Schreibe ("Reklamation $($f[1]) Dokument $doku nicht übernommen ($schritt): " + $_.Exception.Message + $(if ($_.ErrorDetails -and $_.ErrorDetails.Message) { " " + $_.ErrorDetails.Message } else { "" }))
+      if ($_.Exception -is [UnauthorizedAccessException] -or $_.Exception -is [IO.IOException] -or $_.Exception.Message -match "Zugriff|verweigert|denied|being used") {
+        [void]$fertig.Add($doku); $fehlt++; continue
+      }
+      break
+    }
+  }
+  if ($neu -gt 0 -or $fehlt -gt 0) { Schreibe ("Reklamationen: $neu Dokumente hochgeladen" + $(if ($fehlt) { ", $fehlt Dateien nicht gefunden" } else { "" })) }
+}
+
 $tmp = Join-Path $env:TEMP ("gewatec-takt-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $ps32 = Join-Path $env:windir "SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
@@ -1054,6 +1141,7 @@ try {
   $pmListe = Join-Path $tmp "pm-zertifikate.txt"
   Schreibe ("Prüfmittel-Zertifikate im Gewatec: " + $(if (Test-Path $pmListe) { @([IO.File]::ReadAllLines($pmListe)).Count } else { "keine Liste" }))
   PmZertifikateHochladen $pmListe
+  ReklamationenHochladen (Join-Path $tmp "reklamationen.txt")
   FasHochladen (Join-Path $tmp "fas.txt")
 } finally {
   # Die letzten Zeilen des Protokolls in die Datenbank (gewatec_roh, Quelle takt_protokoll), damit man

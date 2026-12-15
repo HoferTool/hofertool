@@ -1,0 +1,93 @@
+# Planungshinweise im Artikel (1.1248.0, Wunsch Patrick 15. Dezember 2026): früher „Notiz“, jetzt Punkte
+# wie die Vorschriften; bestehende Notiz wird Zeile für Zeile zu Punkten; neue Punkte sind „zuerst“.
+# Wählt man den Artikel in einem Auftrag oder einer Kalkulation, geht ein Fenster auf, die neuen
+# Punkte zuoberst und hervorgehoben zum einzeln Abhaken. Erfundene Daten.
+import time, re, os
+from pruefstand import server_starten, FAKE, CH, PORT
+from playwright.sync_api import sync_playwright
+server_starten(); time.sleep(0.4)
+fehler = []; PFL = []
+def pruefe(ok, text):
+    print(("ok   " if ok else "FEHLT") + " " + text)
+    if not ok: fehler.append(text)
+SAAT = re.search(r'SAAT = """(.*?)"""', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "formulare_gewatec.py")).read(), re.S).group(1)
+SAAT += """
+TEST.daten.erp_artikel.find(x => x.id === 'a2').daten = { ...(TEST.daten.erp_artikel.find(x => x.id === 'a2').daten || {}), notiz: 'Alte Zeile eins\\n- Alte Zeile zwei' };
+"""
+with sync_playwright() as p:
+    br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
+    pg = br.new_context(viewport={"width": 1440, "height": 900}).new_page()
+    pg.on("pageerror", lambda e: PFL.append(str(e)[:200]))
+    body = FAKE + ";\n(TEST.daten.profiles.find(x => x.id === 'u1') || {}).einstellungen = { erpSehen: true, kalkulationSehen: true };\n" + SAAT
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=body))
+    for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**", "https://probe.invalid/**"]:
+        pg.route(u, lambda r: r.abort())
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
+    pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+    # Artikel öffnen
+    pg.click("[data-erp-reiter='stamm']"); pg.wait_for_timeout(300)
+    pg.click("[data-erp-stamm='artikel']"); pg.wait_for_timeout(500)
+    pg.locator("input[type=search]").first.fill("10099-0594"); pg.wait_for_timeout(400)
+    pg.locator("[data-erp-zeile='a2']").click(); pg.wait_for_selector("[data-erp-artfenster]")
+    g = pg.locator("[data-erp-artfenster]")
+    ph = g.locator("[data-erp-vs-punkte='ph']")
+    pruefe(ph.count() == 1 and "Planungshinweise" in ph.inner_text(), "Bereich heisst Planungshinweise")
+    pruefe(g.locator("textarea[data-erp-feld='notiz'], textarea[name='notiz']").count() == 0, "kein Notiz-Textfeld mehr")
+    werte = [ph.locator("[data-erp-vs-punkt='%d']" % i).input_value() for i in range(ph.locator("[data-erp-vs-punkt]").count())]
+    pruefe(werte == ["Alte Zeile eins", "Alte Zeile zwei"], "bestehende Notiz als Punkte: %s" % werte)
+    pruefe(g.locator("[data-ph-schild]").count() == 0, "bestehende ohne Schild zuerst")
+    ph.locator("[data-erp-vs-neu]").click(); pg.wait_for_timeout(100)
+    ph.locator("[data-erp-vs-punkt='2']").fill("Material beim Kunden anfragen")
+    pruefe(g.locator("[data-ph-schild]").count() == 1, "neuer Punkt mit Schild zuerst")
+    g.locator("[data-erp-speichern]").click(); pg.wait_for_timeout(1200)
+    d = pg.evaluate("TEST.daten.erp_artikel.find(x => x.id === 'a2').daten")
+    pk = d.get("planungshinweise", {}).get("punkte", [])
+    pruefe(len(pk) == 3 and not pk[0].get("erst") and pk[2].get("erst") and pk[2].get("hand_am"), "gespeichert, neuer Punkt zuerst: %s" % pk)
+    pruefe(d.get("notiz") == "Alte Zeile eins\nAlte Zeile zwei\nMaterial beim Kunden anfragen", "Notiz als Text nachgeführt")
+    g.locator("[data-nein]").last.click(); pg.wait_for_timeout(300)
+    for _ in range(3):
+        if pg.locator(".dialog-huelle").count() == 0: break
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    # Auftrag: Artikel wählen → Fenster
+    pg.click("[data-erp-reiter='auftrag']"); pg.click("[data-erp-neu='auftrag']")
+    f = pg.locator("[data-erp-beleg]").last; f.wait_for()
+    f.locator("input[data-erp-feld='partner_id']").click(); f.locator("[data-partner-id='k1']").click()
+    f.locator("input[data-erp-feld='artikel']").last.fill("10099-0594"); pg.wait_for_timeout(800)
+    fe = pg.locator("[data-ph-fenster]")
+    pruefe(fe.count() == 1, "Auftrag: Fenster Planungshinweise geht auf")
+    if fe.count():
+        pg.screenshot(path="/tmp/ph-auftrag.png")
+        erst = fe.locator("[data-ph-erst]")
+        pruefe(erst.count() == 1 and "Material beim Kunden anfragen" in erst.inner_text(), "neuer Punkt zuoberst hervorgehoben")
+        pruefe(fe.locator("[data-ph-bekannt] [data-ph-punkt]").count() == 2, "bekannte Punkte darunter")
+        pruefe(fe.locator("[data-ph-ok]").is_disabled(), "Zur Kenntnis erst nach Abhaken")
+        fe.locator("[data-ph-haken='0']").check(); fe.locator("[data-ph-ok]").click(); pg.wait_for_timeout(800)
+        pk = pg.evaluate("TEST.daten.erp_artikel.find(x => x.id === 'a2').daten.planungshinweise.punkte")
+        pruefe(pk[2].get("kenntnis_am") and len(pk) == 3, "Kenntnis gespeichert")
+        pruefe(fe.locator("[data-ph-erst]").count() == 0, "Abschnitt zuerst weg")
+        fe.locator("[data-ph-zu]").click(); pg.wait_for_timeout(300)
+        pruefe(pg.locator("[data-ph-fenster]").count() == 0, "Fenster zu")
+    # Kalkulation: Artikel wählen → Fenster ohne zuerst-Punkte
+    # neue Seite mit dem gespeicherten Artikel (der Prüfstand vergisst die Daten beim Neuladen)
+    stand = pg.evaluate("JSON.stringify(TEST.daten.erp_artikel.find(x => x.id === 'a2').daten)")
+    pg = br.new_context(viewport={"width": 1440, "height": 900}).new_page()
+    pg.on("pageerror", lambda e: PFL.append(str(e)[:200]))
+    body2 = body + ";TEST.daten.erp_artikel.find(x => x.id === 'a2').daten = " + stand + ";"
+    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=body2))
+    for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**", "https://probe.invalid/**"]:
+        pg.route(u, lambda r: r.abort())
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded")
+    pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
+    pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+    pg.click("[data-erp-reiter='kalk']"); pg.wait_for_timeout(500)
+    pg.click("#kalk-neu"); pg.wait_for_selector("#kalk-kunde")
+    pg.fill("#kalk-artikel", "10099-0594"); pg.wait_for_timeout(1000)
+    fe = pg.locator("[data-ph-fenster]")
+    if fe.count() == 0 and pg.locator("[data-kalk-wahl='kalk-artikel'] [data-kalk-wahl-id='a2']").count():
+        pg.click("[data-kalk-wahl='kalk-artikel'] [data-kalk-wahl-id='a2']"); pg.wait_for_timeout(800)
+    pruefe(fe.count() == 1 and fe.locator("[data-ph-erst]").count() == 0 and fe.locator("[data-ph-punkt]").count() == 3, "Kalkulation: Fenster, alle bekannt")
+    pg.screenshot(path="/tmp/ph-kalk.png")
+    br.close()
+fehler += ["SEITENFEHLER " + x for x in PFL]
+print("Fehler: " + ("; ".join(fehler) if fehler else "keine"))
