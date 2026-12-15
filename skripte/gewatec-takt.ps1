@@ -701,6 +701,21 @@ if (-not (Test-Path (Join-Path $ordnerHier "hofertool.ps1"))) {
   } catch { }
 }
 
+# Echtstart HOFER-ERP am 16.12.2026 05:00: ab 15.12.2026 20:00 (Ortszeit dieses
+# PCs) startet kein Lauf mehr, auch nicht mit -Jetzt (Wunsch Patrick 15.12.2026:
+# "bis heute abend 20:00 muss er noch laufen"). Die Datenbank sperrt zusätzlich
+# ab 20:30 (app_config "gewatec_stopp", sql/gewatec-stopp.sql).
+# Steht hinter dem Selbst-Holen, damit eine spätere Fassung das wieder aufheben könnte.
+$SCHLUSS = [datetime]::ParseExact("2026-12-15 20:00", "yyyy-MM-dd HH:mm", $kultur)
+if ((Get-Date) -ge $SCHLUSS) {
+  $stoppDatei = Join-Path $ordnerHier "gewatec-takt.gestoppt"
+  if (-not (Test-Path $stoppDatei)) {
+    Schreibe "Gewatec-Abgleich beendet (Echtstart HOFER-ERP), es wird nichts mehr hochgeladen"
+    Set-Content -Path $stoppDatei -Value (Get-Date).ToString("o", $kultur) -Encoding UTF8
+  }
+  exit 0
+}
+
 function JetztSek { [double]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) }
 function Anmelden {
   $jetzt = JetztSek
