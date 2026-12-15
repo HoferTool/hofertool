@@ -24,14 +24,15 @@ import { Logo } from "../seiten/bestellungen/teile.jsx";
 // Welcher Unterreiter und welche Person zuletzt offen war
 // „Summen für Bestellung“ ist seit 1.1239.0 weg (Patrick: „das brauch ich nicht“)
 // „Bestellnummern“ ist seit 1.1242.0 der Unterreiter „Artikel“
-let merkTeil = "erfassen";
 let merkId = null;
 
 const TEILE = [["erfassen", "Erfassen"], ["uebersicht", "Übersicht"], ["artikel", "Artikel"], ["groessen", "Grössentabelle"]];
 
 export default function Arbeitskleider() {
   const [liste, setListe] = useState(null);
-  const [teil, setTeil] = useState(merkTeil);
+  // Beim Öffnen immer zuerst die Übersicht (seit 1.1254.2, Patrick: „beim öffnen der
+  // arbeitskleider soll immer zuerst die übersicht kommen“)
+  const [teil, setTeil] = useState("uebersicht");
   const [id, setId] = useState(merkId);
   const [filter, setFilter] = useState("");
   const [artikel, setArtikel] = useState([]);
@@ -69,7 +70,7 @@ export default function Arbeitskleider() {
   }, []);
 
   const waehlen = (pid) => { merkId = pid; setId(pid); };
-  const teilWaehlen = (t) => { merkTeil = t; setTeil(t); };
+  const teilWaehlen = (t) => setTeil(t);
 
   useSeitenSuche({
     name: "Arbeitskleider", platzhalter: "Name suchen …",

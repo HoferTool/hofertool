@@ -44,6 +44,8 @@ with sync_playwright() as p:
     pg.locator("#kopf-einstellungen").click(); pg.wait_for_timeout(600)
     pruefe("Reiter Arbeitskleider für Mitarbeiter", pg.locator("[data-einst='arbeitskleider']").count() == 1)
     pg.locator("[data-einst='arbeitskleider']").click(); pg.wait_for_timeout(800)
+    pruefe("startet mit Übersicht", pg.locator("[data-bk-teil='uebersicht'][aria-selected='true']").count() == 1)
+    pg.locator("[data-bk-teil='erfassen']").click(); pg.wait_for_timeout(300)
     txt = pg.inner_text("#einst-inhalt")
     pruefe("drei Personen", "Anna Probe" in txt and "Beat Muster" in txt and "Cora Leer" in txt and "3 Personen" in txt)
     pruefe("eine ohne Kleider", "1 ohne angekreuzte" in txt)
@@ -192,6 +194,8 @@ with sync_playwright() as p:
     br, pg, f = seite(p, "admin", 390, 844)
     pg.evaluate("document.querySelector('#kopf-einstellungen') && document.querySelector('#kopf-einstellungen').click()"); pg.wait_for_timeout(600)
     pg.locator("[data-einst='arbeitskleider']").click(); pg.wait_for_timeout(800)
+    pruefe("startet mit Übersicht", pg.locator("[data-bk-teil='uebersicht'][aria-selected='true']").count() == 1)
+    pg.locator("[data-bk-teil='erfassen']").click(); pg.wait_for_timeout(300)
     pruefe("Handy: Fenster nicht breiter als Bildschirm",
            pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
     pg.screenshot(path="/tmp/bk-handy.png") if os.environ.get("BILD") else None
