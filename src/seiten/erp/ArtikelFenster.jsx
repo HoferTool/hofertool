@@ -27,6 +27,7 @@ import { ZiehListe } from "../../teile/ZiehListe.jsx";
 import { ArtikelZertifikate } from "./Zertifikate.jsx";
 import { erpNachHoco, feldName } from "../../daten/hocoErp.js";
 import { istHand, neueHandKennung, handAbgleichen, herkunftText } from "../../daten/rkMassnahmen.js";
+import { hinweisPunkte, hinweiseSpeichern, istErst, erstText } from "../../teile/Planungshinweise.jsx";
 import { indexVorbereiten, indexWechselOeffnen } from "./IndexWechsel.jsx";
 import { kalkulationVonAussen } from "../Kalkulation.jsx";
 import { kalkPreiseText } from "../../daten/kalkulation.js";
@@ -112,7 +113,7 @@ function formAus(a, art, was, d) {
     // Teilegewicht in g/Stk eingeben, gespeichert in kg/Stk (daten.gewicht, wie der Lieferschein-Druck rechnet)
     gewicht_g: ad.gewicht != null && ad.gewicht !== "" ? String(Math.round(Number(ad.gewicht) * 1e6) / 1e3) : "",
     rohmaterial_id: ad.rohmaterial_id || "", material: ad.material || "",
-    materialbedarf: ad.materialbedarf != null ? String(ad.materialbedarf) : "", lieferant_id: ad.lieferant_id || "", lieferant_nr: ad.lieferant_nr || "", text: ad.text || "", notiz: ad.notiz || "", notiz_bilder: ad.notiz_bilder || [], modell: ad.modell || null,
+    materialbedarf: ad.materialbedarf != null ? String(ad.materialbedarf) : "", lieferant_id: ad.lieferant_id || "", lieferant_nr: ad.lieferant_nr || "", text: ad.text || "", ph: hinweisPunkte(ad), notiz_bilder: ad.notiz_bilder || [], modell: ad.modell || null,
     pe: String(pl.pe), staffeln: pl.staffeln.map((x) => ({ ab: String(x.ab), preis: String(x.preis) })),
     arbeitsplan: ((a && a.arbeitsplan) || []).map((x) => ({ ...x, _k: agKey() })),
     // Stückliste einer Baugruppe (seit 1.1159.0): Teile mit Menge je „pro“ Stück der Baugruppe
@@ -132,7 +133,7 @@ function formAus(a, art, was, d) {
 // (Patrick 3. Dezember 2026: „nicht reine textfelder sondern einzelne punkt und eine option zum punkte
 // hinzufügen. die 4 bereiche bleiben“). Enter im Punkt legt darunter einen neuen an. Leere Punkte fallen
 // beim Speichern weg.
-function VsPunkte({ k, label, platzhalter, punkte, setzen }) {
+function VsPunkte({ k, label, platzhalter, punkte, setzen, schild }) {
   // neu: im Fenster hinzugefügt; beim Speichern bekommt der Punkt die Herkunft „von Hand“ (1.1058.0)
   const liste = punkte && punkte.length ? punkte : [{ text: "", neu: true }];
   const [fokus, setFokus] = useState(-1);
@@ -159,7 +160,7 @@ function VsPunkte({ k, label, platzhalter, punkte, setzen }) {
           <input type="text" value={p.text} data-erp-vs-punkt={i} placeholder={i === 0 ? platzhalter : "Punkt"}
             onChange={(e) => aendern(i, e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); neu(i); } }} />
-          {istHand(p) ? <span className="erp-vs-punkt__herkunft erp-vs-punkt__herkunft--hand" data-erp-vs-hand=""
+          {schild ? schild(p) : istHand(p) ? <span className="erp-vs-punkt__herkunft erp-vs-punkt__herkunft--hand" data-erp-vs-hand=""
             title={"Neue Vorgabe, " + herkunftText(p) + ": wird in der Produktion wie eine Reklamations-Massnahme verfolgt"}>neu</span>
             : p.rk_nr && <span className="erp-vs-punkt__herkunft" title="Aus der Reklamation (D5 Abstellmassnahmen)" data-erp-vs-rk={p.rk_nr}>{p.rk_nr}</span>}
           {(liste.length > 1 || p.text) && <button type="button" className="erp-vs-punkt__weg" title="Punkt löschen" aria-label="Punkt löschen"
@@ -250,7 +251,10 @@ function ArtikelFenster({ start, aussen, a0, was, zu }) {
       throw new Error("Diesen Artikel gibt es schon.");
     }
     const basisDaten = hofer && a ? indexVerlauf(a, w.idx.trim(), "") : { ...((a0 && a0.daten) || {}) };
-    const daten = { ...basisDaten, kunden_nr: w.kunden_nr, text: w.text, notiz: w.notiz, notiz_bilder: w.notiz_bilder || [], modell: w.modell || null };
+    // Planungshinweise (früher Notiz) als Punkte, dazu die Notiz als Text für bisherige Leser (1.1248.0)
+    const ph = hinweiseSpeichern(w.ph, (alt.meinName && alt.meinName()) || "");
+    const daten = { ...basisDaten, kunden_nr: w.kunden_nr, text: w.text, notiz: ph.notiz, planungshinweise: { punkte: ph.punkte },
+      notiz_bilder: w.notiz_bilder || [], modell: w.modell || null };
     if (hofer) {
       // Teilegewicht für das Nettogewicht im Lieferschein (Patrick 1. Dezember 2026)
       const g = Number(String(w.gewicht_g || "").replace(",", ".").replace(/['\s]/g, ""));
@@ -696,8 +700,13 @@ function NotizMitBildern({ w, setW, set }) {
     if (f.some((x) => /^image\//.test(x.type))) { e.preventDefault(); e.stopPropagation(); dazu(f); }
   };
   return (<div className="erp-notiz" data-erp-notiz="" onPaste={klebe} onDrop={ablegen} onDragOver={(e) => e.preventDefault()}>
-    <KF label="Notiz" name="notiz" typ="textarea" zeilen={8} wert={w.notiz} setzen={set("notiz")} breit
-      platzhalter="Bilder mit Strg + V einfügen oder hineinziehen" />
+    {/* Früher „Notiz“ als Textfeld, seit 1.1248.0 „Planungshinweise“ als Punkte wie die Vorschriften;
+        neue Punkte sind „zuerst behandeln“, bis sie bei einer Kalkulation oder einem Auftrag abgehakt sind */}
+    <VsPunkte k="ph" label="Planungshinweise" platzhalter="z.B. Material beim Kunden anfragen; Bilder mit Strg + V einfügen"
+      punkte={w.ph} setzen={set("ph")}
+      schild={(p) => (p.neu || istErst(p) ? <span className="erp-vs-punkt__herkunft ph-schild" data-ph-schild=""
+        title={"Zuerst behandeln: kommt bei der nächsten Kalkulation oder beim nächsten Auftrag als einzeln abzuhakender Punkt"
+          + (p.neu ? "" : " (" + erstText(p) + ")")}>zuerst</span> : null)} />
     {(bilder.length > 0 || laedt > 0) && <div className="erp-notiz__bilder" data-erp-notiz-bilder="">
       {bilder.map((b, i) => <div key={b.pfad || b.url} className="erp-notiz__bild">
         <img src={b.url} alt={b.name || "Bild"} onClick={() => alt.betrachter(b.url, b.name || "Bild", false)} />

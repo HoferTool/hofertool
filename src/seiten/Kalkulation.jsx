@@ -9,6 +9,7 @@
 //  Gerechnet wird in src/daten/kalkulation.js. Sichtbar nur mit dem
 //  Vermerk kalkulationSehen am Konto, auch in der Datenbank.
 // =================================================================
+import { planungshinweiseZeigen } from "../teile/Planungshinweise.jsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { alt, useDaten, useGemerkt } from "../bruecke.jsx";
@@ -811,6 +812,8 @@ function Kopf({ k, setze, setK, nr, setNr, maschinen, liste, eigeneId }) {
       }
       return { ...x, kopf, material, angebot };
     });
+    // Planungshinweise des Artikels (seit 1.1248.0): beim Wählen eines anderen Artikels geht das Fenster auf
+    if (k.kopf.artikel_id !== a.id) planungshinweiseZeigen(a.id, "kalkulation");
   };
   // Getippter Artikel-Code, der genau einer HOCO Nr. im Test ERP entspricht,
   // übernimmt den Artikel gleich; ein anderer Code löst die Verknüpfung
