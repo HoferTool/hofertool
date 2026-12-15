@@ -20472,3 +20472,6 @@ body.dunkel .ph-datei__knopf { background: #2a3240; border-color: #4a5566; }
 /* Wahl im Fenster „Arbeitsplan für den FA“ (1.1250.1): untereinander, gut antippbar */
 .fa-ap-wahl { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .fa-ap-wahl label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+/* Musterbilder in den Spaltenköpfen der Arbeitskleider-Übersicht (1.1253.0) */
+.bk__ueb th .bk__ueb-muster { display: block; height: 56px; width: auto; max-width: 90px; margin: 0 auto 4px; object-fit: contain; border-radius: 6px; background: #fff; cursor: zoom-in; }
+.bk__ueb thead th { vertical-align: bottom; }

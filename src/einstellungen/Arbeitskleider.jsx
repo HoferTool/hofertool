@@ -14,7 +14,8 @@
 import { useEffect, useRef, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { useSeitenSuche } from "../teile/seitenSuche.js";
-import { TABELLE, ARTIKEL_TABELLE, STUECKE, wert, traegt, datumCh, artText, artikelSchluessel, laden, artikelLaden, excelHerunterladen, KATEGORIEN, nachKategorie } from "../daten/berufskleider.js";
+import { TABELLE, ARTIKEL_TABELLE, STUECKE, wert, traegt, datumCh, artText, artikelSchluessel, laden, artikelLaden, excelHerunterladen, KATEGORIEN, nachKategorie, musterBild } from "../daten/berufskleider.js";
+import { formularPdf } from "../daten/berufskleiderPdf.js";
 import { PLANAM } from "../daten/planamGroessen.js";
 import { positionOeffnen, werkzeugWaehlen } from "../seiten/bestellungen/PositionFenster.jsx";
 import { betrachter } from "../teile/Betrachter.jsx";
@@ -146,6 +147,8 @@ export default function Arbeitskleider() {
         <div className="es-gruppe__aktionen">
           <button className="knopf knopf--klein" id="bk-excel"
             onClick={() => excelHerunterladen(liste).catch((f) => alt.meldung("Excel geht nicht: " + alt.fehlertext(f), "fehler"))}>Als Excel</button>
+          <button className="knopf knopf--klein" id="bk-formular" title="PDF auf Hofer-Papier: was fehlt, ist leer zum Ausfüllen von Hand"
+            onClick={() => formularPdf(liste, artikel).catch((f) => alt.meldung("PDF geht nicht: " + alt.fehlertext(f), "fehler"))}>PDF zum Ausfüllen</button>
         </div>
       </div>
       <div className="reiter bk__teile" role="tablist">
@@ -531,7 +534,11 @@ function Uebersicht({ liste, artikel, zu, katKopf, oeffnen, artikelNeu }) {
       <div className="bk__rollen bk__ueb-rollen">
         <table className="tabelle bk__ueb">
           <thead>
-            <tr><th className="bk__ueb-name">Name</th>{spalten.map((s) => <th key={s.k}>{s.t}</th>)}</tr>
+            <tr><th className="bk__ueb-name">Name</th>{spalten.map((s) => {
+              const m = musterBild(artikel, s.k);
+              return <th key={s.k}>{m && <img className="bk__ueb-muster" src={m.bild} alt="" title={m.titel}
+                onClick={() => betrachter(m.bild, m.titel, false)} />}{s.t}</th>;
+            })}</tr>
           </thead>
           <tbody>
             {nachKategorie(liste).map((p, i, alle) => {

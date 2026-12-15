@@ -100,3 +100,12 @@ export async function excelHerunterladen(liste) {
   const heute = alt.isoDatum(new Date());
   X.writeFile(wb, "Arbeitskleider " + heute + ".xlsx");
 }
+
+// Musterbild eines Stücks (seit 1.1253.0, Patrick: „hier die musterbilder
+// noch einfügen bei der übersicht“): das Bild des ersten nicht archivierten
+// Artikels dieses Stücks, sonst irgendeines mit Bild
+export const musterBild = (artikel, k) => {
+  const mit = (artikel || []).filter((x) => x.stueck === k && x.bild);
+  const a = mit.find((x) => !x.archiv) || mit[0];
+  return a ? { bild: a.bild, titel: a.bezeichnung } : null;
+};
