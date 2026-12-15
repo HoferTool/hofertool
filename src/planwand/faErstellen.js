@@ -17,7 +17,7 @@
 //  Lädt nur, was es braucht, nicht das ganze ERP.
 // =================================================================
 import { alt } from "../bruecke.jsx";
-import { einfuegen, loeschen, seitenweise, nummernLaden, naechsteNummer, zahl } from "../daten/erp.js";
+import { einfuegen, loeschen, seitenweise, nummernLaden, naechsteNummer, zahl, erpGeaendert } from "../daten/erp.js";
 
 // Fertig bis: wie der Auslöser, Start plus die Arbeitstage als Kalendertage
 function terminAus(auftrag) {
@@ -86,8 +86,17 @@ export async function faAusPlanwand(auftrag, idx) {
   if (!w) return null;
   const menge = zahl(w.menge);
   if (!(menge > 0)) { alt.meldung("Bitte eine Menge über 0 eingeben.", "warn"); return null; }
+  // Danach der Arbeitsplan zum Anpassen (seit 1.1250.0, Patrick 15. Dezember 2026: „wenn man auf fa
+  // erstellen drückt, egal wo, soll noch ein fenster mit dem arbeitsplan aufgehen“)
+  const { arbeitsplanAnpassen, apGeaendert, apInsArtikel } = await import("./FaArbeitsplan.jsx");
+  const apWahl = await arbeitsplanAnpassen({ titel: "Arbeitsplan für den FA · " + hoco,
+    text: alt.zahlText(menge) + " Stk" + (idx ? ", Index " + idx : "") + ". Arbeitsgänge prüfen und bei Bedarf anpassen, dann „FA erstellen“.", ap });
+  if (!apWahl) return null;
+  const apFa = apWahl.ap;
+  // Gewählt „auch im Artikel“ und geändert: zuerst den Artikel, dann gilt für den FA wieder der Artikel
+  const apEigen = apGeaendert(ap, apFa) && !(apWahl.imArtikel && await apInsArtikel(artikel, apFa));
 
-  const kauf = auftraege.find((x) => x.p.id === w.kauf) || null;
+  const kauf = auftraege.find((x) => String(x.p.id) === String(w.kauf)) || null;
   let kopf = null;
   try {
     const [nrn, nummern] = await Promise.all([
@@ -102,7 +111,9 @@ export async function faAusPlanwand(auftrag, idx) {
         // Verknüpfter Kundenauftrag für WBG und Begleitblatt, sonst Lager-FA
         ...(kauf ? { kunde_auftrag: { id: kauf.b.id, nr: kauf.b.nr, pos: kauf.p.pos, position_id: kauf.p.id, ihre_nr: (kauf.b.daten || {}).ihre_nr || null } }
           : { lager_fa: true }),
-        ap: ap.map((x) => ({ ...x, erledigt_am: null })),
+        ap: apFa.map((x) => ({ ...x, erledigt_am: null })),
+        // Von Hand angepasst: der FA behält seinen eigenen Arbeitsplan (apZusammen in faDrucken.js)
+        ...(apEigen ? { ap_angepasst: true } : {}),
         // Nicht „aus_planwand“: sonst schlösse der Auslöser jobs_erp_fa den FA, sobald der Auftrag auf
         // der Planwand fertig ist. Fertig ist er erst mit der vollen Menge eingelagert (1.987.0).
         aus_knopf: true,
@@ -117,7 +128,12 @@ export async function faAusPlanwand(auftrag, idx) {
     alt.merkeSchritt("FA Nr. " + nr, [alt.rueckSetz("jobs", { fa_nr: null, fa_erstellt: false }, { id: auftrag.id })]);
     auftrag.fa_nr = nr;
     auftrag.fa_erstellt = true;
+    // Offenes HOFER-ERP in einem anderen Fenster lädt neu, damit der FA gleich in der Liste steht
+    erpGeaendert("fertigung");
     alt.meldung("FA " + nr + " erstellt" + (kauf ? ", verknüpft mit Auftrag " + kauf.b.nr + "." : " als Lager-FA."), "gut");
+    // Gleich die WBG dazu (seit 1.1250.0, Patrick 15. Dezember 2026: „sobald der fa erstellt ist, soll
+    // gleich mit dem fa der warenbegleitschein erstellt werden“); ein Fehler dort lässt den FA stehen
+    try { await (await import("./faDrucken.js")).wbgZumFa(nr); } catch (_) { /* Meldung kommt von dort */ }
     return nr;
   } catch (e) {
     // Halb angelegt nützt niemandem: den FA wieder wegnehmen

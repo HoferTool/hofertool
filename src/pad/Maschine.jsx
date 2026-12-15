@@ -606,7 +606,7 @@ export default function Maschine({ d }) {
   const faNr = j && String(j.fa_nr || "").trim();
   const faKlick = async () => {
     if (faLaeuft) return;
-    // Seit 1.1250.0 für alle internen Benutzer und Geräte, auch ohne ERP-Recht
+    // Seit 1.1252.0 für alle internen Benutzer und Geräte, auch ohne ERP-Recht
     // (fa_druck_daten, Wunsch Patrick 15. Dezember 2026)
     setFaLaeuft(true);
     try { await faDruckenAusPlanwand(faNr); } finally { setFaLaeuft(false); }

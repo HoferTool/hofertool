@@ -19,7 +19,7 @@ import { beilagenFragen } from "./Beilagen.jsx";
 import { faAusCharge, useEndkontrolleJeFa, endkontrolleProbleme } from "../../daten/endkontrolleStand.js";
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
 import {
-  allesLaden, einfuegen, aendern, loeschen, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
+  allesLaden, einfuegen, aendern, loeschen, erpGeaendert, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
@@ -766,14 +766,33 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       alt.meldung("Es gibt schon Folgebelege. Zuerst diese löschen.", "warn"); return;
     }
     const buch = d.bewegungen.filter((x) => x.beleg_id === b.id);
+    // FA löschen geht durchgängig (seit 1.1251.1, Patrick 15. Dezember 2026: „das muss durchgängig
+    // überall passieren“): der Planwand-Auftrag verliert FA Nr. und die WBG dazu. Sonst legte der
+    // Auslöser jobs_erp_fa den FA beim nächsten Verschieben des Auftrags als Lager-FA wieder an.
+    let jobs = [];
+    if (b.typ === "fertigung") {
+      try { const r = await alt.zeitlimit(alt.db.from("jobs").select("id, job_number, fa_nr, fa_erstellt, wbg_url").eq("fa_nr", b.nr), 10000, "Aufträge");
+        jobs = r.data || []; } catch (_) { jobs = []; }
+    }
     if (!(await alt.nachfragen({ titel: "Löschen", gefahr: true, bestaetigen: "Löschen",
-      text: t.name + " " + b.nr + " löschen?" + (buch.length ? " Die " + buch.length + " Lagerbuchungen dazu werden auch gelöscht." : "") }))) return;
+      text: t.name + " " + b.nr + " löschen?" + (buch.length ? " Die " + buch.length + " Lagerbuchungen dazu werden auch gelöscht." : "")
+        + (jobs.length ? " Der Auftrag " + jobs.map((j) => j.job_number).join(", ") + " auf der Planwand verliert die FA Nr."
+          + (jobs.some((j) => j.wbg_url) ? " und die WBG" : "") + "." : "") }))) return;
     await tun(async () => {
+      for (const j of jobs) {
+        const doks = j.wbg_url ? await alt.rueckSichern("dokumente", { art: "wbg", datei_url: j.wbg_url }) : [];
+        const u = await alt.zeitlimit(alt.db.from("jobs").update({ fa_nr: null, fa_erstellt: false, wbg_url: null }).eq("id", j.id), 10000, "Auftrag");
+        if (u.error) throw u.error;
+        try { if (doks.length) await alt.db.from("dokumente").delete().in("id", doks.map((x) => x.id)); } catch (_) { /* dann bleibt der Eintrag */ }
+        alt.merkeSchritt("FA " + b.nr + " vom Auftrag gelöst", [alt.rueckSetz("jobs", { fa_nr: j.fa_nr, fa_erstellt: j.fa_erstellt, wbg_url: j.wbg_url }, { id: j.id })]
+          .concat(doks.length ? [alt.rueckRein("dokumente", doks)] : []));
+      }
       // Reihenfolge so, dass Rückgängig zuerst den Beleg, dann Positionen und Buchungen zurückholt
       for (const x of buch) await loeschen("erp_bewegungen", x.id);
       for (const p of meine) await loeschen("erp_positionen", p.id);
       await loeschen("erp_belege", b.id);
     }, t.name + " gelöscht.");
+    erpGeaendert(b.typ, false);
     aussen(); zu();
   };
 
@@ -2096,14 +2115,28 @@ async function faErstellen(d, b, aussen) {
   const p = pos.find((x) => x.id === w.pos);
   const a = d.artikelMap.get(p.artikel_id);
   if (!a) { alt.meldung("Den Artikel dieser Position gibt es nicht mehr im HOFER-ERP.", "warn"); return; }
+  // Arbeitsplan vor dem Anlegen anpassen (seit 1.1250.0, Patrick 15. Dezember 2026: „egal wo“)
+  const { arbeitsplanAnpassen, apGeaendert, apInsArtikel } = await import("../../planwand/FaArbeitsplan.jsx");
+  const apArt = a.arbeitsplan || [];
+  const apWahl = await arbeitsplanAnpassen({ titel: "Arbeitsplan für den FA · " + (a.nr || ""), ap: apArt, bestaetigen: "Erstellen",
+    text: mengeText(zahl(w.menge)) + ". Arbeitsgänge prüfen und bei Bedarf anpassen, dann „Erstellen“." });
+  if (!apWahl) return;
+  const apFa = apWahl.ap;
+  const apEigen = apGeaendert(apArt, apFa) && !(apWahl.imArtikel && await apInsArtikel(a, apFa));
   const fa = await tun(async () => {
     const kopf = await einfuegen("erp_belege", { typ: "fertigung", nr: naechsteBelegNr(d, "fertigung"), partner_id: b.partner_id,
-      datum: heute(), bezug_id: b.id, daten: { ap: (a.arbeitsplan || []).map((x) => ({ ...x, erledigt_am: null })) } });
+      datum: heute(), bezug_id: b.id, daten: { ap: apFa.map((x) => ({ ...x, erledigt_am: null })),
+        ...(apEigen ? { ap_angepasst: true } : {}) } });
     await einfuegen("erp_positionen", { beleg_id: kopf.id, pos: 10, artikel_id: a.id, menge: zahl(w.menge), einheit: p.einheit,
       termin: w.termin || null, bezug_id: p.id, daten: {} });
     return kopf;
   }, "Fertigungsauftrag erstellt.");
-  if (fa) { const n = await allesLaden(); aussen(); belegOeffnen(n, aussen, n.belegMap.get(fa.id)); }
+  if (fa) {
+    erpGeaendert("fertigung", false);
+    const n = await allesLaden(); aussen(); belegOeffnen(n, aussen, n.belegMap.get(fa.id));
+    // Gleich die WBG dazu (seit 1.1250.0, Patrick 15. Dezember 2026)
+    try { await (await import("../../planwand/faDrucken.js")).wbgZumFa(fa.nr); } catch (_) { /* Meldung kommt von dort */ }
+  }
 }
 
 // Bestand eines Artikels als Auswahl. Nur genau dieser Artikel samt Index:

@@ -27,7 +27,7 @@ const artDerDatei = (a) => (istExcel(a) ? "excel" : istBild(a) ? "bild" : "pdf")
 // Nummer, nicht die Vorlage vom Typ).
 // neu(null) sagt dem Aufrufer, dass sie weg ist. fa: Fehlt die WBG, macht
 // die App sie aus dem FA im HOFER-ERP, für alle internen Benutzer und Geräte
-// (seit 1.1250.0, Wunsch Patrick 15. Dezember 2026), Externe nicht.
+// (seit 1.1252.0, Wunsch Patrick 15. Dezember 2026), Externe nicht.
 // extra: ein weiterer Knopf { text, tu(zu) }, etwa „Ins App-Blatt
 // umwandeln“ beim Einrichtblatt; geht nach dem Neuladen nicht mit.
 export async function dokZeigen({ art, titel, adresse, hoco, auftragId, typId, neu, extra, fa }) {

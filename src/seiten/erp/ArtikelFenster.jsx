@@ -769,7 +769,8 @@ export function agFelder(x) {
     .concat([{ name: "pruef", label: "Kommentar", typ: "textarea", zeilen: 3, breit: true }]);
 }
 
-function ArbeitsplanReiter({ w, setW, set, roh }) {
+// nurAp (seit 1.1250.0): nur die Arbeitsgänge, ohne Material, für das Fenster beim „FA erstellen“
+export function ArbeitsplanReiter({ w, setW, set, roh, nurAp, hinweis }) {
   const [wahl, setWahl] = useState(null);
   const ap = w.arbeitsplan;
   const setAp = (neu) => setW((v) => ({ ...v, arbeitsplan: neu }));
@@ -791,10 +792,10 @@ function ArbeitsplanReiter({ w, setW, set, roh }) {
     setAp(neu); setWahl(wahl + r);
   };
   return <>
-    <div className="gf-zeile">
+    {!nurAp && <div className="gf-zeile">
       <KF label="Material" nurLesen wert={roh ? roh.nr + (roh.bezeichnung && roh.bezeichnung !== roh.nr ? " · " + roh.bezeichnung : "") : w.material || "–"} breit />
       <KF label="Materialbedarf kg pro Fertigteil" name="materialbedarf" typ="zahl" rechts wert={w.materialbedarf} setzen={set("materialbedarf")} />
-    </div>
+    </div>}
     {/* Reihenfolge mit Ziehen wie in der Kalkulation (seit 1.804.0, Wunsch Patrick 25. November 2026) */}
     <div className="gf-tab-huelle erp-ap">
       <div className="erp-ap__zeile erp-ap__kopf" aria-hidden="true">
@@ -823,7 +824,7 @@ function ArbeitsplanReiter({ w, setW, set, roh }) {
         onClick={() => { setAp(ap.filter((_, j) => j !== wahl)); setWahl(null); }}>Löschen</button>
       <button type="button" className="knopf knopf--klein" disabled={wahl == null || wahl === 0} title="Nach oben" onClick={() => schieben(-1)}>↑</button>
       <button type="button" className="knopf knopf--klein" disabled={wahl == null || wahl === ap.length - 1} title="Nach unten" onClick={() => schieben(1)}>↓</button>
-      <span className="klein">Fertigungsaufträge übernehmen diesen Arbeitsplan. Am Griff ziehen ändert die Reihenfolge, Doppelklick bearbeitet. Gespeichert mit „Speichern“.</span>
+      <span className="klein">{hinweis || "Fertigungsaufträge übernehmen diesen Arbeitsplan. Am Griff ziehen ändert die Reihenfolge, Doppelklick bearbeitet. Gespeichert mit „Speichern“."}</span>
     </div>
   </>;
 }
@@ -1049,7 +1050,6 @@ export function preislisteDrucken(d, a) {
     + "th,td{border-bottom:1px solid #ccc;padding:5px 4px;text-align:left}th{background:#eef2f7}.r{text-align:right}"
     + ".kopf{display:flex;justify-content:space-between}.test{color:#b00;font-weight:bold}small{color:#555}@media print{.test{display:none}}</style></head><body>"
     + "<!--INHALT-->"
-    + "<p class='test'>TESTVERSION ERP</p>"
     + "<h1>Preisliste " + esc(artikelText(a)) + "</h1>"
     + "<div>" + esc(a.bezeichnung || "") + (a.zeichnung ? " · Zeichnung " + esc(a.zeichnung) + (a.idx ? " Index " + esc(a.idx) : "") : "")
     + (kunde ? "<br>Kunde " + esc(kunde.nr + " " + kunde.name) : "") + "</div>"

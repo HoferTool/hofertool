@@ -873,7 +873,7 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
           {/* Besteht schon ein FA, steht an derselben Stelle „FA drucken“: das Blatt wie das
               Begleitblatt, aber mit allen Arbeitsgängen (seit 1.1046.0, Wunsch Patrick 3. Dezember 2026);
               braucht Leserecht Fertigung im ERP, nicht für Externe */}
-          {/* Seit 1.1250.0 für alle internen Benutzer und Geräte, auch ohne ERP-Recht, dazu das
+          {/* Seit 1.1252.0 für alle internen Benutzer und Geräte, auch ohne ERP-Recht, dazu das
               Begleitblatt (Wunsch Patrick 15. Dezember 2026; Externe nicht) */}
           {auftrag && !extern && w.faNr.trim() && <button type="button"
             className="knopf knopf--klein knopf--vorbereiten" id="pl-fa-drucken" disabled={faLaeuft}

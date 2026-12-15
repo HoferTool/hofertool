@@ -201,7 +201,7 @@ function blattOeffnen({ titel, kopf, spalten, inhalt, fuss, fussHoehe = 0, form,
     // Tabellenkopf unter dem Briefkopf ein leerer Abstand; auf Seite 1 zieht ein
     // gleich grosser negativer Rand den Formularkopf wieder hoch, dort bleibt alles wie bisher.
     + "<table class='seite'><thead><tr><td>" + briefkopfHtml() + (abst ? "<div class='folgeabstand' style='height:" + abst + "pt'></div>" : "") + "</td></tr></thead>"
-    + "<tbody><tr><td><div class='innen' style='position:relative" + (abst ? ";margin-top:-" + abst + "pt" : "") + "'><p class='test'>TESTVERSION ERP</p>" + (typeof kopf === "string" ? kopf : kopfHtml(kopf)) + vor
+    + "<tbody><tr><td><div class='innen' style='position:relative" + (abst ? ";margin-top:-" + abst + "pt" : "") + "'>" + (typeof kopf === "string" ? kopf : kopfHtml(kopf)) + vor
     // Spaltenköpfe im eigenen Tabellenkopf: der Browser wiederholt sie auf
     // jeder Folgeseite (der ganze Formularkopf ist dafür zu hoch, Chrome
     // wiederholt nur niedrige Tabellenköpfe)

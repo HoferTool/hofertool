@@ -1,4 +1,4 @@
-# FA, Begleitblatt und WBG für alle internen Benutzer (seit 1.1250.0, Wunsch Patrick
+# FA, Begleitblatt und WBG für alle internen Benutzer (seit 1.1252.0, Wunsch Patrick
 # 15. Dezember 2026): ein Mitarbeiter ohne ERP-Recht sieht im Auftragsfenster „FA drucken“
 # und „Begleitblatt“; die Daten kommen dann über fa_druck_daten, ohne abgelegte WBG
 # macht die App sie aus dem FA. Externe nicht (im Code mit !extern, siehe extern.py).

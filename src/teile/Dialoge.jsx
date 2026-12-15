@@ -162,12 +162,21 @@ export function dialogFelder(o) {
   // Das erste Eingabefeld bekommt den Fokus (keine Auswahlliste)
   const erstesFeld = felder.find((f) => !f.auswahl && !f.mehrfach);
 
+  // Die Felder im Dokument des Dialogs suchen, nicht im Hauptfenster: steht der
+  // Dialog in einem eigenen Browserfenster (Auftragsfenster der Planwand,
+  // eigenesFenster.js), fand document.getElementById nichts, und „FA erstellen“
+  // tat beim Klick gar nichts (Meldung Patrick 15. Dezember 2026).
+  let dialogEl = null;
+  const feldEl = (name) => {
+    const d = (dialogEl && dialogEl.ownerDocument) || document;
+    return d.getElementById(nr + name);
+  };
   return fensterMitWert(null, (fertig) => {
     const absenden = (e) => {
       if (e) e.preventDefault();
       const ergebnis = {};
       for (const f of felder) {
-        const el = document.getElementById(nr + f.name);
+        const el = feldEl(f.name);
         if (f.mehrfach) {
           ergebnis[f.name] = el ? [...el.querySelectorAll("input:checked")].map((h) => h.value) : [];
           continue;
@@ -176,8 +185,7 @@ export function dialogFelder(o) {
         const wert = el && el.dataset.stilfeld !== undefined ? stilWert(el)
           : ((el && el.value) || "").trim();
         if (f.pflicht && !wert) {
-          el.focus();
-          el.classList.add("menge--fehler");
+          if (el) { el.focus(); el.classList.add("menge--fehler"); }
           alt.meldung(f.label + " wird benötigt.", "warn");
           return;
         }
@@ -186,7 +194,7 @@ export function dialogFelder(o) {
       fertig(ergebnis);
     };
     return (
-      <div className="dialog" role="dialog" aria-modal="true">
+      <div className="dialog" role="dialog" aria-modal="true" ref={(el) => { if (el) dialogEl = el; }}>
         <h2>{o.titel}</h2>
         {o.text && <p>{o.text}</p>}
         <form onSubmit={absenden}>

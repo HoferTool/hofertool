@@ -1,9 +1,10 @@
 // Test ERP: Hauptseite mit Reitern. Lädt alle ERP-Tabellen auf einmal,
 // für die Testversion sind es wenige Zeilen.
 import { teilMerken } from "../../teile/wiederherstellen.js";
+import { teststandOeffnen } from "./Teststand.jsx";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useDaten, useGemerkt } from "../../bruecke.jsx";
-import { allesLaden } from "../../daten/erp.js";
+import { allesLaden, erpGeaendertHoeren } from "../../daten/erp.js";
 import Stammdaten, { Artikel } from "./Stammdaten.jsx";
 import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -13,7 +14,6 @@ import Statistik from "./Statistik.jsx";
 import Logistik from "./Logistik.jsx";
 import { alt } from "../../bruecke.jsx";
 import { gewatecLogOeffnen } from "./GewatecLog.jsx";
-import { teststandOeffnen } from "./Teststand.jsx";
 import { druckEinstellungenOeffnen } from "./DruckEinstellungen.jsx";
 import { erpBereichDarf, erpDarfSchreiben, gruppenLaden } from "../../daten/erpRechte.js";
 import { REITER, reiterDarf, reiterAus, startReiter } from "./erpReiter.js";
@@ -108,6 +108,9 @@ export default function ErpInhalt({ auffrischen }) {
   const kalk = "modul";
   useGemerkt(gemerkt, { reiter, kalk });
   const { daten: d, fehler, neu } = useDaten(allesLaden, [auffrischen]);
+  // Neuer FA aus der Planwand (auch aus einem anderen Fenster): Liste gleich nachladen (seit 1.1251.1);
+  // kurz gestreut, falls mehrere Fenster offen sind
+  useEffect(() => erpGeaendertHoeren(() => setTimeout(neu, 300 + Math.random() * 2500)), [neu]);
   // Beleg aus der Adresse öffnen, sobald die Daten da sind; auch wenn das ERP-Fenster schon offen war
   const [belegWahl, setBelegWahl] = useState(() => belegAusAdresse());
   const [artikelWahl, setArtikelWahl] = useState(() => artikelAusAdresse());
@@ -266,7 +269,7 @@ function ErpHeld() {
       <div className="erp-held__kopf">
         <img className="erp-held__logo" src={import.meta.env.BASE_URL + "logo-weiss.svg"} alt="Hofer + Co" />
         <div className="erp-held__titel">
-          <h1 className="seitentitel">HOFER-ERP <span className="erp-schild">Testversion</span></h1>
+          <h1 className="seitentitel">HOFER-ERP</h1>
           <div className="erp-held__unter">Hofer + Co Präzisionsdrehteile · {heute}</div>
         </div>
         <div className="erp-held__rechts">
@@ -349,20 +352,29 @@ function GewatecStand() {
 }
 
 // Knopf zum Teststand: heisst „Teststand merken“, solange keiner gemerkt ist, danach
-// „Testdaten zurücksetzen“ (Patrick 29. November 2026: „das müsste ja vorher passieren“)
+// „Testdaten zurücksetzen“ (Patrick 29. November 2026: „das müsste ja vorher passieren“).
+// Echtstart 16. Dezember 2026: nur bis 15. Dezember 2026, 20:00 Schweizer Zeit sichtbar
+// (Patrick 15.12.: „nur den testknopf bis 20:00 herstellen“), danach verschwindet er von
+// selbst; die Datenbank sperrt die Funktionen ab dann ebenfalls (sql/erp-echtstart-teststand-weg.sql).
+// „TESTVERSION ERP“ auf den Drucken und das Schild „Testversion“ bleiben weg (1.1251.0).
+export const TESTSTAND_BIS = Date.parse("2026-12-15T19:00:00Z");
 function TeststandKnopf() {
   const [gemerkt, setGemerkt] = useState(null);
+  const [offen, setOffen] = useState(() => Date.now() < TESTSTAND_BIS);
   const laden = () => alt.db.from("app_config").select("wert").eq("schluessel", "erp_teststand").maybeSingle()
     .then((r) => setGemerkt(!!(r && r.data && r.data.wert)), () => setGemerkt(false));
   useEffect(() => {
     laden();
     window.addEventListener("hofer-erp-teststand", laden);
-    return () => window.removeEventListener("hofer-erp-teststand", laden);
+    // jede Minute prüfen, damit der Knopf um 20:00 auch ohne Neuladen verschwindet
+    const t = setInterval(() => setOffen(Date.now() < TESTSTAND_BIS), 60000);
+    return () => { window.removeEventListener("hofer-erp-teststand", laden); clearInterval(t); };
   }, []);
+  if (!offen) return null;
   // Ohne gemerkten Stand gibt es für Nicht-Admins nichts zu tun: merken dürfen nur Admins
   if (!gemerkt && !(alt.istAdmin && alt.istAdmin())) return null;
   return (
     <button type="button" className="erp-held__status erp-held__test" data-erp-teststand-knopf="" onClick={teststandOeffnen}
-      title="Teststand merken und Testdaten zurücksetzen">{gemerkt ? "↺ Testdaten zurücksetzen" : "🧪 Teststand merken"}</button>
+      title="Teststand merken und Testdaten zurücksetzen (nur bis 15.12.2026, 20:00)">{gemerkt ? "↺ Testdaten zurücksetzen" : "🧪 Teststand merken"}</button>
   );
 }

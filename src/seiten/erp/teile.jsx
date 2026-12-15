@@ -251,7 +251,6 @@ export function belegDrucken(d, b) {
     + ".kopf{display:flex;justify-content:space-between}.adr{white-space:pre-line;margin-top:24px}.summe{margin-left:auto;width:260px;margin-top:10px}"
     + ".summe div{display:flex;justify-content:space-between}.test{color:#b00;font-weight:bold}small{color:#555}@media print{.test{display:none}}</style></head><body>"
     + "<!--INHALT-->"
-    + "<p class='test'>TESTVERSION ERP</p>"
     + "<div class='adr'>" + esc(adresseText(an)) + "</div>"
     + "<h1>" + esc(t.name) + " " + esc(b.nr) + "</h1>"
     + "<div>Datum " + datumText(b.datum) + " · Kunde/Lieferant " + esc(p.nr || "")

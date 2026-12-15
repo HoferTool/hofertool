@@ -20468,3 +20468,7 @@ body.dunkel .ph-datei__knopf { background: #2a3240; border-color: #4a5566; }
 .ph-haken li, .ph-liste li { flex-wrap: wrap; }
 .ph-fenster .ph-dateien { margin-left: 28px; }
 .ph-liste .ph-dateien { margin-left: 0; }
+
+/* Wahl im Fenster „Arbeitsplan für den FA“ (1.1250.1): untereinander, gut antippbar */
+.fa-ap-wahl { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.fa-ap-wahl label { display: flex; align-items: center; gap: 8px; cursor: pointer; }

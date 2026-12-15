@@ -21,7 +21,7 @@ const lesen = async (q, name) => {
 };
 
 // Alle internen Benutzer und Geräte sehen und drucken FA, Begleitblatt und WBG,
-// auch ohne Recht im HOFER-ERP (seit 1.1250.0, Wunsch Patrick 15. Dezember 2026:
+// auch ohne Recht im HOFER-ERP (seit 1.1252.0, Wunsch Patrick 15. Dezember 2026:
 // „alle benutzer und geräte müssen fa's / wbgs / begleitblätter etc. drucken und
 // anzeigen können“; Externe nicht, Entscheid Patrick gleichentags). Ohne ERP-Recht
 // liefert die Datenbank-Funktion fa_druck_daten (sql/fa-druck-alle.sql) genau die
@@ -155,7 +155,9 @@ async function faZusatz(geladen, f) {
   // arbeitsplan maschine einrichten verwenden nach materialbereitstellen, also übernimm die struktur
   // des arbeitsplanes“): Reihenfolge und Arbeitsgänge aus dem Artikel, Angaben und Erledigt-Vermerke
   // aus dem FA (gleicher AG-Code bzw. gleiche Beschreibung). Arbeitsgänge nur im FA kommen ans Ende.
-  const ap = apZusammen((b.daten || {}).ap || [], (f.a && f.a.arbeitsplan) || []);
+  // Beim Erstellen von Hand angepasst (seit 1.1250.0): dann gilt nur der Arbeitsplan des FA
+  const ap = (b.daten || {}).ap_angepasst ? ((b.daten || {}).ap || [])
+    : apZusammen((b.daten || {}).ap || [], (f.a && f.a.arbeitsplan) || []);
   const bAp = { ...b, daten: { ...(b.daten || {}), ap } };
   f.alleAg = ap.map((x, i) => ({ ...x, pos: x.pos || (i + 1) * 10, _i: i }));
   const stand = faStandAus(d, bAp);
@@ -222,7 +224,7 @@ export async function faDruckenAusPlanwand(faNr) {
 }
 
 // Begleitblatt und WBG aus dem FA, gleich wie im HOFER-ERP, für alle internen
-// Benutzer (seit 1.1250.0). Gibt false zurück, wenn es den FA im ERP nicht gibt.
+// Benutzer (seit 1.1252.0). Gibt false zurück, wenn es den FA im ERP nicht gibt.
 async function faHolen(faNr) {
   const nr = String(faNr || "").trim();
   if (!nr) return null;
@@ -242,4 +244,36 @@ export async function wbgAusFa(faNr) {
   if (!geladen) return false;
   (await import("../seiten/erp/wbg.jsx")).wbgZeigen(geladen.d, geladen.b);
   return true;
+}
+
+// WBG gleich beim Erstellen des FA (seit 1.1250.0, Patrick 15. Dezember 2026: „sobald der fa erstellt
+// ist, soll gleich mit dem fa der warenbegleitschein erstellt werden“). Legt sie wie „Beim Auftrag
+// ablegen“ beim Auftrag der Planwand ab (Dokumente, Art wbg). Steht der FA noch an keinem Auftrag
+// (FA aus dem Kundenauftrag im ERP), geht die WBG im Betrachter auf, zum Drucken oder später Ablegen.
+export async function wbgZumFa(faNr) {
+  const nr = String(faNr || "").trim();
+  if (!nr) return;
+  let geladen;
+  try { geladen = await faLaden(nr); }
+  catch (e) { alt.meldung("WBG nicht erstellt: " + ((e && e.message) || e), "fehler"); return; }
+  if (!geladen) return;
+  const wbg = await import("../seiten/erp/wbg.jsx");
+  let f;
+  try { f = (await import("../seiten/erp/faDaten.js")).faDaten(geladen.d, geladen.b); }
+  catch (e) { alt.meldung("WBG nicht erstellt: " + ((e && e.message) || e), "fehler"); return; }
+  if (!f.hoco) return;
+  // Nur an den Auftrag mit genau dieser FA Nr.; sonst nähme das Ablegen irgendeinen offenen Auftrag
+  // derselben HOCO Nr. ohne FA Nr. (dokZielSuchen), das wäre ohne Hinschauen zu unsicher
+  let jobDa = false;
+  try { jobDa = (await lesen(alt.db.from("jobs").select("id").eq("fa_nr", nr).limit(1), "Auftrag suchen")).length > 0; }
+  catch (_) { jobDa = false; }
+  if (!jobDa) { wbg.wbgZeigen(geladen.d, geladen.b); return; }
+  try {
+    const datei = new File([wbg.wbgPdf(f)], wbg.wbgDateiname(f), { type: "application/pdf" });
+    const z = alt.dokErkennen(datei.name, []);
+    await alt.dokHochladen(datei, { ...z, art: "wbg", fa: f.nr, hoco: f.hoco }, "erp");
+    alt.meldung("FA " + nr + " erstellt, WBG beim Auftrag abgelegt.", "gut");
+  } catch (e) {
+    wbg.wbgZeigen(geladen.d, geladen.b);
+  }
 }

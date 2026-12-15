@@ -2,6 +2,7 @@
 # Spalten, Gewatec-Stand und Testdaten zurücksetzen (1.1137.0, Patrick 9. Dezember 2026)
 import os, time; os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from pruefstand import server_starten, FAKE, CH, PORT
+VOR = time.time() < 1797361200  # Testknopf nur bis 15.12.2026 20:00 (1.1251.1)
 from playwright.sync_api import sync_playwright
 server_starten(); time.sleep(0.4)
 fehler = []
@@ -31,14 +32,16 @@ with sync_playwright() as p:
         pg.goto(f"http://127.0.0.1:{PORT}/erp/index.html#/erp", wait_until="domcontentloaded")
         pg.wait_for_selector("[data-erp-held]"); pg.wait_for_timeout(1500)
         pruefe(pg.locator("[data-erp-gewatec]").count() == 1, "%d: Gewatec-Stand sichtbar" % breite)
-        pruefe(pg.locator("[data-erp-teststand-knopf]").count() == 1, "%d: Testdaten zurücksetzen sichtbar" % breite)
+        pruefe(pg.locator("[data-erp-teststand-knopf]").count() == (1 if VOR else 0), "%d: Testdaten zurücksetzen nur bis 20:00" % breite)
+        pruefe("Testversion" not in pg.inner_text("[data-erp-held]"), "%d: kein Schild Testversion" % breite)
         pruefe(pg.locator("[data-erp-druckeinst-knopf]").count() == 1, "%d: Druckeinstellungen für alle (1.1210.0)" % breite)
         if breite == 1440: pg.screenshot(path="/tmp/erp-nutzer.png")
         # Teststand: zurücksetzen ja, merken nein
-        pg.click("[data-erp-teststand-knopf]"); pg.wait_for_selector("[data-erp-teststand]"); pg.wait_for_timeout(400)
-        pruefe(pg.locator("[data-erp-teststand-merken]").count() == 0, "%d: Merken nur für Admins" % breite)
-        pruefe(pg.locator("[data-erp-teststand-zurueck]").is_enabled(), "%d: Zurücksetzen bedienbar" % breite)
-        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+        if VOR:
+          pg.click("[data-erp-teststand-knopf]"); pg.wait_for_selector("[data-erp-teststand]"); pg.wait_for_timeout(400)
+          pruefe(pg.locator("[data-erp-teststand-merken]").count() == 0, "%d: Merken nur für Admins" % breite)
+          pruefe(pg.locator("[data-erp-teststand-zurueck]").is_enabled(), "%d: Zurücksetzen bedienbar" % breite)
+          pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
         # Gewatec-Liste geht auf
         pg.click("[data-erp-gewatec]"); pg.wait_for_timeout(600)
         pruefe(pg.evaluate("document.querySelectorAll('.dialog, .gf, [role=dialog]').length") > 0, "%d: Gewatec-Liste geht auf" % breite)

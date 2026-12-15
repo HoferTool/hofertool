@@ -184,7 +184,7 @@ function lieferplanDrucken(d, liste, von, bis) {
     + ".abst td{height:4mm;padding:0}"
     + ".linie{display:block;border-bottom:1px solid #111;height:5mm;margin:0 1mm 0 2mm}"
     + ".test{color:#b00;font-weight:bold;text-align:center;margin:3mm}"
-    + "</style></head><body><p class='test'>TESTVERSION ERP</p><div id='blatt'></div>"
+    + "</style></head><body><div id='blatt'></div>"
     + "<script>" + teilen + "</script></body></html>";
   const w = window.open("", "_blank");
   if (!w) { alt.meldung("Das Fenster wurde vom Browser blockiert.", "warn"); return; }
