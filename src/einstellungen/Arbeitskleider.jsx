@@ -296,7 +296,7 @@ function Bearbeiten({ p, artikel, artikelNeu, feldAendern, nameAendern, kategori
 // Neuer Artikel über das Fenster der Bestellungen, Bestellen, Bearbeiten, Archiv, Löschen mit einer Nachfrage;
 // archivierte stehen grau darunter
 function ArtikelListe({ artikel, neu }) {
-  const [archivZeigen, setArchivZeigen] = useState(true);
+  const [archivZeigen, setArchivZeigen] = useState(false); // Archiv zu Beginn zu (seit 1.1254.3, Patrick: „archiv ist prinzipiell nicht angewählt“)
   // Lieferanten aus den Bestellungen (seit 1.1244.0, Patrick: „Lieferanten
   // sollen von hier ausgewählt werden können“): Auswahl im Fenster und Logo
   const [lieferanten, setLieferanten] = useState([]);
@@ -503,11 +503,38 @@ function ausHauptartikel(h) {
 // Nummern), zuerst dort suchen oder anlegen und die Verbindung merken.
 // Die Menge kommt nicht aus der erfassten Anzahl (das ist der Bestand der
 // Person), sondern wird im Bestellfenster erst eingetippt (seit 1.1254.0).
+async function artikelImStamm(a) {
+  let { data: st } = await alt.db.from("articles").select("id").eq("article_number", a.nummer).limit(1);
+  let id = st && st[0] && st[0].id;
+  if (!id) {
+    // Lieferant nach Namen, sonst „Diverse“ (im Artikelstamm ist ein Lieferant Pflicht)
+    const lief = await alt.ladeLieferanten().catch(() => []);
+    const name = (x) => String(x || "").trim().toLowerCase();
+    const l = lief.find((x) => name(x.name) === name(a.lieferant)) || lief.find((x) => name(x.name) === "diverse");
+    if (!l) return null;
+    const { data, error } = await alt.db.from("articles").insert({ article_number: a.nummer, name: a.bezeichnung || a.nummer,
+      description: a.beschreibung || null, supplier_id: l.id, kleider: true }).select("id").single();
+    if (error) throw error;
+    id = data.id;
+  }
+  await alt.db.from(ARTIKEL_TABELLE).update({ artikel_id: id }).eq("id", a.id);
+  const r = await alt.db.from("artikel_uebersicht").select("*").eq("id", id).maybeSingle();
+  return r && r.data;
+}
+
 async function bkBestellen(a, info, neu) {
   let h = null;
   if (a && a.artikel_id) {
     const r = await alt.db.from("artikel_uebersicht").select("*").eq("id", a.artikel_id).maybeSingle();
     h = r && r.data;
+  }
+  // Artikel, der nur hier bei den Arbeitskleidern steht (z. B. die Bundhosen): im
+  // Artikelstamm der Bestellungen suchen bzw. von selbst anlegen und verknüpfen, statt
+  // „Kein Artikel gefunden“ zu zeigen (seit 1.1254.3, Patrick: „warum kommt zum teil das
+  // wenn ich auf bestellen drücke? der artikel ist ja erfasst“)
+  if (!h && a && a.nummer) {
+    try { h = await artikelImStamm(a); } catch (f) { if (alt.fehlerMerken) alt.fehlerMerken("Arbeitskleider Artikel anlegen", alt.fehlertext(f)); }
+    if (h && neu) neu();
   }
   if (!h) {
     h = await werkzeugWaehlen({ suche: a ? (a.nummer || a.bezeichnung) : "", kleider: true });

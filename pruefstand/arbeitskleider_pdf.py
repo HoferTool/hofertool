@@ -15,12 +15,14 @@ b = io.BytesIO(); Image.new("RGB", (120, 160), (20, 40, 120)).save(b, "JPEG")
 BILD = "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
 SAAT = """(() => { const t = setInterval(() => { if (window.TEST && TEST.daten) {
   TEST.daten.berufskleider = [
-    { id: 'b1', name: 'Anna Probe', kategorie: 'qs', daten: { hoodie: { x: true, g: 'M', n: '2' }, tshirt: { x: true, g: 'S' } }, erstellt_am: '2026-12-01' },
+    { id: 'b1', name: 'Anna Probe', kategorie: 'qs', daten: { hoodie: { x: true, g: 'M', n: '2' }, tshirt: { x: true, g: 'S' }, bund: { x: true, g: '50' } }, erstellt_am: '2026-12-01' },
     { id: 'b2', name: 'Beat Muster', kategorie: 'buero', daten: { hoodie: { x: true }, tshirt: { x: true, g: 'L' } }, erstellt_am: '2026-12-01' },
     { id: 'b3', name: 'Cora Leer', daten: {}, erstellt_am: '2026-12-01' } ];
   for (let i = 1; i <= 11; i++) TEST.daten.berufskleider.push({ id: 'p' + i, name: 'Prod Person ' + i, kategorie: 'produktion', daten: { hoodie: { x: true, g: 'L', n: '1' } }, erstellt_am: '2026-12-01' });
   TEST.daten.berufskleider_artikel = [
-    { id: 'a1', nummer: '536292', bezeichnung: 'Sweatjacke Probe', stueck: 'hoodie', groesse: '', archiv: false, bild: 'BILD', erstellt_am: '2026-12-01T00:00:01Z' } ];
+    { id: 'a1', nummer: '536292', bezeichnung: 'Sweatjacke Probe', stueck: 'hoodie', groesse: '', archiv: false, bild: 'BILD', erstellt_am: '2026-12-01T00:00:01Z' },
+    { id: 'a9', nummer: '536547.0400', bezeichnung: 'Bundhose Probe', stueck: 'bund', groesse: '48', lieferant: 'Brütsch Rüegger', archiv: false, erstellt_am: '2026-12-01T00:00:02Z' } ];
+  TEST.daten.berufskleider.push({ id: 'b9', name: 'Zora Hose', kategorie: 'qs', daten: { bund: { x: true, g: '48', a: '536547.0400' } }, erstellt_am: '2026-12-01' });
   clearInterval(t); } }, 5); })();""".replace("BILD", BILD)
 
 with sync_playwright() as p:
@@ -38,6 +40,15 @@ with sync_playwright() as p:
     pg.locator("[data-bk-teil='uebersicht']").click(); pg.wait_for_timeout(500)
     pruefe("Musterbild im Kopf Hoodie", pg.locator(".bk__ueb th img.bk__ueb-muster").count() == 1)
     if os.environ.get("BILD"): pg.screenshot(path="/tmp/bk-ueb.png")
+    # Bestellen eines Artikels, der nur bei den Arbeitskleidern steht: legt ihn im Artikelstamm an
+    pg.locator("[data-bk-bestellen-ueb='bund']").first.click()
+    try: pg.wait_for_selector("#pd-ja", timeout=5000); offen = True
+    except Exception: offen = False
+    pruefe("Bestellen ohne Suchfenster", offen)
+    st = pg.evaluate("TEST.daten.articles.filter(x => x.article_number === '536547.0400')")
+    pruefe("Artikel im Stamm angelegt mit Lieferant", len(st) == 1 and st[0].get("supplier_id") == "s2" and st[0].get("kleider") == True)
+    pruefe("verknüpft", pg.evaluate("TEST.daten.berufskleider_artikel.find(x => x.id === 'a9').artikel_id") == st[0]["id"] if st else False)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
     with pg.expect_download(timeout=20000) as dl:
         pg.locator("#bk-formular").click()
     pfad = "/tmp/bk-formular.pdf"; dl.value.save_as(pfad)
@@ -46,8 +57,8 @@ with sync_playwright() as p:
     try:
         import fitz
         dok = fitz.open(pfad)
-        pruefe("je Abteilung ein Blatt (Produktion, Büro, ohne)", dok.page_count == 3)
-        pruefe("Produktion ganz auf einem Blatt", "Produktion" in dok[0].get_text() and "Prod Person 11" in dok[0].get_text())
+        pruefe("je Abteilung ein Blatt (QS, Produktion, Büro, ohne)", dok.page_count == 4)
+        pruefe("Produktion ganz auf einem Blatt", "Produktion" in dok[1].get_text() and "Prod Person 11" in dok[1].get_text())
         txt = "".join(s.get_text() for s in dok)
         pruefe("nur Personen mit Lücken", "Beat Muster" in txt and "Anna Probe" not in txt)
         pruefe("Titel und Felder", "bitte ergänzen" in txt and "hab ich" in txt)

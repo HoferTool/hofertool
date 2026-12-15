@@ -91,6 +91,8 @@ with sync_playwright() as p:
     pruefe("kein Reiter Summen", pg.locator("[data-bk-teil='summen']").count() == 0)
     pruefe("kein Reiter Bestellnummern", pg.locator("[data-bk-teil='nummern']").count() == 0)
     pg.locator("[data-bk-teil='artikel']").click(); pg.wait_for_timeout(300)
+    pruefe("Archiv zu Beginn zu", pg.locator(".bk__artikeltabelle tr.bk__archiv").count() == 0)
+    pg.locator("label.feld-haken", has_text="Archiv zeigen").locator("input").check(); pg.wait_for_timeout(300)
     pruefe("Artikel: 3 aktiv + Archiv", pg.locator(".bk__artikeltabelle tbody tr[data-artikel]").count() == 4 and pg.locator(".bk__artikeltabelle tr.bk__archiv").count() == 1)
     # Neuer Artikel wie im Pad Mode: im Fenster der Bestellungen wählen
     pg.locator("#bk-artikel-neu").click(); pg.wait_for_selector("#pd-such")
