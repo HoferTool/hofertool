@@ -20479,3 +20479,14 @@ body.dunkel .ph-datei__knopf { background: #2a3240; border-color: #4a5566; }
    Tabelle rollt in sich, so niedrig, dass das Einstellungsfenster nicht auch noch rollt;
    so bleibt die Kopfzeile mit den Bildern oben stehen */
 .bk__ueb-rollen { max-height: max(260px, calc(100vh - 440px)); max-height: max(260px, calc(100dvh - 440px)); }
+
+/* Meldung neue interne Links auf der Startseite (1.1256.0) */
+.interne-links { border-left: 5px solid #f08a24; }
+.interne-links h2 { margin: 0 0 6px; }
+.interne-links p { margin: 0 0 8px; }
+.interne-links__nur { color: #b4161b; }
+body.dunkel .interne-links__nur, body.dunkel .interne-links__nur * { color: #ff8a80 !important; }
+.interne-links__liste, .interne-links__schritte { margin: 0 0 10px; padding-left: 22px; }
+.interne-links__liste a { overflow-wrap: anywhere; }
+.interne-links code { background: rgba(0,0,0,.07); padding: 1px 4px; border-radius: 4px; }
+.interne-links__knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }

@@ -21,6 +21,7 @@ import OhneWbg from "./start/OhneWbg.jsx";
 import KalenderKarte from "./start/Kalender.jsx";
 import Systemzustand from "./start/Systemzustand.jsx";
 import NeuesTutorial from "./start/NeuesTutorial.jsx";
+import InterneLinks from "./start/InterneLinks.jsx";
 import Umfragen from "./start/Umfragen.jsx";
 import { Children } from "react";
 import { useAnordnung, AnpassenKnopf } from "./start/Anordnung.jsx";
@@ -224,6 +225,8 @@ export default function Start({ auffrischen, module }) {
       {/* Sicherung, Pool-Rechner, Drucker, Solar: nur wenn etwas nicht
           stimmt, nur Admins (Wunsch Patrick 3. November 2026) */}
       {admin && <Systemzustand auffrischen={auffrischen} />}
+      {/* Meldung: PCs auf die neuen internen Links umstellen (Wunsch Patrick 15. Dezember 2026) */}
+      <InterneLinks />
       {/* Hinweis aufs neue HOFERCAM-Tutorial (Wunsch Patrick 17. November 2026) */}
       <NeuesTutorial />
       {probSehen && <Probleme liste={prob.daten} fehler={prob.fehler} neu={prob.neu} />}
