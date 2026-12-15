@@ -4,7 +4,7 @@ import { teilMerken } from "../../teile/wiederherstellen.js";
 import { teststandOeffnen } from "./Teststand.jsx";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useDaten, useGemerkt } from "../../bruecke.jsx";
-import { allesLaden } from "../../daten/erp.js";
+import { allesLaden, erpGeaendertHoeren } from "../../daten/erp.js";
 import Stammdaten, { Artikel } from "./Stammdaten.jsx";
 import { artikelFensterOeffnen } from "./ArtikelFenster.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -108,6 +108,9 @@ export default function ErpInhalt({ auffrischen }) {
   const kalk = "modul";
   useGemerkt(gemerkt, { reiter, kalk });
   const { daten: d, fehler, neu } = useDaten(allesLaden, [auffrischen]);
+  // Neuer FA aus der Planwand (auch aus einem anderen Fenster): Liste gleich nachladen (seit 1.1251.1);
+  // kurz gestreut, falls mehrere Fenster offen sind
+  useEffect(() => erpGeaendertHoeren(() => setTimeout(neu, 300 + Math.random() * 2500)), [neu]);
   // Beleg aus der Adresse öffnen, sobald die Daten da sind; auch wenn das ERP-Fenster schon offen war
   const [belegWahl, setBelegWahl] = useState(() => belegAusAdresse());
   const [artikelWahl, setArtikelWahl] = useState(() => artikelAusAdresse());

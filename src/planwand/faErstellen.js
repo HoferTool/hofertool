@@ -17,7 +17,7 @@
 //  Lädt nur, was es braucht, nicht das ganze ERP.
 // =================================================================
 import { alt } from "../bruecke.jsx";
-import { einfuegen, loeschen, seitenweise, nummernLaden, naechsteNummer, zahl } from "../daten/erp.js";
+import { einfuegen, loeschen, seitenweise, nummernLaden, naechsteNummer, zahl, erpGeaendert } from "../daten/erp.js";
 
 // Fertig bis: wie der Auslöser, Start plus die Arbeitstage als Kalendertage
 function terminAus(auftrag) {
@@ -128,6 +128,8 @@ export async function faAusPlanwand(auftrag, idx) {
     alt.merkeSchritt("FA Nr. " + nr, [alt.rueckSetz("jobs", { fa_nr: null, fa_erstellt: false }, { id: auftrag.id })]);
     auftrag.fa_nr = nr;
     auftrag.fa_erstellt = true;
+    // Offenes HOFER-ERP in einem anderen Fenster lädt neu, damit der FA gleich in der Liste steht
+    erpGeaendert("fertigung");
     alt.meldung("FA " + nr + " erstellt" + (kauf ? ", verknüpft mit Auftrag " + kauf.b.nr + "." : " als Lager-FA."), "gut");
     // Gleich die WBG dazu (seit 1.1250.0, Patrick 15. Dezember 2026: „sobald der fa erstellt ist, soll
     // gleich mit dem fa der warenbegleitschein erstellt werden“); ein Fehler dort lässt den FA stehen
