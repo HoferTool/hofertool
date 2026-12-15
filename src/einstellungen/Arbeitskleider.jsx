@@ -26,7 +26,8 @@ import { Logo } from "../seiten/bestellungen/teile.jsx";
 // „Bestellnummern“ ist seit 1.1242.0 der Unterreiter „Artikel“
 let merkId = null;
 
-const TEILE = [["erfassen", "Erfassen"], ["uebersicht", "Übersicht"], ["artikel", "Artikel"], ["groessen", "Grössentabelle"]];
+// Übersicht ganz links (seit 1.1256.1, Patrick: „übersicht steht ganz links“)
+const TEILE = [["uebersicht", "Übersicht"], ["erfassen", "Erfassen"], ["artikel", "Artikel"], ["groessen", "Grössentabelle"]];
 
 export default function Arbeitskleider() {
   const [liste, setListe] = useState(null);
