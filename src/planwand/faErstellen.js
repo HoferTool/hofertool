@@ -87,7 +87,7 @@ export async function faAusPlanwand(auftrag, idx) {
   const menge = zahl(w.menge);
   if (!(menge > 0)) { alt.meldung("Bitte eine Menge über 0 eingeben.", "warn"); return null; }
 
-  const kauf = auftraege.find((x) => x.p.id === w.kauf) || null;
+  const kauf = auftraege.find((x) => String(x.p.id) === String(w.kauf)) || null;
   let kopf = null;
   try {
     const [nrn, nummern] = await Promise.all([
