@@ -106,7 +106,9 @@ with sync_playwright() as p:
     # Bestellen: Fenster Neue Bestellposition mit dem Artikel, Ziel Arbeitskleider
     vorher = pg.evaluate("(TEST.daten.order_items || []).length")
     pg.locator("tr[data-artikel='MTEC-452410'] [data-bk-bestellen]").click(); pg.wait_for_selector("#pd-ja")
-    pruefe("Ziel Arbeitskleider vorgegeben", pg.input_value("#pd-zielfrei") == "Arbeitskleider")
+    pruefe("Ziel Arbeitskleider vorgegeben, Menge leer", pg.input_value("#pd-zielfrei") == "Arbeitskleider"
+           and pg.input_value("#pd-menge") == "")
+    pg.fill("#pd-menge", "2")
     pg.click("#pd-ja"); pg.wait_for_timeout(800)
     pruefe("Position in Bestellungen (Offen)", pg.evaluate("(TEST.daten.order_items || []).length") == vorher + 1
            and pg.evaluate("TEST.daten.order_items.at(-1).article_id") == "a1")
@@ -137,12 +139,18 @@ with sync_playwright() as p:
     pg.locator(".bk__person", has_text="Cora").click(); pg.wait_for_timeout(300)
     pruefe("T-Shirt jetzt mit Artikelauswahl", pg.locator("select#bk-tshirt-a option", has_text="MTEC-452410").count() == 1)
 
-    # Bestellen aus der Person: Menge = Anzahl, Ziel mit Namen
+    # Bestellen aus der Person: Menge leer (nicht der Bestand), Ziel mit Namen
     pg.select_option("#bk-tshirt-a", label=pg.locator("select#bk-tshirt-a option", has_text="MTEC-452410").inner_text())
     pg.wait_for_timeout(400)
     pg.locator("[data-bk-bestellen='tshirt']").click(); pg.wait_for_selector("#pd-ja")
-    pruefe("Bestellen aus der Person: Menge und Ziel", pg.input_value("#pd-zielfrei") == "Arbeitskleider Cora Leer"
-           and pg.input_value("#pd-menge") == "5")
+    pruefe("Bestellen aus der Person: Menge leer und Ziel", pg.input_value("#pd-zielfrei") == "Arbeitskleider Cora Leer"
+           and pg.input_value("#pd-menge") == "")
+    pg.wait_for_timeout(400)
+    pruefe("Mengenfeld hat den Fokus", pg.evaluate("document.activeElement && document.activeElement.id") == "pd-menge")
+    vorher = pg.evaluate("(TEST.daten.order_items || []).length")
+    pg.evaluate("document.getElementById('pd-ja').click()"); pg.wait_for_timeout(300)
+    pruefe("ohne Menge nichts bestellt", pg.evaluate("(TEST.daten.order_items || []).length") == vorher
+           and pg.locator("#pd-ja").count() == 1)
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
 
     # Kategorie

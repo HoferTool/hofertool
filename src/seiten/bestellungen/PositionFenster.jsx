@@ -76,7 +76,10 @@ function PositionFenster({ zu, fertig, vorgabe }) {
   const [sucht, setSucht] = useState(false);
   const [suchFehler, setSuchFehler] = useState(null);
   const [gewaehlt, setGewaehlt] = useState(vorgabe.artikel || null);
-  const [menge, setMenge] = useState(String(vorgabe.menge || 1));
+  // vorgabe.menge === "": Feld bleibt leer, die Menge wird erst beim
+  // Bestellen eingetippt (Arbeitskleider, seit 1.1254.0, Patrick: „mengen bei
+  // der bestellung erst angeben nicht vom bestand übernehmen“)
+  const [menge, setMenge] = useState(vorgabe.menge === "" ? "" : String(vorgabe.menge || 1));
   const [frist, setFrist] = useState("");
   // Liefertermin für den Lieferanten (frei, etwa „KW23“), steht nur
   // auf dem Bestell-PDF, wenn etwas drin ist (seit 1.300.0)
@@ -101,6 +104,13 @@ function PositionFenster({ zu, fertig, vorgabe }) {
   const taste = useRef(null);
   const mengeFeld = useRef(null);
   const freiFeld = useRef(null);
+  // Leere Menge vorgegeben: gleich dort tippen können (kurz warten, bis das
+  // Fenster seinen eigenen Fokus gesetzt hat)
+  useEffect(() => {
+    if (vorgabe.menge !== "" || !vorgabe.artikel) return;
+    const t = setTimeout(() => mengeFeld.current && mengeFeld.current.focus(), 150);
+    return () => clearTimeout(t);
+  }, []);
   const suchNr = useRef(0);
   // Offene und bestellte Positionen des gewählten Artikels, damit
   // niemand dasselbe zweimal aufschreibt (Wunsch Patrick 26. Oktober
@@ -254,6 +264,7 @@ function PositionFenster({ zu, fertig, vorgabe }) {
   const hinzufuegen = async () => {
     if (!gewaehlt || speichert) return;
     const m = Math.round(Number(menge));
+    if (!String(menge).trim()) { alt.meldung("Bitte zuerst die Menge angeben.", "warn"); mengeFeld.current && mengeFeld.current.focus(); return; }
     if (!Number.isFinite(m) || m < 1) { alt.meldung("Menge muss mindestens 1 sein.", "warn"); return; }
     const zielText = zielArt === "lager" ? "Lager" : zielArt === "andere" ? zielFrei.trim() : zielWahl;
     if (!zielText) { alt.meldung("Bitte noch angeben, wohin die Lieferung soll.", "warn"); return; }
@@ -363,6 +374,7 @@ function PositionFenster({ zu, fertig, vorgabe }) {
         <div className="zeitraumwahl">
           <label className="feld"><span>Menge</span>
             <input id="pd-menge" ref={mengeFeld} type="number" min="1" step="1" value={menge}
+              placeholder={vorgabe.menge === "" ? "Anzahl?" : undefined}
               onChange={(e) => setMenge(e.target.value)} /></label>
           <label className="feld"><span>Bis wann</span>
             <input id="pd-frist" type="date" value={frist} onChange={(e) => setFrist(e.target.value)} /></label>

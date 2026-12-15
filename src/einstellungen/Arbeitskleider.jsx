@@ -282,7 +282,7 @@ function Bearbeiten({ p, artikel, artikelNeu, feldAendern, nameAendern, kategori
                   const art = artikel.find((x) => x.stueck === s.k && artikelSchluessel(x) === a)
                     || artikel.find((x) => a && artikelSchluessel(x) === a)
                     || (g && zum.find((x) => x.groesse === g)) || (zum.length === 1 ? zum[0] : null);
-                  bkBestellen(art, { name: p.name, stueck: s.t + (art ? "" : a ? " " + a : ""), groesse: g, anzahl: +wert(p, s.k, "n") || 1 }, artikelNeu);
+                  bkBestellen(art, { name: p.name, stueck: s.t + (art ? "" : a ? " " + a : ""), groesse: g }, artikelNeu);
                 }}>Bestellen</button></span>
             </div>);
         })}
@@ -500,6 +500,8 @@ function ausHauptartikel(h) {
 // Artikel, Ziel „Anderes“ mit dem Namen der Person. Ist der Artikel noch
 // nicht mit einem Artikel der Bestellungen verbunden (die alten BRW-
 // Nummern), zuerst dort suchen oder anlegen und die Verbindung merken.
+// Die Menge kommt nicht aus der erfassten Anzahl (das ist der Bestand der
+// Person), sondern wird im Bestellfenster erst eingetippt (seit 1.1254.0).
 async function bkBestellen(a, info, neu) {
   let h = null;
   if (a && a.artikel_id) {
@@ -517,7 +519,7 @@ async function bkBestellen(a, info, neu) {
   }
   const notiz = info ? ["Arbeitskleider " + info.name, info.stueck, info.groesse && "Grösse " + info.groesse].filter(Boolean).join(", ") : "Arbeitskleider";
   positionOeffnen(null, {
-    artikel: h, notiz, kleider: true, menge: info && info.anzahl ? info.anzahl : 1, zielFrei: info ? "Arbeitskleider " + info.name : "Arbeitskleider",
+    artikel: h, notiz, kleider: true, menge: "", zielFrei: info ? "Arbeitskleider " + info.name : "Arbeitskleider",
   });
 }
 
@@ -557,7 +559,7 @@ function Uebersicht({ liste, artikel, zu, katKopf, oeffnen, artikelNeu }) {
                       <td key={s.k} title={[s.t, g && "Grösse " + g, artText(artikel, s, a), n && n + " Stück", d && "zuletzt bezogen " + datumCh(d)].filter(Boolean).join("\n")}>
                         <div className="bk__ueb-oben"><b>{g || "?"}</b>{n && <span className="bk__ueb-anz">{n}×</span>}
                           {art && <button type="button" className="bk__bestell" title={"Bestellen: " + art.bezeichnung} data-bk-bestellen-ueb={s.k}
-                            onClick={() => bkBestellen(art, { name: p.name, stueck: s.t, groesse: g, anzahl: +n || 1 }, artikelNeu)}>🛒</button>}</div>
+                            onClick={() => bkBestellen(art, { name: p.name, stueck: s.t, groesse: g }, artikelNeu)}>🛒</button>}</div>
                         {(a || d) && <div className="bk__ueb-unten">{[art ? (art.nummer || art.bezeichnung) : a, kurzDatum(d)].filter(Boolean).join(" · ")}</div>}
                       </td>);
                   })}
