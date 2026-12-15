@@ -27,7 +27,7 @@ import { ZiehListe } from "../../teile/ZiehListe.jsx";
 import { ArtikelZertifikate } from "./Zertifikate.jsx";
 import { erpNachHoco, feldName } from "../../daten/hocoErp.js";
 import { istHand, neueHandKennung, handAbgleichen, herkunftText } from "../../daten/rkMassnahmen.js";
-import { hinweisPunkte, hinweiseSpeichern, istErst, erstText } from "../../teile/Planungshinweise.jsx";
+import { hinweisPunkte, hinweiseSpeichern, istErst, erstText, PunktDateien } from "../../teile/Planungshinweise.jsx";
 import { indexVorbereiten, indexWechselOeffnen } from "./IndexWechsel.jsx";
 import { kalkulationVonAussen } from "../Kalkulation.jsx";
 import { kalkPreiseText } from "../../daten/kalkulation.js";
@@ -133,7 +133,8 @@ function formAus(a, art, was, d) {
 // (Patrick 3. Dezember 2026: „nicht reine textfelder sondern einzelne punkt und eine option zum punkte
 // hinzufügen. die 4 bereiche bleiben“). Enter im Punkt legt darunter einen neuen an. Leere Punkte fallen
 // beim Speichern weg.
-function VsPunkte({ k, label, platzhalter, punkte, setzen, schild }) {
+function VsPunkte({ k, label, platzhalter, punkte, setzen, schild, mitDateien }) {
+  const [laedt, setLaedt] = useState({});
   // neu: im Fenster hinzugefügt; beim Speichern bekommt der Punkt die Herkunft „von Hand“ (1.1058.0)
   const liste = punkte && punkte.length ? punkte : [{ text: "", neu: true }];
   const [fokus, setFokus] = useState(-1);
@@ -144,6 +145,21 @@ function VsPunkte({ k, label, platzhalter, punkte, setzen, schild }) {
     setFokus(-1);
   }, [fokus, k]);
   const aendern = (i, t) => setzen(liste.map((x, j) => (j === i ? { ...x, text: t } : x)));
+  // Dateien je Punkt (nur Planungshinweise): mitDateien(fn) ändert die aktuelle Liste, weil das
+  // Hochladen dauert und die Liste inzwischen anders sein kann
+  const dateienDazu = async (i, dateien) => {
+    const l = [...(dateien || [])];
+    if (!l.length || !mitDateien) return false;
+    setLaedt((x) => ({ ...x, [i]: (x[i] || 0) + l.length }));
+    for (const f of l) {
+      try {
+        const b = await bildHochladen(f);
+        mitDateien((alle) => alle.map((x, j) => (j === i ? { ...x, dateien: [...(x.dateien || []), { ...b, typ: f.type || "" }] } : x)));
+      } catch (e) { alt.meldung("Datei nicht hochgeladen: " + ((e && e.message) || e), "fehler"); }
+      setLaedt((x) => ({ ...x, [i]: (x[i] || 1) - 1 }));
+    }
+    return true;
+  };
   const neu = (nach) => { const n = liste.slice(); n.splice(nach + 1, 0, { text: "", neu: true }); setzen(n); setFokus(nach + 1); };
   // Löschen fragt einmal nach (leere Punkte nicht)
   const weg = async (i) => {
@@ -155,7 +171,10 @@ function VsPunkte({ k, label, platzhalter, punkte, setzen, schild }) {
     <div className="gf-f gf-f--breit erp-vs-punkte" data-erp-vs-punkte={k}>
       <span className="gf-l">{label}</span>
       <div className="erp-vs-punkte__liste">
-        {liste.map((p, i) => <div key={i} className="erp-vs-punkt">
+        {liste.map((p, i) => <div key={i} className={"erp-vs-punkt" + (mitDateien ? " erp-vs-punkt--dateien" : "")}
+          onPaste={mitDateien ? (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); e.stopPropagation(); dateienDazu(i, f); } } : undefined}
+          onDrop={mitDateien ? (e) => { const f = [...(e.dataTransfer?.files || [])]; if (f.length) { e.preventDefault(); e.stopPropagation(); dateienDazu(i, f); } } : undefined}
+          onDragOver={mitDateien ? (e) => e.preventDefault() : undefined}>
           <span className="erp-vs-punkt__zeichen" aria-hidden="true">•</span>
           <input type="text" value={p.text} data-erp-vs-punkt={i} placeholder={i === 0 ? platzhalter : "Punkt"}
             onChange={(e) => aendern(i, e.target.value)}
@@ -163,8 +182,13 @@ function VsPunkte({ k, label, platzhalter, punkte, setzen, schild }) {
           {schild ? schild(p) : istHand(p) ? <span className="erp-vs-punkt__herkunft erp-vs-punkt__herkunft--hand" data-erp-vs-hand=""
             title={"Neue Vorgabe, " + herkunftText(p) + ": wird in der Produktion wie eine Reklamations-Massnahme verfolgt"}>neu</span>
             : p.rk_nr && <span className="erp-vs-punkt__herkunft" title="Aus der Reklamation (D5 Abstellmassnahmen)" data-erp-vs-rk={p.rk_nr}>{p.rk_nr}</span>}
+          {mitDateien && <label className="erp-vs-punkt__datei" title="Datei oder Bild an diesen Punkt anhängen (auch Strg + V oder hineinziehen)">📎
+            <input type="file" multiple hidden data-ablegen="direkt" data-ph-datei-dazu={i} onChange={(e) => { dateienDazu(i, e.target.files); e.target.value = ""; }} /></label>}
           {(liste.length > 1 || p.text) && <button type="button" className="erp-vs-punkt__weg" title="Punkt löschen" aria-label="Punkt löschen"
             data-erp-vs-weg={i} onClick={() => weg(i)}>×</button>}
+          {mitDateien && <PunktDateien dateien={p.dateien}
+            weg={(n) => setzen(liste.map((x, j) => (j === i ? { ...x, dateien: (x.dateien || []).filter((_, m) => m !== n) } : x)))} />}
+          {mitDateien && laedt[i] > 0 && <span className="klein ph-laedt">Wird hochgeladen …</span>}
         </div>)}
         <button type="button" className="erp-vs-punkte__neu" data-erp-vs-neu={k} onClick={() => neu(liste.length - 1)}>+ Punkt hinzufügen</button>
       </div>
@@ -704,6 +728,7 @@ function NotizMitBildern({ w, setW, set }) {
         neue Punkte sind „zuerst behandeln“, bis sie bei einer Kalkulation oder einem Auftrag abgehakt sind */}
     <VsPunkte k="ph" label="Planungshinweise" platzhalter="z.B. Material beim Kunden anfragen; Bilder mit Strg + V einfügen"
       punkte={w.ph} setzen={set("ph")}
+      mitDateien={(fn) => setW((v) => ({ ...v, ph: fn(v.ph && v.ph.length ? v.ph : [{ text: "", neu: true }]) }))}
       schild={(p) => (p.neu || istErst(p) ? <span className="erp-vs-punkt__herkunft ph-schild" data-ph-schild=""
         title={"Zuerst behandeln: kommt bei der nächsten Kalkulation oder beim nächsten Auftrag als einzeln abzuhakender Punkt"
           + (p.neu ? "" : " (" + erstText(p) + ")")}>zuerst</span> : null)} />

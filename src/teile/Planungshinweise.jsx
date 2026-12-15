@@ -27,13 +27,37 @@ export function hinweisPunkte(daten) {
 // Noch nicht zur Kenntnis genommen
 export const istErst = (p) => !!(p && p.erst && !p.kenntnis_am);
 
+// Dateien und Bilder je Punkt (seit 1.1249.0, Patrick 15. Dezember 2026: „zu jedem punkt auch dateien
+// oder bilder anfügen können. diese sollen dann auch angezeigt werden“), gespeichert im Punkt unter
+// dateien [{ url, pfad, name, typ }]. Bilder als kleines Vorschaubild, andere Dateien als Knopf.
+const istBild = (f) => /^image\//.test(f.typ || "") || /\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name || f.pfad || "");
+const istPdf = (f) => /pdf/i.test(f.typ || "") || /\.pdf$/i.test(f.name || f.pfad || "");
+export function dateiZeigen(f) {
+  if (istBild(f) || istPdf(f)) alt.betrachter(f.url, f.name || "Datei", istPdf(f));
+  else window.open(f.url, "_blank", "noopener");
+}
+export function PunktDateien({ dateien, weg }) {
+  if (!dateien || !dateien.length) return null;
+  return (
+    <div className="ph-dateien" data-ph-dateien="">
+      {dateien.map((f, i) => <div key={f.pfad || f.url || i} className={"ph-datei" + (istBild(f) ? " ph-datei--bild" : "")} data-ph-datei={i}>
+        {istBild(f) ? <img src={f.url} alt={f.name || "Bild"} title={f.name || "Bild"} onClick={() => dateiZeigen(f)} />
+          : <button type="button" className="ph-datei__knopf" title={f.name || "Datei"} onClick={() => dateiZeigen(f)}>
+            {istPdf(f) ? "📄 " : "📎 "}{f.name || "Datei"}</button>}
+        {weg && <button type="button" className="ph-datei__weg" title="Datei entfernen" aria-label="Datei entfernen" data-ph-datei-weg={i}
+          onClick={() => weg(i)}>×</button>}
+      </div>)}
+    </div>
+  );
+}
+
 // Für das Speichern im Artikelfenster: neu eingetragene Punkte bekommen „zuerst behandeln“
 export function hinweiseSpeichern(liste, wer) {
   const jetzt = new Date().toISOString();
   const punkte = (liste || []).map(({ neu, ...p }) => {
     const q = { ...p, text: String(p.text || "").replace(/\s*\n\s*/g, " ").trim() };
     return neu && q.text ? { ...q, erst: true, hand_von: wer || "", hand_am: jetzt } : q;
-  }).filter((p) => p.text);
+  }).filter((p) => p.text || (p.dateien || []).length);
   return { punkte, notiz: punkte.map((p) => p.text).join("\n") };
 }
 
@@ -76,13 +100,13 @@ function HinweisFenster({ a, punkte, bilder, anlass, zu }) {
         <ul className="ph-haken">{erst.map((p, i) => (
           <li key={i}><label><input type="checkbox" data-ph-haken={i} checked={!!haken[i]}
             onChange={(e) => setHaken({ ...haken, [i]: e.target.checked })} />
-            <span>{p.text}<small> · {erstText(p)}</small></span></label></li>))}</ul>
+            <span>{p.text}<small> · {erstText(p)}</small></span></label><PunktDateien dateien={p.dateien} /></li>))}</ul>
         <button className="knopf knopf--haupt" data-ph-ok="" disabled={laeuft || !alleHaken} onClick={quittieren}>
           {laeuft ? "Wird gespeichert …" : "Zur Kenntnis genommen"}</button>
       </section>}
       {bekannt.length > 0 && <section className="ph-bekannt" data-ph-bekannt="">
         {erst.length > 0 && <p><b>Bekannte Hinweise</b></p>}
-        <ul className="ph-liste">{bekannt.map((p, i) => <li key={i} data-ph-punkt="">{p.text}</li>)}</ul>
+        <ul className="ph-liste">{bekannt.map((p, i) => <li key={i} data-ph-punkt="">{p.text}<PunktDateien dateien={p.dateien} /></li>)}</ul>
       </section>}
       {bilder.length > 0 && <div className="erp-notiz__bilder ph-bilder">
         {bilder.map((b) => <div key={b.pfad || b.url} className="erp-notiz__bild">
