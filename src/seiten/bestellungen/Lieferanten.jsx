@@ -9,18 +9,26 @@ import { Leiste, NeuKnopf, Karte, Logo, Symbolknopf, Zeichen, Leer, Laedt, Fehle
 import { logoOeffnen } from "./LogoFenster.jsx";
 import { kontakteOeffnen, kontakteUebersicht } from "./Kontakte.jsx";
 
-export default function Lieferanten({ auffrischen, behaelter }) {
+// nurKleider (seit 1.1257.0, Patrick: „mach hier eine separate Lieferantenliste
+// nur für Kleider“): dieselbe Liste unter Einstellungen → Arbeitskleider, nur
+// Lieferanten mit Vermerk kleider. Keine eigene Tabelle, damit Bestellungen
+// weiterlaufen; „Aus Liste nehmen“ löscht nicht, es nimmt nur den Vermerk weg.
+export default function Lieferanten({ auffrischen, behaelter, nurKleider }) {
   const best = alt.best;
-  const [suche, setSuche] = useSpeicherWert(best, "liefSuche", auffrischen);
+  const [suche, setSuche] = useSpeicherWert(best, nurKleider ? "bkLiefSuche" : "liefSuche", auffrischen);
   const schreiben = alt.darfSchreiben();
-  const { daten: liste, fehler, neu } = useDaten(() => alt.ladeLieferanten(), [auffrischen]);
+  const { daten: alle, fehler, neu } = useDaten(() => alt.ladeLieferanten(), [auffrischen]);
+  const liste = alle && (nurKleider ? alle.filter((l) => l.kleider) : alle);
+  const dialog = (l) => alt.lieferantDialog(l, behaelter, nurKleider ? { kleider: true, fertig: neu } : undefined);
   // Kontakte und Besuche je Lieferant (seit 1.371.0); fehlt die Tabelle, bleibt es leer
   const { daten: kontakte, neu: kontakteNeu } = useDaten(() => kontakteUebersicht().catch(() => ({})), [auffrischen]);
 
   const leiste = <Leiste suchId="lf-suche" suche={suche} setSuche={setSuche}
     platzhalter="Lieferant suchen"
-    knopf={schreiben && <NeuKnopf id="lf-neu" text="Neuer Lieferant"
-      onClick={() => alt.lieferantDialog(null, behaelter)} />} />;
+    knopf={schreiben && <>
+      {nurKleider && alle && <button className="knopf" id="lf-dazu" onClick={() => kleiderDazu(alle, neu)}>
+        Aus Bestellungen hinzufügen</button>}
+      <NeuKnopf id="lf-neu" text="Neuer Lieferant" onClick={() => dialog(null)} /></>} />;
   if (fehler && !liste) return <>{leiste}<Fehler fehler={fehler} /></>;
   if (!liste) return <>{leiste}<Laedt /></>;
   const gefiltert = liste.filter((l) => passtWoerter(suche, [l.name, l.email, l.adresse, l.website,
@@ -29,7 +37,7 @@ export default function Lieferanten({ auffrischen, behaelter }) {
   return (
     <>
       {leiste}
-      <Karte titel="Lieferanten" zahl={gefiltert.length}>
+      <Karte titel={nurKleider ? "Lieferanten für Kleider" : "Lieferanten"} zahl={gefiltert.length}>
         {gefiltert.length
           ? <div className="bs-liefliste">
               {gefiltert.map((l) => (
@@ -52,15 +60,20 @@ export default function Lieferanten({ auffrischen, behaelter }) {
                   {schreiben &&
                     <div className="bs-pos__aktionen">
                       <Symbolknopf zeichen="stift" text="Anpassen" data-lf={l.id}
-                        onClick={() => alt.lieferantDialog(l, behaelter)} />
-                      <Symbolknopf zeichen="muell" text="Löschen" gefahr data-lfweg={l.id}
-                        data-name={l.name} onClick={() => loeschen(l, behaelter)} />
+                        onClick={() => dialog(l)} />
+                      {nurKleider
+                        ? <Symbolknopf zeichen="weg" text="Aus Kleider-Liste nehmen" data-lfraus={l.id}
+                            onClick={() => kleiderRaus(l, neu)} />
+                        : <Symbolknopf zeichen="muell" text="Löschen" gefahr data-lfweg={l.id}
+                            data-name={l.name} onClick={() => loeschen(l, behaelter)} />}
                     </div>}
                 </div>
               ))}
             </div>
           : <Leer text={suche.trim()
-              ? 'Nichts gefunden zu "' + suche + '".' : "Noch keine Lieferanten angelegt."} />}
+              ? 'Nichts gefunden zu "' + suche + '".' : nurKleider
+                ? "Noch keine Kleider-Lieferanten. Mit „Aus Bestellungen hinzufügen“ oder „Neuer Lieferant“ ergänzen."
+                : "Noch keine Lieferanten angelegt."} />}
       </Karte>
     </>
   );
@@ -76,6 +89,40 @@ function KontakteKnopf({ l, je, fertig }) {
       data-lfkontakte={l.id} onClick={() => kontakteOeffnen(l, fertig)}>
       <Zeichen name="person" groesse={13} />{teile.join(" · ")}</button>
   );
+}
+
+// Vermerk „Kleider“ setzen bzw. wegnehmen; Zurück mit Strg + Z
+async function kleiderVermerk(l, wert) {
+  const { data, error } = await alt.db.from("suppliers").update({ kleider: wert }).eq("id", l.id).select("id");
+  if (error) {
+    alt.meldung(/kleider/i.test(error.message || "")
+      ? "In der Datenbank fehlt noch sql/lieferanten-kleider.sql." : alt.fehlertext(error), "fehler");
+    return false;
+  }
+  if (!(data || []).length) { alt.meldung("Nichts geändert. Vermutlich fehlen die Rechte in der Datenbank.", "fehler"); return false; }
+  alt.merkeSchritt((wert ? "Kleider-Lieferant " : "Aus Kleider-Liste: ") + l.name,
+    [alt.rueckSetz("suppliers", { kleider: !wert }, { id: l.id })]);
+  return true;
+}
+
+async function kleiderDazu(alle, fertig) {
+  const uebrig = alle.filter((l) => !l.kleider);
+  if (!uebrig.length) { alt.meldung("Alle Lieferanten stehen schon in der Kleider-Liste."); return; }
+  const w = await alt.dialogFelder({
+    titel: "Lieferant aus Bestellungen hinzufügen",
+    felder: [{ name: "id", label: "Lieferant", pflicht: true, wert: "",
+      auswahl: [["", "– wählen –"], ...uebrig.map((l) => [l.id, l.name])] }],
+    bestaetigen: "Hinzufügen" });
+  const l = w && uebrig.find((x) => x.id === w.id);
+  if (!l) return;
+  if (await kleiderVermerk(l, true)) { alt.meldung(l.name + " ist jetzt Kleider-Lieferant.", "gut"); fertig(); }
+}
+
+async function kleiderRaus(l, fertig) {
+  if (!await alt.nachfragen({ titel: "Aus Kleider-Liste nehmen?",
+    text: '"' + l.name + '" bleibt bei den Bestellungen, steht aber nicht mehr bei den Arbeitskleidern.',
+    bestaetigen: "Herausnehmen" })) return;
+  if (await kleiderVermerk(l, false)) { alt.meldung("Herausgenommen.", "gut"); fertig(); }
 }
 
 async function loeschen(l, behaelter) {

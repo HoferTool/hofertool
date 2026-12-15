@@ -188,7 +188,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1256.1";
+const APP_VERSION = "1.1257.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -11352,7 +11352,9 @@ function bestellungDrucken(lieferant, posten, optionen) {
   return fenster;
 }
 
-async function lieferantDialog(lieferant, b) {
+// opt.kleider: neuer Lieferant gleich mit Vermerk „Kleider“ (seit 1.1257.0,
+// Lieferantenliste der Arbeitskleider); opt.fertig statt die Bestellungen neu zu zeichnen
+async function lieferantDialog(lieferant, b, opt = {}) {
   const w = await dialogFelder({
     titel: lieferant ? "Lieferant bearbeiten" : "Neuer Lieferant",
     felder: [
@@ -11385,12 +11387,18 @@ async function lieferantDialog(lieferant, b) {
     bestellweg: w.bestellweg === "mail" ? "mail" : "website",
   };
 
-  const { error } = lieferant
+  if (!lieferant && opt.kleider) daten.kleider = true;
+  let { error } = lieferant
     ? await db.from("suppliers").update(daten).eq("id", lieferant.id)
     : await db.from("suppliers").insert(daten);
+  // Ohne sql/lieferanten-kleider.sql fehlt die Spalte: dann ohne Vermerk speichern
+  if (error && daten.kleider && /kleider/i.test(error.message || "")) {
+    delete daten.kleider;
+    ({ error } = await db.from("suppliers").insert(daten));
+  }
 
   if (error) meldung(fehlertext(error), "fehler");
-  else { meldung("Gespeichert."); seiteBestellungen(b); }
+  else { meldung("Gespeichert."); if (opt.fertig) opt.fertig(); else seiteBestellungen(b); }
 }
 
 // Öffnet die Einstellungen als Fenster, ohne die Seite dahinter zu

@@ -20490,3 +20490,6 @@ body.dunkel .interne-links__nur, body.dunkel .interne-links__nur * { color: #ff8
 .interne-links__liste a { overflow-wrap: anywhere; }
 .interne-links code { background: rgba(0,0,0,.07); padding: 1px 4px; border-radius: 4px; }
 .interne-links__knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Arbeitskleider → Lieferanten (seit 1.1257.0): zwei Knöpfe neben der Suche mit Abstand */
+.bk__lieferanten .bs-leiste__knopf { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

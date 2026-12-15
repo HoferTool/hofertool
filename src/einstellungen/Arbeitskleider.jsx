@@ -20,6 +20,7 @@ import { PLANAM } from "../daten/planamGroessen.js";
 import { positionOeffnen, werkzeugWaehlen } from "../seiten/bestellungen/PositionFenster.jsx";
 import { betrachter } from "../teile/Betrachter.jsx";
 import { Logo } from "../seiten/bestellungen/teile.jsx";
+import Lieferanten from "../seiten/bestellungen/Lieferanten.jsx";
 
 // Welcher Unterreiter und welche Person zuletzt offen war
 // „Summen für Bestellung“ ist seit 1.1239.0 weg (Patrick: „das brauch ich nicht“)
@@ -27,7 +28,9 @@ import { Logo } from "../seiten/bestellungen/teile.jsx";
 let merkId = null;
 
 // Übersicht ganz links (seit 1.1256.1, Patrick: „übersicht steht ganz links“)
-const TEILE = [["uebersicht", "Übersicht"], ["erfassen", "Erfassen"], ["artikel", "Artikel"], ["groessen", "Grössentabelle"]];
+const TEILE = [["uebersicht", "Übersicht"], ["erfassen", "Erfassen"], ["artikel", "Artikel"], ["groessen", "Grössentabelle"],
+  // Eigene Lieferantenliste nur für Kleider (seit 1.1257.0)
+  ["lieferanten", "Lieferanten"]];
 
 export default function Arbeitskleider() {
   const [liste, setListe] = useState(null);
@@ -194,6 +197,7 @@ export default function Arbeitskleider() {
 
       {teil === "artikel" && <ArtikelListe artikel={artikel} neu={artikelNeu} />}
       {teil === "groessen" && <Groessentabelle />}
+      {teil === "lieferanten" && <div className="bk__lieferanten"><Lieferanten nurKleider /></div>}
     </section>
   );
 }
@@ -303,6 +307,11 @@ function ArtikelListe({ artikel, neu }) {
   const [lieferanten, setLieferanten] = useState([]);
   useEffect(() => { alt.ladeLieferanten().then(setLieferanten).catch(() => {}); }, []);
   const liefZu = (name) => lieferanten.find((l) => (l.name || "").trim().toLowerCase() === String(name || "").trim().toLowerCase());
+  const liefAuswahl = (a, h) => {
+    const jetzt = (!a && h && h.supplier_id) || (liefZu(a && a.lieferant) || {}).id;
+    const kl = lieferanten.filter((l) => l.kleider || l.id === jetzt);
+    return lieferanten.some((l) => l.kleider) ? kl : lieferanten;
+  };
   const stueckName = (k) => (STUECKE.find((s) => s.k === k) || {}).t || "Allgemein";
 
   // Neuer Artikel wie im Pad Mode (seit 1.1243.0, Patrick: „mach die
@@ -342,7 +351,9 @@ function ArtikelListe({ artikel, neu }) {
         { name: "nummer", label: "Artikelnummer", wert: q.nummer },
         { name: "bezeichnung", label: "Bezeichnung", wert: q.bezeichnung, pflicht: true },
         { name: "lieferant_id", label: "Lieferant", wert: (!a && h && h.supplier_id) || (liefZu(q.lieferant) || {}).id || "",
-          auswahl: [["", "– kein Lieferant –"], ...lieferanten.map((l) => [l.id, l.name])] },
+          // Zur Auswahl nur die Kleider-Lieferanten (seit 1.1257.0) und der bisherige;
+          // ist noch keiner vermerkt, alle wie vorher
+          auswahl: [["", "– kein Lieferant –"], ...liefAuswahl(a, h).map((l) => [l.id, l.name])] },
         { name: "preis", label: "Preis CHF (netto, je Stück)", wert: a && a.preis != null ? Number(a.preis).toFixed(2) : "", dezimal: true, platzhalter: "z. B. 23.00" },
         { name: "beschreibung", label: "Beschreibung", typ: "textarea", wert: q.beschreibung },
         { name: "stueck", label: "Kleidungsstück", wert: a ? a.stueck : "", auswahl: [["", "Allgemein (z. B. Besticken)"], ...STUECKE.map((s) => [s.k, s.t])] },
