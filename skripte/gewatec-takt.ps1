@@ -620,55 +620,6 @@ function DokuUeberblick {
   }
 }
 
-# Einmalige Suche (Patrick 15. Dezember 2026: „du hast aus dem kundenstamm die einstellung für
-# sammelrechnungen nicht übernommen“): vKundenstamm hat kein Feld dafür, die Tabellen selbst sind
-# gesperrt. Darum im Katalog alle Spalten mit Sammel/Faktur/Rechnungsart suchen, dazu die Ansichten,
-# die diese Tabellen (oder Kundenstamm/Parameter) lesen, und lesbare davon ganz holen (höchstens
-# 600 Zeilen je Ansicht). Nur lesen. Quelle „suche_sammel“ in gewatec_roh; danach gewatec-sammel.hochgeladen.
-function SucheSammel {
-  $utf8 = New-Object System.Text.UTF8Encoding($false)
-  $befund = New-Object System.Collections.Generic.List[object]
-  $verb = New-Object System.Data.Odbc.OdbcConnection("DSN=PPS"); $verb.Open()
-  $tr = $verb.BeginTransaction()
-  try {
-    $spalten = @()
-    try { $spalten = @(Abfrage $verb $tr "SELECT creator, tname, cname, coltype FROM SYS.SYSCOLUMNS WHERE cname LIKE '%ammel%' OR cname LIKE '%Faktur%' OR cname LIKE '%Rechnungsart%' OR tname LIKE '%Parameter%' OR tname = 'tblKundenstamm'") }
-    catch { $befund.Add([ordered]@{ art = "katalog-fehler"; text = $_.Exception.Message }) }
-    $befund.Add([ordered]@{ art = "spalten"; zeilen = $spalten })
-    $tabellen = @($spalten | ForEach-Object { [string]$_["tname"] } | Sort-Object -Unique)
-    $ansichten = New-Object System.Collections.Generic.List[string]
-    foreach ($s in $spalten) { $n = [string]$s["tname"]; if ($n -match '^v' -and -not $ansichten.Contains($n)) { $ansichten.Add($n) } }
-    foreach ($t in @($tabellen | Where-Object { $_ -match '^tbl' -and ($_ -match 'Kunde|Param|Faktu|Rechnung') })) {
-      try {
-        foreach ($v in @(Abfrage $verb $tr ("SELECT viewname FROM SYS.SYSVIEWS WHERE viewtext LIKE '%" + $t.Replace("'", "''") + "%'"))) {
-          $n = [string]$v["viewname"]; if ($n -and -not $ansichten.Contains($n)) { $ansichten.Add($n) }
-        }
-      } catch { $befund.Add([ordered]@{ art = "views-fehler"; name = $t; text = $_.Exception.Message }) }
-    }
-    $befund.Add([ordered]@{ art = "ansichten"; namen = ($ansichten -join ", ") })
-    $gelesen = 0
-    foreach ($n in $ansichten) {
-      if ($gelesen -ge 40) { break }
-      try {
-        $z = @(Abfrage $verb $tr ('SELECT TOP 600 * FROM "DBA"."' + $n + '"'))
-        $befund.Add([ordered]@{ art = "ansicht"; name = $n; anzahl = $z.Count; zeilen = $z }); $gelesen++
-      } catch { $befund.Add([ordered]@{ art = "ansicht-fehler"; name = $n; text = $_.Exception.Message }) }
-    }
-    # Tabellen selbst versuchen (meist gesperrt)
-    foreach ($t in @($tabellen | Where-Object { $_ -match '^tbl' -and ($_ -match 'Kunde|Param') })) {
-      try { $z = @(Abfrage $verb $tr ('SELECT TOP 3000 * FROM "DBA"."' + $t + '"')); $befund.Add([ordered]@{ art = "tabelle"; name = $t; anzahl = $z.Count; zeilen = $z }) }
-      catch { $befund.Add([ordered]@{ art = "tabelle-fehler"; name = $t; text = $_.Exception.Message }) }
-    }
-  } finally { $tr.Rollback(); $verb.Close() }
-  $k = 0; $liste = $befund.ToArray()
-  for ($i = 0; $i -lt $liste.Count; $i += 1) {
-    $json = ConvertTo-Json -InputObject @($liste[$i..([Math]::Min($i, $liste.Count - 1))]) -Compress -Depth 5
-    [IO.File]::WriteAllText((Join-Path $Ziel ("suche_sammel." + $k.ToString("000") + ".json")), $json, $utf8)
-    $k++
-  }
-  if ($k -eq 0) { [IO.File]::WriteAllText((Join-Path $Ziel "suche_sammel.000.json"), "[]", $utf8) }
-}
-
 if ($Teil) {
   # Kind-Lauf in 32 Bit: lesen und je Ansicht eine JSON-Datei in $Ziel schreiben
   try {
@@ -679,7 +630,6 @@ if ($Teil) {
     if ($Teil -eq "Doku") { DokuUeberblick; exit 0 }
     if ($Teil -eq "BeLief") { SucheBestellLieferung; exit 0 }
     if ($Teil -eq "BlVoll") { BlVoll; exit 0 }
-    if ($Teil -eq "Sammel") { SucheSammel; exit 0 }
     if ($Teil -eq "Suche") {
       if (-not (Test-Path (Join-Path $ordnerHier "gewatec-suche2.hochgeladen"))) { SucheTexte }
       AvgTexte; exit 0
@@ -1109,7 +1059,6 @@ try {
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen"))) { $teile += "Doku" }
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-belief3.hochgeladen"))) { $teile += "BeLief" }
   if (-not (Test-Path (Join-Path $ordnerHier "gewatec-blvoll.hochgeladen"))) { $teile += "BlVoll" }
-  if (-not (Test-Path (Join-Path $ordnerHier "gewatec-sammel.hochgeladen"))) { $teile += "Sammel" }
   foreach ($t in $teile) {
     $p = Start-Process -FilePath $ps32 -NoNewWindow -PassThru -WorkingDirectory $ordnerHier `
       -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", ('"' + $MyInvocation.MyCommand.Path + '"'), "-Teil", $t, "-Ziel", ('"' + $tmp + '"'))
@@ -1148,7 +1097,6 @@ try {
       if ($sg.Name -eq "suche_doku") { Set-Content -Path (Join-Path $ordnerHier "gewatec-doku.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_belief" -and (Test-Path (Join-Path $ordnerHier "gewatec-belief3.fertig"))) { Set-Content -Path (Join-Path $ordnerHier "gewatec-belief3.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_blvoll") { Set-Content -Path (Join-Path $ordnerHier "gewatec-blvoll.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
-      if ($sg.Name -eq "suche_sammel") { Set-Content -Path (Join-Path $ordnerHier "gewatec-sammel.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
       if ($sg.Name -eq "suche_avg") { Set-Content -Path (Join-Path $ordnerHier "gewatec-avg.hochgeladen") -Value (Get-Date -Format o) -Encoding UTF8 }
     } catch { Schreibe ("Textsuche nicht hochgeladen (" + $sg.Name + "): " + $_.Exception.Message) }
   }
