@@ -13,7 +13,6 @@ import Statistik from "./Statistik.jsx";
 import Logistik from "./Logistik.jsx";
 import { alt } from "../../bruecke.jsx";
 import { gewatecLogOeffnen } from "./GewatecLog.jsx";
-import { teststandOeffnen } from "./Teststand.jsx";
 import { druckEinstellungenOeffnen } from "./DruckEinstellungen.jsx";
 import { erpBereichDarf, erpDarfSchreiben, gruppenLaden } from "../../daten/erpRechte.js";
 import { REITER, reiterDarf, reiterAus, startReiter } from "./erpReiter.js";
@@ -266,7 +265,7 @@ function ErpHeld() {
       <div className="erp-held__kopf">
         <img className="erp-held__logo" src={import.meta.env.BASE_URL + "logo-weiss.svg"} alt="Hofer + Co" />
         <div className="erp-held__titel">
-          <h1 className="seitentitel">HOFER-ERP <span className="erp-schild">Testversion</span></h1>
+          <h1 className="seitentitel">HOFER-ERP</h1>
           <div className="erp-held__unter">Hofer + Co Präzisionsdrehteile · {heute}</div>
         </div>
         <div className="erp-held__rechts">
@@ -287,7 +286,6 @@ function ErpHeld() {
           {/* Druckeinstellungen für alle im ERP (seit 1.1209.1 bzw. Knopf hier seit 1.1210.0) */}
           <button type="button" className="erp-held__status erp-held__test" data-erp-druckeinst-knopf=""
             onClick={druckEinstellungenOeffnen} title="Drucker, Fach, Kopien und Vorschau je Formular, Gruppe und Person">🖨 Druck</button>
-          <TeststandKnopf />
         </div>
       </div>
     </div>
@@ -348,21 +346,6 @@ function GewatecStand() {
   );
 }
 
-// Knopf zum Teststand: heisst „Teststand merken“, solange keiner gemerkt ist, danach
-// „Testdaten zurücksetzen“ (Patrick 29. November 2026: „das müsste ja vorher passieren“)
-function TeststandKnopf() {
-  const [gemerkt, setGemerkt] = useState(null);
-  const laden = () => alt.db.from("app_config").select("wert").eq("schluessel", "erp_teststand").maybeSingle()
-    .then((r) => setGemerkt(!!(r && r.data && r.data.wert)), () => setGemerkt(false));
-  useEffect(() => {
-    laden();
-    window.addEventListener("hofer-erp-teststand", laden);
-    return () => window.removeEventListener("hofer-erp-teststand", laden);
-  }, []);
-  // Ohne gemerkten Stand gibt es für Nicht-Admins nichts zu tun: merken dürfen nur Admins
-  if (!gemerkt && !(alt.istAdmin && alt.istAdmin())) return null;
-  return (
-    <button type="button" className="erp-held__status erp-held__test" data-erp-teststand-knopf="" onClick={teststandOeffnen}
-      title="Teststand merken und Testdaten zurücksetzen">{gemerkt ? "↺ Testdaten zurücksetzen" : "🧪 Teststand merken"}</button>
-  );
-}
+// Knopf „Testdaten zurücksetzen“ ist seit dem Echtstart (16. Dezember 2026, 1.1251.0)
+// weg: er hätte sonst echte Belege gelöscht (Patrick 15. Dezember 2026: „1 und 2 ja“).
+// Ebenso „TESTVERSION ERP“ auf den Drucken und das Schild „Testversion“ im Kopf.

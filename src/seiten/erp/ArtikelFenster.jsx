@@ -1050,7 +1050,6 @@ export function preislisteDrucken(d, a) {
     + "th,td{border-bottom:1px solid #ccc;padding:5px 4px;text-align:left}th{background:#eef2f7}.r{text-align:right}"
     + ".kopf{display:flex;justify-content:space-between}.test{color:#b00;font-weight:bold}small{color:#555}@media print{.test{display:none}}</style></head><body>"
     + "<!--INHALT-->"
-    + "<p class='test'>TESTVERSION ERP</p>"
     + "<h1>Preisliste " + esc(artikelText(a)) + "</h1>"
     + "<div>" + esc(a.bezeichnung || "") + (a.zeichnung ? " · Zeichnung " + esc(a.zeichnung) + (a.idx ? " Index " + esc(a.idx) : "") : "")
     + (kunde ? "<br>Kunde " + esc(kunde.nr + " " + kunde.name) : "") + "</div>"

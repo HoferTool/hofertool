@@ -1,4 +1,5 @@
 -- HOFER-ERP: Teststand merken und zurücksetzen (Wunsch Patrick 29. November 2026: „im hofer erp
+-- ACHTUNG seit ERP-Echtstart 16.12.2026: nicht mehr einspielen, siehe erp-echtstart-teststand-weg.sql
 -- testen, aber nichts dauerhaft verändern, da ja gewatec immer aktualisiert … einen button, welcher
 -- testbewegungen und änderungen zurücksetzt“).
 --
