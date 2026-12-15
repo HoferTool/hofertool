@@ -9,6 +9,7 @@ import { planungshinweiseZeigen } from "../../teile/Planungshinweise.jsx";
 import { useMassnahmen, RkListe } from "../../teile/RkMassnahmen.jsx";
 import { punkteFuerArt } from "../../daten/rkMassnahmen.js";
 import { fibuTaf, ansi, tafName } from "../../daten/fibuTaf.js";
+import { kannOrdner, FIBU_ORDNER_ANZAHL, fibuOrdnerHolen, fibuOrdnerWaehlen, fibuOrdnerWeg, fibuAblegen } from "../../teile/fibuAblage.js";
 import { useState, useRef, useEffect, useMemo, lazy, Suspense } from "react";
 import { faStandAus, agArt } from "../../daten/faStand.js";
 import { alt } from "../../bruecke.jsx";
@@ -2946,17 +2947,32 @@ export function Fibu({ d, neu }) {
     // Seit 1.1032.0 TAF-Datei für Infoniqa ONE 50 wie bisher aus dem Gewatec (Patrick 3. Dezember 2026),
     // als Windows-1252, damit Umlaute in Infoniqa richtig ankommen.
     const text = fibuTaf(d, gewaehlt, (b) => belegSumme(d, b));
-    const blob = new Blob([ansi(text)], { type: "application/octet-stream" });
-    const url = URL.createObjectURL(blob);
-    const l = document.createElement("a");
-    l.href = url; l.download = tafName(heute());
-    document.body.appendChild(l); l.click(); l.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const bytes = ansi(text);
+    // Seit 1.1259.0 direkt in den gewählten Ordner (Patrick 15. Dezember 2026), sonst Download wie bisher.
+    const griffe = ordner.filter(Boolean);
+    let wo = "";
+    if (griffe.length) {
+      wo = " Abgelegt als " + (await fibuAblegen(griffe, tafName(heute()), bytes)) + " in " + griffe.map((h) => "„" + h.name + "“").join(" und ") + ".";
+    } else {
+      const blob = new Blob([bytes], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const l = document.createElement("a");
+      l.href = url; l.download = tafName(heute());
+      document.body.appendChild(l); l.click(); l.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
     const jetzt = new Date().toISOString();
     for (const b of gewaehlt) await aendern("erp_belege", b.id, { daten: { ...b.daten, fibu_am: jetzt } });
-    alt.meldung(gewaehlt.length + " Belege exportiert.", "gut");
+    alt.meldung(gewaehlt.length + " Belege exportiert." + wo, "gut");
     setAn(new Set()); neu();
   };
+  const [ordner, setOrdner] = useState([]);
+  useEffect(() => { if (kannOrdner) fibuOrdnerHolen().then(setOrdner); }, []);
+  const ordnerWaehlen = async (i) => {
+    try { await fibuOrdnerWaehlen(i); setOrdner(await fibuOrdnerHolen()); }
+    catch (f) { if (f && f.name !== "AbortError") alt.meldung("Ordner wählen ging nicht: " + (f.message || f), "fehler"); }
+  };
+  const ordnerWeg = async (i) => { await fibuOrdnerWeg(i); setOrdner(await fibuOrdnerHolen()); };
   return (
     <>
       <div className="karte karte--hinweis"><p><b>Schnittstelle Infoniqa:</b> Der Export schreibt eine TAF-Datei (z.B. 261203.taf) wie bisher das Gewatec:
@@ -2966,6 +2982,12 @@ export function Fibu({ d, neu }) {
         <button className="knopf knopf--haupt" data-erp-aktion="fibu" onClick={() => tun(exportieren)}>Export erstellen ({gewaehlt.length})</button>
         <label className="feld-haken"><input type="checkbox" checked={alle} onChange={(e) => setAlle(e.target.checked)} /><span>Auch schon exportierte</span></label>
       </div>
+      {kannOrdner && [...Array(FIBU_ORDNER_ANZAHL).keys()].map((i) => <div key={i} className="mat-kopf" data-erp-fibu-ordner={i + 1}>
+        <span>{["Import-Ordner (Infoniqa liest ein)", "Sicherungsordner (zum Nachverfolgen)"][i]}: {ordner[i] ? <><b>{ordner[i].name}</b> (auf diesem PC)</> : "kein Ordner gewählt"}</span>
+        <button className="knopf knopf--klein" data-erp-fibu-ordner-waehlen={i + 1} onClick={() => ordnerWaehlen(i)}>{ordner[i] ? "Anderer Ordner" : "Ordner wählen"}</button>
+        {ordner[i] && <button className="knopf knopf--klein knopf--still" data-erp-fibu-ordner-weg={i + 1} onClick={() => ordnerWeg(i)}>Entfernen</button>}
+      </div>)}
+      {kannOrdner && !ordner.some(Boolean) && <p className="klein">Ohne gewählten Ordner wird die Datei wie bisher heruntergeladen.</p>}
       <Tabelle kopf={["", "Beleg", "Datum", "Kunde", "Brutto CHF", "Fibu"]} leer="Nichts zu exportieren."
         zeilen={liste.map((b) => ({ key: b.id,
           zellen: [<input type="checkbox" checked={an.has(b.id)} onChange={(e) => setAn((s) => { const n = new Set(s); if (e.target.checked) n.add(b.id); else n.delete(b.id); return n; })} />,
