@@ -2703,3 +2703,8 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - Der PC im Planbüro fand den Ordner \\HOF-CHSO-FS01\Daten\SCANNER\SCANNER\LieferantenprotokolleZA nicht, darum kam kein Scan an (Tabelle leer).
 - za-protokolle.ps1 nimmt jetzt auch einen ähnlich heissenden Unterordner („Lieferantenprotokoll…“, ohne Leerzeichen verglichen) und meldet genau, wo der Pfad abbricht und welche Ordner es dort gibt (sofort, wenn sich der Befund ändert).
 - Einstellungen → Dokumente zeigt rot, auf welchem Rechner der Ordner nicht gefunden wurde und warum.
+
+## 1.1246.3 (15. Dezember 2026) Lieferantenprotokolle ZA extern: QR-Code und Gewatec-Bestellungen
+- Pfad in den Einstellungen korrigiert (\\HOF-CHSO-FS01\Daten\SCANNER\LieferantenprotokolleZA, vorher „SCANNER“ doppelt).
+- Der kleine QR-Code auf dem Begleitblatt wurde auf dem echten Scan (Begleitblatt und Protokoll auf einer Seite) nicht gefunden: die Seite wird jetzt zusätzlich in überlappenden Kacheln abgesucht.
+- Aus dem Gewatec übernommene Bestellungen ZA extern tragen den FA nur in der Position (daten.gewatec.faid); die Zuweisung findet sie jetzt (wie das ZA-Fenster).

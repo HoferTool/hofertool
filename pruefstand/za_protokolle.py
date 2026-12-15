@@ -27,24 +27,31 @@ PDFS = {
     "b.pdf": pdf([{ "text": "Messprotokoll Harteloxal" }, { "text": "Auftrag / Lieferschein", "qr": "HOFER-ZA:2026009002" }]),
     "c.pdf": pdf([{ "text": "Protokoll ohne Code" }]),
     "d.pdf": pdf([{ "text": "Fertigungsauftrag FA Nr. 260124" }, { "text": "Schichtdicke" }]),
+    # 15.12.2026: Bestellung aus dem Gewatec, FA nur in der Position (daten.gewatec.faid)
+    "e.pdf": pdf([{ "text": "Fertigungsauftrag - Weiterbearbeitung", "qr": "HOFER-FA:260125" }]),
 }
+if os.environ.get("ZA_ECHTER_SCAN"): PDFS["e.pdf"] = open(os.environ["ZA_ECHTER_SCAN"], "rb").read()
 SAAT += """
 TEST.daten.erp_partner.push({ id:'l2', art:'lieferant', nr:'70002', name:'Galvano AG', aktiv:true, daten:{} });
 TEST.daten.erp_belege = [
   { id:'fa1', typ:'fertigung', nr:'260123', partner_id:'k1', art:'einzel', status:'offen', datum:'2026-11-22', daten:{} },
   { id:'fa2', typ:'fertigung', nr:'260124', partner_id:'k1', art:'einzel', status:'offen', datum:'2026-11-23', daten:{} },
+  { id:'fa3', typ:'fertigung', nr:'260125', partner_id:'k1', art:'einzel', status:'abgeschlossen', datum:'2026-11-24', daten:{} },
+  { id:'za3', typ:'bestellung', nr:'2026009003', partner_id:'l2', art:'einzel', status:'offen', datum:'2026-12-03', daten:{ fremdleistung:true, quelle:'Gewatec Fremdleistung' } },
   { id:'za1', typ:'bestellung', nr:'2026009001', partner_id:'l2', art:'einzel', status:'offen', datum:'2026-12-01', daten:{ fremdleistung:true, fa_id:'fa1', fa_nr:'260123', ag_pos:30 } },
   { id:'za2', typ:'bestellung', nr:'2026009002', partner_id:'l2', art:'einzel', status:'offen', datum:'2026-12-02', daten:{ fremdleistung:true, fa_id:'fa2', fa_nr:'260124', ag_pos:30 } } ];
 TEST.daten.erp_positionen = [
   { id:'fp1', beleg_id:'fa1', pos:10, artikel_id:'a1', menge:5000, einheit:'Stk', daten:{ idx:'B' } },
   { id:'fp2', beleg_id:'fa2', pos:10, artikel_id:'a1', menge:100, einheit:'Stk', daten:{ idx:'B' } },
   { id:'zp1', beleg_id:'za1', pos:10, artikel_id:'a1', menge:5000, einheit:'Stk', termin:'2026-12-20', daten:{ idx:'B' } },
-  { id:'zp2', beleg_id:'za2', pos:10, artikel_id:'a1', menge:100, einheit:'Stk', termin:'2026-12-20', daten:{ idx:'B' } } ];
+  { id:'zp2', beleg_id:'za2', pos:10, artikel_id:'a1', menge:100, einheit:'Stk', termin:'2026-12-20', daten:{ idx:'B' } },
+  { id:'zp3', beleg_id:'za3', pos:10, artikel_id:'a1', menge:1100, einheit:'Stk', termin:'2026-12-16', daten:{ idx:'A', gewatec:{ faid:'260125' } } } ];
 TEST.daten.za_protokolle = [
   { id:'zp-a', kennung:'a.pdf|1|x', name:'Scan_001.pdf', url:'https://x.test/a.pdf', zustand:'neu', erstellt_am:'2026-12-11T08:00:00Z' },
   { id:'zp-b', kennung:'b.pdf|1|x', name:'Scan_002.pdf', url:'https://x.test/b.pdf', zustand:'neu', erstellt_am:'2026-12-11T08:01:00Z' },
   { id:'zp-c', kennung:'c.pdf|1|x', name:'Scan_003.pdf', url:'https://x.test/c.pdf', zustand:'neu', erstellt_am:'2026-12-11T08:02:00Z' },
-  { id:'zp-d', kennung:'d.pdf|1|x', name:'Scan_004.pdf', url:'https://x.test/d.pdf', zustand:'neu', erstellt_am:'2026-12-11T08:03:00Z' } ];
+  { id:'zp-d', kennung:'d.pdf|1|x', name:'Scan_004.pdf', url:'https://x.test/d.pdf', zustand:'neu', erstellt_am:'2026-12-11T08:03:00Z' },
+  { id:'zp-e', kennung:'e.pdf|1|x', name:'Scan_005.pdf', url:'https://x.test/e.pdf', zustand:'neu', erstellt_am:'2026-12-11T08:04:00Z' } ];
 """
 with sync_playwright() as p:
     br, pg, pf = start(p, True)
@@ -55,7 +62,10 @@ with sync_playwright() as p:
     pg.route("**://x.test/**", liefern)
     # Erkennung direkt: QR-Code FA → Bestellung ZA extern des FA; QR-Code Bestellung auf Seite 2
     n = pg.evaluate("TEST.zaProtokolleZuweisen()")
-    pruefe(n == 4, "vier neue Protokolle gelesen (%s)" % n)
+    pruefe(n == 5, "fünf neue Protokolle gelesen (%s)" % n)
+    e = pg.evaluate("TEST.daten.za_protokolle.find(z => z.id === 'zp-e')")
+    pruefe(e["zustand"] == "zugewiesen" and e["erkannt"] == "qr" and e["be_nr"] == "2026009003",
+           "Gewatec-Bestellung (FA nur in gewatec.faid) gefunden: %s" % e)
     a = pg.evaluate("TEST.daten.za_protokolle.find(z => z.id === 'zp-a')")
     b = pg.evaluate("TEST.daten.za_protokolle.find(z => z.id === 'zp-b')")
     pruefe(a["zustand"] == "zugewiesen" and a["fa_nr"] == "260123" and a["be_nr"] == "2026009001" and a["beleg_id"] == "za1"
@@ -75,7 +85,7 @@ with sync_playwright() as p:
     # Die Seite lädt neu (frische Daten, alle wieder „neu“): die Kachel liest beim Öffnen selbst
     pg.click("[data-logi-kachel='za-prot']"); pg.wait_for_selector("[data-za-prot-zustand='unklar']", timeout=60000); pg.wait_for_timeout(500)
     f = "[data-logi-funktion='za-prot']"
-    pruefe(pg.locator(f + " tbody tr").count() == 4, "vier Protokolle in der Liste")
+    pruefe(pg.locator(f + " tbody tr").count() == 5, "fünf Protokolle in der Liste")
     pruefe(pg.locator(f + " [data-za-prot-zustand='unklar']").count() == 1, "eines nicht erkannt")
     pruefe(pg.locator(f + " [data-za-prot-be='2026009001']").count() == 1, "Bestellnummer verlinkt")
     pg.locator(f + " tbody tr", has_text="Scan_003").first.click(); pg.wait_for_selector("[data-za-prot-zuweisen]")

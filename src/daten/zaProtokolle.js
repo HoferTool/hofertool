@@ -55,7 +55,9 @@ const istZa = (d, b) => {
 // FA und Arbeitsgang je Position (wie daten/za.js zaZuordnung, ohne Abhängigkeit)
 const faVon = (b, p) => {
   const k = (b && b.daten) || {}, q = (p && p.daten) || {};
-  return String(q.fa_nr || k.fa_nr || "");
+  // Aus dem Gewatec übernommene Bestellungen tragen den FA nur in der Position
+  // (daten.gewatec.faid, wie im ZA-Fenster), 15.12.2026: Protokoll fand die Bestellung sonst nicht
+  return String(q.fa_nr || k.fa_nr || String(((q.gewatec || {}).faid) || "").trim() || "");
 };
 const faNrVonBestellung = (d, b) => {
   const nrn = (d.posJe.get(b.id) || []).map((p) => faVon(b, p)).filter(Boolean);
@@ -160,9 +162,24 @@ async function qrAufSeite(jsQR, c) {
   };
   // Ganze Seite, dann das obere Drittel (dort steht der Code), dann die Seite gedreht
   // (quer eingelegt) über die Hälften
-  return versuch(0, 0, c.width, c.height)
+  const schnell = versuch(0, 0, c.width, c.height)
     || versuch(0, 0, c.width, Math.floor(c.height / 3))
     || versuch(0, Math.floor(c.height / 2), c.width, c.height - Math.floor(c.height / 2));
+  if (schnell) return schnell;
+  // 15.12.2026: Der kleine QR-Code oben rechts auf dem FA-Begleitblatt wird auf einem
+  // Scan (Begleitblatt und Protokoll auf einer Seite) auf der ganzen Seite nicht gefunden,
+  // in einem Ausschnitt aber schon. Darum die Seite in überlappenden Kacheln absuchen
+  // (gut ein Drittel der Seitenbreite, halb überlappend, oben zuerst).
+  const s = Math.floor(Math.min(c.width, c.height) * 0.35), schritt = Math.floor(s / 2);
+  for (let y = 0; y < c.height; y += schritt) {
+    for (let x = 0; x < c.width; x += schritt) {
+      const w = Math.min(s, c.width - x), h = Math.min(s, c.height - y);
+      if (w < s / 2 || h < s / 2) continue;
+      const q = versuch(x, y, w, h);
+      if (q) return q;
+    }
+  }
+  return null;
 }
 
 // → { fa, be, nummern, seite } (seite: 1 = erste, Seite des Begleitblatts)
