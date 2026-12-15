@@ -612,3 +612,43 @@ export function chargeVerfolgen(d, charge, artikelId) {
 }
 
 // Fibu-Export: siehe src/daten/fibuTaf.js (TAF für Infoniqa, seit 1.1032.0)
+
+// Alle offenen HOFER-ERP bei allen Benutzern Bescheid geben, dass sich Belege geändert haben
+// (seit 1.1251.1, Patrick 15. Dezember 2026: „warum sehe ich den fa hier nicht“ und „sobald ein fa
+// angelegt wird, muss bei allen benutzern das aktualisieren angestossen werden“). Das ERP lädt seine
+// Daten nur beim Öffnen; ein FA aus der Planwand fehlte darum in der Fertigungsliste, bis man das
+// ERP neu lud. Über den Realtime-Kanal „hofer-erp“ (Broadcast, braucht kein SQL) erreicht die
+// Meldung alle Geräte; BroadcastChannel und ein Fenster-Ereignis decken dasselbe Gerät ab, auch
+// wenn die Liveverbindung gerade fehlt.
+const ERP_KANAL = "hofer-erp-geaendert";
+let rtKanal = null, rtBereit = null;
+function rtVerbinden() {
+  if (rtBereit) return rtBereit;
+  rtBereit = new Promise((fertig) => {
+    try {
+      if (!alt.db || typeof alt.db.channel !== "function") return fertig(null);
+      rtKanal = alt.db.channel("hofer-erp", { config: { broadcast: { self: false } } })
+        .on("broadcast", { event: "geaendert" }, () => {
+          try { window.dispatchEvent(new CustomEvent(ERP_KANAL, { detail: "fern" })); } catch (_) { /* egal */ }
+        })
+        .subscribe((st) => { if (st === "SUBSCRIBED") fertig(rtKanal); else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") fertig(null); });
+      setTimeout(() => fertig(null), 8000);
+    } catch (_) { fertig(null); }
+  });
+  return rtBereit;
+}
+// auchHier = false: das eigene ERP lädt schon selbst nach (Knöpfe im ERP)
+export function erpGeaendert(was, auchHier = true) {
+  const n = { was: was || "" };
+  try { const k = new BroadcastChannel(ERP_KANAL); k.postMessage(n); k.close(); } catch (_) { /* altes Gerät */ }
+  // Auch im selben Fenster (BroadcastChannel meldet nicht an sich selbst)
+  if (auchHier) { try { window.dispatchEvent(new CustomEvent(ERP_KANAL, { detail: n.was })); } catch (_) { /* egal */ } }
+  rtVerbinden().then((k) => { try { if (k) k.send({ type: "broadcast", event: "geaendert", payload: n }); } catch (_) { /* die anderen holen es beim nächsten Laden */ } });
+}
+export function erpGeaendertHoeren(f) {
+  let k = null;
+  try { k = new BroadcastChannel(ERP_KANAL); k.onmessage = () => f(); } catch (_) { k = null; }
+  window.addEventListener(ERP_KANAL, f);
+  rtVerbinden();
+  return () => { try { if (k) k.close(); } catch (_) { /* egal */ } window.removeEventListener(ERP_KANAL, f); };
+}
