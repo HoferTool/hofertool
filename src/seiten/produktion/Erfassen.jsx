@@ -632,7 +632,7 @@ function auftragsAktionen(neuLaden) {
       const istWbg = art === "wbg";
       const adresse = istWbg ? j.wbg_url : (j.drawing_url || await alt.zeichnungAnheften(j));
       dokZeigen({ art, titel: (istWbg ? "WBG " : "Zeichnung ") + (j.job_number || ""),
-        adresse: adresse || null, hoco: j.job_number, auftragId: j.id,
+        adresse: adresse || null, hoco: j.job_number, auftragId: j.id, fa: j.fa_nr,
         neu: (a) => { if (istWbg) j.wbg_url = a; else j.drawing_url = a; } });
     },
 

@@ -107,7 +107,7 @@ function RustInfo({ hoco, zeit }) {
         <button className="knopf knopf--klein" data-richten-zeichnung={hoco}
           onClick={() => dokZeigen({ art: "zeichnung", titel: "Zeichnung " + hoco, adresse: i.teil.zeichnung_url, hoco })}>Zeichnung</button>
         {i.wbg && <button className="knopf knopf--klein" data-richten-wbg={hoco}
-          onClick={() => dokZeigen({ art: "wbg", titel: "WBG " + (i.wbg.fa_nr || hoco), adresse: i.wbg.wbg_url, hoco, auftragId: i.wbg.id })}>WBG</button>}
+          onClick={() => dokZeigen({ art: "wbg", titel: "WBG " + (i.wbg.fa_nr || hoco), adresse: i.wbg.wbg_url, hoco, auftragId: i.wbg.id, fa: i.wbg.fa_nr })}>WBG</button>}
         {i.ww && <button className="knopf knopf--klein hocoteil__anhang--wz" data-richten-ww={hoco}
           onClick={() => protokollWwZeigen(i.ww.id)}>Protokoll WW{i.ww.fa_nr ? " (FA " + i.ww.fa_nr + ")" : ""}</button>}
       </div>

@@ -40,7 +40,6 @@ import { PpQsKachel, useFreigabeWache } from "./PpQs.jsx";
 import { PadRkFeld, PadRkBlinken, useMassnahmen, drehenAbmeldenFragen } from "../teile/RkMassnahmen.jsx";
 import { freigabeWarten, freigabeWartet } from "../daten/prodSelbst.js";
 import { faDruckenAusPlanwand } from "../planwand/faDrucken.js";
-import { erpBereichDarf } from "../daten/erpRechte.js";
 import {
   holeWetterTage, wetterZeichen, tagesmengen, letzteTage, schnitte,
   schnittTage, schnittLang, prognose,
@@ -607,10 +606,8 @@ export default function Maschine({ d }) {
   const faNr = j && String(j.fa_nr || "").trim();
   const faKlick = async () => {
     if (faLaeuft) return;
-    // Ohne Leserecht Fertigung im HOFER-ERP liefert die Datenbank nichts: lieber klar sagen
-    if (!erpBereichDarf("fertigung")) {
-      alt.meldung("Zum FA anzeigen braucht dieser Benutzer Leserecht im HOFER-ERP (Fertigung).", "warn"); return;
-    }
+    // Seit 1.1250.0 für alle internen Benutzer und Geräte, auch ohne ERP-Recht
+    // (fa_druck_daten, Wunsch Patrick 15. Dezember 2026)
     setFaLaeuft(true);
     try { await faDruckenAusPlanwand(faNr); } finally { setFaLaeuft(false); }
   };
@@ -882,7 +879,7 @@ export default function Maschine({ d }) {
       {/* ----- Knöpfe ----- */}
       <div className="pad-knoepfe">
         {[["zeichnung", "Zeichnung", !!zeichnung, "zeichnung"],
-          ["wbg", "WBG", !!wbg, "wbg"],
+          ["wbg", "WBG", !!(wbg || (faNr && !alt.istExtern())), "wbg"],
           ["blatt", "Einrichtblatt", !!m.type_id, "blatt"],
           ["wechsel", "Werkzeugwechsel", !!m.type_id, "wz"]].map(([wert, text, da, farbe]) => (
           <button key={wert} className={"pad-knopf pad-knopf--" + farbe + (da ? "" : " pad-knopf--leer")}

@@ -12,6 +12,7 @@
 // =================================================================
 import { zaZuordnung, zaGehoertZu } from "../daten/za.js";
 import { alt } from "../bruecke.jsx";
+import { erpBereichDarf } from "../daten/erpRechte.js";
 
 const lesen = async (q, name) => {
   const r = await alt.zeitlimit(q, 15000, name);
@@ -19,8 +20,51 @@ const lesen = async (q, name) => {
   return r.data || [];
 };
 
-async function faLaden(faNr) {
-  const db = alt.db;
+// Alle internen Benutzer und Geräte sehen und drucken FA, Begleitblatt und WBG,
+// auch ohne Recht im HOFER-ERP (seit 1.1250.0, Wunsch Patrick 15. Dezember 2026:
+// „alle benutzer und geräte müssen fa's / wbgs / begleitblätter etc. drucken und
+// anzeigen können“; Externe nicht, Entscheid Patrick gleichentags). Ohne ERP-Recht
+// liefert die Datenbank-Funktion fa_druck_daten (sql/fa-druck-alle.sql) genau die
+// Zeilen des FA; die Abfragen unten laufen dann gleich, aber auf diesen Zeilen.
+
+function zeilenQuelle(daten) {
+  const feld = (z, f) => {
+    const m = /^(\w+)->>(\w+)$/.exec(f);
+    const v = m ? ((z[m[1]] || {})[m[2]]) : z[f];
+    return v == null ? null : String(v);
+  };
+  return {
+    from(tabelle) {
+      const regeln = [];
+      let grenze = Infinity;
+      const q = {
+        select() { return q; },
+        eq(f, v) { regeln.push((z) => feld(z, f) === String(v)); return q; },
+        in(f, liste) { const s = new Set(liste.map(String)); regeln.push((z) => s.has(feld(z, f))); return q; },
+        limit(n) { grenze = n; return q; },
+        then(ok, nein) {
+          const data = (daten[tabelle] || []).filter((z) => regeln.every((r) => r(z))).slice(0, grenze);
+          return Promise.resolve({ data, error: null }).then(ok, nein);
+        },
+      };
+      return q;
+    },
+  };
+}
+
+async function quelleFuer(faNr) {
+  if (erpBereichDarf("fertigung")) return alt.db;
+  const r = await alt.zeitlimit(alt.db.rpc("fa_druck_daten", { p_nr: faNr }), 15000, "FA lesen");
+  if (r.error) {
+    if (/fa_druck_daten|schema cache|PGRST202/i.test(r.error.message || ""))
+      throw new Error("Zum FA anzeigen braucht dieser Benutzer Leserecht im HOFER-ERP (Fertigung).");
+    throw r.error;
+  }
+  return zeilenQuelle(r.data || {});
+}
+
+export async function faLaden(faNr) {
+  const db = await quelleFuer(faNr);
   const belege = await lesen(db.from("erp_belege").select("*").eq("typ", "fertigung").eq("nr", faNr).limit(1), "FA lesen");
   const b = belege[0];
   if (!b) return null;
@@ -175,4 +219,27 @@ export async function faDruckenAusPlanwand(faNr) {
   try { f = faDaten(geladen.d, geladen.b); await faZusatz(geladen, f); }
   catch (e) { alt.meldung("FA drucken ging nicht: " + ((e && e.message) || e), "fehler"); return; }
   await faBlattDrucken(geladen.d, geladen.b, f);
+}
+
+// Begleitblatt und WBG aus dem FA, gleich wie im HOFER-ERP, für alle internen
+// Benutzer (seit 1.1250.0). Gibt false zurück, wenn es den FA im ERP nicht gibt.
+async function faHolen(faNr) {
+  const nr = String(faNr || "").trim();
+  if (!nr) return null;
+  try { return await faLaden(nr); }
+  catch (e) { alt.meldung("FA nicht lesbar: " + ((e && e.message) || e), "fehler"); return null; }
+}
+
+export async function begleitblattAusPlanwand(faNr) {
+  const geladen = await faHolen(faNr);
+  if (!geladen) { alt.meldung("Den FA " + String(faNr || "").trim() + " gibt es im HOFER-ERP nicht.", "warn"); return; }
+  const [{ begleitblattDrucken }, { faDaten }] = await Promise.all([import("../seiten/erp/formulare.js"), import("../seiten/erp/faDaten.js")]);
+  begleitblattDrucken(geladen.d, geladen.b, faDaten(geladen.d, geladen.b));
+}
+
+export async function wbgAusFa(faNr) {
+  const geladen = await faHolen(faNr);
+  if (!geladen) return false;
+  (await import("../seiten/erp/wbg.jsx")).wbgZeigen(geladen.d, geladen.b);
+  return true;
 }

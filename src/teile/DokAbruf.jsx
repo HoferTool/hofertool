@@ -25,11 +25,15 @@ const artDerDatei = (a) => (istExcel(a) ? "excel" : istBild(a) ? "bild" : "pdf")
 // bei der Zeichnung mit HOCO Nr., bei der WBG mit auftragId, beim
 // Einrichtblatt mit HOCO Nr. und typId (nur das eigene Blatt der
 // Nummer, nicht die Vorlage vom Typ).
-// neu(null) sagt dem Aufrufer, dass sie weg ist. fa nehmen die Aufrufer
-// noch mit, es wird nicht mehr gebraucht.
+// neu(null) sagt dem Aufrufer, dass sie weg ist. fa: Fehlt die WBG, macht
+// die App sie aus dem FA im HOFER-ERP, für alle internen Benutzer und Geräte
+// (seit 1.1250.0, Wunsch Patrick 15. Dezember 2026), Externe nicht.
 // extra: ein weiterer Knopf { text, tu(zu) }, etwa „Ins App-Blatt
 // umwandeln“ beim Einrichtblatt; geht nach dem Neuladen nicht mit.
-export function dokZeigen({ art, titel, adresse, hoco, auftragId, typId, neu, extra }) {
+export async function dokZeigen({ art, titel, adresse, hoco, auftragId, typId, neu, extra, fa }) {
+  if (art === "wbg" && !adresse && fa && String(fa).trim() && !(alt.istExtern && alt.istExtern())) {
+    try { if (await (await import("../planwand/faDrucken.js")).wbgAusFa(fa)) return; } catch (f) { /* dann „Keine WBG“ */ }
+  }
   const merken = { art: "dok", daten: { art, titel, adresse, hoco, auftragId, typId } };
   const admin = !!adresse && !!(alt.istAdmin && alt.istAdmin());
   const jeder = !!adresse && !(alt.istExtern && alt.istExtern());

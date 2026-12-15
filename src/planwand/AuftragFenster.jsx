@@ -43,7 +43,7 @@ import { stueckzeitLaden, stueckzeitText } from "../daten/stueckzahl.js";
 import { faAusPlanwand } from "./faErstellen.js";
 import { Lieferpositionen } from "./Lieferpositionen.jsx";
 import { erpDarfSchreiben, erpBereichDarf } from "../daten/erpRechte.js";
-import { faDruckenAusPlanwand } from "./faDrucken.js";
+import { faDruckenAusPlanwand, begleitblattAusPlanwand } from "./faDrucken.js";
 import { erpArtikelOeffnen } from "../seiten/erp/erpFenster.js";
 import { rohmaterialEingangOeffnen, rohmaterialEingangDarf, bestellNummernIn } from "../teile/RohmaterialEingang.jsx";
 
@@ -873,10 +873,16 @@ function AuftragFenster({ auftrag, b, vorgabeMaschine, vorgabeDatum, vorlage: v,
           {/* Besteht schon ein FA, steht an derselben Stelle „FA drucken“: das Blatt wie das
               Begleitblatt, aber mit allen Arbeitsgängen (seit 1.1046.0, Wunsch Patrick 3. Dezember 2026);
               braucht Leserecht Fertigung im ERP, nicht für Externe */}
-          {auftrag && !extern && w.faNr.trim() && erpBereichDarf("fertigung") && <button type="button"
+          {/* Seit 1.1250.0 für alle internen Benutzer und Geräte, auch ohne ERP-Recht, dazu das
+              Begleitblatt (Wunsch Patrick 15. Dezember 2026; Externe nicht) */}
+          {auftrag && !extern && w.faNr.trim() && <button type="button"
             className="knopf knopf--klein knopf--vorbereiten" id="pl-fa-drucken" disabled={faLaeuft}
             onClick={async () => { setFaLaeuft(true); try { await faDruckenAusPlanwand(w.faNr); } finally { setFaLaeuft(false); } }}>
             {faLaeuft ? "Lädt …" : "FA drucken"}</button>}
+          {auftrag && !extern && w.faNr.trim() && <button type="button"
+            className="knopf knopf--klein knopf--vorbereiten" id="pl-begleitblatt" disabled={faLaeuft}
+            onClick={async () => { setFaLaeuft(true); try { await begleitblattAusPlanwand(w.faNr); } finally { setFaLaeuft(false); } }}>
+            Begleitblatt</button>}
           {auftrag && !extern && alt.darfSchreiben() && <button type="button" className="knopf knopf--klein knopf--vorbereiten"
             id="pl-stueckzahl" title="Gemeldete Stückzahlen ändern oder zurücksetzen"
             onClick={() => stueckzahlKorrigierenOeffnen(auftrag, b)}>Stückzahl</button>}
