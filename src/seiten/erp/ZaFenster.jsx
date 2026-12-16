@@ -36,7 +36,10 @@ export function zaTermin(ag) {
 // wurden und im gewatec nicht abgeschlossen sind. ich will für diese trotzdem einen za extern anlegen können“):
 // auch abgeschlossene FAs zeigen. Beim Abschliessen bekommen alle Arbeitsgänge erledigt_am, darum gilt das
 // dort nicht als Grund zum Ausblenden; schon bestellte ZA bleiben weiterhin weg.
-export function offeneZaAnlegen(d, mitAbgeschlossen) {
+// mitBestellten (seit 1.1269.0, Patrick 16. Dezember 2026: „für langläufer fa's mehrere bestellungen an den
+// lieferanten … oder die teile staffelweise zum za geben“): schon bestellte Arbeitsgänge offener FAs bleiben
+// mit Vermerk in der Liste, damit eine weitere Teilbestellung möglich ist.
+export function offeneZaAnlegen(d, mitAbgeschlossen, mitBestellten) {
   const faJeNr = new Map(d.belege.filter((b) => b.typ === "fertigung").map((b) => [String(b.nr), b.id]));
   const bestellt = new Set();
   const gwFa = new Set(), gwFaLief = new Set();
@@ -68,7 +71,7 @@ export function offeneZaAnlegen(d, mitAbgeschlossen) {
       // Abgeschlossene FAs (nur mit Haken) zeigen auch schon bestellte Arbeitsgänge, mit Vermerk (1.1267.1,
       // Patrick 16. Dezember 2026: bei FA 2026008559 „ich will für vernickeln einen za anlegen“, obwohl im
       // Gewatec schon ZA-Bestellungen zu diesem FA bestehen, etwa für Teillieferungen)
-      if (schon && !zu) return;
+      if (schon && !zu && !mitBestellten) return;
       z.push({ fa, p, ag, pos, lief, zu, schon });
     });
   });
