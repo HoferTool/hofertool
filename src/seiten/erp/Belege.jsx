@@ -14,6 +14,7 @@ import { useState, useRef, useEffect, useMemo, lazy, Suspense } from "react";
 import { faStandAus, agArt } from "../../daten/faStand.js";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
+import { unterlieferungFragen } from "../../teile/Dialoge.jsx";
 import { rohmaterialEingangOeffnen } from "../../teile/RohmaterialEingang.jsx";
 import { BESTELLARTEN } from "./formulare.js";
 import { beilagenFragen } from "./Beilagen.jsx";
@@ -24,7 +25,7 @@ import {
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
-  belegNebenkosten, eingegangen, istBestellPos, rmEingaenge, rmGeliefert, lsLieferdatum, DIREKT_ZA,
+  belegNebenkosten, eingegangen, istBestellPos, rmEingaenge, rmGeliefert, posErledigt, posUnter, lsLieferdatum, DIREKT_ZA,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -87,7 +88,7 @@ export function belegStand(d, b) {
   }
   if (b.typ === "bestellung") {
     // Im Gewatec ausgelieferte Positionen (erledigt_gewatec, seit 1.1220.0) gelten als ganz eingegangen
-    const a = anteil((p) => ((p.daten || {}).erledigt_gewatec ? zahl(p.menge) : eingegangen(d, p)));
+    const a = anteil((p) => (posErledigt(p) ? zahl(p.menge) : eingegangen(d, p)));
     return [["bestellt", "teilweise eingegangen", "eingegangen"][a], a === 2 ? "erp-gut" : ""];
   }
   if (b.typ === "fertigung") {
@@ -1481,7 +1482,7 @@ export function geliefert(d, p) {
 // mit 2 × 260 auf 2 × 250 erledigt hat offen 500, nicht 480), dazu was noch nicht eingeplant ist
 export function auftragOffen(d, p) {
   const abr = (p.daten || {}).abrufe || [];
-  if ((p.daten || {}).erledigt_gewatec) return 0;
+  if (posErledigt(p)) return 0;
   if (!abr.length) return Math.max(0, zahl(p.menge) - geliefert(d, p));
   const da = abrufVerteilung(d, p);
   const offen = abr.reduce((s, z, i) => s + Math.max(0, zahl(z.menge) - da[i]), 0);
@@ -1652,6 +1653,16 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
         <div>
           {istText && <KF label={istText} nurLesen rechts wert={mengeText(ist) + " " + (p.einheit || "")} />}
           {istText && <KF label="Offene Menge" nurLesen rechts wert={mengeText(b.typ === "auftrag" || b.typ === "bestellung" ? auftragOffen(d, p) : Math.max(0, zahl(p.menge) - ist)) + " " + (p.einheit || "")} />}
+          {b.typ === "bestellung" && posUnter(p) && <KF label="Abgeschlossen" nurLesen wert={<span data-erp-pos-unter="">mit Unterlieferung
+            {(p.daten.erledigt_unter || {}).am ? " am " + datumText(String(p.daten.erledigt_unter.am).slice(0, 10)) : ""}{(p.daten.erledigt_unter || {}).von ? ", " + p.daten.erledigt_unter.von : ""}</span>}
+            menue={[["Wieder öffnen (Rest offen)", () => tun(async () => {
+              const { erledigt_unter, ...rest } = p.daten || {};
+              await aendern("erp_positionen", p.id, { daten: rest });
+              // Bestellung wieder offen, sonst zählt der Rest nirgends
+              if (b.status === "abgeschlossen") await aendern("erp_belege", b.id, { status: "offen" });
+              alt.meldung("Position " + p.pos + " ist wieder offen.", "gut");
+              await frisch(); zu();
+            })]]} />}
           {!lpModus && (p.daten.abrufe || []).length > 0 && <KF label="Lieferplan" nurLesen wert={(p.daten.abrufe || []).length + " Fälligkeiten"}
             menue={[["Lieferplan öffnen", () => lieferplanOeffnen(d, aussen, b, p, frisch)]]} />}
           <KF label="Text" name="text" typ="textarea" zeilen={4} wert={w.text} setzen={set("text")} breit />
@@ -1868,11 +1879,17 @@ async function wareneingangLoeschen(d, b, p, z) {
   } else text += " Es gab dazu keine Lagerbuchung.";
   const offenWieder = b.status === "abgeschlossen";
   if (offenWieder) text += " Die Bestellung ist abgeschlossen und geht wieder auf offen.";
+  // Abschluss mit Unterlieferung (1.1270.0) gilt für den gelöschten Eingang nicht mehr: Rest wieder offen
+  const unterWeg = posUnter(d.posMap.get(p.id) || p);
+  if (unterWeg) text += " Der Abschluss mit Unterlieferung wird aufgehoben, der Rest ist wieder offen.";
   if (!(await alt.nachfragen({ titel: "Wareneingang löschen", gefahr: true, bestaetigen: "Löschen", text }))) return false;
   let rest = null;
   await tun(async () => {
-    if (z.bew) await loeschen("erp_bewegungen", z.bew.id);
-    else {
+    const ohneUnter = (daten) => { const { erledigt_unter, ...x } = daten || {}; return x; };
+    if (z.bew) {
+      await loeschen("erp_bewegungen", z.bew.id);
+      if (unterWeg) { const fp = d.posMap.get(p.id) || p; await aendern("erp_positionen", p.id, { daten: ohneUnter(fp.daten) }); }
+    } else {
       const frischP = d.posMap.get(p.id) || p;
       // Gleicher Eingang über den Schlüssel k, ältere ohne k über Zeitpunkt, Menge und Lieferschein
       const gleich = (e) => (z.rmE.k ? e.k === z.rmE.k : !e.k && e.am === z.rmE.am && zahl(e.menge) === zahl(z.rmE.menge) && (e.ls || "") === (z.rmE.ls || ""));
@@ -1880,7 +1897,7 @@ async function wareneingangLoeschen(d, b, p, z) {
       const k = alle.findIndex(gleich);
       if (k < 0) throw new Error("Dieser Wareneingang ist schon weg.");
       rest = alle.filter((_, j) => j !== k);
-      await aendern("erp_positionen", p.id, { daten: { ...(frischP.daten || {}), eingaenge_rm: rest } });
+      await aendern("erp_positionen", p.id, { daten: { ...(unterWeg ? ohneUnter(frischP.daten) : frischP.daten || {}), eingaenge_rm: rest } });
     }
     if (offenWieder) await aendern("erp_belege", b.id, { status: "offen" });
   }, "Wareneingang gelöscht.");
@@ -2003,7 +2020,7 @@ function posStand(d, b, p) {
     const fa = folgePositionen(d, p.id, "fertigung").reduce((s, x) => s + zahl(x.menge), 0);
     return mengeText(geliefert(d, p)) + " geliefert" + (fa ? " · " + mengeText(fa) + " in FA" : "");
   }
-  if (b.typ === "bestellung") return mengeText(eingegangen(d, p)) + " eingegangen" + ((p.daten || {}).erledigt_gewatec ? " · erledigt" : "");
+  if (b.typ === "bestellung") return mengeText(eingegangen(d, p)) + " eingegangen" + (posUnter(p) ? " · abgeschlossen mit Unterlieferung" : (p.daten || {}).erledigt_gewatec ? " · erledigt" : "");
   if (b.typ === "fertigung") return mengeText(gebucht(d, p.id, "fertig")) + " fertig";
   if (b.typ === "lieferschein") return folgePositionen(d, p.id, "rechnung").length ? "verrechnet" : "";
   return "";
@@ -2602,6 +2619,25 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
   );
 }
 
+// Positionen mit Unterlieferung abschliessen (daten.erledigt_unter, seit 1.1270.0). Ist danach keine Position der
+// Bestellung mehr offen, wird die ganze Bestellung abgeschlossen. dazu = eben gebuchte Menge (d ist noch der Stand
+// vor dem Buchen). Gibt true zurück, wenn die Bestellung abgeschlossen wurde.
+export async function unterlieferungAbschliessen(d, b, ab, alleDazu) {
+  const von = (alt.meinName && alt.meinName()) || "";
+  for (const { p } of ab) {
+    await aendern("erp_positionen", p.id, { daten: { ...(p.daten || {}), erledigt_unter: { am: new Date().toISOString(), von } } });
+  }
+  const zuIds = new Set(ab.map((x) => x.p.id));
+  const dazu = new Map((alleDazu || []).map((x) => [x.p.id, x.dazu]));
+  const pos = (d.posJe.get(b.id) || []).filter((p) => p.artikel_id || zahl(p.menge));
+  const allesZu = pos.every((p) => zuIds.has(p.id) || posErledigt(p) || eingegangen(d, p) + (dazu.get(p.id) || 0) >= zahl(p.menge) - 1e-9);
+  if (allesZu && b.status !== "abgeschlossen" && b.status !== "storniert") {
+    await aendern("erp_belege", b.id, { status: "abgeschlossen" });
+    return true;
+  }
+  return false;
+}
+
 export function EingangFenster({ d, b, zu, fertig }) {
   const pos = (d.posJe.get(b.id) || []).filter((p) => p.artikel_id);
   const [w, setW] = useState(() => pos.map((p) => {
@@ -2616,6 +2652,18 @@ export function EingangFenster({ d, b, zu, fertig }) {
     if (!wahl.length) throw new Error("Keine Menge gewählt.");
     for (const x of wahl) {
       if (!x.charge.trim()) throw new Error("Position " + x.p.pos + ": Charge fehlt.");
+    }
+    // Weniger als offen: fragen, ob der Rest offen bleibt oder die Position mit Unterlieferung abgeschlossen wird
+    // (seit 1.1270.0, Patrick 16. Dezember 2026). Gefragt wird vor dem Buchen, damit Abbrechen nichts bucht.
+    for (const x of wahl) {
+      const offen = auftragOffen(d, x.p);
+      x.abschliessen = false;
+      if (!(offen > 0) || zahl(x.menge) >= offen - 1e-9) continue;
+      const wahlU = await unterlieferungFragen({ titel: "Position " + x.p.pos + ": weniger als bestellt",
+        text: "Eingang " + mengeText(zahl(x.menge)) + " " + (x.p.einheit || "") + ", offen waren " + mengeText(offen) + " " + (x.p.einheit || "")
+          + ". Was ist mit dem Rest von " + mengeText(offen - zahl(x.menge)) + " " + (x.p.einheit || "") + "?" });
+      if (!wahlU) return;
+      x.abschliessen = wahlU === "ab";
     }
     // „Direkt zum nächsten ZA“: kein Lagerplatz, keine Lagerbuchung (seit 1.1266.0); der Eingang kommt an die Position
     const direkt = (x) => za && x.lart === DIREKT_ZA.code;
@@ -2633,7 +2681,10 @@ export function EingangFenster({ d, b, zu, fertig }) {
         beleg_id: b.id, position_id: x.p.id, herkunft: "Lieferant " + (lief.nr || "") + " " + (lief.name || ""),
         notiz: x.lief ? "Charge Lieferant " + x.lief : null });
     }
-    alt.meldung("Wareneingang gebucht.", "gut");
+    const ab = wahl.filter((x) => x.abschliessen);
+    const zuB = ab.length ? await unterlieferungAbschliessen(d, b, ab.map((x) => ({ p: x.p, dazu: zahl(x.menge) })), wahl.map((x) => ({ p: x.p, dazu: zahl(x.menge) }))) : false;
+    alt.meldung("Wareneingang gebucht." + (ab.length ? " Position " + ab.map((x) => x.p.pos).join(", ") + " mit Unterlieferung abgeschlossen"
+      + (zuB ? ", Bestellung " + b.nr + " abgeschlossen." : ".") : ""), "gut");
     zu(); await fertig();
   };
   return (

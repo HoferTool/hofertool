@@ -485,6 +485,12 @@ export const rmEingaenge = (p) => { const l = ((p && p.daten) || {}).eingaenge_r
 // bei eingegangen/offen und im Lieferplan mit, ohne den Bestand zu ändern.
 export const DIREKT_ZA = { code: "DIREKT", text: "Direkt zum nächsten ZA" };
 export const rmGeliefert = (p) => rmEingaenge(p).reduce((s, e) => s + zahl(e.menge), 0);
+// Bestellposition mit Unterlieferung abgeschlossen (seit 1.1270.0, Patrick 16. Dezember 2026: „wenn die menge
+// kleiner ist als die sollmenge, soll gefragt werden was mit dem rest ist … teillieferung … oder abschliessen, dann
+// wird mit unterlieferung abgeschlossen“): daten.erledigt_unter = { am, von }. Gilt überall wie erledigt_gewatec:
+// nichts mehr offen. Eigener Vermerk, weil der Gewatec-Abgleich erledigt_gewatec neu schreibt.
+export const posUnter = (p) => !!(((p && p.daten) || {}).erledigt_unter);
+export const posErledigt = (p) => !!(((p && p.daten) || {}).erledigt_gewatec) || posUnter(p);
 // Ist die Position eine Bestellposition?
 export const istBestellPos = (d, p) => !!(p && p.beleg_id && (d.belegMap.get(p.beleg_id) || {}).typ === "bestellung");
 

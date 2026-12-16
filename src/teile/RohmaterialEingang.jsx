@@ -17,7 +17,7 @@
 import { useEffect, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { fensterOeffnen } from "./Fenster.jsx";
-import { nachfragen } from "./Dialoge.jsx";
+import { nachfragen, unterlieferungFragen } from "./Dialoge.jsx";
 
 // Bestellnummern im Text („600 kg · Notz 2026008642“): zehn Ziffern, beginnt mit 20
 export function bestellNummernIn(text) {
@@ -81,11 +81,29 @@ function Fenster({ nummern, nr0, materialBez, nachher, zu }) {
     if (!w.datum) { alt.meldung("Datum fehlt.", "warn"); return; }
     if (!(zahl(w.menge) > 0)) { alt.meldung("Menge fehlt.", "warn"); return; }
     if (!w.ls.trim()) { alt.meldung("LS-Nr. fehlt.", "warn"); return; }
+    // Weniger als offen: Teillieferung oder mit Unterlieferung abschliessen (seit 1.1270.0, Patrick 16. Dezember 2026)
+    const offen = p.erledigt ? 0 : zahl(p.menge) - bisher(p);
+    let abschliessen = false;
+    if (offen > 1e-9 && zahl(w.menge) < offen - 1e-9) {
+      const e = p.einheit ? " " + p.einheit : "";
+      const wahl = await unterlieferungFragen({ titel: "Weniger als bestellt",
+        text: "Eingang " + mengeText(zahl(w.menge)) + e + ", offen waren " + mengeText(offen) + e + ". Was ist mit dem Rest von "
+          + mengeText(Math.round((offen - zahl(w.menge)) * 1000) / 1000) + e + "?" });
+      if (!wahl) return;
+      abschliessen = wahl === "ab";
+    }
     setLaeuft(true);
     try {
       const { error } = await alt.db.rpc("rm_eingang_buchen", { p_pos: p.id, p_datum: w.datum, p_menge: zahl(w.menge), p_ls: w.ls.trim() });
       if (error) throw error;
-      alt.meldung("Eingang " + mengeText(zahl(w.menge)) + " " + (p.einheit || "") + " an Bestellung " + p.nr + " gebucht.", "gut");
+      let zusatz = "", art = "gut";
+      if (abschliessen) {
+        const r = await alt.db.rpc("rm_pos_abschliessen", { p_pos: p.id });
+        if (r.error) { art = "warn"; zusatz = " Abschliessen ging nicht: " + (/rm_pos_abschliessen|function/i.test(r.error.message)
+          ? "die Datenbank kennt die Funktion noch nicht (sql/unterlieferung.sql)." : r.error.message); }
+        else zusatz = " Position mit Unterlieferung abgeschlossen" + (r.data ? ", Bestellung " + p.nr + " abgeschlossen." : ".");
+      }
+      alt.meldung("Eingang " + mengeText(zahl(w.menge)) + " " + (p.einheit || "") + " an Bestellung " + p.nr + " gebucht." + zusatz, art);
       setW({ datum: heute(), menge: "", ls: "" });
       await laden(p.nr, p.id);
       if (nachher) nachher();
@@ -142,7 +160,7 @@ function Fenster({ nummern, nr0, materialBez, nachher, zu }) {
         {p && <div className="rm-eingang__pos" id="rm-pos-info">
           {pos.length === 1 && <div><b>{p.pos}</b> {p.text}</div>}
           <div>Bestellt {mengeText(zahl(p.menge))} {p.einheit} · eingegangen <b id="rm-bisher">{mengeText(bisher(p))}</b> {p.einheit}
-            {p.erledigt ? " · im Gewatec erledigt" : ""}</div>
+            {p.unter ? " · abgeschlossen mit Unterlieferung" : p.erledigt ? " · im Gewatec erledigt" : ""}</div>
           {liste.length > 0 && <table className="rm-eingang__liste" id="rm-liste"><tbody>
             {liste.map((e, i) => <tr key={e.k || "gw" + i} data-rm-eingang={e.k || ""}>
               <td>{datumText(e.datum)}</td><td className="rechts">{mengeText(zahl(e.menge))} {p.einheit}</td>

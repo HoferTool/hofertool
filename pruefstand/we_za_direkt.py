@@ -34,7 +34,11 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-erp-wepos='10'] [data-erp-direkt-za]").count() == 1, "Hinweis ohne Lagerbuchung")
     pg.locator("[data-erp-wepos='10'] [data-erp-feld='menge']").fill("300")
     pg.screenshot(path="/tmp/we-direkt.png")
-    pg.click(".dialog [data-erp-ja]"); pg.wait_for_timeout(1200)
+    pg.click(".dialog [data-erp-ja]"); pg.wait_for_timeout(500)
+    # 300 von 500: fragt nach dem Rest (1.1270.0), Teillieferung lässt 200 offen
+    pruefe(pg.locator("[data-unterlieferung]").count() == 1, "fragt bei Unterlieferung nach dem Rest")
+    pg.screenshot(path="/tmp/we-unter-frage.png")
+    pg.click("[data-unter-teil]"); pg.wait_for_timeout(1200)
     pruefe(len(tabelle(pg, "erp_bewegungen")) == bew0, "keine Lagerbuchung")
     pruefe(not any(l["lagerart"] == "DIREKT" for l in tabelle(pg, "erp_lager")), "kein Lager „DIREKT“ angelegt")
     pos = [x for x in tabelle(pg, "erp_positionen") if x["id"] == "zp1"][0]
@@ -44,6 +48,22 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600)
     z = pg.locator("[data-logi-funktion='we-za'] tbody tr", has_text="2026009001")
     pruefe(z.count() == 1 and "200" in z.first.inner_text(), "offen sinkt auf 200: %s" % (z.first.inner_text() if z.count() else "weg"))
+    # Noch einmal 50, diesmal Abschliessen: Position mit Unterlieferung erledigt, Bestellung abgeschlossen
+    pg.locator("[data-logi-funktion='we-za'] tbody tr", has_text="2026009001").first.click()
+    pg.wait_for_selector("[data-erp-wepos]"); pg.wait_for_timeout(300)
+    sel = pg.locator("[data-erp-wepos='10'] [data-erp-feld='lart']")
+    if sel.count(): sel.select_option("DIREKT"); pg.wait_for_timeout(200)
+    pg.locator("[data-erp-wepos='10'] [data-erp-feld='menge']").fill("50")
+    pg.click(".dialog [data-erp-ja]"); pg.wait_for_timeout(500)
+    pruefe(pg.locator("[data-unterlieferung]").count() == 1, "fragt wieder (50 von 200)")
+    pg.click("[data-unter-ab]"); pg.wait_for_timeout(1500)
+    pos = [x for x in tabelle(pg, "erp_positionen") if x["id"] == "zp1"][0]
+    pruefe(bool((pos["daten"] or {}).get("erledigt_unter")), "Position mit Unterlieferung abgeschlossen")
+    bz = [x for x in tabelle(pg, "erp_belege") if x["id"] == "za1"][0]
+    pruefe(bz["status"] == "abgeschlossen", "Bestellung abgeschlossen: %s" % bz["status"])
+    pruefe(len((pos["daten"] or {}).get("eingaenge_rm") or []) == 2, "Eingang 50 trotzdem gebucht")
+    pg.wait_for_timeout(600)
+    pruefe(pg.locator("[data-logi-funktion='we-za'] tbody tr", has_text="2026009001").count() == 0, "nicht mehr in der offenen Liste")
     # Gegenprobe: normale Lagerart braucht Lagerplatz und bucht
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     we_oeffnen(pg, "2026009002")

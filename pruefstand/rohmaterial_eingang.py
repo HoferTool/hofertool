@@ -23,10 +23,13 @@ TEST.daten.erp_positionen.push({ id: 'rmp', beleg_id: 'rmb', pos: 10, artikel_id
 TEST.rpc.rm_bestellung = ({ p_nr }) => { const b = TEST.daten.erp_belege.find(x => x.typ === 'bestellung' && x.nr === p_nr);
   if (!b) return [];
   return TEST.daten.erp_positionen.filter(p => p.beleg_id === b.id).map(p => ({ beleg_id: b.id, nr: b.nr, lieferant: 'Notz Metall', id: p.id, pos: p.pos,
-    text: p.text || '', menge: p.menge, einheit: p.einheit, eingaenge: (p.daten || {}).eingaenge_rm || [], gewatec: (p.daten || {}).lieferungen_gw || [], erledigt: false })); };
+    text: p.text || '', menge: p.menge, einheit: p.einheit, eingaenge: (p.daten || {}).eingaenge_rm || [], gewatec: (p.daten || {}).lieferungen_gw || [], erledigt: !!(p.daten || {}).erledigt_unter, unter: !!(p.daten || {}).erledigt_unter })); };
 TEST.rpc.rm_eingang_buchen = ({ p_pos, p_datum, p_menge, p_ls }) => { const p = TEST.daten.erp_positionen.find(x => x.id === p_pos);
   const e = { k: 'k' + Math.random(), datum: p_datum, menge: p_menge, ls: p_ls, von: 'Test', am: new Date().toISOString() };
   p.daten = { ...(p.daten || {}), eingaenge_rm: [...((p.daten || {}).eingaenge_rm || []), e] }; return e; };
+TEST.rpc.rm_pos_abschliessen = ({ p_pos }) => { const p = TEST.daten.erp_positionen.find(x => x.id === p_pos);
+  p.daten = { ...(p.daten || {}), erledigt_unter: { am: new Date().toISOString(), von: 'Test' } };
+  const b = TEST.daten.erp_belege.find(x => x.id === p.beleg_id); b.status = 'abgeschlossen'; return true; };
 TEST.rpc.rm_eingang_loeschen = ({ p_pos, p_k }) => { const p = TEST.daten.erp_positionen.find(x => x.id === p_pos);
   p.daten.eingaenge_rm = p.daten.eingaenge_rm.filter(e => e.k !== p_k); return true; };
 """
@@ -59,7 +62,9 @@ with sync_playwright() as p:
     pruefe("Notz Metall" in pg.inner_text("#rm-lieferant"), "Lieferant angezeigt")
     pruefe(pg.inner_text("#rm-bisher").strip() == "100", "bisher eingegangen 100 (Gewatec): " + pg.inner_text("#rm-bisher"))
     pg.fill("#rm-datum", "2026-12-12"); pg.fill("#rm-menge", "300"); pg.fill("#rm-ls", "LS-4711")
-    pg.click("#rm-buchen"); pg.wait_for_timeout(700)
+    pg.click("#rm-buchen"); pg.wait_for_timeout(400)
+    pruefe(pg.locator("[data-unterlieferung]").count() == 1, "fragt bei Unterlieferung nach dem Rest")
+    pg.click("[data-unter-teil]"); pg.wait_for_timeout(700)
     e = pg.evaluate("TEST.daten.erp_positionen.find(x => x.id === 'rmp').daten.eingaenge_rm")
     pruefe(e and len(e) == 1 and e[0]["menge"] == 300 and e[0]["ls"] == "LS-4711" and e[0]["datum"] == "2026-12-12", "Eingang an der Bestellposition: %s" % e)
     pruefe(pg.inner_text("#rm-bisher").strip() == "400", "danach eingegangen 400")
@@ -82,8 +87,10 @@ with sync_playwright() as p:
     k.first.click(); pg.wait_for_selector("#rm-eingang"); pg.wait_for_timeout(500)
     pruefe(pg.input_value("#rm-nr") == "2026009999", "Bestell-Nr. vorgegeben")
     # Die Seite ist neu geladen, die Testdaten wieder wie am Anfang
-    pg.fill("#rm-datum", "2026-12-12"); pg.fill("#rm-menge", "300"); pg.fill("#rm-ls", "LS-4711"); pg.click("#rm-buchen"); pg.wait_for_timeout(700)
-    pg.fill("#rm-menge", "50"); pg.fill("#rm-ls", "LS-4712"); pg.press("#rm-ls", "Enter"); pg.wait_for_timeout(700)
+    pg.fill("#rm-datum", "2026-12-12"); pg.fill("#rm-menge", "300"); pg.fill("#rm-ls", "LS-4711"); pg.click("#rm-buchen"); pg.wait_for_timeout(400)
+    pg.click("[data-unter-teil]"); pg.wait_for_timeout(700)
+    pg.fill("#rm-menge", "50"); pg.fill("#rm-ls", "LS-4712"); pg.press("#rm-ls", "Enter"); pg.wait_for_timeout(400)
+    pg.click("[data-unter-teil]"); pg.wait_for_timeout(700)
     pruefe(pg.inner_text("#rm-bisher").strip() == "450", "danach eingegangen 450")
     # löschen fragt einmal
     pg.locator("#rm-liste tr[data-rm-eingang]:not([data-rm-eingang='']) button").last.click(); pg.wait_for_timeout(300)
@@ -98,6 +105,24 @@ with sync_playwright() as p:
     pruefe(lp.locator("[data-erp-lp-lieferungen]").inner_text().strip() == "400", "Lieferungen 400: " + lp.locator("[data-erp-lp-lieferungen]").inner_text())
     pruefe(lp.locator("[data-erp-lp-offen]").inner_text().strip() == "500", "Offen 500: " + lp.locator("[data-erp-lp-offen]").inner_text())
     pg.screenshot(path="/tmp/rm-erp.png")
+    # Abschliessen mit Unterlieferung (1.1270.0): 100 von 500, Rest erledigt
+    pg.goto(f"http://127.0.0.1:{PORT}/erp/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
+    for _ in range(4):
+        if pg.locator(".dialog-huelle").count() == 0: break
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    pg.click("[data-erp-reiter='bestellung']"); pg.wait_for_timeout(400)
+    pg.locator("#inhalt input[type=search]").first.fill("2026009999"); pg.wait_for_timeout(500)
+    pg.locator("#inhalt .erp-tabelle tbody tr", has_text="2026009999").first.click(); pg.wait_for_timeout(800)
+    pg.locator("[data-erp-aktion='rm-eingang']").first.click()
+    pg.fill("#rm-datum", "2026-12-12"); pg.fill("#rm-menge", "100"); pg.fill("#rm-ls", "LS-4713"); pg.click("#rm-buchen"); pg.wait_for_timeout(400)
+    pruefe(pg.locator("[data-unterlieferung]").count() == 1, "fragt bei 100 von 500")
+    pg.click("[data-unter-ab]"); pg.wait_for_timeout(900)
+    pd = pg.evaluate("TEST.daten.erp_positionen.find(x => x.id === 'rmp').daten")
+    pruefe(bool(pd.get("erledigt_unter")) and any(e["ls"] == "LS-4713" for e in pd.get("eingaenge_rm") or []), "gebucht und mit Unterlieferung abgeschlossen")
+    pruefe("Unterlieferung" in pg.inner_text("#rm-pos-info"), "Fenster zeigt: abgeschlossen mit Unterlieferung")
+    # Voll eingegangen: keine Frage mehr
+    pg.fill("#rm-menge", "10"); pg.fill("#rm-ls", "LS-4714"); pg.click("#rm-buchen"); pg.wait_for_timeout(600)
+    pruefe(pg.locator("[data-unterlieferung]").count() == 0, "erledigte Position fragt nicht mehr")
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

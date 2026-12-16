@@ -15,7 +15,7 @@ import { ZaFenster, zaTermin, offeneZaAnlegen } from "./ZaFenster.jsx";
 import { bestellArt, BelegListe, belegStand, planwandZelle, EingangFenster, FertigFenster, LieferscheinFenster, belegOeffnen, geliefert, chargenWahl, abrufVerteilung, auftragOffen, lieferplanOeffnen } from "./Belege.jsx";
 import { useZertifikateJeFa, ZertZelle } from "./Zertifikate.jsx";
 import { ProtokolleLogistik, nichtZugewiesen } from "./ZaProtokolle.jsx";
-import { allesLaden, gebucht, eingegangen, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
+import { allesLaden, gebucht, eingegangen, posErledigt, zahl, mengeText, artikelText, partnerText, datumText, posIdx, lagerName } from "../../daten/erp.js";
 
 // Beim Wechsel in den Reiter ist unten nichts offen (Wunsch Patrick 27. November 2026); nur nach
 // dem Neuladen der Seite kommt die zuletzt offene Kachel wieder („Neuladen wie vorher“)
@@ -31,7 +31,7 @@ export function offeneZaPositionen(d) {
   const z = [];
   d.belege.filter((b) => b.typ === "bestellung" && b.status !== "storniert" && b.status !== "abgeschlossen"
     && bestellArt(d, b) === "za").forEach((b) => {
-    (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && !(p.daten || {}).erledigt_gewatec).forEach((p) => {
+    (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && !posErledigt(p)).forEach((p) => {
       const ein = eingegangen(d, p);
       const offen = Math.max(0, zahl(p.menge) - ein);
       if (offen > 0) z.push({ b, p, ein, offen });
@@ -76,7 +76,7 @@ export function offeneLieferungen(d) {
   const z = [];
   d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((b) => {
     // Im Gewatec erledigte Positionen (erledigt_gewatec, seit 1.989.2) sind nicht mehr offen
-    (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && !(p.daten || {}).erledigt_gewatec).forEach((p) => {
+    (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && !posErledigt(p)).forEach((p) => {
       // offen wie im Gewatec: erledigte Fälligkeiten zählen nicht mehr (auftragOffen, seit 1.1070.0)
       const offen = auftragOffen(d, p);
       if (!(offen > 0)) return;
@@ -97,7 +97,7 @@ export function offeneLieferungen(d) {
 export function lieferplanListe(d, von, bis) {
   const z = [];
   d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((b) => {
-    (d.posJe.get(b.id) || []).filter((p) => (p.artikel_id || p.text) && !(p.daten || {}).erledigt_gewatec).forEach((p) => {
+    (d.posJe.get(b.id) || []).filter((p) => (p.artikel_id || p.text) && !posErledigt(p)).forEach((p) => {
       // Gelieferte Menge je Fälligkeit, gewählte Fälligkeiten zuerst (abrufVerteilung)
       const alle = (p.daten || {}).abrufe || [], ver = abrufVerteilung(d, p);
       const abrufe = alle.map((x, k) => ({ x, da: ver[k] })).filter((z) => zahl(z.x.menge) > 0);

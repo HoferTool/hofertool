@@ -62,6 +62,23 @@ export function speichernFragen(o = {}) {
   ));
 }
 
+// Wareneingang kleiner als die Sollmenge (seit 1.1270.0, Patrick 16. Dezember 2026: „soll gefragt werden was mit
+// dem rest ist … teillieferung … oder abschliessen“). → "teil" (Rest bleibt offen), "ab" (mit Unterlieferung
+// abschliessen) oder null (Abbrechen, nichts buchen)
+export function unterlieferungFragen(o) {
+  return fensterMitWert(null, (fertig) => (
+    <div className="dialog" role="dialog" aria-modal="true" data-unterlieferung="">
+      <h2>{o.titel || "Weniger als bestellt"}</h2><p>{o.text}</p>
+      <p className="klein">Teillieferung: der Rest bleibt offen und kann später eingehen. Abschliessen: die Position ist mit Unterlieferung erledigt, nichts mehr offen.</p>
+      <div className="dialog__knoepfe">
+        <button className="knopf knopf--still" data-nein="" onClick={() => fertig(null)}>Abbrechen</button>
+        <button className="knopf" data-unter-ab="" onClick={() => fertig("ab")}>Abschliessen</button>
+        <button className="knopf knopf--haupt" data-unter-teil="" data-fokus="" onClick={() => fertig("teil")}>Teillieferung</button>
+      </div>
+    </div>
+  ));
+}
+
 export function auswahlDialog(titel, optionen, text, untereinander) {
   return fensterMitWert(null, (fertig) => (
     <div className="dialog"><h2>{titel}</h2>
