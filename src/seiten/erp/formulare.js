@@ -840,7 +840,7 @@ function lsDruckenBlatt(d, b) {
     + "<tr><td></td><td>Datum:</td><td>Unterschrift:</td></tr></table></div>";
   const spalten = "<div class='linie'></div><table class='sp' style='margin:3pt 0'>" + colgroup(SP_LS) + "<tr><th style='padding-left:3pt'>POS</th><th style='padding-left:14pt'>MENGE</th><th></th>"
     + "<th>BENENNUNG</th><th>NETTO</th></tr></table><div class='linie'></div>";
-  // Kopf seit 1.1275.1 rund 1 cm (28 pt) höher, näher am Briefkopf (Patrick 16. Dezember 2026:
+  // Kopf seit 1.1276.1 rund 1 cm (28 pt) höher, näher am Briefkopf (Patrick 16. Dezember 2026:
   // „ca. 1cm weiter oben anfangen, damit wir etwas näher beim briefkopf sind“); vorher oben 77, Höhe 222, Einleitung 204
   return blattOeffnen({
     titel: "Lieferschein " + b.nr,

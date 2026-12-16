@@ -53,7 +53,7 @@ with sync_playwright() as p:
     bilder = []
     for i, d in enumerate(pg.evaluate("Promise.all([...document.querySelectorAll('.erp-vorschau__seite')].map(i => fetch(i.src).then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }))))")):
         f = AUS + "/bild%d.jpg" % (i + 1); open(f, "wb").write(base64.b64decode(d.split(",")[1])); bilder.append(Image.open(f))
-    # Massstab: 2808 px = 297 mm; Briefkopf endet bei 35 mm, Anschrift seit 1.1275.1 49 pt (17 mm) tiefer (vorher 77 pt)
+    # Massstab: 2808 px = 297 mm; Briefkopf endet bei 35 mm, Anschrift seit 1.1276.1 49 pt (17 mm) tiefer (vorher 77 pt)
     mm = bilder[0].size[1] / 297
     ende_brief = int(36 * mm)
     for i, b in enumerate(bilder[1:], 2):
