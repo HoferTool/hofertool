@@ -137,7 +137,7 @@ function DruckEinstellungen({ zu }) {
         {!drucker.length && <p className="erp-vorschau__warn">Der Druck-Rechner im Büro hat noch keine Drucker gemeldet.</p>}
         <div className="erp-druckeinst__tabelle">
           <table>
-            <thead><tr><th>Formular</th><th>Drucker</th><th>Fach</th><th>Kopien</th><th>Vorschau</th><th>Briefkopf</th></tr></thead>
+            <thead><tr><th>Formular</th><th>Drucker</th><th>Fach</th><th title="Wie viele Exemplare beim Drucken, auch über das Druckfenster dieses Geräts">Exemplare</th><th>Vorschau</th><th>Briefkopf</th></tr></thead>
             <tbody>
               {FORMULARE.map(([form, name]) => {
                 const z = zeilen[form] || {};

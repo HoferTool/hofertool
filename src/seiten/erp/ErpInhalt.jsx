@@ -289,7 +289,7 @@ function ErpHeld() {
             onClick={meineEinstellungen} title="Startfenster und sichtbare Bereiche, Darstellung, Abmelden">⚙ Meine Einstellungen</button>
           {/* Druckeinstellungen für alle im ERP (seit 1.1209.1 bzw. Knopf hier seit 1.1210.0) */}
           <button type="button" className="erp-held__status erp-held__test" data-erp-druckeinst-knopf=""
-            onClick={druckEinstellungenOeffnen} title="Drucker, Fach, Kopien und Vorschau je Formular, Gruppe und Person">🖨 Druck</button>
+            onClick={druckEinstellungenOeffnen} title="Drucker, Fach, Exemplare und Vorschau je Formular, Gruppe und Person">🖨 Druck</button>
           <TeststandKnopf />
         </div>
       </div>

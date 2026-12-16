@@ -84,7 +84,18 @@ export function imRahmenDrucken(html, fertig) {
 // („Rechnung 2026009634“). Der Browser zeigt je Auftrag ein Druckfenster; das nächste geht auf,
 // sobald das vorherige zu ist. iPad/iPhone drucken nicht aus einem Rahmen: dort wie bisher alles
 // in einem Fenster.
-export async function einzelnDrucken(blaetter) {
+export async function einzelnDrucken(blaetter, kopien) {
+  // Mehrere Exemplare: je Rechnung die Seitenbilder n-mal in einem Druckauftrag
+  if (anzahl(kopien) > 1) {
+    const neu = [];
+    for (const b of blaetter) {
+      const seiten = await formularSeiten(b.html);
+      const titel = ((b.html.match(/<title>([^<]*)<\/title>/i) || [])[1] || "").replace(/&amp;/g, "&");
+      neu.push({ ...b, html: bilderHtml(exemplare(seiten, kopien), titel), seiten });
+    }
+    if (window.TEST) window.TEST.exemplare = { formulare: neu.length, kopien: anzahl(kopien) };
+    blaetter = neu;
+  }
   let n = 0;
   for (const b of blaetter) {
     const ok = await new Promise((fertig) => {
@@ -92,6 +103,11 @@ export async function einzelnDrucken(blaetter) {
       const t = setTimeout(() => fertig(true), 10 * 60 * 1000);
       if (!imRahmenDrucken(b.html, () => { clearTimeout(t); fertig(true); })) { clearTimeout(t); fertig(false); }
     });
+    if (!ok && !n && blaetter[0].seiten) {
+      // iPad/iPhone mit mehreren Exemplaren: alles in einem Fenster
+      aufGeraetDrucken("", blaetter.flatMap((x) => exemplare(x.seiten, kopien)), blaetter.length + " Formulare");
+      return blaetter.length;
+    }
     if (!ok) return n ? n : mehrereAufGeraetDrucken(blaetter, blaetter.length + " Formulare").then(() => blaetter.length);
     n++;
     await new Promise((w) => setTimeout(w, 400));
@@ -144,6 +160,18 @@ export async function mehrereAufGeraetDrucken(blaetter, titel) {
   }
 }
 
+// Anzahl Exemplare auch im Druckfenster des Geräts (seit 1.1273.0, Patrick 16. Dezember 2026:
+// „ich will bei den druckeinstellungen der formulare anzahl exemplare bestimmen können“). Vorher
+// galten die Kopien nur für Drucker des Druck-Rechners; im Druckfenster des Browsers lässt sich
+// die Anzahl nicht vorgeben. Darum stehen die Seitenbilder dort n-mal hintereinander im Druckblatt
+// (Exemplar für Exemplar, jedes komplett mit allen Seiten und Beilagen).
+const anzahl = (n) => Math.max(1, Math.min(20, Number(n) || 1));
+export function exemplare(seiten, n) {
+  const z = [];
+  for (let i = 0; i < anzahl(n); i++) z.push(...seiten);
+  return z;
+}
+
 async function direktDrucken({ seiten, titel, druck, kopien }) {
   await poolDrucken({ art: "bilder", bilder: seiten.map((s) => s.blob), titel, kopien, fest: { drucker: druck.drucker, fach: druck.fach } });
 }
@@ -190,13 +218,15 @@ export async function formularDrucken({ html: mitKopf, titel, druck, extra, extr
     return;
   }
   // Druckfenster dieses Geräts ohne Vorschau (Drucker des eigenen PCs wählen, z.B. „AB“)
-  if (!druck.drucker && druck.vorschau === false && !extra && imRahmenDrucken(html)) return;
+  const mehrere = anzahl(druck.kopien) > 1;
+  if (!druck.drucker && druck.vorschau === false && !extra && !mehrere && imRahmenDrucken(html)) return;
   // AB mit angehängter Bestellung (seit 1.1217.0): Formular und Bestellung als Seitenbilder in EINEM
   // Druckauftrag mit dem Titel der AB, damit der Drucker „AB“ (gotomaxx) beides in einer Datei hat
-  if (!druck.drucker && druck.vorschau === false && extra && extraDirekt) {
+  if (!druck.drucker && druck.vorschau === false && ((extra && extraDirekt) || mehrere)) {
     alt.meldung("Formular wird vorbereitet …");
     const seiten = await alleSeiten(html, extra);
-    if (imRahmenDrucken(bilderHtml(seiten, titel))) {
+    if (window.TEST) window.TEST.exemplare = { seiten: seiten.length, kopien: anzahl(druck.kopien) };
+    if (imRahmenDrucken(bilderHtml(exemplare(seiten, druck.kopien), titel))) {
       setTimeout(() => seiten.forEach((s) => URL.revokeObjectURL(s.url)), 10 * 60 * 1000);
       return;
     }
@@ -237,11 +267,15 @@ function Vorschau({ zu, html: mitKopf, titel, druck, extra }) {
         <label className="erp-vorschau__kopien" title="Aus für vorgedrucktes Briefpapier">
           <input type="checkbox" checked={briefkopf} data-erp-vorschau-briefkopf="" onChange={(e) => setBriefkopf(e.target.checked)} />Briefkopf</label>
         <span className="gf-fuss__luecke" />
-        <button type="button" className="knopf" data-erp-vorschau-geraet="" disabled={!!extra && !seiten}
-          onClick={() => { aufGeraetDrucken(html, extra ? seiten : null, titel); if (!extra) zu(); }}>Auf diesem Gerät drucken</button>
-        {druck.drucker && <label className="erp-vorschau__kopien">Kopien
+        <button type="button" className="knopf" data-erp-vorschau-geraet="" disabled={(!!extra || anzahl(kopien) > 1) && !seiten}
+          onClick={() => {
+            const mehr = anzahl(kopien) > 1;
+            if (window.TEST && mehr) window.TEST.exemplare = { seiten: seiten.length, kopien: anzahl(kopien) };
+            aufGeraetDrucken(html, extra || mehr ? exemplare(seiten, kopien) : null, titel); if (!extra && !mehr) zu();
+          }}>Auf diesem Gerät drucken</button>
+        <label className="erp-vorschau__kopien" title="Anzahl Exemplare (Vorgabe aus den Druckeinstellungen)">Exemplare
           <input type="number" min="1" max="20" value={kopien} data-erp-vorschau-kopien=""
-            onChange={(e) => setKopien(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} /></label>}
+            onChange={(e) => setKopien(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} /></label>
         {druck.drucker && <button type="button" className="knopf knopf--haupt" data-erp-vorschau-drucken="" data-fokus=""
           disabled={!seiten || laeuft} onClick={drucken}>{laeuft ? "Schickt …" : "Drucken auf " + ziel}</button>}
         <button type="button" className="knopf knopf--still" data-nein="" onClick={zu}>Schliessen</button>
