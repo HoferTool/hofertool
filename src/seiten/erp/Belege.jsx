@@ -808,7 +808,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   // „ich will irgendwo in den formularen sehen, wer der ersteller ist und wer was bearbeitet hat“)
   const ersteller = useErsteller(b);
   const basis = useRef(bearbeiten ? standText([kopf, pos]) : "");
-  // Bearbeiten über einen Tipp auf eine Position (oder auf Versand und Verpackung): ✕ und Escape schliessen
+  // Bearbeiten über einen Tipp auf eine Position (oder auf Versand und Verpackung): ✕ schliesst
   // dann nur diese Ebene und gehen zurück zur Ansicht des Belegs, statt das ganze Fenster zu schliessen
   // (Patrick 16. Dezember 2026: „ich kann dann nicht nur die position schliessen … schliesst der ganze lieferschein“).
   const [ausPos, setAusPos] = useState(false);
