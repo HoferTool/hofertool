@@ -45,10 +45,13 @@ export const HOFER_LAGERARTEN = LAGERARTEN.filter((x) => x.je === "hofer");
 // 25. November 2026): man wählt die Lagerart und tippt den Platz frei ein.
 // Die Zeile in erp_lager legt die App beim Buchen still selbst an, ohne
 // eigenen Rückgängig-Schritt, damit Strg + Z die Buchung zurücknimmt.
-export async function lagerplatzId(d, lagerart, platz) {
+// ohnePlatz: leerer Platz ist erlaubt (Einlagern über einen FA, Wunsch Patrick 16. Dezember 2026:
+// „soll auch ohne lagerplatz eingelagert werden können“). Dann zählt der Bestand auf dem Eintrag
+// der Lagerart mit leerem Platz; im Lagerbestand steht kein Lagerplatz.
+export async function lagerplatzId(d, lagerart, platz, ohnePlatz) {
   const p = String(platz || "").trim();
   if (!lagerart) throw new Error("Lagerart fehlt.");
-  if (!p) throw new Error("Lagerplatz fehlt (" + lagerart + ").");
+  if (!p && !ohnePlatz) throw new Error("Lagerplatz fehlt (" + lagerart + ").");
   const da = d.lager.find((l) => l.lagerart === lagerart && l.platz.toLowerCase() === p.toLowerCase());
   if (da) return da.id;
   await schreibenPruefen(bereicheFuer("erp_lager"));
