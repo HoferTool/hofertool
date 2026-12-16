@@ -1857,6 +1857,28 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge, we
         <div><span>Unter-/Überlieferung</span><b title="Geliefert minus fällig bis heute" data-erp-lp-ueber="">{mengeText(gesamt - faelligBis)}</b></div>
         <div><span>Fälligkeiten</span><b>{mengeText(summe)}</b></div>
       </div>
+      <LpLagerbestand d={d} p={p} />
+    </div>
+  );
+}
+
+// Lagerbestand des Artikels unten im Lieferplan (seit 1.1272.0, Patrick 16. Dezember 2026: „im lieferplan soll
+// generell unten der lagerbestand mit lagerplatz angezeigt werden“). Wie die Auswahl in „Lieferschein erstellen“:
+// Bestand · Lagerplatz · FA, nur dieser Artikel samt Index; ohne Lagerplatz steht nur die Lagerart.
+function LpLagerbestand({ d, p }) {
+  if (!p.artikel_id) return null;
+  const liste = chargenWahl(d, p.artikel_id, posIdx(d, p)).map((c) => c[2])
+    .sort((u, v) => v.menge - u.menge || String(u.charge).localeCompare(String(v.charge)));
+  const total = liste.reduce((s, e) => s + e.menge, 0);
+  const ein = p.einheit || "Stk";
+  return (
+    <div className="lp-lager" data-erp-lp-lager="">
+      <div className="lp-lager__kopf"><span className="lp-titel">Lagerbestand</span>
+        <b data-erp-lp-lager-total="">{mengeText(total)} {ein}</b></div>
+      {liste.length ? <div className="lp-lager__liste">
+        {liste.map((e) => <span key={e.charge + "|" + (e.lager_id || "")} className="lp-lager__eintrag" data-erp-lp-lager-zeile="">
+          <b>{mengeText(e.menge)}</b> · {lagerText(d, e.lager_id).trim()}{e.charge ? " · " + e.charge : ""}</span>)}
+      </div> : <div className="klein" data-erp-lp-lager-leer="">Kein Bestand am Lager.</div>}
     </div>
   );
 }

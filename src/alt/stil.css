@@ -20534,3 +20534,9 @@ body.dunkel .lp-tab tr.lp-fuell.lp-hell td { background: #1c3350 !important; }
 .pb-todo__kompakt .pb-todo__eintrag--fa.pb-todo__eintrag--gestartet { border-left-color: #1f8a3a; }
 body.dunkel .pb-todo__kompakt .pb-todo__eintrag--fa.pb-todo__eintrag--los:hover { background: #24364a; }
 body.dunkel .pb-todo__kompakt .pb-todo__eintrag--fa.pb-todo__eintrag--gestartet { border-left-color: #4fbf6a; }
+/* 1.1272.0: Lagerbestand des Artikels unten im Lieferplan */
+.lp-lager { margin-top: 6px; padding: 6px 10px; border: 1px solid #d3dbe4; border-radius: 6px; background: #fff; font-size: 13px; }
+.lp-lager__kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lp-lager__liste { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+.lp-lager__eintrag { white-space: nowrap; }
+body.dunkel .lp-lager { background: #1c2430; border-color: #34404f; }
