@@ -296,7 +296,7 @@ with sync_playwright() as p:
     m = pg.locator("[data-erp-za-fenster]")
     pruefe("Stahl AG" in m.locator("[data-erp-feld='za_lieferant']").input_value() and "Härten" in m.locator("[data-erp-feld='za_vorschrift']").input_value() and "Auftrag / Lieferschein" in m.inner_text()
            and m.locator("[data-erp-feld='za_menge']").count() == 1 and m.locator("[data-erp-feld='za_bemerkung']").count() == 1
-           and m.locator("[data-erp-za-netto]").count() == 1, "ZA extern: Maske mit Lieferant, Vorschrift, Bestellart, Menge, Bemerkung, Netto")
+           and m.locator("[data-erp-feld='za_netto']").count() == 1, "ZA extern: Maske mit Lieferant, Vorschrift, Bestellart, Menge, Bemerkung, Netto")
     pg.screenshot(path=BILD + "/erp-za-neu.png")
     # Seit 1.1190.0: Bestellart wählbar, Felder und Knöpfe links (kein Loch mehr)
     arten = m.locator("select[data-erp-feld='za_bestellart'] option").evaluate_all("l => l.map(o => o.value)")
@@ -309,11 +309,14 @@ with sync_playwright() as p:
            and m.locator("input[data-erp-feld='za_lieferant']").input_value().find("Stahl AG") >= 0, "ZA extern: Lieferant mit Suche, Bedingungen änderbar")
     m.locator("[data-erp-feld='za_vorschrift']").fill("Härten\nauf 60 HRC")
     m.locator("[data-erp-feld='za_bemerkung']").fill("bitte rasch")
+    # Seit 1.1274.0: Nettogewicht überschreibbar, wird gespeichert und gedruckt
+    m.locator("[data-erp-feld='za_netto']").fill("12,5"); pg.wait_for_timeout(100)
+    pruefe("Überschrieben" in m.inner_text(), "ZA extern: Nettogewicht überschrieben, Hinweis mit Vorschlag")
     m.locator("[data-erp-za-los]").click(); pg.wait_for_timeout(1200)
     be = pg.evaluate("""() => { const b = TEST.daten.erp_belege.filter(x => x.typ === 'bestellung' && (x.daten||{}).bestellart === 'auftrag_ls').pop();
       const p = b && TEST.daten.erp_positionen.filter(q => q.beleg_id === b.id); return b && { art: b.art, fl: b.daten.fremdleistung, pos: p.map(q => q.daten) }; }""")
     pruefe(be and be["art"] == "einzel" and be["fl"] and len(be["pos"]) == 1 and be["pos"][0].get("vorschrift") == "Härten\nauf 60 HRC"
-           and (be["pos"][0].get("abrufe") or [{}])[0].get("bemerkung") == "bitte rasch", "ZA extern: Einzelbestellung Auftrag/Lieferschein angelegt, Bemerkung im Lieferplan: %s" % be)
+           and (be["pos"][0].get("abrufe") or [{}])[0].get("bemerkung") == "bitte rasch" and be["pos"][0].get("netto_kg") == 12.5, "ZA extern: Einzelbestellung Auftrag/Lieferschein angelegt, Bemerkung im Lieferplan: %s" % be)
     lpBem = pg.evaluate("""() => { const f = [...document.querySelectorAll('.dialog')].pop(); return !!f && ([...f.querySelectorAll('input,textarea')].some(e => e.value === 'bitte rasch') || f.textContent.includes('bitte rasch')); }""")
     pruefe(lpBem, "ZA extern: Bemerkung steht in der Bestellung im Lieferplan")
     pruefe(oben(pg).count() == 1 and pg.locator("[data-erp-aktion='zapos']").count() == 1, "neue Bestellung geht auf, mit Positionen hinzufügen")
@@ -321,8 +324,8 @@ with sync_playwright() as p:
     # Druck: Arbeitsgangname nicht, Vorschrift und Bemerkung schon
     pg.evaluate("TEST.letztesFormular = ''"); pg.locator("[data-erp-typ='bestellung'] [data-erp-drucken]").last.click(); pg.wait_for_timeout(1500)
     pg.wait_for_function("() => !!TEST.letztesFormular", timeout=30000); txt = pg.evaluate("TEST.letztesFormular || ''")
-    pruefe("Bearbeitungsvorschrift" in txt and "Härten" in txt and "bitte rasch" in txt and "HAERT" not in txt and "Auftrag / Lieferschein" in txt,
-           "ZA extern Druck: Vorschrift, Bemerkung, ohne AG-Code")
+    pruefe("Bearbeitungsvorschrift" in txt and "Härten" in txt and "bitte rasch" in txt and "HAERT" not in txt and "Auftrag / Lieferschein" in txt and "12,5 kg" in txt,
+           "ZA extern Druck: Vorschrift, Bemerkung, Nettogewicht von Hand, ohne AG-Code")
     if pg.locator("[data-erp-vorschau]").count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
     pg.locator("[data-erp-aktion='zapos']").click(); pg.wait_for_selector("[data-erp-za-fenster]"); pg.wait_for_timeout(300)
     pruefe(pg.locator("[data-erp-za-keine]").count() == 1, "Positionen hinzufügen: angelegter Arbeitsgang ist nicht mehr offen")

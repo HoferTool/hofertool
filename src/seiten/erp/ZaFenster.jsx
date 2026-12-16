@@ -128,7 +128,10 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
   const [w, setW] = useState(() => zeilen.map((r) => ({
     an: !zuBe, menge: r.ohneFa ? "" : r.p ? String(zahl(r.p.menge) || "") : "", termin: zaTermin(r.ag), bemerkung: "",
     // Vorgeschlagen aus dem Arbeitsgang, ergänzbar (Patrick 11. Dezember 2026: „auch die bearbeitungsvorschrift muss ergänzt werden können“)
-    vorschrift: String(r.ag.bez || "").trim() })));
+    vorschrift: String(r.ag.bez || "").trim(),
+    // Nettogewicht: null = Vorschlag (Teilegewicht × Menge), sonst eigener Wert (Patrick 16. Dezember 2026:
+    // „wenn ich einen za extern anlege, will ich das nettogewicht noch überschreiben können“)
+    netto: null })));
   const [liefId, setLiefId] = useState(() => (zuBe ? zuBe.partner_id : (x && x.lief ? x.lief.id : "")));
   const [suche, setSuche] = useState("");
   const [, setNeu] = useState(0);
@@ -153,11 +156,22 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
     }, 60);
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const netto = (i) => teilegewicht(zeileArtikel(d, zeilen[i])) * zahl(w[i].menge);
+  const nettoVorschlag = (i) => teilegewicht(zeileArtikel(d, zeilen[i])) * zahl(w[i].menge);
+  const nettoEigen = (i) => w[i].netto != null && String(w[i].netto).trim() !== "";
+  const netto = (i) => (nettoEigen(i) ? zahl(w[i].netto) : nettoVorschlag(i));
+  // Feld zeigt den Vorschlag, bis jemand etwas eintippt; leeren = wieder Vorschlag
+  const nettoFeld = (i, a) => {
+    const v = nettoVorschlag(i);
+    return <Feld f={{ name: "za_netto", label: "Nettogewicht (kg)", typ: "zahl", platzhalter: v ? "" : "kg",
+      hinweis: !teilegewicht(a) ? "Teilegewicht fehlt im Artikel, bitte von Hand eintragen."
+        : nettoEigen(i) ? "Überschrieben, Vorschlag " + kgText(v) + " (Feld leeren = Vorschlag)." : "Vorschlag aus Teilegewicht × Menge, überschreibbar." }}
+      wert={nettoEigen(i) ? w[i].netto : v ? (Math.round(v * 10) / 10).toFixed(1) : ""}
+      setzen={(t) => setzen(i, "netto", String(t).trim() === "" ? null : t)} />;
+  };
   const angehakt = w.map((y, i) => (y.an ? i : -1)).filter((i) => i >= 0);
-  const fehlendGewicht = angehakt.filter((i) => !teilegewicht(zeileArtikel(d, zeilen[i]))).length;
+  const fehlendGewicht = angehakt.filter((i) => !netto(i)).length;
   const nettoGesamt = angehakt.reduce((s, i) => s + netto(i), 0)
-    + (zuBe ? (d.posJe.get(zuBe.id) || []).reduce((s, p) => s + teilegewicht(d.artikelMap.get(p.artikel_id)) * zahl(p.menge), 0) : 0);
+    + (zuBe ? zaNetto(d, zuBe) : 0);
   const ohneS = !suche.trim();
   const suchText = (r) => [r.fa && r.fa.nr, artikelText(zeileArtikel(d, r)), agCode(r.ag), r.ag.bez].join(" ");
 
@@ -168,6 +182,7 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
     for (const { r, v } of wahl) {
       if (!(zahl(v.menge) > 0)) throw new Error((r.fa ? "FA " + r.fa.nr : artikelText(r.a)) + ": Menge fehlt.");
       if (!v.termin) throw new Error((r.fa ? "FA " + r.fa.nr : artikelText(r.a)) + ": Termin fehlt.");
+      if (v.netto != null && String(v.netto).trim() !== "" && !(zahl(v.netto) >= 0 && /\d/.test(v.netto))) throw new Error((r.fa ? "FA " + r.fa.nr : artikelText(r.a)) + ": Nettogewicht ist keine Zahl.");
     }
     setLaeuft(true);
     if (zuBe) await teilegewichtFragen(wahl.map(({ r }) => zeileArtikel(d, r)).filter(Boolean), "die Bestellung ZA extern");
@@ -189,6 +204,9 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
         einheit: (r.p && r.p.einheit) || (a && a.einheit) || "Stk", termin: v.termin,
         daten: { fremdleistung: true, ...(idx ? { idx } : {}), ...(r.ohneFa ? {} : { fa_id: r.fa.id, fa_nr: r.fa.nr }), ag_pos: r.pos, ag_code: agCode(r.ag),
           vorschrift: String(v.vorschrift || "").trim(),
+          // Nur ein von Hand überschriebenes Nettogewicht wird gespeichert; sonst rechnen Druck und Anzeige weiter
+          // Teilegewicht × Menge (folgt also späteren Mengenänderungen)
+          ...(v.netto != null && String(v.netto).trim() !== "" ? { netto_kg: zahl(v.netto) } : {}),
           // Bemerkung als Fälligkeit im Lieferplan, damit sie dort in der Spalte Bemerkung steht und
           // nicht nur gedruckt wird (Patrick 14. Dezember 2026)
           ...(v.bemerkung.trim() ? { abrufe: [{ termin: v.termin, kw: kwText(v.termin), menge: zahl(v.menge), bemerkung: v.bemerkung.trim() }] } : {}) } });
@@ -234,8 +252,7 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
           <Feld f={{ name: "za_menge", label: "Menge", typ: "zahl" }} wert={w[0].menge} setzen={(v) => setzen(0, "menge", v)} />
           <Feld f={{ name: "za_termin", label: "Termin", typ: "datum" }} wert={w[0].termin} setzen={(v) => setzen(0, "termin", v)} />
           <Feld f={{ name: "za_bemerkung", label: "Bemerkung" }} wert={w[0].bemerkung} setzen={(v) => setzen(0, "bemerkung", v)} />
-          <p className="klein erp-feld--breit" data-erp-za-netto="">Nettogewicht: <b>{netto(0) ? kgText(netto(0)) : "–"}</b>
-            {!teilegewicht(zeileArtikel(d, x)) ? " (Teilegewicht fehlt im Artikel)" : ""}</p>
+          {nettoFeld(0, zeileArtikel(d, x))}
         </>}
       </div>
       {zuBe && !zeilen.length && <p data-erp-za-keine="">Keine offenen externen Arbeitsgänge bei diesem Lieferanten.</p>}
@@ -255,13 +272,12 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
               <Feld f={{ name: "za_menge", label: "Menge", typ: "zahl" }} wert={w[i].menge} setzen={(v) => setzen(i, "menge", v)} />
               <Feld f={{ name: "za_termin", label: "Termin", typ: "datum" }} wert={w[i].termin} setzen={(v) => setzen(i, "termin", v)} />
               <Feld f={{ name: "za_bemerkung", label: "Bemerkung" }} wert={w[i].bemerkung} setzen={(v) => setzen(i, "bemerkung", v)} />
-              <p className="klein erp-feld--breit" data-erp-za-netto="">Nettogewicht: <b>{netto(i) ? kgText(netto(i)) : "–"}</b>
-                {!teilegewicht(a) ? " (Teilegewicht fehlt im Artikel)" : ""}</p>
+              {nettoFeld(i, a)}
             </div>
           </div>);
       })}
       {(zuBe || angehakt.length > 1) && <p className="klein" data-erp-za-netto-gesamt="">Nettogewicht gesamt{zuBe ? " (bisherige und neue Positionen)" : ""}: <b>{nettoGesamt ? kgText(nettoGesamt) : "–"}</b>
-        {fehlendGewicht ? " (bei " + fehlendGewicht + " fehlt das Teilegewicht)" : ""}</p>}
+        {fehlendGewicht ? " (bei " + fehlendGewicht + " fehlt das Nettogewicht)" : ""}</p>}
       {/* Knöpfe links (Patrick 12. Dezember 2026: „bestellung erstellen auch nach links“) */}
       <div className="dialog__knoepfe erp-za-knoepfe">
         <button className="knopf knopf--haupt" disabled={laeuft || (zuBe && !zeilen.length)} data-erp-ja="" data-erp-za-los=""
@@ -272,7 +288,14 @@ export function ZaFenster({ d, x, zuBe, zu, fertig, aussen }) {
   );
 }
 
-// Nettogewicht einer Bestellung (Teilegewicht × Menge je Position), für Druck und Anzeige
+// Nettogewicht einer Position: von Hand überschrieben (daten.netto_kg, seit 1.1274.0), sonst Teilegewicht × Menge
+export function posNetto(d, p) {
+  const eigen = ((p && p.daten) || {}).netto_kg;
+  if (eigen != null && eigen !== "" && Number.isFinite(Number(eigen))) return Number(eigen);
+  return teilegewicht(d.artikelMap.get(p.artikel_id)) * zahl(p.menge);
+}
+
+// Nettogewicht einer Bestellung (Summe je Position), für Druck und Anzeige
 export function zaNetto(d, b) {
-  return (d.posJe.get(b.id) || []).reduce((s, p) => s + teilegewicht(d.artikelMap.get(p.artikel_id)) * zahl(p.menge), 0);
+  return (d.posJe.get(b.id) || []).reduce((s, p) => s + posNetto(d, p), 0);
 }

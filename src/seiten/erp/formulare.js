@@ -959,6 +959,11 @@ function beDruckenBlatt(d, b) {
   const sb = sachbearbeiter();
   platz = { nr: b.nr, datum: datumText(b.datum), name: sb.name, kunde: (d.partnerMap.get(b.partner_id) || {}).name || "" };
   const pos = d.posJe.get(b.id) || [];
+  const posKg = (x) => {
+    const eigen = (x.daten || {}).netto_kg;
+    if (eigen != null && eigen !== "" && Number.isFinite(Number(eigen))) return Number(eigen);
+    return (Number((((d.artikelMap.get(x.artikel_id) || {}).daten) || {}).gewicht) || 0) * zahl(x.menge);
+  };
   const s = belegSumme(d, b);
   const heute = datumText(new Date().toISOString().slice(0, 10));
   const bloecke = pos.map((x, i) => {
@@ -971,7 +976,8 @@ function beDruckenBlatt(d, b) {
     const fl = !!(xd.fremdleistung || bd.fremdleistung);
     const vorschrift = xd.vorschrift || bd.vorschrift || (fl ? agOhneCode(x.text, xd.ag_code || bd.ag_code) : "");
     const zusatz = [((a && a.daten) || {}).text, x.text && a && !fl ? x.text : ""].filter(Boolean).join("\n");
-    const kg = art !== "rohmaterial" ? (Number(((a && a.daten) || {}).gewicht) || 0) * zahl(x.menge) : 0;
+    // Nettogewicht: von Hand überschrieben (daten.netto_kg, ZA extern seit 1.1274.0), sonst Teilegewicht × Menge
+    const kg = art !== "rohmaterial" ? posKg(x) : 0;
     const pt = "padding-top:6pt";
     const preisZellen = mitPreis
       ? "<td class='r nw' style='" + pt + "'>" + chf(x.preis).replace(".", ",") + "</td><td></td><td style='" + pt + ";padding-left:12pt'>" + peZahl(x)
@@ -1007,7 +1013,7 @@ function beDruckenBlatt(d, b) {
   }).join("");
   // ZA extern: Liefer- und Versandbedingung aus Bestellung bzw. Lieferant, bei mehreren Positionen das ganze Nettogewicht
   const bed = bedingungen(d, b);
-  const kgAlle = art !== "rohmaterial" ? pos.reduce((s2, x) => s2 + (Number((((d.artikelMap.get(x.artikel_id) || {}).daten) || {}).gewicht) || 0) * zahl(x.menge), 0) : 0;
+  const kgAlle = art !== "rohmaterial" ? pos.reduce((s2, x) => s2 + posKg(x), 0) : 0;
   const bedBlock = bd.fremdleistung || art === "auftrag_ls"
     ? "<div style='margin-top:8pt'>" + det([["Lieferbedingung", bed.liefer], ["Versandbedingung", bed.versand],
       ["Nettogewicht", pos.length > 1 && kgAlle ? kgText(kgAlle) + " gesamt" : ""]], 100, 16) + "</div>" : "";
