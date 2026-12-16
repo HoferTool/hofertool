@@ -352,7 +352,8 @@ function WareneingangZa({ d, neu }) {
 
 function ZaAnlegen({ d, neu }) {
   const [suche, setSuche] = useState("");
-  const liste = offeneZaAnlegen(d).filter(({ fa, p, ag, lief }) =>
+  const [mitZu, setMitZu] = useState(false);
+  const liste = offeneZaAnlegen(d, mitZu).filter(({ fa, p, ag, lief }) =>
     passt(suche, [fa.nr, p && artikelText(d.artikelMap.get(p.artikel_id)), ag.code, ag.ag_code, ag.bez, ag.maschine, lief && lief.name].join(" ")));
   const zert = useZertifikateJeFa(d, liste.map((x) => x.fa.nr));
   return (
@@ -362,13 +363,16 @@ function ZaAnlegen({ d, neu }) {
         <Suche wert={suche} setzen={setSuche} platzhalter="FA, Artikel, Arbeitsgang, Lieferant …" />
         <button type="button" className="knopf knopf--klein" data-logi-za-ap=""
           onClick={() => fensterOeffnen((zu) => <ZaAusArbeitsplan d={d} neu={neu} zu={zu} />)}>Ohne FA: aus Arbeitsplan</button>
+        <label className="feld-haken" data-logi-za-abgeschlossen="">
+          <input type="checkbox" checked={mitZu} onChange={(e) => setMitZu(e.target.checked)} /><span>Auch abgeschlossene anzeigen</span></label>
       </div>
       <p className="klein">Zeile antippen öffnet die Maske für die Bestellung ZA extern (Auftrag / Lieferschein): Menge, Termin und Bemerkung eingeben, Lieferant, Bearbeitungsvorschrift, Bedingungen und Nettogewicht kommen aus FA, Arbeitsplan und Lieferant. Die FA-Nummer öffnet den FA. Nur im Einzelfall ohne FA: „Ohne FA: aus Arbeitsplan“.</p>
       <Tabelle lager={d} kopf={["FA", "Artikel", "Menge", "Arbeitsgang", "Lieferant", "Pauschal", "Termin", "Zertifikat / Prüfbericht"]}
         leer="Keine offenen externen Arbeitsgänge."
         zeilen={liste.map((x) => ({
           key: x.fa.id + "|" + x.pos, artikel: x.p && x.p.artikel_id, klick: () => zaNeu(d, neu, x),
-          zellen: [<a href="#" data-logi-fa={x.fa.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, x.fa); }}>{x.fa.nr}</a>,
+          zellen: [<>{<a href="#" data-logi-fa={x.fa.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, x.fa); }}>{x.fa.nr}</a>}
+            {x.zu && <span className="klein" data-logi-fa-zu=""> (abgeschlossen)</span>}</>,
             x.p ? artikelText(d.artikelMap.get(x.p.artikel_id)) + (posIdx(d, x.p) ? " · Index " + posIdx(d, x.p) : "") : "–",
             x.p ? mengeText(x.p.menge) : "–",
             x.pos + " " + [x.ag.code || x.ag.ag_code, x.ag.bez].filter(Boolean).join(" "),

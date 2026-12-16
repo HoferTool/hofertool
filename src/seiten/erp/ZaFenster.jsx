@@ -32,7 +32,11 @@ export function zaTermin(ag) {
 // (daten.gewatec.faid). Sie zählen für den Arbeitsgang mit demselben Lieferanten, ohne Lieferant
 // im Arbeitsgang für den ganzen FA (seit 1.1181.0, Patrick 11. Dezember 2026: „ja, auch gewatec“;
 // vorher standen FAs mit Gewatec-Bestellung fälschlich in der Liste).
-export function offeneZaAnlegen(d) {
+// mitAbgeschlossen (seit 1.1267.0, Patrick 16. Dezember 2026: „es gibt fas die als abgeschlossen übernommen
+// wurden und im gewatec nicht abgeschlossen sind. ich will für diese trotzdem einen za extern anlegen können“):
+// auch abgeschlossene FAs zeigen. Beim Abschliessen bekommen alle Arbeitsgänge erledigt_am, darum gilt das
+// dort nicht als Grund zum Ausblenden; schon bestellte ZA bleiben weiterhin weg.
+export function offeneZaAnlegen(d, mitAbgeschlossen) {
   const faJeNr = new Map(d.belege.filter((b) => b.typ === "fertigung").map((b) => [String(b.nr), b.id]));
   const bestellt = new Set();
   const gwFa = new Set(), gwFaLief = new Set();
@@ -52,15 +56,16 @@ export function offeneZaAnlegen(d) {
     });
   });
   const z = [];
-  d.belege.filter((b) => b.typ === "fertigung" && b.status !== "storniert" && b.status !== "abgeschlossen").forEach((fa) => {
+  d.belege.filter((b) => b.typ === "fertigung" && b.status !== "storniert" && (mitAbgeschlossen || b.status !== "abgeschlossen")).forEach((fa) => {
     const p = (d.posJe.get(fa.id) || []).find((x) => x.artikel_id);
+    const zu = fa.status === "abgeschlossen";
     ((fa.daten || {}).ap || []).forEach((ag, i) => {
       const pos = ag.pos || (i + 1) * 10;
-      if (!ag.extern || ag.erledigt_am || bestellt.has(fa.id + "|" + pos)) return;
+      if (!ag.extern || (ag.erledigt_am && !zu) || bestellt.has(fa.id + "|" + pos)) return;
       const lief = ag.lieferant_nr ? d.partner.find((x) => x.art === "lieferant" && x.nr === String(ag.lieferant_nr)) : null;
       const nr = String(fa.nr || "");
       if (lief ? gwFaLief.has(nr + "|" + lief.id) : gwFa.has(nr)) return;
-      z.push({ fa, p, ag, pos, lief });
+      z.push({ fa, p, ag, pos, lief, zu });
     });
   });
   return z.sort((x, y) => String(y.fa.nr).localeCompare(String(x.fa.nr)));
