@@ -61,11 +61,15 @@ export function offeneZaAnlegen(d, mitAbgeschlossen) {
     const zu = fa.status === "abgeschlossen";
     ((fa.daten || {}).ap || []).forEach((ag, i) => {
       const pos = ag.pos || (i + 1) * 10;
-      if (!ag.extern || (ag.erledigt_am && !zu) || bestellt.has(fa.id + "|" + pos)) return;
+      if (!ag.extern || (ag.erledigt_am && !zu)) return;
       const lief = ag.lieferant_nr ? d.partner.find((x) => x.art === "lieferant" && x.nr === String(ag.lieferant_nr)) : null;
       const nr = String(fa.nr || "");
-      if (lief ? gwFaLief.has(nr + "|" + lief.id) : gwFa.has(nr)) return;
-      z.push({ fa, p, ag, pos, lief, zu });
+      const schon = bestellt.has(fa.id + "|" + pos) || (lief ? gwFaLief.has(nr + "|" + lief.id) : gwFa.has(nr));
+      // Abgeschlossene FAs (nur mit Haken) zeigen auch schon bestellte Arbeitsgänge, mit Vermerk (1.1267.1,
+      // Patrick 16. Dezember 2026: bei FA 2026008559 „ich will für vernickeln einen za anlegen“, obwohl im
+      // Gewatec schon ZA-Bestellungen zu diesem FA bestehen, etwa für Teillieferungen)
+      if (schon && !zu) return;
+      z.push({ fa, p, ag, pos, lief, zu, schon });
     });
   });
   return z.sort((x, y) => String(y.fa.nr).localeCompare(String(x.fa.nr)));

@@ -372,7 +372,7 @@ function ZaAnlegen({ d, neu }) {
         zeilen={liste.map((x) => ({
           key: x.fa.id + "|" + x.pos, artikel: x.p && x.p.artikel_id, klick: () => zaNeu(d, neu, x),
           zellen: [<>{<a href="#" data-logi-fa={x.fa.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, x.fa); }}>{x.fa.nr}</a>}
-            {x.zu && <span className="klein" data-logi-fa-zu=""> (abgeschlossen)</span>}</>,
+            {x.zu && <span className="klein" data-logi-fa-zu=""> (abgeschlossen{x.schon ? ", schon bestellt" : ""})</span>}</>,
             x.p ? artikelText(d.artikelMap.get(x.p.artikel_id)) + (posIdx(d, x.p) ? " · Index " + posIdx(d, x.p) : "") : "–",
             x.p ? mengeText(x.p.menge) : "–",
             x.pos + " " + [x.ag.code || x.ag.ag_code, x.ag.bez].filter(Boolean).join(" "),

@@ -1,4 +1,4 @@
-# ZA extern anlegen: Haken „Auch abgeschlossene anzeigen“ (1.1267.0, Patrick 16. Dezember 2026: FAs, die aus
+# ZA extern anlegen: Haken „Auch abgeschlossene anzeigen“ (1.1267.0/1.1267.1, Patrick 16. Dezember 2026: FAs, die aus
 # dem Gewatec fälschlich als abgeschlossen kamen, sollen trotzdem einen ZA extern bekommen können)
 import time, os
 from pruefstand import server_starten, FAKE, CH, PORT
@@ -41,6 +41,16 @@ with sync_playwright() as p:
     pg.check("[data-logi-za-abgeschlossen] input"); pg.wait_for_timeout(300)
     t = pg.locator("[data-logi-funktion='za-neu'] .erp-tabelle tbody").inner_text()
     pruefe(z.count() == 2 and "2026008559" in t and "(abgeschlossen)" in t and "2026008601" not in t, "mit Haken auch abgeschlossener FA, stornierter nicht")
+    # Seit 1.1267.1: auch wenn im Gewatec schon eine ZA-Bestellung zum abgeschlossenen FA besteht (FA 2026008559)
+    pg.evaluate("""() => { TEST.daten.erp_belege.push({ id: 'gw1', typ: 'bestellung', nr: '2026008770', status: 'abgeschlossen', partner_id: 'l1', datum: '2026-11-20', daten: {} });
+      TEST.daten.erp_positionen.push({ id: 'gwp', beleg_id: 'gw1', pos: 1, menge: 10, daten: { gewatec: { faid: '2026008559' } } }); }""")
+    pg.evaluate("location.hash='#/'"); pg.wait_for_timeout(500)
+    pg.evaluate("location.hash='#/erp'"); pg.wait_for_selector("[data-erp-reiter='logistik']"); pg.wait_for_timeout(500)
+    pg.click("[data-erp-reiter='logistik']"); pg.wait_for_timeout(500)
+    if pg.locator("[data-logi-funktion='za-neu']").count() == 0: pg.click("[data-logi-kachel='za-neu']"); pg.wait_for_timeout(300)
+    if not pg.locator("[data-logi-za-abgeschlossen] input").is_checked(): pg.check("[data-logi-za-abgeschlossen] input"); pg.wait_for_timeout(300)
+    t = pg.locator("[data-logi-funktion='za-neu'] .erp-tabelle tbody").inner_text()
+    pruefe("2026008559" in t and "schon bestellt" in t, "abgeschlossener FA mit Gewatec-Bestellung trotzdem da, mit Vermerk")
     pg.screenshot(path="/tmp/za-abgeschlossen.png")
     pg.locator("[data-logi-funktion='za-neu'] .erp-tabelle tbody tr", has_text="2026008559").click()
     pg.wait_for_selector("[data-erp-za-fenster]"); pg.wait_for_timeout(300)
