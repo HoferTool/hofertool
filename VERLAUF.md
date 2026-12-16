@@ -2760,3 +2760,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1269.0 (16. Dezember 2026): „ZA extern anlegen“ mit zweitem Haken „Auch schon bestellte“: bestellte Arbeitsgänge offener FAs bleiben mit Vermerk in der Liste, für weitere Teil-/Staffelbestellungen bei Langläufern.
 
 - 1.1270.0 (16. Dezember 2026): Wareneingang mit weniger als offen fragt „Teillieferung“ oder „Abschliessen“ (mit Unterlieferung), auch Rohmaterial-Eingang und ZA extern; `sql/unterlieferung.sql`; Löschen eines Eingangs hebt den Abschluss auf. Tests `we_za_direkt.py`, `rohmaterial_eingang.py`, `we_loeschen_unter.py`.
+- **1.1271.0** (16. Dezember 2026, Patrick: „der pdf export soll auch normal möglich sein ohne ausfüllen“): Arbeitskleider-Knopf „Als PDF“: die Übersicht auf Hofer-Papier, alle Personen nach Namen, nur Erfasstes, mit Musterbildern; „PDF zum Ausfüllen“ bleibt.

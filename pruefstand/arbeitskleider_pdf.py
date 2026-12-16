@@ -65,6 +65,17 @@ with sync_playwright() as p:
         if os.environ.get("BILD"): [dok[i].get_pixmap(dpi=80).save("/tmp/bk-formular%d.png" % i) for i in range(dok.page_count)]
     except ImportError:
         pass
+    # Normales PDF der Übersicht: alle Personen, keine Felder zum Ausfüllen
+    with pg.expect_download(timeout=20000) as dl2:
+        pg.locator("#bk-pdf").click()
+    pfad2 = "/tmp/bk-uebersicht.pdf"; dl2.value.save_as(pfad2)
+    try:
+        import fitz
+        dok2 = fitz.open(pfad2); t2 = "".join(x.get_text() for x in dok2)
+        pruefe("Übersicht-PDF mit allen, ohne Ausfüllen", "Anna Probe" in t2 and "Prod Person 11" in t2 and "hab ich" not in t2 and "Übersicht" in t2)
+        if os.environ.get("BILD"): dok2[0].get_pixmap(dpi=80).save("/tmp/bk-uebersicht.png")
+    except ImportError:
+        pass
     pruefe("keine Seitenfehler", not f)
     br.close()
 print("Fehler:", ", ".join(fehler) if fehler else "keine")

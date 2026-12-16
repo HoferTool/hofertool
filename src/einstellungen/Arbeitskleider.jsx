@@ -152,6 +152,8 @@ export default function Arbeitskleider() {
         <div className="es-gruppe__aktionen">
           <button className="knopf knopf--klein" id="bk-excel"
             onClick={() => excelHerunterladen(liste).catch((f) => alt.meldung("Excel geht nicht: " + alt.fehlertext(f), "fehler"))}>Als Excel</button>
+          <button className="knopf knopf--klein" id="bk-pdf" title="Die Übersicht als PDF auf Hofer-Papier"
+            onClick={() => formularPdf(liste, artikel, false).catch((f) => alt.meldung("PDF geht nicht: " + alt.fehlertext(f), "fehler"))}>Als PDF</button>
           <button className="knopf knopf--klein" id="bk-formular" title="PDF auf Hofer-Papier: was fehlt, ist leer zum Ausfüllen von Hand"
             onClick={() => formularPdf(liste, artikel).catch((f) => alt.meldung("PDF geht nicht: " + alt.fehlertext(f), "fehler"))}>PDF zum Ausfüllen</button>
         </div>

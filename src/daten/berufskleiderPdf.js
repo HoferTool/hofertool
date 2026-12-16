@@ -38,9 +38,14 @@ export const formularSpalten = (liste) => {
 export const formularPersonen = (liste, spalten = formularSpalten(liste)) =>
   nachKategorie(liste).filter((p) => spalten.some((s) => !feldFertig(p, s)));
 
-export async function formularPdf(liste, artikel = []) {
+// zumAusfuellen = false (seit 1.1271.0, Patrick: „der pdf export soll auch normal möglich
+// sein ohne ausfüllen“): die Übersicht als PDF, alle Personen nach Namen in einer Liste,
+// nur was erfasst ist, ohne Kästchen und Schreiblinien
+export async function formularPdf(liste, artikel = [], zumAusfuellen = true) {
   const spalten = formularSpalten(liste);
-  const leute = formularPersonen(liste, spalten);
+  const leute = zumAusfuellen ? formularPersonen(liste, spalten)
+    : [...liste].sort((a, b) => (a.name || "").localeCompare(b.name || "", "de", { numeric: true }));
+  if (!leute.length && !zumAusfuellen) { alt.meldung("Noch keine Personen erfasst.", "warn"); return null; }
   if (!leute.length) { alt.meldung("Bei allen ist schon alles erfasst, es gibt nichts auszufüllen.", "gut"); return null; }
   const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const spB = (B - 2 * RAND - NAME_B) / spalten.length;
@@ -60,10 +65,10 @@ export async function formularPdf(liste, artikel = []) {
     await briefkopfAufSeite(pdf, B);
     let y = BRIEF_HOEHE + 8;
     pdf.setTextColor(0); pdf.setFont("helvetica", "bold"); pdf.setFontSize(15);
-    pdf.text("Arbeitskleider " + abteilung + ": bitte ergänzen", RAND, y);
+    pdf.text(zumAusfuellen ? "Arbeitskleider " + abteilung + ": bitte ergänzen" : "Arbeitskleider Übersicht", RAND, y);
     pdf.setFont("helvetica", "normal"); pdf.setFontSize(8.5); pdf.setTextColor(70);
     pdf.text("Stand " + heuteCh, B - RAND, y, { align: "right" });
-    if (erste) {
+    if (erste && zumAusfuellen) {
       y += 5;
       pdf.text("Grau hinterlegt steht, was schon erfasst ist. In den leeren Feldern ankreuzen, was du hast, und Grösse und Anzahl eintragen. "
         + "Hast du ein Stück nicht, Feld leer lassen.", RAND, y);
@@ -118,6 +123,15 @@ export async function formularPdf(liste, artikel = []) {
       }
       return;
     }
+    if (!zumAusfuellen) {
+      // Angekreuzt ohne Grösse: Fragezeichen wie in der Übersicht, sonst leer
+      if (traegt(p, s)) {
+        pdf.setTextColor(150); pdf.setFont("helvetica", "bold"); pdf.setFontSize(11);
+        pdf.text("?", x + spB / 2, y + zh / 2 + (n ? 0 : 1.3), { align: "center" });
+        if (n) { pdf.setFont("helvetica", "normal"); pdf.setFontSize(7.5); pdf.setTextColor(90); pdf.text(n + " Stück", x + spB / 2, y + zh - 1.6, { align: "center" }); }
+      }
+      return;
+    }
     // Leer zum Ausfüllen; ist das Stück schon angekreuzt, steht der Haken schon da
     pdf.setFont("helvetica", "normal"); pdf.setFontSize(7.5); pdf.setTextColor(40);
     kaestchen(x + 2, y + 1.2, traegt(p, s));
@@ -134,13 +148,14 @@ export async function formularPdf(liste, artikel = []) {
   // Je Abteilung ein eigenes Blatt
   const unten = H - 12;
   const gruppen = [];
-  leute.forEach((p) => { const k = p.kategorie || ""; const g = gruppen[gruppen.length - 1];
+  leute.forEach((p) => { const k = zumAusfuellen ? p.kategorie || "" : "alle"; const g = gruppen[gruppen.length - 1];
     if (g && g.k === k) g.leute.push(p); else gruppen.push({ k, leute: [p] }); });
   for (let gi = 0; gi < gruppen.length; gi++) {
     const { k, leute: wer } = gruppen[gi];
     if (gi) pdf.addPage();
     let y = await seitenKopf(true, katName(k));
-    const zh = Math.max(ZEILE_MIN, Math.min(ZEILE_MAX, (unten - y - KAT_H) / wer.length));
+    // Übersicht: feste, niedrige Zeilen über mehrere Blätter; Formular: eine Abteilung je Blatt
+    const zh = zumAusfuellen ? Math.max(ZEILE_MIN, Math.min(ZEILE_MAX, (unten - y - KAT_H) / wer.length)) : 10;
     let fortsetzung = false;
     for (let i = 0; i < wer.length; i++) {
       // Passt sie trotz niedriger Zeilen nicht, geht es auf einem Folgeblatt weiter
@@ -149,7 +164,7 @@ export async function formularPdf(liste, artikel = []) {
         pdf.setFillColor(214, 222, 236);
         pdf.rect(RAND, y, B - 2 * RAND, KAT_H, "F");
         pdf.setTextColor(...BLAU); pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.5);
-        pdf.text(katName(k).toUpperCase() + (fortsetzung ? " (Fortsetzung)" : "") + "  ·  " + wer.length + " Personen", RAND + 2, y + KAT_H / 2 + 1.2);
+        pdf.text((zumAusfuellen ? katName(k).toUpperCase() : "ALLE PERSONEN") + (fortsetzung ? " (Fortsetzung)" : "") + "  ·  " + wer.length + " Personen", RAND + 2, y + KAT_H / 2 + 1.2);
         y += KAT_H; fortsetzung = false;
       }
       const p = wer[i];
@@ -170,9 +185,9 @@ export async function formularPdf(liste, artikel = []) {
   for (let i = 1; i <= seiten; i++) {
     pdf.setPage(i);
     pdf.setFont("helvetica", "normal"); pdf.setFontSize(7.5); pdf.setTextColor(110);
-    pdf.text("Hofer + Co. · Arbeitskleider · ausgefüllt zurück ins Büro", RAND, H - 6);
+    pdf.text("Hofer + Co. · Arbeitskleider" + (zumAusfuellen ? " · ausgefüllt zurück ins Büro" : ""), RAND, H - 6);
     pdf.text("Seite " + i + " von " + seiten, B - RAND, H - 6, { align: "right" });
   }
-  pdf.save("Arbeitskleider zum Ausfüllen " + heute + ".pdf");
+  pdf.save((zumAusfuellen ? "Arbeitskleider zum Ausfüllen " : "Arbeitskleider Übersicht ") + heute + ".pdf");
   return pdf;
 }
