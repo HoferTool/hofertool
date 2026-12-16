@@ -18,7 +18,7 @@ TEST.daten.erp_bedingungen = []; TEST.daten.erp_lager = []; TEST.daten.erp_beweg
 TEST.daten.erp_artikel = [{ id: 'a1', art: 'hofer', nr: '10007-0589', idx: 'B', bezeichnung: 'Bolzen', einheit: 'Stk', preis: 2, aktiv: true, arbeitsplan: [], daten: {} }];
 TEST.daten.erp_belege = [
   { id: 'b1', typ: 'rechnung', nr: '2026000001', partner_id: 'k1', datum: '2026-12-15', status: 'offen', daten: {} },
-  { id: 'b2', typ: 'rechnung', nr: '2026000002', partner_id: 'k1', datum: '2026-12-15', status: 'offen', daten: {} }];
+  { id: 'b2', typ: 'rechnung', nr: '2026000002', partner_id: 'k1', datum: '2026-12-15', status: 'abgeschlossen', daten: { aus_abgleich: true } }];
 TEST.daten.erp_positionen = [
   { id: 'p1', beleg_id: 'b1', pos: 10, artikel_id: 'a1', menge: 100, preis: 2, daten: {} },
   { id: 'p2', beleg_id: 'b2', pos: 10, artikel_id: 'a1', menge: 50, preis: 2, daten: {} }];
@@ -47,6 +47,8 @@ with sync_playwright() as p:
     pg.click("[data-erp-fibu-ordner-waehlen='1']"); pg.wait_for_timeout(300)
     pg.click("[data-erp-fibu-ordner-waehlen='2']"); pg.wait_for_timeout(400)
     pruefe("Infoniqa" in pg.inner_text("[data-erp-fibu-ordner='1']") and "Kopie" in pg.inner_text("[data-erp-fibu-ordner='2']"), "beide Ordner angezeigt")
+    # Rechnung aus dem Gewatec-Abgleich („abgeschlossen“, ohne Fibu-Datum) steht trotzdem unter den offenen
+    pruefe("2026000002" in pg.inner_text("body"), "abgeschlossene RE ohne Fibu-Datum wird angeboten")
     # erste Rechnung exportieren
     pg.locator("tbody input[type=checkbox]").first.check(); pg.wait_for_timeout(200)
     pg.click("[data-erp-aktion='fibu']"); pg.wait_for_timeout(1000)

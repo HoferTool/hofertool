@@ -2956,7 +2956,10 @@ function FibuBereich({ d, neu }) {
 export function Fibu({ d, neu }) {
   const [alle, setAlle] = useState(false);
   const liste = d.belege.filter((b) => (b.typ === "rechnung" || b.typ === "gutschrift") && b.status !== "storniert")
-    .filter((b) => alle || (!(b.daten || {}).fibu_am && b.status !== "abgeschlossen"));
+    // Offen = noch nicht in der Fibu. Der Status zählt hier nicht: Rechnungen aus dem Gewatec-Abgleich
+    // kommen als „abgeschlossen“ an und fehlten sonst in der Liste, obwohl sie noch nie exportiert
+    // wurden (Patrick 16. Dezember 2026, RE 2026009638 „Nichts zu exportieren“).
+    .filter((b) => alle || !(b.daten || {}).fibu_am);
   const [an, setAn] = useState(() => new Set());
   const gewaehlt = liste.filter((b) => an.has(b.id));
   const exportieren = async () => {
