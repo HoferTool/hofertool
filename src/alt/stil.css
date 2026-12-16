@@ -20505,3 +20505,25 @@ body.dunkel .interne-links__nur, body.dunkel .interne-links__nur * { color: #ff8
 /* Rechnungen aus Lieferscheinen: noch nicht geliefert (Lieferdatum nach heute, seit 1.1260.0) */
 .erp-ls-zukunft { color: #b45309; font-weight: 600; }
 body.dunkel .erp-ls-zukunft { color: #fbbf24 !important; }
+
+/* 1.1262.0 Lieferplan kompakter: feste, niedrige Zeilen links und rechts, damit jede Lieferung auf der Höhe
+   ihrer Fälligkeit steht; Füllzeilen links für Fälligkeiten mit mehreren Lieferungen; Darüberfahren hebt das
+   zusammengehörige Paar hervor (Patrick 16. Dezember 2026) */
+.lp-tab { --lp-zeile: 27px; }
+.lp-tab tbody tr { height: var(--lp-zeile); }
+.lp-tab th { padding-top: 3px; padding-bottom: 3px; line-height: 20px; }
+.lp-tab td, .erp-pos .lp-tab td { padding-top: 1px; padding-bottom: 1px; vertical-align: middle; line-height: 20px; }
+.lp-tab input:not([type="checkbox"]), .erp-pos .lp-tab input:not([type="checkbox"]) { height: 23px; min-height: 23px; padding: 0 6px; font-size: 13px; line-height: 21px; }
+.lp-tab input[type="checkbox"] { margin: 0; vertical-align: middle; }
+.lp-tab .knopf, .erp-pos .lp-tab .knopf { min-height: 22px; height: 22px; padding: 0 7px; line-height: 20px; }
+.lp-tab tr.lp-fuell td { background: transparent; }
+.lp-tab tr.lp-hell td { background: #c7dcf7 !important; }
+.lp-tab tr.lp-fuell.lp-hell td { background: #e4eefb !important; }
+body.dunkel .lp-tab tr.lp-hell td { background: #23456f !important; }
+body.dunkel .lp-tab tr.lp-fuell.lp-hell td { background: #1c3350 !important; }
+@media (max-width: 900px) { .lp-tab tr.lp-fuell { display: none; } }
+@media (pointer: coarse) {
+  .lp-tab { --lp-zeile: 36px; }
+  .lp-tab input:not([type="checkbox"]), .erp-pos .lp-tab input:not([type="checkbox"]) { height: 32px; min-height: 32px; font-size: 16px; }
+  .lp-tab .knopf, .erp-pos .lp-tab .knopf { min-height: 30px; height: 30px; }
+}

@@ -1715,7 +1715,7 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
   // Bei Bestellungen: Wareneingänge im HOFER-ERP (Bewegung „eingang“) und aus dem Gewatec (seit 1.1220.0)
   const we = typ === "bestellung" && p.id ? d.bewegungen.filter((x) => x.position_id === p.id && x.art === "eingang") : [];
   if (gwL.length) d.belege.forEach((x) => { if (x.typ === "lieferschein") lsNr.set(x.nr, x); });
-  const lieferungen = erp.map((x) => ({ key: x.id, menge: zahl(x.menge), ls: d.belegMap.get(x.beleg_id) })).filter((z) => z.ls)
+  const lieferungen = erp.map((x) => ({ key: x.id, menge: zahl(x.menge), ls: d.belegMap.get(x.beleg_id), f: (x.daten || {}).faelligkeit })).filter((z) => z.ls)
     .map((z) => ({ ...z, nr: z.ls.nr, datum: z.ls.datum || "" }))
     .concat(we.map((x) => ({ key: x.id, menge: Math.abs(zahl(x.menge)), nr: x.charge || "", datum: String(x.created_at || x.am || x.datum || "").slice(0, 10), ls: null })))
     .concat(typ === "bestellung" ? rmEingaenge(p).map((e, i) => ({ key: "rm" + (e.k || i), menge: zahl(e.menge), nr: e.ls || "", datum: e.datum || "", ls: null, rm: true })) : [])
@@ -1737,6 +1737,18 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
   const menge = zahl(p.menge);
   // Offen wie im Gewatec: Summe der offenen Fälligkeiten (erledigte zählen nicht mehr)
   const offenSumme = verteilt.reduce((s, v) => s + Math.max(0, v.m - v.da), 0);
+  // Jede Lieferung steht rechts auf der Höhe ihrer Fälligkeit, Darüberfahren hebt das Paar hervor (seit 1.1262.0,
+  // Patrick 16. Dezember 2026: „lieferungen auf höhe der lieferplanposition“). Hat eine Fälligkeit mehrere
+  // Lieferungen, bekommt sie links leere Füllzeilen; Lieferungen ohne Fälligkeit (Überlieferung) kommen zuletzt.
+  const zu = lieferZuordnung(zeilen, lieferungen);
+  const [hell, setHell] = useState(null);
+  const plaetze = [];
+  zeilen.forEach((z, i) => {
+    const ls = lieferungen.map((l, k) => k).filter((k) => zu[k] === i);
+    (ls.length ? ls : [null]).forEach((k, n) => plaetze.push({ i: n ? null : i, f: i, k }));
+  });
+  lieferungen.forEach((l, k) => { if (zu[k] < 0) plaetze.push({ i: null, f: -1, k }); });
+  const istHell = (f) => hell != null && f >= 0 && f === hell && zu.includes(f);
   const zeichen = (v) => (v.m && v.da >= v.m ? <span className="lp-z lp-z--gut" title="geliefert">✓</span>
     : v.faellig ? <span className="lp-z lp-z--rot" title="im Rückstand">●</span> : <span className="lp-z lp-z--offen" title="offen">●</span>);
   return (
@@ -1748,9 +1760,13 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
             <thead><tr><th /><th className="rechts">Pos.</th><th>Abruf</th><th>Datum</th><th>KW</th><th className="rechts">Menge</th><th className="rechts">Offen</th><th>Bemerkung</th><th /></tr></thead>
             <tbody>
               {!zeilen.length && <tr><td colSpan={9} className="gf-tab__leer">Noch keine Fälligkeit.</td></tr>}
-              {zeilen.map((z, i) => {
-                const v = verteilt[i];
-                return <tr key={i} data-erp-lp-zeile={i} className={v.m && v.da >= v.m ? "lp-gut" : v.faellig ? "lp-rot" : "lp-offen"}>
+              {plaetze.map((pl, n) => {
+                const i = pl.i;
+                if (i == null) return <tr key={"f" + n} className={"lp-fuell" + (istHell(pl.f) ? " lp-hell" : "")} data-erp-lp-fuell=""
+                  onMouseEnter={() => setHell(pl.f)} onMouseLeave={() => setHell(null)}><td colSpan={9} /></tr>;
+                const z = zeilen[i], v = verteilt[i];
+                return <tr key={i} data-erp-lp-zeile={i} className={(v.m && v.da >= v.m ? "lp-gut" : v.faellig ? "lp-rot" : "lp-offen") + (istHell(i) ? " lp-hell" : "")}
+                  onMouseEnter={() => setHell(i)} onMouseLeave={() => setHell(null)}>
                   <td>{zeichen(v)}</td>
                   <td className="rechts">{i + 1}</td>
                   <td><input type="checkbox" checked={!!z.abruf} title="Auf Abruf (ohne festen Termin)" data-erp-feld="abruf" onChange={(e) => setZ(i, "abruf", e.target.checked)} /></td>
@@ -1781,14 +1797,19 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
             <thead><tr><th /><th className="rechts">Pos.</th><th>Datum</th><th>KW</th><th className="rechts">Menge</th><th>Lieferschein</th></tr></thead>
             <tbody>
               {!lieferungen.length && <tr><td colSpan={6} className="gf-tab__leer">Noch nichts geliefert.</td></tr>}
-              {lieferungen.map((z, i) => <tr key={z.key} className={"lp-gut" + (z.ls ? " lp-klick" : "")} data-erp-lp-lief={z.gw ? "gewatec" : z.rm ? "rohmaterial" : "erp"}
+              {lieferungen.length > 0 && plaetze.map((pl, n) => {
+                if (pl.k == null) return <tr key={"l" + n} className={"lp-fuell" + (istHell(pl.f) ? " lp-hell" : "")} data-erp-lp-fuell=""><td colSpan={6} /></tr>;
+                const i = pl.k, z = lieferungen[i];
+                return <tr key={z.key} className={"lp-gut" + (z.ls ? " lp-klick" : "") + (istHell(zu[i]) ? " lp-hell" : "")} data-erp-lp-lief={z.gw ? "gewatec" : z.rm ? "rohmaterial" : "erp"}
+                data-erp-lp-zu={zu[i]} onMouseEnter={() => setHell(zu[i] >= 0 ? zu[i] : null)} onMouseLeave={() => setHell(null)}
                 onClick={z.ls ? () => belegOeffnen(d, aussen, z.ls) : undefined}>
                 <td><span className="lp-z lp-z--gut">●</span></td>
                 <td className="rechts">{i + 1}</td><td>{datumText(z.datum)}</td><td>{z.datum ? kwText(z.datum) : ""}</td>
                 <td className="rechts">{mengeText(z.menge)}</td><td>{z.ls ? <button type="button" className="gf-verweis lp-ls-link" data-erp-lp-ls={z.nr}
                   title="Lieferschein öffnen" onClick={(e) => { e.stopPropagation(); belegOeffnen(d, aussen, z.ls); }}>{z.nr} öffnen</button>
                   : <span data-erp-lp-ls={z.nr} title={z.rm ? "Rohmaterial-Eingang ohne Lagerbuchung" : "Lieferschein im Gewatec"}>{z.nr}</span>}</td>
-              </tr>)}
+              </tr>;
+              })}
             </tbody>
           </table></div>
         </div>
@@ -2150,6 +2171,33 @@ async function faErstellen(d, b, aussen) {
 export function chargenWahl(d, artikelId, idx) {
   return bestand(d, artikelId).filter((e) => e.menge > 0 && (idx == null || e.idx === idx))
     .map((e) => [e.charge + "|" + (e.lager_id || ""), "Charge " + e.charge + " · " + lagerText(d, e.lager_id) + " · " + mengeText(e.menge), e]);
+}
+
+// Zu welcher Fälligkeit gehört eine Lieferung (Index oder -1)? Gespeichert ist das nur bei Lieferscheinen
+// im HOFER-ERP mit gewählter Fälligkeit; sonst werden die Lieferungen nach Datum der Reihe nach auf die
+// Fälligkeiten verteilt und gehören zu der, auf die ihr grösster Teil fällt. So bleibt eine kleine
+// Überlieferung (5'010 auf 5'000) bei ihrer Fälligkeit und eine Restlieferung (651) bei der angefangenen.
+export function lieferZuordnung(abr, lief) {
+  const rest = abr.map((z) => zahl(z.menge));
+  const zu = lief.map(() => -1);
+  lief.forEach((l, k) => {
+    const f = l.f;
+    if (!f) return;
+    const i = abr[f.i] && String(abr[f.i].termin || "") === String(f.termin || "") ? f.i
+      : f.termin ? abr.findIndex((z) => String(z.termin || "") === String(f.termin)) : -1;
+    if (i >= 0) { zu[k] = i; rest[i] -= l.menge; }
+  });
+  lief.forEach((l, k) => {
+    if (zu[k] >= 0) return;
+    let m = l.menge, best = -1, bestN = 0;
+    for (let j = 0; j < abr.length && m > 1e-9; j++) {
+      const n = Math.min(m, Math.max(0, rest[j]));
+      if (n > bestN + 1e-9) { bestN = n; best = j; }
+      rest[j] -= n; m -= n;
+    }
+    zu[k] = best;
+  });
+  return zu;
 }
 
 // Lieferungen auf die Fälligkeiten verteilen (seit 1.976.0, Patrick 30. November 2026:
