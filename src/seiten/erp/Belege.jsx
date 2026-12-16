@@ -681,10 +681,12 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   const t = BELEGTYP[typ];
 
   // Nach jeder Buchung frisch laden, damit Bestand und Stand stimmen
-  const frisch = async (neueId) => {
+  // posBehalten: Positionen im Bearbeiten nicht neu setzen (Wareneingang löschen), sonst wären Änderungen weg
+  const frisch = async (neueId, posBehalten) => {
     const n = await allesLaden();
     setD(n); aussen();
     const nid = neueId || belegId;
+    if (posBehalten) { if (nid && n.belegMap.get(nid)) setKopf((k) => ({ ...k, status: n.belegMap.get(nid).status })); return n; }
     if (nid && n.belegMap.get(nid)) {
       setBelegId(nid);
       setKopf(kopfAus(n.belegMap.get(nid)));
@@ -1404,6 +1406,13 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
             {typ === "auftrag" && <UnterposEdit d={d} p={p} setzen={(liste) => setzen(i, "daten", { ...p.daten, unterpos: liste })} />}
             {(lpModus || (p.daten.abrufe || []).length > 0) && <div className="erp-feld--breit erp-pos__lp">
               <LieferplanAnsicht d={d} aussen={aussen} p={p} typ={typ} ohneMenge={lpModus}
+                weg={typ === "bestellung" && p.id && b ? async (z) => {
+                  const rest = await wareneingangLoeschen(d, b, p, z);
+                  if (rest === false) return;
+                  // Den Eingang auch im offenen Bearbeiten weglassen, sonst schriebe Speichern ihn wieder hinein
+                  if (rest) setPos((l) => l.map((x) => (x.id === p.id ? { ...x, daten: { ...x.daten, eingaenge_rm: rest } } : x)));
+                  await frisch(null, true);
+                } : undefined}
                 zeilen={(p.daten.abrufe || []).map((x) => ({ ...x, kw: x.kw || (x.termin ? kwText(x.termin) : ""), menge: x.menge ?? "" }))}
                 setZeilen={(z) => {
                   setzen(i, "daten", { ...p.daten, abrufe: z.map((x) => ({ ...x, menge: x.menge === "" ? "" : x.menge })) });
@@ -1684,7 +1693,8 @@ function lpZeileSetzen(z, name, x, typ) {
 }
 
 // ohneMenge: die Menge der Position ist die Summe der Fälligkeiten (seit 1.1191.0), dann kein „von …“
-function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) {
+// weg: Wareneingang löschen (nur Bestellungen im Bearbeiten, seit 1.1268.0); ohne weg kein Löschknopf
+function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge, weg }) {
   // Menge einer festen Fälligkeit geht von der Menge „auf Abruf“ weg, die Gesamtmenge bleibt (seit 1.1194.1,
   // Patrick 12. Dezember 2026: „20000 auf abruf … fälligkeit von 2000 … muss sich auf 18000 reduzieren“).
   // Nur wo die Menge der Position die Summe ist (ohneMenge); reicht der Abruf nicht, wächst die Gesamtmenge.
@@ -1729,8 +1739,8 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
   if (gwL.length) d.belege.forEach((x) => { if (x.typ === "lieferschein") lsNr.set(x.nr, x); });
   const lieferungen = erp.map((x) => ({ key: x.id, menge: zahl(x.menge), ls: d.belegMap.get(x.beleg_id), f: (x.daten || {}).faelligkeit })).filter((z) => z.ls)
     .map((z) => ({ ...z, nr: z.ls.nr, datum: z.ls.datum || "" }))
-    .concat(we.map((x) => ({ key: x.id, menge: Math.abs(zahl(x.menge)), nr: x.charge || "", datum: String(x.created_at || x.am || x.datum || "").slice(0, 10), ls: null })))
-    .concat(typ === "bestellung" ? rmEingaenge(p).map((e, i) => ({ key: "rm" + (e.k || i), menge: zahl(e.menge), nr: e.ls || "", datum: e.datum || "", ls: null, rm: true, direkt: !!e.direkt })) : [])
+    .concat(we.map((x) => ({ key: x.id, menge: Math.abs(zahl(x.menge)), nr: x.charge || "", datum: String(x.created_at || x.am || x.datum || "").slice(0, 10), ls: null, bew: x })))
+    .concat(typ === "bestellung" ? rmEingaenge(p).map((e, i) => ({ key: "rm" + (e.k || i), menge: zahl(e.menge), nr: e.ls || "", datum: e.datum || "", ls: null, rm: true, direkt: !!e.direkt, rmE: e })) : [])
     .concat(gwL.map((g, i) => ({ key: "gw" + i, menge: zahl(g.menge), nr: g.nr || "", datum: g.datum || "", ls: typ === "bestellung" ? null : lsNr.get(g.nr) || null, gw: true })))
     .sort((u, v) => u.datum.localeCompare(v.datum) || String(u.nr).localeCompare(String(v.nr)));
   const gesamt = lieferungen.reduce((s, z) => s + z.menge, 0);
@@ -1806,11 +1816,11 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
         <div className="lp-teil">
           <div className="lp-titel">Lieferungen</div>
           <div className="gf-tab-huelle"><table className="gf-tab lp-tab">
-            <thead><tr><th /><th className="rechts">Pos.</th><th>Datum</th><th>KW</th><th className="rechts">Menge</th><th>Lieferschein</th></tr></thead>
+            <thead><tr><th /><th className="rechts">Pos.</th><th>Datum</th><th>KW</th><th className="rechts">Menge</th><th>Lieferschein</th>{weg && <th />}</tr></thead>
             <tbody>
-              {!lieferungen.length && <tr><td colSpan={6} className="gf-tab__leer">Noch nichts geliefert.</td></tr>}
+              {!lieferungen.length && <tr><td colSpan={weg ? 7 : 6} className="gf-tab__leer">Noch nichts geliefert.</td></tr>}
               {lieferungen.length > 0 && plaetze.map((pl, n) => {
-                if (pl.k == null) return <tr key={"l" + n} className={"lp-fuell" + (istHell(pl.f) ? " lp-hell" : "")} data-erp-lp-fuell=""><td colSpan={6} /></tr>;
+                if (pl.k == null) return <tr key={"l" + n} className={"lp-fuell" + (istHell(pl.f) ? " lp-hell" : "")} data-erp-lp-fuell=""><td colSpan={weg ? 7 : 6} /></tr>;
                 const i = pl.k, z = lieferungen[i];
                 return <tr key={z.key} className={"lp-gut" + (z.ls ? " lp-klick" : "") + (istHell(zu[i]) ? " lp-hell" : "")} data-erp-lp-lief={z.gw ? "gewatec" : z.direkt ? "direkt-za" : z.rm ? "rohmaterial" : "erp"}
                 data-erp-lp-zu={zu[i]} onMouseEnter={() => setHell(zu[i] >= 0 ? zu[i] : null)} onMouseLeave={() => setHell(null)}
@@ -1820,6 +1830,9 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
                 <td className="rechts">{mengeText(z.menge)}</td><td>{z.ls ? <button type="button" className="gf-verweis lp-ls-link" data-erp-lp-ls={z.nr}
                   title="Lieferschein öffnen" onClick={(e) => { e.stopPropagation(); belegOeffnen(d, aussen, z.ls); }}>{z.nr} öffnen</button>
                   : <span data-erp-lp-ls={z.nr} title={z.direkt ? "Wareneingang direkt zum nächsten ZA, ohne Lagerbuchung" : z.rm ? "Rohmaterial-Eingang ohne Lagerbuchung" : "Lieferschein im Gewatec"}>{z.nr}</span>}</td>
+                {/* Wareneingänge aus dem HOFER-ERP lassen sich löschen, die aus dem Gewatec nicht (die kommen beim Abgleich wieder) */}
+                {weg && <td>{(z.bew || z.rmE) && <button type="button" className="knopf knopf--klein knopf--gefahr" title="Wareneingang löschen" data-erp-we-weg={z.nr}
+                  onClick={(e) => { e.stopPropagation(); weg(z); }}>✕</button>}</td>}
               </tr>;
               })}
             </tbody>
@@ -1835,6 +1848,44 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
       </div>
     </div>
   );
+}
+
+// Wareneingang wieder löschen (seit 1.1268.0, Patrick 16. Dezember 2026: „ich muss einen wareneingang auch wieder
+// löschen können“). Ein gebuchter Eingang (Bewegung „eingang“) wird samt Lagerbuchung gelöscht, ein Eingang ohne
+// Lagerbuchung (Rohmaterial, „Direkt zum nächsten ZA“) fällt aus daten.eingaenge_rm weg. Eingegangen/Offen rechnen
+// danach von selbst neu. War die Bestellung abgeschlossen und fehlt jetzt Menge, geht sie wieder auf offen.
+// Gibt false bei Abbruch, sonst die neue Liste eingaenge_rm (oder null, wenn eine Bewegung gelöscht wurde).
+async function wareneingangLoeschen(d, b, p, z) {
+  const ein = (p.einheit || "Stk");
+  let text = "Wareneingang " + (z.nr || "") + " über " + mengeText(z.menge) + " " + ein + " löschen?";
+  if (z.bew) {
+    const x = z.bew;
+    const amLager = bestand(d, x.artikel_id).filter((e) => e.charge === x.charge && (e.lager_id || "") === (x.lager_id || ""))
+      .reduce((s, e) => s + e.menge, 0);
+    text += " Die Lagerbuchung (Charge " + (x.charge || "–") + ", " + lagerText(d, x.lager_id) + ") wird auch gelöscht.";
+    if (amLager < z.menge - 1e-9) text += " Achtung: Von dieser Charge sind dort nur noch " + mengeText(Math.max(0, amLager)) + " " + ein
+      + " am Lager, der Bestand wird danach negativ.";
+  } else text += " Es gab dazu keine Lagerbuchung.";
+  const offenWieder = b.status === "abgeschlossen";
+  if (offenWieder) text += " Die Bestellung ist abgeschlossen und geht wieder auf offen.";
+  if (!(await alt.nachfragen({ titel: "Wareneingang löschen", gefahr: true, bestaetigen: "Löschen", text }))) return false;
+  let rest = null;
+  await tun(async () => {
+    if (z.bew) await loeschen("erp_bewegungen", z.bew.id);
+    else {
+      const frischP = d.posMap.get(p.id) || p;
+      // Gleicher Eingang über den Schlüssel k, ältere ohne k über Zeitpunkt, Menge und Lieferschein
+      const gleich = (e) => (z.rmE.k ? e.k === z.rmE.k : !e.k && e.am === z.rmE.am && zahl(e.menge) === zahl(z.rmE.menge) && (e.ls || "") === (z.rmE.ls || ""));
+      const alle = rmEingaenge(frischP);
+      const k = alle.findIndex(gleich);
+      if (k < 0) throw new Error("Dieser Wareneingang ist schon weg.");
+      rest = alle.filter((_, j) => j !== k);
+      await aendern("erp_positionen", p.id, { daten: { ...(frischP.daten || {}), eingaenge_rm: rest } });
+    }
+    if (offenWieder) await aendern("erp_belege", b.id, { status: "offen" });
+  }, "Wareneingang gelöscht.");
+  erpGeaendert("bestellung", false);
+  return rest;
 }
 
 // ---------- Lieferplan statt Einzel/Rahmen (seit 1.1191.0) ----------
@@ -2236,9 +2287,12 @@ export function abrufVerteilung(d, p, liste) {
   // Lieferungen aus dem Gewatec ohne Gegenstück im HOFER-ERP (seit 1.1070.0); bei Bestellungen dazu
   // die Wareneingänge im HOFER-ERP (seit 1.1220.0)
   // Rohmaterial-Eingänge ohne Lagerbuchung (seit 1.1221.0) gibt es nur an Bestellpositionen
-  if (istBestellPos(d, p)) frei += p.id ? gebucht(d, p.id, "eingang") : 0;
+  // Im Bearbeiten fehlt der Position beleg_id, dann über die gespeicherte Position (sonst fehlten dort die
+  // gebuchten Wareneingänge in Offen, gefunden 1.1268.0)
+  const bp = istBestellPos(d, p.beleg_id ? p : (p.id && d.posMap.get(p.id)) || p);
+  if (bp) frei += p.id ? gebucht(d, p.id, "eingang") : 0;
   frei += rmGeliefert(p);
-  frei += gwGeliefert(d, p, istBestellPos(d, p) ? [] : undefined);
+  frei += gwGeliefert(d, p, bp ? [] : undefined);
   // Im Gewatec erledigte Fälligkeiten (erledigt, seit 1.1070.0) zuerst: sie gelten als ganz geliefert und
   // nehmen, was im Gewatec darauf geliefert wurde (geliefert); Mehrlieferung bleibt Überlieferung wie im
   // Gewatec und deckt keine offene Fälligkeit (2026006819: 2 × 260 auf 2 × 250, die 500 bleiben offen)
