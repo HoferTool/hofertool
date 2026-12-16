@@ -2773,3 +2773,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 ## 1.1276.1 (16. Dezember 2026)
 
 Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung beginnen rund 1 cm (28 pt) höher, näher am Briefkopf (`oben` 49 statt 77, Höhe 194 statt 222 in `lsDrucken`, `formulare.js`); Folgeseiten beginnen entsprechend ebenfalls 1 cm höher. Wunsch Patrick: „ca. 1cm weiter oben anfangen“. Test `erp_ls_mehrseitig.py` angepasst.
+- 1.1277.0 (16. Dezember 2026, Patrick: Lieferplan Liste enger, gemeint war der Druck „Offene Lieferungen“): Zeilen 5,4 statt 6,6 mm, Abstand zwischen Kunden 1,5 statt 4 mm, Kundenzeile knapper; Schreiblinien bleiben. Prüfstand `erp_lieferplan_liste_eng.py`.

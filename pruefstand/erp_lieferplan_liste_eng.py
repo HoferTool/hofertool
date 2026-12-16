@@ -48,6 +48,14 @@ with sync_playwright() as p:
         pruefe(max(hs) <= grenze, "Zeilen eng (%s px)" % hs)
         if name == "iPad": pruefe(min(hs) >= 31, "auf dem iPad antippbar (%s px)" % hs)
         pg.screenshot(path="/tmp/lp-liste-%s.png" % name)
+        if name == "PC":
+            # Druck „Offene Lieferungen“ enger (1.1277.0): Zeilen höchstens 5,5 mm (vorher 6,6 mm)
+            with pg.expect_popup() as pop:
+                pg.click(f + " [data-logi-lp-drucken]")
+            dr = pop.value; dr.evaluate("window.print = function(){}"); dr.wait_for_timeout(600)
+            zh = dr.evaluate("[...document.querySelectorAll('tr.z')].map(function(t){return t.getBoundingClientRect().height*25.4/96})")
+            pruefe(zh and max(zh) <= 5.6, "Druckzeilen eng (%s mm)" % [round(x, 1) for x in zh])
+            dr.screenshot(path="/tmp/lp-druck.png")
         br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

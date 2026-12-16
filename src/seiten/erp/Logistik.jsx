@@ -152,6 +152,8 @@ function lieferplanDrucken(d, liste, von, bis) {
     + "<col style='width:20mm'><col style='width:18mm'><col style='width:30mm'><col style='width:31mm'></colgroup>"
     + "<thead><tr><th class='t'>Termin</th><th>Auftr. Nr</th><th>Artikel</th><th>Art. Nr.</th><th>Lagerort</th><th class='r'>Lag. Best.</th>"
     + "<th class='r'>Menge</th><th class='m'>Rüstmenge</th><th class='m'>Verpackung</th></tr></thead><tbody></tbody></table>";
+  // 1.1277.0 enger in der Höhe (Patrick 16. Dezember 2026): Zeilen 5,4 statt 6,6 mm, weniger Abstand
+  // zwischen den Kunden; die Linien für Rüstmenge und Verpackung bleiben zum Schreiben gross genug.
   // Seitenaufteilung im Druckfenster: Block für Block anhängen; passt er nicht mehr, neue Seite.
   // Ein Kunde, der allein länger als eine Seite ist, wird zeilenweise geteilt (Kunde oben wiederholt).
   const teilen = "(function(){var B=" + JSON.stringify(bloecke).replace(/</g, "\\u003c") + ",K=" + JSON.stringify(kopf).replace(/</g, "\\u003c") + ";"
@@ -178,11 +180,11 @@ function lieferplanDrucken(d, liste, von, bis) {
     + ".kopf .snr{width:34mm;font-size:10pt}.kopf .druck{width:52mm;font-size:10pt}"
     + "table.ol{width:100%;border-collapse:collapse;table-layout:fixed}"
     + "table.ol thead th{border-bottom:1px solid #111;text-align:left;padding:2mm 1.5mm 1mm;font-size:10.5pt;font-weight:700;white-space:nowrap}"
-    + "tr.z td{height:6.6mm}table.ol td{padding:1.3mm 1.5mm 0.9mm;vertical-align:bottom;line-height:1.3;white-space:nowrap}"
+    + "tr.z td{height:5.4mm}table.ol td{padding:0.5mm 1.5mm 0.3mm;vertical-align:bottom;line-height:1.15;white-space:nowrap}"
     + ".t{padding-left:5mm!important}.ab{overflow:hidden;text-overflow:ellipsis}.r{text-align:right!important}.m{text-align:center!important}"
-    + ".kunde td{font-weight:700;font-size:12.5pt;padding:2mm 1.5mm 0.5mm 2.5mm}.knr{display:inline-block;width:15mm}"
-    + ".abst td{height:4mm;padding:0}"
-    + ".linie{display:block;border-bottom:1px solid #111;height:5mm;margin:0 1mm 0 2mm}"
+    + ".kunde td{font-weight:700;font-size:12.5pt;padding:1.2mm 1.5mm 0.2mm 2.5mm}.knr{display:inline-block;width:15mm}"
+    + ".abst td{height:1.5mm;padding:0}"
+    + ".linie{display:block;border-bottom:1px solid #111;height:4.2mm;margin:0 1mm 0 2mm}"
     + ".test{color:#b00;font-weight:bold;text-align:center;margin:3mm}"
     + "</style></head><body><div id='blatt'></div>"
     + "<script>" + teilen + "</script></body></html>";
