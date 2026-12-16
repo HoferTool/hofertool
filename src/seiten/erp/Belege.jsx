@@ -2647,7 +2647,15 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
 export async function unterlieferungAbschliessen(d, b, ab, alleDazu) {
   const von = (alt.meinName && alt.meinName()) || "";
   for (const { p } of ab) {
-    await aendern("erp_positionen", p.id, { daten: { ...(p.daten || {}), erledigt_unter: { am: new Date().toISOString(), von } } });
+    // daten frisch aus der Datenbank: kurz vorher kann der Wareneingang (eingaenge_rm, „Direkt zum nächsten ZA“)
+    // hineingeschrieben worden sein. Mit dem alten Stand überschrieb der Abschluss den eben gebuchten Eingang
+    // wieder (16. Dezember 2026, Bestellung 2026008771: Eingang 12'680 Stk verschwunden).
+    let daten = p.daten || {};
+    try {
+      const r = await alt.zeitlimit(alt.db.from("erp_positionen").select("daten").eq("id", p.id), 10000, "Position lesen");
+      if (!r.error && r.data && r.data[0]) daten = r.data[0].daten || {};
+    } catch (e) { /* mit dem Stand im Fenster weiter */ }
+    await aendern("erp_positionen", p.id, { daten: { ...daten, erledigt_unter: { am: new Date().toISOString(), von } } });
   }
   const zuIds = new Set(ab.map((x) => x.p.id));
   const dazu = new Map((alleDazu || []).map((x) => [x.p.id, x.dazu]));
@@ -2696,7 +2704,10 @@ export function EingangFenster({ d, b, zu, fertig }) {
         const e = { k: (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), datum: heuteOrt(), menge: zahl(x.menge),
           ls: x.charge.trim(), von: (alt.meinName && alt.meinName()) || "", am: new Date().toISOString(), direkt: true,
           ...(x.lief.trim() ? { lief: x.lief.trim() } : {}) };
-        await aendern("erp_positionen", x.p.id, { daten: { ...pd, eingaenge_rm: rmEingaenge(x.p).concat([e]) } });
+        const neu = { ...pd, eingaenge_rm: rmEingaenge(x.p).concat([e]) };
+        await aendern("erp_positionen", x.p.id, { daten: neu });
+        // Den neuen Stand mitführen, damit ein Abschluss mit Unterlieferung ihn nicht überschreibt
+        x.p = { ...x.p, daten: neu };
         continue;
       }
       await buchen({ artikel_id: x.p.artikel_id, idx: posIdx(d, x.p), lager_id: x.lagerId, charge: x.charge.trim(), menge: zahl(x.menge), art: "eingang",
