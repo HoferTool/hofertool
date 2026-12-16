@@ -2953,13 +2953,16 @@ function FibuBereich({ d, neu }) {
   );
 }
 
+// Offen = weder exportiert noch bewusst „nicht in die Fibu“ gesetzt. fibu_nie gibt es seit 1.1261.0
+// für falsche alte Rechnungen (Patrick 16. Dezember 2026, RE 2025008903), ohne ein Fibu-Datum vorzutäuschen.
+const fibuOffen = (b) => !(b.daten || {}).fibu_am && !(b.daten || {}).fibu_nie;
 export function Fibu({ d, neu }) {
   const [alle, setAlle] = useState(false);
   const liste = d.belege.filter((b) => (b.typ === "rechnung" || b.typ === "gutschrift") && b.status !== "storniert")
     // Offen = noch nicht in der Fibu. Der Status zählt hier nicht: Rechnungen aus dem Gewatec-Abgleich
     // kommen als „abgeschlossen“ an und fehlten sonst in der Liste, obwohl sie noch nie exportiert
     // wurden (Patrick 16. Dezember 2026, RE 2026009638 „Nichts zu exportieren“).
-    .filter((b) => alle || !(b.daten || {}).fibu_am);
+    .filter((b) => alle || fibuOffen(b));
   const [an, setAn] = useState(() => new Set());
   const gewaehlt = liste.filter((b) => an.has(b.id));
   const exportieren = async () => {
@@ -2986,6 +2989,16 @@ export function Fibu({ d, neu }) {
     alt.meldung(gewaehlt.length + " Belege exportiert." + wo, "gut");
     setAn(new Set()); neu();
   };
+  // Umschalten: gewählte offene Belege „nie in die Fibu“, schon so markierte wieder offen
+  const nieExportieren = async () => {
+    for (const b of gewaehlt) {
+      const da = { ...(b.daten || {}) };
+      if (da.fibu_nie) delete da.fibu_nie; else da.fibu_nie = new Date().toISOString();
+      await aendern("erp_belege", b.id, { daten: da });
+    }
+    alt.meldung(gewaehlt.length + " Belege umgestellt.", "gut");
+    setAn(new Set()); neu();
+  };
   const [ordner, setOrdner] = useState([]);
   useEffect(() => { if (kannOrdner) fibuOrdnerHolen().then(setOrdner); }, []);
   const ordnerWaehlen = async (i) => {
@@ -2998,7 +3011,9 @@ export function Fibu({ d, neu }) {
       <div className="karte karte--hinweis"><p><b>Schnittstelle Infoniqa:</b> Der Export schreibt eine TAF-Datei (z.B. 261203.taf) wie bisher das Gewatec:
         Kunden ausserhalb der Schweiz ohne MWST (Exp0), Rechnungen in Fremdwährung auf Konto 1105. Die Datei in Infoniqa einlesen.</p></div>
       <div className="mat-kopf">
-        <button className="knopf" onClick={() => setAn(new Set(liste.filter((b) => !(b.daten || {}).fibu_am).map((b) => b.id)))}>Alle offenen wählen</button>
+        <button className="knopf" onClick={() => setAn(new Set(liste.filter(fibuOffen).map((b) => b.id)))}>Alle offenen wählen</button>
+        <button className="knopf knopf--still" data-erp-fibu-nie="" disabled={!gewaehlt.length} title="Gewählte Belege nie exportieren (z.B. falsche Rechnung); mit „Auch schon exportierte“ wieder sichtbar und umkehrbar"
+          onClick={() => tun(nieExportieren)}>Nicht in die Fibu ({gewaehlt.length})</button>
         <button className="knopf knopf--haupt" data-erp-aktion="fibu" onClick={() => tun(exportieren)}>Export erstellen ({gewaehlt.length})</button>
         <label className="feld-haken"><input type="checkbox" checked={alle} onChange={(e) => setAlle(e.target.checked)} /><span>Auch schon exportierte</span></label>
       </div>
@@ -3012,7 +3027,7 @@ export function Fibu({ d, neu }) {
         zeilen={liste.map((b) => ({ key: b.id,
           zellen: [<input type="checkbox" checked={an.has(b.id)} onChange={(e) => setAn((s) => { const n = new Set(s); if (e.target.checked) n.add(b.id); else n.delete(b.id); return n; })} />,
             <b>{BELEGTYP[b.typ].kurz} {b.nr}</b>, datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)),
-            chf((b.typ === "gutschrift" ? -1 : 1) * belegSumme(d, b).brutto), (b.daten || {}).fibu_am ? datumText(b.daten.fibu_am) : "offen"] }))} />
+            chf((b.typ === "gutschrift" ? -1 : 1) * belegSumme(d, b).brutto), (b.daten || {}).fibu_am ? datumText(b.daten.fibu_am) : (b.daten || {}).fibu_nie ? "nicht in Fibu" : "offen"] }))} />
     </>
   );
 }

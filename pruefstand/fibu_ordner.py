@@ -49,6 +49,14 @@ with sync_playwright() as p:
     pruefe("Infoniqa" in pg.inner_text("[data-erp-fibu-ordner='1']") and "Kopie" in pg.inner_text("[data-erp-fibu-ordner='2']"), "beide Ordner angezeigt")
     # Rechnung aus dem Gewatec-Abgleich („abgeschlossen“, ohne Fibu-Datum) steht trotzdem unter den offenen
     pruefe("2026000002" in pg.inner_text("body"), "abgeschlossene RE ohne Fibu-Datum wird angeboten")
+    # „Nicht in die Fibu“: zweite Rechnung verschwindet aus den offenen, ohne Fibu-Datum
+    pg.locator("tbody tr", has_text="2026000002").locator("input[type=checkbox]").check(); pg.click("[data-erp-fibu-nie]"); pg.wait_for_timeout(800)
+    b2 = [x for x in pg.evaluate("TEST.daten.erp_belege") if x["id"] == "b2"][0]
+    pruefe("2026000002" not in pg.inner_text("tbody") and b2["daten"].get("fibu_nie") and not b2["daten"].get("fibu_am"), "nicht in die Fibu gesetzt")
+    pg.locator("text=Auch schon exportierte").click(); pg.wait_for_timeout(300)
+    pg.locator("tbody tr", has_text="2026000002").locator("input[type=checkbox]").check(); pg.click("[data-erp-fibu-nie]"); pg.wait_for_timeout(800)
+    pg.locator("text=Auch schon exportierte").click(); pg.wait_for_timeout(300)
+    pruefe("2026000002" in pg.inner_text("tbody"), "wieder offen nach zweitem Klick")
     # erste Rechnung exportieren
     pg.locator("tbody input[type=checkbox]").first.check(); pg.wait_for_timeout(200)
     pg.click("[data-erp-aktion='fibu']"); pg.wait_for_timeout(1000)
