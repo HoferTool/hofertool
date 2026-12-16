@@ -20501,3 +20501,7 @@ body.dunkel .interne-links__nur, body.dunkel .interne-links__nur * { color: #ff8
 .ph-haken__ok { flex: none; color: #2b8a3e; font-weight: 700; font-size: 1.2em; }
 .ph-haken--fertig .ph-haken__text { font-weight: 400; opacity: .7; }
 .ph-fenster .ph-haken .ph-dateien { margin-left: 0; }
+
+/* Rechnungen aus Lieferscheinen: noch nicht geliefert (Lieferdatum nach heute, seit 1.1260.0) */
+.erp-ls-zukunft { color: #b45309; font-weight: 600; }
+body.dunkel .erp-ls-zukunft { color: #fbbf24 !important; }

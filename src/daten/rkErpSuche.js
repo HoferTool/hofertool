@@ -144,7 +144,7 @@ async function belegeZuTreffern(belege, nurArtikelIds) {
         const fa = faAusCharge((lsPos && (lsPos.daten || {}).charge) || pd.charge);
         if (fa) f.fa_nr = fa;
       }
-      if (ls) { f.lieferschein = s(ls.nr); f.lieferdatum = tag(ls.datum); f.menge_geliefert = zahl(lsPos.menge); }
+      if (ls) { f.lieferschein = s(ls.nr); f.lieferdatum = tag((ls.daten || {}).lieferdatum || ls.datum); f.menge_geliefert = zahl(lsPos.menge); }
       if (au) {
         f.auftrag = s(au.nr) + (auPos && auPos.pos ? " / " + auPos.pos : "");
         if (auPos) f.bestellt = zahl(auPos.menge);

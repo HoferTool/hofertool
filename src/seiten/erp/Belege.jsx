@@ -24,7 +24,7 @@ import {
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
-  belegNebenkosten, eingegangen, istBestellPos, rmEingaenge, rmGeliefert,
+  belegNebenkosten, eingegangen, istBestellPos, rmEingaenge, rmGeliefert, lsLieferdatum,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -44,6 +44,8 @@ import { PreisFeld } from "./PreisVorschlag.jsx";
 import { BelegVerlauf, useErsteller } from "./BelegVerlauf.jsx";
 
 const heute = () => new Date().toISOString().slice(0, 10);
+// Heute nach Ortszeit (Lieferdatum-Vorschlag: kurz nach Mitternacht nicht noch der Vortag wie in UTC)
+const heuteOrt = () => { const t = new Date(); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); };
 const mitPreis = (typ) => typ !== "lieferschein" && typ !== "fertigung";
 const lagerText = (d, id) => lagerName(d.lagerMap.get(id));
 
@@ -825,7 +827,8 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
     ? <KopfFelder d={d} kopf={kopf} setKopf={setKopf} setDaten={setDaten} teil="oben" art={artJetzt} />
     : <>
       <KF label="Nummer" nurLesen wert={<b>{b.nr}</b>} />
-      <KF label="Datum" nurLesen wert={datumText(b.datum)} />
+      <KF label={typ === "lieferschein" ? "Erstellt am" : "Datum"} nurLesen wert={datumText(b.datum)} />
+      {typ === "lieferschein" && <KF label="Lieferdatum" nurLesen wert={<b data-erp-wert-lieferdatum="">{datumText(lsLieferdatum(b))}</b>} />}
       {typ !== "fertigung" && <KF label={t.partner === "lieferant" ? "Lieferant" : "Kunde"} nurLesen wert={partnerText(partner)} menue={partnerMenue} />}
       {(typ === "auftrag" || typ === "bestellung") && <KF label="Art" nurLesen wert={(kopf.art === "rahmen" ? "Rahmen" : "Einzel") + (typ === "bestellung" ? "bestellung" : "auftrag")} />}
       <KF label="Stand" nurLesen wert={<span className={"erp-schild " + stand[1]}>{stand[0]}</span>} />
@@ -1059,7 +1062,9 @@ function KopfFelder({ d, kopf, setKopf, setDaten, teil, art }) {
     {/* Beim Auftrag steht das Bestelldatum vorne und „Datum“ hinten vor „Ihre Bestellung“ (Patrick, 12. Dezember 2026) */}
     {typ === "auftrag"
       ? <KF label="Bestelldatum" name="ihre_datum" typ="datum" wert={kopf.daten.ihre_datum} setzen={(w) => setDaten("ihre_datum", w)} />
-      : <KF label="Datum" typ="datum" name="datum" wert={kopf.datum} setzen={setK("datum")} />}
+      : <KF label={typ === "lieferschein" ? "Erstellt am" : "Datum"} typ="datum" name="datum" wert={kopf.datum} setzen={setK("datum")} />}
+    {typ === "lieferschein" && <KF label="Lieferdatum" typ="datum" name="lieferdatum" wert={kopf.daten.lieferdatum || kopf.datum}
+      setzen={(w) => setDaten("lieferdatum", w)} />}
     {/* Keine Wahl mehr: eine Fälligkeit „auf Abruf“ im Lieferplan macht Rahmen (seit 1.1191.0) */}
     {mitLp(typ) && <KF label="Art" nurLesen wert={(art === "rahmen" ? "Rahmen" : "Einzel") + (typ === "bestellung" ? "bestellung" : "auftrag")} />}
     {typ === "bestellung" && <KF label="Bestellart" name="bestellart" wert={kopf.daten.bestellart || ""} setzen={(w) => setDaten("bestellart", w)}
@@ -2276,7 +2281,9 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
     // Hinzufügen aus dem bestehenden Lieferschein vorgeschlagen, Kosten und Porto dort leer: sie werden addiert
     endverpackung: zuLs ? String(((zuLs.daten || {}).endverpackung) || "") : "",
     versand: String(((zuLs || b).daten || {}).versand || (!zuLs && ((d.partnerMap.get(b.partner_id) || {}).daten || {}).versand) || ""),
-    verp_kosten: "", porto: "", gewicht_brutto: zuLs ? String(((zuLs.daten || {}).gewicht_brutto) || "") : "" }));
+    verp_kosten: "", porto: "", gewicht_brutto: zuLs ? String(((zuLs.daten || {}).gewicht_brutto) || "") : "",
+    // Lieferdatum (seit 1.1260.0): Lieferscheine werden teils im Voraus erstellt; vorgeschlagen ist heute
+    lieferdatum: heuteOrt() }));
   const vsSetzen = (k, v) => setVs((x) => ({ ...x, [k]: v }));
   const setzen = (i, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, [name]: v } : x)));
   const teilSetzen = (i, k, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, teile: x.teile.map((t, m) => (m === k ? { ...t, [name]: v } : t)) } : x)));
@@ -2309,6 +2316,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
         if (je.get(t.charge) > e[2].menge + 1e-9) throw new Error("Position " + x.p.pos + ": nur " + mengeText(e[2].menge) + " an Lager in Charge " + e[2].charge + ".");
       }
     }
+    if (!zuLs && !/^\d{4}-\d{2}-\d{2}$/.test(String(vs.lieferdatum || ""))) throw new Error("Lieferdatum eingeben.");
     setLaeuft(true);
     await gewichtFragen(wahl.map((x) => x.p));
     const ls = zuLs || await einfuegen("erp_belege", { typ: "lieferschein", nr: naechsteBelegNr(d, "lieferschein"), partner_id: b.partner_id,
@@ -2395,6 +2403,8 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
           </div>);
       })}
       {!zuLs && <div className="erp-formular erp-ls-versand" data-erp-ls-versand="">
+        <Feld f={{ name: "lieferdatum", label: "Lieferdatum", typ: "datum" }} wert={vs.lieferdatum} setzen={(v) => vsSetzen("lieferdatum", v)} />
+        {vs.lieferdatum && vs.lieferdatum !== heuteOrt() && <p className="klein" data-erp-ls-lieferdatum-hinweis="">Erstellt heute, geliefert am {datumText(vs.lieferdatum)}.</p>}
         <Feld f={{ name: "verpackung", label: "Verpackung (Vorschrift)" }} wert={vs.verpackung} setzen={(v) => vsSetzen("verpackung", v)} />
         <Feld f={{ name: "endverpackung", label: "Endverpackung (gedruckt)", platzhalter: "z.B. 1 EW Palette 80x60x50cm" }} wert={vs.endverpackung} setzen={(v) => vsSetzen("endverpackung", v)} />
         <Feld f={{ name: "verp_kosten", label: "Verpackungskosten CHF" }} wert={vs.verp_kosten} setzen={(v) => vsSetzen("verp_kosten", v)} />
@@ -2674,8 +2684,12 @@ function lsAuftragsPos(d, lp) {
 function AusLsFenster({ d, zu, neu }) {
   // nach Datum, am selben Tag nach Nummer: die Positionen der Sammelrechnung kommen in Lieferschein-Reihenfolge
   // wie im Gewatec (vorher am selben Tag rückwärts, Testdurchlauf 13. Dezember 2026)
-  const liste = lsOffen(d).sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || String(a.nr).localeCompare(String(b.nr)));
-  const [an, setAn] = useState(() => new Set(liste.map((b) => b.id)));
+  // Seit 1.1260.0 nach Lieferdatum (Patrick 16. Dezember 2026: „in der liste für die rechnungserstellung muss ich
+  // das lieferdatum sehen, damit ich entscheiden kann, was ich verrechne“). Noch nicht gelieferte (Lieferdatum
+  // nach heute) sind nicht vorgewählt.
+  const heuteT = heuteOrt();
+  const liste = lsOffen(d).sort((a, b) => lsLieferdatum(a).localeCompare(lsLieferdatum(b)) || String(a.nr).localeCompare(String(b.nr)));
+  const [an, setAn] = useState(() => new Set(liste.filter((b) => !(lsLieferdatum(b) > heuteT)).map((b) => b.id)));
   // Sammelrechnung für diesen Lauf, auch wenn der Kunde im Stamm keine hat: im Gewatec hat man je Faktura-Lauf
   // gewählt; Faulhaber, USM, Glutz u. a. bekamen dort Sammelrechnungen, im Stamm ist aber bei keinem Kunden
   // „Sammelrechnung“ gesetzt (Testdurchlauf 13. Dezember 2026)
@@ -2736,7 +2750,7 @@ function AusLsFenster({ d, zu, neu }) {
           ...(gws.length ? { gw_ls: gws.map((g) => g.nr) } : {}),
           // Liste der Lieferscheine nur zum Anzeigen, nicht als Nachtext: jede Position nennt ihren Lieferschein
           // schon („Unsere AB … / Lieferschein … vom …“), die Gewatec-Rechnung hat keine solche Zeile
-          ls_liste: "Lieferschein " + teil.map((x) => (x.ls || x.g).nr + " vom " + datumText((x.ls || x.g).datum)).join(", ") } });
+          ls_liste: "Lieferschein " + teil.map((x) => (x.ls || x.g).nr + " vom " + datumText(x.ls ? lsLieferdatum(x.ls) : x.g.datum)).join(", ") } });
       // Damit die nächste Nummer weiterzählt, ohne neu zu laden
       d2 = { ...d2, belege: d2.belege.concat([re]) };
       neueIds.push(re.id);
@@ -2800,7 +2814,10 @@ function AusLsFenster({ d, zu, neu }) {
         return (
           <label key={ls.id} className="feld-haken erp-wahlzeile" data-erp-lswahl={ls.nr}>
             <input type="checkbox" checked={an.has(ls.id)} onChange={(e) => umschalten(setAn, ls.id, e.target.checked)} />
-            <span><b>{ls.nr}</b> {datumText(ls.datum)} · {partnerText(p)} {(p.daten || {}).sammel ? "(Sammelrechnung)" : ""}<br />
+            <span><b>{ls.nr}</b> · Lieferdatum <b data-erp-lswahl-lieferdatum="">{datumText(lsLieferdatum(ls))}</b>
+              {lsLieferdatum(ls) > heuteT && <span className="erp-ls-zukunft" data-erp-ls-zukunft=""> noch nicht geliefert</span>}
+              {lsLieferdatum(ls) !== String(ls.datum || "").slice(0, 10) && <small> (erstellt {datumText(ls.datum)})</small>}
+              {" · "}{partnerText(p)} {(p.daten || {}).sammel ? "(Sammelrechnung)" : ""}<br />
               <small>{(d.posJe.get(ls.id) || []).map((x) => mengeText(x.menge) + " × " + artikelText(d.artikelMap.get(x.artikel_id))).join(", ")}</small></span>
           </label>);
       }) : <p data-erp-ls-alle="">Alle Lieferscheine aus dem Hofer ERP sind verrechnet.</p>}

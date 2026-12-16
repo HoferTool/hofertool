@@ -354,6 +354,7 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 - **Briefkopf 5 mm unter der Blattkante** (1.997.0): Drucker schneiden sonst ab; `BRIEF_OBEN` in src/teile/briefkopf.js.
 
 - **Rechnung aus Gewatec-Lieferscheinen** (1.998.0, Patrick 1. Dezember 2026): offene Gewatec-LS (erp_belege_gewatec, erledigt = false) sind in „Rechnung anlegen“ wählbar, nicht vorgewählt; verrechnete merkt `daten.gw_ls` der Rechnung.
+- **Lieferdatum beim Lieferschein** (1.1260.0, Patrick 16. Dezember 2026): `datum` = Erstellungsdatum, `daten.lieferdatum` = Lieferdatum (Vorschlag beim Erstellen heute, überschreibbar; fehlt es, gilt `datum`, Helfer `lsLieferdatum`). Gedruckt wird als „Datum“ das Lieferdatum. In „Rechnungen aus Lieferscheinen“ steht das Lieferdatum, künftige sind nicht vorgewählt. Im Gewatec ist `Lieferscheindatum` das Lieferdatum und das Feld `Lieferdatum` das Erstellungsdatum (immer gleich oder früher); alte abgeschlossene Gewatec-LS blieben unverändert.
 
 - **Offener Punkt: Pool-Rechner auf VM** (Patrick 1. Dezember 2026): Aufgabe „HoferTool“ (Drucken, Dokumente-Pool, Zeichnungen …) später von PCWIN-10PLANBÜR auf hof-chso-app01 umziehen (dort liegen die PDFMAILER-Drucker); erst wenn keine Leute ohne VM-Zugriff mehr am Aufbau arbeiten. Excel-Einrichtblätter brauchen Excel auf app01.
 

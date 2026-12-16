@@ -22,7 +22,7 @@ import { abrufVerteilung } from "./Belege.jsx";
 import { agArt } from "../../daten/faStand.js";
 import qrcode from "qrcode-generator";
 import { adresseText, chf, zahl, datumText, mengeText, terminText, belegSumme, artikelIdxText, posIdx, posPe,
-  posBetrag, kwText, hauptAdresse, auftragsPosVon, lsPositionenZu, BELEGTYP, unterpos, upBetrag, gwLieferungen, identNr } from "../../daten/erp.js";
+  posBetrag, kwText, hauptAdresse, auftragsPosVon, lsPositionenZu, BELEGTYP, unterpos, upBetrag, gwLieferungen, identNr, lsLieferdatum } from "../../daten/erp.js";
 
 const esc = (t) => alt.esc(t == null ? "" : String(t));
 const n = (v) => { const m = /-?\d[\d']*(?:[.,]\d+)?/.exec(String(v ?? "")); return m ? Number(m[0].replace(/'/g, "").replace(",", ".")) || 0 : 0; };
@@ -711,7 +711,7 @@ function reDruckenBlatt(d, b) {
       + "<tr><td style='padding:3pt 0 0 3pt'>" + (i + 1) + ".0</td><td colspan='7' style='padding:3pt 0 0 15pt'>"
       + (ihre ? "Ihre Bestellung " + esc(ihre) + (ihreDat ? " v. " + datumText(ihreDat) : "") + (abd.zeichen ? "  " + esc(abd.zeichen) : "") + "<br>" : "")
       + (bem ? "Bemerkung:<span style='display:inline-block;width:12pt'></span>" + esc(bem) + "<br>" : "")
-      + (ab || ls ? "<b>" + [ab ? "Unsere AB " + nrPos(ab, ap.pos) : "", ls ? "Lieferschein " + nrPos(ls, lp.pos) + " vom " + datumText(ls.datum) : ""].filter(Boolean).join(" / ") + "</b>" : "")
+      + (ab || ls ? "<b>" + [ab ? "Unsere AB " + nrPos(ab, ap.pos) : "", ls ? "Lieferschein " + nrPos(ls, lp.pos) + " vom " + datumText(lsLieferdatum(ls)) : ""].filter(Boolean).join(" / ") + "</b>" : "")
       + "</td></tr>"
       + "<tr><td></td><td class='r b nw' style='padding-top:8pt'>" + mengeText(x.menge) + " " + esc(x.einheit || "Stk") + "</td><td></td>"
       + "<td style='padding-top:8pt'>" + esc(ai.titel) + "</td><td class='r nw' style='padding-top:8pt'>" + chf(x.preis).replace(".", ",") + "</td><td></td>"
@@ -767,7 +767,7 @@ function lsDruckenBlatt(d, b) {
   const bd = b.daten || {};
   const { p, an, tel, fax } = partnerInfo(d, b, bd.anschrift || bd.rechnung_an);
   const sb = sachbearbeiter();
-  platz = { nr: b.nr, datum: datumText(b.datum), name: sb.name, kunde: (d.partnerMap.get(b.partner_id) || {}).name || "" };
+  platz = { nr: b.nr, datum: datumText(lsLieferdatum(b)), name: sb.name, kunde: (d.partnerMap.get(b.partner_id) || {}).name || "" };
   const pos = d.posJe.get(b.id) || [];
   // Bis zu diesem Lieferschein geliefert: frühere Lieferscheine derselben Auftragsposition und dieser
   const vorher = (lb) => lb.id === b.id || String(lb.datum || "") < String(b.datum || "")
@@ -838,7 +838,7 @@ function lsDruckenBlatt(d, b) {
     titel: "Lieferschein " + b.nr,
     kopf: {
       titel: "Lieferschein", codes: schalter("ls", "codes") ? [b.nr, p.nr] : null, codeX: 105, oben: 77, hoehe: 222, kl: 97, kc: 12,
-      links: [["Lieferschein-Nr.", b.nr, "wert"], ["Datum", datumText(b.datum)], ["Sachbearbeiter", sb.name], ["Telefon", sb.tel], ["Telefax", sb.fax], ["E-Mail", sb.mail]],
+      links: [["Lieferschein-Nr.", b.nr, "wert"], ["Datum", datumText(lsLieferdatum(b))], ["Sachbearbeiter", sb.name], ["Telefon", sb.tel], ["Telefax", sb.fax], ["E-Mail", sb.mail]],
       adresse: adresseText(an), rechtsOben: 82, rl: 85, rc: 11,
       rechts: [["Kundennummer", p.nr], ["Telefon", tel], ["Telefax", fax]],
       nach: { y: 204, html: text("ls", "intro") || "" },

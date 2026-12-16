@@ -304,6 +304,12 @@ export function artikelIdxText(a, idx) {
   return artikelText({ ...a, idx: idx == null ? a.idx : idx });
 }
 export function partnerText(p) { return p ? p.nr + " " + p.name : "–"; }
+// Lieferdatum eines Lieferscheins (seit 1.1260.0, Patrick 16. Dezember 2026: „im gewatec hatten wir bei der
+// lieferscheinerstellung ein erstellungsdatum und ein lieferdatum … lieferscheine zum voraus erstellen“).
+// „datum“ bleibt das Erstellungsdatum, das Lieferdatum steht in daten.lieferdatum; ohne eigenes gilt das Datum.
+export function lsLieferdatum(b) {
+  return String(((b && b.daten) || {}).lieferdatum || (b && b.datum) || "").slice(0, 10);
+}
 export function datumText(iso) {
   if (!iso) return "";
   const [j, m, t] = String(iso).slice(0, 10).split("-");
