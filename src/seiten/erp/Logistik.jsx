@@ -334,7 +334,7 @@ function WareneingangZa({ d, neu }) {
         <h2 className="logi-funktion__titel">Wareneingang ZA extern</h2>
         <Suche wert={suche} setzen={setSuche} platzhalter="Bestellung, Lieferant, Artikel …" />
       </div>
-      <p className="klein">Zeile antippen bucht den Wareneingang: Menge, Charge und Lagerplatz eingeben. Die Bestellnummer öffnet die Bestellung.</p>
+      <p className="klein">Zeile antippen bucht den Wareneingang: Menge, Charge und Lagerplatz eingeben. Lagerart «Direkt zum nächsten ZA» braucht keinen Lagerplatz und bucht nichts ins Lager. Die Bestellnummer öffnet die Bestellung.</p>
       <Tabelle lager={d} kopf={["Fällig", "Bestellung", "Lieferant", "Artikel", "Bestellt", "Eingegangen", "Offen", "Zertifikat / Prüfbericht"]}
         leer="Keine offenen Bestellungen ZA extern."
         zeilen={liste.map(({ b, p, ein, offen }) => ({

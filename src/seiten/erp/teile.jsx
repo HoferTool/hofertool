@@ -8,7 +8,7 @@ import { useListeFixiert } from "../../teile/listeFixiert.js";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { briefBlatt } from "../../teile/briefkopf.js";
 import { adresseText, chf, datumText, mengeText, terminText, belegSumme, BELEGTYP, artikelText, artikelIdxText, posIdx, posPe, posBetrag, peKurz, kwText, folgePositionen,
-  HOFER_LAGERARTEN, istHoferLager, lagerFuer, lagerName, lagerplatzId, bestand, hauptAdresse } from "../../daten/erp.js";
+  HOFER_LAGERARTEN, istHoferLager, lagerFuer, lagerName, lagerplatzId, bestand, hauptAdresse, DIREKT_ZA } from "../../daten/erp.js";
 
 // Felder eines Arbeitsgangs (Arbeitsplan beim Artikel und Fenster Arbeitsplan)
 export const AG_FELDER = [
@@ -73,14 +73,17 @@ export async function lagerAus(d, artikel, w, ohnePlatz) {
   return w.lager || null;
 }
 
-export function LagerEingabe({ d, artikel, w, setzen, id, ohnePlatz }) {
+// direkt: Wareneingang ZA extern bietet zusätzlich „Direkt zum nächsten ZA“ an; dann gibt es keinen Lagerplatz
+export function LagerEingabe({ d, artikel, w, setzen, id, ohnePlatz, direkt }) {
   if (istHofer(artikel)) {
     const liste = "erp-lplaetze-" + (id || "x");
     const plaetze = plaetzeMitBestand(d, w.lart);
+    const arten = HOFER_LAGERARTEN.map((a) => [a.code, a.code + " · " + a.text]).concat(direkt ? [[DIREKT_ZA.code, DIREKT_ZA.text]] : []);
+    const lartFeld = <Feld f={{ name: "lart", label: "Lagerart", auswahl: arten }} wert={w.lart} setzen={(v) => setzen("lart", v)} />;
+    if (direkt && w.lart === DIREKT_ZA.code) return <>{lartFeld}<p className="klein" data-erp-direkt-za="">Ohne Lagerplatz und ohne Lagerbuchung: die Teile gehen direkt zum nächsten externen Arbeitsgang.</p></>;
     return (
       <>
-        <Feld f={{ name: "lart", label: "Lagerart", auswahl: HOFER_LAGERARTEN.map((a) => [a.code, a.code + " · " + a.text]) }}
-          wert={w.lart} setzen={(v) => setzen("lart", v)} />
+        {lartFeld}
         <label className="feld erp-feld"><span>Lagerplatz</span>
           <input type="text" value={w.lplatz || ""} list={liste} data-erp-feld="lplatz" placeholder={ohnePlatz ? "frei eintippen oder leer lassen" : "frei eintippen"}
             onChange={(e) => setzen("lplatz", e.target.value)} />

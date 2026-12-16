@@ -478,6 +478,12 @@ export const eingegangen = (d, p) => (p && p.id ? gebucht(d, p.id, "eingang") : 
 // Rohmaterial-Eingänge ohne Lagerbuchung (daten.eingaenge_rm: k, datum, menge, ls, von, am; seit 1.1221.0,
 // Patrick 13. Dezember 2026: Knopf in der Planwand und in der Bestellung, sql/rohmaterial-eingang.sql)
 export const rmEingaenge = (p) => { const l = ((p && p.daten) || {}).eingaenge_rm; return Array.isArray(l) ? l : []; };
+// Wareneingang ZA extern „Direkt zum nächsten ZA“ (seit 1.1266.0, Patrick 16. Dezember 2026: „es kann aber sein,
+// dass zwischen 2 externen arbeitsgängen nicht eingelagert wird … muss kein lagerplatz angewählt werden und es wird
+// keine lagerbuchung gemacht“): keine Lagerart im Lager, sondern nur eine Wahl im Wareneingang. Der Eingang hängt
+// wie beim Rohmaterial ohne Lagerbuchung an der Bestellposition (daten.eingaenge_rm mit direkt: true) und zählt so
+// bei eingegangen/offen und im Lieferplan mit, ohne den Bestand zu ändern.
+export const DIREKT_ZA = { code: "DIREKT", text: "Direkt zum nächsten ZA" };
 export const rmGeliefert = (p) => rmEingaenge(p).reduce((s, e) => s + zahl(e.menge), 0);
 // Ist die Position eine Bestellposition?
 export const istBestellPos = (d, p) => !!(p && p.beleg_id && (d.belegMap.get(p.beleg_id) || {}).typ === "bestellung");

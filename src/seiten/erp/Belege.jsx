@@ -24,7 +24,7 @@ import {
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
   posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
-  belegNebenkosten, eingegangen, istBestellPos, rmEingaenge, rmGeliefert, lsLieferdatum,
+  belegNebenkosten, eingegangen, istBestellPos, rmEingaenge, rmGeliefert, lsLieferdatum, DIREKT_ZA,
 } from "../../daten/erp.js";
 import { GFenster, KF, GTabelle, schliessenFragen, standText } from "./Stamm.jsx";
 import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
@@ -1730,7 +1730,7 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
   const lieferungen = erp.map((x) => ({ key: x.id, menge: zahl(x.menge), ls: d.belegMap.get(x.beleg_id), f: (x.daten || {}).faelligkeit })).filter((z) => z.ls)
     .map((z) => ({ ...z, nr: z.ls.nr, datum: z.ls.datum || "" }))
     .concat(we.map((x) => ({ key: x.id, menge: Math.abs(zahl(x.menge)), nr: x.charge || "", datum: String(x.created_at || x.am || x.datum || "").slice(0, 10), ls: null })))
-    .concat(typ === "bestellung" ? rmEingaenge(p).map((e, i) => ({ key: "rm" + (e.k || i), menge: zahl(e.menge), nr: e.ls || "", datum: e.datum || "", ls: null, rm: true })) : [])
+    .concat(typ === "bestellung" ? rmEingaenge(p).map((e, i) => ({ key: "rm" + (e.k || i), menge: zahl(e.menge), nr: e.ls || "", datum: e.datum || "", ls: null, rm: true, direkt: !!e.direkt })) : [])
     .concat(gwL.map((g, i) => ({ key: "gw" + i, menge: zahl(g.menge), nr: g.nr || "", datum: g.datum || "", ls: typ === "bestellung" ? null : lsNr.get(g.nr) || null, gw: true })))
     .sort((u, v) => u.datum.localeCompare(v.datum) || String(u.nr).localeCompare(String(v.nr)));
   const gesamt = lieferungen.reduce((s, z) => s + z.menge, 0);
@@ -1812,14 +1812,14 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge }) 
               {lieferungen.length > 0 && plaetze.map((pl, n) => {
                 if (pl.k == null) return <tr key={"l" + n} className={"lp-fuell" + (istHell(pl.f) ? " lp-hell" : "")} data-erp-lp-fuell=""><td colSpan={6} /></tr>;
                 const i = pl.k, z = lieferungen[i];
-                return <tr key={z.key} className={"lp-gut" + (z.ls ? " lp-klick" : "") + (istHell(zu[i]) ? " lp-hell" : "")} data-erp-lp-lief={z.gw ? "gewatec" : z.rm ? "rohmaterial" : "erp"}
+                return <tr key={z.key} className={"lp-gut" + (z.ls ? " lp-klick" : "") + (istHell(zu[i]) ? " lp-hell" : "")} data-erp-lp-lief={z.gw ? "gewatec" : z.direkt ? "direkt-za" : z.rm ? "rohmaterial" : "erp"}
                 data-erp-lp-zu={zu[i]} onMouseEnter={() => setHell(zu[i] >= 0 ? zu[i] : null)} onMouseLeave={() => setHell(null)}
                 onClick={z.ls ? () => belegOeffnen(d, aussen, z.ls) : undefined}>
                 <td><span className="lp-z lp-z--gut">●</span></td>
                 <td className="rechts">{i + 1}</td><td>{datumText(z.datum)}</td><td>{z.datum ? kwText(z.datum) : ""}</td>
                 <td className="rechts">{mengeText(z.menge)}</td><td>{z.ls ? <button type="button" className="gf-verweis lp-ls-link" data-erp-lp-ls={z.nr}
                   title="Lieferschein öffnen" onClick={(e) => { e.stopPropagation(); belegOeffnen(d, aussen, z.ls); }}>{z.nr} öffnen</button>
-                  : <span data-erp-lp-ls={z.nr} title={z.rm ? "Rohmaterial-Eingang ohne Lagerbuchung" : "Lieferschein im Gewatec"}>{z.nr}</span>}</td>
+                  : <span data-erp-lp-ls={z.nr} title={z.direkt ? "Wareneingang direkt zum nächsten ZA, ohne Lagerbuchung" : z.rm ? "Rohmaterial-Eingang ohne Lagerbuchung" : "Lieferschein im Gewatec"}>{z.nr}</span>}</td>
               </tr>;
               })}
             </tbody>
@@ -2556,14 +2556,25 @@ export function EingangFenster({ d, b, zu, fertig }) {
   }));
   const setzen = (i, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, [name]: v } : x)));
   const lief = d.partnerMap.get(b.partner_id) || {};
+  const za = b.typ === "bestellung" && bestellArt(d, b) === "za";
   const los = async () => {
     const wahl = w.map((x, i) => ({ ...x, p: pos[i] })).filter((x) => x.an && zahl(x.menge) > 0);
     if (!wahl.length) throw new Error("Keine Menge gewählt.");
     for (const x of wahl) {
       if (!x.charge.trim()) throw new Error("Position " + x.p.pos + ": Charge fehlt.");
     }
-    for (const x of wahl) x.lagerId = await lagerAus(d, d.artikelMap.get(x.p.artikel_id), x);
+    // „Direkt zum nächsten ZA“: kein Lagerplatz, keine Lagerbuchung (seit 1.1266.0); der Eingang kommt an die Position
+    const direkt = (x) => za && x.lart === DIREKT_ZA.code;
+    for (const x of wahl) if (!direkt(x)) x.lagerId = await lagerAus(d, d.artikelMap.get(x.p.artikel_id), x);
     for (const x of wahl) {
+      if (direkt(x)) {
+        const pd = x.p.daten || {};
+        const e = { k: (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()), datum: heuteOrt(), menge: zahl(x.menge),
+          ls: x.charge.trim(), von: (alt.meinName && alt.meinName()) || "", am: new Date().toISOString(), direkt: true,
+          ...(x.lief.trim() ? { lief: x.lief.trim() } : {}) };
+        await aendern("erp_positionen", x.p.id, { daten: { ...pd, eingaenge_rm: rmEingaenge(x.p).concat([e]) } });
+        continue;
+      }
       await buchen({ artikel_id: x.p.artikel_id, idx: posIdx(d, x.p), lager_id: x.lagerId, charge: x.charge.trim(), menge: zahl(x.menge), art: "eingang",
         beleg_id: b.id, position_id: x.p.id, herkunft: "Lieferant " + (lief.nr || "") + " " + (lief.name || ""),
         notiz: x.lief ? "Charge Lieferant " + x.lief : null });
@@ -2582,7 +2593,7 @@ export function EingangFenster({ d, b, zu, fertig }) {
           <Feld f={{ name: "menge", label: "Menge", typ: "zahl" }} wert={w[i].menge} setzen={(v) => setzen(i, "menge", v)} />
           <Feld f={{ name: "charge", label: "Charge" }} wert={w[i].charge} setzen={(v) => setzen(i, "charge", v)} />
           <Feld f={{ name: "lief", label: "Charge / Zeugnis Lieferant" }} wert={w[i].lief} setzen={(v) => setzen(i, "lief", v)} />
-          <LagerEingabe d={d} artikel={d.artikelMap.get(p.artikel_id)} w={w[i]} id={p.id} setzen={(n, v) => setzen(i, n, v)} />
+          <LagerEingabe d={d} artikel={d.artikelMap.get(p.artikel_id)} w={w[i]} id={p.id} direkt={za} setzen={(n, v) => setzen(i, n, v)} />
         </div>))}
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
