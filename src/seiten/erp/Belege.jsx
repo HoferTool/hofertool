@@ -1411,7 +1411,13 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
                   const rest = await wareneingangLoeschen(d, b, p, z);
                   if (rest === false) return;
                   // Den Eingang auch im offenen Bearbeiten weglassen, sonst schriebe Speichern ihn wieder hinein
-                  if (rest) setPos((l) => l.map((x) => (x.id === p.id ? { ...x, daten: { ...x.daten, eingaenge_rm: rest } } : x)));
+                  // Der Abschluss mit Unterlieferung fällt beim Löschen weg, auch im offenen Bearbeiten (sonst zeigte
+                  // der Lieferplan weiter 0 offen und Speichern schriebe ihn zurück)
+                  setPos((l) => l.map((x) => {
+                    if (x.id !== p.id) return x;
+                    const { erledigt_unter, ...dt } = x.daten || {};
+                    return { ...x, daten: rest ? { ...dt, eingaenge_rm: rest } : dt };
+                  }));
                   await frisch(null, true);
                 } : undefined}
                 zeilen={(p.daten.abrufe || []).map((x) => ({ ...x, kw: x.kw || (x.termin ? kwText(x.termin) : ""), menge: x.menge ?? "" }))}
@@ -1758,8 +1764,11 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge, we
   const heute0 = heute();
   let rueck = 0, kum = 0, faelligBis = 0;
   const ver = abrufVerteilung(d, p, zeilen);
+  // Mit Unterlieferung (oder im Gewatec) erledigt: der Rest ist nicht mehr offen und kein Rückstand
+  // (Patrick 16. Dezember 2026: „im lieferplan steht sie noch auf offen, ist das ok so?“)
+  const zuGemacht = typ === "bestellung" && posErledigt(p);
   const verteilt = zeilen.map((z, i) => {
-    const m = zahl(z.menge), da = ver[i];
+    const m = zahl(z.menge), da = zuGemacht ? zahl(z.menge) : ver[i];
     const faellig = z.termin ? z.termin <= heute0 : false;
     if (faellig) faelligBis += m;
     if (faellig && da < m) rueck += m - da;
@@ -1782,7 +1791,7 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge, we
   });
   lieferungen.forEach((l, k) => { if (zu[k] < 0) plaetze.push({ i: null, f: -1, k }); });
   const istHell = (f) => hell != null && f >= 0 && f === hell && zu.includes(f);
-  const zeichen = (v) => (v.m && v.da >= v.m ? <span className="lp-z lp-z--gut" title="geliefert">✓</span>
+  const zeichen = (v) => (v.m && v.da >= v.m ? <span className="lp-z lp-z--gut" title={zuGemacht ? "abgeschlossen" : "geliefert"}>✓</span>
     : v.faellig ? <span className="lp-z lp-z--rot" title="im Rückstand">●</span> : <span className="lp-z lp-z--offen" title="offen">●</span>);
   return (
     <div className="lp" data-erp-lp="">

@@ -44,6 +44,8 @@ with sync_playwright() as p:
     t = lambda s: lp.locator(s).inner_text().strip()
     D = lambda tab: pg.evaluate("() => TEST.daten.%s" % tab)
     D = lambda tab: pg.evaluate("() => TEST.daten.%s" % tab)
+    # Mit Unterlieferung abgeschlossen: Lieferplan zeigt nichts mehr offen und keinen Rückstand (1.1274.2)
+    pruefe(t("[data-erp-lp-offen]") == "0" and t("[data-erp-lp-rueck]") == "0", "abgeschlossen: Offen %s, Rückstände %s" % (t("[data-erp-lp-offen]"), t("[data-erp-lp-rueck]")))
     lp.locator("[data-erp-we-weg='WE-2026009771-10']").click(); pg.wait_for_selector(".dialog [data-ja]")
     txt = pg.locator(".dialog").last.inner_text()
     pruefe("Unterlieferung wird aufgehoben" in txt, "Rückfrage nennt die Unterlieferung: %s" % txt.replace("\n", " ")[:250])
@@ -53,6 +55,8 @@ with sync_playwright() as p:
     pruefe(len((pos["daten"] or {}).get("eingaenge_rm") or []) == 1, "anderer Eingang bleibt")
     st = [b for b in D("erp_belege") if b["id"] == "wb"][0]["status"]
     pruefe(st == "offen", "Bestellung wieder offen: %s" % st)
+    o = pg.locator("[data-erp-lp] [data-erp-lp-offen]").first.inner_text().strip()
+    pruefe(o != "0", "danach wieder offen im Lieferplan: %s" % o)
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])
