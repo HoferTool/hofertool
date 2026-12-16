@@ -53,12 +53,12 @@ with sync_playwright() as p:
     bilder = []
     for i, d in enumerate(pg.evaluate("Promise.all([...document.querySelectorAll('.erp-vorschau__seite')].map(i => fetch(i.src).then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }))))")):
         f = AUS + "/bild%d.jpg" % (i + 1); open(f, "wb").write(base64.b64decode(d.split(",")[1])); bilder.append(Image.open(f))
-    # Massstab: 2808 px = 297 mm; Briefkopf endet bei 35 mm, Anschrift 77 pt (27 mm) tiefer
+    # Massstab: 2808 px = 297 mm; Briefkopf endet bei 35 mm, Anschrift seit 1.1275.1 49 pt (17 mm) tiefer (vorher 77 pt)
     mm = bilder[0].size[1] / 297
     ende_brief = int(36 * mm)
     for i, b in enumerate(bilder[1:], 2):
         y = erste_dunkle_zeile(b, ende_brief, b.size[1])
-        pruefe(y is not None and y >= int(35 * mm + 25 * mm), "Bild Seite %d: Text beginnt %.0f mm unter dem Briefkopf" % (i, (y - 35 * mm) / mm if y else -1))
+        pruefe(y is not None and y >= int(35 * mm + 15 * mm), "Bild Seite %d: Text beginnt %.0f mm unter dem Briefkopf" % (i, (y - 35 * mm) / mm if y else -1))
     unten = lambda b: dunkel_im_band(b, int(b.size[1] - 30 * mm), int(b.size[1] - 10 * mm))
     for i, b in enumerate(bilder[:-1], 1): pruefe(not unten(b), "Bild Seite %d: ohne Unterschriftsblock unten" % i)
     pruefe(unten(bilder[-1]), "Bild letzte Seite: Unterschriftsblock unten")
@@ -79,7 +79,7 @@ with sync_playwright() as p:
     mm2 = pb[0].size[1] / 297
     for i, b in enumerate(pb[1:], 2):
         y = erste_dunkle_zeile(b, int(36 * mm2), b.size[1])
-        pruefe(y is not None and y >= int(60 * mm2), "PDF Seite %d: Text beginnt %.0f mm unter dem Briefkopf" % (i, (y - 35 * mm2) / mm2 if y else -1))
+        pruefe(y is not None and y >= int(50 * mm2), "PDF Seite %d: Text beginnt %.0f mm unter dem Briefkopf" % (i, (y - 35 * mm2) / mm2 if y else -1))
     txt = subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True).stdout.split("\f")
     seiten_txt = [t for t in txt if t.strip()]
     pruefe(sum("Unterschrift" in t for t in seiten_txt) == 1 and "Unterschrift" in seiten_txt[-1], "Browser-Druck: Unterschrift nur auf der letzten Seite")
