@@ -2752,3 +2752,4 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1265.0 (16. Dezember 2026): Einlagern über einen FA (Fertig melden / Teilfertigmeldung) geht auch ohne Lagerplatz; im Lagerbestand steht dann kein Platz. Prüfstand `fa_ohne_platz.py`.
 
 - 1.1265.1 (16. Dezember 2026): Maske „Lieferschein erstellen“ ohne Feld Verpackungsvorschrift (Patrick: „gleich raus in der eingabemaske“); im Lieferschein erscheint sie nur noch bei älteren, die eine haben.
+- 16. Dezember 2026 (nur Datenbank): Gewatec-Abgleich legt den Lagerplatz aus der Bestands-Bemerkung an statt „FL Allgemein“; bestehende Bestände auf „Allgemein“ umgehängt (`sql/gewatec-lagerplatz-bemerkung.sql`).

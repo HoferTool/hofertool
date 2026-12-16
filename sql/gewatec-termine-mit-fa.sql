@@ -296,9 +296,17 @@ begin
       where l.lagerart = case t_ld.kuerzel when 'FL' then 'FL' when 'HFL' then 'HFL' when 'Reserviert' then 'FL' when 'Sperrlager' then 'SPL' else 'RM' end
         and (case when t_ld.kuerzel in ('FL', 'HFL', 'Reserviert', 'Sperrlager') then l.platz = t_ld.bemerkung else l.platz = t_ld.kuerzel end)
       limit 1) where lager_id is null;
+    -- Platz aus der Bemerkung anlegen, wenn es ihn noch nicht gibt (seit 16. Dezember 2026)
+    insert into erp_lager (lagerart, platz)
+      select distinct case kuerzel when 'HFL' then 'HFL' when 'Sperrlager' then 'SPL' else 'FL' end, bemerkung from t_ld
+      where lager_id is null and kuerzel in ('FL', 'HFL', 'Reserviert', 'Sperrlager') and bemerkung is not null
+    on conflict (lagerart, platz) do nothing;
+    update t_ld set lager_id = (select l.id from erp_lager l where l.lagerart = case t_ld.kuerzel when 'HFL' then 'HFL'
+        when 'Sperrlager' then 'SPL' else 'FL' end and l.platz = t_ld.bemerkung limit 1)
+      where lager_id is null and kuerzel in ('FL', 'HFL', 'Reserviert', 'Sperrlager') and bemerkung is not null;
     update t_ld set lager_id = (select l.id from erp_lager l where l.lagerart = case t_ld.kuerzel when 'HFL' then 'HFL' when 'Sperrlager' then 'SPL'
         when 'FL' then 'FL' when 'Reserviert' then 'FL' else 'RM' end
-      order by (l.platz in ('Allgemein', t_ld.kuerzel)) desc, l.platz limit 1) where lager_id is null;
+      order by (l.platz in ('', t_ld.kuerzel)) desc, l.platz limit 1) where lager_id is null;
     with x as (insert into erp_bewegungen (artikel_id, lager_id, charge, menge, art, herkunft, notiz, am, idx)
     select a.id, t.lager_id, 'GEWATEC', t.delta, 'korrektur', 'Gewatec Abgleich',
       'Abgleich mit Gewatec' || coalesce(' · ' || t.bemerkung, ''), now(), t.idx
