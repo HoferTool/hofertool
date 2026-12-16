@@ -66,13 +66,14 @@ def pruefe(name, ok):
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
 
-    # 1. Nach 30 Minuten nichts, nach einer Stunde neu geladen, Seite und Anmeldung bleiben
+    # 1. Nach 2 Minuten nichts, nach gut fünf Minuten neu geladen (seit
+    # 1.1275.0 alle fünf statt 60 Minuten), Seite und Anmeldung bleiben
     pg, f = seite(br, "#/planwand")
     marke(pg)
-    pg.clock.fast_forward(30 * 60 * 1000); pg.wait_for_timeout(500)
-    pruefe("nach 30 Minuten nicht neu geladen", not neu_geladen(pg))
-    pg.clock.fast_forward(31 * 60 * 1000); pg.wait_for_timeout(1500); pg.clock.fast_forward(61 * 1000); pg.wait_for_timeout(2500)
-    pruefe("nach einer Stunde neu geladen", neu_geladen(pg))
+    pg.clock.fast_forward(2 * 60 * 1000); pg.wait_for_timeout(500)
+    pruefe("nach 2 Minuten nicht neu geladen", not neu_geladen(pg))
+    pg.clock.fast_forward(4 * 60 * 1000); pg.wait_for_timeout(1500); pg.clock.fast_forward(61 * 1000); pg.wait_for_timeout(2500)
+    pruefe("nach gut fünf Minuten neu geladen", neu_geladen(pg))
     pruefe("danach angemeldet", angemeldet(pg))
     pruefe("danach dieselbe Seite", pg.evaluate("location.hash") == "#/planwand")
     fehler += f; pg.close()

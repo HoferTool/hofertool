@@ -188,7 +188,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1274.1";
+const APP_VERSION = "1.1275.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -1535,7 +1535,12 @@ function neuLadenMitFassung(server) {
 // es über padNeuLaden, damit das Tablet danach wieder genau dort steht.
 // Die Anmeldung übersteht das Neuladen (sessionStorage oder, mit
 // „merken“, localStorage), die Seite bleibt über den Hash dieselbe.
-const NEULADEN_TAKT = 60 * 60 * 1000;
+// Seit 1.1275.0 alle fünf Minuten statt stündlich (Wunsch Patrick
+// 16. Dezember 2026: „wenn eine neue Fassung kommt, muss auch QS
+// aktualisieren“): Gerätekonten wie QS melden sich nie ab und liefen
+// stundenlang mit der alten Fassung. Gefragt wird nur nach der kleinen
+// index.html, neu geladen nur bei einer neuen Fassung.
+const NEULADEN_TAKT = 5 * 60 * 1000;
 let neuladenAb = Date.now() + NEULADEN_TAKT;
 
 // Fenster, die nur etwas zeigen und nach dem Neuladen wieder aufgehen
@@ -1563,6 +1568,12 @@ function neuladenRuhig() {
   if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false;
   if (OFFLINE.offline || OFFLINE.sendet || offlineSchlange().length) return false;
   if (navigator.onLine === false) return false;
+  // Ein Entwurf mit Änderungen (Einrichtblatt bearbeiten …), die noch nicht
+  // gespeichert sind: Neuladen nähme sie weg (seit 1.1275.0)
+  if (lokalKann()) return false;
+  // Ein Tab im Hintergrund sieht gerade niemand: dort ist jetzt der beste
+  // Moment, die halbe Minute Ruhe braucht es nicht
+  if (document.hidden) return true;
   if (Date.now() - leerlauf.letzte < 30000) return false;
   return true;
 }
@@ -1571,20 +1582,14 @@ function neuladenRuhig() {
 let neuladenFassung = "";
 const STUENDLICH_NEULADEN = "hofer.fassung.stuendlich";
 
-// Seit 1.608.0 höchstens einmal am Tag je Gerät (Wunsch Patrick
-// 17. November 2026: „das automatische Neuladen raus, höchstens einmal
-// pro Tag, bei Anzeigen lassen, aber stündlich“). Nachgesehen wird
-// weiter stündlich, neu geladen aber nur, wenn heute noch nicht.
-const NEULADEN_TAG = "hofer.neuladen.tag";
-let neuladenNoetig = false;
-function heuteSchonNeuGeladen() {
-  try { return localStorage.getItem(NEULADEN_TAG) === isoDatum(new Date()); } catch (f) { return false; }
-}
+// Von 1.608.0 bis 1.1274.x lud ein Gerät höchstens einmal am Tag neu
+// (Patrick 17. November 2026). Seit 1.1275.0 wieder bei jeder neuen
+// Fassung (Patrick 16. Dezember 2026: „wenn eine neue Fassung kommt, muss
+// auch QS aktualisieren“), aber weiter nur in einem ruhigen Moment.
 
 async function stuendlichNeuLaden() {
   if (ARCHIV || bildschirmZeigt()) return; // Bildschirme: bildschirmFassung
   if (Date.now() < neuladenAb) return;
-  if (heuteSchonNeuGeladen() && !neuladenNoetig) { neuladenAb = Date.now() + NEULADEN_TAKT; return; }
   if (!neuladenFassung) {
     neuladenAb = Date.now() + NEULADEN_TAKT;
     const eigene = eigeneFassung();
@@ -1603,11 +1608,24 @@ async function stuendlichNeuLaden() {
   neuladenFassung = "";
   neuladenAb = Date.now() + NEULADEN_TAKT;
   try { sessionStorage.setItem(STUENDLICH_NEULADEN, server + "|" + Date.now()); } catch (f) { /* egal */ }
-  try { localStorage.setItem(NEULADEN_TAG, isoDatum(new Date())); } catch (f) { /* egal */ }
   await seiteFrischHolen();
   neuLadenMitFassung(server);
 }
 setInterval(stuendlichNeuLaden, 60000);
+
+// Kommt jemand an den Tab zurück (anderer Tab, Bildschirm aufgeweckt,
+// Fenster angeklickt) oder geht der Tab in den Hintergrund, gleich nach
+// einer neuen Fassung schauen statt bis zu fünf Minuten zu warten.
+// Höchstens einmal je Minute beim Server fragen.
+let neuladenZuletztFokus = 0;
+function neuladenBald() {
+  if (Date.now() - neuladenZuletztFokus < 60000) return;
+  neuladenZuletztFokus = Date.now();
+  neuladenAb = 0;
+  stuendlichNeuLaden();
+}
+document.addEventListener("visibilitychange", neuladenBald);
+window.addEventListener("focus", neuladenBald);
 
 // Fehlt ein Programmteil, weil inzwischen eine neue Fassung draussen ist
 // (Tab läuft noch mit der alten), nicht eine Stunde warten: im nächsten
@@ -1615,7 +1633,7 @@ setInterval(stuendlichNeuLaden, 60000);
 // Kreditorenrechnungen am Pool-Rechner bis dahin hängen.
 // Das gilt auch, wenn heute schon einmal neu geladen wurde: ohne den
 // fehlenden Teil geht dort sonst nichts.
-window.addEventListener("vite:preloadError", () => { neuladenAb = 0; neuladenNoetig = true; });
+window.addEventListener("vite:preloadError", () => { neuladenAb = 0; });
 
 // ---------- Bildschirme holen neue Fassungen sofort ----------
 // Infoboard und Empfang laufen tagelang ohne Anmeldung und ohne Strg + F5.
@@ -1632,9 +1650,10 @@ window.addEventListener("vite:preloadError", () => { neuladenAb = 0; neuladenNoe
 // haben die Seite ohne Zusatz bis zehn Minuten zwischengespeichert, nach
 // kurz hintereinander ausgelieferten Fassungen kam so immer wieder die
 // alte Seite. Eine neue Adresse kommt sicher frisch vom Server.
-// Seit 1.608.0 stündlich statt alle zwei Minuten (Wunsch Patrick
-// 17. November 2026: „bei Anzeigen lassen, aber stündlich“)
-const BILDSCHIRM_TAKT = 60 * 60 * 1000;
+// Von 1.608.0 bis 1.1274.x stündlich, seit 1.1275.0 alle fünf Minuten
+// wie alle anderen (Patrick 16. Dezember 2026); im Vollbild wartet die
+// neue Fassung weiter bis zur Ruhezeit.
+const BILDSCHIRM_TAKT = 5 * 60 * 1000;
 const BILDSCHIRM_NOCHMAL = 3 * 60 * 1000;
 const BILDSCHIRM_NEULADEN = "hofer.fassung.bildschirm";
 
