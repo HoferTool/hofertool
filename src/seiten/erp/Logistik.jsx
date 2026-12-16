@@ -457,7 +457,7 @@ function Einlagern({ d, neu }) {
         <h2 className="logi-funktion__titel">Fertigung einlagern / abschliessen</h2>
         <Suche wert={suche} setzen={setSuche} platzhalter="FA, Kunde, Artikel, Maschine …" />
       </div>
-      <p className="klein">Zeile antippen meldet Teile des FA fertig und lagert sie ein: Menge, Lagerart und Lagerplatz eingeben. Die FA-Nummer öffnet den FA, die Auftragsnummer zeigt den Lieferplan.</p>
+      <p className="klein">Zeile antippen meldet Teile des FA fertig und lagert sie ein: Menge, Lagerart und Lagerplatz eingeben (Lagerplatz darf leer bleiben). Die FA-Nummer öffnet den FA, die Auftragsnummer zeigt den Lieferplan.</p>
       <Tabelle lager={d} kopf={["FA", "Auftrag", "Kunde", "Artikel", "Stand", "Planwand", "Soll", "Stückzahl", "Eingelagert", "Offen", "Zertifikat / Prüfbericht"]}
         leer="Keine offenen Fertigungsaufträge."
         zeilen={liste.map(({ b, p, ein, offen, pw }) => ({

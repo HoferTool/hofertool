@@ -55,7 +55,7 @@ const istHofer = (artikel) => !artikel || artikel.art === "hofer";
 // erscheint der Platz nirgends mehr, auch nicht als Vorschlag.
 const plaetzeMitBestand = (d, lart, artikelId) => {
   const ids = new Set(bestand(d).filter((e) => e.menge > 0 && (!artikelId || e.artikel_id === artikelId)).map((e) => e.lager_id));
-  return [...new Set(d.lager.filter((l) => ids.has(l.id) && l.lagerart === lart).map((l) => l.platz))].sort();
+  return [...new Set(d.lager.filter((l) => ids.has(l.id) && l.lagerart === lart).map((l) => l.platz).filter(Boolean))].sort();
 };
 
 export function lagerStart(d, artikel) {
@@ -68,12 +68,12 @@ export function lagerStart(d, artikel) {
   return { lart: "", lplatz: "", lager: l ? l.id : "" };
 }
 
-export async function lagerAus(d, artikel, w) {
-  if (istHofer(artikel)) return lagerplatzId(d, w.lart, w.lplatz);
+export async function lagerAus(d, artikel, w, ohnePlatz) {
+  if (istHofer(artikel)) return lagerplatzId(d, w.lart, w.lplatz, ohnePlatz);
   return w.lager || null;
 }
 
-export function LagerEingabe({ d, artikel, w, setzen, id }) {
+export function LagerEingabe({ d, artikel, w, setzen, id, ohnePlatz }) {
   if (istHofer(artikel)) {
     const liste = "erp-lplaetze-" + (id || "x");
     const plaetze = plaetzeMitBestand(d, w.lart);
@@ -82,7 +82,7 @@ export function LagerEingabe({ d, artikel, w, setzen, id }) {
         <Feld f={{ name: "lart", label: "Lagerart", auswahl: HOFER_LAGERARTEN.map((a) => [a.code, a.code + " · " + a.text]) }}
           wert={w.lart} setzen={(v) => setzen("lart", v)} />
         <label className="feld erp-feld"><span>Lagerplatz</span>
-          <input type="text" value={w.lplatz || ""} list={liste} data-erp-feld="lplatz" placeholder="frei eintippen"
+          <input type="text" value={w.lplatz || ""} list={liste} data-erp-feld="lplatz" placeholder={ohnePlatz ? "frei eintippen oder leer lassen" : "frei eintippen"}
             onChange={(e) => setzen("lplatz", e.target.value)} />
           <datalist id={liste}>{plaetze.map((p) => <option key={p} value={p} />)}</datalist></label>
       </>

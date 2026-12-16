@@ -2677,7 +2677,7 @@ export function FertigFenster({ d, b, zu, fertig }) {
     if (!(zahl(w.menge) > 0)) throw new Error("Menge fehlt.");
     if (!d.bewegungen.some((x) => x.beleg_id === b.id && x.art === "entnahme")
       && !(await alt.nachfragen({ titel: "Ohne Material?", text: "Für diesen Fertigungsauftrag ist noch kein Material entnommen. Die Charge hat dann keine Herkunft. Trotzdem einbuchen?", bestaetigen: "Trotzdem" }))) return;
-    const lagerId = await lagerAus(d, a, w);
+    const lagerId = await lagerAus(d, a, w, true); // Lagerplatz freiwillig (Patrick 16. Dezember 2026)
     await buchen({ artikel_id: a.id, idx: posIdx(d, p), lager_id: lagerId, charge: w.charge.trim() || b.nr, menge: zahl(w.menge), art: "fertig",
       beleg_id: b.id, position_id: p.id, herkunft: "FA " + b.nr });
     const total = schon + zahl(w.menge);
@@ -2705,7 +2705,7 @@ export function FertigFenster({ d, b, zu, fertig }) {
       <p>{artikelIdxText(a, posIdx(d, p))} · Gesamtmenge {mengeText(p ? p.menge : 0)} · eingebucht {mengeText(schon)} · offen {mengeText(offen)}</p>
       <Feld f={{ name: "menge", label: "Menge gut", typ: "zahl" }} wert={w.menge} setzen={(v) => setW((x) => ({ ...x, menge: v }))} />
       <Feld f={{ name: "charge", label: "Charge" }} wert={w.charge} setzen={(v) => setW((x) => ({ ...x, charge: v }))} />
-      <LagerEingabe d={d} artikel={a} w={w} id="fertig" setzen={(n, v) => setW((x) => ({ ...x, [n]: v }))} />
+      <LagerEingabe d={d} artikel={a} w={w} id="fertig" ohnePlatz setzen={(n, v) => setW((x) => ({ ...x, [n]: v }))} />
       {/* Reihenfolge nach Patrick (9. Dezember 2026): Hauptknopf vorne und grösser, dann der
           andere Buchungsknopf, dann „Fertig ohne Lagerbuchung“, Abbrechen immer zuletzt; seit 1.1132.1 über der
           Liste „Bisher eingebucht“ (Patrick: „nimm die buttons über die bisherigen meldungen“) */}
