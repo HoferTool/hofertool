@@ -808,13 +808,21 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   // „ich will irgendwo in den formularen sehen, wer der ersteller ist und wer was bearbeitet hat“)
   const ersteller = useErsteller(b);
   const basis = useRef(bearbeiten ? standText([kopf, pos]) : "");
-  const bearbeitenStarten = () => { basis.current = standText([kopf, pos]); setBearbeiten(true); };
+  // Bearbeiten über einen Tipp auf eine Position (oder auf Versand und Verpackung): ✕ und Escape schliessen
+  // dann nur diese Ebene und gehen zurück zur Ansicht des Belegs, statt das ganze Fenster zu schliessen
+  // (Patrick 16. Dezember 2026: „ich kann dann nicht nur die position schliessen … schliesst der ganze lieferschein“).
+  const [ausPos, setAusPos] = useState(false);
+  const bearbeitenStarten = () => { basis.current = standText([kopf, pos]); setAusPos(false); setBearbeiten(true); };
+  const posStarten = () => { basis.current = standText([kopf, pos]); setAusPos(true); setBearbeiten(true); };
   const geaendert = bearbeiten && standText([kopf, pos]) !== basis.current;
   const abbrechen = async () => {
     const r = await schliessenFragen(geaendert, alt, speichern); if (!r || r === "gespeichert") return;
     if (b) { setBearbeiten(false); setKopf(kopfAus(b)); setPos(posAus(d.posJe.get(b.id) || [], b.typ)); } else zu();
   };
-  const schliessen = async () => { if (await schliessenFragen(geaendert, alt, speichern)) zu(); };
+  const schliessen = async () => {
+    if (bearbeiten && b && ausPos) { await abbrechen(); return; }
+    if (await schliessenFragen(geaendert, alt, speichern)) zu();
+  };
   const stand = b ? belegStand(d, b) : null;
   const summe = b && mitPreis(typ) ? belegSumme(d, b) : null;
   const artJetzt = bearbeiten && mitLp(typ) ? artAusPos(pos) : kopf.art;
@@ -924,7 +932,8 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
     <GFenster titel={titel} kopf={kopfTeil} reiter={[["positionen", "Positionen"], ["kopf", "Kopfdaten"], ...(b ? [["verlauf", "Verlauf"]] : [])]} aktiv={reiter} setAktiv={setReiter}
       fuss={fuss} zu={schliessen} attr={{ "data-erp-beleg": b ? b.nr : "neu", "data-erp-typ": b ? b.typ : "" }}>
       {reiter === "positionen" && <>
-        <Positionen d={d} kopf={kopf} pos={pos} setPos={setPos} bearbeiten={bearbeiten} b={b} aussen={aussen} frisch={frisch} starten={bearbeitenStarten} startFokus={fokusPos} />
+        <Positionen d={d} kopf={kopf} pos={pos} setPos={setPos} bearbeiten={bearbeiten} b={b} aussen={aussen} frisch={frisch} starten={posStarten} startFokus={fokusPos} />
+        {typ === "lieferschein" && <LsVersand d={d} kopf={kopf} setDaten={setDaten} bearbeiten={bearbeiten} pos={pos} starten={b ? posStarten : null} />}
         {b && !bearbeiten && typ === "fertigung" && <Arbeitsgaenge d={d} b={b} frisch={frisch} />}
         {b && !bearbeiten && <Aktionen d={d} b={b} aussen={aussen} frisch={frisch} />}
         {b && !bearbeiten && <Buchungen d={d} b={b} />}
@@ -1085,14 +1094,8 @@ function KopfFelder({ d, kopf, setKopf, setDaten, teil, art }) {
         {partner && (typ === "auftrag" || typ === "lieferschein") && <AnschriftFeld titel="Rechnungsanschrift" name="rechnung_an"
           wahl={anschriften(partner, "rechnung")} wert={kopf.daten.rechnung_an} setzen={(a) => setDaten("rechnung_an", a)} />}
       </>}
-      {typ === "lieferschein" && <>
-        <Feld f={versandFeld(d, kopf.daten.versand)} wert={kopf.daten.versand} setzen={(w) => setDaten("versand", w)} />
-        <Feld f={{ name: "verpackung", label: "Verpackung (Vorschrift)" }} wert={kopf.daten.verpackung} setzen={(w) => setDaten("verpackung", w)} />
-        <Feld f={{ name: "endverpackung", label: "Endverpackung (gedruckt bei Verpackung)" }} wert={kopf.daten.endverpackung} setzen={(w) => setDaten("endverpackung", w)} />
-        <Feld f={{ name: "verp_kosten", label: "Verpackungskosten" }} wert={kopf.daten.verp_kosten} setzen={(w) => setDaten("verp_kosten", w)} />
-        <Feld f={{ name: "porto", label: "Porto" }} wert={kopf.daten.porto} setzen={(w) => setDaten("porto", w)} />
-        <Feld f={{ name: "gewicht_brutto", label: "Gesamtgewicht brutto kg", typ: "zahl" }} wert={kopf.daten.gewicht_brutto} setzen={(w) => setDaten("gewicht_brutto", w)} />
-      </>}
+      {/* Versand und Verpackung des Lieferscheins stehen seit 1.1264.0 im Reiter Positionen (LsVersand) */}
+      {typ === "lieferschein" && <p className="klein erp-feld--breit">Verpackung, Porto, Versand und Gewicht: im Reiter Positionen.</p>}
       {mitPreis(typ) && <Feld f={{ name: "mwst", label: "MWST %", typ: "zahl", platzhalter: String(MWST) }}
         wert={kopf.daten.mwst} setzen={(w) => setDaten("mwst", w)} />}
       {typ !== "fertigung" && <Feld f={{ name: "vortext", label: "Vortext (vor den Positionen gedruckt)", typ: "textarea", breit: true }}
@@ -1387,6 +1390,15 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
                   „positionen in der höhe kompakter“); auf schmalen Geräten bricht er um */}
               <Feld f={{ name: "text", label: "Text (ohne Artikel: freie Position)" }} wert={p.text} setzen={(w) => setzen(i, "text", w)} />
             </div>
+            {/* Schmelze-Nr. und Verpackungsinfo aus der Maske „Lieferschein erstellen“ auch hier änderbar
+                (Patrick 16. Dezember 2026: „alles was ich dort eingegeben habe, muss ich im erstellten lieferschein
+                noch anpassen können“). Leer gespeichert fällt der Eintrag weg wie im Positionsfenster. */}
+            {typ === "lieferschein" && <div className="erp-liste__zeile" data-erp-ls-posdaten="">
+              {[["schmelze", "Schmelze-Nr."], ["verpackungsinfo", "Verpackungsinfo"]].map(([k, l]) => (
+                <Feld key={k} f={{ name: k, label: l }} wert={p.daten[k] || ""} setzen={(w) => {
+                  const n = { ...p.daten, [k]: w }; if (!String(w).trim()) delete n[k]; setzen(i, "daten", n);
+                }} />))}
+            </div>}
             {typ === "bestellung" && <Feld f={{ name: "vorschrift", label: "Bearbeitungsvorschrift", typ: "textarea", breit: true }}
               wert={p.daten.vorschrift || ""} setzen={(w) => setzen(i, "daten", { ...p.daten, vorschrift: w })} />}
             {typ === "auftrag" && <UnterposEdit d={d} p={p} setzen={(liste) => setzen(i, "daten", { ...p.daten, unterpos: liste })} />}
@@ -2170,7 +2182,9 @@ async function faErstellen(d, b, aussen) {
 // Bestand mit Index A kann einen Auftrag mit Index B nie beliefern.
 export function chargenWahl(d, artikelId, idx) {
   return bestand(d, artikelId).filter((e) => e.menge > 0 && (idx == null || e.idx === idx))
-    .map((e) => [e.charge + "|" + (e.lager_id || ""), "Charge " + e.charge + " · " + lagerText(d, e.lager_id) + " · " + mengeText(e.menge), e]);
+    // Zuerst der Bestand, dann der Lagerplatz, dann die Charge (FA) ohne das Wort „Charge“
+    // (Patrick 16. Dezember 2026, Maske „Lieferschein erstellen“)
+    .map((e) => [e.charge + "|" + (e.lager_id || ""), mengeText(e.menge) + " · " + lagerText(d, e.lager_id) + " · " + e.charge, e]);
 }
 
 // Zu welcher Fälligkeit gehört eine Lieferung (Index oder -1)? Gespeichert ist das nur bei Lieferscheinen
@@ -2266,6 +2280,41 @@ function BruttoNetto({ d, pos, w, summe, vs, vsSetzen, bisher }) {
   </>;
 }
 
+// Versand und Verpackung im Lieferschein (seit 1.1264.0, Patrick 16. Dezember 2026: „alles was ich dort
+// [in der Maske Lieferschein erstellen] eingegeben habe, muss ich im erstellten lieferschein noch anpassen
+// können. das heisst, ich will im lieferschein die felder auch sehen“). Dieselben Felder wie in der Maske,
+// gleich unter den Positionen; in der Ansicht zum Lesen (Tipp darauf startet Bearbeiten), im Bearbeiten änderbar.
+// Die Verpackungsvorschrift ist intern und wird nicht gedruckt (Patrick 16. Dezember 2026).
+function LsVersand({ d, kopf, setDaten, bearbeiten, pos, starten }) {
+  const k = kopf.daten || {};
+  let kg = 0, fehlt = 0;
+  pos.filter((p) => p.artikel_id).forEach((p) => {
+    const g = Number((((d.artikelMap.get(p.artikel_id) || {}).daten) || {}).gewicht) || 0;
+    if (!g) fehlt++; kg += g * zahl(p.menge);
+  });
+  const netto = <p className="klein erp-feld--breit" data-erp-ls-netto="">Nettogewicht: <b>{kg ? (Math.round(kg * 10) / 10).toFixed(1) + " kg" : "–"}</b>
+    {fehlt ? " (bei " + fehlt + " Position" + (fehlt > 1 ? "en" : "") + " fehlt das Teilegewicht im Artikel)" : ""}</p>;
+  const felder = [
+    [{ name: "verpackung", label: "Verpackung (Vorschrift, intern, nicht gedruckt)" }, k.verpackung],
+    [{ name: "endverpackung", label: "Endverpackung (gedruckt)", platzhalter: "z.B. 1 EW Palette 80x60x50cm" }, k.endverpackung],
+    [{ name: "verp_kosten", label: "Verpackungskosten CHF" }, k.verp_kosten],
+    [{ name: "porto", label: "Porto CHF" }, k.porto],
+    [versandFeld(d, k.versand), k.versand],
+    [{ name: "gewicht_brutto", label: "Gesamtgewicht brutto kg", typ: "zahl" }, k.gewicht_brutto],
+  ];
+  if (bearbeiten) return (
+    <fieldset className="erp-formular erp-ls-versand erp-feld--breit" data-erp-ls-versand-beleg="bearbeiten"><legend>Versand und Verpackung</legend>
+      {felder.map(([f, w]) => <Feld key={f.name} f={f} wert={w || ""} setzen={(v) => setDaten(f.name, v)} />)}
+      {netto}
+    </fieldset>);
+  return (
+    <fieldset className={"erp-ls-versand erp-feld--breit" + (starten ? " erp-ls-versand--tipp" : "")} data-erp-ls-versand-beleg="ansicht"
+      title={starten ? "Antippen zum Ändern" : undefined} onClick={starten || undefined}><legend>Versand und Verpackung</legend>
+      <dl className="erp-kopf">{felder.map(([f, w]) => <div key={f.name} data-erp-ls-wert={f.name}><dt>{f.label}</dt><dd>{w ? (f.name === "gewicht_brutto" ? w + " kg" : w) : "–"}</dd></div>)}</dl>
+      {netto}
+    </fieldset>);
+}
+
 export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) {
   // Aus einer Position: nur diese; aus dem Kopf: alle zur Auswahl. Mit zuLs (seit 1.991.0, Patrick 1. Dezember
   // 2026: „ich will in einem lieferschein auch lieferscheinpositionen hinzufügen können“): alle offenen
@@ -2276,20 +2325,38 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       .flatMap((x) => (d.posJe.get(x.id) || []).filter((p) => p.artikel_id && !(p.daten || {}).erledigt_gewatec
         && auftragOffen(d, p) > 1e-9).map((p) => { auftragJe.set(p.id, x); return p; }))
     : (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && (!nurPos || p.id === nurPos));
-  // Offene Fälligkeiten je Position als Auswahl [index, Text, offen]
+  // Fälligkeiten je Position als Auswahl [index, Text, Vorschlag, noch nicht beliefert]. Vorgeschlagen wird die Menge
+  // der Lieferplanposition, nicht die rechnerisch offene (Patrick 16. Dezember 2026: „es soll die menge in der
+  // lieferplanposition vorschlagen. egal ob bei der vorgegangenen lieferposition überliefert oder unterliefert
+  // wurde“): Eine Fälligkeit ohne eigenen Lieferschein zählt mit ihrer vollen Menge, auch wenn eine Überlieferung
+  // davor sie rechnerisch schon deckt; eine teilweise belieferte bleibt mit ihrem Rest wählbar, ist aber nicht
+  // mehr die vorgewählte (die nächste unbelieferte kommt zuerst).
   const faelligWahl = (p) => {
     const abr = (p.daten || {}).abrufe || [];
     const da = abrufVerteilung(d, p);
-    return abr.map((x, i) => [String(i), lpText(x) + " · offen " + mengeText(Math.max(0, zahl(x.menge) - da[i])), Math.max(0, zahl(x.menge) - da[i])])
-      .filter((x) => x[2] > 1e-9);
+    const direkt = new Set();
+    for (const x of p.id ? folgePositionen(d, p.id, "lieferschein") : []) {
+      const f = (x.daten || {}).faelligkeit;
+      if (!f) continue;
+      const i = abr[f.i] && String(abr[f.i].termin || "") === String(f.termin || "") ? f.i
+        : f.termin ? abr.findIndex((z) => String(z.termin || "") === String(f.termin)) : -1;
+      if (i >= 0) direkt.add(i);
+    }
+    return abr.map((x, i) => {
+      const unbeliefert = !x.erledigt && !direkt.has(i);
+      const m = unbeliefert ? zahl(x.menge) : Math.max(0, zahl(x.menge) - da[i]);
+      return [String(i), lpText(x) + (unbeliefert ? " · " + mengeText(m) : " · offen " + mengeText(m)), m, unbeliefert];
+    }).filter((x) => x[2] > 1e-9);
   };
+  const faelligStart = (fw) => (fw.find((x) => x[3]) || fw[0]);
   const [w, setW] = useState(() => pos.map((p) => {
     const offen = auftragOffen(d, p);
     const ch = chargenWahl(d, p.artikel_id, posIdx(d, p));
     const fw = faelligWahl(p);
-    const vor = fw.length ? Math.min(offen, fw[0][2]) : offen;
+    const f0 = fw.length ? faelligStart(fw) : null;
+    const vor = f0 ? f0[2] : offen;
     const lager = ch.reduce((s2, c) => s2 + c[2].menge, 0);
-    return { id: p.id, an: !zuLs && offen > 0 && ch.length > 0, faellig: fw.length ? fw[0][0] : "", teile: chargenVorschlag(ch, Math.min(vor, lager)) };
+    return { id: p.id, an: !zuLs && (offen > 0 || !!f0) && ch.length > 0, faellig: f0 ? f0[0] : "", teile: chargenVorschlag(ch, Math.min(vor, lager)) };
   }));
   const [laeuft, setLaeuft] = useState(false);
   // Suche in der Liste (seit 1.1147.0, Patrick 9. Dezember 2026: „beim lieferschein position hinzufügen, will ich in
@@ -2335,14 +2402,15 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
   const vsSetzen = (k, v) => setVs((x) => ({ ...x, [k]: v }));
   const setzen = (i, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, [name]: v } : x)));
   const teilSetzen = (i, k, name, v) => setW((l) => l.map((x, j) => (j === i ? { ...x, teile: x.teile.map((t, m) => (m === k ? { ...t, [name]: v } : t)) } : x)));
-  // Andere Fälligkeit gewählt: Menge auf deren offenen Teil vorschlagen (so weit Lager reicht)
+  // Andere Fälligkeit gewählt: Menge der Lieferplanposition vorschlagen (bei einer teilweise belieferten deren
+  // Rest), so weit das Lager reicht
   const faelligSetzen = (i, v) => {
     const p = pos[i];
     const f = faelligWahl(p).find((x) => x[0] === v);
     const ch = chargenWahl(d, p.artikel_id, posIdx(d, p));
     const lager = ch.reduce((s2, c) => s2 + c[2].menge, 0);
     const offen = auftragOffen(d, p);
-    setW((l) => l.map((x, j) => (j === i ? { ...x, faellig: v, teile: chargenVorschlag(ch, Math.min(f ? f[2] : offen, offen, lager)) } : x)));
+    setW((l) => l.map((x, j) => (j === i ? { ...x, faellig: v, teile: chargenVorschlag(ch, Math.min(f ? f[2] : offen, lager)) } : x)));
   };
   const summe = (x) => x.teile.reduce((s2, t) => s2 + zahl(t.menge), 0);
   // Hinweis QS (seit 1.1179.0): FAs der gewählten Chargen ohne freigegebene Endkontrolle; sperrt nicht
@@ -2453,7 +2521,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       {!zuLs && <div className="erp-formular erp-ls-versand" data-erp-ls-versand="">
         <Feld f={{ name: "lieferdatum", label: "Lieferdatum", typ: "datum" }} wert={vs.lieferdatum} setzen={(v) => vsSetzen("lieferdatum", v)} />
         {vs.lieferdatum && vs.lieferdatum !== heuteOrt() && <p className="klein" data-erp-ls-lieferdatum-hinweis="">Erstellt heute, geliefert am {datumText(vs.lieferdatum)}.</p>}
-        <Feld f={{ name: "verpackung", label: "Verpackung (Vorschrift)" }} wert={vs.verpackung} setzen={(v) => vsSetzen("verpackung", v)} />
+        <Feld f={{ name: "verpackung", label: "Verpackung (Vorschrift, intern, nicht gedruckt)" }} wert={vs.verpackung} setzen={(v) => vsSetzen("verpackung", v)} />
         <Feld f={{ name: "endverpackung", label: "Endverpackung (gedruckt)", platzhalter: "z.B. 1 EW Palette 80x60x50cm" }} wert={vs.endverpackung} setzen={(v) => vsSetzen("endverpackung", v)} />
         <Feld f={{ name: "verp_kosten", label: "Verpackungskosten CHF" }} wert={vs.verp_kosten} setzen={(v) => vsSetzen("verp_kosten", v)} />
         <Feld f={{ name: "porto", label: "Porto CHF" }} wert={vs.porto} setzen={(v) => vsSetzen("porto", v)} />

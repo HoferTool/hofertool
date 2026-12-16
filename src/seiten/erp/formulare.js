@@ -773,6 +773,11 @@ function lsDruckenBlatt(d, b) {
   const vorher = (lb) => lb.id === b.id || String(lb.datum || "") < String(b.datum || "")
     || (String(lb.datum || "") === String(b.datum || "") && String(lb.nr || "") <= String(b.nr || ""));
   let netto = 0;
+  // Ohne Endverpackung steht die Verpackungsinfo der Positionen bei „Verpackung :“ statt in der Position
+  // (Patrick 16. Dezember 2026: „wenn keine endverpackung angegeben ist, soll die andere verpackungsinformation
+  // nicht in der position abgedruckt werden, sondern dort wo sonst endverpackung gedruckt wird“)
+  const endVerp = String(bd.endverpackung || "").trim();
+  const verpInfos = [...new Set(pos.map((x) => String((x.daten || {}).verpackungsinfo || "").trim()).filter(Boolean))];
   const bloecke = pos.map((x, i) => {
     const a = d.artikelMap.get(x.artikel_id);
     const ai = artikelInfo(d, a, x);
@@ -807,7 +812,7 @@ function lsDruckenBlatt(d, b) {
         // Schmelze-Nr. nur, wenn eingetragen (Wunsch Patrick 1. Dezember 2026)
         x.daten && x.daten.schmelze ? ["Schmelze-Nr.", x.daten.schmelze] : null,
         // Verpackungsinfo unter der Schmelze, nur wenn eingetragen (Wunsch Patrick 9. Dezember 2026)
-        x.daten && x.daten.verpackungsinfo ? ["Verpackungsinfo", x.daten.verpackungsinfo] : null], 61, 17)
+        endVerp && x.daten && x.daten.verpackungsinfo ? ["Verpackungsinfo", x.daten.verpackungsinfo] : null], 61, 17)
       + "<table style='margin:6pt 0 4pt -1pt'>" + (ap ? mz("Gesamtmenge", gesamt) : "") + mz("Gelieferte Menge", gel) + "</table>"
       + "</td></tr></table>";
   }).join("");
@@ -820,8 +825,9 @@ function lsDruckenBlatt(d, b) {
   const portoK = n(bd.porto) || n(gw.SummePorto);
   const gewicht = [brutto ? brutto.toFixed(1) + " kg brutto" : "", netto ? netto.toFixed(1) + " kg netto" : ""].filter(Boolean).join(" / ");
   const schluss = "<div class='linie' style='margin-top:2pt;padding-top:3pt'></div>"
-    // Bei „Verpackung :“ steht die Endverpackung, sonst wie bisher die Verpackung (Patrick 9. Dezember 2026)
-    + det([["Verpackung", bd.endverpackung || bd.verpackung || " "], ["Verpackungskosten", verpK ? "CHF    " + chf(verpK) : " "],
+    // Bei „Verpackung :“ steht nur die Endverpackung (Patrick 9. Dezember 2026); die interne Verpackungsvorschrift
+    // nie, auch nicht als Ersatz (Patrick 16. Dezember 2026: „darf auf dem lieferschein nicht abgedruckt werden“)
+    + det([["Verpackung", endVerp || verpInfos.join(" / ") || " "], ["Verpackungskosten", verpK ? "CHF    " + chf(verpK) : " "],
       ["Porto", portoK ? "CHF    " + chf(portoK) : " "], ["Gesamtgewicht", gewicht || " "],
       ["Versandbedingung", bed.versand || " "], ["Lieferbedingung", bed.liefer || " "]], 142, 17)
     + ursprung("ls", b.datum, sb.name)
