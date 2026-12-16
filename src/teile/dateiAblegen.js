@@ -37,6 +37,9 @@ function passt(datei, accept) {
 
 // Feld bekommt die Dateien, als wären sie ausgewählt
 function fuellen(feld, dateien) {
+  // Im eigenen Browserfenster (eigenesFenster.js) mit dessen DataTransfer/Event,
+  // sonst nimmt das Feld die Dateien aus dem Hauptfenster womöglich nicht an
+  const w = (feld.ownerDocument && feld.ownerDocument.defaultView) || window;
   // Seit 1.731.1: mehrere Dateien auf einem Feld für nur eine Datei gehen an
   // das Feld, das data-ablegen-viele nennt (HOFERCAM: drei Kanäle auf den
   // Einlesen-Knopf eines Kanals gezogen → „Programm einlesen“ für alle)
@@ -44,23 +47,24 @@ function fuellen(feld, dateien) {
     const viele = feld.ownerDocument.querySelector(feld.dataset.ablegenViele);
     if (viele && viele.multiple) feld = viele;
   }
-  const dt = new DataTransfer();
+  const dt = new w.DataTransfer();
   for (const d of (feld.multiple ? dateien : dateien.slice(0, 1))) dt.items.add(d);
   feld.files = dt.files;
-  feld.dispatchEvent(new Event("change", { bubbles: true }));
+  feld.dispatchEvent(new w.Event("change", { bubbles: true }));
 }
 
 // Oberstes offenes Fenster: Ablegen daneben soll nicht ein Feld der
 // Seite darunter treffen
-function grenze() {
-  const fenster = document.querySelectorAll(".dialog-huelle");
-  return fenster.length ? fenster[fenster.length - 1] : document.body;
+function grenze(dok = document) {
+  const fenster = dok.querySelectorAll(".dialog-huelle");
+  return fenster.length ? fenster[fenster.length - 1] : dok.body;
 }
 
 // Wohin gehen die Dateien? { knopf } oder { feld, stelle } oder { passtNicht }
 function zielSuchen(start, dateien) {
-  if (!(start instanceof Element)) return null;
-  const rahmen = grenze();
+  // nodeType statt instanceof: im eigenen Browserfenster ist Element ein anderes
+  if (!start || start.nodeType !== 1) return null;
+  const rahmen = grenze(start.ownerDocument);
   if (!rahmen.contains(start)) start = rahmen;
   const knopf = start.closest("[data-ablegen]:not(input)");
   if (knopf && rahmen.contains(knopf) && !knopf.disabled) return { knopf, stelle: knopf };
@@ -402,3 +406,53 @@ HTMLInputElement.prototype.click = function () {
   }
   return klickVorher.call(this);
 };
+
+// =================================================================
+//  IM EIGENEN BROWSERFENSTER (seit 1.1259.1)
+//  Grosse Fenster (Belege des ERP, Auftrag …) ziehen am Computer in ein
+//  eigenes Browserfenster um (eigenesFenster.js). Die Horcher oben hängen
+//  nur am Hauptfenster, dort drüben verhinderte eigenesFenster.js nur,
+//  dass der Browser die Datei öffnet: Hineinziehen tat nichts (Patrick
+//  16. Dezember 2026: „in den rohmaterialbestellungen funktioniert
+//  hineinziehen einer datei nicht … für die zertifikate“). Hier dasselbe
+//  Suchen nach dem nächsten Dateifeld, ohne Korb (der gehört zum
+//  Hauptfenster).
+// =================================================================
+export function ablegenAnbinden(dok) {
+  const w = dok.defaultView;
+  if (!w || w.__hoferAblegen) return;
+  w.__hoferAblegen = true;
+  let mark = null;
+  const markSetzen = (el) => {
+    if (mark === el) return;
+    if (mark) mark.classList.remove("datei-ablegen-ziel");
+    mark = el || null;
+    if (mark) mark.classList.add("datei-ablegen-ziel");
+  };
+  w.addEventListener("dragover", (e) => {
+    if (!hatDateien(e)) return;
+    // Sonst öffnet der Browser die Datei anstelle des Fensters
+    if (e.defaultPrevented) { markSetzen(null); return; }
+    e.preventDefault();
+    const ziel = zielBeimZiehen(e);
+    const gut = ziel && !ziel.passtNicht;
+    markSetzen(gut ? ziel.stelle : null);
+    e.dataTransfer.dropEffect = gut ? "copy" : "none";
+  });
+  w.addEventListener("dragleave", (e) => { if (!e.relatedTarget) markSetzen(null); });
+  w.addEventListener("dragend", () => markSetzen(null));
+  w.addEventListener("drop", (e) => {
+    markSetzen(null);
+    if (!hatDateien(e)) return;
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    const dateien = [...(e.dataTransfer.files || [])];
+    if (!dateien.length) return;
+    const ziel = zielSuchen(e.target, dateien);
+    if (!ziel) { alt.meldung && alt.meldung("Hier kann man keine Datei ablegen.", "warn"); return; }
+    if (ziel.passtNicht) { alt.meldung && alt.meldung("Diese Datei passt hier nicht.", "warn"); return; }
+    if (ziel.feld) { fuellen(ziel.feld, dateien); return; }
+    warten = { dateien, bis: Date.now() + 3000 };
+    ziel.knopf.click();
+  });
+}
