@@ -20540,3 +20540,10 @@ body.dunkel .pb-todo__kompakt .pb-todo__eintrag--fa.pb-todo__eintrag--gestartet 
 .lp-lager__liste { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
 .lp-lager__eintrag { white-space: nowrap; }
 body.dunkel .lp-lager { background: #1c2430; border-color: #34404f; }
+
+/* 1.1276.0 Lieferplan Liste (Logistik) enger: niedrige Zeilen wie im Lieferplan selbst (27 px),
+   auf Touch 32 px (vorher 33), damit sie auf dem iPad antippbar bleiben (Patrick 16. Dezember 2026) */
+[data-logi-funktion="lieferplan"] .erp-tabelle th { padding-top: 3px; padding-bottom: 3px; line-height: 20px; }
+[data-logi-funktion="lieferplan"] .erp-tabelle td { padding-top: 1px; padding-bottom: 1px; line-height: 20px; vertical-align: middle; }
+[data-logi-funktion="lieferplan"] .erp-tabelle tbody tr { height: 27px; }
+@media (pointer: coarse) { [data-logi-funktion="lieferplan"] .erp-tabelle tbody tr { height: 32px; } }
