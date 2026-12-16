@@ -34,7 +34,7 @@ import { STIL, briefkopf, unterschriftSchrift } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
 import { agArt } from "../../daten/faStand.js";
 import { ZeichnungKnopf } from "./zeichnungKnopf.jsx";
-import { useFaKontrollen, FaKnopf, faText, visaLaden } from "./FaKontrollen.jsx";
+import { useFaKontrollen, FaKnopf, FaEintrag, faText, visaLaden } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
 import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
@@ -1001,11 +1001,10 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
               <ul className="pb-todo__kompakt">
                 {id === "endkontrolle" ? faAllein.map((x) => (
                   <li key={"fa" + x.fa.id + "-" + x.i} className="pb-todo__fa" data-pbfa={x.fa.nr} data-pbfa-art={x.ag.art}>
-                    <span className="pb-todo__eintrag pb-todo__eintrag--fa">
+                    <FaEintrag t={x} fk={fk}>
                       <b>{(x.job && x.job.job_number) || "FA " + x.fa.nr}</b>
                       <small>FA {x.fa.nr} · {faText(x)}</small>
-                    </span>
-                    <FaKnopf t={x} fk={fk} />
+                    </FaEintrag>
                   </li>)) : null}
                 {gefiltert(id).slice(0, 300).map((t) => (
                   <li key={t.art + t.j.id}>

@@ -20527,3 +20527,10 @@ body.dunkel .lp-tab tr.lp-fuell.lp-hell td { background: #1c3350 !important; }
   .lp-tab input:not([type="checkbox"]), .erp-pos .lp-tab input:not([type="checkbox"]) { height: 32px; min-height: 32px; font-size: 16px; }
   .lp-tab .knopf, .erp-pos .lp-tab .knopf { min-height: 30px; height: 30px; }
 }
+
+/* 1.1263.0: FA-Kontrolle startet per Klick auf den Balken (kein Starten-Knopf mehr) */
+.pb-todo__kompakt .pb-todo__eintrag--fa.pb-todo__eintrag--los { cursor: pointer; color: inherit; }
+.pb-todo__kompakt .pb-todo__eintrag--fa.pb-todo__eintrag--los:hover { background: #e3edf9; }
+.pb-todo__kompakt .pb-todo__eintrag--fa.pb-todo__eintrag--gestartet { border-left-color: #1f8a3a; }
+body.dunkel .pb-todo__kompakt .pb-todo__eintrag--fa.pb-todo__eintrag--los:hover { background: #24364a; }
+body.dunkel .pb-todo__kompakt .pb-todo__eintrag--fa.pb-todo__eintrag--gestartet { border-left-color: #4fbf6a; }

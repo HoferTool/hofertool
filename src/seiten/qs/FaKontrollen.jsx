@@ -160,6 +160,21 @@ export function FaKnopf({ t, fk }) {
     : <button type="button" className="knopf knopf--klein" data-pbfa-starten={t.fa.nr} onClick={() => fk.starten(t)}>Starten</button>;
 }
 
+// Seit 1.1263.0 (Patrick 16. Dezember 2026: „soll keine button dort sein,
+// einfach auf balken klicken und los gehts“): der ganze Balken eines
+// FA-Eintrags ist der Knopf. Noch nicht begonnen = Starten, sonst öffnet er
+// das Kontrollfenster zum Quittieren. Ohne Recht bleibt er ein stiller Balken.
+export function FaEintrag({ t, fk, children }) {
+  if (!fk.darf) return <span className="pb-todo__eintrag pb-todo__eintrag--fa">{children}</span>;
+  const gestartet = !!t.ag.begonnen_am;
+  const merkmal = gestartet ? { "data-pbfa-quittieren": t.fa.nr } : { "data-pbfa-starten": t.fa.nr };
+  return (
+    <button type="button" className={"pb-todo__eintrag pb-todo__eintrag--fa pb-todo__eintrag--los" + (gestartet ? " pb-todo__eintrag--gestartet" : "")} {...merkmal}
+      title={gestartet ? "Antippen: Kontrolle öffnen und quittieren" : "Antippen: Kontrolle starten"}
+      onClick={() => (gestartet ? fk.oeffnen(t) : fk.starten(t))}>{children}</button>
+  );
+}
+
 // Kurzer Text eines FA-Eintrags für die Spalte
 export const faText = (t) => (t.ag.bez || "Kontrolle") + (t.menge ? " · " + alt.zahlText(t.menge) + " Stk" : "")
   + (t.ag.begonnen_am ? " · gestartet " + datumText(t.ag.begonnen_am) : " · steht an");
