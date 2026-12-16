@@ -2294,8 +2294,9 @@ function LsVersand({ d, kopf, setDaten, bearbeiten, pos, starten }) {
   });
   const netto = <p className="klein erp-feld--breit" data-erp-ls-netto="">Nettogewicht: <b>{kg ? (Math.round(kg * 10) / 10).toFixed(1) + " kg" : "–"}</b>
     {fehlt ? " (bei " + fehlt + " Position" + (fehlt > 1 ? "en" : "") + " fehlt das Teilegewicht im Artikel)" : ""}</p>;
+  // Die Verpackungsvorschrift nur noch bei älteren Lieferscheinen, die eine haben (seit 1.1264.1 nicht mehr in der Maske)
   const felder = [
-    [{ name: "verpackung", label: "Verpackung (Vorschrift, intern, nicht gedruckt)" }, k.verpackung],
+    ...(k.verpackung ? [[{ name: "verpackung", label: "Verpackung (Vorschrift, intern, nicht gedruckt)" }, k.verpackung]] : []),
     [{ name: "endverpackung", label: "Endverpackung (gedruckt)", platzhalter: "z.B. 1 EW Palette 80x60x50cm" }, k.endverpackung],
     [{ name: "verp_kosten", label: "Verpackungskosten CHF" }, k.verp_kosten],
     [{ name: "porto", label: "Porto CHF" }, k.porto],
@@ -2391,7 +2392,8 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
   // Versanddaten gleich beim Erstellen, vor dem Drucken (Patrick 1. Dezember 2026: „ich muss diese informationen
   // im lieferschein anlegen können, vor dem drucken“). Verpackung vorgeschlagen aus den Vorschriften der Artikel.
   const [vs, setVs] = useState(() => ({
-    verpackung: [...new Set(pos.map((p) => vsZeile((((d.artikelMap.get(p.artikel_id) || {}).daten || {}).vorschriften || {}).verpackung)).filter(Boolean))].join(" / "),
+    // Keine Verpackungsvorschrift mehr in der Maske (Patrick 16. Dezember 2026: „nimm das feld
+    // verpackungsvorschrift gleich raus in der eingabemaske“); sie steht weiter beim Artikel
     // Endverpackung (gedruckt bei „Verpackung :“) und Versandbedingung (Patrick 9. Dezember 2026); beim
     // Hinzufügen aus dem bestehenden Lieferschein vorgeschlagen, Kosten und Porto dort leer: sie werden addiert
     endverpackung: zuLs ? String(((zuLs.daten || {}).endverpackung) || "") : "",
@@ -2521,7 +2523,6 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       {!zuLs && <div className="erp-formular erp-ls-versand" data-erp-ls-versand="">
         <Feld f={{ name: "lieferdatum", label: "Lieferdatum", typ: "datum" }} wert={vs.lieferdatum} setzen={(v) => vsSetzen("lieferdatum", v)} />
         {vs.lieferdatum && vs.lieferdatum !== heuteOrt() && <p className="klein" data-erp-ls-lieferdatum-hinweis="">Erstellt heute, geliefert am {datumText(vs.lieferdatum)}.</p>}
-        <Feld f={{ name: "verpackung", label: "Verpackung (Vorschrift, intern, nicht gedruckt)" }} wert={vs.verpackung} setzen={(v) => vsSetzen("verpackung", v)} />
         <Feld f={{ name: "endverpackung", label: "Endverpackung (gedruckt)", platzhalter: "z.B. 1 EW Palette 80x60x50cm" }} wert={vs.endverpackung} setzen={(v) => vsSetzen("endverpackung", v)} />
         <Feld f={{ name: "verp_kosten", label: "Verpackungskosten CHF" }} wert={vs.verp_kosten} setzen={(v) => vsSetzen("verp_kosten", v)} />
         <Feld f={{ name: "porto", label: "Porto CHF" }} wert={vs.porto} setzen={(v) => vsSetzen("porto", v)} />

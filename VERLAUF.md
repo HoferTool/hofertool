@@ -2749,3 +2749,5 @@ Geht das Einstellungen-Fenster auf, ist die Seite dahinter verschwommen (Blur 8p
 - 1.1263.0 (16. Dezember 2026): QS → Prüfberichte, End- / Zwischenkontrolle: Starten-Knopf weg, Klick auf den FA-Balken startet die Kontrolle bzw. öffnet sie zum Quittieren (gestartete mit grünem Rand).
 
 - 1.1264.0 (16. Dezember 2026): Lieferschein: „Versand und Verpackung“ mit allen Maskenfeldern im Reiter Positionen (ansehen und ändern), Schmelze/Verpackungsinfo im Bearbeiten; ✕ nach Tipp auf Position geht zurück zur Ansicht; interne Verpackungsvorschrift nie gedruckt, ohne Endverpackung steht die Verpackungsinfo bei „Verpackung :“; Mengenvorschlag = Menge der Lieferplanposition; Lagerbestand-Auswahl Bestand · Platz · FA. Prüfstand `erp_ls_versand.py`.
+
+- 1.1264.1 (16. Dezember 2026): Maske „Lieferschein erstellen“ ohne Feld Verpackungsvorschrift (Patrick: „gleich raus in der eingabemaske“); im Lieferschein erscheint sie nur noch bei älteren, die eine haben.

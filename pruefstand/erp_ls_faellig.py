@@ -76,7 +76,7 @@ with sync_playwright() as p:
     pg.locator("[data-erp-lsteil='0'] [name='schmelze'], [data-erp-lsteil='0'] [data-erp-feld='schmelze']").first.fill("S-98765")
     # 1.1149.0: Verpackungsinfo je Charge neben der Schmelze
     pg.locator("[data-erp-lsteil='0'] [name='verpackungsinfo'], [data-erp-lsteil='0'] [data-erp-feld='verpackungsinfo']").first.fill("Kiste 3, je 50 Stk.")
-    vsf("verpackung").fill("Renfer TA00522"); vsf("verp_kosten").fill("12.50"); vsf("porto").fill("8.00"); vsf("gewicht_brutto").fill("14.2")
+    vsf("verp_kosten").fill("12.50"); vsf("porto").fill("8.00"); vsf("gewicht_brutto").fill("14.2")
     # 1.1151.0: Endverpackung und Versandbedingung (Auswahl) beim Erstellen
     vsf("endverpackung").fill("2 Kartons")
     vo = pg.locator("[data-erp-ls-versand] select[data-erp-feld='versand'] option").all_inner_texts()
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     vsf("versand").select_option("per DHL")
     pg.locator(".dialog:has([data-erp-lspos]) [data-erp-ja]").click(); pg.wait_for_timeout(1500)
     lsd = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")
-    pruefe(lsd.get("verpackung") == "Renfer TA00522" and lsd.get("verp_kosten") == "12.50" and lsd.get("porto") == "8.00" and str(lsd.get("gewicht_brutto")) in ("14.2", "14.20"), "Versanddaten gespeichert: %s" % {k: lsd.get(k) for k in ("verpackung", "verp_kosten", "porto", "gewicht_brutto")})
+    pruefe(not lsd.get("verpackung") and lsd.get("verp_kosten") == "12.50" and lsd.get("porto") == "8.00" and str(lsd.get("gewicht_brutto")) in ("14.2", "14.20"), "Versanddaten gespeichert: %s" % {k: lsd.get(k) for k in ("verpackung", "verp_kosten", "porto", "gewicht_brutto")})
     pruefe(lsd.get("endverpackung") == "2 Kartons" and lsd.get("versand") == "per DHL", "Endverpackung und Versand gespeichert: %s, %s" % (lsd.get("endverpackung"), lsd.get("versand")))
     ls = pg.evaluate("TEST.daten.erp_positionen.filter(p => p.bezug_id === 'ap9').map(p => [p.menge, p.daten.charge, (p.daten.faelligkeit || {}).i])")
     pruefe(sorted(ls) == [[50, "2026FA02", 1], [150, "2026FA01", 1]], "zwei LS-Positionen mit Fälligkeit 2: %s" % ls)
@@ -124,7 +124,7 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/ls_hinzu_versand.png")
     dlg.locator("[data-erp-ja]").click(); pg.wait_for_timeout(1500)
     lsd2 = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")
-    pruefe(str(lsd2.get("gewicht_brutto")) == "21.7" and lsd2.get("verpackung") == "Renfer TA00522", "Brutto im Kopf nachgeführt, Rest bleibt: %s" % lsd2.get("gewicht_brutto"))
+    pruefe(str(lsd2.get("gewicht_brutto")) == "21.7" and lsd2.get("endverpackung") == "1 EW Palette 80x60x50cm", "Brutto im Kopf nachgeführt, Rest bleibt: %s" % lsd2.get("gewicht_brutto"))
     pruefe(lsd2.get("verp_kosten") == "20.00" and lsd2.get("porto") == "10.00", "Kosten und Porto summiert: %s / %s" % (lsd2.get("verp_kosten"), lsd2.get("porto")))
     pruefe(lsd2.get("endverpackung") == "1 EW Palette 80x60x50cm" and lsd2.get("versand") == "abgeholt", "Endverpackung und Versand nachgeführt")
     lsw.locator("[data-erp-drucken]").first.click(); pg.wait_for_timeout(1500)

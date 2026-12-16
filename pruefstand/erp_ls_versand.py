@@ -95,7 +95,7 @@ with sync_playwright() as p:
     pruefe(opt.startswith("9'000") and "A-7" in opt and opt.endswith("FA-1") and "Charge" not in opt, "Lagerbestand: Bestand, Lagerplatz, FA: %s" % opt)
     dlg.locator("[data-erp-lsteil='0'] input[data-erp-feld='menge']").fill("4000")
     dlg.locator("[data-erp-lsteil='0'] input[data-erp-feld='verpackungsinfo']").fill("Karton zu 500 Stk")
-    dlg.locator("input[data-erp-feld='verpackung']").fill("INTERN Spezialgebinde")
+    pruefe(dlg.locator("[data-erp-feld='verpackung']").count() == 0, "kein Feld Verpackungsvorschrift in der Maske")
     dlg.locator("input[data-erp-feld='endverpackung']").fill("")
     dlg.locator("input[data-erp-feld='verp_kosten']").fill("12.50")
     dlg.locator("input[data-erp-feld='porto']").fill("8.00")
@@ -109,7 +109,8 @@ with sync_playwright() as p:
     v = lf.locator("[data-erp-ls-versand-beleg='ansicht']")
     pruefe(v.count() == 1, "Versand und Verpackung im Reiter Positionen")
     tx = v.inner_text() if v.count() else ""
-    for w in ["INTERN Spezialgebinde", "12.50", "8.00", "40 kg", "Nettogewicht"]:
+    pruefe(not ls["daten"].get("verpackung"), "keine Vorschrift gespeichert")
+    for w in ["12.50", "8.00", "40 kg", "Nettogewicht"]:
         pruefe(w in tx, "Ansicht zeigt %s" % w)
     pruefe("Karton zu 500 Stk" in lf.inner_text(), "Position zeigt Verpackungsinfo")
     # 3) Druck: Vorschrift nie, Verpackungsinfo bei „Verpackung :“ statt in der Position
