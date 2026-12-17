@@ -20619,3 +20619,9 @@ body.dunkel .mbx-sprung__knopf--an { background: #2f7fd0; border-color: #2f7fd0;
 body.dunkel .erp-abruf-hinweis { background: #1d2c3d; border-color: #4f8fd1; }
 body.dunkel .erp-abruf-hinweis--rot, body.dunkel [data-erp-abruf-index="anders"] { color: #ff8a80 !important; }
 body.dunkel .erp-abruf-hinweis--gelb { color: #ffcc66 !important; }
+/* 1.1301.1 Abruf-PDF: grosses Feld zum Hineinziehen statt Knopf, ohne Korbwurf */
+.erp-abruf-pdf { display: inline-flex; align-items: center; justify-content: center; min-width: 300px; min-height: 52px; padding: 8px 18px;
+  border: 2px dashed #2a6fb5; border-radius: 10px; background: #f3f8fe; color: #1d4f86; font-weight: 600; cursor: pointer; }
+.erp-abruf-pdf--ueber { background: #d8ecff; border-color: #1a8f3c; border-style: solid; }
+body.dunkel .erp-abruf-pdf { background: #1d2c3d; border-color: #4f8fd1; }
+body.dunkel .erp-abruf-pdf--ueber { background: #24476b; }

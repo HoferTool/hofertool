@@ -111,11 +111,11 @@ export function AbrufAblage({ d, aussen }) {
   const [lesen, setLesen] = useState(false);
   const los = async (liste) => { setLesen(true); try { await abrufPdfLesen(d, aussen, liste); } finally { setLesen(false); } };
   return (
-    <label className={"knopf erp-abruf-pdf" + (ueber ? " datei-ablegen-ziel" : "")} data-abruf-ablage=""
+    <label className={"erp-abruf-pdf" + (ueber ? " erp-abruf-pdf--ueber" : "")} data-abruf-ablage="" data-ohne-korb=""
       title="Abruf-Bestellung von Faulhaber (PDF) hierher ziehen oder wählen: die Fälligkeit kommt in den Lieferplan des Rahmenauftrags"
       onDragOver={(e) => { e.preventDefault(); setUeber(true); }} onDragLeave={() => setUeber(false)}
       onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setUeber(false); los(e.dataTransfer && e.dataTransfer.files); }}>
-      📄 {lesen ? "PDF wird gelesen …" : "Abruf-PDF hier ablegen"}
+      📄 {lesen ? "PDF wird gelesen …" : "Abruf-PDF hier hineinziehen"}
       <input type="file" accept=".pdf,application/pdf" multiple hidden data-abruf-datei=""
         onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; los(l); }} />
     </label>

@@ -318,9 +318,18 @@ function werfen(x0, y0, treffer, fertig) {
   };
 }
 
+// Felder mit data-ohne-korb nehmen die Datei direkt, ohne Korbwurf (seit 1.1301.1, Patrick
+// 17. Dezember 2026 beim Abruf-PDF: „warum der basketball? … ich will das pdf ins feld ziehen“)
+const ohneKorb = (e) => !!(e.target && e.target.closest && e.target.closest("[data-ohne-korb]"));
+
 window.addEventListener("dragover", (e) => {
   if (!hatDateien(e)) return;
   clearTimeout(verstecken);
+  if (ohneKorb(e)) {
+    if (!e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }
+    allesWeg();
+    return;
+  }
   // Ohne neues dragover hat die Maus das Fenster verlassen oder abgebrochen
   verstecken = setTimeout(allesWeg, 260);
   const items = [...(e.dataTransfer.items || [])].filter((i) => i.kind === "file");
@@ -359,6 +368,7 @@ window.addEventListener("dragleave", (e) => {
 window.addEventListener("drop", (e) => {
   if (!hatDateien(e) || !korbAn()) return;
   clearTimeout(verstecken);
+  if (ohneKorb(e)) { allesWeg(); return; }
   if (!zug) return;   // kein Korb, dann wie bisher (Meldung unten)
   const treffer = imKorb(e.clientX, e.clientY);
   if (!treffer) {

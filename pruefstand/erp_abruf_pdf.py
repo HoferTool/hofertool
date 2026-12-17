@@ -90,6 +90,27 @@ with sync_playwright() as p:
     h = pg.inner_text("[data-erp-abruf-hinweis]")
     pruefe(pg.locator("[data-erp-abruf-index='anders']").count() == 1 and "verlangt E" in h, "Index anders rot: " + h.replace("\n", " | ")[:200])
     pg.screenshot(path="/tmp/abruf-index.png")
+    pg.click("[data-erp-beleg] .gf-zu"); pg.wait_for_timeout(400)
+    if pg.locator("[data-nein]").count(): pg.locator("[data-nein]").last.click(); pg.wait_for_timeout(400)
+    pg.evaluate("() => { while (document.querySelector('[data-erp-beleg]')) document.querySelector('[data-erp-beleg]').closest('.fenster-schleier, .dialog-huelle, body > div')?.remove(); }")
+
+    # 4. Mit Basketball-Korb an: Hineinziehen ins Feld geht direkt, ohne Korbwurf
+    import base64
+    b64 = base64.b64encode(pdf("4501999997", "D", "200", "2.300")).decode()
+    pg.evaluate("() => { window.TEST.korb = true; }")
+    pg.evaluate("""(b64) => {
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const dt = new DataTransfer(); dt.items.add(new File([bytes], 'PO_4501999997.pdf', { type: 'application/pdf' }));
+      const el = document.querySelector('[data-abruf-ablage]'); const r = el.getBoundingClientRect();
+      const o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.x + 20, clientY: r.y + 10 };
+      el.dispatchEvent(new DragEvent('dragenter', o)); el.dispatchEvent(new DragEvent('dragover', o));
+      window.__korb = !!document.querySelector('.dz-an, .dz-korb.dz-sichtbar');
+      el.dispatchEvent(new DragEvent('drop', o));
+    }""", b64)
+    pg.wait_for_timeout(3000)
+    t = pg.inner_text("body")
+    pruefe("Daneben" not in t, "kein „Daneben!“ beim Ablegen ins Feld")
+    pruefe("4501999997" in " ".join(werte(pg)) if pg.locator("[data-erp-abruf-hinweis]").count() else False, "Ablegen ins Feld öffnet den Auftrag mit der Fälligkeit")
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])
