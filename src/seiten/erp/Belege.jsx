@@ -935,7 +935,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       : <button className="knopf knopf--haupt" data-erp-bearbeiten="" onClick={bearbeitenStarten}>Bearbeiten</button>}
   </>;
   return (
-    <GFenster titel={titel} kopf={kopfTeil} reiter={[["positionen", "Positionen"], ["kopf", "Kopfdaten"], ...(b ? [["verlauf", "Verlauf"]] : [])]} aktiv={reiter} setAktiv={setReiter}
+    <GFenster titel={titel} kopf={kopfTeil} reiter={[["positionen", "Positionen"], ["kopf", "Kopfdaten"], ...(b && typ === "fertigung" ? [["buchungen", "Einbuchungen und Verbrauch"]] : []), ...(b ? [["verlauf", "Verlauf"]] : [])]} aktiv={reiter} setAktiv={setReiter}
       fuss={fuss} zu={schliessen} attr={{ "data-erp-beleg": b ? b.nr : "neu", "data-erp-typ": b ? b.typ : "" }}>
       {reiter === "positionen" && <>
         <Positionen d={d} kopf={kopf} pos={pos} setPos={setPos} bearbeiten={bearbeiten} b={b} aussen={aussen} frisch={frisch} starten={posStarten} startFokus={fokusPos} />
@@ -952,6 +952,17 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       {reiter === "kopf" && (bearbeiten
         ? <KopfFelder d={d} kopf={kopf} setKopf={setKopf} setDaten={setDaten} teil="rest" />
         : <KopfAnsicht d={d} b={b} />)}
+      {/* Eigener Reiter im FA (seit 1.1288.0, Patrick 17. Dezember 2026: „ich will auch im fa den verlauf der
+          einbuchungen sehen“, „einen reiter für verbrauchsübersicht oder so“): Einbuchungen mit ✕ und Materialentnahmen */}
+      {reiter === "buchungen" && b && typ === "fertigung" && <div data-erp-fa-buchungen="">
+        <h3 className="erp-fm-titel">Einbuchungen</h3>
+        <Einbuchungen d={d} b={d.belegMap.get(b.id) || b} geloescht={() => frisch(null, true)} />
+        <h3 className="erp-fm-titel">Materialverbrauch</h3>
+        <Tabelle kopf={["Am", "Material", "Charge", "Lagerart", "Lagerplatz", "Menge"]} leer="Noch kein Material entnommen."
+          zeilen={d.bewegungen.filter((x) => x.beleg_id === b.id && x.art === "entnahme").map((x) => ({ key: x.id,
+            zellen: [datumText(x.am), artikelText(d.artikelMap.get(x.artikel_id)), x.charge, (d.lagerMap.get(x.lager_id) || {}).lagerart || "–",
+              (d.lagerMap.get(x.lager_id) || {}).platz || "–", mengeText(Math.abs(Number(x.menge) || 0))] }))} />
+      </div>}
       {reiter === "verlauf" && b && <BelegVerlauf d={d} b={b} />}
       {partner && partner.daten && partner.daten.hinweis && <p className="klein">Hinweis Partner: {partner.daten.hinweis}</p>}
     </GFenster>
@@ -2860,20 +2871,13 @@ function gwPlatz(d, a, x, pos) {
 export function FertigFenster({ d, b, zu, fertig }) {
   const p = (d.posJe.get(b.id) || [])[0];
   const a = p && d.artikelMap.get(p.artikel_id);
-  const schon = p ? gebucht(d, p.id, "fertig") : 0;
+  // Gelöschte Einbuchungen (1.1288.0) fallen sofort aus der Liste, ohne dass das Fenster neu aufgehen muss
+  const [weg, setWeg] = useState(() => new Set());
+  const [status, setStatus] = useState(b.status);
+  const schon = p ? gebucht(d, p.id, "fertig") - d.bewegungen.filter((x) => weg.has(x.id)).reduce((s, x) => s + (Number(x.menge) || 0), 0) : 0;
   const offen = p ? Math.max(0, zahl(p.menge) - schon) : 0;
   const [w, setW] = useState({ menge: String(offen), charge: b.nr, ...lagerStart(d, a) });
-  const namen = useNamen();
   const erreicht = p && schon + (zahl(w.menge) || 0) >= zahl(p.menge) - 1e-9;
-  // Das Gewatec führt bei Fertigmeldungen fast nie eine Charge; wie im HOFER-ERP gilt dann die FA Nr. als Charge
-  // (Patrick 9. Dezember 2026: „warum steht die charge nicht?“).
-  // Dazu die Fertigmeldungen aus dem Gewatec (daten.fertig_gw), Wer = „Gewatec (Kürzel)“, Lager = Lagerort im Gewatec
-  const bisher = p ? [...d.bewegungen.filter((x) => x.position_id === p.id && x.art === "fertig"),
-    ...gwFertig(d, p.id).map((g) => ({ id: "gw" + g.gw, am: g.am, menge: g.menge, charge: g.charge || b.nr, gw: g }))]
-    .sort((x, y) => String(x.am || "").localeCompare(String(y.am || ""))) : [];
-  let lauf = 0;
-  const summen = bisher.map((x) => (lauf += Math.abs(Number(x.menge) || 0)));
-  const zeit = (iso) => (iso ? datumText(String(iso).slice(0, 10)) + " " + String(new Date(iso).toTimeString()).slice(0, 5) : "");
   const los = (abschliessen) => async () => {
     if (!p || !a) throw new Error("Der Fertigungsauftrag hat keinen Artikel.");
     if (!(zahl(w.menge) > 0)) throw new Error("Menge fehlt.");
@@ -2884,7 +2888,7 @@ export function FertigFenster({ d, b, zu, fertig }) {
       beleg_id: b.id, position_id: p.id, herkunft: "FA " + b.nr });
     const total = schon + zahl(w.menge);
     zu();
-    if (abschliessen && b.status === "offen") {
+    if (abschliessen && status === "offen") {
       await aendern("erp_belege", b.id, { status: "abgeschlossen" });
       alt.meldung("Fertig gemeldet, " + mengeText(w.menge) + " " + (p.einheit || "") + " an Lager. FA " + b.nr + " abgeschlossen.", "gut");
     } else {
@@ -2917,27 +2921,86 @@ export function FertigFenster({ d, b, zu, fertig }) {
         <button className="knopf knopf--still" onClick={zu}>Abbrechen</button>
       </div>
       <h3 className="erp-fm-titel">Bisher eingebucht</h3>
-      {/* Aufsummierung zuoberst (Patrick 9. Dezember 2026: „zuoberst die aufsummierte summe und was noch fehlt
-          bis voll“), dazu je Zeile die laufende Summe */}
-      {p && (
-        <div className="erp-fm-summe" data-erp-fm-summe="">
-          <span>Total eingebucht <b>{mengeText(schon)} {p.einheit || ""}</b> von {mengeText(p.menge)}</span>
-          {zahl(p.menge) - schon > 1e-9
-            ? <span className="erp-fm-fehlt">Fehlt noch <b>{mengeText(zahl(p.menge) - schon)} {p.einheit || ""}</b></span>
-            : <span className="erp-fm-voll">Voll{schon - zahl(p.menge) > 1e-9 ? " (+" + mengeText(schon - zahl(p.menge)) + " mehr)" : ""}</span>}
-        </div>
-      )}
-      <div data-erp-fm-liste="">
-        <Tabelle kopf={["Wann", "Menge", "Total", "Charge", "Lager", "Lagerplatz", "Wer"]} leer="Noch nichts eingebucht."
-          zeilen={bisher.map((x, i) => ({ key: x.id, sort: { 0: x.am || "", 2: summen[i] },
-            zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), mengeText(summen[i]), x.charge,
-              x.gw ? (x.gw.lager || "") : ((d.lagerMap.get(x.lager_id) || {}).lagerart || "–"),
-              x.gw ? gwPlatz(d, a, x, p) : ((d.lagerMap.get(x.lager_id) || {}).platz || "–"),
-              x.gw ? "Gewatec" + (x.gw.wer ? " (" + x.gw.wer + ")" : "") : namen.get(x.von) || ""] }))} />
-      </div>
+      <Einbuchungen d={d} b={b} weg={weg} status={status} geloescht={async (x, wiederOffen, nachher) => {
+        setWeg((s) => new Set(s).add(x.id));
+        if (wiederOffen) setStatus("offen");
+        setW((v) => ({ ...v, menge: String(Math.max(0, zahl(p.menge) - nachher)) }));
+        await fertig();
+      }} />
     </div>
   );
 }
+
+// Verlauf der Einbuchungen eines FA (seit 1.1288.0): im Fenster Fertig melden und im FA selbst (Patrick
+// 17. Dezember 2026: „ich will auch im fa den verlauf der einbuchungen sehen. evtl. könnte man da ja einen
+// löschbutton machen“). Eigene Einbuchungen haben ✕ zum Löschen, Gewatec-Meldungen nicht.
+export function Einbuchungen({ d, b, weg = LEER_SET, status = b.status, geloescht }) {
+  const p = (d.posJe.get(b.id) || [])[0];
+  const a = p && d.artikelMap.get(p.artikel_id);
+  const namen = useNamen();
+  const schon = p ? gebucht(d, p.id, "fertig") - d.bewegungen.filter((x) => weg.has(x.id)).reduce((s, x) => s + (Number(x.menge) || 0), 0) : 0;
+  // Das Gewatec führt bei Fertigmeldungen fast nie eine Charge; wie im HOFER-ERP gilt dann die FA Nr. als Charge
+  // (Patrick 9. Dezember 2026: „warum steht die charge nicht?“).
+  // Dazu die Fertigmeldungen aus dem Gewatec (daten.fertig_gw), Wer = „Gewatec (Kürzel)“, Lager = Lagerort im Gewatec
+  const bisher = p ? [...d.bewegungen.filter((x) => x.position_id === p.id && x.art === "fertig" && !weg.has(x.id)),
+    ...gwFertig(d, p.id).map((g) => ({ id: "gw" + g.gw, am: g.am, menge: g.menge, charge: g.charge || b.nr, gw: g }))]
+    .sort((x, y) => String(x.am || "").localeCompare(String(y.am || ""))) : [];
+  let lauf = 0;
+  const summen = bisher.map((x) => (lauf += Math.abs(Number(x.menge) || 0)));
+  const zeit = (iso) => (iso ? datumText(String(iso).slice(0, 10)) + " " + String(new Date(iso).toTimeString()).slice(0, 5) : "");
+  // Einbuchung wieder löschen (seit 1.1288.0, Patrick 17. Dezember 2026: „ich will eine einbuchung welche über den
+  // fa gemacht worden ist, rückgängig machen können“). Wie beim Wareneingang: eine Rückfrage, die Lagerbuchung
+  // fällt weg, eingebucht/offen rechnen neu. Ist der FA abgeschlossen und fehlt danach Menge, geht er wieder auf
+  // offen. Fertigmeldungen aus dem Gewatec lassen sich hier nicht löschen (die gehören dem Gewatec).
+  const einbuchungLoeschen = async (x) => {
+    if (!p) return;
+    const ein = p.einheit || "Stk";
+    const amLager = bestand(d, x.artikel_id).filter((e) => e.charge === x.charge && (e.lager_id || "") === (x.lager_id || ""))
+      .reduce((s, e) => s + e.menge, 0);
+    let text = "Einbuchung vom " + zeit(x.am) + " über " + mengeText(x.menge) + " " + ein + " löschen? Die Lagerbuchung (Charge "
+      + (x.charge || "–") + ", " + lagerText(d, x.lager_id) + ") wird gelöscht.";
+    if (amLager < zahl(x.menge) - 1e-9) text += " Achtung: Von dieser Charge sind dort nur noch " + mengeText(Math.max(0, amLager)) + " " + ein
+      + " am Lager (schon geliefert oder umgebucht), der Bestand wird danach negativ.";
+    const nachher = schon - zahl(x.menge);
+    const wiederOffen = status === "abgeschlossen" && nachher < zahl(p.menge) - 1e-9;
+    if (wiederOffen) text += " Der FA ist abgeschlossen und geht wieder auf offen.";
+    if (!(await alt.nachfragen({ titel: "Einbuchung löschen", gefahr: true, bestaetigen: "Löschen", text }))) return;
+    const ok = await tun(async () => {
+      await loeschen("erp_bewegungen", x.id);
+      if (wiederOffen) await aendern("erp_belege", b.id, { status: "offen" });
+      return true;
+    }, "Einbuchung gelöscht" + (wiederOffen ? ", FA " + b.nr + " wieder offen." : "."));
+    if (!ok) return;
+    erpGeaendert("fertigung", false);
+    if (geloescht) await geloescht(x, wiederOffen, nachher);
+  };
+  if (!p) return null;
+  return (
+    <div data-erp-einbuchungen="">
+        {/* Aufsummierung zuoberst (Patrick 9. Dezember 2026: „zuoberst die aufsummierte summe und was noch fehlt
+            bis voll“), dazu je Zeile die laufende Summe */}
+        {p && (
+          <div className="erp-fm-summe" data-erp-fm-summe="">
+            <span>Total eingebucht <b>{mengeText(schon)} {p.einheit || ""}</b> von {mengeText(p.menge)}</span>
+            {zahl(p.menge) - schon > 1e-9
+              ? <span className="erp-fm-fehlt">Fehlt noch <b>{mengeText(zahl(p.menge) - schon)} {p.einheit || ""}</b></span>
+              : <span className="erp-fm-voll">Voll{schon - zahl(p.menge) > 1e-9 ? " (+" + mengeText(schon - zahl(p.menge)) + " mehr)" : ""}</span>}
+          </div>
+        )}
+        <div data-erp-fm-liste="">
+          <Tabelle kopf={["Wann", "Menge", "Total", "Charge", "Lager", "Lagerplatz", "Wer", ""]} leer="Noch nichts eingebucht."
+            zeilen={bisher.map((x, i) => ({ key: x.id, sort: { 0: x.am || "", 2: summen[i] },
+              zellen: [zeit(x.am), mengeText(x.menge) + " " + (p.einheit || ""), mengeText(summen[i]), x.charge,
+                x.gw ? (x.gw.lager || "") : ((d.lagerMap.get(x.lager_id) || {}).lagerart || "–"),
+                x.gw ? gwPlatz(d, a, x, p) : ((d.lagerMap.get(x.lager_id) || {}).platz || "–"),
+                x.gw ? "Gewatec" + (x.gw.wer ? " (" + x.gw.wer + ")" : "") : namen.get(x.von) || "",
+                x.gw ? "" : <button className="knopf knopf--klein knopf--still" title="Einbuchung löschen" data-erp-fm-weg={x.id}
+                  onClick={(e) => { e.stopPropagation(); einbuchungLoeschen(x); }}>✕</button>] }))} />
+        </div>
+    </div>
+  );
+}
+const LEER_SET = new Set();
 
 // ---------- Rechnungen ----------
 // Fibu steht seit 1.959.0 hier statt als eigener Hauptreiter (Wunsch Patrick 28. November 2026:

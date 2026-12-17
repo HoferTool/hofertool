@@ -2832,3 +2832,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 - Produktion → Statistik → Fortschritt zeigt jetzt eine Zeile je Maschine in der Reihenfolge der Planwand statt eine je Auftrag (Patrick: „nicht alle Maschinen drauf, z. B. 2. Hanwha fehlt … Macodel ist 2x drauf“). Vorher fehlten Maschinen ohne laufenden Auftrag oder ohne Fertigungsmenge (Hanwha 202, SR-10J 116/119, 121, 115, 120), und Maschinen mit laufendem und überfälligem geplantem Auftrag standen doppelt (Macodel 401, 113, 123, 309).
 - Je Maschine zählt der laufende Auftrag, sonst der rüstende, sonst der älteste überfällige; überfällige hinter einem laufenden stehen rot klein darunter („wartet: …“). Ohne Rechnung steht die Maschine blass da mit Grund (kein Auftrag offen, ohne Fertigungsmenge, wird gerüstet).
 - `fortschrittRechnen`: ging ein Auftrag früher los als geplant, zählen die Tage ab dem echten Start (Hanwha 201 stand sonst mit allen Stück als „voraus“ da). Gilt auch im Pad Mode. Prüfstand `produktion.py` prüft jede Maschine genau einmal.
+
+## 1.1288.0 (17. Dezember 2026)
+- FA: Reiter „Einbuchungen und Verbrauch“, Einbuchungen mit ✕ löschen (auch in „Bisher eingebucht“), FA geht bei fehlender Menge wieder auf offen. Test `fa_einbuchung_loeschen.py`.
