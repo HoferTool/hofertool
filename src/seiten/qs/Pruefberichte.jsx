@@ -1750,7 +1750,10 @@ function Protokoll({ p, zurueck }) {
     }
     // Massnahmen aus Reklamationen (seit 1.1045.0, Patrick 3. Dezember 2026): bei der
     // Erstteilprüfung „Fehler behoben?“, bei der Endkontrolle „über die gesamte Menge wirksam?“
-    if (art === "erstteil" || (art === "endkontrolle" && !istZwischen(w.kopf))) {
+    // AQL zählt dabei wie eine Endkontrolle (seit 1.1292.0, Patrick 17. Dezember 2026: bei 10844-0001
+    // steht „Endkontrolle nach AQL“, die Prüfvorgabe „Ø 13 auf Grate“ kam aber im AQL-Bericht nirgends).
+    // Pro FA wird nur einmal gefragt, eine spätere Endkontrolle fragt dasselbe nicht nochmals.
+    if (art === "erstteil" || art === "aql" || (art === "endkontrolle" && !istZwischen(w.kopf))) {
       try { await massnahmenFragen(hoco, art === "erstteil" ? "erstteil" : "end", { fa_nr: n.fa_nr || "", job_id: n.job_id || null }); }
       catch (f) { /* Fragen sind Beiwerk, Abschluss steht */ }
     }
@@ -1848,8 +1851,9 @@ function Protokoll({ p, zurueck }) {
       {darf() && !w.abgeschlossen_am ? <OkNioPad /> : null}
       {/* Hinweise aus dem Artikel seit 1.1100.0 rechts neben dem Blatt (Patrick 6. Dezember 2026:
           „Rechts von Blatt anzeigen“); reicht der Platz nicht, stehen sie wie vorher darüber */}
-      {art === "erstteil" || art === "endkontrolle" ? <HinweisSeite>
-        <ProzessHinweise hoco={hoco} art={art === "erstteil" ? "erstteil" : (istZwischen(w.kopf) ? "zwischen" : "end")} /></HinweisSeite> : null}
+      {/* Seit 1.1292.0 auch bei AQL (wie Endkontrolle) und LL (wie Zwischenkontrolle) */}
+      {art === "erstteil" || art === "endkontrolle" || art === "aql" || art === "ll" ? <HinweisSeite>
+        <ProzessHinweise hoco={hoco} art={art === "erstteil" ? "erstteil" : art === "aql" ? "end" : art === "ll" || istZwischen(w.kopf) ? "zwischen" : "end"} /></HinweisSeite> : null}
       <div className="pb-blatt hell-bleibt" id="pb-blatt">
         <div className="rkpdf pb-briefkopf" dangerouslySetInnerHTML={{ __html: "<style>" + STIL + "</style>" + briefkopf() }} />
         <h2 className="pb-blatt__titel">Prüfprotokoll</h2>
