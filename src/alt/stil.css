@@ -20547,3 +20547,26 @@ body.dunkel .lp-lager { background: #1c2430; border-color: #34404f; }
 [data-logi-funktion="lieferplan"] .erp-tabelle td { padding-top: 1px; padding-bottom: 1px; line-height: 20px; vertical-align: middle; }
 [data-logi-funktion="lieferplan"] .erp-tabelle tbody tr { height: 27px; }
 @media (pointer: coarse) { [data-logi-funktion="lieferplan"] .erp-tabelle tbody tr { height: 32px; } }
+
+/* ---------- Meldungen oben in der Mitte (1.1279.1) ----------
+   Patrick 17. Dezember 2026: „Gespeichert“ und andere Meldungen kamen
+   unten genau dort, wo meist Speichern oder Beenden liegt, und man musste
+   warten, bis sie weg waren. Darum oben in der Mitte unter dem Kopf, wo
+   keine Aktionsknöpfe sind, und ganz klick-durchlässig: auch wenn eine
+   Meldung einmal über etwas liegt, geht der Klick zum Knopf darunter. */
+.toast-bereich {
+  top: calc(var(--kopfhoehe, 54px) + 10px); bottom: auto;
+  left: 50%; right: auto; transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  justify-items: center;
+}
+.toast-bereich, .toast-bereich * { pointer-events: none !important; }
+.toast { max-width: 100%; box-shadow: 0 8px 22px rgba(15, 25, 40, .22); }
+.toast { animation-name: toastEinOben !important; }
+.toast--weg { transform: translateY(-8px) !important; }
+@keyframes toastEinOben { from { opacity: 0; transform: translateY(-10px) scale(.98); }
+                          to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation-name: toastEinRuhig !important; }
+  .toast--weg { transform: none !important; }
+}

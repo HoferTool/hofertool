@@ -2784,3 +2784,7 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 ## 1.1279.0 (17. Dezember 2026) KW-Eingabe ohne Schrägstrich
 
 - In allen KW-Feldern des ERP (Position „KW“/„Termin KW“, Lieferplan) wird „0627“ sofort zu „06/27“ und setzt das Datum dieser Woche; „KW 1227“ wird „KW 12/27“. Zentral in `kwEingabe` (`src/daten/erp.js`), auch `kwZuDatum` versteht vier Ziffern. Ungültige Wochen (z. B. „6027“) bleiben, wie sie sind. Prüfstand `erp_kw_eingabe.py`.
+
+## 1.1279.1 (17. Dezember 2026) Meldungen oben in der Mitte
+
+- Patrick: Meldungen wie „Gespeichert“ lagen unten genau auf Speichern/Beenden. Sie erscheinen jetzt oben in der Mitte unter dem Kopf und sind ganz klick-durchlässig (Klick geht zum Knopf darunter). CSS am Ende von `stil.css`, Test `pruefstand/meldung_oben.py` (PC, iPad, Handy).
