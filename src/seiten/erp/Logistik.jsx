@@ -627,7 +627,7 @@ function LieferscheinAnlegen({ d, neu }) {
   );
 }
 
-const lpZeit = { von: "", bis: "" };
+const lpZeit = { von: "", bis: "", kunde: "" };
 teilMerken("erp-logistik-lieferplan", () => ({ ...lpZeit }), (z) => { Object.assign(lpZeit, z); });
 
 // Wunsch Patrick 27. November 2026: „Kachel Lieferplan Liste: alle fälligen Lieferungen für den
@@ -635,14 +635,26 @@ teilMerken("erp-logistik-lieferplan", () => ({ ...lpZeit }), (z) => { Object.ass
 function LieferplanListe({ d, neu }) {
   const [von, setVon] = useState(lpZeit.von || heute());
   const [bis, setBis] = useState(lpZeit.bis || plusTage(heute(), 14));
-  lpZeit.von = von; lpZeit.bis = bis;
-  const liste = von && bis ? lieferplanListe(d, von, bis) : [];
+  // Kundenfilter (seit 1.1280.0, Patrick 17. Dezember 2026: „bei lieferplanliste will ich filtern
+  // können nach: kunde“): Auswahl nur mit Kunden, die im Zeitraum etwas fällig haben; der Druck
+  // nimmt dieselbe gefilterte Liste.
+  const [kunde, setKunde] = useState(lpZeit.kunde || "");
+  lpZeit.von = von; lpZeit.bis = bis; lpZeit.kunde = kunde;
+  const alle = von && bis ? lieferplanListe(d, von, bis) : [];
+  const kunden = [...new Set(alle.map((x) => x.b.partner_id || ""))]
+    .map((id) => ({ id, text: id ? partnerText(d.partnerMap.get(id)) : "ohne Kunde" }));
+  const kundeDa = kunde && kunden.some((k) => k.id === kunde);
+  const liste = kundeDa ? alle.filter((x) => (x.b.partner_id || "") === kunde) : alle;
   return (
     <section className="logi-funktion" data-logi-funktion="lieferplan">
       <div className="mat-kopf">
         <h2 className="logi-funktion__titel">Lieferplan Liste</h2>
         <label className="feld-inline">von <input type="date" value={von} data-logi-lp-von="" onChange={(e) => setVon(e.target.value)} /></label>
         <label className="feld-inline">bis <input type="date" value={bis} data-logi-lp-bis="" onChange={(e) => setBis(e.target.value)} /></label>
+        <label className="feld-inline">Kunde <select value={kundeDa ? kunde : ""} data-logi-lp-kunde="" onChange={(e) => setKunde(e.target.value)}>
+          <option value="">Alle Kunden</option>
+          {kunden.map((k) => <option key={k.id || "-"} value={k.id}>{k.text}</option>)}
+        </select></label>
         <button type="button" className="knopf knopf--klein" data-logi-lp-drucken="" disabled={!von || !bis}
           onClick={() => lieferplanDrucken(d, liste, von, bis)}>Drucken</button>
       </div>
