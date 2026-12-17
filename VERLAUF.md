@@ -2799,3 +2799,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 - Drucken: neue wählbare Spalte Lagerart (Standard an); bei mehreren Plätzen steht in Lagerplatz und Lagerart je Platz eine Zeile.
 - Filter Kunde ist ein Feld zum Tippen mit Vorschlägen (Teil von Name oder Nr. genügt).
 - Ausdruck ohne Briefkopf, 10 mm Rand, damit mehr Zeilen aufs Blatt passen. Prüfstand `erp_artikel_drucken.py` erweitert.
+
+## 1.1283.0 (17. Dezember 2026) – Skip bei allen Berichten
+- QS → Prüfberichte: auch die FA-Kontrollen (Zwischen- und Endkontrolle aus dem HOFER-ERP) in der Spalte End- / Zwischenkontrolle haben den Knopf **Skip** (Patrick: „skip button soll bei alle berichte möglich sein“). Eine Rückfrage, dann gilt der Arbeitsgang als erledigt mit Visum „Skip“ und Bemerkung „Übersprungen (Skip), von Hand ohne System geprüft“, der FA rückt weiter; Strg + Z holt ihn zurück. Nicht für Externe und Dienst (`skip` in `useFaKontrollen`, `data-pbfa-skip`). Prüfstand `pb_fa_skip.py`.

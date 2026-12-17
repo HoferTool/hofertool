@@ -149,7 +149,24 @@ export function useFaKontrollen() {
       }
     } catch (e) { alt.meldung("Nicht quittiert: " + ((e && e.message) || e), "fehler"); }
   };
-  return { liste: liste || [], fehler, starten, oeffnen: kontrolleOeffnen, darf, neu };
+  // Skip auch für FA-Kontrollen (seit 1.1283.0, Patrick 17. Dezember 2026: „skip button
+  // soll bei alle berichte möglich sein“): wie bei den Prüfprotokollen von Hand ohne
+  // System geprüft, der Arbeitsgang gilt als erledigt mit Visum „Skip“, der FA rückt weiter.
+  const skip = async (t) => {
+    const was = t.ag.bez || (t.ag.art === "end" ? "Endkontrolle" : "Zwischenkontrolle");
+    if (!(await alt.nachfragen({ titel: was + " überspringen?", text: was + " für FA " + t.fa.nr + (t.job && t.job.job_number ? " (" + t.job.job_number + ")" : "")
+      + " wird von Hand ohne System gemacht. Im Tool wird nichts dokumentiert, der Ablauf geht weiter.", bestaetigen: "Skip" }))) return;
+    try {
+      const r = await alt.db.from("erp_belege").select("daten").eq("id", t.fa.id).maybeSingle();
+      const vorher = (r.data && r.data.daten) || null;
+      const jetzt = new Date().toISOString();
+      await agSetzen(t.fa, t.i, { erledigt_am: jetzt, erledigt_von: alt.meineProfilId ? alt.meineProfilId() : null, visum: "Skip",
+        bemerkung: "Übersprungen (Skip), von Hand ohne System geprüft", begonnen_am: t.ag.begonnen_am || jetzt }, was + " für FA " + t.fa.nr + " übersprungen, es geht weiter.");
+      if (vorher) alt.merkeSchritt(was + " übersprungen FA " + t.fa.nr, alt.rueckSetz("erp_belege", { daten: vorher }, { id: t.fa.id }));
+      neu();
+    } catch (e) { alt.meldung("Nicht übersprungen: " + ((e && e.message) || e), "fehler"); }
+  };
+  return { liste: liste || [], fehler, starten, oeffnen: kontrolleOeffnen, skip, darf, neu };
 }
 
 // Starten oder Quittieren je nach Stand des Arbeitsgangs

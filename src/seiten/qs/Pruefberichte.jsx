@@ -1005,6 +1005,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                       <b>{(x.job && x.job.job_number) || "FA " + x.fa.nr}</b>
                       <small>FA {x.fa.nr} · {faText(x)}</small>
                     </FaEintrag>
+                    {fk.darf ? <button type="button" className="pb-todo__alt" data-pbfa-skip={x.fa.nr} title="Von Hand ohne System geprüft: überspringen, der Ablauf geht weiter"
+                      onClick={() => fk.skip(x)}>Skip</button> : null}
                   </li>)) : null}
                 {gefiltert(id).slice(0, 300).map((t) => (
                   <li key={t.art + t.j.id}>
