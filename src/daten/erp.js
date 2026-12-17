@@ -340,7 +340,16 @@ export function kwText(iso, heute = new Date()) {
 // Umgekehrt: „48“ (dieses Jahr), „KW 48“, „05/27“ oder „05/2027“ → ISO-Datum
 // dieser Woche, sonst "". tag: 0 = Montag (Bestellungen), 4 = Freitag (Aufträge),
 // Wunsch Patrick 25. November 2026
+// Eingetippt „0627“ (WWJJ ohne Schrägstrich) wird zu „06/27“, damit man in
+// KW-Feldern den Schrägstrich nicht tippen muss (Wunsch Patrick 17. Dezember 2026).
+// Nur genau vier Ziffern mit gültiger Woche 01–53; alles andere bleibt, wie es ist.
+export function kwEingabe(text) {
+  const m = /^\s*(?:(kw)\s*)?(\d{2})(\d{2})\s*$/i.exec(String(text ?? ""));
+  if (!m || +m[2] < 1 || +m[2] > 53) return text;
+  return (m[1] ? m[1] + " " : "") + m[2] + "/" + m[3];
+}
 export function kwZuDatum(text, heute = new Date(), tag = 0) {
+  text = kwEingabe(text);
   const m = /^\s*(?:kw\s*)?(\d{1,2})\s*(?:[/.\-\s]\s*(\d{2}|\d{4}))?\s*$/i.exec(String(text || ""));
   if (!m) return "";
   const kw = +m[1];

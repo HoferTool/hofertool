@@ -2780,3 +2780,7 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 - 1.1277.0 (16. Dezember 2026, Patrick: Lieferplan Liste enger, gemeint war der Druck „Offene Lieferungen“): Zeilen 5,4 statt 6,6 mm, Abstand zwischen Kunden 1,5 statt 4 mm, Kundenzeile knapper; Schreiblinien bleiben. Prüfstand `erp_lieferplan_liste_eng.py`.
 - 1.1277.2 (17. Dezember 2026, Patrick: „woher kommt umsatz geliefert?? keine lieferscheine zum verrechnen“): Umsatzentwicklung zählte übernommene Gewatec-LS, die im HOFER-ERP schon auf einer Rechnung stehen, weiter als geliefert (Faulhaber 2026015485/86 = 10'107, Rechnung 2026009639), also doppelt. Jetzt fallen sie weg (`imErpErledigt` in `umsatzRechnen`), Test in `erp_statistik.py`.
 - 1.1278.0 (17. Dezember 2026, Patrick: „ich brauche in der suchleiste bei lieferscheine noch die teilebezeichnung“): Lieferscheinliste im HOFER-ERP mit Spalte „Bezeichnung“ nach „Artikel“ (auch Gewatec-Zeilen), Suche findet die Teilebezeichnung je Position. Prüfstand `erp_ls_positionen.py`.
+
+## 1.1279.0 (17. Dezember 2026) KW-Eingabe ohne Schrägstrich
+
+- In allen KW-Feldern des ERP (Position „KW“/„Termin KW“, Lieferplan) wird „0627“ sofort zu „06/27“ und setzt das Datum dieser Woche; „KW 1227“ wird „KW 12/27“. Zentral in `kwEingabe` (`src/daten/erp.js`), auch `kwZuDatum` versteht vier Ziffern. Ungültige Wochen (z. B. „6027“) bleiben, wie sie sind. Prüfstand `erp_kw_eingabe.py`.

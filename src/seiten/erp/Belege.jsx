@@ -23,7 +23,7 @@ import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, ls
 import {
   allesLaden, einfuegen, aendern, loeschen, erpGeaendert, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
-  posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwTag, lagerName, posIdx, artikelIdxText,
+  posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwEingabe, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
   belegNebenkosten, eingegangen, istBestellPos, rmEingaenge, rmGeliefert, posErledigt, posUnter, lsLieferdatum, DIREKT_ZA,
 } from "../../daten/erp.js";
@@ -66,7 +66,7 @@ function terminNachziehen(n, name, w, kw, typ) {
 // verlöre das Feld beim Tippen den Fokus
 function terminFelder(p, kw, setzen, feld) {
   const kwWert = kw ? p.termin_kw : (p._kw ?? (p.termin ? kwText(p.termin) : ""));
-  const kwFeld = feld({ key: "kw", name: kw ? "termin_kw" : "_kw", label: kw ? "Termin KW" : "KW", wert: kwWert || "", platzhalter: "48", setzen: (w) => setzen(kw ? "termin_kw" : "_kw", w) });
+  const kwFeld = feld({ key: "kw", name: kw ? "termin_kw" : "_kw", label: kw ? "Termin KW" : "KW", wert: kwWert || "", platzhalter: "48", setzen: (w) => setzen(kw ? "termin_kw" : "_kw", kwEingabe(w)) });
   const datum = feld({ key: "d", name: "termin", label: "Termin", typ: "datum", wert: p.termin, setzen: (w) => setzen("termin", w) });
   return kw ? [kwFeld, datum] : [datum, kwFeld];
 }
@@ -1708,7 +1708,7 @@ function lpZeileSetzen(z, name, x, typ) {
     // (Patrick 27. November 2026: „lass den text generell weg. wir stellen einfach auf abruf“)
     : { ...z, abruf: false };
   if (name === "termin") return { ...z, termin: x, kw: x ? kwText(x) : "" };
-  if (name === "kw") { const t = kwZuDatum(x, new Date(), typ ? kwTag(typ) : 4); return t ? { ...z, kw: x, termin: t } : { ...z, kw: x }; }
+  if (name === "kw") { x = kwEingabe(x); const t = kwZuDatum(x, new Date(), typ ? kwTag(typ) : 4); return t ? { ...z, kw: x, termin: t } : { ...z, kw: x }; }
   return { ...z, [name]: x };
 }
 
