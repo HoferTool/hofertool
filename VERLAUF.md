@@ -2821,3 +2821,8 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 - Beim Speichern eines Lieferplans fielen die Vermerke „erledigt“ und „geliefert“ aus dem Gewatec weg (`lpAbrufe`/Startzeilen). Bleiben jetzt erhalten (`lpHaken`). Betroffen seit 16. Dezember 2026 waren 7 Auftragspositionen, ihre 43 Haken sind aus `gewatec_roh` wiederhergestellt.
 - Eine Fälligkeit mit halb getipptem Jahr (0027) sortiert nicht mehr ganz nach oben zu den erledigten, wo man sie übersah, sondern bleibt unten.
+
+## 1.1286.0 (17. Dezember 2026) Materialzertifikat im Prüfbericht
+
+- Neuer Knopf „📜 Materialzertifikat“ im Kopf jedes Prüfberichts. Er findet das im ERP an der Rohmaterial-Bestellung abgelegte Zertifikat (Bestellnummer beim Material des Auftrags, WE-Chargen des FA) und zeigt es im Betrachter; bei mehreren eine Wahl. Oben ein Feld „Charge“, „Eintragen“ schreibt sie in „Mat. Charge“ der Erstteilprüfung.
+- Datenbank-Funktion `qs_materialzertifikate` (`sql/qs-materialzertifikate.sql`, eingespielt), damit auch Leute ohne ERP-Vermerk das Zertifikat sehen; Externe nie. Prüfstand `pb_materialzertifikat.py`.

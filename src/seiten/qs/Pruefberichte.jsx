@@ -34,6 +34,7 @@ import { STIL, briefkopf, unterschriftSchrift } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
 import { agArt } from "../../daten/faStand.js";
 import { ZeichnungKnopf } from "./zeichnungKnopf.jsx";
+import { MaterialZertKnopf } from "./MaterialZertKnopf.jsx";
 import { useFaKontrollen, FaKnopf, FaEintrag, faText, visaLaden } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
 import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
@@ -1829,6 +1830,10 @@ function Protokoll({ p, zurueck }) {
         <span className="pst-platz" />
         <button type="button" className="knopf knopf--klein" id="pb-vorlage-oeffnen" title="Prüfvorlage dieser HOCO Nr. öffnen (Masse, Prüfmittel)" onClick={() => setVorlageOffen(true)}>Vorlage öffnen</button>
         <ZeichnungKnopf hoco={hoco} />
+        {/* Materialzertifikat der Rohmaterial-Bestellung (seit 1.1286.0); die Charge geht in „Mat. Charge“,
+            das gibt es nur bei der Erstteilprüfung */}
+        <MaterialZertKnopf jobId={w.job_id} fa={w.fa_nr} chargeJetzt={w.kopf.mat_charge || ""}
+          eintragen={art === "erstteil" && schreibt ? (c) => kopfSetzen("mat_charge", c) : null} />
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
         {darf() && !endgueltig ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
         {/* Löschen nur noch Admins (seit 1.1179.0, auditfest) */}
