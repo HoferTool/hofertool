@@ -63,8 +63,10 @@ export function offeneEinlagern(d) {
 }
 
 // Offene FAs mit Auftrag auf der Planwand: dort hängt die WBG (jobs.wbg_url), seit 1.928.0
-export function wbgFas(d) {
-  return d.belege.filter((b) => b.typ === "fertigung" && b.status !== "storniert" && b.status !== "abgeschlossen"
+// mitZu: auch abgeschlossene FAs (seit 1.1291.0, Patrick 17. Dezember 2026: „müssen auch WBGs für
+// abgeschlossene Aufträge gedruckt werden können“); die Zahl auf der Kachel bleibt bei den offenen
+export function wbgFas(d, mitZu = false) {
+  return d.belege.filter((b) => b.typ === "fertigung" && b.status !== "storniert" && (mitZu || b.status !== "abgeschlossen")
     && (b.daten || {}).planwand && b.daten.planwand.job_id)
     .sort((x, y) => String(y.nr).localeCompare(String(x.nr)));
 }
@@ -487,15 +489,29 @@ function Einlagern({ d, neu }) {
 // Wunsch Patrick 27. November 2026: „eine Kachel WBG drucken auf den Spedi-Drucker“.
 // Gedruckt wird wie mit „Spedition WBG“ im Betrachter: über den Pool-Rechner auf den zweiten
 // WBG-Drucker (Einstellungen → Dokumente → „Drucker Spedition WBG“).
+const WBG_ZU_MAX = 50;
 function WbgDrucken({ d, neu }) {
   const [suche, setSuche] = useState("");
+  const faSuchText = (b) => {
+    const p = (d.posJe.get(b.id) || []).find((x) => x.artikel_id);
+    const k = d.partnerMap.get(b.partner_id) || {};
+    return [b.nr, k.nr, k.name, p && artikelText(d.artikelMap.get(p.artikel_id)), b.daten.planwand.maschine].join(" ");
+  };
   const [wbg, setWbg] = useState(null); // job_id → wbg_url
   const [spedi, setSpedi] = useState(undefined);
   const [druckt, setDruckt] = useState({});
   // Anzahl Kopien je FA (Patrick 27. November 2026: „beim WBG-Druck soll die Menge ausgewählt werden können“)
   const [kopien, setKopien] = useState({});
   const kop = (b) => Math.max(1, Math.min(20, Number(kopien[b.id]) || 1));
-  const fas = wbgFas(d);
+  const [mitZu, setMitZu] = useState(false);
+  // Abgeschlossene nur mit Häkchen, damit die Standardliste schlank bleibt; ohne Suchbegriff nur
+  // die neusten WBG_ZU_MAX, mit Suchbegriff alle passenden (die WBG-Abfrage holt nur diese)
+  const zuFilter = (b) => passt(suche, faSuchText(b));
+  const offen = wbgFas(d);
+  const zuAlle = mitZu ? wbgFas(d, true).filter((b) => b.status === "abgeschlossen") : [];
+  const zuPassend = zuAlle.filter(zuFilter);
+  const zuGekappt = !suche.trim() && zuPassend.length > WBG_ZU_MAX;
+  const fas = offen.concat(zuGekappt ? zuPassend.slice(0, WBG_ZU_MAX) : zuPassend);
   const ids = fas.map((b) => b.daten.planwand.job_id);
   useEffect(() => {
     let weg = false;
@@ -510,11 +526,7 @@ function WbgDrucken({ d, neu }) {
     poolDruckLaden().then((k) => { if (!weg) setSpedi(poolWbgDrucker(k)[1] || ""); }).catch(() => { if (!weg) setSpedi(""); });
     return () => { weg = true; };
   }, [ids.join(",")]);
-  const liste = fas.filter((b) => {
-    const p = (d.posJe.get(b.id) || []).find((x) => x.artikel_id);
-    const k = d.partnerMap.get(b.partner_id) || {};
-    return passt(suche, [b.nr, k.nr, k.name, p && artikelText(d.artikelMap.get(p.artikel_id)), b.daten.planwand.maschine].join(" "));
-  });
+  const liste = fas.filter(zuFilter);
   const zert = useZertifikateJeFa(d, liste.map((b) => b.nr));
   const drucken = async (b, url) => {
     if (!spedi) { alt.meldung("Unter Einstellungen → Dokumente ist kein „Drucker Spedition WBG“ gewählt.", "warn"); return; }
@@ -536,11 +548,14 @@ function WbgDrucken({ d, neu }) {
       <div className="mat-kopf">
         <h2 className="logi-funktion__titel">WBG drucken</h2>
         <Suche wert={suche} setzen={setSuche} platzhalter="FA, Kunde, Artikel, Maschine …" />
+        <label className="feld-haken" data-logi-wbg-abgeschlossen="">
+          <input type="checkbox" checked={mitZu} onChange={(e) => setMitZu(e.target.checked)} /><span>Auch abgeschlossene</span></label>
       </div>
       <p className="klein">Mit − und + die Anzahl wählen, „Drucken“ schickt die WBG sofort an den Drucker der Spedition. Zeile antippen zeigt die WBG zuerst an.
         {spedi === "" && <b className="erp-rot"> Kein Drucker Spedition gewählt (Einstellungen → Dokumente).</b>}</p>
+      {zuGekappt && <p className="klein" data-logi-wbg-gekappt="">Abgeschlossene: nur die neusten {WBG_ZU_MAX} von {zuPassend.length}, ältere über die Suche finden.</p>}
       <Tabelle lager={d} kopf={["FA", "Kunde", "Artikel", "Planwand", "WBG", "Zertifikat / Prüfbericht", "Anzahl / Drucken"]}
-        leer="Keine offenen FAs mit Auftrag auf der Planwand."
+        leer={mitZu ? "Keine FAs mit Auftrag auf der Planwand gefunden." : "Keine offenen FAs mit Auftrag auf der Planwand."}
         zeilen={liste.map((b) => {
           const p = (d.posJe.get(b.id) || []).find((x) => x.artikel_id);
           const pw = b.daten.planwand;
@@ -550,7 +565,8 @@ function WbgDrucken({ d, neu }) {
             zellen: [<a href="#" data-logi-fa={b.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, b); }}>{b.nr}</a>,
               partnerText(d.partnerMap.get(b.partner_id)),
               p ? artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : "") : "–",
-              [pw.maschine, ({ geplant: "geplant", ruesten: "rüsten", laeuft: "läuft", fertig: "fertig" })[pw.stand] || pw.stand].filter(Boolean).join(" · "),
+              b.status === "abgeschlossen" ? <span data-logi-wbg-zu={b.nr}>FA abgeschlossen{pw.maschine ? " · " + pw.maschine : ""}</span>
+                : [pw.maschine, ({ geplant: "geplant", ruesten: "rüsten", laeuft: "läuft", fertig: "fertig" })[pw.stand] || pw.stand].filter(Boolean).join(" · "),
               wbg == null ? "…" : url ? "vorhanden" : <span className="erp-rot">keine WBG</span>,
               <ZertZelle liste={zert(b.nr)} />,
               url ? <span className="logi-wbg-druck" onClick={(e) => e.stopPropagation()}>

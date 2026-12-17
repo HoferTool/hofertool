@@ -2843,3 +2843,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 ### 1.1290.0 (17. Dezember 2026)
 - Lieferschein „Positionen hinzufügen“: Der Auftrag der letzten Lieferschein-Position steht zuoberst als „Vorschlag“, die Position selbst zuerst (z. B. nächste Fälligkeit desselben Lieferplans). Test `pruefstand/erp_ls_vorschlag.py`.
+
+### 1.1291.0 (17. Dezember 2026)
+- Logistik → „WBG drucken“: Häkchen „Auch abgeschlossene“ zeigt auch WBGs abgeschlossener FAs (ohne Suche die neusten 50, mit Suche alle passenden), Planwand-Spalte „FA abgeschlossen“. Test `pruefstand/wbg_abgeschlossen.py`.
