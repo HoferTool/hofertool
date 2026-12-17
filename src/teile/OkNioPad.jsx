@@ -6,7 +6,7 @@
 // das zuletzt angetippte Feld, sonst das erste leere. Verschiebbar wie die
 // Messmittel-Leiste (`useVerschiebbar`), Platz je Gerät in `oknio_platz`.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { alt } from "../bruecke.jsx";
 import { useVerschiebbar } from "./verschiebbar.js";
 import { sprungOrdnung } from "./winmux.js";
@@ -274,7 +274,9 @@ export default function OkNioPad() {
     }
     if (!el) { alt.meldung("Kein leeres Feld mehr. Zuerst ins Feld tippen, das geändert werden soll.", "warn"); return; }
     const hatteCursor = document.activeElement === el;
-    el.dispatchEvent(new CustomEvent("pbpad", { detail: v }));
+    // flushSync: füllt der Wert gleich die ganze Spalte (AQL Lehren-Mass), sieht der
+    // Sprung unten schon die gefüllten Felder und geht ins nächste leere
+    flushSync(() => { el.dispatchEvent(new CustomEvent("pbpad", { detail: v })); });
     // Weiter zum nächsten Feld: zuerst das nächste leere, sonst das nächste
     // Reihenfolge wie Enter/Winmux, auch die Sprungrichtung (seit 1.1294.0)
     const alle = sprungOrdnung(felderVon(el), el), i = alle.indexOf(el), danach = alle.slice(i + 1);

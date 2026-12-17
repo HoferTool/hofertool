@@ -2738,6 +2738,18 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
     while (m.length && String(m[m.length - 1] ?? "") === "") m.pop();
     return { ...x, werte: { ...x.werte, [z.id]: { ...alt0, m, ...aqlZusammen(m, tolVon(z)) } } };
   });
+  // Lehren-Masse (ohne Toleranz): das erste OK in einer leeren Spalte füllt alle Teile
+  // dieser Spalte mit i.O. (seit 1.1299.0, Patrick 17. Dezember 2026: „wenn man eins OK
+  // macht, dass alle auch“); ein n.i.O. tippt man danach einzeln um
+  const setzeIo = (z, i, v) => aendern((x) => {
+    const alt0 = x.werte[z.id] || {};
+    const leer = !(alt0.m || []).some((e) => String(e ?? "").trim() !== "");
+    const ok = istPruefen(v, null) === "gut";
+    const m = leer && ok ? [...Array(n)].map(() => "i.O.") : [...(alt0.m || [])];
+    m[i] = v;
+    while (m.length && String(m[m.length - 1] ?? "") === "") m.pop();
+    return { ...x, werte: { ...x.werte, [z.id]: { ...alt0, m, ...aqlZusammen(m, tolVon(z)) } } };
+  });
   const alleIo = (z) => aendern((x) => {
     const alt0 = x.werte[z.id] || {};
     const m = [...Array(n)].map((_, i) => ((alt0.m || [])[i] ?? "") !== "" ? alt0.m[i] : "i.O.");
@@ -2767,7 +2779,7 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
                   {masseL.map((z, zi) => {
                     const v = ((w.werte[z.id] || {}).m || [])[i] ?? "", t = tolVon(z), e = istPruefen(v, t);
                     if (z.art === "io" || (z.art !== "zahl" && !t)) return <td key={z.id}><IoKnopf klasse={"pb-io" + (e ? " pb-ist--" + e : "")} name={zi + "-" + i} wert={v} an={schreibt}
-                      weiter={() => setze(z, i, knopf(v))} setzen={(x) => setze(z, i, x)} /></td>;
+                      weiter={() => setzeIo(z, i, knopf(v))} setzen={(x) => setzeIo(z, i, x)} /></td>;
                     return <td key={z.id}><MessFeld klasse={"pb-ist" + (e ? " pb-ist--" + e : "")} name={zi + "-" + i} wert={v} an={schreibt}
                       setzen={(x) => setze(z, i, x)} /></td>;
                   })}

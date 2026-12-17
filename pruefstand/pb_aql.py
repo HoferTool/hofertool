@@ -128,6 +128,10 @@ with sync_playwright() as p:
     pruefe(pg.evaluate("document.activeElement.dataset.pbm") == "0-1", "AQL Pfeil runter: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
     pg.keyboard.press("ArrowRight"); pruefe(pg.evaluate("document.activeElement.dataset.pbm") in ("1-1", "2-1"), "AQL Pfeil rechts: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
     for i in range(1, 20): pg.locator(f'[data-pbm="0-{i}"]').fill("12.2" if i == 7 else "12.0" + str(i % 10))
+    # 1.1299.0: erstes OK in einer leeren Lehren-Spalte füllt die ganze Spalte
+    pg.locator('[data-pbm="1-5"]').click(); pg.wait_for_timeout(200)
+    io = pg.evaluate("[...document.querySelectorAll('#pb-aql-messdaten [data-pbm^=\"1-\"]')].map(b => b.dataset.wert)")
+    pruefe(len(io) == 20 and all(x == "i.O." for x in io), "ein OK füllt die ganze Lehren-Spalte: %s" % io[:4])
     pg.click("[data-pballeio=n3]"); pg.wait_for_timeout(200)
     pg.locator('[data-pbm="1-3"]').click(); pg.wait_for_timeout(100)
     pruefe(pg.inner_text('[data-pbm="1-3"]') == "n.i.O.", "Antippen schaltet auf n.i.O.")

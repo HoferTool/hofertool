@@ -2863,3 +2863,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 ### 1.1298.0 (17. Dezember 2026)
 - Logistik → „WBG drucken“: FAs ohne abgelegte WBG drucken und zeigen die WBG aus dem FA (wie Knopf „WBG“ im FA), Spalte WBG „aus FA“. Test `pruefstand/wbg_abgeschlossen.py`.
+
+### 1.1299.0 (17. Dezember 2026)
+- AQL Tabelle 2: erstes OK in einer leeren Lehren-Spalte füllt die ganze Spalte mit i.O.
