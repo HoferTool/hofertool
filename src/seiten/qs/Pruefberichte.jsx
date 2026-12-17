@@ -220,7 +220,8 @@ const gehoertZu = (p, j) => (p.job_id && p.job_id === j.id)
 // Wunsch Patrick 25. November 2026): Erstteil, sobald der Auftrag eine FA Nr.
 // hat und auf Rüsten steht; Endkontrolle, sobald er fertig ist; AQL und LL
 // während er läuft.
-export function anstehend(jobs, stamm, protokolle, erpVerlangt) {
+// uebergang: Kennungen der Aufträge, die ohne ETP in der App Zwischen-/Endkontrolle bekommen (seit 1.1293.0)
+export function anstehend(jobs, stamm, protokolle, erpVerlangt, uebergang) {
   // AQL / LL, wenn die Vorschriften im ERP-Artikel sie verlangen (seit 1.1083.0)
   const erp = (h) => (erpVerlangt && erpVerlangt.get(h)) || {};
   const t = heute();
@@ -244,7 +245,7 @@ export function anstehend(jobs, stamm, protokolle, erpVerlangt) {
     // Patrick 2. Dezember 2026: „bringt nichts wenn man diese nicht ausgefüllt hat, sollen erst
     // dort erscheinen wenn eine Erstteilprüfung gemacht wurde“). Ein „Skip“ zählt nicht, weil
     // dann keine Prüfmasse erfasst sind.
-    const etDa = von("erstteil").some((p) => p.abgeschlossen_am && !(p.kopf || {}).alt);
+    const etDa = von("erstteil").some((p) => p.abgeschlossen_am && !(p.kopf || {}).alt) || !!(uebergang && uebergang.has(j.id));
     // Eine Zwischenkontrolle erledigt die Endkontrolle nicht
     const endFertig = von("endkontrolle").some((p) => p.abgeschlossen_am && !istZwischen(p.kopf));
     if (etDa && j.plan_status === "fertig" && arten.includes("endkontrolle") && !endFertig) aus.endkontrolle.push({ j, art: "endkontrolle", p: offenes("endkontrolle") });
@@ -659,7 +660,14 @@ export async function faZuweisen(p) {
   return { ...neu, kopf };
 }
 
-const JOB_SPALTEN = "id, fa_nr, job_number, plan_status, target_quantity, machine_id, planned_from, ended_at, material_bez, material_dm, wbg_index";
+const JOB_SPALTEN = "id, fa_nr, job_number, plan_status, target_quantity, machine_id, planned_from, started_at, ended_at, material_bez, material_dm, wbg_index";
+// Übergang auf die digitale Erstteilprüfung (seit 1.1293.0, Patrick 17. Dezember 2026: „alle fa's die
+// jetz schon laufen und keine etp prüfung hatten, weil wir sie noch nicht übers hofertool gemcht haben,
+// müssen in einer zwichen und endkontrolle anstehen … alle aufträge die im drehen komplett stehen oder
+// in einem der nachfolgenden arbeitsgängen vor der endkontrolle“). Gilt nur für Aufträge, die vor dem
+// 18. Dezember 2026 gestartet sind; alles Spätere braucht wie bisher die ETP in der App.
+export const UEBERGANG_BIS = "2026-12-17T23:00:00Z";
+export const vorUebergang = (j) => !!(j && j.started_at && new Date(j.started_at) < new Date(UEBERGANG_BIS));
 // Maschine als Auswahlliste statt Freitext (Wunsch Patrick 27. November 2026:
 // „maschine soll dropdown menu sein“). Die Liste wird einmal je Sitzung geladen;
 // ein alter Freitext-Wert bleibt als eigener Eintrag sichtbar, damit nichts verloren geht.
@@ -702,6 +710,31 @@ function MaschineWahl({ wert, schreibt, setzen }) {
   </select>;
 }
 
+// Welche Aufträge gehören zum Übergang (seit 1.1293.0)? Laufende, die vor dem Stichtag gestartet sind,
+// und fertige, deren FA im ERP noch offen ist und die Endkontrolle noch nicht quittiert hat (also
+// zwischen Drehen komplett und Endkontrolle stehen). Ohne ERP-Leserecht nur die laufenden.
+async function uebergangLaden(jobs, protokolle) {
+  const mitEtp = new Set((protokolle || []).filter((p) => (p.kopf || {}).art === "erstteil" && p.abgeschlossen_am && !(p.kopf || {}).alt && p.job_id).map((p) => p.job_id));
+  const alte = (jobs || []).filter((j) => vorUebergang(j) && !mitEtp.has(j.id));
+  const aus = new Set(alte.filter((j) => j.plan_status === "laeuft").map((j) => j.id));
+  const fertige = alte.filter((j) => j.plan_status === "fertig" && j.fa_nr);
+  const nrn = [...new Set(fertige.map((j) => String(j.fa_nr).trim()))];
+  const offen = new Set();
+  for (let i = 0; i < nrn.length; i += 150) {
+    try {
+      const r = await alt.zeitlimit(alt.db.from("erp_belege").select("nr, status, daten").eq("typ", "fertigung").in("nr", nrn.slice(i, i + 150)), 10000, "FA Übergang");
+      for (const b of (!r.error && r.data) || []) {
+        if (b.status === "abgeschlossen") continue;
+        const ap = ((b.daten || {}).ap) || [];
+        const end = ap.filter((ag) => agArt(ag) === "end");
+        if (end.length && end.some((ag) => !ag.erledigt_am)) offen.add(String(b.nr).trim());
+      }
+    } catch (f) { /* ohne ERP nur die laufenden */ }
+  }
+  for (const j of fertige) if (offen.has(String(j.fa_nr).trim())) aus.add(j.id);
+  return aus;
+}
+
 export default function Pruefberichte() {
   if (qsSprung.masse) { pbZustand.masse = qsSprung.masse; qsSprung.masse = null; }
   const [, setF] = useState(0);
@@ -737,7 +770,8 @@ export default function Pruefberichte() {
     }
     const erpVerlangt = await aqlLlAusErp(jobs.filter((j) => j.plan_status === "laeuft").map((j) => j.job_number)).catch(() => new Map());
     const aqlErp = await aqlErpP;
-    return { protokolle, stamm, jobs, dateien, stammIndex, erpVerlangt, aqlErp };
+    const uebergang = await uebergangLaden(jobs, protokolle).catch(() => new Set());
+    return { protokolle, stamm, jobs, dateien, stammIndex, erpVerlangt, aqlErp, uebergang };
   };
   const { daten, fehler, neu } = useDaten(laden, []);
 
@@ -821,7 +855,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   // AQL und LL in einer Spalte (seit 1.1081.0, Patrick 4. Dezember 2026: „LL und AQL zusammen nehmen
   // wie End- und Zwischenkontrolle“); jeder Eintrag sagt, ob AQL oder LL
   const fk = useFaKontrollen();
-  const todo = useMemo(() => { const t = anstehend(daten.jobs, daten.stamm, daten.protokolle, daten.erpVerlangt); return { ...t, aqlll: [...t.aql, ...t.ll] }; }, [daten]);
+  const todo = useMemo(() => { const t = anstehend(daten.jobs, daten.stamm, daten.protokolle, daten.erpVerlangt, daten.uebergang); return { ...t, aqlll: [...t.aql, ...t.ll] }; }, [daten]);
   // Stand der PP QS (Prod-Selbstprüfung im Pad) je Auftrag der Spalte Erstteil (seit 1.1025.0)
   const [prod, setProd] = useState(() => new Map());
   useEffect(() => {
