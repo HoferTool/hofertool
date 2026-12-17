@@ -1,4 +1,4 @@
-# Seit 1.1294.0 (Patrick 17. Dezember 2026: „bei End- oder Zwischenkontrolle soll man immer
+# Seit 1.1296.0 (Patrick 17. Dezember 2026: „bei End- oder Zwischenkontrolle soll man immer
 # das Protokoll sehen und unten dann Visum geben können“, „auch WS-Mitglieder“): der Eintrag
 # einer FA-Kontrolle öffnet das Prüfprotokoll, die Visum-Auswahl hat alle Leute der Werkstatt,
 # Abschliessen quittiert den Arbeitsgang des FA mit dem Visum.

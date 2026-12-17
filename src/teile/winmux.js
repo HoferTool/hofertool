@@ -59,9 +59,44 @@ export function wertSetzen(el, v) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+// Sprungrichtung (seit 1.1294.0, Patrick 17. Dezember 2026: „AQL Kontrolle … mit Pedal
+// nach unten gehen und nicht wie bei Erstteilprüfung nach rechts … richtig auswählen
+// können, soll aber schon vorgewählt sein je nach Art von Protokoll“).
+// „rechts“ = Lese-Reihenfolge (seitwärts, am Zeilenende runter), „runter“ = Spalte für
+// Spalte (in AQL Tabelle 2: gleiches Mass am nächsten Teil, am Ende nächstes Mass).
+// Vorgewählt: AQL runter, sonst rechts; die Wahl merkt sich jedes Gerät je Protokollart.
+const RICHTUNG_SCHLUESSEL = "pb_sprung_";
+export const richtungStandard = (art) => (art === "aql" ? "runter" : "rechts");
+export function richtungVon(art) {
+  try {
+    const r = localStorage.getItem(RICHTUNG_SCHLUESSEL + (art || "erstteil"));
+    if (r === "rechts" || r === "runter") return r;
+  } catch { /* egal */ }
+  return richtungStandard(art);
+}
+const richtungHoerer = new Set();
+export function richtungSetzen(art, r) {
+  try { localStorage.setItem(RICHTUNG_SCHLUESSEL + (art || "erstteil"), r); } catch { /* egal */ }
+  richtungHoerer.forEach((f) => f());
+}
+export function richtungAbo(f) { richtungHoerer.add(f); return () => richtungHoerer.delete(f); }
+// Protokollart des offenen Blatts (data-pbart an der Blattseite)
+export const artVon = (el) => ((el && el.closest && el.closest("[data-pbart]")) || { dataset: {} }).dataset.pbart || "";
+
+// Felder in Sprung-Reihenfolge ordnen; „runter“ nach Lage auf dem Bildschirm
+// (Spalte = linke Kante der Zelle), so stimmt es auch mit zusammengefassten Zellen
+export function sprungOrdnung(alle, el) {
+  if (richtungVon(artVon(el)) !== "runter") return alle;
+  const lage = new Map(alle.map((x) => {
+    const r = (x.closest("td, th") || x).getBoundingClientRect();
+    return [x, { x: Math.round(r.left), y: Math.round(r.top) }];
+  }));
+  return [...alle].sort((a, b) => lage.get(a).x - lage.get(b).x || lage.get(a).y - lage.get(b).y);
+}
+
 export function naechstesMessfeld(el) {
   const tab = el.closest("table") || el.ownerDocument;
-  const alle = [...tab.querySelectorAll(MESSFELD)].filter((x) => !x.disabled && x.offsetParent !== null);
+  const alle = sprungOrdnung([...tab.querySelectorAll(MESSFELD)].filter((x) => !x.disabled && x.offsetParent !== null), el);
   const i = alle.indexOf(el);
   if (i < 0) return null;
   const danach = alle.slice(i + 1);

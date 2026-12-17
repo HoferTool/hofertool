@@ -33,7 +33,7 @@ import { useSeitenSuche } from "../../teile/seitenSuche.js";
 import { STIL, briefkopf, unterschriftSchrift } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
 import { agArt } from "../../daten/faStand.js";
-import { ZeichnungKnopf } from "./zeichnungKnopf.jsx";
+import { ZeichnungKnopf, zeichnungImTab } from "./zeichnungKnopf.jsx";
 import { MaterialZertKnopf } from "./MaterialZertKnopf.jsx";
 import { useFaKontrollen, FaKnopf, FaEintrag, faText, visaLaden, faKontrolleNachProtokoll } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
@@ -202,7 +202,7 @@ export const sigText = (name) => {
   return t.length > 1 ? t[0].charAt(0) + "." + t[t.length - 1] : t[0] || "";
 };
 // Bei End- und Zwischenkontrolle machen auch Leute der Werkstatt die Kontrolle
-// (seit 1.1294.0, Patrick 17. Dezember 2026: „bei Zwischen- und Endkontrolle sind auch
+// (seit 1.1296.0, Patrick 17. Dezember 2026: „bei Zwischen- und Endkontrolle sind auch
 // WS-Mitglieder, die es machen“): dort stehen nach der QS alle aktiven Personen zur Wahl.
 let wsVisaCache = null;
 export async function werkstattVisa(neu) {
@@ -793,12 +793,13 @@ export default function Pruefberichte() {
     eintraege: () => ((daten && daten.protokolle) || []).map((p) => ({
       gruppe: "Prüfprotokolle", zeichen: "📏", titel: p.hoco_nr + (p.fa_nr ? " · FA " + p.fa_nr : ""),
       zeile: artName(p.kopf).name + " · " + datumText(p.datum || p.erstellt_am), p })),
-    springen: (x) => { pbZustand.protokoll = x.p.id; neuZeichnen(); },
+    springen: (x) => { zeichnungImTab(x.p.hoco_nr); pbZustand.protokoll = x.p.id; neuZeichnen(); },
   });
 
   if (!daten) return <p className="klein">{fehler ? fehlerText(fehler) : "Wird geladen …"}</p>;
 
-  const oeffnen = (p) => { pbZustand.protokoll = p.id; pbZustand.frisch = p; neuZeichnen(); };
+  // Öffnen zeigt die Zeichnung am PC von selbst im eigenen Tab (zeichnungImTab, seit 1.1295.0)
+  const oeffnen = (p) => { zeichnungImTab(p.hoco_nr); pbZustand.protokoll = p.id; pbZustand.frisch = p; neuZeichnen(); };
   if (pbZustand.masse) return <Pruefung key={pbZustand.masse} hoco={pbZustand.masse} modus="qs"
     darf={alt.darfSchreiben() && !alt.istExtern()}
     zurueck={() => { pbZustand.masse = null; neu(); neuZeichnen(); }} />;
@@ -867,7 +868,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const spSetzen = (id, t) => setSp((v) => ({ ...v, [id]: t }));
   // AQL und LL in einer Spalte (seit 1.1081.0, Patrick 4. Dezember 2026: „LL und AQL zusammen nehmen
   // wie End- und Zwischenkontrolle“); jeder Eintrag sagt, ob AQL oder LL
-  // FA-Kontrollen öffnen das Prüfprotokoll des Auftrags (seit 1.1294.0)
+  // FA-Kontrollen öffnen das Prüfprotokoll des Auftrags (seit 1.1296.0)
   const fk = useFaKontrollen((t) => faProtokoll(t));
   const todo = useMemo(() => { const t = anstehend(daten.jobs, daten.stamm, daten.protokolle, daten.erpVerlangt, daten.uebergang); return { ...t, aqlll: [...t.aql, ...t.ll] }; }, [daten]);
   // Stand der PP QS (Prod-Selbstprüfung im Pad) je Auftrag der Spalte Erstteil (seit 1.1025.0)
@@ -900,7 +901,7 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
     if (t.p) oeffnen(t.p); else anlegen(t.j.job_number, t.art, t.j, t.zwischen);
   };
 
-  // End- oder Zwischenkontrolle eines Fertigungsauftrags (seit 1.1294.0, Patrick
+  // End- oder Zwischenkontrolle eines Fertigungsauftrags (seit 1.1296.0, Patrick
   // 17. Dezember 2026: „soll man immer das Protokoll sehen und unten dann Visum geben
   // können, dass man es gemacht hat“): offenes Protokoll des Auftrags öffnen, sonst ein
   // neues anlegen. false = keine Prüfmasse da, dann bleibt das Fenster mit Zeichnung.
@@ -1813,7 +1814,7 @@ function Protokoll({ p, zurueck }) {
         alt.meldung("Prüfmasse von " + hoco + " bestätigt, Visum " + visum + ".", "gut");
       } catch (f) { alt.meldung("Visum der Prüfmasse ging nicht: " + fehlerText(f), "warn"); }
     }
-    // End- oder Zwischenkontrolle quittiert den offenen Arbeitsgang des FA gleich mit (seit 1.1294.0)
+    // End- oder Zwischenkontrolle quittiert den offenen Arbeitsgang des FA gleich mit (seit 1.1296.0)
     if (art === "endkontrolle" && n.job_id) {
       try {
         const fa = await faKontrolleNachProtokoll(n.job_id, istZwischen(n.kopf), n.visum, n.bemerkung);
@@ -1898,7 +1899,7 @@ function Protokoll({ p, zurueck }) {
     kopfNeu={(k) => { const n = { ...w, kopf: { ...w.kopf, ...k } }; setW(n); speichern(n); }} />;
   if (vorlageOffen) return <Pruefung hoco={hoco} modus="qs" darf={darf()} zurueck={() => setVorlageOffen(false)} zurueckText="← Zurück zum Protokoll" />;
   return (
-    <div className="pb pb-blattseite" data-pbprotokolloffen={w.id}>
+    <div className="pb pb-blattseite" data-pbprotokolloffen={w.id} data-pbart={art}>
       <div className="pb-kopfzeile pb-werkzeug">
         <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zurueck}>← Prüfberichte</button>
         <span className="klein" id="pb-stand">{stand}</span>
@@ -1918,7 +1919,7 @@ function Protokoll({ p, zurueck }) {
       {art === "erstteil" ? <ProdSelbstHinweis jobId={w.job_id} hoco={hoco} /> : null}
       {/* Messmittel-Leiste links neben dem Blatt (seit 1.1099.0) */}
       <div className="pb-blatt-reihe">
-      {darf() && !w.abgeschlossen_am ? <MessboxLeiste /> : null}
+      {darf() && !w.abgeschlossen_am ? <MessboxLeiste art={art} /> : null}
       {/* OK/n.i.O.-Pad seit 1.1114.0, schwebt (verschiebbar) */}
       {darf() && !w.abgeschlossen_am ? <OkNioPad /> : null}
       {/* Hinweise aus dem Artikel seit 1.1100.0 rechts neben dem Blatt (Patrick 6. Dezember 2026:
@@ -2742,8 +2743,8 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
     const m = [...Array(n)].map((_, i) => ((alt0.m || [])[i] ?? "") !== "" ? alt0.m[i] : "i.O.");
     return { ...x, werte: { ...x.werte, [z.id]: { ...alt0, m, ...aqlZusammen(m, tolVon(z)) } } };
   });
-  // Enter/Tab springt seit 1.1096.0 über src/teile/winmux.js: zuerst seitwärts
-  // zum nächsten Mass, am Zeilenende runter zum nächsten Teil (Wunsch Patrick)
+  // Enter/Tab springt seit 1.1096.0 über src/teile/winmux.js; seit 1.1294.0 im AQL
+  // vorgewählt runter (gleiches Mass, nächstes Teil), wählbar in der Messmittel-Leiste
   const knopf = (v) => (istPruefen(v, null) === "schlecht" ? "" : istPruefen(v, null) === "gut" ? "n.i.O." : "i.O.");
   if (!masseL.length) return null;
   return (
@@ -2776,7 +2777,7 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
           </table>
         </div>
       )}
-      <p className="klein">Zahlen eintippen oder mit Winmux senden (Enter = nächstes Mass, am Zeilenende nächstes Teil). Masse ohne Toleranz (Lehre, visuell) antippen: i.O. → n.i.O. → leer.</p>
+      <p className="klein">Zahlen eintippen oder mit Winmux senden (Enter und Pedal springen in der Richtung, die links bei „Sprung“ gewählt ist, vorgewählt ↓ nächstes Teil). Masse ohne Toleranz (Lehre, visuell) antippen: i.O. → n.i.O. → leer.</p>
     </section>
   );
 }

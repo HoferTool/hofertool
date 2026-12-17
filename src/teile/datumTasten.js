@@ -69,6 +69,15 @@ function wertSetzen(feld, wert) {
   feld.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+// Wert unverändert, aber die App soll ihn (nochmals) bekommen
+// (React hat den zurückgehaltenen Wert nie gesehen und merkt den Wechsel)
+let durchlassen = false;
+function wertMelden(feld) {
+  durchlassen = true;
+  try { ["input", "change"].forEach((art) => feld.dispatchEvent(new Event(art, { bubbles: true }))); }
+  finally { durchlassen = false; }
+}
+
 function tasteVerarbeiten(e) {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const taste = tasteName(e);
@@ -129,11 +138,31 @@ function istTextDatumsfeld(feld) {
   return (typ === "text" || typ === "search") && (feld.hasAttribute("data-datum") || /^TT\.MM\./i.test(feld.placeholder || ""));
 }
 
+// Halb getipptes Jahr (0002, 0027, 0202) im Datumsfeld des Browsers
+function halbesJahr(feld) {
+  if (!feld || feld.tagName !== "INPUT" || (feld.type || "").toLowerCase() !== "date") return false;
+  const m = /^(\d{4,})-/.exec(feld.value || "");
+  return !!m && +m[1] < 1000;
+}
+
+// Seit 1.1295.1 (Patrick 17. Dezember 2026: „170327 funktioniert noch
+// nicht“): Felder, die ein Datum beim Tippen gleich prüfen, setzten das
+// halbe Jahr zurück, z. B. „Bis“ im Auftragsfenster auf „Von“, weil
+// 0002-03-17 vor dem Start liegt. Dann ging die Eingabe verloren. Darum
+// sieht die App ein Jahr unter 1000 unterwegs gar nicht erst; erst beim
+// Verlassen oder mit Enter kommt das fertige Datum an.
+function halbesJahrZurueckhalten(e) {
+  if (!durchlassen && halbesJahr(e.target)) e.stopImmediatePropagation();
+}
+
 function kurzeingabeFertig(feld) {
   if (!feld || feld.tagName !== "INPUT" || feld.readOnly || feld.disabled) return;
   if ((feld.type || "").toLowerCase() === "date") {
     const neu = kurzJahrKorrigieren(feld.value);
     if (neu) wertSetzen(feld, neu);
+    // Jahr 100 bis 999 lässt sich nicht deuten: dann bekommt die App den
+    // Wert wie früher, damit Anzeige und gespeicherter Wert gleich sind
+    else if (halbesJahr(feld)) wertMelden(feld);
   } else if (istTextDatumsfeld(feld)) {
     const neu = ziffernDatum(feld.value);
     if (neu) wertSetzen(feld, neu);
@@ -148,6 +177,9 @@ export function datumTastenAnbinden(d) {
   // Kurzeingabe: im Einfangen, also bevor onBlur/Enter des Felds selbst das Datum verwendet
   d.addEventListener("focusout", (e) => kurzeingabeFertig(e.target), true);
   d.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) kurzeingabeFertig(e.target); }, true);
+  // Halbes Jahr unterwegs: vor React und vor den Feldern selbst abfangen
+  d.addEventListener("input", halbesJahrZurueckhalten, true);
+  d.addEventListener("change", halbesJahrZurueckhalten, true);
 }
 
 if (typeof document !== "undefined") datumTastenAnbinden(document);

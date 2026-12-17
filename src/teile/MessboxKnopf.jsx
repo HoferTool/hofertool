@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useVerschiebbar } from "./verschiebbar.js";
 import { createPortal } from "react-dom";
 import { alt } from "../bruecke.jsx";
+import { richtungVon, richtungSetzen, richtungAbo } from "./winmux.js";
 import { hatSerial, messboxAbo, messboxZustand, messboxStill, messboxVerbinden, messboxTrennen,
   geraetWaehlen, jetztMessen, namenLesen, namenAblegen, kanalName, ohneFeldMelden } from "./messbox.js";
 
@@ -23,15 +24,16 @@ function zifferFrei(el) {
   return !el.matches("input, textarea, select, [contenteditable=''], [contenteditable='true']");
 }
 
-export default function MessboxLeiste() {
+export default function MessboxLeiste({ art }) {
   const [, setN] = useState(0);
   const { platz, ref: leiste, ziehen, zurueck } = useVerschiebbar(PLATZ_SCHLUESSEL);
   useEffect(() => {
     if (!hatSerial()) return undefined;
     const weg = messboxAbo(() => setN((n) => n + 1));
+    const weg2 = richtungAbo(() => setN((n) => n + 1));
     ohneFeldMelden((r) => alt.meldung(kanalName(r.kanal) + ": " + r.wert + " – zuerst ein Messfeld antippen.", "warn"));
     messboxStill();
-    return () => { weg(); };
+    return () => { weg(); weg2(); };
   }, []);
   // Zifferntasten 1–4 (oben und Ziffernblock) wechseln das Messmittel, solange die Box
   // verbunden ist. Der Cursor bleibt im Messfeld, die Werte kommen ja von der Box.
@@ -84,6 +86,16 @@ export default function MessboxLeiste() {
       </> : <button type="button" className="knopf knopf--klein" id="mbx-verbinden"
         title="Messbox (Metro Mux4) direkt verbinden, ohne Winmux" onClick={() => messboxVerbinden()}>📏 Verbinden</button>}
       {z.text ? <div className="klein mbx-fehler" id="mbx-text">{z.text}</div> : null}
+      {/* Sprungrichtung nach Pedal/Enter (seit 1.1294.0): vorgewählt je Protokollart
+          (AQL ↓, sonst →), die Wahl bleibt je Gerät und Art gemerkt */}
+      <div className="mbx-sprung" id="mbx-sprung" title="Wohin der Cursor nach einem Messwert (Pedal, Messmittel-Taste, Enter) springt">
+        <span className="klein">Sprung</span>
+        {[["rechts", "→", "nach rechts (nächstes Mass)"], ["runter", "↓", "nach unten (nächstes Teil)"]].map(([r, z2, t]) => (
+          <button key={r} type="button" data-mbxsprung={r} title={"Sprung " + t}
+            className={"mbx-sprung__knopf" + (richtungVon(art) === r ? " mbx-sprung__knopf--an" : "")}
+            onMouseDown={fokusBleibt} onClick={() => richtungSetzen(art, r)}>{z2}</button>
+        ))}
+      </div>
     </aside>
   );
   return (

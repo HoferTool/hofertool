@@ -22,7 +22,7 @@ import { faStandRechnen, faPlanwandLaden, istKontrolle, agArt } from "../../date
 const datumText = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join(".") : "");
 
 // Kürzel aller aktiven Personen für die Visum-Auswahl.
-// Seit 1.1294.0 alle Leute der Werkstatt, nicht nur die mit eingetragenem Kürzel
+// Seit 1.1296.0 alle Leute der Werkstatt, nicht nur die mit eingetragenem Kürzel
 // (Patrick 17. Dezember 2026: „bei Zwischen- und Endkontrolle sind auch WS-Mitglieder,
 // die es machen, nicht Patrick oder Michel wie jetzt im Tool“): fehlt das Kürzel im
 // Konto, gilt der erste Buchstabe von Vor- und Nachname (Ramona Jordi = RJ). Gerätekonten,
@@ -147,7 +147,7 @@ export function useFaKontrollen(protokollZeigen) {
   // daneben eine Spalte für Bemerkungen (falls nötig), und dann soll es dort
   // wieder quittiert werden“): Quittieren geschieht im Kontrollfenster, nicht
   // mehr in einer kleinen Rückfrage.
-  // Seit 1.1294.0 (Patrick 17. Dezember 2026: „bei End- oder Zwischenkontrolle soll man immer
+  // Seit 1.1296.0 (Patrick 17. Dezember 2026: „bei End- oder Zwischenkontrolle soll man immer
   // das Protokoll sehen und unten dann Visum geben können, dass man es gemacht hat“) öffnet
   // der Eintrag das Prüfprotokoll des Auftrags (Endkontrolle bzw. Zwischenkontrolle); das
   // Abschliessen dort quittiert auch den Arbeitsgang. Nur ohne Prüfmasse bleibt das
@@ -299,7 +299,7 @@ function KontrolleFenster({ t, stand, zu, quittieren }) {
 }
 
 // Abschluss eines Prüfprotokolls (End- oder Zwischenkontrolle) quittiert den passenden
-// offenen Arbeitsgang des Fertigungsauftrags gleich mit (seit 1.1294.0), mit dem Visum
+// offenen Arbeitsgang des Fertigungsauftrags gleich mit (seit 1.1296.0), mit dem Visum
 // des Protokolls. Gibt die FA Nr. zurück oder "".
 export async function faKontrolleNachProtokoll(jobId, zwischen, visum, bemerkung) {
   if (!jobId) return "";
