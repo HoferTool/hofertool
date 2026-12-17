@@ -20585,3 +20585,10 @@ body.dunkel .lp-lager { background: #1c2430; border-color: #34404f; }
 .pb-zert-wahl { max-width: 260px; min-width: 0; padding: 4px 6px; border-radius: 8px; border: 1px solid #c8d0da; font: inherit; font-size: 13px; }
 .pb-zert-charge { width: 180px; max-width: 46vw; padding: 5px 8px; border-radius: 8px; border: 1px solid #c8d0da; font: inherit; font-size: 14px; }
 body.dunkel .pb-zert-wahl, body.dunkel .pb-zert-charge { background: #1f2630; border-color: #4a5563; }
+
+/* Fortschritt je Maschine (1.1287.0): Maschinen ohne Rechnung blass, ohne Balken */
+.fo-zeile--leer { cursor: default; opacity: .6; }
+.fo-zeile--leer .fo-balken { height: 0; }
+.fo-wer .fo-warten { color: var(--gefahr); }
+.fo-wer > span:first-child { font-size: 1rem; }
+.fo-wer .klein { white-space: normal; }

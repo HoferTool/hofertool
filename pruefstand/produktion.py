@@ -76,13 +76,19 @@ with sync_playwright() as p:
     pg.click("[data-streiter='fortschritt']"); pg.wait_for_selector(".fo-zeile")
     if pg.locator("#st-zeit").count(): fehler.append("Zeitraum der Statistik beim Fortschritt")
     alle = pg.locator(".fo-zeile").count()
+    # Seit 1.1287.0 eine Zeile je Maschine: jede Maschine genau einmal,
+    # auch ohne laufenden Auftrag (Patrick 17. Dezember 2026)
+    fo = pg.evaluate("""() => ({ zeilen: [...document.querySelectorAll('.fo-zeile')].map(z => z.dataset.fomaschine),
+      maschinen: (TEST.daten.machines || []).filter(m => m.is_active !== false).length })""")
+    if len(set(fo["zeilen"])) != len(fo["zeilen"]): fehler.append(f"Maschine doppelt im Fortschritt: {fo['zeilen']}")
+    if len(fo["zeilen"]) < fo["maschinen"]: fehler.append(f"Fortschritt zeigt nur {len(fo['zeilen'])} von {fo['maschinen']} Maschinen")
     pg.select_option("#fo-nur", "verzug"); pg.wait_for_timeout(200)
     verzug = pg.locator(".fo-zeile").count()
     if not (0 < verzug < alle): fehler.append(f"Filter Verzug wirkt nicht ({verzug} von {alle})")
     pg.select_option("#fo-nur", "alle")
     # Auftragsfenster aus dem Fortschritt: Speichern frischt den
     # Fortschritt auf und zeichnet nicht die Planwand hinein
-    pg.locator(".fo-zeile").first.click(); pg.wait_for_selector("#pl-ja")
+    pg.locator(".fo-zeile[data-fojob]").first.click(); pg.wait_for_selector("#pl-ja")
     pg.click("#pl-ja"); pg.wait_for_timeout(1200)
     if pg.locator("#prod-inhalt .pw-rolle, #prod-inhalt .pw-balken").count(): fehler.append("Planwand im Fortschritt gezeichnet")
     if pg.locator(".fo-zeile").count() != alle: fehler.append("Fortschritt nach Speichern falsch")

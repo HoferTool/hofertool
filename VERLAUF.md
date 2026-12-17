@@ -2826,3 +2826,9 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 - Neuer Knopf „📜 Materialzertifikat“ im Kopf jedes Prüfberichts. Er findet das im ERP an der Rohmaterial-Bestellung abgelegte Zertifikat (Bestellnummer beim Material des Auftrags, WE-Chargen des FA) und zeigt es im Betrachter; bei mehreren eine Wahl. Oben ein Feld „Charge“, „Eintragen“ schreibt sie in „Mat. Charge“ der Erstteilprüfung.
 - Datenbank-Funktion `qs_materialzertifikate` (`sql/qs-materialzertifikate.sql`, eingespielt), damit auch Leute ohne ERP-Vermerk das Zertifikat sehen; Externe nie. Prüfstand `pb_materialzertifikat.py`.
+
+## 1.1287.0 (17. Dezember 2026) Fortschritt je Maschine
+
+- Produktion → Statistik → Fortschritt zeigt jetzt eine Zeile je Maschine in der Reihenfolge der Planwand statt eine je Auftrag (Patrick: „nicht alle Maschinen drauf, z. B. 2. Hanwha fehlt … Macodel ist 2x drauf“). Vorher fehlten Maschinen ohne laufenden Auftrag oder ohne Fertigungsmenge (Hanwha 202, SR-10J 116/119, 121, 115, 120), und Maschinen mit laufendem und überfälligem geplantem Auftrag standen doppelt (Macodel 401, 113, 123, 309).
+- Je Maschine zählt der laufende Auftrag, sonst der rüstende, sonst der älteste überfällige; überfällige hinter einem laufenden stehen rot klein darunter („wartet: …“). Ohne Rechnung steht die Maschine blass da mit Grund (kein Auftrag offen, ohne Fertigungsmenge, wird gerüstet).
+- `fortschrittRechnen`: ging ein Auftrag früher los als geplant, zählen die Tage ab dem echten Start (Hanwha 201 stand sonst mit allen Stück als „voraus“ da). Gilt auch im Pad Mode. Prüfstand `produktion.py` prüft jede Maschine genau einmal.

@@ -188,7 +188,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1286.0";
+const APP_VERSION = "1.1287.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -11617,9 +11617,13 @@ function fortschrittRechnen(j) {
 
   if (!laeuft || !ziel) return null;
 
-  // Wie viele Arbeitstage laufen schon?
-  const seit = j.planned_from && j.planned_from <= heute
-    ? arbeitstageZwischen(j.planned_from, heute) : 0;
+  // Wie viele Arbeitstage laufen schon? Gezählt ab dem geplanten Start,
+  // oder ab dem echten Start, wenn der Auftrag früher losging (sonst stand
+  // z. B. ein Auftrag mit Start morgen, der schon zwei Tage läuft, mit
+  // seiner ganzen Stückzahl als „voraus“ da; Kontrolle 17. Dezember 2026)
+  const echt = j.started_at ? isoDatum(new Date(j.started_at)) : null;
+  const beginn = echt && (!j.planned_from || echt < j.planned_from) ? echt : j.planned_from;
+  const seit = beginn && beginn <= heute ? arbeitstageZwischen(beginn, heute) : 0;
   const gelaufen = Math.min(tage, Math.max(0, seit));
   const soll = Math.round(proTag * gelaufen);
   const abweichung = stand - soll;
