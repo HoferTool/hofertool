@@ -189,7 +189,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1297.0";
+const APP_VERSION = "1.1297.1";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -12352,7 +12352,14 @@ function zeichneSeite() {
     document.body.classList.add("pw-vollbild", "erp-eigenfenster");
     bereich.innerHTML = '<div class="karte" data-erp-keinzugang="" style="margin:40px auto;max-width:520px"><h2>HOFER-ERP</h2>'
       + "<p>Für dich ist das HOFER-ERP nicht freigegeben. Bitte beim Admin melden.</p>"
-      + '<p><a href="' + esc(erpAdresse().replace(/erp\/#\/erp$/, "")) + '">Zum HoferTool</a></p></div>';
+      + (profil && profil.email ? "<p>Angemeldet als " + esc(profil.full_name || profil.email) + "</p>" : "")
+      + '<p style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'
+      + '<button type="button" class="knopf" data-erp-abmelden="">Abmelden</button>'
+      + '<a href="' + esc(erpAdresse().replace(/erp\/#\/erp$/, "")) + '">Zum HoferTool</a></p></div>';
+    // Gerätekonten (z. B. Pad Mode) melden sich nie von selbst ab und haben
+    // hier keine Einstellungen: ohne diesen Knopf käme man nicht mehr heraus
+    const ab = bereich.querySelector("[data-erp-abmelden]");
+    if (ab) ab.onclick = () => (window.abmeldenFragen ? window.abmeldenFragen() : alt.jetztAbmelden && alt.jetztAbmelden());
     return;
   }
   if (!seiteSichtbar(pfad)) {
@@ -12509,10 +12516,14 @@ function zeichneGeruest() {
   // Ebenso Reiter, Fenster und Bildlauf von vor dem Neuladen
   const nachher = zustandVorher(profil && profil.id);
   Promise.all([farbzuteilungLaden(), planerLaden(), symboleLaden()]).then(() => {
-    if (!padWiederOeffnen()) {
+    // Die ERP-App öffnet das Pad nie, auch nicht mit dem Konto Pad Mode
+    // (Patrick 17. Dezember 2026: im HoferTool als Pad Mode angemeldet,
+    // danach startete die ERP-App im Pad und man kam nicht mehr heraus;
+    // beide teilen sich auf dem Gerät die Anmeldung)
+    if (erpApp || !padWiederOeffnen()) {
       // Die iPads an den Maschinen (Konto Pad Mode) starten direkt im
       // Pad auf ihrer Maschine, auch nach einem Neustart des iPads
-      if (!ARCHIV && padGeraetZustand()) padOeffnen();
+      if (!ARCHIV && !erpApp && padGeraetZustand()) padOeffnen();
       else zeichneSeite();
     }
     nachher();
@@ -12529,7 +12540,7 @@ function zeichneGeruest() {
       seiteRuhen();
     }
   });
-  if (ARCHIV) archivMarkeEinbauen(); else padKnopfEinbauen();
+  if (ARCHIV) archivMarkeEinbauen(); else if (!erpApp) padKnopfEinbauen();
   if (!window._escZurueck) { window._escZurueck = true; escapeZurueck(); }
 }
 
