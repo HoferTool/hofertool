@@ -2807,3 +2807,7 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 - In der Datenbank die sechs überzähligen Personen ohne Login gelöscht (sie hatten im Profil mit Login denselben Namen und dasselbe Bild). Prüfstand `geburtstage_einmal.py`.
 ## 1.1283.0 (17. Dezember 2026) – Skip bei allen Berichten
 - QS → Prüfberichte: auch die FA-Kontrollen (Zwischen- und Endkontrolle aus dem HOFER-ERP) in der Spalte End- / Zwischenkontrolle haben den Knopf **Skip** (Patrick: „skip button soll bei alle berichte möglich sein“). Eine Rückfrage, dann gilt der Arbeitsgang als erledigt mit Visum „Skip“ und Bemerkung „Übersprungen (Skip), von Hand ohne System geprüft“, der FA rückt weiter; Strg + Z holt ihn zurück. Nicht für Externe und Dienst (`skip` in `useFaKontrollen`, `data-pbfa-skip`). Prüfstand `pb_fa_skip.py`.
+
+## 1.1284.0 (17. Dezember 2026) Datum kurz als TTMMJJ
+
+- Patrick: „150427 für 15.04.2027“. In allen Datumsfeldern (Lieferplan und überall) wird ein getipptes „150427“ beim Verlassen des Felds oder mit Enter zu 15.04.2027 (der Browser machte daraus das Jahr 0027). „15042027“ ging schon. Textfelder mit Platzhalter „TT.MM.JJ“ (z. B. HOFERCAM) machen aus 150427 „15.04.27“. Zentral in `src/teile/datumTasten.js` (`kurzJahrKorrigieren`, `ziffernDatum`), auch in eigenen Browserfenstern. Prüfstand `datum_kurzeingabe.py`.

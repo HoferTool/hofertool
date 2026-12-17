@@ -100,11 +100,54 @@ function tasteVerarbeiten(e) {
   if (typ !== "date") try { feld.setSelectionRange(feld.value.length, feld.value.length); } catch { /* egal */ }
 }
 
+// =================================================================
+//  Kurzeingabe TTMMJJ (seit 1.1284.0, Wunsch Patrick 17. Dezember 2026:
+//  „150427 für 15.04.2027“). Im Datumsfeld des Browsers landen die
+//  Ziffern 15, 04, 27 als Jahr 0027. Ein Jahr unter 100 meint immer
+//  20xx; korrigiert wird erst beim Verlassen des Felds oder mit Enter,
+//  weil „2027“ unterwegs auch als 0002, 0020, 0202 durchläuft.
+//  TTMMJJJJ (15042027) kann der Browser schon selbst. In Textfeldern
+//  mit Platzhalter „TT.MM.JJ“ wird 150427 zu 15.04.27 (JJJJ bleibt JJJJ).
+// =================================================================
+
+export function kurzJahrKorrigieren(wert) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(wert || ""));
+  if (!m || +m[1] >= 100) return null;
+  return gueltig(2000 + +m[1], +m[2], +m[3], { iso: true }) ? (2000 + +m[1]) + "-" + m[2] + "-" + m[3] : null;
+}
+
+// 150427 / 15042027 in einem Text-Datumsfeld → 15.04.27 / 15.04.2027
+export function ziffernDatum(text) {
+  const m = /^(\d{2})(\d{2})(\d{2}|\d{4})$/.exec(String(text || "").trim());
+  if (!m) return null;
+  const j = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+  return gueltig(j, +m[2], +m[1], {}) ? m[1] + "." + m[2] + "." + m[3] : null;
+}
+
+function istTextDatumsfeld(feld) {
+  const typ = (feld.type || "text").toLowerCase();
+  return (typ === "text" || typ === "search") && (feld.hasAttribute("data-datum") || /^TT\.MM\./i.test(feld.placeholder || ""));
+}
+
+function kurzeingabeFertig(feld) {
+  if (!feld || feld.tagName !== "INPUT" || feld.readOnly || feld.disabled) return;
+  if ((feld.type || "").toLowerCase() === "date") {
+    const neu = kurzJahrKorrigieren(feld.value);
+    if (neu) wertSetzen(feld, neu);
+  } else if (istTextDatumsfeld(feld)) {
+    const neu = ziffernDatum(feld.value);
+    if (neu) wertSetzen(feld, neu);
+  }
+}
+
 export function datumTastenAnbinden(d) {
   if (!d || d.__datumTasten) return;
   d.__datumTasten = true;
   // Nach den Feldern selbst (Bubbling), damit eigene Tasten eines Felds vorgehen
   d.addEventListener("keydown", tasteVerarbeiten);
+  // Kurzeingabe: im Einfangen, also bevor onBlur/Enter des Felds selbst das Datum verwendet
+  d.addEventListener("focusout", (e) => kurzeingabeFertig(e.target), true);
+  d.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) kurzeingabeFertig(e.target); }, true);
 }
 
 if (typeof document !== "undefined") datumTastenAnbinden(document);
