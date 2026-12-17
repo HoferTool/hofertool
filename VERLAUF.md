@@ -2793,3 +2793,9 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 ## 1.1281.0 (17. Dezember 2026) Artikelliste filtern und drucken
 
 - HOFER-ERP → Artikel: Filter Kunde, Artikel, Artikeltyp, Artikel-Nr. von – bis; Knopf „🖨 Drucken“ mit Spaltenwahl (je Person gemerkt), „Nur mit Lagerbestand“, Querformat, Spalte „Gezählt“ zum Ausfüllen. `src/seiten/erp/artikelDruck.jsx`, `lagerWerte` in `lagerSpalten.jsx`, Test `pruefstand/erp_artikel_drucken.py`.
+
+## 1.1282.0 (17. Dezember 2026) Artikelliste: Lagerart, Kunde zum Tippen, Druck ohne Briefkopf
+- Artikelliste (HOFER-ERP → Artikel) hat hinter Lagerplatz die Spalte **Lagerart** (mehrere Arten grösste Menge zuerst, Hinweis mit Text und Menge; `lagerartZelle` in `lagerSpalten.jsx`).
+- Drucken: neue wählbare Spalte Lagerart (Standard an); bei mehreren Plätzen steht in Lagerplatz und Lagerart je Platz eine Zeile.
+- Filter Kunde ist ein Feld zum Tippen mit Vorschlägen (Teil von Name oder Nr. genügt).
+- Ausdruck ohne Briefkopf, 10 mm Rand, damit mehr Zeilen aufs Blatt passen. Prüfstand `erp_artikel_drucken.py` erweitert.

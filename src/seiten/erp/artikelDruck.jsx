@@ -7,14 +7,13 @@
 //  diese Einstellung soll pro Benutzer gemerkt sein. So kann ich aus der
 //  Artikelliste z.B. eine Lagerbestandesliste drucken.“
 //  Gedruckt wird genau die angezeigte (gefilterte) Liste, ohne die Grenze
-//  „Mehr zeigen“, auf Briefpapier, A4 hoch oder quer.
+//  „Mehr zeigen“, A4 hoch oder quer (seit 1.1282.0 ohne Briefkopf).
 // =================================================================
 import { useState } from "react";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { ARTIKELART, chf, mengeText, peKurz, artikelMaterial } from "../../daten/erp.js";
 import { lagerWerte } from "./lagerSpalten.jsx";
-import { briefBlatt } from "../../teile/briefkopf.js";
 import { imRahmenDrucken, aufGeraetDrucken } from "./DruckVorschau.jsx";
 
 // ---------- Nummernbereich von – bis ----------
@@ -59,11 +58,13 @@ export const DRUCK_SPALTEN = [
   ["einheit", "Einheit", (d, a) => a.einheit || ""],
   ["preis", "Preis", (d, a) => preisText(a), true],
   ["bestand", "Lagerbestand", (d, a) => mengeText(lagerWerte(d, a.id).summe) + einh(a), true],
-  ["platz", "Lagerplatz", (d, a) => lagerWerte(d, a.id).plaetze.map(([p, n], i, alle) => alle.length > 1 ? p + ": " + mengeText(n) : p).join(", ")],
+  // Mehrere Plätze: je Platz eine Zeile in der Zelle, die Lagerart steht auf derselben Höhe (seit 1.1282.0)
+  ["platz", "Lagerplatz", (d, a) => lagerWerte(d, a.id).plaetze.map(([p, n], i, alle) => alle.length > 1 ? p + ": " + mengeText(n) : p).join("\n")],
+  ["lagerart", "Lagerart", (d, a) => lagerWerte(d, a.id).arten.map((x) => x || "–").join("\n")],
   ["gezaehlt", "Gezählt (leer)", () => "", true],
 ];
 const spaltenFuer = (art) => DRUCK_SPALTEN.filter((s) => !s[4] || s[4] === art || (s[4] === "andere" && art !== "hofer"));
-const STANDARD = ["nr", "idx", "bez", "kunde", "bestand", "platz"];
+const STANDARD = ["nr", "idx", "bez", "kunde", "bestand", "platz", "lagerart"];
 
 const schluessel = (art) => "artikelDruck." + art;
 function gemerkt(art) {
@@ -142,7 +143,7 @@ function blattHtml(d, zeilen, spalten, art, filterText, w) {
     + ".info{color:#444;margin-bottom:3mm}table.l{width:100%;border-collapse:collapse}"
     + "table.l th,table.l td{border-bottom:1px solid #ccc;padding:3px 4px;text-align:left;vertical-align:top}"
     + "table.l th{background:#eef2f7;border-bottom:1.5px solid #8aa}table.l thead{display:table-header-group}"
-    + "table.l tr{break-inside:avoid}.r{text-align:right!important}tfoot td{font-weight:bold;border-top:1.5px solid #8aa}"
+    + "table.l tr{break-inside:avoid}table.l td{white-space:pre-line}.r{text-align:right!important}tfoot td{font-weight:bold;border-top:1.5px solid #8aa}"
     + "</style></head><body>"
     + "<h1>" + esc(titel) + " · " + esc(ARTIKELART[art]) + "</h1>"
     + "<div class='info'>" + esc(alt.zahlText(zeilen.length)) + " Artikel" + (filterText ? " · " + esc(filterText) : "")
@@ -151,7 +152,7 @@ function blattHtml(d, zeilen, spalten, art, filterText, w) {
     + (summe != null && spalten.length > 1 ? "<tfoot><tr>" + spalten.map((s, i) => "<td" + (s[3] ? " class='r'" : "") + ">"
       + (s[0] === "bestand" ? esc(mengeText(Math.round(summe * 1000) / 1000)) : i === 0 ? "Total" : "") + "</td>").join("") + "</tr></tfoot>" : "")
     + "</table><script>setTimeout(()=>print(),400)</script></body></html>";
-  // Das Briefpapier setzt A4 hoch; quer muss danach kommen, damit es gilt
-  const html = briefBlatt(roh);
-  return w.quer ? html.replace("<script>setTimeout", "<style>@page{size:A4 landscape;margin:0}</style><script>setTimeout") : html;
+  // Ohne Briefkopf, damit mehr Zeilen aufs Blatt passen (seit 1.1282.0, Patrick 17. Dezember 2026:
+  // „den briefkopf kanns du für die Liste weglassen, damit mehr Platz ist“); nur schmale Ränder
+  return roh.replace("</style>", "@page{size:A4 " + (w.quer ? "landscape" : "portrait") + ";margin:10mm}h1{margin-top:0}</style>");
 }

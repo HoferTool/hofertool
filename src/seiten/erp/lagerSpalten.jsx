@@ -9,7 +9,7 @@
 // Schnell: der Bestand aller Artikel wird je Datenstand einmal gerechnet
 // (WeakMap am Feld d.bewegungen) und dann je Zeile nur nachgeschlagen.
 import { useEffect, useState } from "react";
-import { mengeText, seitenweise } from "../../daten/erp.js";
+import { mengeText, seitenweise, lagerartText } from "../../daten/erp.js";
 
 export const LAGER_KOPF = ["Lagerbestand", "Lagerplatz"];
 
@@ -47,10 +47,27 @@ function platzName(d, lid) {
   return l.platz || l.lagerart || "?";
 }
 
-// Reine Zahlen für Drucklisten (artikelDruck.js): Bestand und alle Plätze mit Menge
+const platzArt = (d, lid) => (lid && d.lagerMap && (d.lagerMap.get(lid) || {}).lagerart) || "";
+
+// Reine Zahlen für Drucklisten (artikelDruck.js): Bestand und alle Plätze mit Menge;
+// arten[i] ist die Lagerart zu plaetze[i] (seit 1.1282.0)
 export function lagerWerte(d, id) {
   const e = (id && lagerJe(d).get(id)) || { summe: 0, plaetze: [] };
-  return { summe: e.summe, plaetze: e.plaetze.filter(([, n]) => n > 0).map(([lid, n]) => [platzName(d, lid), n]) };
+  const mit = e.plaetze.filter(([, n]) => n > 0);
+  return { summe: e.summe, plaetze: mit.map(([lid, n]) => [platzName(d, lid), n]), arten: mit.map(([lid]) => platzArt(d, lid)) };
+}
+
+// Lagerart(en) eines Artikels als eigene Spalte in der Artikelliste (seit 1.1282.0,
+// Patrick 17. Dezember 2026: „die lagerart muss auch noch in die liste vom artikel“).
+// Mehrere Arten (Bestand auf FL und SPL) stehen grösste Menge zuerst, der Hinweis nennt Text und Menge.
+export function lagerartZelle(d, id) {
+  const e = (id && d && lagerJe(d).get(id)) || { plaetze: [] };
+  const je = new Map();
+  e.plaetze.forEach(([lid, n]) => { if (n > 0) { const a = platzArt(d, lid) || "?"; je.set(a, (je.get(a) || 0) + n); } });
+  const reihe = [...je].sort((a, b) => b[1] - a[1]);
+  const text = reihe.map(([a]) => a).join(", ");
+  const titel = reihe.map(([a, n]) => a + (lagerartText(a) ? " · " + lagerartText(a) : "") + ": " + mengeText(n)).join("\n");
+  return { zelle: <span data-erp-lagerart="" title={titel || undefined}>{text}</span>, sort: text };
 }
 
 // → { zellen: [Bestand, Platz], sort: [Zahl, Text] } für eine oder mehrere Artikel-IDs

@@ -1,6 +1,6 @@
 // Test ERP: Stammdaten (Lieferanten, Kunden, Artikel mit Index, Betriebsmittel,
 // Prüfmittel, Liefer- und Zahlungsbedingungen, Lager, Arbeitspläne)
-import { lagerZellen, LAGER_KOPF } from "./lagerSpalten.jsx";
+import { lagerZellen, lagerartZelle, LAGER_KOPF } from "./lagerSpalten.jsx";
 import { lbKatText } from "../../daten/lieferantenListe.js";
 import { useState } from "react";
 import { alt, useDaten } from "../../bruecke.jsx";
@@ -223,24 +223,39 @@ export function Artikel({ d, neu }) {
   // Filter neben der Suche (seit 1.1281.0, artikelDruck.jsx); bleiben beim Wechsel des Reiters stehen
   const [f, setF0] = useState(gemerkt.artFilter);
   const setF = (x) => { gemerkt.artFilter = x; setF0(x); };
-  const mitFilter = !!(f.kunde || f.bez.trim() || f.von.trim() || f.bis.trim());
+  const mitFilter = !!(f.kunde.trim() || f.bez.trim() || f.von.trim() || f.bis.trim());
   const ohneSuche = (s) => ohneSuche0(s) && !listeAn && !mitFilter;
   // Lagerbestand und Lagerplatz wie in allen Listen (lagerSpalten.jsx, seit 1.1146.0); früher nur „Bestand“
   const lz = (a) => lagerZellen(d, a.id);
-  const lzSort = (a, bei) => { const s = []; const l = lz(a); s[bei] = l.sort[0]; s[bei + 1] = l.sort[1]; return s; };
+  // Lagerart gleich hinter dem Lagerplatz (seit 1.1282.0)
+  const la = (a) => lagerartZelle(d, a.id);
+  const lzSort = (a, bei) => { const s = []; const l = lz(a); s[bei] = l.sort[0]; s[bei + 1] = l.sort[1]; s[bei + 2] = la(a).sort; return s; };
   const ohneBegriff = !String(suche || "").trim();
+  // Kunden, die bei Artikeln dieses Typs vorkommen, nach Name
+  const kunden = [...new Set(d.artikel.filter((a) => a.art === art && a.kunde_id).map((a) => a.kunde_id))]
+    .map((id) => d.partnerMap.get(id)).filter(Boolean).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  // Kunde zum Tippen statt nur Auswahlliste (seit 1.1282.0, Patrick 17. Dezember 2026: „im feld kunde
+  // muss ich zum suchen schreiben können“): Vorschläge aus der Liste; ein ganz gewählter Vorschlag
+  // gilt genau für diesen Kunden, sonst reicht ein Teil von Name oder Nr.
+  const kundeLabel = (p) => p.name + (p.nr ? " (" + p.nr + ")" : "");
+  const kundeGenau = kunden.find((p) => kundeLabel(p) === f.kunde.trim());
+  const kundePasst = (a) => {
+    if (!f.kunde.trim()) return true;
+    if (kundeGenau) return a.kunde_id === kundeGenau.id;
+    const p = d.partnerMap.get(a.kunde_id);
+    return !!p && passt(f.kunde, [p.name, p.nr].join(" "));
+  };
   const liste = ohneSuche(suche) ? [] : d.artikel.filter((a) => a.art === art)
     // Ohne Suchbegriff bei Hofer-Artikeln nur 10000-0001 bis 10900-9999, mit Suche alle (Wunsch Patrick 4. Dezember 2026)
     .filter((a) => !ohneBegriff || mitFilter || art !== "hofer" || bisGrenze(a.nr))
-    .filter((a) => (!f.kunde || a.kunde_id === f.kunde) && imBereich(a.nr, f.von, f.bis)
+    .filter((a) => kundePasst(a) && imBereich(a.nr, f.von, f.bis)
       && (!f.bez.trim() || passt(f.bez, [a.bezeichnung, a.zeichnung].join(" "))))
     .filter((a) => passt(suche, [a.nr, a.idx, a.bezeichnung, a.zeichnung, (d.partnerMap.get(a.kunde_id) || {}).name, artikelSuchZusatz(d, a)].join(" ")))
     .sort((a, b) => a.nr.localeCompare(b.nr) || a.idx.localeCompare(b.idx));
   // Kunden, die bei Artikeln dieses Typs vorkommen, nach Name
-  const kunden = [...new Set(d.artikel.filter((a) => a.art === art && a.kunde_id).map((a) => a.kunde_id))]
-    .map((id) => d.partnerMap.get(id)).filter(Boolean).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+
   // Was gefiltert ist, steht oben auf dem Blatt
-  const filterText = [suche.trim() && "Suche „" + suche.trim() + "“", f.kunde && "Kunde " + ((d.partnerMap.get(f.kunde) || {}).name || ""),
+  const filterText = [suche.trim() && "Suche „" + suche.trim() + "“", f.kunde.trim() && "Kunde " + (kundeGenau ? kundeGenau.name : "„" + f.kunde.trim() + "“"),
     f.bez.trim() && "Artikel „" + f.bez.trim() + "“", (f.von.trim() || f.bis.trim()) && "Nr. " + (f.von.trim() || "…") + " bis " + (f.bis.trim() || "…")]
     .filter(Boolean).join(" · ");
   return (
@@ -260,10 +275,9 @@ export function Artikel({ d, neu }) {
       </div>
       <div className="mat-kopf artikel-filter">
         <label className="artikel-filter__feld">Kunde
-          <select value={f.kunde} data-erp-art-filter="kunde" onChange={(e) => setF({ ...f, kunde: e.target.value })}>
-            <option value="">alle</option>
-            {kunden.map((p) => <option key={p.id} value={p.id}>{p.name}{p.nr ? " (" + p.nr + ")" : ""}</option>)}
-          </select></label>
+          <input type="search" value={f.kunde} data-erp-art-filter="kunde" list="artikel-filter-kunden" placeholder="tippen …"
+            data-ohne-leiste="" onChange={(e) => setF({ ...f, kunde: e.target.value })} />
+          <datalist id="artikel-filter-kunden">{kunden.map((p) => <option key={p.id} value={kundeLabel(p)} />)}</datalist></label>
         <label className="artikel-filter__feld">Artikel
           <input type="search" value={f.bez} data-erp-art-filter="bez" placeholder="Bezeichnung …" data-ohne-leiste=""
             onChange={(e) => setF({ ...f, bez: e.target.value })} /></label>
@@ -281,8 +295,8 @@ export function Artikel({ d, neu }) {
           onClick={() => setF({ kunde: "", bez: "", von: "", bis: "" })}>✕ Filter weg</button>}
       </div>
       {!ohneSuche(suche) && <p className="klein" data-erp-art-anzahl="">{alt.zahlText(liste.length)} Artikel{ohneBegriff && !mitFilter && art === "hofer" ? " (Nr. 10000-0001 bis 10900-9999, Suche zeigt alle)" : ""}</p>}
-      <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunden-Art.-Nr.", "Material", "Kunde", "Preis", ...LAGER_KOPF, "AP", ""]
-        : ["Artikel-Nr.", "Bezeichnung", "Werkstoff", "Einheit", "Preis", ...LAGER_KOPF]}
+      <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunden-Art.-Nr.", "Material", "Kunde", "Preis", ...LAGER_KOPF, "Lagerart", "AP", ""]
+        : ["Artikel-Nr.", "Bezeichnung", "Werkstoff", "Einheit", "Preis", ...LAGER_KOPF, "Lagerart"]}
         max={anzahl} zeilen={liste.map((a) => ({ key: a.id, klasse: a.aktiv ? "" : "erp-blass",
           klick: () => artikelFensterOeffnen(d, neu, a), sort: lzSort(a, art === "hofer" ? 8 : 5),
           zellen: art === "hofer"
@@ -290,10 +304,10 @@ export function Artikel({ d, neu }) {
             ? [<b>{a.nr}</b>, a.idx || "–", a.bezeichnung || "", a.zeichnung || "",
               <span data-erp-art-kundennr="">{(a.daten || {}).kunden_nr || (a.daten || {}).ident || ""}</span>, <span data-erp-art-material="">{artikelMaterial(d, a)}</span>, (d.partnerMap.get(a.kunde_id) || {}).name || "",
               a.preis != null ? <>{chf(a.preis)} <small>{peKurz((a.daten || {}).pe)}</small>{((a.daten || {}).preisliste || {}).kalkulation_nr ? <small> · {a.daten.preisliste.kalkulation_nr}</small> : null}</> : "",
-              ...lz(a).zellen, (a.arbeitsplan || []).length || "",
+              ...lz(a).zellen, la(a).zelle, (a.arbeitsplan || []).length || "",
               <button className="knopf knopf--klein erp-idx-knopf" title="Neuen Index setzen, der Artikel bleibt derselbe"
                 onClick={(e) => { e.stopPropagation(); neuerIndex(d, a, neu); }}>Neuer Index</button>]
-            : [<b>{a.nr}</b>, a.bezeichnung || "", [...new Set([(a.daten || {}).material, (a.daten || {}).werkstoff, (a.daten || {}).wkst_nr].filter(Boolean))].join(" · "), a.einheit, a.preis != null ? chf(a.preis) : "", ...lz(a).zellen] }))} />
+            : [<b>{a.nr}</b>, a.bezeichnung || "", [...new Set([(a.daten || {}).material, (a.daten || {}).werkstoff, (a.daten || {}).wkst_nr].filter(Boolean))].join(" · "), a.einheit, a.preis != null ? chf(a.preis) : "", ...lz(a).zellen, la(a).zelle] }))} />
       {liste.length > anzahl && <button className="knopf" onClick={() => setAnzahl(anzahl + 200)}>Mehr zeigen</button>}
     </>
   );
