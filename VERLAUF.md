@@ -2848,3 +2848,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 ### 1.1291.0 (17. Dezember 2026)
 - Logistik → „WBG drucken“: Häkchen „Auch abgeschlossene“ zeigt auch WBGs abgeschlossener FAs (ohne Suche die neusten 50, mit Suche alle passenden), Planwand-Spalte „FA abgeschlossen“. Test `pruefstand/wbg_abgeschlossen.py`.
+
+### 1.1294.0 (17. Dezember 2026)
+- Prüfprotokoll: Messmittel-Leiste mit „Sprung → / ↓“; AQL springt nach Pedal/Enter vorgewählt runter zum nächsten Teil, andere Arten wie bisher nach rechts; Wahl je Gerät und Protokollart gemerkt.

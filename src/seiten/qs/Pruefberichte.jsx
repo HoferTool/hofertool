@@ -1860,7 +1860,7 @@ function Protokoll({ p, zurueck }) {
     kopfNeu={(k) => { const n = { ...w, kopf: { ...w.kopf, ...k } }; setW(n); speichern(n); }} />;
   if (vorlageOffen) return <Pruefung hoco={hoco} modus="qs" darf={darf()} zurueck={() => setVorlageOffen(false)} zurueckText="← Zurück zum Protokoll" />;
   return (
-    <div className="pb pb-blattseite" data-pbprotokolloffen={w.id}>
+    <div className="pb pb-blattseite" data-pbprotokolloffen={w.id} data-pbart={art}>
       <div className="pb-kopfzeile pb-werkzeug">
         <button type="button" className="knopf knopf--klein" data-esc-zurueck onClick={zurueck}>← Prüfberichte</button>
         <span className="klein" id="pb-stand">{stand}</span>
@@ -1880,7 +1880,7 @@ function Protokoll({ p, zurueck }) {
       {art === "erstteil" ? <ProdSelbstHinweis jobId={w.job_id} hoco={hoco} /> : null}
       {/* Messmittel-Leiste links neben dem Blatt (seit 1.1099.0) */}
       <div className="pb-blatt-reihe">
-      {darf() && !w.abgeschlossen_am ? <MessboxLeiste /> : null}
+      {darf() && !w.abgeschlossen_am ? <MessboxLeiste art={art} /> : null}
       {/* OK/n.i.O.-Pad seit 1.1114.0, schwebt (verschiebbar) */}
       {darf() && !w.abgeschlossen_am ? <OkNioPad /> : null}
       {/* Hinweise aus dem Artikel seit 1.1100.0 rechts neben dem Blatt (Patrick 6. Dezember 2026:
@@ -2704,8 +2704,8 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
     const m = [...Array(n)].map((_, i) => ((alt0.m || [])[i] ?? "") !== "" ? alt0.m[i] : "i.O.");
     return { ...x, werte: { ...x.werte, [z.id]: { ...alt0, m, ...aqlZusammen(m, tolVon(z)) } } };
   });
-  // Enter/Tab springt seit 1.1096.0 über src/teile/winmux.js: zuerst seitwärts
-  // zum nächsten Mass, am Zeilenende runter zum nächsten Teil (Wunsch Patrick)
+  // Enter/Tab springt seit 1.1096.0 über src/teile/winmux.js; seit 1.1294.0 im AQL
+  // vorgewählt runter (gleiches Mass, nächstes Teil), wählbar in der Messmittel-Leiste
   const knopf = (v) => (istPruefen(v, null) === "schlecht" ? "" : istPruefen(v, null) === "gut" ? "n.i.O." : "i.O.");
   if (!masseL.length) return null;
   return (
@@ -2738,7 +2738,7 @@ function MessdatenTabelle({ liste, plan, w, schreibt, aendern }) {
           </table>
         </div>
       )}
-      <p className="klein">Zahlen eintippen oder mit Winmux senden (Enter = nächstes Mass, am Zeilenende nächstes Teil). Masse ohne Toleranz (Lehre, visuell) antippen: i.O. → n.i.O. → leer.</p>
+      <p className="klein">Zahlen eintippen oder mit Winmux senden (Enter und Pedal springen in der Richtung, die links bei „Sprung“ gewählt ist, vorgewählt ↓ nächstes Teil). Masse ohne Toleranz (Lehre, visuell) antippen: i.O. → n.i.O. → leer.</p>
     </section>
   );
 }

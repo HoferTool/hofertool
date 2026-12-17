@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { alt } from "../bruecke.jsx";
 import { useVerschiebbar } from "./verschiebbar.js";
+import { sprungOrdnung } from "./winmux.js";
 
 const FELD = "input[data-pbist], input[data-pbm], button[data-pbist], button[data-pbm]";
 const ZIEL = "data-padziel";
@@ -275,7 +276,8 @@ export default function OkNioPad() {
     const hatteCursor = document.activeElement === el;
     el.dispatchEvent(new CustomEvent("pbpad", { detail: v }));
     // Weiter zum nächsten Feld: zuerst das nächste leere, sonst das nächste
-    const alle = felderVon(el), i = alle.indexOf(el), danach = alle.slice(i + 1);
+    // Reihenfolge wie Enter/Winmux, auch die Sprungrichtung (seit 1.1294.0)
+    const alle = sprungOrdnung(felderVon(el), el), i = alle.indexOf(el), danach = alle.slice(i + 1);
     const neu = danach.find(leer) || danach[0] || null;
     markieren(neu);
     setN((n) => n + 1);

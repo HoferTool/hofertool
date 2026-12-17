@@ -95,21 +95,34 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-pbt1]:not([data-pbohnewahl])").count() == 3, "davon 3 gewählt mit Werten")
     pruefe(pg.locator("[data-pbohnewahl] input").count() == 0, "nicht gewählte ohne Eingabefelder")
     pruefe(pg.locator("#pb-aql-messdaten tbody tr").count() == 20, "Tabelle 2 mit 20 Teilen")
-    # Mass 2 (Spalte 0): 19 gut, eines zu gross; Enter springt zum nächsten Teil
+    # Seit 1.1294.0: im AQL springt Enter/Pedal vorgewählt RUNTER (gleiches Mass, nächstes Teil)
     # Winmux tippt „+00012.050000“ und Enter: im Feld steht 12.05, Sprung ins nächste leere Messfeld
     pg.locator('[data-pbm="0-0"]').click(); pg.keyboard.type("+00012.050000", delay=5); pg.keyboard.press("Enter"); pg.wait_for_timeout(100)
     pruefe(pg.input_value('[data-pbm="0-0"]') == "12.05", "Winmux-Wert aufgeräumt: " + pg.input_value('[data-pbm="0-0"]'))
     akt = pg.evaluate("document.activeElement.dataset.pbm")
-    pruefe(akt == "2-0", "Enter springt seitwärts zum nächsten Mass (Knopf-Spalte übersprungen): %s" % akt)
-    pg.keyboard.type("+00009.900000", delay=5); pg.keyboard.press("Enter"); pg.wait_for_timeout(100)
-    akt = pg.evaluate("document.activeElement.dataset.pbm")
-    pruefe(akt == "0-1", "am Zeilenende runter zum nächsten Teil: %s" % akt)
-    # ohne Enter: springt nach kurzer Pause selbst
+    pruefe(akt == "0-1", "AQL vorgewählt: Enter springt runter zum nächsten Teil: %s" % akt)
+    hat_leiste = pg.locator("#mbx-sprung").count() == 1
+    if hat_leiste:
+        pruefe(pg.locator("[data-mbxsprung=runter].mbx-sprung__knopf--an").count() == 1, "Leiste zeigt ↓ vorgewählt")
+    # ohne Enter: springt nach kurzer Pause selbst (runter)
     pg.keyboard.type("+00012.010000", delay=5); pg.wait_for_timeout(700)
-    pruefe(pg.input_value('[data-pbm="0-1"]') == "12.01" and pg.evaluate("document.activeElement.dataset.pbm") == "2-1", "Winmux ohne Enter springt selbst: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
+    pruefe(pg.input_value('[data-pbm="0-1"]') == "12.01" and pg.evaluate("document.activeElement.dataset.pbm") == "0-2", "Winmux ohne Enter springt selbst runter: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
+    # Letztes Teil: weiter oben im nächsten Mass (Knopf-Spalte übersprungen)
+    pg.locator('[data-pbm="0-19"]').click(); pg.keyboard.type("12.03"); pg.keyboard.press("Enter"); pg.wait_for_timeout(100)
+    pruefe(pg.evaluate("document.activeElement.dataset.pbm") == "2-0", "am Spaltenende ins nächste Mass oben: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
+    pg.locator('[data-pbm="0-19"]').fill("")
+    # Umschalten auf → (Lese-Reihenfolge wie Erstteil); bleibt gemerkt
+    if hat_leiste:
+        pg.click("[data-mbxsprung=rechts]"); pg.wait_for_timeout(100)
+    else:
+        pg.evaluate("localStorage.setItem('pb_sprung_aql','rechts')")
     pg.locator('[data-pbm="0-2"]').click()
     pg.keyboard.type("-00000.004000", delay=5); pg.keyboard.press("Tab"); pg.wait_for_timeout(100)
-    pruefe(pg.input_value('[data-pbm="0-2"]') == "0.004" and pg.evaluate("document.activeElement.dataset.pbm") == "2-2", "Minus weg, Tab springt: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
+    pruefe(pg.input_value('[data-pbm="0-2"]') == "0.004" and pg.evaluate("document.activeElement.dataset.pbm") == "2-2", "→ gewählt: Minus weg, Tab springt seitwärts: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
+    pg.keyboard.type("+00009.900000", delay=5); pg.keyboard.press("Enter"); pg.wait_for_timeout(100)
+    pruefe(pg.evaluate("document.activeElement.dataset.pbm") == "0-3", "→ gewählt: am Zeilenende runter zum nächsten Teil: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
+    pruefe(pg.evaluate("localStorage.getItem('pb_sprung_aql')") == "rechts", "Wahl je Protokollart gemerkt")
+    pg.evaluate("localStorage.removeItem('pb_sprung_aql')")
     # Pfeiltasten in der Messdatentabelle (1.1120.0): runter = nächstes Teil, rechts = nächstes Mass
     pg.locator('[data-pbm="0-0"]').click(); pg.keyboard.press("ArrowDown")
     pruefe(pg.evaluate("document.activeElement.dataset.pbm") == "0-1", "AQL Pfeil runter: %s" % pg.evaluate("document.activeElement.dataset.pbm"))
