@@ -10,6 +10,7 @@ TEST.daten.erp_belege = [
  { id:'ls1', typ:'lieferschein', nr:'2026015001', partner_id:'k1', art:'einzel', status:'abgeschlossen', datum:'2026-02-05', daten:{} },
  { id:'ls2', typ:'lieferschein', nr:'2026015002', partner_id:'k1', art:'einzel', status:'offen', datum:'2026-11-20', daten:{} },
  { id:'ls3', typ:'lieferschein', nr:'15627', partner_id:'k1', art:'einzel', status:'abgeschlossen', datum:'2026-10-27', daten:{ gewatec:{ Lieferscheinkopf:'1' } } },
+ { id:'ls4', typ:'lieferschein', nr:'2026015485', partner_id:'k1', art:'einzel', status:'offen', datum:'2026-10-14', daten:{ gewatec:{ Lieferscheinkopf:'2' } } },
  { id:'re1', typ:'rechnung', nr:'2026009001', partner_id:'k1', art:'einzel', status:'abgeschlossen', datum:'2026-02-06', daten:{} },
  { id:'be1', typ:'bestellung', nr:'2026008001', partner_id:'l1', art:'einzel', status:'offen', datum:'2026-11-01', daten:{} } ];
 TEST.daten.erp_positionen = [
@@ -19,6 +20,8 @@ TEST.daten.erp_positionen = [
  { id:'p3', beleg_id:'ls1', pos:1, artikel_id:'a1', menge:1000, einheit:'Stk', bezug_id:'p1', daten:{ idx:'B' } },
  { id:'p4', beleg_id:'re1', pos:1, artikel_id:'a1', menge:1000, preis:2, einheit:'Stk', bezug_id:'p3', daten:{ pe:1 } },
  { id:'p5', beleg_id:'ls2', pos:1, artikel_id:'a1', menge:100, einheit:'Stk', bezug_id:'p2', daten:{ idx:'B' } },
+ { id:'p7', beleg_id:'ls4', pos:1, artikel_id:'a1', menge:100, preis:5, einheit:'Stk', daten:{} },
+ { id:'p8', beleg_id:'re1', pos:2, artikel_id:'a1', menge:100, preis:0, einheit:'Stk', bezug_id:'p7', daten:{ pe:1 } },
  { id:'p6', beleg_id:'be1', pos:1, artikel_id:'r1', menge:200, preis:3, einheit:'kg', termin:'2026-12-01', daten:{ pe:1 } } ];
 TEST.daten.erp_belege_gewatec = [
  { gw_key:'RE7', typ:'rechnung', nr:'2025008001', datum:'2025-05-10', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
@@ -30,7 +33,9 @@ TEST.daten.erp_belege_gewatec = [
  { gw_key:'LS2', typ:'lieferschein', nr:'15600', datum:'2026-10-20', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
    text:'Bolzen', menge:100, einheit:'Stk', preis:9.99, preis_pro:1, betrag:999, erledigt:true, charge:'', bezug:'', ihre_nr:'', daten:{} },
  { gw_key:'LS3', typ:'lieferschein', nr:'2026015002', datum:'2026-10-21', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
-   text:'Bolzen', menge:100, einheit:'Stk', preis:7, preis_pro:1, betrag:700, erledigt:false, charge:'', bezug:'', ihre_nr:'', daten:{} } ];
+   text:'Bolzen', menge:100, einheit:'Stk', preis:7, preis_pro:1, betrag:700, erledigt:false, charge:'', bezug:'', ihre_nr:'', daten:{} },
+ { gw_key:'LS4', typ:'lieferschein', nr:'2026015485', datum:'2026-10-17', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
+   text:'Bolzen', menge:100, einheit:'Stk', preis:5, preis_pro:1, betrag:500, erledigt:false, charge:'', bezug:'', ihre_nr:'', daten:{} } ];
 TEST.daten.app_config = (TEST.daten.app_config || []).concat([{ schluessel:'erp_budget', wert: JSON.stringify({ 2026: [1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000] }) }]);
 """
 def zahl(t): return t.replace("'", "").strip()
@@ -75,7 +80,7 @@ with sync_playwright() as p:
     f = zeile("Umsatz (fakt.)"); l = zeile("Umsatz (geliefert)"); b = zeile("Umsatz Auftr. Best.")
     pruefe(f[2] == "2000", "fakturiert Feb 2'000: %s" % f[:4])
     pruefe(l[11] == "150", "geliefert Nov 150 (100 Stk zu 1.50): %s" % l[11])
-    pruefe(l[10] == "200", "geliefert Okt 200 aus Gewatec-LS ohne Rechnung (verrechnete und doppelte nicht): %s" % l[10])
+    pruefe(l[10] == "200", "geliefert Okt 200 aus Gewatec-LS ohne Rechnung (verrechnete, doppelte und im HOFER-ERP schon verrechnete nicht): %s" % l[10])
     pruefe(f[10] in ("", "0"), "Gewatec-LS zählen nicht als fakturiert: %s" % f[10])
     pruefe(b[11] == "600" and b[12] == "2200", "Bestand Nov 600, Dez 2'000 + Abruf bis 31.12.2026 200 (ohne Abruf ohne Datum, ohne 2027): %s %s" % (b[11], b[12]))
     d = zeile("differenz")

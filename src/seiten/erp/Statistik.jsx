@@ -491,8 +491,19 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f, altFa) {
   // Position ohne Faktura-Datum, Kopf nicht „ohne Berechnung“, Liefermenge × Preis des Auftrags; der
   // Abgleich setzt dafür erledigt = false und den Betrag, seit sql/gewatec-abgleich.sql vom 29.11.2026)
   const echteLs = new Set(d.belege.filter((b) => b.typ === "lieferschein" && !ausGw(b)).map((b) => b.nr));
+  // Seit 1.1277.2 (Patrick 17. Dezember 2026: „woher kommt umsatz geliefert?? ich habe im hofer erp keine
+  // lieferscheine zum verrechnen“): ein aus dem Gewatec übernommener LS, der im HOFER-ERP schon auf einer
+  // Rechnung steht (bzw. abgeschlossen oder storniert ist), zählte über den Gewatec-Verlauf weiter als
+  // geliefert, solange er im Gewatec selbst noch nicht fakturiert ist (Faulhaber 2026015485/86 = 10'107,
+  // verrechnet mit Rechnung 2026009639). Er steckte damit doppelt drin: fakturiert und geliefert.
+  // „abgeschlossen“ allein reicht nicht: übernommene LS kommen so an, ohne dass sie verrechnet sind.
+  const imErpErledigt = new Set(d.belege.filter((b) => b.typ === "lieferschein" && ausGw(b)).filter((b) => {
+    if (b.status === "storniert") return true;
+    const ps = d.posJe.get(b.id) || [];
+    return ps.length > 0 && ps.every((p) => verrechnet.has(p.id));
+  }).map((b) => b.nr));
   (gwLs || []).forEach((g) => {
-    if (g.typ !== "lieferschein" || g.erledigt !== false || echteLs.has(g.nr) || !imJahr(g.datum)) return;
+    if (g.typ !== "lieferschein" || g.erledigt !== false || echteLs.has(g.nr) || imErpErledigt.has(g.nr) || !imJahr(g.datum)) return;
     const k = passt({ partner_id: g.partner_id, partner: g.partner, artikel_id: g.artikel_id, artikel: [g.artikelcode, g.text].filter(Boolean).join(" "), code: g.artikelcode, text: g.text }, mi ? mi.gw(g) : "");
     if (k) buche("lief", monat(g.datum), zahl(g.betrag), k);
   });
