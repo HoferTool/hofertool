@@ -393,3 +393,4 @@ Das Repository ist **öffentlich**, weil GitHub Pages das kostenlos so verlangt.
 
 ### Meldungen (Toasts), 17. Dezember 2026
 - Patrick: Meldungen nie dort, wo Speichern/Beenden liegt. Sie stehen oben in der Mitte unter dem Kopf und lassen jeden Klick durch (`pointer-events: none`). Nicht wieder nach unten verschieben.
+- **Zeichnung im eigenen Tab beim Öffnen eines Prüfberichts** (seit 1.1295.0, Wunsch Patrick 17. Dezember 2026: „wenn man einen Bericht öffnet, soll automatisch die Zeichnung dazu in einem separaten Tab aufgehen“; geschrieben „verucht“, gelesen als „Bericht“): nur am PC mit Maus (iPad/Handy: ein Tab würde die App verdecken), immer derselbe Tab `hofer-zeichnung`, Titel „Zeichnung <HOCO>“, ohne Zeichnung steht dort „Keine Zeichnung vorhanden“; sperrt der Popup-Blocker, kommt eine Meldung. Nicht für Externe. `zeichnungImTab` in `src/seiten/qs/zeichnungKnopf.jsx`.

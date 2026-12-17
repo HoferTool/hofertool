@@ -2851,3 +2851,4 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 ### 1.1294.0 (17. Dezember 2026)
 - Prüfprotokoll: Messmittel-Leiste mit „Sprung → / ↓“; AQL springt nach Pedal/Enter vorgewählt runter zum nächsten Teil, andere Arten wie bisher nach rechts; Wahl je Gerät und Protokollart gemerkt.
+- QS → Prüfberichte: Öffnen eines Berichts öffnet am PC die Zeichnung der HOCO Nr. von selbst in einem eigenen Browser-Tab „Zeichnung 12345“ (immer derselbe Tab), `zeichnungImTab` in `src/seiten/qs/zeichnungKnopf.jsx`; nicht am iPad/Handy, nicht für Externe. Test `pruefstand/pb_zeichnung_tab.py`.

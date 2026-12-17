@@ -33,7 +33,7 @@ import { useSeitenSuche } from "../../teile/seitenSuche.js";
 import { STIL, briefkopf, unterschriftSchrift } from "./achtdBlatt.js";
 import { qsSprung } from "./qsSprung.js";
 import { agArt } from "../../daten/faStand.js";
-import { ZeichnungKnopf } from "./zeichnungKnopf.jsx";
+import { ZeichnungKnopf, zeichnungImTab } from "./zeichnungKnopf.jsx";
 import { MaterialZertKnopf } from "./MaterialZertKnopf.jsx";
 import { useFaKontrollen, FaKnopf, FaEintrag, faText, visaLaden } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
@@ -780,12 +780,13 @@ export default function Pruefberichte() {
     eintraege: () => ((daten && daten.protokolle) || []).map((p) => ({
       gruppe: "Prüfprotokolle", zeichen: "📏", titel: p.hoco_nr + (p.fa_nr ? " · FA " + p.fa_nr : ""),
       zeile: artName(p.kopf).name + " · " + datumText(p.datum || p.erstellt_am), p })),
-    springen: (x) => { pbZustand.protokoll = x.p.id; neuZeichnen(); },
+    springen: (x) => { zeichnungImTab(x.p.hoco_nr); pbZustand.protokoll = x.p.id; neuZeichnen(); },
   });
 
   if (!daten) return <p className="klein">{fehler ? fehlerText(fehler) : "Wird geladen …"}</p>;
 
-  const oeffnen = (p) => { pbZustand.protokoll = p.id; pbZustand.frisch = p; neuZeichnen(); };
+  // Öffnen zeigt die Zeichnung am PC von selbst im eigenen Tab (zeichnungImTab, seit 1.1295.0)
+  const oeffnen = (p) => { zeichnungImTab(p.hoco_nr); pbZustand.protokoll = p.id; pbZustand.frisch = p; neuZeichnen(); };
   if (pbZustand.masse) return <Pruefung key={pbZustand.masse} hoco={pbZustand.masse} modus="qs"
     darf={alt.darfSchreiben() && !alt.istExtern()}
     zurueck={() => { pbZustand.masse = null; neu(); neuZeichnen(); }} />;
