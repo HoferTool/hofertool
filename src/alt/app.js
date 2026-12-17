@@ -110,6 +110,7 @@ import { istVollbildTab, vollbildNachholen, vollbildVerlassenFragen } from "../p
 import { kombiLeisteAnwenden } from "../planwand/kombiTab.js";
 import { istModulTab, modulTabVerlassenFragen } from "../seiten/rechner/modulTab.jsx";
 import { istErpFenster, erpApp, erpAdresse, istErpAdresse } from "../seiten/erp/erpFenster.js";
+import { planwandZeigenEmpfangen } from "../teile/planwandZeigen.js";
 
 const BOOT = document.getElementById("boot");
 const WURZEL = document.getElementById("root");
@@ -188,7 +189,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1296.0";
+const APP_VERSION = "1.1297.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -6447,6 +6448,9 @@ document.addEventListener("keydown", (e) => {
 // Der Planer-Tab ruft das über window.opener, damit seine Links die
 // normale Planwand zeigen (seit 1.648.0)
 window.hoferBalkenZeigen = (id) => { if (!istArchiv()) balkenZeigen(id); };
+// Aus dem HOFER-ERP (eigene App, „In der Planwand anzeigen“ im Lieferplan, seit 1.1297.0):
+// Balken markieren, Auftragsfenster nicht öffnen
+if (!ARCHIV && !erpApp && !zeitApp) planwandZeigenEmpfangen((id) => balkenZeigen(id, true));
 function balkenZeigen(auftragId, ohneFenster) {
   if (!auftragId) return;
   plan.zeigeAuftrag = auftragId;

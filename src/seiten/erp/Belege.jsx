@@ -16,6 +16,8 @@ import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { unterlieferungFragen } from "../../teile/Dialoge.jsx";
 import { rohmaterialEingangOeffnen } from "../../teile/RohmaterialEingang.jsx";
+import { planwandAuftragZeigen, planwandAuftragWaehlen } from "../../teile/planwandZeigen.js";
+import { erpApp } from "./erpFenster.js";
 import { BESTELLARTEN } from "./formulare.js";
 import { beilagenFragen } from "./Beilagen.jsx";
 import { faAusCharge, useEndkontrolleJeFa, endkontrolleProbleme } from "../../daten/endkontrolleStand.js";
@@ -1403,6 +1405,9 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
               {typ === "auftrag" && b && p.id && p.artikel_id && b.status !== "storniert" && <button type="button" className="knopf knopf--klein" data-erp-pos-ls=""
                 title="Lieferschein nur für diese Position"
                 onClick={async () => { const n = await frisch(); fensterOeffnen((zu2) => <LieferscheinFenster d={n} b={b} nurPos={p.id} zu={zu2} fertig={frisch} aussen={aussen} />); }}>Liefern</button>}
+              {typ === "auftrag" && b && p.id && p.artikel_id && <button type="button" className="knopf knopf--klein" data-erp-planwand-zeigen=""
+                title="Den Auftrag dieses Artikels auf der Planwand markieren (ohne ihn zu öffnen)"
+                onClick={() => tun(() => inPlanwandZeigen(d, b, p))}>In der Planwand anzeigen</button>}
               {/* Text in derselben Zeile wie Menge und Preis (1.1223.0, Patrick 13. Dezember 2026:
                   „positionen in der höhe kompakter“); auf schmalen Geräten bricht er um */}
               <Feld f={{ name: "text", label: "Text (ohne Artikel: freie Position)" }} wert={p.text} setzen={(w) => setzen(i, "text", w)} />
@@ -1645,6 +1650,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
   const fuss = <>
     {!p.neu && <button className="knopf knopf--gefahr" data-erp-pos-loeschen="" disabled={artGesperrt}
       title={artGesperrt ? "Hat schon Buchungen oder Folgebelege" : "Nur diese Position löschen"} onClick={() => tun(posLoeschen)}>Position löschen</button>}
+    {b.typ === "auftrag" && !p.neu && lpModus && p.artikel_id && <button className="knopf" data-erp-planwand-zeigen="" onClick={() => tun(() => inPlanwandZeigen(d, b, p))}>In der Planwand anzeigen</button>}
     {b.typ === "auftrag" && !p.neu && !lpModus && <button className="knopf" data-erp-pos-lieferplan="" onClick={() => lieferplanOeffnen(d, aussen, b, p, frisch)}>Lieferplan</button>}
     <span className="gf-fuss__luecke" />
     {geaendert && <span className="klein gf-geaendert">nicht gespeichert</span>}
@@ -1697,6 +1703,30 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
           zellen: [BELEGTYP[f.typ].name, <b>{f.nr}</b>, datumText(f.datum), x.pos, mengeText(x.menge) + " " + (x.einheit || "")] }))} />
     </GFenster>
   );
+}
+
+// „In der Planwand anzeigen“ im Lieferplan eines Auftrags (seit 1.1297.0, Patrick 17. Dezember 2026:
+// „dann soll in der planwand der artikel markiert werden, aber noch nicht geöffnet“). Zuerst der
+// Planwand-Auftrag der FAs zu dieser Position, sonst einer mit derselben Artikelnummer.
+async function inPlanwandZeigen(d, b, p) {
+  const a = d.artikelMap.get(p.artikel_id);
+  const fas = d.belege.filter((x) => x.typ === "fertigung" && (((x.daten || {}).kunde_auftrag || {}).position_id === p.id
+    || x.bezug_id === b.id && (x.daten || {}).kunde_auftrag && String(x.daten.kunde_auftrag.pos) === String(p.pos)));
+  folgePositionen(d, p.id, "fertigung").forEach((fp) => { const f = d.belegMap.get(fp.beleg_id); if (f && !fas.includes(f)) fas.push(f); });
+  const jobIds = [...new Set(fas.map((f) => ((f.daten || {}).planwand || {}).job_id).filter(Boolean))];
+  const faNrs = [...new Set(fas.map((f) => String(f.nr)).filter(Boolean))];
+  const felder = "id, job_number, fa_nr, planned_from, ended_at, laeuft, maschine";
+  const lesen = async (q) => { const r = await alt.zeitlimit(q, 10000, "Planwand"); if (r.error) throw r.error; return r.data || []; };
+  const verkn = [], art = [];
+  if (jobIds.length) verkn.push(...await lesen(alt.db.from("planwand").select(felder).in("id", jobIds)));
+  if (faNrs.length) verkn.push(...await lesen(alt.db.from("planwand").select(felder).in("fa_nr", faNrs)));
+  if (a && a.nr) art.push(...await lesen(alt.db.from("planwand").select(felder).eq("job_number", a.nr)));
+  const j = planwandAuftragWaehlen(verkn, art);
+  if (!j) { alt.meldung("Für " + (a ? "Artikel " + a.nr : "diese Position") + " steht kein Auftrag auf der Planwand.", "warn"); return; }
+  const wo = await planwandAuftragZeigen(j.id, erpApp ? null : alt.balkenZeigen);
+  const was = "Auftrag " + j.job_number + (j.maschine ? " (" + j.maschine + ")" : "");
+  if (wo === "gesperrt") alt.meldung("Der Browser hat den Tab gesperrt. Bitte Pop-ups für das HoferTool erlauben.", "warn");
+  else if (wo !== "hier") alt.meldung(was + " ist auf der Planwand markiert.", "gut");
 }
 
 // Lieferplan: Fälligkeiten der Position, die Lieferungen werden der Reihe
@@ -2057,6 +2087,7 @@ function LieferplanFenster({ d, aussen, b, p, frisch, zu }) {
     <KF label="Menge Position" nurLesen rechts wert={mengeText(zahl(p.menge)) + " " + (p.einheit || "")} />
   </>;
   const fuss = <>
+    {b.typ === "auftrag" && p.artikel_id && <button className="knopf" data-erp-planwand-zeigen="" onClick={() => tun(() => inPlanwandZeigen(d, b, p))}>In der Planwand anzeigen</button>}
     <span className="gf-fuss__luecke" />
     {geaendert && <span className="klein gf-geaendert">nicht gespeichert</span>}
     <button className="knopf knopf--still" data-nein="" onClick={schliessen}>Schliessen</button>
