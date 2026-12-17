@@ -32,6 +32,8 @@ export const LAGERARTEN = [
   { code: "HFL", text: "Halbfertigteile", je: "hofer" },
   { code: "EXT", text: "Teile in Zusatzbearbeitung extern", je: "hofer" },
   { code: "SPL", text: "Sperrlager", je: "hofer" },
+  // SPT seit 1.1289.0 (Patrick 17. Dezember 2026): Gewatec-Lagerort STR (Strausak) bei Hofer + Co Artikeln
+  { code: "SPT", text: "Spezialmaterial", je: "hofer" },
   { code: "RM", text: "Rohmaterial", je: "rohmaterial" },
   { code: "WZ", text: "Werkzeuge", je: "werkzeug" },
 ];
