@@ -532,9 +532,19 @@ function WbgDrucken({ d, neu }) {
     if (!spedi) { alt.meldung("Unter Einstellungen → Dokumente ist kein „Drucker Spedition WBG“ gewählt.", "warn"); return; }
     setDruckt((x) => ({ ...x, [b.id]: true }));
     try {
-      const a = await fetch(url);
-      if (!a.ok) throw new Error("WBG nicht erreichbar");
-      const daten = new Uint8Array(await a.arrayBuffer());
+      // Ohne abgelegte WBG wird sie aus dem FA erzeugt (seit 1.1298.0, Patrick 17. Dezember 2026:
+      // „es müssen alle einen wbg haben, generiere ihn“), gleich wie der Knopf „WBG“ im FA
+      let daten;
+      if (url) {
+        const a = await fetch(url);
+        if (!a.ok) throw new Error("WBG nicht erreichbar");
+        daten = new Uint8Array(await a.arrayBuffer());
+      } else {
+        const [{ wbgPdf }, { faDaten }] = await Promise.all([import("./wbg.jsx"), import("./faDaten.js")]);
+        const f = faDaten(d, b);
+        if (!f.hoco) throw new Error("Der FA hat keinen Artikel");
+        daten = new Uint8Array(await wbgPdf(f).arrayBuffer());
+      }
       const { pdfjs } = await import("../../teile/PdfAnsicht.jsx");
       const seiten = await pdfSeitenAlsJpg(await pdfjs(), daten);
       await poolDrucken({ art: "bilder", bilder: seiten.map((x) => x.blob), titel: "WBG FA " + b.nr, kopien: kop(b), drucker: spedi });
@@ -542,7 +552,11 @@ function WbgDrucken({ d, neu }) {
       alt.meldung("Drucken ging nicht: " + (alt.fehlertext ? alt.fehlertext(f) : String(f && f.message || f)), "fehler");
     } finally { setDruckt((x) => ({ ...x, [b.id]: false })); }
   };
-  const ansehen = (b, url) => alt.betrachter && alt.betrachter(url, "WBG FA " + b.nr, true);
+  const ansehen = async (b, url) => {
+    if (url) { if (alt.betrachter) alt.betrachter(url, "WBG FA " + b.nr, true); return; }
+    // aus dem FA erzeugt; im Betrachter lässt sie sich mit „Beim Auftrag ablegen“ auch ablegen
+    (await import("./wbg.jsx")).wbgZeigen(d, b);
+  };
   return (
     <section className="logi-funktion" data-logi-funktion="wbg">
       <div className="mat-kopf">
@@ -561,15 +575,15 @@ function WbgDrucken({ d, neu }) {
           const pw = b.daten.planwand;
           const url = wbg && wbg.get(pw.job_id);
           return {
-            key: b.id, artikel: p && p.artikel_id, klick: url ? () => ansehen(b, url) : undefined,
+            key: b.id, artikel: p && p.artikel_id, klick: wbg == null ? undefined : () => ansehen(b, url),
             zellen: [<a href="#" data-logi-fa={b.nr} onClick={(e) => { e.preventDefault(); e.stopPropagation(); belegOeffnen(d, neu, b); }}>{b.nr}</a>,
               partnerText(d.partnerMap.get(b.partner_id)),
               p ? artikelText(d.artikelMap.get(p.artikel_id)) + (posIdx(d, p) ? " · Index " + posIdx(d, p) : "") : "–",
               b.status === "abgeschlossen" ? <span data-logi-wbg-zu={b.nr}>FA abgeschlossen{pw.maschine ? " · " + pw.maschine : ""}</span>
                 : [pw.maschine, ({ geplant: "geplant", ruesten: "rüsten", laeuft: "läuft", fertig: "fertig" })[pw.stand] || pw.stand].filter(Boolean).join(" · "),
-              wbg == null ? "…" : url ? "vorhanden" : <span className="erp-rot">keine WBG</span>,
+              wbg == null ? "…" : url ? "vorhanden" : <span data-logi-wbg-aus-fa={b.nr} title="Keine WBG abgelegt: wird aus dem FA erzeugt">aus FA</span>,
               <ZertZelle liste={zert(b.nr)} />,
-              url ? <span className="logi-wbg-druck" onClick={(e) => e.stopPropagation()}>
+              wbg != null ? <span className="logi-wbg-druck" onClick={(e) => e.stopPropagation()}>
                 <button type="button" className="knopf knopf--klein" aria-label="Weniger" disabled={kop(b) <= 1}
                   onClick={() => setKopien((x) => ({ ...x, [b.id]: kop(b) - 1 }))}>−</button>
                 <b data-logi-wbg-kopien={b.nr} title="Anzahl">{kop(b)}</b>

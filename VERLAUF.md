@@ -2860,3 +2860,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 - Prüfprotokoll: Messmittel-Leiste mit „Sprung → / ↓“; AQL springt nach Pedal/Enter vorgewählt runter zum nächsten Teil, andere Arten wie bisher nach rechts; Wahl je Gerät und Protokollart gemerkt.
 - QS → Prüfberichte: Öffnen eines Berichts öffnet am PC die Zeichnung der HOCO Nr. von selbst in einem eigenen Browser-Tab „Zeichnung 12345“ (immer derselbe Tab), `zeichnungImTab` in `src/seiten/qs/zeichnungKnopf.jsx`; nicht am iPad/Handy, nicht für Externe. Test `pruefstand/pb_zeichnung_tab.py`.
 - **1.1297.1** (17. Dezember 2026): ERP-App öffnet nie mehr das Pad, auch nicht mit dem Konto Pad Mode (HoferTool und ERP-App teilen auf dem Gerät die Anmeldung, die ERP-App startete darum im Pad, ohne Abmelden). Kein Knopf „Pad Mode“ in der ERP-App; der Hinweis „nicht freigegeben“ zeigt, wer angemeldet ist, und hat einen Knopf „Abmelden“. Prüfstand `erp_app_pad_konto.py`.
+
+### 1.1298.0 (17. Dezember 2026)
+- Logistik → „WBG drucken“: FAs ohne abgelegte WBG drucken und zeigen die WBG aus dem FA (wie Knopf „WBG“ im FA), Spalte WBG „aus FA“. Test `pruefstand/wbg_abgeschlossen.py`.
