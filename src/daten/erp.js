@@ -313,6 +313,16 @@ export function partnerText(p) { return p ? p.nr + " " + p.name : "–"; }
 export function lsLieferdatum(b) {
   return String(((b && b.daten) || {}).lieferdatum || (b && b.datum) || "").slice(0, 10);
 }
+// Datum aus einem Datumsfeld bereinigen: Chrome meldet beim Tippen der Jahreszahl Zwischenstände
+// wie „0027-04-15“ (nur „27“ getippt). Zweistellige Jahre werden 20JJ, andere unmögliche Jahre leer.
+// Anlass: Lieferplan mit „KW -99122/ 0 Stk“ auf der AB (Patrick 17. Dezember 2026)
+export function terminBereinigt(iso) {
+  const m = /^(\d{4})(-\d{2}-\d{2})/.exec(String(iso || ""));
+  if (!m) return iso || "";
+  const j = +m[1];
+  if (j >= 1900) return iso;
+  return j < 100 ? String(2000 + j) + m[2] : "";
+}
 export function datumText(iso) {
   if (!iso) return "";
   const [j, m, t] = String(iso).slice(0, 10).split("-");
@@ -333,7 +343,8 @@ function kwUndJahr(iso) {
 export function kwText(iso, heute = new Date()) {
   if (!iso) return "";
   const k = kwUndJahr(iso);
-  if (!k) return "";
+  // Jahr 0027 o. ä. (halb getipptes Datum) gäbe „KW -99122/“ (Patrick 17. Dezember 2026)
+  if (!k || k.jahr < 1900) return "";
   const nr = String(k.kw).padStart(2, "0");
   return k.jahr === heute.getFullYear() ? nr : nr + "/" + String(k.jahr).slice(2);
 }

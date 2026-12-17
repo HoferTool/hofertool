@@ -649,11 +649,13 @@ function abrufErledigt(d, x) {
 function lieferplan(x, { datum, fettZeilen, erledigt } = {}) {
   const xd = x.daten || {};
   const ein = esc(x.einheit || "Stk");
-  const alle = (xd.abrufe || []).map((r, i) => ({ r, i })).filter(({ r }) => r && (r.termin || r.kw || r.menge || r.abruf));
+  // Feste Fälligkeiten ohne Menge („0 Stk“) gehören nicht aufs Papier (Patrick 17. Dezember 2026:
+  // „was soll der eintrag KW-99122“, eine halb erfasste Zeile mit Datum 0027-04-15)
+  const alle = (xd.abrufe || []).map((r, i) => ({ r, i })).filter(({ r }) => r && (r.abruf || zahl(r.menge) > 0));
   const abrufe = (erledigt ? alle.filter(({ i }) => !erledigt[i]) : alle).map(({ r }) => r);
   if (erledigt && alle.length && !abrufe.length) return "";
   const zeilen = abrufe.length
-    ? abrufe.map((r) => [r.abruf ? "auf Abruf" : datum && r.termin ? datumText(r.termin) : r.kw ? "KW " + r.kw : r.termin ? "KW " + kwText(r.termin) : "auf Abruf", r.menge, r.bemerkung || ""])
+    ? abrufe.map((r) => [r.abruf ? "auf Abruf" : datum && r.termin ? datumText(r.termin) : r.kw && !/^\s*-/.test(String(r.kw)) ? "KW " + r.kw : r.termin ? "KW " + kwText(r.termin) : "auf Abruf", r.menge, r.bemerkung || ""])
     : [[datum && x.termin ? datumText(x.termin) : terminText(x) || "auf Abruf", x.menge, xd.lp_bemerkung || ""]];
   return "<div class='lpt' style='margin-top:9pt'>LIEFERPLAN:</div>"
     + "<table class='lp' style='margin:6pt 0 4pt'>" + colgroup([90, 51, 12, 200])

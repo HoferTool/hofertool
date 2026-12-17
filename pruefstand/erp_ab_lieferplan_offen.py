@@ -1,3 +1,4 @@
+# AB druckt im Lieferplan keine Zeilen mit 0 Stk (1.1284.1).
 # AB druckt im Lieferplan nur offene Abrufe (1.1208.2, Patrick 13. Dezember 2026: „erledigte positionen
 # in den lieferplänen, sollen auf der ab nicht gedruckt werden“). Erfundene Daten aus erp_lieferplan_gewatec.
 import time, re, os
@@ -18,6 +19,7 @@ TEST.daten.erp_belege.push(
 TEST.daten.erp_positionen.push(
   { id: 'gp1', beleg_id: 'gwa', pos: 1, artikel_id: 'a2', menge: 1300, einheit: 'Stk', preis: 52, termin: '2027-02-26',
     daten: { pe: 100, abrufe: [
+      { kw: '-99122/', termin: '0027-04-15', menge: 0, bemerkung: 'Abruf KAPUTT' },
       { kw: '47/26', termin: '2026-11-19', menge: 250, bemerkung: 'Abruf X1', erledigt: true, geliefert: 250 },
       { kw: '50/26', termin: '2026-12-10', menge: 300, bemerkung: 'Abruf X2' },
       { kw: '08/27', termin: '2027-02-26', menge: 500, bemerkung: 'Abruf X3' },
@@ -56,6 +58,8 @@ with sync_playwright() as p:
     pruefe("Abruf X3" in html and "Abruf X4" in html, "offene und angelieferte Abrufe bleiben")
     pruefe(html.count("LIEFERPLAN") == 1, "Position mit lauter erledigten Abrufen ohne Lieferplan (%d)" % html.count("LIEFERPLAN"))
     pruefe("Abruf Y1" not in html, "Y1 fehlt")
+    # 1.1284.1: halb getippte Zeile (Jahr 0027, 0 Stk) kam als „KW -99122/ 0 Stk“ aufs Papier
+    pruefe("99122" not in html and "Abruf KAPUTT" not in html, "Zeile mit 0 Stk und kaputter KW fehlt")
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

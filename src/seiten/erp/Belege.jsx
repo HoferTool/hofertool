@@ -23,7 +23,7 @@ import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, ls
 import {
   allesLaden, einfuegen, aendern, loeschen, erpGeaendert, naechsteBelegNr, BELEGTYP, MWST, zahl, chf, mengeText, artikelText,
   partnerText, datumText, terminText, bestand, buchen, gebucht, gwFertig, folgePositionen, auftragsPosVon, gwLieferungen, gwGeliefert, belegSumme, chargeVerfolgen, hauptAdresse,
-  posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, kwZuDatum, kwEingabe, kwTag, lagerName, posIdx, artikelIdxText,
+  posPe, posBetrag, peKurz, peZahl, preisFuerMenge, preisliste, PE_AUSWAHL, kwText, terminBereinigt, kwZuDatum, kwEingabe, kwTag, lagerName, posIdx, artikelIdxText,
   artikelSuchZusatz, artikelMaterial, naechstePos, posSchritt, unterpos, upBetrag, upVerrechnet, upRechnungZeilen, UP_ARTEN, identNr,
   belegNebenkosten, eingegangen, istBestellPos, rmEingaenge, rmGeliefert, posErledigt, posUnter, lsLieferdatum, DIREKT_ZA,
 } from "../../daten/erp.js";
@@ -1707,7 +1707,7 @@ function lpZeileSetzen(z, name, x, typ) {
     // Häkchen weg: Datum bleibt leer zum Eintragen; „bis“ wird nirgends angezeigt
     // (Patrick 27. November 2026: „lass den text generell weg. wir stellen einfach auf abruf“)
     : { ...z, abruf: false };
-  if (name === "termin") return { ...z, termin: x, kw: x ? kwText(x) : "" };
+  if (name === "termin") return { ...z, termin: x, kw: x ? kwText(x) : "" }; // kwText: halbes Jahr → leer
   if (name === "kw") { x = kwEingabe(x); const t = kwZuDatum(x, new Date(), typ ? kwTag(typ) : 4); return t ? { ...z, kw: x, termin: t } : { ...z, kw: x }; }
   return { ...z, [name]: x };
 }
@@ -1992,10 +1992,17 @@ function lpSortieren(zeilen) {
     || (rang(a) === 0 ? String(a.termin).localeCompare(String(b.termin)) : 0) || i - j).map(([z]) => z);
 }
 
+// Eine feste Fälligkeit zum Speichern; halb getippte Jahre („0027-…“) werden 2027, eine KW mit
+// Minus (aus solchen Daten, „-99122/“) wird neu gerechnet
+function lpFaelligkeit(z) {
+  const termin = terminBereinigt(z.termin || "");
+  const kwOk = z.kw && !/^\s*-/.test(String(z.kw)) && termin === (z.termin || "");
+  return { termin, kw: kwOk ? z.kw : (termin ? kwText(termin) : ""), menge: zahl(z.menge), bemerkung: z.bemerkung || "" };
+}
 function lpAbrufe(zeilen) {
   return zeilen.filter((z) => zahl(z.menge) > 0 || z.termin || z.kw || z.abruf)
     .map((z) => (z.abruf ? { termin: "", kw: "", abruf: true, bis: z.bis || "", menge: zahl(z.menge), bemerkung: z.bemerkung || "" }
-      : { termin: z.termin || "", kw: z.kw || (z.termin ? kwText(z.termin) : ""), menge: zahl(z.menge), bemerkung: z.bemerkung || "" }))
+      : lpFaelligkeit(z)))
     .sort((u, v) => (u.termin || "9").localeCompare(v.termin || "9"));
 }
 
