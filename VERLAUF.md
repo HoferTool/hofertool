@@ -2799,3 +2799,9 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 - Drucken: neue wählbare Spalte Lagerart (Standard an); bei mehreren Plätzen steht in Lagerplatz und Lagerart je Platz eine Zeile.
 - Filter Kunde ist ein Feld zum Tippen mit Vorschlägen (Teil von Name oder Nr. genügt).
 - Ausdruck ohne Briefkopf, 10 mm Rand, damit mehr Zeilen aufs Blatt passen. Prüfstand `erp_artikel_drucken.py` erweitert.
+
+## 1.1282.1 – Geburtstage nur einmal (17. Dezember 2026)
+
+- Wunsch Patrick: Geburtstage erschienen teils doppelt, weil manche Leute aus der Zeit vor HOFERTIME zusätzlich als „Person ohne Login“ (Tabelle `people`) erfasst waren.
+- `geburtstageLaden` gibt jede Person nur einmal zurück (`geburtstageEinmal` in `start/Karten.jsx`): gleicher Name, oder gleicher Geburtstag und ein Name beginnt mit dem andern; das Profil mit Login gewinnt. Gilt für Startseite, Infoboard, Pausenraum.
+- In der Datenbank die sechs überzähligen Personen ohne Login gelöscht (sie hatten im Profil mit Login denselben Namen und dasselbe Bild). Prüfstand `geburtstage_einmal.py`.

@@ -307,7 +307,29 @@ export async function geburtstageLaden() {
         full_name: m.name, email: m.name, geburtstag: m.geburtstag, bild_url: m.bild_url }));
     }
   } catch (f) { /* Tabelle gibt es vielleicht noch nicht */ }
-  return leute;
+  return geburtstageEinmal(leute);
+}
+
+// Jede Person nur einmal (Wunsch Patrick 17. Dezember 2026: „Geburtstage
+// sollen nur einmal angezeigt werden“). Aus der Zeit vor HOFERTIME gibt es
+// manche Leute zusätzlich als Person ohne Login. Gleich gilt: gleicher
+// Name, oder gleicher Geburtstag und der eine Name beginnt mit dem andern
+// („Anna Muster“ / „Anna Muster-Beispiel“). Die Profile mit Login
+// kommen zuerst und gewinnen darum.
+function nameSchluessel(n) {
+  return vollerName(n).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+export function geburtstageEinmal(leute) {
+  const behalten = [];
+  (leute || []).forEach((m) => {
+    const n = nameSchluessel(m.full_name || m.email);
+    const tag = String(m.geburtstag || "").slice(0, 10);
+    const doppelt = behalten.some((b) => b.n === n
+      || (tag && b.tag === tag && n && b.n && (b.n.startsWith(n + " ") || n.startsWith(b.n + " "))));
+    if (!doppelt) behalten.push({ n, tag, m });
+  });
+  return behalten.map((b) => b.m);
 }
 
 // Vor- und Nachname (Wunsch 4. Oktober 2026). Steht statt eines Namens
