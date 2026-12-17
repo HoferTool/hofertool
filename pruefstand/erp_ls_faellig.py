@@ -122,7 +122,11 @@ with sync_playwright() as p:
     pruefe(dv("verp_kosten").input_value() == "" and dv("porto").input_value() == "", "Kosten und Porto leer (werden dazugezählt)")
     dv("verp_kosten").fill("7.50"); dv("porto").fill("2"); dv("endverpackung").fill("1 EW Palette 80x60x50cm"); dv("versand").select_option("abgeholt")
     pg.screenshot(path="/tmp/ls_hinzu_versand.png")
-    dlg.locator("[data-erp-ja]").click(); pg.wait_for_timeout(1500)
+    dlg.locator("[data-erp-ja]").click(); pg.wait_for_timeout(500)
+    # 1.1285.0: 100 auf die Fälligkeit mit 300 ist weniger als fällig, Frage → Teillieferung
+    pruefe(pg.locator("[data-unterlieferung]").count() == 1, "Frage bei Unterlieferung der Fälligkeit")
+    if pg.locator("[data-unter-teil]").count(): pg.locator("[data-unter-teil]").click()
+    pg.wait_for_timeout(1500)
     lsd2 = pg.evaluate("(TEST.daten.erp_belege.find(b => b.typ === 'lieferschein' && b.bezug_id === 'ab2') || {}).daten || {}")
     pruefe(str(lsd2.get("gewicht_brutto")) == "21.7" and lsd2.get("endverpackung") == "1 EW Palette 80x60x50cm", "Brutto im Kopf nachgeführt, Rest bleibt: %s" % lsd2.get("gewicht_brutto"))
     pruefe(lsd2.get("verp_kosten") == "20.00" and lsd2.get("porto") == "10.00", "Kosten und Porto summiert: %s / %s" % (lsd2.get("verp_kosten"), lsd2.get("porto")))

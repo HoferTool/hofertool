@@ -70,6 +70,7 @@ def ls_aus(pg, au, menge, faellig=None, verp=None):
     if verp: dlg.locator("input[data-erp-feld='verp_kosten']").fill(verp)
     vor = {b["id"] for b in tab(pg, "erp_belege")}
     dlg.locator("[data-erp-ja]").click(); pg.wait_for_timeout(1200)
+    if pg.locator("[data-unter-teil]").count(): pg.locator("[data-unter-teil]").click(); pg.wait_for_timeout(1200)  # 1.1285.0: Teillieferung
     return [b for b in tab(pg, "erp_belege") if b["id"] not in vor and b["typ"] == "lieferschein"][0]
 
 with sync_playwright() as p:
@@ -102,6 +103,7 @@ with sync_playwright() as p:
     dlg.locator("input[data-erp-feld='gewicht_brutto']").fill("40")
     vor = {b["id"] for b in tab(pg, "erp_belege")}
     dlg.locator("[data-erp-ja]").click(); pg.wait_for_timeout(1500)
+    if pg.locator("[data-unter-teil]").count(): pg.locator("[data-unter-teil]").click(); pg.wait_for_timeout(1200)  # 1.1285.0: Teillieferung
     ls = [b for b in tab(pg, "erp_belege") if b["id"] not in vor and b["typ"] == "lieferschein"][0]
     lf = pg.locator("[data-erp-beleg='%s']" % ls["nr"]).last
     lf.wait_for()

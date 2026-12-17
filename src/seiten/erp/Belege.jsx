@@ -1508,7 +1508,8 @@ function Lieferplan({ d, p }) {
       const da = ver[i];
       // Bemerkung mit anzeigen: dort stehen z. B. die Bestellnummern der Abrufe (Patrick 30. November 2026)
       return <li key={i} className={da >= m ? "erp-gut" : ""}>{lpText(x)}: {mengeText(m)}
-        {da > 0 && da < m ? " (" + mengeText(da) + " geliefert)" : da >= m ? " ✓" + (x.erledigt ? " erledigt" : "") : ""}
+        {da > 0 && da < m ? " (" + mengeText(da) + " geliefert)" : da >= m ? " ✓" + (x.erledigt ? " erledigt" : "")
+          + (ver.unter[i] != null ? " erledigt mit Unterlieferung (" + mengeText(ver.unter[i]) + " geliefert)" : "") : ""}
         {x.bemerkung ? <span className="erp-abrufe__bem" data-erp-abruf-bem=""> · {x.bemerkung}</span> : null}</li>;
     })}</ul>
   );
@@ -1775,8 +1776,9 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge, we
     const faellig = z.termin ? z.termin <= heute0 : false;
     if (faellig) faelligBis += m;
     if (faellig && da < m) rueck += m - da;
-    kum += m - da;
-    return { m, da, faellig, offen: kum };
+    // Überlieferung zählt nicht auf die nächste Fälligkeit (Patrick 17. Dezember 2026)
+    kum += Math.max(0, m - da);
+    return { m, da, faellig, offen: kum, unter: (ver.unter || {})[i] };
   });
   const summe = zeilen.reduce((s, z) => s + zahl(z.menge), 0);
   const menge = zahl(p.menge);
@@ -1794,7 +1796,8 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge, we
   });
   lieferungen.forEach((l, k) => { if (zu[k] < 0) plaetze.push({ i: null, f: -1, k }); });
   const istHell = (f) => hell != null && f >= 0 && f === hell && zu.includes(f);
-  const zeichen = (v) => (v.m && v.da >= v.m ? <span className="lp-z lp-z--gut" title={zuGemacht ? "abgeschlossen" : "geliefert"}>✓</span>
+  const zeichen = (v) => (v.m && v.da >= v.m ? <span className="lp-z lp-z--gut" data-erp-lp-unter={v.unter != null ? v.unter : undefined}
+      title={zuGemacht ? "abgeschlossen" : v.unter != null ? "erledigt mit Unterlieferung, " + mengeText(v.unter) + " geliefert" : v.da > v.m ? "erledigt mit Überlieferung" : "geliefert"}>✓</span>
     : v.faellig ? <span className="lp-z lp-z--rot" title="im Rückstand">●</span> : <span className="lp-z lp-z--offen" title="offen">●</span>);
   return (
     <div className="lp" data-erp-lp="">
@@ -2331,23 +2334,26 @@ export function lieferZuordnung(abr, lief) {
 }
 
 // Lieferungen auf die Fälligkeiten verteilen (seit 1.976.0, Patrick 30. November 2026:
-// „will auswählen welche fälligkeit ich beliefern will“). Eine Lieferschein-Position mit
-// gewählter Fälligkeit (daten.faelligkeit = { i, termin }) deckt zuerst diese; alles andere
-// wird wie bisher der Reihe nach angerechnet. Gibt je Fälligkeit die gelieferte Menge.
+// „will auswählen welche fälligkeit ich beliefern will“). Seit 1.1285.0 ohne Übertrag (Patrick 17. Dezember 2026:
+// „lass auch die berechnung von unter und überlieferungen auf die nächsten fälligkeiten weg … wenn überliefert
+// wird, soll die fälligkeit erledigt sein, aber nicht auf die nächste fälligkeit angerechnet werden“): Eine
+// Lieferschein-Position mit gewählter Fälligkeit (daten.faelligkeit = { i, termin }) zählt ganz zu dieser, auch
+// eine Mehrmenge. Weniger als fällig bleibt Teillieferung, ausser beim Erstellen wurde „Fälligkeit erledigen“
+// gewählt (faelligkeit.erledigt): dann gilt sie als ganz geliefert, die echte Menge steht in da.unter[i].
+// Nur Lieferungen ohne gewählte Fälligkeit (ältere Lieferscheine, Gewatec) werden noch der Reihe nach angerechnet.
+// Gibt je Fälligkeit die gelieferte Menge.
 export function abrufVerteilung(d, p, liste) {
   const abr = liste || ((p.daten || {}).abrufe || []);
   const da = abr.map(() => 0);
+  const zuGemacht = new Set();
   let frei = 0;
   for (const x of p.id ? folgePositionen(d, p.id, "lieferschein") : []) {
-    let m = zahl(x.menge);
+    const m = zahl(x.menge);
     const f = (x.daten || {}).faelligkeit;
-    if (f) {
-      // Index zuerst, falls der Lieferplan seither umgestellt wurde über den Termin
-      let i = abr[f.i] && String(abr[f.i].termin || "") === String(f.termin || "") ? f.i
-        : f.termin ? abr.findIndex((z) => String(z.termin || "") === String(f.termin)) : -1;
-      if (i >= 0) { const n = Math.min(m, Math.max(0, zahl(abr[i].menge) - da[i])); da[i] += n; m -= n; }
-    }
-    frei += m;
+    // Index zuerst, falls der Lieferplan seither umgestellt wurde über den Termin
+    const i = !f ? -1 : abr[f.i] && String(abr[f.i].termin || "") === String(f.termin || "") ? f.i
+      : f.termin ? abr.findIndex((z) => String(z.termin || "") === String(f.termin)) : -1;
+    if (i >= 0) { da[i] += m; if (f.erledigt) zuGemacht.add(i); } else frei += m;
   }
   // Lieferungen aus dem Gewatec ohne Gegenstück im HOFER-ERP (seit 1.1070.0); bei Bestellungen dazu
   // die Wareneingänge im HOFER-ERP (seit 1.1220.0)
@@ -2366,7 +2372,10 @@ export function abrufVerteilung(d, p, liste) {
     const n = Math.min(frei, Math.max(0, zahl(z.geliefert ?? z.menge) - da[i]));
     frei -= n; da[i] = Math.max(zahl(z.menge), da[i]);
   });
-  abr.forEach((z, i) => { if (z.erledigt) return; const n = Math.min(frei, Math.max(0, zahl(z.menge) - da[i])); da[i] += n; frei -= n; });
+  abr.forEach((z, i) => { if (z.erledigt || zuGemacht.has(i)) return; const n = Math.min(frei, Math.max(0, zahl(z.menge) - da[i])); da[i] += n; frei -= n; });
+  // Mit Unterlieferung erledigt: zählt als ganz geliefert, die echte Menge bleibt zum Anzeigen
+  da.unter = {};
+  zuGemacht.forEach((i) => { if (da[i] < zahl(abr[i].menge)) { da.unter[i] = da[i]; da[i] = zahl(abr[i].menge); } });
   da.frei = frei;
   return da;
 }
@@ -2554,6 +2563,23 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       }
     }
     if (!zuLs && !/^\d{4}-\d{2}-\d{2}$/.test(String(vs.lieferdatum || ""))) throw new Error("Lieferdatum eingeben.");
+    // Weniger als die Fälligkeit (seit 1.1285.0, Patrick 17. Dezember 2026: „wenn eine fälligkeit unterliefert wird,
+    // soll gefragt werden, ob diese fälligkeit erledigt werden soll, oder offen bleiben als teillieferung“).
+    // Mehr als fällig braucht keine Frage: die Fälligkeit ist erledigt, der Rest zählt nicht auf die nächste.
+    for (const x of wahl) {
+      const abr = (x.p.daten || {}).abrufe || [];
+      const fi = x.faellig !== "" ? Number(x.faellig) : -1;
+      if (!abr[fi]) continue;
+      const soll = zahl(abr[fi].menge), bisher = abrufVerteilung(d, x.p)[fi] || 0, neu = summe(x);
+      if (bisher + neu >= soll - 1e-9) continue;
+      const a = await unterlieferungFragen({ titel: "Weniger als fällig",
+        text: "Position " + x.p.pos + ", Fälligkeit " + lpText(abr[fi]) + ": fällig " + mengeText(soll) + ", geliefert "
+          + (bisher > 0 ? mengeText(bisher) + " + " : "") + mengeText(neu) + ". Es fehlen " + mengeText(soll - bisher - neu) + ".",
+        hinweis: "Teillieferung: die Fälligkeit bleibt mit dem Rest offen. Fälligkeit erledigen: sie gilt als geliefert, der Rest wird nicht mehr geliefert.",
+        ab: "Fälligkeit erledigen" });
+      if (!a) return;
+      x.erledigen = a === "ab";
+    }
     setLaeuft(true);
     await gewichtFragen(wahl.map((x) => x.p));
     const ls = zuLs || await einfuegen("erp_belege", { typ: "lieferschein", nr: naechsteBelegNr(d, "lieferschein"), partner_id: b.partner_id,
@@ -2566,7 +2592,7 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
     for (const x of wahl) {
       const abr = (x.p.daten || {}).abrufe || [];
       const fi = x.faellig !== "" ? Number(x.faellig) : -1;
-      const faelligkeit = abr[fi] ? { i: fi, termin: abr[fi].termin || "" } : undefined;
+      const faelligkeit = abr[fi] ? { i: fi, termin: abr[fi].termin || "", ...(x.erledigen ? { erledigt: true } : {}) } : undefined;
       // Je Charge eine Lieferschein-Position, damit Rückverfolgung und Lagerbuchung stimmen
       for (const t of x.teile.filter((t) => zahl(t.menge) > 0)) {
         const [charge, lager] = t.charge.split("|");

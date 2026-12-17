@@ -69,10 +69,10 @@ export function unterlieferungFragen(o) {
   return fensterMitWert(null, (fertig) => (
     <div className="dialog" role="dialog" aria-modal="true" data-unterlieferung="">
       <h2>{o.titel || "Weniger als bestellt"}</h2><p>{o.text}</p>
-      <p className="klein">Teillieferung: der Rest bleibt offen und kann später eingehen. Abschliessen: die Position ist mit Unterlieferung erledigt, nichts mehr offen.</p>
+      <p className="klein">{o.hinweis || "Teillieferung: der Rest bleibt offen und kann später eingehen. Abschliessen: die Position ist mit Unterlieferung erledigt, nichts mehr offen."}</p>
       <div className="dialog__knoepfe">
         <button className="knopf knopf--still" data-nein="" onClick={() => fertig(null)}>Abbrechen</button>
-        <button className="knopf" data-unter-ab="" onClick={() => fertig("ab")}>Abschliessen</button>
+        <button className="knopf" data-unter-ab="" onClick={() => fertig("ab")}>{o.ab || "Abschliessen"}</button>
         <button className="knopf knopf--haupt" data-unter-teil="" data-fokus="" onClick={() => fertig("teil")}>Teillieferung</button>
       </div>
     </div>
