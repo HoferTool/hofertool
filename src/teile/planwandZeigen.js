@@ -9,8 +9,8 @@
 //  einem anderen Fenster. Darum spricht das ERP die offenen HoferTool-
 //  Fenster über einen BroadcastChannel an: zuerst fragen, wer da ist,
 //  dann zeigt nur das zuletzt benutzte Fenster den Balken (sonst sprängen
-//  alle offenen Tabs zur Planwand). Antwortet keines, geht die Planwand
-//  in einem neuen Tab auf; der Auftrag liegt dafür kurz im localStorage.
+//  alle offenen Tabs zur Planwand). Antwortet keines, fragt das ERP, ob
+//  die Planwand neu aufgehen soll; der Auftrag liegt dafür kurz im localStorage.
 // =================================================================
 
 const KANAL = "hofer-planwand-zeigen";
@@ -74,10 +74,17 @@ export async function planwandAuftragZeigen(jobId, direkt) {
     }
     k.close();
   }
-  // Kein HoferTool offen: neuer Tab, der den Auftrag beim Start zeigt
+  // Kein HoferTool-Fenster hat geantwortet. Nicht gleich ein Fenster öffnen: nach der Rückfrage
+  // und der Wartezeit sperrt der Browser das als Pop-up (Patrick 17. Dezember 2026: „wo muss ich pop
+  // ups erlauben“). Der Aufrufer fragt nach, ein frischer Klick darf dann ein Fenster öffnen.
+  return "keiner";
+}
+
+// Planwand in einem neuen Fenster, direkt aus einem Klick aufrufen (sonst Pop-up-Sperre).
+// Der Auftrag wartet im localStorage, das neue Fenster zeigt ihn beim Start.
+export function planwandNeuOeffnen(jobId) {
   try { localStorage.setItem(MERK, JSON.stringify({ id: jobId, zeit: Date.now() })); } catch (_) { /* egal */ }
-  const w = window.open(toolAdresse(), "hofer-haupt");
-  return w ? "neu" : "gesperrt";
+  return !!window.open(toolAdresse(), "hofer-haupt");
 }
 
 // Welcher Planwand-Auftrag gehört zur Auftragsposition? Zuerst über die FAs der Position

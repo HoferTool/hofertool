@@ -31,9 +31,6 @@ def pruefe(name, ok):
 def seite(ctx, pfad="index.html"):
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: fehler.append("SEITENFEHLER: " + str(e)[:160]))
-    pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=FAKE + DAZU))
-    for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
-        pg.route(u, lambda r: r.abort())
     pg.goto(f"http://127.0.0.1:{PORT}/" + pfad, wait_until="domcontentloaded")
     pg.wait_for_selector("#inhalt")
     return pg
@@ -53,6 +50,10 @@ def zur_position(pg, nr):
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
     ctx = br.new_context(viewport={"width": 1400, "height": 950})
+    # Routen am ganzen Kontext, damit auch ein neu geöffnetes Fenster die nachgebildeten Daten hat
+    ctx.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=FAKE + DAZU))
+    for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
+        ctx.route(u, lambda r: r.abort())
     pg = seite(ctx)
     j5, j8 = pg.evaluate("[J5, J8]")
     # 1) Position ohne FA: Planwand-Auftrag mit derselben Artikelnummer
@@ -100,5 +101,15 @@ with sync_playwright() as p:
     pg.wait_for_timeout(2500)
     pruefe("Aus der ERP-App: HoferTool-Tab markiert FA-Auftrag: %s" % (angewaehlt(pg) if "#/planwand" in pg.url else pg.url), "#/planwand" in pg.url and angewaehlt(pg) == [j8])
     pruefe("ERP-App bleibt im ERP und meldet es", "/erp/" in app.url and "#/planwand" not in app.url and "auf der Planwand markiert" in app.locator("body").inner_text())
+    # 6) Kein HoferTool-Fenster offen: erst fragen, dann öffnet der Klick die Planwand (ohne Pop-up-Sperre)
+    pg.close()
+    app.locator("[data-erp-planwand-zeigen]").nth(0).click()
+    app.wait_for_selector(".dialog-huelle [data-ja]", timeout=5000)
+    pruefe("Frage „Planwand öffnen?“", "Planwand öffnen" in app.locator(".dialog-huelle").last.inner_text())
+    with ctx.expect_page() as neu_info:
+        app.click(".dialog-huelle [data-ja]")
+    neu = neu_info.value
+    neu.wait_for_selector(".pw-balken--angewaehlt", timeout=10000); neu.wait_for_timeout(400)
+    pruefe("Neues Fenster zeigt Planwand mit Markierung: %s" % angewaehlt(neu), angewaehlt(neu) == [j5])
     ctx.close(); br.close()
 print("Fehler:", ", ".join(fehler) if fehler else "keine")

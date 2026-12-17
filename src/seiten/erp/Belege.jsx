@@ -16,7 +16,7 @@ import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { unterlieferungFragen } from "../../teile/Dialoge.jsx";
 import { rohmaterialEingangOeffnen } from "../../teile/RohmaterialEingang.jsx";
-import { planwandAuftragZeigen, planwandAuftragWaehlen } from "../../teile/planwandZeigen.js";
+import { planwandAuftragZeigen, planwandAuftragWaehlen, planwandNeuOeffnen } from "../../teile/planwandZeigen.js";
 import { erpApp } from "./erpFenster.js";
 import { BESTELLARTEN } from "./formulare.js";
 import { beilagenFragen } from "./Beilagen.jsx";
@@ -1725,8 +1725,13 @@ async function inPlanwandZeigen(d, b, p) {
   if (!j) { alt.meldung("Für " + (a ? "Artikel " + a.nr : "diese Position") + " steht kein Auftrag auf der Planwand.", "warn"); return; }
   const wo = await planwandAuftragZeigen(j.id, erpApp ? null : alt.balkenZeigen);
   const was = "Auftrag " + j.job_number + (j.maschine ? " (" + j.maschine + ")" : "");
-  if (wo === "gesperrt") alt.meldung("Der Browser hat den Tab gesperrt. Bitte Pop-ups für das HoferTool erlauben.", "warn");
-  else if (wo !== "hier") alt.meldung(was + " ist auf der Planwand markiert.", "gut");
+  if (wo === "keiner") {
+    // Kein HoferTool-Fenster offen (oder noch die alte Fassung ohne Empfang): erst nach einem Klick
+    // öffnen, sonst sperrt der Browser das neue Fenster als Pop-up
+    const ok = await alt.nachfragen({ titel: "Planwand öffnen?", text: "Es ist kein HoferTool-Fenster offen. Die Planwand neu öffnen und " + was + " markieren?",
+      bestaetigen: "Planwand öffnen" });
+    if (ok && !planwandNeuOeffnen(j.id)) alt.meldung("Der Browser hat das Fenster gesperrt.", "warn");
+  } else if (wo !== "hier") alt.meldung(was + " ist auf der Planwand markiert.", "gut");
 }
 
 // Lieferplan: Fälligkeiten der Position, die Lieferungen werden der Reihe
