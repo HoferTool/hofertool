@@ -2800,5 +2800,10 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 - Filter Kunde ist ein Feld zum Tippen mit Vorschlägen (Teil von Name oder Nr. genügt).
 - Ausdruck ohne Briefkopf, 10 mm Rand, damit mehr Zeilen aufs Blatt passen. Prüfstand `erp_artikel_drucken.py` erweitert.
 
+## 1.1282.1 – Geburtstage nur einmal (17. Dezember 2026)
+
+- Wunsch Patrick: Geburtstage erschienen teils doppelt, weil manche Leute aus der Zeit vor HOFERTIME zusätzlich als „Person ohne Login“ (Tabelle `people`) erfasst waren.
+- `geburtstageLaden` gibt jede Person nur einmal zurück (`geburtstageEinmal` in `start/Karten.jsx`): gleicher Name, oder gleicher Geburtstag und ein Name beginnt mit dem andern; das Profil mit Login gewinnt. Gilt für Startseite, Infoboard, Pausenraum.
+- In der Datenbank die sechs überzähligen Personen ohne Login gelöscht (sie hatten im Profil mit Login denselben Namen und dasselbe Bild). Prüfstand `geburtstage_einmal.py`.
 ## 1.1283.0 (17. Dezember 2026) – Skip bei allen Berichten
 - QS → Prüfberichte: auch die FA-Kontrollen (Zwischen- und Endkontrolle aus dem HOFER-ERP) in der Spalte End- / Zwischenkontrolle haben den Knopf **Skip** (Patrick: „skip button soll bei alle berichte möglich sein“). Eine Rückfrage, dann gilt der Arbeitsgang als erledigt mit Visum „Skip“ und Bemerkung „Übersprungen (Skip), von Hand ohne System geprüft“, der FA rückt weiter; Strg + Z holt ihn zurück. Nicht für Externe und Dienst (`skip` in `useFaKontrollen`, `data-pbfa-skip`). Prüfstand `pb_fa_skip.py`.
