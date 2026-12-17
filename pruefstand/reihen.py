@@ -83,11 +83,15 @@ with sync_playwright() as p:
     l = frage(pg)
     falsch = "1" if l > 9 else str((l + 1) % 10)
     falsch = (falsch + "1") if l > 9 else falsch
+    # Rot und Lösung merkt ein Beobachter im Browser: auf GitHub war die rote
+    # Rückmeldung (1.9 s) manchmal schon weg, bis Playwright nachsah (Dezember 2026).
+    pg.evaluate("""() => { window.__rrRot = false; window.__rrLoesung = ''; const o = new MutationObserver(() => { if (document.querySelector('.rr-frage--schlecht')) { window.__rrRot = true; const a = document.querySelector('[data-rr-antwort]'); if (a && a.innerText.length > window.__rrLoesung.length) window.__rrLoesung = a.innerText; } }); o.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }); window.__rrRotBeob = o; }""")
     for d in falsch: pg.keyboard.press(d)
-    try: pg.wait_for_selector(".rr-frage--schlecht", timeout=2000)
+    try: pg.wait_for_function("() => window.__rrRot && window.__rrLoesung", timeout=4000)
     except Exception: pass
-    pruefe(pg.locator(".rr-frage--schlecht").count() == 1, "falsche Antwort rot")
-    pruefe(str(l) in pg.locator("[data-rr-antwort]").inner_text(), "Lösung steht da")
+    pg.evaluate("window.__rrRotBeob && window.__rrRotBeob.disconnect()")
+    pruefe(pg.evaluate("window.__rrRot"), "falsche Antwort rot")
+    pruefe(str(l) in pg.evaluate("window.__rrLoesung"), "Lösung steht da")
     # 3: Zeit um (nichts tippen)
     frisch(pg)
     try: pg.wait_for_function("() => (document.querySelector('.rr') || {}).innerText.includes('ZEIT UM')", timeout=25000)

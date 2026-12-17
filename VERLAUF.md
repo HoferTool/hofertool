@@ -41,6 +41,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1277.1 (17. Dezember 2026): Prüfung reihen, falsche Antwort robuster
+
+`reihen` scheiterte auf GitHub einmal an „Lösung steht da“: die rote Rückmeldung mit der Lösung war schon weg, bis Playwright nachsah. Ein Beobachter im Browser merkt sich jetzt Rot und Lösung. App unverändert.
+
 ## 1.1246.1 (15. Dezember 2026): Prüfstand über Weihnachten und mit Wichtel-Knopf
 
 Am 14. Dezember waren alle Prüfläufe rot. (1) Die Testdaten liegen um den heutigen Montag und fielen in die ausgeblendeten Betriebsferien KW 52/53 (ferien, doppelklick, materialplatz, planwand_symbole …): `fake-supabase.js` blendet in dieser Zeit keine Wochen aus, `betriebsferien.py` prüft weiter die Vorgabe. (2) Der Wichtel-Knopf (1.1230.0) lag über den Kacheln, die spiele, spiel_kugellager, spiel_palette, spiel_pause, eier und menueplan anlegen: dort ist er im Test ausgeblendet. (3) `andere_nutzer` kennt den neuen Reiter Arbeitskleider (1.1238.0). App unverändert.
