@@ -20608,3 +20608,14 @@ body.dunkel .mbx-sprung__knopf--an { background: #2f7fd0; border-color: #2f7fd0;
 /* PP QS Prüfmittel: ✕ oben links statt Abbrechen (1.1300.0) */
 .ppl-kopf { display: flex; align-items: center; gap: 12px; }
 .ppl-kopf h2 { margin: 0; flex: 1; min-width: 0; }
+
+/* 1.1301.0 Abruf-PDF (Faulhaber): Ablage-Knopf in den Aufträgen und Hinweis im Auftrag */
+.erp-abruf-pdf { border: 2px dashed #2a6fb5; cursor: pointer; }
+.erp-abruf-hinweis { margin: 0 0 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid #2a6fb5; background: #eaf2fb; color: #12324f; }
+.erp-abruf-hinweis__zeile { margin: 6px 0; }
+.erp-abruf-hinweis--rot { color: #b3261e; font-weight: 600; }
+.erp-abruf-hinweis--gelb { color: #8a5a00; }
+[data-erp-abruf-index="anders"] { color: #b3261e; font-weight: 700; }
+body.dunkel .erp-abruf-hinweis { background: #1d2c3d; border-color: #4f8fd1; }
+body.dunkel .erp-abruf-hinweis--rot, body.dunkel [data-erp-abruf-index="anders"] { color: #ff8a80 !important; }
+body.dunkel .erp-abruf-hinweis--gelb { color: #ffcc66 !important; }

@@ -45,6 +45,8 @@ import { vsZeile } from "./faDaten.js";
 import { teilegewichtFragen } from "../../daten/teilegewicht.js";
 import { PreisFeld } from "./PreisVorschlag.jsx";
 import { BelegVerlauf, useErsteller } from "./BelegVerlauf.jsx";
+import { AbrufAblage } from "./AbrufPdf.jsx";
+import { abrufEinfuegen } from "../../daten/abrufPdf.js";
 
 const heute = () => new Date().toISOString().slice(0, 10);
 // Heute nach Ortszeit (Lieferdatum-Vorschlag: kurz nach Mitternacht nicht noch der Vortag wie in UTC)
@@ -540,6 +542,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
       <div className="mat-kopf">
         {!ohneNeu && <button className="knopf knopf--haupt" data-erp-neu={typ}
           onClick={() => belegOeffnen(d, neu, null, { typ })}>+ {t.name}</button>}
+        {typ === "auftrag" && !(alt.istExtern && alt.istExtern()) && <AbrufAblage d={d} aussen={neu} />}
         <Suche wert={suche} setzen={setSuche} platzhalter={mitKunde ? "Nr., Kunde, Artikel, Bezeichnung, Kunden-Art.-Nr., Zeichnung, Material …"
           : mitLs ? "Nr., Kunde, Artikel, Lieferschein, Auftrag, Bestell-Nr. Kunde …"
           : mitAuFa ? "Nr., Kunde, Artikel, Bezeichnung, Kunden-Art.-Nr., Zeichnung, Auftrag, FA, Bestell-Nr. …" : "Nr., Kunde, Artikel …"} fokus />
@@ -587,8 +590,10 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
 // ---------- Fenster eines Belegs ----------
 // vorlage: { typ, art, partner_id, bezug_id, daten, positionen } für neue Belege
 // fokusPos: gleich bei dieser Position aufgehen wie nach einem Tipp darauf (seit 1.1002.0, aus der Planwand)
-export function belegOeffnen(d, neu, b, vorlage, fokusPos) {
-  fensterOeffnen((zu) => <BelegFenster start={d} id={b ? b.id : null} vorlage={vorlage || {}} aussen={neu} zu={zu} fokusPos={fokusPos || null} />);
+// abruf: aus einem Abruf-PDF (AbrufPdf.jsx, seit 1.1301.0) { datei, zeilen: [{ posId, neu, rot, gelb, … }] }:
+// geht im Bearbeiten auf, die Fälligkeiten stehen schon drin, gespeichert wird erst mit Speichern
+export function belegOeffnen(d, neu, b, vorlage, fokusPos, abruf) {
+  fensterOeffnen((zu) => <BelegFenster start={d} id={b ? b.id : null} vorlage={vorlage || {}} aussen={neu} zu={zu} fokusPos={fokusPos || null} abruf={abruf || null} />);
 }
 
 function kopfAus(b) {
@@ -607,7 +612,7 @@ function posAus(liste, typ) {
   });
 }
 
-function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
+function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos, abruf }) {
   const [d, setD] = useState(start);
   const [belegId, setBelegId] = useState(id);
   const b = belegId ? d.belegMap.get(belegId) : null;
@@ -626,7 +631,10 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   const [laeuft, setLaeuft] = useState(false);
   // Kundenbestellung zur AB (seit 1.1217.0, abMail.js): hineingezogene PDFs kommen beim Drucken und bei
   // „PDF + Mail“ ins selbe Dokument unter die AB; nur solange das Fenster offen ist
-  const [abBest, setAbBest] = useState([]);
+  const [abBest, setAbBest] = useState(() => (abruf && abruf.datei ? [abruf.datei] : []));
+  // Abruf-PDF (seit 1.1301.0): Hinweis oben und die Datei, die beim Speichern beim Auftrag abgelegt wird
+  const [abrufHinweis, setAbrufHinweis] = useState(abruf);
+  const abrufDatei = useRef(abruf && abruf.datei);
   useEffect(() => { if (b && b.typ === "auftrag") import("./abMail.js").catch(() => {}); }, []);
   // Seit 1.1219.0 (Patrick 13. Dezember 2026: „die angefügten bestellungen irgendwo im auftrag bleiben und
   // geöffnet werden können“): jede angehängte Bestellung wird zusätzlich dauerhaft beim Auftrag abgelegt
@@ -763,6 +771,8 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
       if (p.id) await aendern("erp_positionen", p.id, w); else await einfuegen("erp_positionen", w);
     }
     alt.meldung(t.name + " " + bel.nr + " gespeichert.", "gut");
+    // Das Abruf-PDF erst jetzt dauerhaft als Bestellung beim Auftrag ablegen (beim Abbrechen nicht)
+    if (abrufDatei.current && b) { const f = abrufDatei.current; abrufDatei.current = null; setAbrufHinweis(null); abBestAblegen([f]); }
     // Erst frisch laden, dann Ansicht: sonst zeigt die Ansicht einen neuen Beleg, den sie noch nicht kennt.
     // Gespeichert ist aber schon: klappt das Nachladen nicht, geht ein bestehender Beleg trotzdem
     // in die Ansicht zurück (sonst blieb er im Bearbeiten stehen, Patrick 9. Dezember 2026)
@@ -822,10 +832,23 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
   const [ausPos, setAusPos] = useState(false);
   const bearbeitenStarten = () => { basis.current = standText([kopf, pos]); setAusPos(false); setBearbeiten(true); };
   const posStarten = () => { basis.current = standText([kopf, pos]); setAusPos(true); setBearbeiten(true); };
+  // Abruf-PDF: Bearbeiten mit dem Stand vor dem Abruf starten (so gilt er als ungespeicherte Änderung),
+  // dann die neuen Fälligkeiten anfügen und die Menge von „auf Abruf“ abziehen
+  useEffect(() => {
+    if (!abruf || !b) return;
+    posStarten();
+    setPos((l) => l.map((p) => {
+      const zz = abruf.zeilen.filter((z) => z.posId === p.id);
+      if (!zz.length) return p;
+      let abrufe = (p.daten || {}).abrufe || [];
+      zz.forEach((z) => { abrufe = abrufEinfuegen(abrufe, z.neu).abrufe; });
+      return { ...p, daten: { ...p.daten, abrufe: lpSortieren(abrufe) } };
+    }));
+  }, []);
   const geaendert = bearbeiten && standText([kopf, pos]) !== basis.current;
   const abbrechen = async () => {
     const r = await schliessenFragen(geaendert, alt, speichern); if (!r || r === "gespeichert") return;
-    if (b) { setBearbeiten(false); setKopf(kopfAus(b)); setPos(posAus(d.posJe.get(b.id) || [], b.typ)); } else zu();
+    if (b) { setBearbeiten(false); setKopf(kopfAus(b)); setPos(posAus(d.posJe.get(b.id) || [], b.typ)); abrufDatei.current = null; setAbrufHinweis(null); } else zu();
   };
   const schliessen = async () => {
     if (bearbeiten && b && ausPos) { await abbrechen(); return; }
@@ -940,6 +963,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos }) {
     <GFenster titel={titel} kopf={kopfTeil} reiter={[["positionen", "Positionen"], ["kopf", "Kopfdaten"], ...(b && typ === "fertigung" ? [["buchungen", "Einbuchungen und Verbrauch"]] : []), ...(b ? [["verlauf", "Verlauf"]] : [])]} aktiv={reiter} setAktiv={setReiter}
       fuss={fuss} zu={schliessen} attr={{ "data-erp-beleg": b ? b.nr : "neu", "data-erp-typ": b ? b.typ : "" }}>
       {reiter === "positionen" && <>
+        {abrufHinweis && <AbrufHinweis a={abrufHinweis} />}
         <Positionen d={d} kopf={kopf} pos={pos} setPos={setPos} bearbeiten={bearbeiten} b={b} aussen={aussen} frisch={frisch} starten={posStarten} startFokus={fokusPos} />
         {typ === "lieferschein" && <LsVersand d={d} kopf={kopf} setDaten={setDaten} bearbeiten={bearbeiten} pos={pos} starten={b ? posStarten : null} />}
         {b && !bearbeiten && typ === "fertigung" && <Arbeitsgaenge d={d} b={b} frisch={frisch} />}
@@ -1996,7 +2020,7 @@ async function wareneingangLoeschen(d, b, p, z) {
 // Fälligkeit mit Datum. Eine einzige gewöhnliche Fälligkeit wird wie bisher als Termin und Menge
 // der Position gespeichert (ohne Lieferplan), so bleiben Drucke, Planwand und Gewatec gleich.
 export const mitLp = (typ) => typ === "auftrag" || typ === "bestellung";
-const kwKunde = (d, partnerId) => ((d.partnerMap.get(partnerId) || {}).daten || {}).termin_art === "kw";
+export const kwKunde = (d, partnerId) => ((d.partnerMap.get(partnerId) || {}).daten || {}).termin_art === "kw";
 const lpSumme = (zeilen) => zeilen.reduce((s, z) => s + zahl(z.menge), 0);
 // Rahmen, sobald eine Position eine Fälligkeit „auf Abruf“ hat
 export const artAusPos = (liste) => (liste.some((p) => (((p.daten || {}).abrufe) || []).some((x) => x.abruf)) ? "rahmen" : "einzel");
@@ -2007,7 +2031,7 @@ function lpStart(p) {
   return [{ termin: p.termin || "", kw, menge: p.menge ?? "", bemerkung: (p.daten && p.daten.lp_bemerkung) || "" }];
 }
 // Felder der Position zum Speichern aus den Fälligkeiten. _lpNeu: die Position hatte vorher keinen Lieferplan
-function lpFelder(p, zeilen, kw) {
+export function lpFelder(p, zeilen, kw) {
   const l = lpAbrufe(zeilen);
   const daten = { ...(p.daten || {}) };
   // Die Bemerkung steht jetzt im Lieferplan; die alte Ablage fällt weg, sonst käme sie nach Leeren wieder
@@ -2027,7 +2051,7 @@ function lpFelder(p, zeilen, kw) {
 }
 
 // Nach dem Speichern einer einzelnen Position: Rahmen oder Einzel des Belegs nachführen
-async function artNachziehen(d, b, posId, daten) {
+export async function artNachziehen(d, b, posId, daten) {
   if (!mitLp(b.typ)) return;
   const liste = (d.posJe.get(b.id) || []).filter((x) => x.id !== posId).concat(daten ? [{ daten }] : []);
   const art = artAusPos(liste);
@@ -3508,6 +3532,26 @@ function ChargeSpur({ d, charge, setSuche, neu }) {
           <button className="knopf knopf--klein knopf--still" onClick={() => setSuche(m.charge)}>{m.charge}</button></li>))}</ul></div>}
       <div className="erp-spur__teil"><b>Verwendung</b><ul>{v.verwendung.length ? v.verwendung.map(zeile) : <li>noch an Lager</li>}</ul></div>
       <div className="klein">Bestand jetzt: {mengeText(v.bewegungen.reduce((s, x) => s + zahl(x.menge), 0))}</div>
+    </div>
+  );
+}
+
+// Hinweis oben im Auftrag nach einem Abruf-PDF (seit 1.1301.0): was eingefügt wurde und der Abgleich
+// von Index, Zeichnung, Preis und offener Menge (Patrick: „gleich einen index abgleich machen“)
+function AbrufHinweis({ a }) {
+  return (
+    <div className="erp-abruf-hinweis" data-erp-abruf-hinweis="">
+      <b>Aus Abruf-PDF {a.datei ? "„" + a.datei.name + "“" : ""}: noch nicht gespeichert. Bitte prüfen und speichern.</b>
+      {a.zeilen.map((z) => (
+        <div key={z.posId + z.neu.bemerkung} className="erp-abruf-hinweis__zeile">
+          <div>Position {z.pos}: {datumText(z.neu.termin)} (KW {z.neu.kw}), {mengeText(z.neu.menge)} Stk, „{z.neu.bemerkung}“
+            {z.abrufVorher != null ? " · auf Abruf " + mengeText(z.abrufVorher) + " → " + mengeText(z.abrufNachher) : ""}</div>
+          <div data-erp-abruf-index={z.indexPdf && z.indexPdf.toUpperCase() !== String(z.indexWir || "").toUpperCase() ? "anders" : "gleich"}>
+            Index: PDF {z.indexPdf || "–"}, Auftrag {z.indexWir || "–"} {z.indexPdf && z.indexPdf.toUpperCase() === String(z.indexWir || "").toUpperCase() ? "✓" : ""}</div>
+          {z.rot.map((t) => <div key={t} className="erp-abruf-hinweis--rot">✕ {t}</div>)}
+          {z.gelb.map((t) => <div key={t} className="erp-abruf-hinweis--gelb">! {t}</div>)}
+        </div>))}
+      <span className="klein">Das PDF ist als Bestellung angehängt (kommt beim Drucken unter die AB) und wird beim Speichern beim Auftrag abgelegt.</span>
     </div>
   );
 }
