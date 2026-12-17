@@ -35,7 +35,7 @@ import { qsSprung } from "./qsSprung.js";
 import { agArt } from "../../daten/faStand.js";
 import { ZeichnungKnopf } from "./zeichnungKnopf.jsx";
 import { MaterialZertKnopf } from "./MaterialZertKnopf.jsx";
-import { useFaKontrollen, FaKnopf, FaEintrag, faText, visaLaden } from "./FaKontrollen.jsx";
+import { useFaKontrollen, FaKnopf, FaEintrag, faText, visaLaden, faKontrolleNachProtokoll } from "./FaKontrollen.jsx";
 import { istFaellig } from "../../daten/pruefmittel.js";
 import Pruefung, { MasseBlatt, zeilenOrdnen } from "../../hoco/Pruefung.jsx";
 import AqlFelder from "../../hoco/AqlFelder.jsx";
@@ -181,7 +181,8 @@ async function qsVisumNamen() {
 }
 export async function qsVisa(neu) {
   if (qsVisaCache && !neu) return qsVisaCache;
-  const [namen, alle] = await Promise.all([qsVisumNamen(), visaLaden().catch(() => [])]);
+  // Nur Personen mit eingetragenem Kürzel wie bis 1.1293.0, damit das Visum der QS gleich bleibt
+  const [namen, alle] = await Promise.all([qsVisumNamen(), visaLaden().then((l) => l.filter((v) => v.eigen)).catch(() => [])]);
   const klein = (t) => String(t || "").trim().toLowerCase();
   // Einträge dürfen „Vorname Nachname“ sein (seit 1.1092.1, Patrick 6. Dezember 2026:
   // volle Namen für die Unterschrift). Das Visum bleibt der Vorname bzw. das Kürzel
@@ -200,15 +201,27 @@ export const sigText = (name) => {
   const t = String(name || "").trim().split(/\s+/);
   return t.length > 1 ? t[0].charAt(0) + "." + t[t.length - 1] : t[0] || "";
 };
-function VisumWahl({ wert, aus, setzen, id }) {
-  const [visa, setVisa] = useState(qsVisaCache || []);
-  useEffect(() => { let weg = false; qsVisa().then((l) => { if (!weg) setVisa(l); }); return () => { weg = true; }; }, []);
+// Bei End- und Zwischenkontrolle machen auch Leute der Werkstatt die Kontrolle
+// (seit 1.1294.0, Patrick 17. Dezember 2026: „bei Zwischen- und Endkontrolle sind auch
+// WS-Mitglieder, die es machen“): dort stehen nach der QS alle aktiven Personen zur Wahl.
+let wsVisaCache = null;
+export async function werkstattVisa(neu) {
+  if (wsVisaCache && !neu) return wsVisaCache;
+  const [qs, alle] = await Promise.all([qsVisa(neu), visaLaden().catch(() => [])]);
+  const k = new Set(qs.map((v) => v.k)), n = new Set(qs.map((v) => String(v.name || "").toLowerCase()));
+  wsVisaCache = [...qs, ...alle.filter((v) => !k.has(v.k) && !n.has(String(v.name || "").toLowerCase())).map((v) => ({ ...v, kurz: v.k, ws: true }))];
+  return wsVisaCache;
+}
+const visaFuer = (alle) => (alle ? werkstattVisa() : qsVisa());
+function VisumWahl({ wert, aus, setzen, id, alle, lang }) {
+  const [visa, setVisa] = useState((alle ? wsVisaCache : qsVisaCache) || []);
+  useEffect(() => { let weg = false; visaFuer(alle).then((l) => { if (!weg) setVisa(l); }); return () => { weg = true; }; }, [alle]);
   const da = !wert || visa.some((v) => v.k === wert);
   return (
     <select value={wert} disabled={aus} data-pbvisum="" id={id} onChange={(x) => setzen(x.target.value, visa.find((v) => v.k === x.target.value))}>
       <option value="">– wählen –</option>
       {!da && <option value={wert}>{initialenAus(wert)}</option>}
-      {visa.map((v) => <option key={v.k} value={v.k}>{v.kurz || initialenAus(v.name || v.vorname)}</option>)}
+      {visa.map((v) => <option key={v.k} value={v.k} title={v.name || ""}>{(v.kurz || initialenAus(v.name || v.vorname)) + (lang && v.name ? " · " + v.name : "")}</option>)}
     </select>);
 }
 
@@ -854,7 +867,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
   const spSetzen = (id, t) => setSp((v) => ({ ...v, [id]: t }));
   // AQL und LL in einer Spalte (seit 1.1081.0, Patrick 4. Dezember 2026: „LL und AQL zusammen nehmen
   // wie End- und Zwischenkontrolle“); jeder Eintrag sagt, ob AQL oder LL
-  const fk = useFaKontrollen();
+  // FA-Kontrollen öffnen das Prüfprotokoll des Auftrags (seit 1.1294.0)
+  const fk = useFaKontrollen((t) => faProtokoll(t));
   const todo = useMemo(() => { const t = anstehend(daten.jobs, daten.stamm, daten.protokolle, daten.erpVerlangt, daten.uebergang); return { ...t, aqlll: [...t.aql, ...t.ll] }; }, [daten]);
   // Stand der PP QS (Prod-Selbstprüfung im Pad) je Auftrag der Spalte Erstteil (seit 1.1025.0)
   const [prod, setProd] = useState(() => new Map());
@@ -884,6 +898,23 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
       await teilegewichtFuerHoco(t.j.job_number, t.art === "erstteil" ? "die Erstteilprüfung" : t.zwischen ? "die Zwischenkontrolle" : "die Endkontrolle");
     }
     if (t.p) oeffnen(t.p); else anlegen(t.j.job_number, t.art, t.j, t.zwischen);
+  };
+
+  // End- oder Zwischenkontrolle eines Fertigungsauftrags (seit 1.1294.0, Patrick
+  // 17. Dezember 2026: „soll man immer das Protokoll sehen und unten dann Visum geben
+  // können, dass man es gemacht hat“): offenes Protokoll des Auftrags öffnen, sonst ein
+  // neues anlegen. false = keine Prüfmasse da, dann bleibt das Fenster mit Zeichnung.
+  const faProtokoll = async (t) => {
+    if (!t.job || !t.job.id || !t.job.job_number || !darf()) return false;
+    const zw = t.ag.art === "zwischen";
+    const da = daten.protokolle.find((p) => gehoertZu(p, t.job) && (p.kopf || {}).art === "endkontrolle" && !p.abgeschlossen_am && !!istZwischen(p.kopf) === zw);
+    if (da) { oeffnen(da); return true; }
+    const { data: j } = await alt.db.from("jobs").select("*").eq("id", t.job.id).maybeSingle();
+    const job = j || t.job;
+    const st = await stammMitMassen(job.job_number, indexDesAuftrags(job)).catch(() => null);
+    if (!st || !(st.zeilen || []).length) return false;
+    await anlegen(job.job_number, "endkontrolle", job, zw);
+    return true;
   };
 
   // Berichte ohne FA (seit 1.1090.0): eigene Liste, damit man sie später einem FA zuweisen kann
@@ -1782,6 +1813,13 @@ function Protokoll({ p, zurueck }) {
         alt.meldung("Prüfmasse von " + hoco + " bestätigt, Visum " + visum + ".", "gut");
       } catch (f) { alt.meldung("Visum der Prüfmasse ging nicht: " + fehlerText(f), "warn"); }
     }
+    // End- oder Zwischenkontrolle quittiert den offenen Arbeitsgang des FA gleich mit (seit 1.1294.0)
+    if (art === "endkontrolle" && n.job_id) {
+      try {
+        const fa = await faKontrolleNachProtokoll(n.job_id, istZwischen(n.kopf), n.visum, n.bemerkung);
+        if (fa) alt.meldung((istZwischen(n.kopf) ? "Zwischenkontrolle" : "Endkontrolle") + " für FA " + fa + " quittiert, Visum " + initialenAus(n.visum) + ".", "gut");
+      } catch (f) { alt.meldung("Protokoll abgeschlossen, aber der Arbeitsgang im FA ging nicht: " + fehlerText(f), "warn"); }
+    }
     // Massnahmen aus Reklamationen (seit 1.1045.0, Patrick 3. Dezember 2026): bei der
     // Erstteilprüfung „Fehler behoben?“, bei der Endkontrolle „über die gesamte Menge wirksam?“
     // AQL zählt dabei wie eine Endkontrolle (seit 1.1292.0, Patrick 17. Dezember 2026: bei 10844-0001
@@ -1934,7 +1972,7 @@ function Protokoll({ p, zurueck }) {
             <label>Datum<input type="date" value={w.datum || ""} disabled={!schreibt} onChange={(x) => setzen("datum", x.target.value)} /></label>
             {/* Visum als Auswahl der Personen (seit 1.987.0, Patrick 30. November 2026: „mit Visum über
                 den Benutzer als Auswahl, da in der QS ja als QS angemeldet ist“) */}
-            <label>Visum<VisumWahl wert={w.visum || ""} aus={!schreibt} setzen={(v) => setzen("visum", v)} /></label>
+            <label>Visum<VisumWahl wert={w.visum || ""} aus={!schreibt} alle={art === "endkontrolle"} setzen={(v) => setzen("visum", v)} /></label>
           </div>
           {darf() ? (zu
             ? (endgueltig ? <span className="pb-endgueltig" id="pb-endgueltig">🔒 {GESPERRT_TEXT}</span>
@@ -1945,7 +1983,7 @@ function Protokoll({ p, zurueck }) {
         <AbschlussBlock w={w} geschw={geschw} hinweisSetzen={schreibt ? (v) => kopfSetzen("hinweis", v) : null} />
         <KeyenceAnhang w={w} hoco={hoco} schreibt={darf() && !endgueltig} setW={setW} />
         <ProtokollVerlauf w={w} />
-        {sig ? <UnterschriftFenster visum0={w.visum || ""} fertig={sig} /> : null}
+        {sig ? <UnterschriftFenster visum0={w.visum || ""} alle={art === "endkontrolle"} fertig={sig} /> : null}
       </div>
       </div>
     </div>
@@ -2104,12 +2142,12 @@ function abschlussHtml(w, geschw) {
 // Fenster beim Abschliessen: Datum und Visum wählen, die Unterschrift
 // entsteht wie bei der Bestellung aus dem Namen in Schreibschrift
 // (seit 1.1007.0, Wunsch Patrick 2. Dezember 2026: „Unterschrift wie bei Bestellung“)
-function UnterschriftFenster({ visum0, fertig }) {
+function UnterschriftFenster({ visum0, fertig, alle }) {
   const [visum, setVisum] = useState(visum0 || "");
   const [person, setPerson] = useState(null);
   const [datum, setDatum] = useState(heute());
   const [, neu] = useState(0);
-  useEffect(() => { unterschriftSchrift().then(() => neu((x) => x + 1)); qsVisa().then((l) => setPerson(l.find((v) => v.k === visum0) || null)); }, []);
+  useEffect(() => { unterschriftSchrift().then(() => neu((x) => x + 1)); visaFuer(alle).then((l) => setPerson(l.find((v) => v.k === visum0) || null)); }, []);
   const name = (person && person.name) || visum;
   const ok = () => {
     if (!visum) { alt.meldung("Bitte das Visum wählen.", "warn"); return; }
@@ -2123,7 +2161,7 @@ function UnterschriftFenster({ visum0, fertig }) {
     const namen = String(r.liste).split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
     const { error } = await alt.db.from("app_config").upsert([{ schluessel: "qs_visum", wert: JSON.stringify(namen) }]);
     if (error) { alt.meldung("Nicht gespeichert: " + fehlerText(error), "fehler"); return; }
-    await qsVisa(true); setVisum(""); setPerson(null); neu((x) => x + 1);
+    await qsVisa(true); if (alle) await werkstattVisa(true); setVisum(""); setPerson(null); neu((x) => x + 1);
     alt.meldung("Liste gespeichert", "gut");
   };
   return createPortal(
@@ -2132,7 +2170,7 @@ function UnterschriftFenster({ visum0, fertig }) {
         <h3>Abschliessen</h3>
         <div className="pb-sig__felder">
           <label>Datum<input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} /></label>
-          <label>Visum<VisumWahl id="pb-sig-visum" wert={visum} setzen={(v, p) => { setVisum(v); setPerson(p || null); }} /></label>
+          <label>Visum<VisumWahl id="pb-sig-visum" wert={visum} alle={alle} lang={alle} setzen={(v, p) => { setVisum(v); setPerson(p || null); }} /></label>
         </div>
         <div className="pb-sig__vorschau hell-bleibt" id="pb-sig-vorschau">
           {visum ? <b className="pb-sig__kurz">{initialenAus(name)}</b> : <span className="pb-sig__hinweis">Visum wählen</span>}

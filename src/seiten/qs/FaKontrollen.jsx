@@ -21,14 +21,39 @@ import { faStandRechnen, faPlanwandLaden, istKontrolle, agArt } from "../../date
 
 const datumText = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join(".") : "");
 
-// Kürzel aller aktiven Personen für die Visum-Auswahl
+// Kürzel aller aktiven Personen für die Visum-Auswahl.
+// Seit 1.1294.0 alle Leute der Werkstatt, nicht nur die mit eingetragenem Kürzel
+// (Patrick 17. Dezember 2026: „bei Zwischen- und Endkontrolle sind auch WS-Mitglieder,
+// die es machen, nicht Patrick oder Michel wie jetzt im Tool“): fehlt das Kürzel im
+// Konto, gilt der erste Buchstabe von Vor- und Nachname (Ramona Jordi = RJ). Gerätekonten,
+// Externe und der Dienst stehen nicht in der Auswahl. Gleiche Kürzel bekommen den zweiten
+// Buchstaben des Nachnamens dazu, damit jedes Visum eindeutig bleibt.
+export const kuerzelAusName = (name) => String(name || "").trim().split(/[\s.\-]+/).filter(Boolean)
+  .map((w) => w.charAt(0).toUpperCase()).join("");
 let visaCache = null;
 export async function visaLaden() {
   if (visaCache) return visaCache;
   try {
-    const r = await alt.zeitlimit(alt.db.from("profiles").select("id, full_name, initialen").eq("is_active", true).order("full_name"), 10000, "Personen");
-    visaCache = (r.data || []).filter((u) => String(u.initialen || "").trim())
-      .map((u) => ({ k: String(u.initialen).trim().toUpperCase(), name: u.full_name || "" }));
+    const r = await alt.zeitlimit(alt.db.from("profiles").select("id, full_name, initialen, role").eq("is_active", true).order("full_name"), 10000, "Personen");
+    const vergeben = new Set();
+    const roh = (r.data || []).filter((u) => !["extern", "dienst", "planwand"].includes(u.role));
+    // Eingetragene Kürzel zuerst, damit sie sicher so bleiben
+    const geordnet = [...roh.filter((u) => String(u.initialen || "").trim()), ...roh.filter((u) => !String(u.initialen || "").trim())];
+    const aus = [];
+    for (const u of geordnet) {
+      let k = String(u.initialen || "").trim().toUpperCase() || kuerzelAusName(u.full_name);
+      if (!k) continue;
+      if (vergeben.has(k)) {
+        const teile = String(u.full_name || "").trim().split(/\s+/);
+        const nach = teile[teile.length - 1] || "";
+        k = k + (nach.charAt(1) || "").toUpperCase();
+        let i = 2;
+        while (vergeben.has(k)) k = k.replace(/\d+$/, "") + i++;
+      }
+      vergeben.add(k);
+      aus.push({ k, name: u.full_name || "", id: u.id, eigen: !!String(u.initialen || "").trim() });
+    }
+    visaCache = aus.sort((a, b) => a.name.localeCompare(b.name, "de"));
   } catch (_) { visaCache = []; }
   return visaCache;
 }
@@ -93,7 +118,7 @@ async function agSetzen(fa, i, werte, meldungText, still) {
 // Zwischenkontrolle aufgelistet werden“) keine eigene Box mehr: die FA-Kontrollen
 // stehen in der Spalte End- / Zwischenkontrolle von QS → Prüfberichte. Der Hook
 // liefert die Liste und die Handlungen, FaKnopf den Knopf Starten/Quittieren.
-export function useFaKontrollen() {
+export function useFaKontrollen(protokollZeigen) {
   const [liste, setListe] = useState(null);
   const [fehler, setFehler] = useState("");
   const [n, setN] = useState(0);
@@ -122,7 +147,19 @@ export function useFaKontrollen() {
   // daneben eine Spalte für Bemerkungen (falls nötig), und dann soll es dort
   // wieder quittiert werden“): Quittieren geschieht im Kontrollfenster, nicht
   // mehr in einer kleinen Rückfrage.
-  const kontrolleOeffnen = (t) => {
+  // Seit 1.1294.0 (Patrick 17. Dezember 2026: „bei End- oder Zwischenkontrolle soll man immer
+  // das Protokoll sehen und unten dann Visum geben können, dass man es gemacht hat“) öffnet
+  // der Eintrag das Prüfprotokoll des Auftrags (Endkontrolle bzw. Zwischenkontrolle); das
+  // Abschliessen dort quittiert auch den Arbeitsgang. Nur ohne Prüfmasse bleibt das
+  // Fenster mit Zeichnung, Bemerkung und Visum.
+  const kontrolleOeffnen = async (t) => {
+    if (protokollZeigen) {
+      try { if (await protokollZeigen(t)) return; }
+      catch (e) { alt.meldung("Protokoll ging nicht auf: " + ((e && e.message) || e), "warn"); }
+    }
+    fensterZeigen(t);
+  };
+  const fensterZeigen = (t) => {
     const stand = { text: String(t.ag.bemerkung || ""), fertig: false };
     fensterOeffnen((zu) => <KontrolleFenster t={t} stand={stand} zu={zu} quittieren={(w) => quittieren(t, w, stand, zu)} />,
       () => {
@@ -218,7 +255,9 @@ function KontrolleFenster({ t, stand, zu, quittieren }) {
     visaLaden().then((v) => {
       setVisa(v);
       const ich = String((alt.meineInitialen && alt.meineInitialen()) || "").trim().toUpperCase();
-      if (v.some((x) => x.k === ich)) setVisum((alt2) => alt2 || ich);
+      const id = alt.meineProfilId ? alt.meineProfilId() : null;
+      const meins = v.find((x) => x.k === ich) || (id ? v.find((x) => x.id === id) : null);
+      if (meins) setVisum((alt2) => alt2 || meins.k);
     });
   }, []);
   const tippen = (w) => { setText(w); stand.text = w; };
@@ -257,4 +296,18 @@ function KontrolleFenster({ t, stand, zu, quittieren }) {
       </div>
     </div>
   );
+}
+
+// Abschluss eines Prüfprotokolls (End- oder Zwischenkontrolle) quittiert den passenden
+// offenen Arbeitsgang des Fertigungsauftrags gleich mit (seit 1.1294.0), mit dem Visum
+// des Protokolls. Gibt die FA Nr. zurück oder "".
+export async function faKontrolleNachProtokoll(jobId, zwischen, visum, bemerkung) {
+  if (!jobId) return "";
+  const l = await laden();
+  const t = l.find((x) => x.job && x.job.id === jobId && x.ag.art === (zwischen ? "zwischen" : "end") && !x.ag.erledigt_am);
+  if (!t) return "";
+  const jetzt = new Date().toISOString();
+  await agSetzen(t.fa, t.i, { erledigt_am: jetzt, erledigt_von: alt.meineProfilId ? alt.meineProfilId() : null, visum: visum || null,
+    bemerkung: String(bemerkung || "").trim() || t.ag.bemerkung || null, begonnen_am: t.ag.begonnen_am || jetzt }, "", true);
+  return String(t.fa.nr);
 }
