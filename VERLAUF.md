@@ -2789,3 +2789,7 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 ## 1.1279.1 (17. Dezember 2026) Meldungen oben in der Mitte
 
 - Patrick: Meldungen wie „Gespeichert“ lagen unten genau auf Speichern/Beenden. Sie erscheinen jetzt oben in der Mitte unter dem Kopf und sind ganz klick-durchlässig (Klick geht zum Knopf darunter). CSS am Ende von `stil.css`, Test `pruefstand/meldung_oben.py` (PC, iPad, Handy).
+
+## 1.1281.0 (17. Dezember 2026) Artikelliste filtern und drucken
+
+- HOFER-ERP → Artikel: Filter Kunde, Artikel, Artikeltyp, Artikel-Nr. von – bis; Knopf „🖨 Drucken“ mit Spaltenwahl (je Person gemerkt), „Nur mit Lagerbestand“, Querformat, Spalte „Gezählt“ zum Ausfüllen. `src/seiten/erp/artikelDruck.jsx`, `lagerWerte` in `lagerSpalten.jsx`, Test `pruefstand/erp_artikel_drucken.py`.

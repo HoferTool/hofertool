@@ -18,6 +18,7 @@ import { partnerFensterOeffnen } from "./PartnerFenster.jsx";
 import { umbuchenOeffnen, BewegungListe } from "./Bewegungen.jsx";
 import FormularDesigner from "./FormularDesigner.jsx";
 import { hocoAbgleichOeffnen } from "./HocoAbgleich.jsx";
+import { imBereich, artikelListeDrucken } from "./artikelDruck.jsx";
 
 export const STAMM_REITER = [
   ["lieferant", "Lieferanten"], ["kunde", "Kunden"], ["artikel", "Artikel"], ["betriebsmittel", "Betriebsmittel"],
@@ -25,7 +26,7 @@ export const STAMM_REITER = [
   ["lager", "Lager"], ["arbeitsplan", "Arbeitspläne"], ["nummern", "Nummernkreise"], ["formulare", "Formulare"],
 ];
 
-const gemerkt = { reiter: "kunde", artArt: "hofer" };
+const gemerkt = { reiter: "kunde", artArt: "hofer", artFilter: { kunde: "", bez: "", von: "", bis: "" } };
 
 export default function Stammdaten({ d, neu }) {
   const [reiter, setReiter] = useState(gemerkt.reiter);
@@ -219,16 +220,29 @@ export function Artikel({ d, neu }) {
   const [anzahl, setAnzahl] = useState(200);
   gemerkt.artArt = art;
   const [listeAn, listeHaken] = useListeAnzeigen("artikel-" + art);
-  const ohneSuche = (s) => ohneSuche0(s) && !listeAn;
+  // Filter neben der Suche (seit 1.1281.0, artikelDruck.jsx); bleiben beim Wechsel des Reiters stehen
+  const [f, setF0] = useState(gemerkt.artFilter);
+  const setF = (x) => { gemerkt.artFilter = x; setF0(x); };
+  const mitFilter = !!(f.kunde || f.bez.trim() || f.von.trim() || f.bis.trim());
+  const ohneSuche = (s) => ohneSuche0(s) && !listeAn && !mitFilter;
   // Lagerbestand und Lagerplatz wie in allen Listen (lagerSpalten.jsx, seit 1.1146.0); früher nur „Bestand“
   const lz = (a) => lagerZellen(d, a.id);
   const lzSort = (a, bei) => { const s = []; const l = lz(a); s[bei] = l.sort[0]; s[bei + 1] = l.sort[1]; return s; };
   const ohneBegriff = !String(suche || "").trim();
   const liste = ohneSuche(suche) ? [] : d.artikel.filter((a) => a.art === art)
     // Ohne Suchbegriff bei Hofer-Artikeln nur 10000-0001 bis 10900-9999, mit Suche alle (Wunsch Patrick 4. Dezember 2026)
-    .filter((a) => !ohneBegriff || art !== "hofer" || bisGrenze(a.nr))
+    .filter((a) => !ohneBegriff || mitFilter || art !== "hofer" || bisGrenze(a.nr))
+    .filter((a) => (!f.kunde || a.kunde_id === f.kunde) && imBereich(a.nr, f.von, f.bis)
+      && (!f.bez.trim() || passt(f.bez, [a.bezeichnung, a.zeichnung].join(" "))))
     .filter((a) => passt(suche, [a.nr, a.idx, a.bezeichnung, a.zeichnung, (d.partnerMap.get(a.kunde_id) || {}).name, artikelSuchZusatz(d, a)].join(" ")))
     .sort((a, b) => a.nr.localeCompare(b.nr) || a.idx.localeCompare(b.idx));
+  // Kunden, die bei Artikeln dieses Typs vorkommen, nach Name
+  const kunden = [...new Set(d.artikel.filter((a) => a.art === art && a.kunde_id).map((a) => a.kunde_id))]
+    .map((id) => d.partnerMap.get(id)).filter(Boolean).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  // Was gefiltert ist, steht oben auf dem Blatt
+  const filterText = [suche.trim() && "Suche „" + suche.trim() + "“", f.kunde && "Kunde " + ((d.partnerMap.get(f.kunde) || {}).name || ""),
+    f.bez.trim() && "Artikel „" + f.bez.trim() + "“", (f.von.trim() || f.bis.trim()) && "Nr. " + (f.von.trim() || "…") + " bis " + (f.bis.trim() || "…")]
+    .filter(Boolean).join(" · ");
   return (
     <>
       <div className="mat-kopf">
@@ -241,8 +255,32 @@ export function Artikel({ d, neu }) {
         {art === "hofer" && <button className="knopf" data-erp-hoco-abgleich="" onClick={() => hocoAbgleichOeffnen(neu)}>Abgleich mit HOCO Nr.</button>}
         <Suche wert={suche} setzen={setSuche} platzhalter="Nr., Bezeichnung, Zeichnung, Kunde, Kunden-Art.-Nr., Material …" fokus />
         {listeHaken}
+        <button className="knopf" data-erp-art-drucken="" title="Die angezeigte Liste drucken, mit Wahl der Spalten"
+          disabled={ohneSuche(suche) || !liste.length} onClick={() => artikelListeDrucken(d, liste, art, filterText)}>🖨 Drucken</button>
       </div>
-      {!ohneSuche(suche) && <p className="klein" data-erp-art-anzahl="">{alt.zahlText(liste.length)} Artikel{ohneBegriff && art === "hofer" ? " (Nr. 10000-0001 bis 10900-9999, Suche zeigt alle)" : ""}</p>}
+      <div className="mat-kopf artikel-filter">
+        <label className="artikel-filter__feld">Kunde
+          <select value={f.kunde} data-erp-art-filter="kunde" onChange={(e) => setF({ ...f, kunde: e.target.value })}>
+            <option value="">alle</option>
+            {kunden.map((p) => <option key={p.id} value={p.id}>{p.name}{p.nr ? " (" + p.nr + ")" : ""}</option>)}
+          </select></label>
+        <label className="artikel-filter__feld">Artikel
+          <input type="search" value={f.bez} data-erp-art-filter="bez" placeholder="Bezeichnung …" data-ohne-leiste=""
+            onChange={(e) => setF({ ...f, bez: e.target.value })} /></label>
+        <label className="artikel-filter__feld">Artikeltyp
+          <select value={art} data-erp-art-filter="typ" onChange={(e) => setArt(e.target.value)}>
+            {Object.entries(ARTIKELART).map(([w, t]) => <option key={w} value={w}>{t}</option>)}
+          </select></label>
+        <label className="artikel-filter__feld">Artikel-Nr. von
+          <input value={f.von} data-erp-art-filter="von" placeholder="10010-0100" data-ohne-leiste="" style={{ width: 110 }}
+            onChange={(e) => setF({ ...f, von: e.target.value })} /></label>
+        <label className="artikel-filter__feld">bis
+          <input value={f.bis} data-erp-art-filter="bis" placeholder="10210-0050" data-ohne-leiste="" style={{ width: 110 }}
+            onChange={(e) => setF({ ...f, bis: e.target.value })} /></label>
+        {mitFilter && <button className="knopf knopf--still knopf--klein" data-erp-art-filter-weg=""
+          onClick={() => setF({ kunde: "", bez: "", von: "", bis: "" })}>✕ Filter weg</button>}
+      </div>
+      {!ohneSuche(suche) && <p className="klein" data-erp-art-anzahl="">{alt.zahlText(liste.length)} Artikel{ohneBegriff && !mitFilter && art === "hofer" ? " (Nr. 10000-0001 bis 10900-9999, Suche zeigt alle)" : ""}</p>}
       <Tabelle leer={ohneSuche(suche) ? sucheLeer("Artikel") : "Keine Artikel gefunden."} kopf={art === "hofer" ? ["Artikel-Nr.", "Index", "Bezeichnung", "Zeichnung", "Kunden-Art.-Nr.", "Material", "Kunde", "Preis", ...LAGER_KOPF, "AP", ""]
         : ["Artikel-Nr.", "Bezeichnung", "Werkstoff", "Einheit", "Preis", ...LAGER_KOPF]}
         max={anzahl} zeilen={liste.map((a) => ({ key: a.id, klasse: a.aktiv ? "" : "erp-blass",

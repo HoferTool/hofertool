@@ -47,6 +47,12 @@ function platzName(d, lid) {
   return l.platz || l.lagerart || "?";
 }
 
+// Reine Zahlen für Drucklisten (artikelDruck.js): Bestand und alle Plätze mit Menge
+export function lagerWerte(d, id) {
+  const e = (id && lagerJe(d).get(id)) || { summe: 0, plaetze: [] };
+  return { summe: e.summe, plaetze: e.plaetze.filter(([, n]) => n > 0).map(([lid, n]) => [platzName(d, lid), n]) };
+}
+
 // → { zellen: [Bestand, Platz], sort: [Zahl, Text] } für eine oder mehrere Artikel-IDs
 export function lagerZellen(d, artikel) {
   const ids = [...new Set((Array.isArray(artikel) ? artikel : [artikel]).filter(Boolean))];

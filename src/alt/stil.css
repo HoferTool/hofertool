@@ -20570,3 +20570,10 @@ body.dunkel .lp-lager { background: #1c2430; border-color: #34404f; }
   .toast { animation-name: toastEinRuhig !important; }
   .toast--weg { transform: none !important; }
 }
+
+/* 1.1281.0: Artikelliste filtern und drucken (artikelDruck.jsx) */
+.artikel-filter { gap: 8px 14px; }
+.artikel-filter__feld { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: var(--text-2, #556); }
+.artikel-filter__feld select, .artikel-filter__feld input { min-width: 0; max-width: 100%; }
+.artikel-filter__feld select { max-width: 260px; }
+.artikel-druck__spalten { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; margin-bottom: 8px; }
