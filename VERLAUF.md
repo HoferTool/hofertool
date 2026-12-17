@@ -2866,3 +2866,5 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 ### 1.1299.0 (17. Dezember 2026)
 - AQL Tabelle 2: erstes OK in einer leeren Lehren-Spalte füllt die ganze Spalte mit i.O.
+
+- **1.1300.0** (17. Dezember 2026): PP QS im Pad, Fenster Prüfmittel: ✕ oben links statt Abbrechen, „✓ QS geprüft“ weg, Speichern von selbst statt Knopf.

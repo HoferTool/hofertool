@@ -20604,3 +20604,7 @@ body.dunkel .pb-zert-wahl, body.dunkel .pb-zert-charge { background: #1f2630; bo
 .mbx-sprung__knopf--an { background: #0b4f8a; border-color: #0b4f8a; color: #fff; }
 body.dunkel .mbx-sprung__knopf { background: #263241; border-color: #3a4757; }
 body.dunkel .mbx-sprung__knopf--an { background: #2f7fd0; border-color: #2f7fd0; }
+
+/* PP QS Prüfmittel: ✕ oben links statt Abbrechen (1.1300.0) */
+.ppl-kopf { display: flex; align-items: center; gap: 12px; }
+.ppl-kopf h2 { margin: 0; flex: 1; min-width: 0; }

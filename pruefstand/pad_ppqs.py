@@ -115,7 +115,12 @@ with sync_playwright() as p:
     pg.screenshot(path=os.environ.get("BILD2", "/tmp/ppqs-lehren-dunkel.png"))
     pg.evaluate("document.body.classList.remove('dunkel')")
     pg.screenshot(path=os.environ.get("BILD3", "/tmp/ppqs-lehren-hell.png"))
-    pg.click("[data-pplok]"); pg.wait_for_timeout(1000)
+    # Seit 1.1300.0 kein Knopf Speichern mehr: speichert von selbst, ✕ oben links schliesst
+    if pg.locator("[data-pplok]").count() or pg.locator("[data-pplqs]").count(): fehler.append("Speichern/QS geprüft noch da")
+    pg.wait_for_timeout(1200)
+    w0 = pg.evaluate("(jid) => { const r = (TEST.daten.prod_selbstpruefung || []).find(x => x.job_id === jid); return r && r.werte && r.werte._lehren; }", jid)
+    if not w0 or len(w0.get("liste", [])) != 2: fehler.append("Nicht von selbst gespeichert: " + str(w0))
+    pg.click("[data-pplehren] [data-zu]"); pg.wait_for_timeout(1000)
     w = pg.evaluate("(jid) => { const r = (TEST.daten.prod_selbstpruefung || []).find(x => x.job_id === jid); return r && r.werte && r.werte._lehren; }", jid)
     if not w or len(w.get("liste", [])) != 2: fehler.append("Nicht gespeichert: " + str(w))
     elif w["liste"][0].get("pm_id") != "pm1" or w["liste"][1].get("pm_id"): fehler.append("Falsch gespeichert: " + str(w))
@@ -133,23 +138,15 @@ with sync_playwright() as p:
     if not opts: fehler.append("Keine Visa zur Wahl")
     elif not r or not r.get("erledigt_am") or r.get("visum") != opts[0]: fehler.append("Ausgefüllt nicht gespeichert: " + str(r and {k: r.get(k) for k in ("visum", "erledigt_am")}))
     if "Ausgefüllt" not in k.inner_text(): fehler.append("Kachel zeigt Ausgefüllt nicht: " + k.inner_text())
-    # Seit 1.1237.0: „✓ QS geprüft“, die QS bestätigt mit ihrem Kürzel
+    # „✓ QS geprüft“ ist seit 1.1300.0 weg; Stand Ausgefüllt steht im Fenster
     k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
     if "Ausgefüllt" not in pg.inner_text("[data-pplstand]"): fehler.append("Stand Ausgefüllt fehlt im Fenster")
-    pg.click("[data-pplqs]"); pg.wait_for_selector(".dialog-huelle select", timeout=5000)
-    sel = pg.locator(".dialog-huelle select").last
-    qopts = [o for o in sel.locator("option").evaluate_all("os => os.map(o => o.value)") if o]
-    if qopts: sel.select_option(qopts[0])
-    pg.locator(".dialog-huelle button", has_text="Bestätigen").last.click(); pg.wait_for_timeout(1000)
+    # Escape schliesst, Lehren bleiben
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(800)
     r = pg.evaluate("(jid) => (TEST.daten.prod_selbstpruefung || []).find(x => x.job_id === jid)", jid)
-    q = r and (r.get("werte") or {}).get("_qs")
-    if not qopts: fehler.append("Keine QS-Visa zur Wahl")
-    elif not q or q.get("visum") != qopts[0] or not q.get("am"): fehler.append("QS nicht gespeichert: " + str(q))
-    if r and len(((r.get("werte") or {}).get("_lehren") or {}).get("liste", [])) != 2: fehler.append("Lehren durch QS-Bestätigung verloren")
-    if r and r.get("visum") != opts[0]: fehler.append("Visum Produktion durch QS-Bestätigung verloren")
-    if "QS" not in k.inner_text(): fehler.append("Kachel zeigt QS nicht: " + k.inner_text())
+    if r and len(((r.get("werte") or {}).get("_lehren") or {}).get("liste", [])) != 2: fehler.append("Lehren nach Escape weg")
+    if r and r.get("visum") != opts[0]: fehler.append("Visum Produktion weg")
     k.click(); pg.wait_for_selector("[data-pplehren]", timeout=5000)
-    if "QS geprüft" not in pg.inner_text("[data-pplstand]"): fehler.append("Stand QS fehlt im Fenster")
     pg.screenshot(path=os.environ.get("BILD4", "/tmp/ppqs-qs.png"))
     pg.click("[data-pplehren] [data-nein]"); pg.wait_for_timeout(300)
     pg.click("#pad [data-padzu]"); pg.wait_for_timeout(400)

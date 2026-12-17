@@ -46,24 +46,31 @@ export function PpQsKachel({ j, m }) {
     <div className="pad-karte2 pad-karte2--zeit pad-karte2--ppqs" data-padfeld="ppqs"
       onClick={async () => {
         if (laeuft || !stamm || alt.istExtern()) return;
+        // Speichern von selbst (seit 1.1300.0): das Fenster meldet jede Änderung;
+        // gespeichert wird nur, was anders ist als zuletzt, nacheinander.
+        let zuletzt = JSON.stringify(lehren), kette = Promise.resolve(), gewarnt = false, basis = prod;
+        const speichern = (liste) => {
+          const neu = JSON.stringify(liste);
+          if (neu === zuletzt) return;
+          if (!alt.darfSchreiben()) { if (!gewarnt) alt.meldung("Nur mit Schreibrecht lässt sich die Lehre speichern.", "warn"); gewarnt = true; return; }
+          zuletzt = neu;
+          kette = kette.then(async () => {
+            try { basis = await lehrenSpeichern(j, liste, basis); setProd(basis); }
+            catch (f) { zuletzt = ""; alt.meldung((tabelleFehlt(f) ? "Tabelle für PP QS fehlt noch. " : "Speichern ging nicht: ") + alt.fehlertext(f), "fehler"); }
+          });
+        };
         const r = await lehrenWaehlen({ hoco: j.job_number, zeilen: stamm.zeilen || [], alt0: lehren, mitProtokoll: zahl > 0,
-          prodVisum: fertig ? prod.visum || "?" : "", qs });
+          prodVisum: fertig ? prod.visum || "?" : "", qs, speichern });
+        // Beim Schliessen speichert das Fenster noch; darauf warten
+        await new Promise((ok) => setTimeout(ok, 0));
+        await kette;
         if (!r) return;
         setLaeuft(true);
-        const geaendert = JSON.stringify(r.liste) !== JSON.stringify(lehren);
-        if (geaendert) {
-          if (!alt.darfSchreiben()) alt.meldung("Nur mit Schreibrecht lässt sich die Lehre speichern.", "warn");
-          else {
-            try { setProd(await lehrenSpeichern(j, r.liste, prod)); if (r.was === "speichern") alt.meldung("Lehren gespeichert.", "gut"); }
-            catch (f) { alt.meldung((tabelleFehlt(f) ? "Tabelle für PP QS fehlt noch. " : "Speichern ging nicht: ") + alt.fehlertext(f), "fehler"); }
-          }
-        }
         if (r.was === "drucken") await ppQsDrucken(j, m);
         // „✓ Ausgefüllt“ (seit 1.1172.0, Patrick 10. Dezember 2026: „wie soll man bestätigen,
         // dass man es ausgefüllt hat, weil wir es von Hand ausfüllen“): Visum wählen, gemerkt in
         // prod_selbstpruefung (visum, erledigt_am); die QS sieht es beim Erstteil-Protokoll.
         if (r.was === "fertig") await ausgefuellt(j, setProd);
-        if (r.was === "qs") await qsBestaetigen(j, setProd);
         setLaeuft(false);
       }}>
       <span className="pad-name">PP QS</span>
@@ -75,35 +82,10 @@ export function PpQsKachel({ j, m }) {
   );
 }
 
-// QS-Bestätigung (seit 1.1237.0, Patrick 14. Dezember 2026: „PP QS soll auch QS
-// bestätigen können, dass es gemacht wurde“): zusätzlich zum Visum der Produktion
-// bestätigt eine Person der QS mit ihrem Kürzel (Liste wie beim Prüfbericht,
-// app_config „qs_visum“), dass die Prüfung gemacht wurde. Gemerkt in
-// prod_selbstpruefung.werte._qs ({ visum, name, am, von }), darum kein neues SQL.
+// QS-Bestätigung (1.1237.0 bis 1.1299.0 mit Knopf „✓ QS geprüft“, Patrick
+// 17. Dezember 2026: „Qs geprüft weg“). Ein schon gemerktes QS-Visum in
+// prod_selbstpruefung.werte._qs ({ visum, name, am, von }) wird weiter angezeigt.
 export const qsVon = (p) => (p && p.werte && p.werte._qs && p.werte._qs.visum ? p.werte._qs : null);
-
-async function qsBestaetigen(j, setProd) {
-  if (!alt.darfSchreiben()) { alt.meldung("Nur mit Schreibrecht.", "warn"); return; }
-  const { qsVisa } = await import("../seiten/qs/Pruefberichte.jsx");
-  const visa = await qsVisa().catch(() => []);
-  const ich = String((alt.meineInitialen && alt.meineInitialen()) || "").trim().toUpperCase();
-  const vor = visa.find((v) => v.kurz === ich || v.k === ich);
-  const e = await alt.dialogFelder({ titel: "QS geprüft · " + j.job_number, bestaetigen: "✓ Bestätigen",
-    felder: [{ name: "visum", label: "Visum QS", pflicht: true, wert: vor ? vor.kurz : "",
-      auswahl: [["", "– wählen –"], ...visa.map((v) => [v.kurz, v.kurz + (v.name ? " · " + v.name : "")])] }] });
-  if (!e || !e.visum) return;
-  try {
-    // frisch lesen, damit Lehren und Visum der Produktion sicher bleiben
-    const vorher = await prodLaden(j.id).catch(() => null);
-    const v = visa.find((x) => x.kurz === e.visum);
-    const p = alt.profil || {};
-    const werte = { ...((vorher && vorher.werte) || {}), _qs: { visum: e.visum, name: (v && v.name) || "", am: new Date().toISOString(), von: p.full_name || p.initialen || "" } };
-    const { prodSpeichern } = await import("../daten/prodSelbst.js");
-    const neu = await prodSpeichern(j, { werte });
-    setProd({ ...(vorher || {}), ...neu });
-    alt.meldung("PP QS von der QS bestätigt, Visum " + e.visum + ".", "gut");
-  } catch (f) { alt.meldung((tabelleFehlt(f) ? "Tabelle für PP QS fehlt noch. " : "Speichern ging nicht: ") + alt.fehlertext(f), "fehler"); }
-}
 
 // Bestätigt das von Hand ausgefüllte Protokoll mit Visum (eigenes Kürzel vorgewählt)
 async function ausgefuellt(j, setProd) {

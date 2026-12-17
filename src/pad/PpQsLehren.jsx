@@ -13,7 +13,7 @@
 //  ({ liste: [{ text, pm_id, nr }], am, von }), darum braucht es kein neues
 //  SQL; die QS sieht es beim Erstteil-Protokoll (ProdSelbstHinweis.jsx).
 // =================================================================
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { alt } from "../bruecke.jsx";
 import { wertFenster } from "../teile/Dialoge.jsx";
 import { pruefmittelAlleLaden } from "../daten/pruefbericht.js";
@@ -102,7 +102,7 @@ function Wahl({ gleich, liste, empfohlen, jetzt, nehmen, zu, weg }) {
   );
 }
 
-function Fenster({ hoco, vorgaben, alt0, mitProtokoll, prodVisum, qs, fertig }) {
+function Fenster({ hoco, vorgaben, alt0, mitProtokoll, prodVisum, qs, fertig, speichern }) {
   const [liste, setListe] = useState(null);
   useEffect(() => { let weg = false; laden().then((l) => { if (!weg) setListe(l); }); return () => { weg = true; }; }, []);
   const lehren = vorgaben.wichtig.filter((v) => !v.stift);
@@ -134,13 +134,30 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, prodVisum, qs, fertig }) 
     setExtra((e) => e.filter((x) => !x.pm_id || !stuecke.some((st) => st.some((p) => p.id === x.pm_id))));
   }, [liste]);
   const nehmen = (i) => (x) => { setWahl((w) => w.map((y, k) => (k === i ? x : y))); setOffen(-1); };
-  const ergebnis = (was) => fertig({ was, liste: [
+  const jetzt = () => [
     ...wahl.filter(Boolean).map(({ vorschlag, ...x }) => x),
     ...stifte.map((v) => ({ text: v.pm + (v.soll.length ? " " + v.soll.join(" / ") : ""), pm_id: null, nr: v.nr || "", zu: v.pm })),
-    ...extra] });
+    ...extra];
+  const ergebnis = (was) => fertig({ was, liste: jetzt() });
+  // Speichern von selbst (seit 1.1300.0, Patrick 17. Dezember 2026: „Speichern
+  // automatisch“, statt Knopf Speichern): jede Änderung kurz nach dem Tippen,
+  // spätestens beim Schliessen (✕, Escape oder ein Knopf). Erst wenn die
+  // Prüfmittel gelesen sind, damit die Vorschläge schon drin stehen.
+  const stand = useRef(null);
+  stand.current = liste ? jetzt() : null;
+  useEffect(() => {
+    if (!liste || !speichern) return undefined;
+    const t = setTimeout(() => speichern(stand.current), 700);
+    return () => clearTimeout(t);
+  }, [liste, wahl, extra]);
+  useEffect(() => () => { if (stand.current && speichern) speichern(stand.current); }, []);
   return (
     <div className="dialog pmw ppl" data-pplehren="">
-      <h2>PP QS · Prüfmittel {hoco}</h2>
+      {/* ✕ oben links statt Knopf Abbrechen (seit 1.1300.0, Patrick 17. Dezember 2026) */}
+      <div className="ppl-kopf">
+        <button type="button" className="dialog__schliessen-inline" title="Schliessen" data-nein="" data-zu="" onClick={() => fertig(null)}>✕</button>
+        <h2>PP QS · Prüfmittel {hoco}</h2>
+      </div>
       <div className={"ppl-vorgabe" + (vorgaben.wichtig.length ? " ppl-vorgabe--an" : "")} data-pplvorgabe="">
         <b>{vorgaben.wichtig.length ? "⚠ Vorgabe aus dem Prüfbericht" : "Hinweis aus dem Prüfbericht"}</b>
         {lehren.length ? <p className="klein">Vorschlag passt nicht? Antippen: alle mit gleichem Mass, oder Nr. eingeben.</p> : null}
@@ -183,21 +200,20 @@ function Fenster({ hoco, vorgaben, alt0, mitProtokoll, prodVisum, qs, fertig }) 
         {qs ? <> · QS geprüft: <b>{qs.visum}</b>{qs.am ? " am " + zeitKurz(qs.am) : ""}</> : null}</p> : null}
 
       <div className="dialog__knoepfe">
-        <button type="button" className="knopf knopf--still" data-nein="" onClick={() => fertig(null)}>Abbrechen</button>
         {mitProtokoll ? <button type="button" className="knopf" data-ppldruck="" onClick={() => ergebnis("drucken")}>🖨 Protokoll</button> : null}
-        <button type="button" className="knopf knopf--haupt" data-pplok="" onClick={() => ergebnis("speichern")}>Speichern</button>
         <button type="button" className="knopf knopf--haupt" data-pplfertig="" title="Das von Hand ausgefüllte Protokoll mit Visum bestätigen" onClick={() => ergebnis("fertig")}>✓ Ausgefüllt</button>
-        {/* seit 1.1237.0 (Patrick 14. Dezember 2026: „PP QS soll auch QS bestätigen können, dass es gemacht wurde“) */}
-        <button type="button" className="knopf knopf--haupt ppl-qs" data-pplqs="" title="Die QS bestätigt mit ihrem Visum, dass die Prüfung gemacht wurde" onClick={() => ergebnis("qs")}>✓ QS geprüft</button>
+        {/* „✓ QS geprüft“ (1.1237.0) ist seit 1.1300.0 wieder weg (Patrick 17. Dezember 2026: „Qs geprüft weg“);
+            ein früheres QS-Visum steht weiter oben im Stand und auf der Kachel */}
       </div>
     </div>
   );
 }
 
-// Öffnet das Fenster; gibt { was: "speichern" | "drucken" | "fertig" | "qs", liste } oder null zurück
-export function lehrenWaehlen({ hoco, zeilen, alt0, mitProtokoll, prodVisum, qs }) {
+// Öffnet das Fenster; gibt { was: "drucken" | "fertig", liste } oder null zurück.
+// speichern(liste) ruft das Fenster selbst bei jeder Änderung und beim Schliessen.
+export function lehrenWaehlen({ hoco, zeilen, alt0, mitProtokoll, prodVisum, qs, speichern }) {
   const vorgaben = lehrenVorgaben(zeilen);
-  return wertFenster(null, (fertig) => <Fenster hoco={hoco} vorgaben={vorgaben} alt0={alt0} mitProtokoll={mitProtokoll} prodVisum={prodVisum} qs={qs} fertig={fertig} />);
+  return wertFenster(null, (fertig) => <Fenster hoco={hoco} vorgaben={vorgaben} alt0={alt0} mitProtokoll={mitProtokoll} prodVisum={prodVisum} qs={qs} fertig={fertig} speichern={speichern} />);
 }
 
 // Merkt die Liste beim Auftrag, ohne die übrigen Werte der PP QS anzutasten
