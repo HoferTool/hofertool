@@ -2815,6 +2815,10 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 - Patrick: „150427 für 15.04.2027“. In allen Datumsfeldern (Lieferplan und überall) wird ein getipptes „150427“ beim Verlassen des Felds oder mit Enter zu 15.04.2027 (der Browser machte daraus das Jahr 0027). „15042027“ ging schon. Textfelder mit Platzhalter „TT.MM.JJ“ (z. B. HOFERCAM) machen aus 150427 „15.04.27“. Zentral in `src/teile/datumTasten.js` (`kurzJahrKorrigieren`, `ziffernDatum`), auch in eigenen Browserfenstern. Prüfstand `datum_kurzeingabe.py`.
 
+## 1.1295.1 (17. Dezember 2026) Datum kurz: 170327 auch im Auftragsfenster
+
+- Patrick: „170327 für 17.03.2027 funktioniert noch nicht“. Ursache: Felder, die ein Datum schon beim Tippen prüfen, setzten das halbe Jahr zurück, z. B. „Bis“ im Auftragsfenster der Planwand (0002-03-17 liegt vor „Von“ → Bis = Von), danach war die Eingabe verloren. Jetzt hält `datumTasten.js` Eingaben mit einem Jahr unter 1000 zurück, bevor die App sie sieht; beim Verlassen oder mit Enter kommt das fertige Datum (2027) an. Gilt für alle Datumsfelder. Prüfstand `datum_kurzeingabe.py` ergänzt.
+
 ## 1.1284.1 (17. Dezember 2026) Lieferplan ohne „KW -99122/ 0 Stk“
 
 - Patrick: „was soll der eintrag KW-99122“ (AB zu Bestellung 4600020728, G-Gehäuse 10007-0510). Ursache: eine halb erfasste Fälligkeit mit Datum 0027-04-15 (Jahr nur „27“ getippt) und 0 Stk; daraus rechnete die App die KW „-99122/“. Daten korrigiert (Zeile weg, Termin der Position 20.08.2026). Neu: die AB druckt feste Fälligkeiten mit 0 Stk nicht mehr, `kwText` gibt bei Jahren vor 1900 nichts, und beim Speichern eines Lieferplans wird ein Jahr „0027“ zu 2027 (`terminBereinigt` in `src/daten/erp.js`). Prüfstand `erp_ab_lieferplan_offen.py` ergänzt.

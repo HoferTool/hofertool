@@ -84,6 +84,23 @@ with sync_playwright() as p:
     pruefe(pg.input_value("#txd") == "15.04.27", "Textfeld TT.MM.JJ: 150427 wird 15.04.27: %s" % pg.input_value("#txd"))
     pg.fill("#txn", "150427"); pg.focus("#txd"); pg.wait_for_timeout(100)
     pruefe(pg.input_value("#txn") == "150427", "gewöhnliches Textfeld bleibt 150427")
+    # 1.1295.1 (Patrick: „170327 funktioniert noch nicht“): Felder, die beim Tippen
+    # gleich prüfen, setzten das halbe Jahr zurück, z. B. „Bis“ im Auftragsfenster
+    # (0002-03-17 liegt vor „Von“ → Bis = Von). Jetzt sieht die App 0002 gar nicht.
+    pruefe(not pf, "keine Fehler in der Konsole (ERP): %s" % pf[:3])
+    br.close()
+    br, pg, pf = start(p, False)
+    pg.evaluate("location.hash='#planwand'"); pg.wait_for_selector(".pw-balken[data-auftrag]"); pg.wait_for_timeout(600)
+    pg.locator(".pw-balken[data-auftrag]").first.dblclick(); pg.wait_for_selector(".dialog--auftrag")
+    pg.fill("#pl-von", "2026-12-14"); pg.wait_for_timeout(100)
+    pg.fill("#pl-bis", ""); pg.wait_for_timeout(100)
+    tippen(pg, pg.locator("#pl-bis"), "170327"); pg.wait_for_timeout(100)
+    pruefe(pg.input_value("#pl-bis") == "0027-03-17", "Bis unterwegs bleibt 0027 stehen: %s" % pg.input_value("#pl-bis"))
+    pg.focus("#pl-tage"); pg.wait_for_timeout(200)
+    pruefe(pg.input_value("#pl-bis") == "2027-03-17", "Bis 170327 wird 17.03.2027: %s" % pg.input_value("#pl-bis"))
+    pruefe(int(pg.input_value("#pl-tage") or 0) > 50, "Tage rechnen mit 2027: %s" % pg.input_value("#pl-tage"))
+    pg.fill("#pl-von", ""); tippen(pg, pg.locator("#pl-von"), "170327"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+    pruefe(pg.input_value("#pl-von") == "2027-03-17", "Von 170327 mit Enter wird 17.03.2027: %s" % pg.input_value("#pl-von"))
     pruefe(not pf, "keine Fehler in der Konsole: %s" % pf[:3])
     br.close()
 print("Fehler: " + ("keine" if not fehler else "; ".join(fehler)))
