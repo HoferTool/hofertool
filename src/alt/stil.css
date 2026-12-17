@@ -20592,3 +20592,7 @@ body.dunkel .pb-zert-wahl, body.dunkel .pb-zert-charge { background: #1f2630; bo
 .fo-wer .fo-warten { color: var(--gefahr); }
 .fo-wer > span:first-child { font-size: 1rem; }
 .fo-wer .klein { white-space: normal; }
+
+/* Lieferschein „Positionen hinzufügen“: Auftrag der letzten Position zuoberst als Vorschlag (1.1290.0) */
+.erp-lswahl--vorschlag { border-left: 4px solid #1f6fd1; }
+.erp-lswahl__vorschlag { display: inline-block; background: #1f6fd1; color: #fff; border-radius: 4px; padding: 0 6px; margin-right: 6px; font-size: 0.8em; font-weight: 600; }

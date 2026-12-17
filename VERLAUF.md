@@ -2840,3 +2840,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 - Neue Lagerart SPT „Spezialmaterial“ für Hofer + Co Artikel (Patrick: „de lagerart gibt es im hofer erp nicht. lege eine lagerart, aber Bezeichnung SPT an“).
 - Gewatec-Abgleich: Hofer + Co Artikel auf dem Gewatec-Lagerort STR kommen nach SPT, Platz aus der Bemerkung (vorher RM · STR). Die 239 Stk 10332-0259 liegen jetzt auf SPT · Pal.3/ Spez.Material (`sql/lagerart-spt.sql`, eingespielt).
+
+### 1.1290.0 (17. Dezember 2026)
+- Lieferschein „Positionen hinzufügen“: Der Auftrag der letzten Lieferschein-Position steht zuoberst als „Vorschlag“, die Position selbst zuerst (z. B. nächste Fälligkeit desselben Lieferplans). Test `pruefstand/erp_ls_vorschlag.py`.

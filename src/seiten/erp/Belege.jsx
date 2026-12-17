@@ -2465,6 +2465,19 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
       .flatMap((x) => (d.posJe.get(x.id) || []).filter((p) => p.artikel_id && !(p.daten || {}).erledigt_gewatec
         && auftragOffen(d, p) > 1e-9).map((p) => { auftragJe.set(p.id, x); return p; }))
     : (d.posJe.get(b.id) || []).filter((p) => p.artikel_id && (!nurPos || p.id === nurPos));
+  // Vorschlag zuoberst (seit 1.1290.0, Patrick 17. Dezember 2026: „zeige mir zuoberst dort als vorschlag den auftrag
+  // an, für welchen ich die position davor erstellt habe“): die letzte Position des Lieferscheins zeigt über bezug_id
+  // auf ihre Auftragsposition. Deren Auftrag kommt nach oben, die Position selbst zuerst (z. B. die nächste
+  // Fälligkeit desselben Lieferplans). Sortiert wird stabil, damit die Reihenfolge zu w passt.
+  const vorschlag = (() => {
+    if (!zuLs) return null;
+    const lsp = (d.posJe.get(zuLs.id) || []).filter((x) => x.bezug_id && auftragJe.has(x.bezug_id));
+    if (!lsp.length) return null;
+    const letzte = lsp.reduce((a, x) => (zahl(x.pos) >= zahl(a.pos) ? x : a));
+    return { posId: letzte.bezug_id, auftragId: auftragJe.get(letzte.bezug_id).id };
+  })();
+  const rang = (p) => (!vorschlag ? 2 : p.id === vorschlag.posId ? 0 : (auftragJe.get(p.id) || {}).id === vorschlag.auftragId ? 1 : 2);
+  if (vorschlag) pos.sort((x, y) => rang(x) - rang(y));
   // Fälligkeiten je Position als Auswahl [index, Text, Vorschlag, noch nicht beliefert]. Vorgeschlagen wird die Menge
   // der Lieferplanposition, nicht die rechnerisch offene (Patrick 16. Dezember 2026: „es soll die menge in der
   // lieferplanposition vorschlagen. egal ob bei der vorgegangenen lieferposition überliefert oder unterliefert
@@ -2654,9 +2667,10 @@ export function LieferscheinFenster({ d, b, zu, fertig, nurPos, zuLs, aussen }) 
         const lager = ch.reduce((s2, c) => s2 + c[2].menge, 0);
         const fw = faelligWahl(p);
         return (
-          <div key={p.id} className="erp-liste__zeile erp-wahlzeile erp-lswahl" data-erp-lspos={p.pos}>
+          <div key={p.id} className={"erp-liste__zeile erp-wahlzeile erp-lswahl" + (rang(p) < 2 ? " erp-lswahl--vorschlag" : "")} data-erp-lspos={p.pos}
+            data-erp-ls-vorschlag={rang(p) < 2 ? String(rang(p)) : undefined}>
             <label className="feld-haken"><input type="checkbox" checked={w[i].an} onChange={(e) => setzen(i, "an", e.target.checked)} />
-              <span>{zuLs && <>{(auftragJe.get(p.id) || {}).nr} · </>}<b>{p.pos}</b> {artikelIdxText(a, posIdx(d, p))}<br /><small>bestellt {mengeText(p.menge)}, geliefert {mengeText(geliefert(d, p))}, an Lager {mengeText(lager)}</small></span></label>
+              <span>{rang(p) < 2 && <span className="erp-lswahl__vorschlag" title="Auftrag der letzten Position dieses Lieferscheins">Vorschlag </span>}{zuLs && <>{(auftragJe.get(p.id) || {}).nr} · </>}<b>{p.pos}</b> {artikelIdxText(a, posIdx(d, p))}<br /><small>bestellt {mengeText(p.menge)}, geliefert {mengeText(geliefert(d, p))}, an Lager {mengeText(lager)}</small></span></label>
             {fw.length > 0 && <div data-erp-lsfaellig="">
               <Feld f={{ name: "faellig", label: "Fälligkeit beliefern", auswahl: fw.map(([k, t]) => [k, t]) }} wert={w[i].faellig} setzen={(v) => faelligSetzen(i, v)} /></div>}
             <div className="erp-lsteile">
