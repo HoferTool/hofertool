@@ -45,9 +45,11 @@ export function abrufLesen(zeilen) {
     }
     if (!p) continue;
     if (/^(Gesamtnettowert|Bitte achten)/i.test(s)) { fertig(); continue; }
-    // „1.000 ST 54,00 CHF 100 ST 540,00“
-    if (!p.menge && (m = s.match(/^([\d.']+(?:,\d+)?)\s+([A-Z]{2,3})\s+([\d.']+,\d{2})\s+([A-Z]{3})\s+([\d.']+)\s+[A-Z]{2,3}\b/))) {
-      p.menge = zahlAus(m[1]); p.einheit = m[2]; p.preis = zahlAus(m[3]); p.waehrung = m[4]; p.pe = zahlAus(m[5]) || 1;
+    // „1.000 ST 54,00 CHF 100 ST 540,00“; bei Preis pro 1 Stück fehlt „100 ST“: „800 ST 1,65 CHF 1.320,00“
+    // (PO 4501080821, Patrick 17. Dezember 2026: „du hast die menge nicht gelesen“)
+    if (!p.menge && (m = s.match(/^([\d.']+(?:,\d+)?)\s+([A-Z]{2,3})\b(?:\s+([\d.']+,\d{2,4})\s+([A-Z]{3})(?:\s+([\d.']+)\s+[A-Z]{2,3}\b)?)?/))) {
+      p.menge = zahlAus(m[1]); p.einheit = m[2];
+      if (m[3]) { p.preis = zahlAus(m[3]); p.waehrung = m[4]; p.pe = zahlAus(m[5]) || 1; }
       continue;
     }
     if ((m = s.match(/Zeichnungsnummer\s+(\S+)(?:\s+Index\s+(\S+))?/i))) { p.zeichnung = m[1]; if (m[2]) p.index = m[2]; }

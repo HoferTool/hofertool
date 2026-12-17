@@ -10,7 +10,7 @@ def pruefe(ok, text):
     print(("ok   " if ok else "FEHLT") + " " + text)
     if not ok: fehler.append(text)
 
-def pdf(bestellnr, index, menge="1.000", offen="3.000"):
+def pdf(bestellnr, index, menge="1.000", offen="3.000", ohne_pe=False):
     b = io.BytesIO(); c = canvas.Canvas(b)
     def t(x, y, s): c.drawString(x, y, s)
     t(300, 800, "Bestellung"); t(60, 780, "MUSTER SA, 9999 Musterhausen")
@@ -19,7 +19,8 @@ def pdf(bestellnr, index, menge="1.000", offen="3.000"):
     t(60, 700, "9999 Musterhausen"); t(300, 700, "Liefertermin"); t(460, 700, "17.03.2027")
     t(40, 600, "Pos."); t(80, 600, "Material"); t(180, 600, "Bezeichnung"); t(280, 600, "Menge EH"); t(380, 600, "Preis Wäh Preis pro"); t(500, 600, "Wert in CHF")
     t(40, 580, "00010"); t(80, 580, "420.9999.03"); t(200, 580, "G_GEHAEUSE TEST ROH")
-    t(240, 565, menge + " ST"); t(340, 565, "54,00 CHF"); t(420, 565, "100 ST"); t(520, 565, "540,00")
+    if ohne_pe: t(240, 565, menge + " ST"); t(340, 565, "0,54 CHF"); t(520, 565, "540,00")
+    else: t(240, 565, menge + " ST"); t(340, 565, "54,00 CHF"); t(420, 565, "100 ST"); t(520, 565, "540,00")
     t(80, 550, "Anlage: Zeichnungsnummer 420.9999.03 Index " + index)
     t(80, 535, "Abruf zu Kontrakt 4600099999 Position 00010")
     t(60, 520, "offene Menge: " + offen + " ST")
@@ -96,7 +97,7 @@ with sync_playwright() as p:
 
     # 4. Mit Basketball-Korb an: Hineinziehen ins Feld geht direkt, ohne Korbwurf
     import base64
-    b64 = base64.b64encode(pdf("4501999997", "D", "200", "2.300")).decode()
+    b64 = base64.b64encode(pdf("4501999997", "D", "200", "2.300", ohne_pe=True)).decode()
     pg.evaluate("() => { window.TEST.korb = true; }")
     pg.evaluate("""(b64) => {
       const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
@@ -111,6 +112,7 @@ with sync_playwright() as p:
     t = pg.inner_text("body")
     pruefe("Daneben" not in t, "kein „Daneben!“ beim Ablegen ins Feld")
     pruefe("4501999997" in " ".join(werte(pg)) if pg.locator("[data-erp-abruf-hinweis]").count() else False, "Ablegen ins Feld öffnet den Auftrag mit der Fälligkeit")
+    pruefe("200 Stk" in pg.inner_text("[data-erp-abruf-hinweis]") and "Preis" not in pg.inner_text("[data-erp-abruf-hinweis]"), "Menge ohne „Preis pro“ gelesen (800 ST 1,65 CHF), Preis passt")
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

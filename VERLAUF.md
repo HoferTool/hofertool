@@ -2875,3 +2875,4 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 - **1.1301.0** (17. Dezember 2026): Abruf-PDF (Faulhaber) in den Lieferplan: Test ERP → Aufträge, Knopf „📄 Abruf-PDF hier ablegen“; Auftrag über Kontrakt-Nr. = Ihre Bestellung, geht im Bearbeiten mit neuer Fälligkeit auf, Menge von „auf Abruf“ abgezogen, Index-/Zeichnungs-/Preisabgleich oben, PDF als Bestellung angehängt (beim Speichern abgelegt). `src/daten/abrufPdf.js`, `src/seiten/erp/AbrufPdf.jsx`, Test `erp_abruf_pdf.py`.
 - **1.1301.1** (17. Dezember 2026): Abruf-PDF: grosses Feld „📄 Abruf-PDF hier hineinziehen“ nimmt das PDF direkt, ohne Basketball-Korb (`data-ohne-korb` in `dateiAblegen.js`).
+- **1.1301.2** (17. Dezember 2026): Abruf-PDF liest die Menge auch ohne „Preis pro“ (z. B. „800 ST 1,65 CHF 1.320,00“).
