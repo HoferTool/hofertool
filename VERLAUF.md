@@ -2815,3 +2815,8 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 ## 1.1284.1 (17. Dezember 2026) Lieferplan ohne „KW -99122/ 0 Stk“
 
 - Patrick: „was soll der eintrag KW-99122“ (AB zu Bestellung 4600020728, G-Gehäuse 10007-0510). Ursache: eine halb erfasste Fälligkeit mit Datum 0027-04-15 (Jahr nur „27“ getippt) und 0 Stk; daraus rechnete die App die KW „-99122/“. Daten korrigiert (Zeile weg, Termin der Position 20.08.2026). Neu: die AB druckt feste Fälligkeiten mit 0 Stk nicht mehr, `kwText` gibt bei Jahren vor 1900 nichts, und beim Speichern eines Lieferplans wird ein Jahr „0027“ zu 2027 (`terminBereinigt` in `src/daten/erp.js`). Prüfstand `erp_ab_lieferplan_offen.py` ergänzt.
+
+## 1.1284.2 (17. Dezember 2026) Lieferplan behält die Gewatec-Haken
+
+- Beim Speichern eines Lieferplans fielen die Vermerke „erledigt“ und „geliefert“ aus dem Gewatec weg (`lpAbrufe`/Startzeilen). Bleiben jetzt erhalten (`lpHaken`). Betroffen seit 16. Dezember 2026 waren 7 Auftragspositionen, ihre 43 Haken sind aus `gewatec_roh` wiederhergestellt.
+- Eine Fälligkeit mit halb getipptem Jahr (0027) sortiert nicht mehr ganz nach oben zu den erledigten, wo man sie übersah, sondern bleibt unten.

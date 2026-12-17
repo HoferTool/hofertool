@@ -1987,7 +1987,9 @@ async function artNachziehen(d, b, posId, daten) {
 
 // Reihenfolge der Fälligkeiten: mit Datum nach Datum, neue ohne Datum danach, „auf Abruf“ zuunterst (stabil)
 function lpSortieren(zeilen) {
-  const rang = (z) => (z.abruf ? 2 : z.termin ? 0 : 1);
+  // Ein halb getipptes Jahr („0027-…“) sortierte die Zeile ganz nach oben zu den erledigten Fälligkeiten,
+  // dort sah man sie nicht mehr (Patrick 17. Dezember 2026); sie bleibt darum unten wie eine Zeile ohne Datum
+  const rang = (z) => (z.abruf ? 2 : z.termin && String(z.termin) >= "1900" ? 0 : 1);
   return zeilen.map((z, i) => [z, i]).sort(([a, i], [b, j]) => rang(a) - rang(b)
     || (rang(a) === 0 ? String(a.termin).localeCompare(String(b.termin)) : 0) || i - j).map(([z]) => z);
 }
@@ -1997,18 +1999,23 @@ function lpSortieren(zeilen) {
 function lpFaelligkeit(z) {
   const termin = terminBereinigt(z.termin || "");
   const kwOk = z.kw && !/^\s*-/.test(String(z.kw)) && termin === (z.termin || "");
-  return { termin, kw: kwOk ? z.kw : (termin ? kwText(termin) : ""), menge: zahl(z.menge), bemerkung: z.bemerkung || "" };
+  return { termin, kw: kwOk ? z.kw : (termin ? kwText(termin) : ""), menge: zahl(z.menge), bemerkung: z.bemerkung || "", ...lpHaken(z) };
+}
+// „erledigt“ und „geliefert“ aus dem Gewatec bleiben beim Speichern des Lieferplans erhalten; vorher fielen
+// sie weg (Auftrag 2026006827, 17. Dezember 2026: Abrufe KW 34/26 und 37/26 verloren ihren Haken)
+function lpHaken(z) {
+  return { ...(z.erledigt ? { erledigt: true } : {}), ...(z.geliefert != null && z.geliefert !== "" ? { geliefert: z.geliefert } : {}) };
 }
 function lpAbrufe(zeilen) {
   return zeilen.filter((z) => zahl(z.menge) > 0 || z.termin || z.kw || z.abruf)
-    .map((z) => (z.abruf ? { termin: "", kw: "", abruf: true, bis: z.bis || "", menge: zahl(z.menge), bemerkung: z.bemerkung || "" }
+    .map((z) => (z.abruf ? { termin: "", kw: "", abruf: true, bis: z.bis || "", menge: zahl(z.menge), bemerkung: z.bemerkung || "", ...lpHaken(z) }
       : lpFaelligkeit(z)))
     .sort((u, v) => (u.termin || "9").localeCompare(v.termin || "9"));
 }
 
 function LieferplanFenster({ d, aussen, b, p, frisch, zu }) {
   const start = (p.daten.abrufe || []).map((x) => ({ termin: x.termin || "", kw: x.termin ? kwText(x.termin) : (x.kw || ""), menge: String(x.menge ?? ""), bemerkung: x.bemerkung || "",
-    ...(x.abruf ? { abruf: true, bis: x.bis || "" } : {}) }));
+    ...(x.abruf ? { abruf: true, bis: x.bis || "" } : {}), ...lpHaken(x) }));
   const [zeilen, setZeilen] = useState(() => lpSortieren(start));
   const [laeuft, setLaeuft] = useState(false);
   const geaendert = standText(zeilen) !== standText(start);
