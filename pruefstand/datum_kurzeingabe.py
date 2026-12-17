@@ -66,8 +66,9 @@ with sync_playwright() as p:
     f.locator("input[data-erp-feld='menge']").last.fill("50")
     tf = f.locator("input[type='date'][data-erp-feld='termin']").last
     pruefe(tf.count() > 0, "Datumsfeld Termin im Lieferplan da")
+    tf = tf.element_handle()  # wird beim Tippen kurz zum Textfeld
     tippen(pg, tf, "150427"); pg.wait_for_timeout(100)
-    pruefe(tf.input_value() == "0027-04-15", "unterwegs noch Jahr 0027 (Browser): %s" % tf.input_value())
+    pruefe(tf.evaluate("e => e.type") == "text" and tf.evaluate("e => e.value") == "150427", "unterwegs Textfeld mit 150427: %s" % tf.evaluate("e => e.type + ' ' + e.value"))
     f.locator("input[data-erp-feld='menge']").last.click(); pg.wait_for_timeout(200)
     pruefe(tf.input_value() == "2027-04-15", "150427 wird beim Verlassen 15.04.2027: %s" % tf.input_value())
     tf.fill(""); tippen(pg, tf, "15042027"); f.locator("input[data-erp-feld='menge']").last.click(); pg.wait_for_timeout(200)
@@ -87,6 +88,26 @@ with sync_playwright() as p:
     # 1.1295.1 (Patrick: „170327 funktioniert noch nicht“): Felder, die beim Tippen
     # gleich prüfen, setzten das halbe Jahr zurück, z. B. „Bis“ im Auftragsfenster
     # (0002-03-17 liegt vor „Von“ → Bis = Von). Jetzt sieht die App 0002 gar nicht.
+    # 1.1300.1 (Patrick: „ich will hier das format 170327 eingeben können“, Fälligkeiten):
+    # Klick irgendwo ins Feld (auch aufs Jahr), Neuzeichnen unterwegs leert nicht mehr
+    tf.fill(""); box = tf.bounding_box()
+    pg.mouse.click(box["x"] + box["width"] * 0.55, box["y"] + box["height"] / 2)
+    pg.keyboard.type("1703", delay=40)
+    f.locator("input[data-erp-feld='menge']").last.hover(); pg.mouse.move(5, 5); pg.wait_for_timeout(100)
+    pg.keyboard.type("27", delay=40)
+    pruefe(tf.evaluate("e => e.value") == "170327", "Klick aufs Jahr, Neuzeichnen: Text bleibt 170327: %s" % tf.evaluate("e => e.value"))
+    pg.keyboard.press("Tab"); pg.wait_for_timeout(200)
+    pruefe(tf.evaluate("e => e.type") == "date" and tf.input_value() == "2027-03-17", "170327 wird 17.03.2027: %s" % tf.input_value())
+    kw = f.locator("[data-erp-lp-zeile] input").nth(1)
+    tf.focus(); pg.keyboard.type("17.3.27"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+    pruefe(tf.input_value() == "2027-03-17", "17.3.27 mit Enter: %s" % tf.input_value())
+    tf.focus(); pg.keyboard.type("2"); pg.keyboard.press("Tab"); pg.wait_for_timeout(200)
+    pruefe(tf.input_value() == "2027-03-02", "nur Tag 2 behält Monat und Jahr: %s" % tf.input_value())
+    tf.focus(); pg.keyboard.type("99"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pruefe(tf.input_value() == "2027-03-02" and tf.evaluate("e => e.type") == "date", "Escape bricht ab: %s" % tf.input_value())
+    pruefe(f.count() > 0 and f.first.is_visible(), "Escape schliesst das Fenster nicht")
+    tf.focus(); pg.keyboard.type("310227"); pg.keyboard.press("Tab"); pg.wait_for_timeout(200)
+    pruefe(tf.input_value() == "2027-03-02", "ungültiges 31.02. lässt den alten Wert: %s" % tf.input_value())
     pruefe(not pf, "keine Fehler in der Konsole (ERP): %s" % pf[:3])
     br.close()
     br, pg, pf = start(p, False)
@@ -95,7 +116,7 @@ with sync_playwright() as p:
     pg.fill("#pl-von", "2026-12-14"); pg.wait_for_timeout(100)
     pg.fill("#pl-bis", ""); pg.wait_for_timeout(100)
     tippen(pg, pg.locator("#pl-bis"), "170327"); pg.wait_for_timeout(100)
-    pruefe(pg.input_value("#pl-bis") == "0027-03-17", "Bis unterwegs bleibt 0027 stehen: %s" % pg.input_value("#pl-bis"))
+    pruefe(pg.evaluate("document.querySelector('#pl-bis').value") == "170327", "Bis unterwegs bleibt 170327 stehen: %s" % pg.evaluate("document.querySelector('#pl-bis').value"))
     pg.focus("#pl-tage"); pg.wait_for_timeout(200)
     pruefe(pg.input_value("#pl-bis") == "2027-03-17", "Bis 170327 wird 17.03.2027: %s" % pg.input_value("#pl-bis"))
     pruefe(int(pg.input_value("#pl-tage") or 0) > 50, "Tage rechnen mit 2027: %s" % pg.input_value("#pl-tage"))

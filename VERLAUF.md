@@ -2818,6 +2818,10 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 - Patrick: „150427 für 15.04.2027“. In allen Datumsfeldern (Lieferplan und überall) wird ein getipptes „150427“ beim Verlassen des Felds oder mit Enter zu 15.04.2027 (der Browser machte daraus das Jahr 0027). „15042027“ ging schon. Textfelder mit Platzhalter „TT.MM.JJ“ (z. B. HOFERCAM) machen aus 150427 „15.04.27“. Zentral in `src/teile/datumTasten.js` (`kurzJahrKorrigieren`, `ziffernDatum`), auch in eigenen Browserfenstern. Prüfstand `datum_kurzeingabe.py`.
 
+## 1.1300.1 (17. Dezember 2026) Datumsfelder: 170327 frei tippen
+
+- Patrick: „ich will hier das format 170327 eingeben können, es geht immer noch nicht“ (Fälligkeiten im ERP-Auftrag). Ursache: das Datumsfeld des Browsers verteilt Ziffern je nach Klickstelle auf Tag/Monat/Jahr, und React setzte beim Neuzeichnen (z. B. Maus über einer Lieferplan-Zeile) Typ und Wert zurück, das Feld war wieder leer. Neu wird jedes Datumsfeld bei der ersten getippten Ziffer kurz zum Textfeld (`freiesDatum` in `src/teile/datumTasten.js`): 170327, 17032027, 17.3.27, 1703 (Jahr bleibt), 17 (nur Tag). Verlassen oder Enter macht daraus das Datum, Escape bricht ab, Ungültiges lässt den alten Wert. Kalender-Knopf und Pfeiltasten wie bisher. Prüfstand `datum_kurzeingabe.py` ergänzt.
+
 ## 1.1295.1 (17. Dezember 2026) Datum kurz: 170327 auch im Auftragsfenster
 
 - Patrick: „170327 für 17.03.2027 funktioniert noch nicht“. Ursache: Felder, die ein Datum schon beim Tippen prüfen, setzten das halbe Jahr zurück, z. B. „Bis“ im Auftragsfenster der Planwand (0002-03-17 liegt vor „Von“ → Bis = Von), danach war die Eingabe verloren. Jetzt hält `datumTasten.js` Eingaben mit einem Jahr unter 1000 zurück, bevor die App sie sieht; beim Verlassen oder mit Enter kommt das fertige Datum (2027) an. Gilt für alle Datumsfelder. Prüfstand `datum_kurzeingabe.py` ergänzt.

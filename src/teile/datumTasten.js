@@ -169,6 +169,118 @@ function kurzeingabeFertig(feld) {
   }
 }
 
+// =================================================================
+//  Freies Tippen im Datumsfeld (seit 1.1300.1, Patrick 17. Dezember
+//  2026: „ich will hier das format 170327 eingeben können, es geht immer
+//  noch nicht“, Fälligkeiten im ERP-Auftrag). Das Datumsfeld des Browsers
+//  springt beim Tippen von Teil zu Teil (TT, MM, JJJJ); wo der Klick
+//  landet, entscheidet, wohin die Ziffern gehen, und die App bekommt
+//  unterwegs halbe Daten (Jahr 0002) oder setzt das Feld beim Neuzeichnen
+//  wieder leer. Darum wird das Feld bei der ersten getippten Ziffer kurz
+//  zum gewöhnlichen Textfeld: man tippt 170327, 17032027, 17.03.27, 1703
+//  (Jahr bleibt) oder 17 (nur der Tag). Beim Verlassen oder mit Enter
+//  wird es wieder ein Datumsfeld mit dem fertigen Datum, Escape bricht
+//  ab. Kalender-Knopf und Pfeiltasten bleiben wie vom Browser.
+// =================================================================
+
+// Getippter Text → ISO-Datum, alt = bisheriger Wert (für Monat/Jahr)
+export function freiesDatum(text, alt) {
+  const s = String(text || "").trim().replace(/[,/\s-]+/g, ".");
+  if (!s) return "";
+  const basis = /^\d{4}-\d{2}-\d{2}$/.test(alt || "") && +alt.slice(0, 4) >= 1900 ? alt : null;
+  const h = new Date();
+  const jAlt = basis ? +basis.slice(0, 4) : h.getFullYear();
+  const mAlt = basis ? +basis.slice(5, 7) : h.getMonth() + 1;
+  const iso = (j, mo, t) => { const g = gueltig(j, mo, t, { iso: true }); return g ? datumSchreiben(g.datum, { iso: true }) : null; };
+  const jahr = (x) => (x.length <= 2 ? 2000 + +x : +x);
+  let m = /^(\d{4})\.?(\d{2})\.?(\d{2})$/.exec(s);
+  if (m && +m[1] >= 1900) return iso(+m[1], +m[2], +m[3]);
+  m = /^(\d{2})(\d{2})(\d{2}|\d{4})$/.exec(s);
+  if (m) return iso(jahr(m[3]), +m[2], +m[1]);
+  m = /^(\d{2})(\d{2})$/.exec(s);
+  if (m) return iso(jAlt, +m[2], +m[1]);
+  m = /^(\d{1,2})$/.exec(s);
+  if (m) return iso(jAlt, mAlt, +m[1]);
+  m = /^(\d{1,2})\.(\d{1,2})\.?(\d{2}|\d{4})?$/.exec(s);
+  if (m) return iso(m[3] ? jahr(m[3]) : jAlt, +m[2], +m[1]);
+  return null;
+}
+
+let frei = null; // { feld, alt, beschreibung }
+
+// Eingebaute value-Eigenschaft (auch für Felder in eigenen Browserfenstern)
+function protoWert(feld) {
+  const w = (feld.ownerDocument && feld.ownerDocument.defaultView) || window;
+  return Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value");
+}
+
+function wertRoh(feld, wert) { protoWert(feld).set.call(feld, wert); }
+
+function freiStarten(feld, ziffer) {
+  const alt = feld.value;
+  // Was React beim Neuzeichnen hineinschreibt, gilt während des Tippens nicht
+  // (sonst ist das Feld nach jedem Neuzeichnen wieder leer)
+  const eigen = Object.getOwnPropertyDescriptor(feld, "value");
+  const proto = protoWert(feld);
+  Object.defineProperty(feld, "value", {
+    configurable: true, enumerable: eigen ? eigen.enumerable : true,
+    get() { return proto.get.call(this); },
+    set(v) { if (frei && frei.feld === this) return; (eigen && eigen.set ? eigen.set : proto.set).call(this, v); },
+  });
+  frei = { feld, alt, eigen };
+  feld.type = "text";
+  // React setzt beim Neuzeichnen auch type wieder auf "date" (und der Browser
+  // leert dabei den Text): solange getippt wird, bleibt es ein Textfeld
+  const typProto = Object.getOwnPropertyDescriptor((feld.ownerDocument.defaultView || window).HTMLInputElement.prototype, "type");
+  Object.defineProperty(feld, "type", {
+    configurable: true, enumerable: true,
+    get() { return typProto.get.call(this); },
+    set(v) { if (frei && frei.feld === this) return; typProto.set.call(this, v); },
+  });
+  feld.dataset.datumFrei = "";
+  wertRoh(feld, ziffer);
+  try { feld.setSelectionRange(1, 1); } catch { /* egal */ }
+}
+
+function freiBeenden(abbrechen) {
+  const f = frei;
+  if (!f) return;
+  const feld = f.feld;
+  const neu = abbrechen ? null : freiesDatum(proto_wert(feld), f.alt);
+  frei = null;
+  delete feld.type;
+  feld.type = "date";
+  delete feld.dataset.datumFrei;
+  if (f.eigen) Object.defineProperty(feld, "value", f.eigen); else delete feld.value;
+  if (neu == null || neu === f.alt) { wertRoh(feld, f.alt); return; }
+  wertRoh(feld, neu);
+  // Die App bekommt nur das fertige Datum (React merkt den Wechsel am alten Stand)
+  wertMelden(feld);
+}
+
+function proto_wert(feld) { return protoWert(feld).get.call(feld); }
+
+function freiTaste(e) {
+  if (frei) {
+    if (e.target !== frei.feld) return;
+    if (e.key === "Enter" && !e.isComposing) freiBeenden(false);
+    else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); freiBeenden(true); }
+    return;
+  }
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (!/^[0-9]$/.test(e.key)) return;
+  const feld = e.target;
+  if (!feld || feld.tagName !== "INPUT" || (feld.type || "").toLowerCase() !== "date") return;
+  if (feld.readOnly || feld.disabled || feld.hasAttribute("data-ohne-datumtasten")) return;
+  e.preventDefault();
+  freiStarten(feld, e.key);
+}
+
+// Während des freien Tippens sieht die App keine Zwischenstände
+function freiZurueckhalten(e) {
+  if (frei && e.target === frei.feld && !durchlassen) e.stopImmediatePropagation();
+}
+
 export function datumTastenAnbinden(d) {
   if (!d || d.__datumTasten) return;
   d.__datumTasten = true;
@@ -180,6 +292,11 @@ export function datumTastenAnbinden(d) {
   // Halbes Jahr unterwegs: vor React und vor den Feldern selbst abfangen
   d.addEventListener("input", halbesJahrZurueckhalten, true);
   d.addEventListener("change", halbesJahrZurueckhalten, true);
+  // Freies Tippen: vor allem anderen (auch vor Enter/Escape der Fenster)
+  d.addEventListener("keydown", freiTaste, true);
+  d.addEventListener("input", freiZurueckhalten, true);
+  d.addEventListener("change", freiZurueckhalten, true);
+  d.addEventListener("focusout", (e) => { if (frei && e.target === frei.feld) freiBeenden(false); }, true);
 }
 
 if (typeof document !== "undefined") datumTastenAnbinden(document);
