@@ -479,7 +479,9 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   // (seit 1.1207.0, Patrick 13. Dezember 2026: „die suchleiste der lieferscheine soll in lieferschein positionen
   // gesplittet sein, es soll auch die zeichnungsnummer und die kunden artikel nr angezeigt werden“).
   // Auftrag, FA Nr. und Bestellnr. stehen je Position. Die erste Zeile behält die Beleg-Id als Schlüssel.
-  const lsKopf = ["Nr.", "Pos.", "Datum", "Kunde", "Artikel", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Auftrag", "FA Nr.", bestName, "Menge", "Stand"];
+  // Bezeichnung (Teilebezeichnung) seit 1.1278.0 (Patrick 17. Dezember 2026: „ich brauche in der suchleiste bei
+  // lieferscheine noch die teilebezeichnung“): als Spalte und in der Suche, wie bei den Aufträgen
+  const lsKopf = ["Nr.", "Pos.", "Datum", "Kunde", "Artikel", "Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Auftrag", "FA Nr.", bestName, "Menge", "Stand"];
   const posTextLs = (x) => { const l = lsPosBezug(d, x); return [artikelText(d.artikelMap.get(x.artikel_id)), x.text || "", (x.daten || {}).charge || "",
     kundenText([x]), l.au.join(" "), l.fa.join(" "), l.best.join(" ")].join(" "); };
   const posZeilenLs = (b, stand) => {
@@ -489,12 +491,13 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
     return (pos.length ? pos : [null]).map((x, i) => {
       const a = x && d.artikelMap.get(x.artikel_id);
       const ix = x && posIdx(d, x);
-      const k = x ? kundenNummern(d, [x]) : { ka: [], zn: [] };
+      const k = x ? kundenNummern(d, [x]) : { bz: [], ka: [], zn: [] };
       const l = x ? lsPosBezug(d, x) : { au: [], fa: [], best: [] };
       return {
         key: i ? b.id + ":" + x.id : b.id, artikel: x ? x.artikel_id : null, klasse: stand[1] + (i ? " erp-pos-folge" : ""), klick: () => belegOeffnen(d, neu, b),
         zellen: [<b>{b.nr}</b>, x ? x.pos ?? "" : "", datumText(b.datum), partnerText(d.partnerMap.get(b.partner_id)),
           x ? (a ? a.nr + (ix ? " " + ix : "") : x.text || "") : "",
+          <span data-erp-bezeichnung="">{k.bz.length ? k.bz.join(", ") : x && !a ? "" : (x && x.text) || ""}</span>,
           <span data-erp-kunden-art="">{k.ka.join(", ")}</span>, <span data-erp-zeichnung="">{k.zn.join(", ")}</span>,
           <span data-erp-ls-auftrag="">{kurzListe(l.au)}</span>, <span data-erp-ls-fa="">{kurzListe(l.fa)}</span>,
           <span data-erp-bestellnr="">{kurzListe([...new Set(l.best.concat(bestellNummern(b, x ? [x] : [])))])}</span>,
@@ -511,7 +514,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
       return {
         key: b.key + ":" + i, artikel: z.artikel_id, klasse: "erp-gewatec" + (i ? " erp-pos-folge" : ""), klick: () => gwBelegOeffnen(d, b.typ, b.nr),
         zellen: [<b>{b.nr}</b>, (z.daten && z.daten.pos) || z.pos || "", datumText(b.datum), gwPartner(d, b), gwArtikel(d, z) || "",
-          k.ka.join(", "), k.zn.join(", "), z.bezug || "", "", z.ihre_nr || "",
+          k.bz.length ? k.bz.join(", ") : z.text || "", k.ka.join(", "), k.zn.join(", "), z.bezug || "", "", z.ihre_nr || "",
           mengeText(Number(z.menge) || 0) + (z.einheit && z.einheit !== "Stk" ? " " + z.einheit : ""), stand],
       };
     });
@@ -537,7 +540,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
           onClick={() => belegOeffnen(d, neu, null, { typ })}>+ {t.name}</button>}
         <Suche wert={suche} setzen={setSuche} platzhalter={mitKunde ? "Nr., Kunde, Artikel, Bezeichnung, Kunden-Art.-Nr., Zeichnung, Material …"
           : mitLs ? "Nr., Kunde, Artikel, Lieferschein, Auftrag, Bestell-Nr. Kunde …"
-          : mitAuFa ? "Nr., Kunde, Artikel, Kunden-Art.-Nr., Zeichnung, Auftrag, FA, Bestell-Nr. …" : "Nr., Kunde, Artikel …"} fokus />
+          : mitAuFa ? "Nr., Kunde, Artikel, Bezeichnung, Kunden-Art.-Nr., Zeichnung, Auftrag, FA, Bestell-Nr. …" : "Nr., Kunde, Artikel …"} fokus />
         {!mitStand && <label className="feld-haken"><input type="checkbox" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
           <span>Nur offene</span></label>}
         {!mitStand && !mitArt && listeHaken}
