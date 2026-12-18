@@ -492,7 +492,7 @@ function faAuftragBlatt(f) {
 function plusTage(iso, n) { const t = new Date(String(iso).slice(0, 10) + "T12:00:00"); t.setDate(t.getDate() + (n || 0)); return t.toISOString().slice(0, 10); }
 
 // Druckeinstellungen auch für das Begleitblatt (nicht im Designer: es hat keine festen Texte)
-export const DRUCK_FORMULARE = [["re", "Rechnung"], ["ls", "Lieferschein"], ["ab", "Auftragsbestätigung"], ["be", "Bestellung"], ["an", "Angebot"], ["fa", "Fertigungsauftrag / Begleitblatt"]];
+export const DRUCK_FORMULARE = [["re", "Rechnung"], ["ls", "Lieferschein"], ["ab", "Auftragsbestätigung"], ["be", "Bestellung"], ["an", "Angebot"], ["fa", "Fertigungsauftrag / Begleitblatt"], ["lp", "Lieferplan"]];
 
 // =================================================================
 //  DESIGNER (seit 1.936.0, Wunsch Patrick 27. November 2026: „Designer
@@ -969,7 +969,7 @@ function beDruckenBlatt(d, b) {
     return (Number((((d.artikelMap.get(x.artikel_id) || {}).daten) || {}).gewicht) || 0) * zahl(x.menge);
   };
   const s = belegSumme(d, b);
-  const heute = datumText(new Date().toISOString().slice(0, 10));
+  const heute = datumText(heuteLokal());
   const bloecke = pos.map((x, i) => {
     const a = d.artikelMap.get(x.artikel_id);
     const ai = artikelInfo(d, a, x);
@@ -1163,4 +1163,129 @@ export function formularVorschau(form, entwurf, bestellartWahl = "rohmaterial") 
   } catch (e) {
     return "<p style='font:14px Arial;padding:20px;color:#b00'>Vorschau nicht möglich: " + esc((e && e.message) || String(e)) + "</p>";
   } finally { vorschau = null; }
+}
+
+// =================================================================
+//  LIEFERPLAN DRUCKEN WIE IM GEWATEC (seit 1.1304.0)
+//  Patrick 18. Dezember 2026: „wenn ich in einem auftrag bin, in den
+//  fälligkeiten, muss ich den lieferplan drucken können, gemäss gewatec
+//  vorlage“ (Bild im Thread). Aufbau wie dort: Kopf „Lieferplan zu
+//  Auftrag …“ mit Druckdatum, Kunde, Auftrag, Artikel, links die
+//  eingeteilten Fälligkeiten (Bemerkung als graues Band darüber, PFZ =
+//  Fälligkeiten aufsummiert), rechts die erfolgten Lieferungen auf der
+//  Höhe ihrer Fälligkeit (LFZ = Lieferungen aufsummiert), unten die
+//  Summen und der Lagerbestand. Gerechnet wird nichts Neues: die Zahlen
+//  kommen fertig aus LieferplanAnsicht, so stimmen Bildschirm und Papier.
+// =================================================================
+const LP_CSS = `
+.innen{padding:0 34pt !important}
+.lpd,.lpd *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.lpd{font-size:9pt;line-height:11pt;margin-top:8pt}
+.lpd .kopfz{display:flex;justify-content:space-between;border-top:1.4pt solid #000;border-bottom:.6pt solid #000;padding:3pt 0 2pt;font-weight:700}
+.lpd .kopfz span:last-child{font-weight:400}
+.lpd table{border-collapse:collapse}
+.lpd .info{width:100%;margin-top:10pt;table-layout:fixed}
+.lpd .info td{vertical-align:top;padding:0}
+.lpd .schild{display:inline-block;background:#5d7ba6;color:#fff;font-weight:700;width:70pt;padding:2pt 6pt;box-sizing:border-box}
+.lpd .kv td{padding:0 3pt 0 0;white-space:nowrap;vertical-align:top}
+.lpd .kv td.w{font-weight:700;white-space:normal}
+.lpd .haupt{width:100%;margin-top:12pt;table-layout:fixed;border-top:.8pt solid #000}
+.lpd .haupt td,.lpd .haupt th{padding:1pt 3pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;vertical-align:bottom}
+.lpd .haupt .r{text-align:right}
+.lpd .haupt .tr{border-left:.8pt solid #000}
+.lpd .haupt .ab th{font-weight:700;padding-top:4pt}
+.lpd .haupt .sk th{font-weight:700;background:#e3e3e3}
+.lpd .haupt tr.z td{height:15pt}
+.lpd .haupt tr.bem td.b1{background:#e9e9e9;font-style:italic;text-align:center;height:10pt;line-height:10pt}
+.lpd .haupt tr.leer td{height:6pt}
+.lpd .haupt tr{page-break-inside:avoid;break-inside:avoid}
+.lpd .haken{display:inline-block;width:10pt;vertical-align:-1pt;margin-right:2pt}
+.lpd .ohne{display:inline-block;width:12pt}
+.lpd .summen{width:100%;margin-top:0;border-top:.8pt solid #000;table-layout:fixed;page-break-inside:avoid;break-inside:avoid}
+.lpd .summen td{padding:1pt 3pt;white-space:nowrap}
+.lpd .summen .r{text-align:right;font-weight:700}
+.lpd .rot{color:#c00}
+.lpd .lager td{font-size:11pt;padding-top:6pt}
+`;
+// Häkchen im Kästchen wie das Zeichen „erledigt“ im Gewatec
+const LP_HAKEN = "<svg class='haken' viewBox='0 0 12 12'><rect x='1' y='2' width='9' height='9.4' rx='1' fill='none' stroke='#333' stroke-width='1'/>"
+  + "<path d='M3 6.6l2 2.1 5.4-7' fill='none' stroke='#c0392b' stroke-width='1.6'/></svg>";
+
+// Heute nach Schweizer Zeit (toISOString wäre UTC, kurz nach Mitternacht noch gestern)
+const heuteLokal = () => { const t = new Date(); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); };
+export const lpDrucken = sicher(lpBlatt, undefined, { vorschau: true });
+// lp: fertige Zahlen aus LieferplanAnsicht (zeilen, verteilt, lieferungen, plaetze, zu, Summen, Lager)
+function lpBlatt(d, p, lp) {
+  // Im Bearbeiten hat die Position nicht immer beleg_id: der Beleg kommt darum mit
+  const b = lp.b || d.belegMap.get(p.beleg_id || (d.posMap.get(p.id) || {}).beleg_id) || {};
+  const bd = b.daten || {};
+  const kunde = d.partnerMap.get(b.partner_id) || {};
+  const adr = hauptAdresse(kunde) || {};
+  const a = d.artikelMap.get(p.artikel_id);
+  const ai = artikelInfo(d, a, p);
+  // Positionsnummer: im Bearbeiten fehlt sie an der Kopie, dann aus der gespeicherten Position bzw. der Reihenfolge
+  const gesp = d.posMap.get(p.id) || {};
+  const liste = (b.id && d.posJe.get(b.id)) || [];
+  const posNr = p.pos != null && p.pos !== "" ? p.pos : gesp.pos != null && gesp.pos !== "" ? gesp.pos : liste.findIndex((x) => x.id === p.id) + 1 || "";
+  const nrText = (b.nr || "") + (posNr !== "" ? "-" + (Number(posNr) || posNr) : "");
+  const nr = esc(nrText);
+  const titel = "Lieferplan " + nrText;
+  platz = { nr: b.nr, datum: datumText(heuteLokal()), name: sachbearbeiter().name, kunde: kunde.name || "" };
+  const kv = (zeilen) => "<table class='kv'>" + zeilen.map(([k, w]) => "<tr><td style='width:62pt'>" + esc(k) + "</td><td style='width:8pt'>" + (k ? ":" : "&nbsp;") + "</td><td class='w'>" + esc(w || "") + "</td></tr>").join("") + "</table>";
+  const block = (schild, inhalt) => "<td style='width:80pt'><span class='schild'>" + schild + "</span></td><td>" + inhalt + "</td>";
+  const info = "<table class='info'><colgroup><col style='width:80pt'><col><col style='width:80pt'><col style='width:150pt'></colgroup>"
+    + "<tr>" + block("Kunde", kv([["Code", kunde.nr], ["Name1", adr.name || kunde.name], ["Name2", adr.zusatz]]))
+    + block("Auftrag", kv([["Nummer", nrText], ["Bestell-Nr.", bd.ihre_nr]])) + "</tr>"
+    + "<tr><td colspan='4' style='height:6pt'></td></tr>"
+    + "<tr>" + block("Artikel", kv([["Code", ai.code], ["Ident-Nr.", ai.ident], ["Zeichnung", ai.zeichnung], ["", ""], ["Bezeichnung", ai.titel]])) + "<td colspan='2'></td></tr></table>";
+
+  // Spalten: links Datum, KW, Menge, Offen, PFZ; rechts Datum, Menge, Lieferschein, RL, LFZ
+  const sp = [70, 22, 46, 46, 50, 58, 46, 78, 22, 50];
+  let pfz = 0, lfz = 0;
+  const links = (z, v) => {
+    pfz += v.m;
+    const fertig = v.m > 0 && v.da >= v.m;
+    return "<td>" + (fertig ? LP_HAKEN : "<span class='ohne'></span>") + esc(z.abruf ? "auf Abruf" : datumText(z.termin)) + "</td>"
+      + "<td class='r'>" + esc(z.abruf || !z.termin ? "" : String(Number(String(kwText(z.termin)).split("/")[0]) || "")) + "</td>"
+      + "<td class='r'>" + mengeText(v.m) + "</td>"
+      + "<td class='r'>" + (!fertig && v.offen > 0 ? mengeText(v.offen) : "") + "</td>"
+      + "<td class='r'>" + mengeText(pfz) + "</td>";
+  };
+  const rechts = (l) => {
+    if (!l) return "<td class='tr'></td><td></td><td></td><td></td><td></td>";
+    lfz += l.menge;
+    return "<td class='tr'>" + esc(datumText(l.datum)) + "</td><td class='r'>" + mengeText(l.menge) + "</td><td style='padding-left:10pt'>" + esc(l.nr) + "</td>"
+      + "<td class='r'></td><td class='r'>" + mengeText(lfz) + "</td>";
+  };
+  let zeilen = "";
+  lp.plaetze.forEach((pl) => {
+    const l = pl.k != null ? lp.lieferungen[pl.k] : null;
+    if (pl.i != null) {
+      const z = lp.zeilen[pl.i];
+      const bem = String(z.bemerkung || "").trim();
+      if (bem) zeilen += "<tr class='bem'><td></td><td colspan='4' class='b1'>" + esc(bem) + "</td><td class='tr'></td><td colspan='4'></td></tr>";
+      zeilen += "<tr class='z'>" + links(z, lp.verteilt[pl.i]) + rechts(l) + "</tr>";
+    } else zeilen += "<tr class='z'><td colspan='5'></td>" + rechts(l) + "</tr>";
+  });
+  if (!lp.plaetze.length) zeilen = "<tr class='z'><td colspan='5'>Noch keine Fälligkeit.</td><td class='tr' colspan='5'></td></tr>";
+  zeilen += "<tr class='leer'><td colspan='5'></td><td class='tr' colspan='5'></td></tr>";
+  const haupt = "<table class='haupt'>" + colgroup(sp)
+    + "<thead><tr class='ab'><th colspan='5'>eingeteilte Fälligkeiten:</th><th colspan='5' class='tr'>erfolgte Lieferungen:</th></tr>"
+    + "<tr class='sk'><th>Datum</th><th class='r'>KW</th><th class='r'>Menge</th><th class='r'>Offen</th><th class='r'>PFZ</th>"
+    + "<th class='tr'>Datum</th><th class='r'>Menge</th><th style='padding-left:10pt'>Lieferschein</th><th class='r'>RL</th><th class='r'>LFZ</th></tr></thead>"
+    + "<tbody>" + zeilen + "</tbody></table>";
+
+  const s = lp.summen;
+  const ein = esc(p.einheit || "Stk");
+  const summen = "<table class='summen'><colgroup><col style='width:70pt'><col style='width:70pt'><col style='width:10pt'><col style='width:76pt'><col><col style='width:120pt'><col style='width:10pt'><col style='width:80pt'></colgroup>"
+    + "<tr><td colspan='8' style='height:8pt'></td></tr>"
+    + "<tr><td></td><td>rückständig</td><td>:</td><td class='r" + (s.rueck > 0 ? " rot" : "") + "'>" + mengeText(s.rueck) + "</td><td></td><td>geliefert</td><td>:</td><td class='r'>" + mengeText(s.geliefert) + "</td></tr>"
+    + "<tr><td></td><td>offen</td><td>:</td><td class='r'>" + mengeText(s.offen) + "</td><td></td><td>Rücklieferungen</td><td>:</td><td class='r'>0</td></tr>"
+    + "<tr><td></td><td>bestellt</td><td>:</td><td class='r'>" + mengeText(s.bestellt) + "</td><td></td><td>Unter-/Überlieferung</td><td>:</td><td class='r'>" + mengeText(s.ueber) + "</td></tr>"
+    + "<tr class='lager'><td></td><td>Lagerbestand</td><td>:</td><td class='r'>" + mengeText(lp.lager) + " " + ein + "</td><td colspan='4'></td></tr>"
+    + "</table>";
+
+  const kopf = "<style>" + LP_CSS + "</style><div class='lpd'><div class='kopfz'><span>Lieferplan zu Auftrag " + nr + "</span><span>Druck: "
+    + esc(datumText(heuteLokal())) + "</span></div>" + info + haupt + summen + "</div>";
+  return blattOeffnen({ titel, kopf, inhalt: "", form: "lp" });
 }

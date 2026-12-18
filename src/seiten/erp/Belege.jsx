@@ -18,7 +18,7 @@ import { unterlieferungFragen } from "../../teile/Dialoge.jsx";
 import { rohmaterialEingangOeffnen } from "../../teile/RohmaterialEingang.jsx";
 import { planwandAuftragZeigen, planwandAuftragWaehlen, planwandNeuOeffnen } from "../../teile/planwandZeigen.js";
 import { erpApp } from "./erpFenster.js";
-import { BESTELLARTEN } from "./formulare.js";
+import { BESTELLARTEN, lpDrucken } from "./formulare.js";
 import { beilagenFragen } from "./Beilagen.jsx";
 import { faAusCharge, useEndkontrolleJeFa, endkontrolleProbleme } from "../../daten/endkontrolleStand.js";
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
@@ -1449,7 +1449,7 @@ function Positionen({ d, kopf, pos, setPos, bearbeiten, b, aussen, frisch, start
               wert={p.daten.vorschrift || ""} setzen={(w) => setzen(i, "daten", { ...p.daten, vorschrift: w })} />}
             {typ === "auftrag" && <UnterposEdit d={d} p={p} setzen={(liste) => setzen(i, "daten", { ...p.daten, unterpos: liste })} />}
             {(lpModus || (p.daten.abrufe || []).length > 0) && <div className="erp-feld--breit erp-pos__lp">
-              <LieferplanAnsicht d={d} aussen={aussen} p={p} typ={typ} ohneMenge={lpModus}
+              <LieferplanAnsicht d={d} aussen={aussen} b={b} p={p} typ={typ} ohneMenge={lpModus}
                 weg={typ === "bestellung" && p.id && b ? async (z) => {
                   const rest = await wareneingangLoeschen(d, b, p, z);
                   if (rest === false) return;
@@ -1720,7 +1720,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
         </div>
       </div>
       {lpModus && <><h3 className="gf-zwischentitel">Lieferplan</h3>
-        <LieferplanAnsicht d={d} aussen={aussen} p={p} zeilen={lp} setZeilen={setLp} typ={b.typ} ohneMenge /></>}
+        <LieferplanAnsicht d={d} aussen={aussen} b={b} p={p} zeilen={lp} setZeilen={setLp} typ={b.typ} ohneMenge /></>}
       <h3 className="gf-zwischentitel">Folgebelege</h3>
       <GTabelle kopf={["Beleg", "Nr.", "Datum", "Pos", "Menge"]} rechts={[4]} leer="Noch keine."
         zeilen={folge.map(({ x, f }) => ({ key: x.id, klick: () => belegOeffnen(d, aussen, f),
@@ -1785,7 +1785,7 @@ function lpZeileSetzen(z, name, x, typ) {
 
 // ohneMenge: die Menge der Position ist die Summe der Fälligkeiten (seit 1.1191.0), dann kein „von …“
 // weg: Wareneingang löschen (nur Bestellungen im Bearbeiten, seit 1.1268.0); ohne weg kein Löschknopf
-function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge, weg }) {
+function LieferplanAnsicht({ d, aussen, b, p, zeilen, setZeilen, typ, ohneMenge, weg }) {
   // Menge einer festen Fälligkeit geht von der Menge „auf Abruf“ weg, die Gesamtmenge bleibt (seit 1.1194.1,
   // Patrick 12. Dezember 2026: „20000 auf abruf … fälligkeit von 2000 … muss sich auf 18000 reduzieren“).
   // Nur wo die Menge der Position die Summe ist (ohneMenge); reicht der Abruf nicht, wächst die Gesamtmenge.
@@ -1901,6 +1901,10 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge, we
             </tbody>
           </table></div>
           <div className="gf-zeile gf-knoepfe">
+            {/* Lieferplan wie im Gewatec drucken (seit 1.1304.0, Patrick 18. Dezember 2026), nur bei Aufträgen */}
+            {typ !== "bestellung" && <button type="button" className="knopf knopf--klein" data-erp-lp-drucken="" title="Lieferplan wie im Gewatec drucken"
+              onClick={() => lpDrucken(d, p, { b, zeilen, verteilt, lieferungen, plaetze, lager: lpLagerTotal(d, p),
+                summen: { rueck, geliefert: gesamt, offen: offenSumme, bestellt: summe, ueber: gesamt - faelligBis } })}>🖨 Lieferplan drucken</button>}
             <button type="button" className="knopf knopf--klein" data-erp-lp-neu="" onClick={() => setZeilen(lpSortieren(zeilen.concat([{ termin: "", kw: "", menge: "", bemerkung: "" }])))}>+ Fälligkeit</button>
             {ohneMenge ? <span className="klein" data-erp-lp-summe="">Menge {mengeText(summe)}
               {zeilen.some((z) => z.abruf) ? " · auf Abruf = Rahmen" : " · Fälligkeit auf Abruf macht einen Rahmen"}</span>
@@ -1950,6 +1954,10 @@ function LieferplanAnsicht({ d, aussen, p, zeilen, setZeilen, typ, ohneMenge, we
 // Lagerbestand des Artikels unten im Lieferplan (seit 1.1272.0, Patrick 16. Dezember 2026: „im lieferplan soll
 // generell unten der lagerbestand mit lagerplatz angezeigt werden“). Wie die Auswahl in „Lieferschein erstellen“:
 // Bestand · Lagerplatz · FA, nur dieser Artikel samt Index; ohne Lagerplatz steht nur die Lagerart.
+function lpLagerTotal(d, p) {
+  if (!p.artikel_id) return 0;
+  return chargenWahl(d, p.artikel_id, posIdx(d, p)).reduce((s, c) => s + c[2].menge, 0);
+}
 function LpLagerbestand({ d, p }) {
   if (!p.artikel_id) return null;
   const liste = chargenWahl(d, p.artikel_id, posIdx(d, p)).map((c) => c[2])
@@ -2126,7 +2134,7 @@ function LieferplanFenster({ d, aussen, b, p, frisch, zu }) {
   </>;
   return (
     <GFenster titel={BELEGTYP[b.typ].name + ": Lieferplan " + b.nr + " / " + p.pos} kopf={kopf} fuss={fuss} zu={schliessen} attr={{ "data-erp-lieferplan": p.pos }}>
-      <LieferplanAnsicht d={d} aussen={aussen} p={p} zeilen={zeilen} setZeilen={setZeilen} typ={b.typ} ohneMenge />
+      <LieferplanAnsicht d={d} aussen={aussen} b={b} p={p} zeilen={zeilen} setZeilen={setZeilen} typ={b.typ} ohneMenge />
     </GFenster>
   );
 }
