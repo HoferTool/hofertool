@@ -20625,3 +20625,25 @@ body.dunkel .erp-abruf-hinweis--gelb { color: #ffcc66 !important; }
 .erp-abruf-pdf--ueber { background: #d8ecff; border-color: #1a8f3c; border-style: solid; }
 body.dunkel .erp-abruf-pdf { background: #1d2c3d; border-color: #4f8fd1; }
 body.dunkel .erp-abruf-pdf--ueber { background: #24476b; }
+
+/* Pausenraum: mehr Platz für die Spiele (1.1303.0, Wunsch Patrick
+   18. Dezember 2026: „versuche der Spielfläche mehr Platz zu geben“).
+   Der Kopf ist kompakter als am Empfang, und Geburtstage und Termine
+   bleiben wirklich je eine Zeile: was nicht passt, wird ausgeblendet
+   (die nächsten Termine stehen vorne), statt dass das Band in die Höhe
+   wächst und die Kacheln zusammenschiebt. */
+.ib-blatt[data-ibtafel="pausenraum"] .ek { gap: 12px; padding: 10px 36px; border-radius: 26px; }
+.ib-blatt[data-ibtafel="pausenraum"] .ek__uhr { font-size: 58px; }
+.ib-blatt[data-ibtafel="pausenraum"] .ek__datum { margin-top: 2px; font-size: 21px; }
+.ib-blatt[data-ibtafel="pausenraum"] .ek__logo { height: 100px; }
+.ib-blatt[data-ibtafel="pausenraum"] .ek__grad { font-size: 60px; }
+.ib-blatt[data-ibtafel="pausenraum"] .ek__wettertext { font-size: 22px; }
+.ib-blatt[data-ibtafel="pausenraum"] .ek__wettertext span { font-size: 18px; }
+.ib-blatt[data-ibtafel="pausenraum"] .ek-kachel { padding: 4px 16px; border-radius: 14px; }
+.ib-blatt[data-ibtafel="pausenraum"] .ek-kachel__wert { font-size: 23px; }
+.ib-blatt[data-ibtafel="pausenraum"] .ek-kachel__name { font-size: 15px; }
+.ib-band--flach { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.ib-band--flach .ib-band__teil { flex-wrap: nowrap; overflow: hidden; padding: 8px 14px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+.ib-band--flach .ib-band__was { max-width: 360px; }

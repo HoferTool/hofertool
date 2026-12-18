@@ -71,7 +71,9 @@ export const TAFELN = {
   // hell = heller Kopf des Empfangs über die ganze Breite mit der Solaranlage,
   // darunter das Band flach in einer Zeile je Bereich; Farben wählbar, nachts
   // aber trotzdem die Hühner wie am Infoboard (nicht ruhig).
-  pausenraum: { id: "pausenraum", name: "Pausenraum", seite: "pausenraum", breite: 1920, hoehe: 1080, kopf: 314 + 84 + 80, band: 84, leiste: 80,
+  // Seit 1.1303.0 Kopf 200 statt 290 Punkte und Band nur noch eine Zeile,
+  // damit die Spiele mehr Platz haben (Wunsch Patrick 18. Dezember 2026)
+  pausenraum: { id: "pausenraum", name: "Pausenraum", seite: "pausenraum", breite: 1920, hoehe: 1080, kopf: 200 + 2 * 12 + 68 + 80, band: 68, leiste: 80,
     geraet: "hofer.pausenraum.geraet", touch: true, hell: true, grund: "#eef4fa", kopfFarbe: "#ffffff" },
 };
 

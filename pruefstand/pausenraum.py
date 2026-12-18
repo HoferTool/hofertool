@@ -45,6 +45,9 @@ with sync_playwright() as p:
     ek = pg.locator(".ib-gestalten [data-ib='empfang-kopf']").evaluate("el => [el.offsetLeft, el.offsetWidth, el.scrollHeight <= el.clientHeight + 1]")
     pruefe(ek == [12, 1896, True], "heller Kopf über die ganze Breite, passt: %s" % ek)
     pruefe(pg.locator(".ib-gestalten .ib-blatt .kopfkarte").count() == 0, "nicht mehr der dunkle Kopf")
+    # 1.1303.0: Kopf kompakter, damit die Spiele mehr Platz haben
+    kh = pg.locator(".ib-gestalten [data-ib='empfang-kopf']").evaluate("el => el.offsetHeight")
+    pruefe(kh <= 200, "Kopf kompakt: %d" % kh)
     pruefe(pg.locator(".ib-gestalten .ib-band--flach").count() == 1, "Band flach")
     pg.wait_for_timeout(800)
     bh = pg.locator(".ib-gestalten .ib-band--flach").evaluate("el => el.offsetHeight")
