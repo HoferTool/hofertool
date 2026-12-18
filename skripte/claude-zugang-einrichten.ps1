@@ -17,7 +17,16 @@
 #  Start (normale PowerShell):
 #     irm https://raw.githubusercontent.com/HoferTool/hofertool/main/skripte/claude-zugang-einrichten.ps1 -OutFile $env:TEMP\cz.ps1; powershell -ExecutionPolicy Bypass -File $env:TEMP\cz.ps1
 #  Nochmals ausführen ist gefahrlos (gibt einen neuen Schlüssel).
+#
+#  Für eine weitere Person (eigenes Claude-Konto, z. B. Suemi):
+#     ... -File $env:TEMP\cz.ps1 -Fuer Suemi
+#  Dann bekommt diese Person einen eigenen Schlüssel; Patricks Schlüssel
+#  bleibt gültig, gesperrt wird nur ein früherer Schlüssel derselben
+#  Person. Ohne -Fuer wird nur Patricks eigener Schlüssel ersetzt, die
+#  Schlüssel anderer Personen bleiben (seit 18. Dezember 2026).
 # =================================================================
+
+param([string]$Fuer = "")
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -46,9 +55,21 @@ $sha = [Security.Cryptography.SHA256]::Create()
 $hash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($schluessel)) | ForEach-Object { $_.ToString("x2") })
 $heute = Get-Date -Format "yyyy-MM-dd HH:mm"
 
+# Je Person ein eigener Schlüssel: die Notiz beginnt mit "für Name: ".
+# Nur Buchstaben im Namen, damit nichts ins SQL rutscht.
+$Fuer = ($Fuer -replace '[^\p{L}]', '')
+if ($Fuer) {
+  $vorsatz = "für ${Fuer}: "
+  $sperren = "update public.claude_zugang set aktiv = false where aktiv and notiz like 'für ${Fuer}:%'"
+  Write-Host "Eigener Schlüssel für $Fuer (Patricks Schlüssel bleibt gültig)" -ForegroundColor Cyan
+} else {
+  $vorsatz = ""
+  $sperren = "update public.claude_zugang set aktiv = false where aktiv and coalesce(notiz, '') not like 'für %'"
+}
+
 $sql += "`n-- Schlüssel (nur sein Fingerabdruck)`n"
-$sql += "update public.claude_zugang set aktiv = false where aktiv;`n"
-$sql += "insert into public.claude_zugang (schluessel_hash, notiz) values ('$hash', 'eingerichtet $heute auf $env:COMPUTERNAME');`n"
+$sql += "$sperren;`n"
+$sql += "insert into public.claude_zugang (schluessel_hash, notiz) values ('$hash', '$vorsatz' || 'eingerichtet $heute auf $env:COMPUTERNAME');`n"
 $sql += "select 'Schluessel' as punkt, case when exists (select 1 from public.claude_zugang where aktiv and schluessel_hash = '$hash') then 'ok' else 'FEHLT' end as ergebnis;`n"
 
 # ohne BOM, sonst stolpert psql über das erste Zeichen
@@ -69,7 +90,7 @@ Set-Clipboard -Value $schluessel
 Write-Host ""
 Gut "Fertig auf dem Server. Der Schlüssel ist jetzt in der Zwischenablage."
 Write-Host ""
-Write-Host "Letzter Schritt (im Browser auf diesem PC):" -ForegroundColor Cyan
+if ($Fuer) { Write-Host "Letzter Schritt (im Claude-Konto von $Fuer, im Browser):" -ForegroundColor Cyan } else { Write-Host "Letzter Schritt (im Browser auf diesem PC):" -ForegroundColor Cyan }
 Write-Host "  1. https://claude.ai/code öffnen, unten bei der Umgebung 'Default' auf das Zahnrad / Bearbeiten"
 Write-Host "  2. 'Network secrets' -> 'Add secret'"
 Write-Host "  3. Host bzw. Allowed websites:  api.hofertool.ch"
