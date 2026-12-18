@@ -128,7 +128,7 @@ export function AbrufAblage({ d, aussen }) {
       title="Faulhaber-PDF hierher ziehen oder wählen: Abruf (45… mit Kontrakt) kommt in den Lieferplan des Rahmens, Einzelbestellung (45… ohne Kontrakt) und Mengenkontrakt (46…) werden ein neuer Auftrag"
       onDragOver={(e) => { e.preventDefault(); setUeber(true); }} onDragLeave={() => setUeber(false)}
       onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setUeber(false); los(e.dataTransfer && e.dataTransfer.files); }}>
-      📄 {lesen ? "PDF wird gelesen …" : "Abruf-PDF hier hineinziehen"}
+      📄 {lesen ? "PDF wird gelesen …" : "Bestellung PDF hier hineinziehen"}
       <input type="file" accept=".pdf,application/pdf" multiple hidden data-abruf-datei=""
         onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; los(l); }} />
     </label>

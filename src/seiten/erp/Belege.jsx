@@ -3551,7 +3551,7 @@ function ChargeSpur({ d, charge, setSuche, neu }) {
 function AbrufHinweis({ a }) {
   return (
     <div className="erp-abruf-hinweis" data-erp-abruf-hinweis="">
-      <b>{a.neuerAuftrag ? (a.rahmen ? "Neuer Rahmenauftrag aus Mengenkontrakt" : "Neuer Auftrag aus Einzelbestellung") : "Aus Abruf-PDF"} {a.datei ? "„" + a.datei.name + "“" : ""}: noch nicht gespeichert. Bitte prüfen{a.neuerAuftrag ? " (Fälligkeit, Preis)" : ""} und speichern.</b>
+      <b>{a.neuerAuftrag ? (a.rahmen ? "Neuer Rahmenauftrag aus Mengenkontrakt" : "Neuer Auftrag aus Einzelbestellung") : "Aus Bestellung PDF"} {a.datei ? "„" + a.datei.name + "“" : ""}: noch nicht gespeichert. Bitte prüfen{a.neuerAuftrag ? " (Fälligkeit, Preis)" : ""} und speichern.</b>
       {a.zeilen.map((z, i) => (
         <div key={(z.posId || i) + z.neu.bemerkung} className="erp-abruf-hinweis__zeile">
           <div>{z.pos ? "Position " + z.pos : "Neue Position"}: {z.neu.abruf ? "auf Abruf" + (z.neu.bis ? " bis " + datumText(z.neu.bis) : "") : datumText(z.neu.termin) + " (KW " + z.neu.kw + ")"}, {mengeText(z.neu.menge)} Stk, „{z.neu.bemerkung}“
