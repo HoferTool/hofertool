@@ -31,9 +31,41 @@ export const AUS = "erklaervideos_aus";
 export const GEZEIGT = "hofer.erklaervideos.gezeigt";
 
 const VIDEOS = [
-  { id: "einfach", name: "Überblick (7 Min.)", titel: "Das HoferTool im Überblick", datei: "hofertool-einfach.mp4" },
-  { id: "technik", name: "Technik (16 Min.)", titel: "Das HoferTool: so ist es gebaut", datei: "hofertool-technik.mp4" },
+  { id: "einfach", name: "Video 1: Überblick (7½ Min.)", titel: "Video 1: Wie das HoferTool gebaut ist", datei: "hofertool-einfach.mp4",
+    text: "Der einfache Überblick für alle: Browser, Programm und Daten. Wie die Daten geschützt und gesichert sind, und was bei einem Ausfall passiert." },
+  { id: "technik", name: "Video 2: Unter der Haube (16 Min.)", titel: "Video 2: Unter der Haube", datei: "hofertool-technik.mp4",
+    text: "Für alle, die es genauer wissen wollen: der Server mit Ubuntu und Docker, die Datenbank, Cloudflare, Schlüssel und Ausweise. Dazu vier Beispiele Schritt für Schritt: Anmelden mit PIN, einen Auftrag verschieben, eine Zeichnung aufs iPad bringen, einen Lieferschein speichern." },
 ];
+
+// Infotext über den Videos (Wunsch Patrick 18. Dezember 2026: „die
+// Mitarbeiter sollen wissen, was in dem Video zu sehen ist … erklärt
+// wird, wie sicher es ist und dass es interessant ist, den Aufbau zu kennen“)
+const PUNKTE = [
+  ["Unsere Daten bleiben bei uns.", "Sie liegen auf unserem eigenen Server im Serverraum in Lohn-Ammannsegg, nicht in einer fremden Cloud."],
+  ["Ohne Anmeldung sieht niemand etwas.", "Jede Anfrage wird von der Datenbank selbst geprüft, Zeile für Zeile. Jede Person sieht nur, was sie sehen darf."],
+  ["Alles ist verschlüsselt.", "Jede Verbindung ist geschützt wie beim E-Banking. Passwörter und PINs werden nie lesbar gespeichert."],
+  ["Von aussen ist keine Tür offen.", "Der Zugang von unterwegs läuft über einen gesicherten Tunnel. Unser Server ist von aussen gar nicht sichtbar."],
+  ["Alles ist mehrfach gesichert.", "Jede Nacht wird alles gesichert, zusätzlich auf einen zweiten Server. Fällt etwas aus, ist es schnell wiederhergestellt."],
+  ["Im Haus läuft es auch ohne Internet weiter.", "Die PCs holen App und Daten direkt vom Server im Haus."],
+];
+
+function Info({ videos }) {
+  return (
+    <div className="ev-info" data-ev-info="">
+      <h3>So funktioniert unser HoferTool</h3>
+      <p>Jeden Tag arbeiten wir mit dem HoferTool: Planwand, Produktion, QS, ERP und vieles mehr. Aber was steckt eigentlich
+        dahinter? Wo liegen unsere Daten? Wer kann sie sehen? Und was passiert, wenn einmal etwas ausfällt?</p>
+      <p>Diese Fragen hören wir oft. Darum gibt es zwei kurze Videos. Es lohnt sich, sie anzuschauen: Wer weiss, wie das
+        HoferTool aufgebaut ist, versteht besser, warum es so funktioniert, wie es funktioniert. Und kann Kunden, Lieferanten
+        und Auditoren auch selbst erklären, wie wir mit Daten umgehen.</p>
+      <h4>Das Wichtigste in Kürze</h4>
+      <ul>{PUNKTE.map(([fett, rest]) => <li key={fett}><b>{fett}</b> {rest}</li>)}</ul>
+      <h4>Was ihr in den Videos seht</h4>
+      {videos.map((v) => <p key={v.id}><b>{v.titel}</b><br />{v.text}</p>)}
+      <p>Fragen? Einfach bei Patrick melden.</p>
+    </div>
+  );
+}
 
 let adressen = null;   // Promise auf [{…video, url}], ein Satz je Sitzung
 let adressenFuer = null;
@@ -78,6 +110,7 @@ function VideoFenster({ zu, videos, start }) {
           <button key={x.id} data-ev-wahl={x.id} className={"knopf knopf--klein" + (x.id === id ? " knopf--haupt" : "")}
             onClick={() => setId(x.id)}>{x.name}</button>))}</div>}
       </div>
+      <Info videos={videos} />
       {/* Kein Autostart: das Fenster kommt bei jeder Anmeldung, ein
           Video mit Ton, das von selbst losgeht, wäre in der Werkstatt lästig */}
       <video key={v.url} src={v.url} controls playsInline preload="metadata" className="kt-tutorial__video" />
@@ -138,9 +171,7 @@ export default function Erklaervideos() {
     <section className="karte neues-tutorial erklaervideos" id="db-erklaervideos">
       <div className="neues-tutorial__text">
         <h2>Erklärvideos zum HoferTool</h2>
-        <p>{videos.length > 1
-          ? "Zwei Filme: der Überblick (rund 7 Minuten) zeigt, was das HoferTool alles kann, die Technik-Fassung (rund 16 Minuten), wie es gebaut ist."
-          : "Ein kurzer Film zeigt, was das HoferTool alles kann."}</p>
+        <Info videos={videos} />
         <div className="neues-tutorial__knoepfe">
           {videos.map((v, i) => (
             <button key={v.id} className={"knopf" + (i === 0 ? " knopf--haupt" : "")} data-ev-los={v.id}
