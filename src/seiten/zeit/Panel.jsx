@@ -12,10 +12,7 @@
 // =================================================================
 import { useEffect, useRef, useState } from "react";
 import { alt } from "../../bruecke.jsx";
-import {
-  uhrzeit, dauerText, saldoRechnen, stundenVerlauf, ferienStand, abwesendeTage, feiertageEintragen, feiertageLaden,
-  tageRechnen, paareRechnen, montag, tagePlus,
-} from "../../daten/zeit.js";
+import { uhrzeit } from "../../daten/zeit.js";
 import { terminalSetzen } from "./app.js";
 import { stempelBildHolen, StempelBild, stempelBildDauer } from "./stempelBild.jsx";
 import { gesichtLesen, personFinden, kameraStarten, kameraMoeglich, lichtHinweis } from "./gesicht.js";
@@ -223,39 +220,10 @@ function useErkennung({ an, aktiv, leute, waehlen }) {
   return { video, bereit, stand, fehler, hinweis, lernen, verlernen, vergessen: () => { erkannt.current = null; }, anzahl: gesichter ? gesichter.length : 0 };
 }
 
-// Saldo am Panel ohne Stempeln (Wunsch Patrick 18. November 2026: „es
-// soll auch eine Saldoanzeige geben, ohne Kommen oder Gehen“). Die
-// Datenbank gibt nur die Daten dieser einen Person (zeit_panel_saldo),
-// gerechnet wird wie in HOFERTIME.
-async function saldoHolen(person) {
-  const [r] = await Promise.all([
-    alt.zeitlimit(alt.db.rpc("zeit_panel_saldo", { p_person: person.id }), 10000, "Saldo"),
-    feiertageLaden(),
-  ]);
-  if (r.error) throw r.error;
-  const d = r.data || {};
-  const einst = d.einst || null;
-  const stempel = d.stempel || [];
-  const ferien = d.ferien || [];
-  const buchungen = d.buchungen || [];
-  const stufen = d.stufen || [];
-  const heute = alt.isoDatum(new Date());
-  const tage = tageRechnen(paareRechnen(stempel), einst);
-  const abw = feiertageEintragen(abwesendeTage(ferien), tage);
-  const mo = alt.isoDatum(montag(new Date()));
-  let woche = 0;
-  for (let i = 0; i < 7; i++) { const t = tage.get(alt.isoDatum(tagePlus(alt.ausIso(mo), i))); woche += t ? t.minuten : 0; }
-  return {
-    saldo: saldoRechnen(einst, stempel, ferien, null, buchungen),
-    // Stundenlöhner haben kein Feriensaldo (Patrick 10. Dezember 2026)
-    ferien: einst && einst.lohnart !== "stunde" ? ferienStand(einst, abw, new Date().getFullYear(), heute, { stufen, buchungen }) : null,
-    heute: tage.get(heute) ? tage.get(heute).minuten : 0,
-    woche,
-    stunde: !!einst && einst.lohnart === "stunde",
-    // Stunden-Saldo der Stundenlöhner, läuft bis zur Auszahlung weiter (1.1162.0)
-    stunden: [...stundenVerlauf(einst, stempel, buchungen).values()].pop() ?? null,
-  };
-}
+// Kein Saldo mehr am Panel (seit 1.1306.0, Wunsch Patrick 18. Dezember
+// 2026: „Panel Eingang soll man von allen nur Kommen und Gehen machen und
+// sehen können“). Vorher zeigte „Nur Saldo ansehen“ Gleitzeit und Ferien
+// jeder Person ohne PIN; ihren Saldo sieht jede Person in HOFERTIME selbst.
 
 async function personenHolen() {
   const r = await alt.zeitlimit(alt.db.rpc("zeit_panel_personen"), 10000, "Panel");
@@ -274,14 +242,13 @@ export default function Panel() {
   const [laeuft, setLaeuft] = useState(false);
   const [suche, setSuche] = useState("");
   const [uhr, setUhr] = useState(new Date());
-  const [saldo, setSaldo] = useState(null);
   const [kamera, setKamera] = useState(kameraAn);
   const [perGesicht, setPerGesicht] = useState(false);
   // Mit Gesichtserkennung kommt zuerst die Kamera, die Namen erst mit dem
   // Knopf „Nicht mit Gesichtserkennung“ (Wunsch Patrick 18. November 2026)
   const [namen, setNamen] = useState(false);
   const erk = useErkennung({
-    an: kamera, aktiv: !wahl && !fertig && !saldo && !namen, leute,
+    an: kamera, aktiv: !wahl && !fertig && !namen, leute,
     waehlen: (p) => { setPerGesicht(true); setWahl(p); },
   });
   const kameraZuerst = erk.bereit && !erk.fehler && !namen;
@@ -297,8 +264,8 @@ export default function Panel() {
     const t = setInterval(holen, 15 * 60 * 1000);
     return () => clearInterval(t);
   }, [erk.bereit]);
-  // Nach Stempeln, Saldo oder „Nicht ich“ wieder die Kamera
-  useEffect(() => { if (wahl || fertig || saldo) setNamen(false); }, [wahl, fertig, saldo]);
+  // Nach Stempeln oder „Nicht ich“ wieder die Kamera
+  useEffect(() => { if (wahl || fertig) setNamen(false); }, [wahl, fertig]);
   // Namen ohne Tippen: nach 30 Sekunden zurück zur Kamera
   useEffect(() => {
     if (!namen) return undefined;
@@ -319,21 +286,6 @@ export default function Panel() {
     const t = setTimeout(() => setWahl(null), 20000);
     return () => clearTimeout(t);
   }, [wahl]);
-  // Saldo bleibt 15 Sekunden, dann wieder die Kacheln
-  useEffect(() => {
-    if (!saldo) return undefined;
-    const t = setTimeout(() => setSaldo(null), 15000);
-    return () => clearTimeout(t);
-  }, [saldo]);
-  async function saldoZeigen() {
-    const p = wahl;
-    setLaeuft(true);
-    const r = await saldoHolen(p).then((x) => x, (f) => ({ fehler: alt.fehlertext(f) }));
-    setLaeuft(false);
-    if (r.fehler) { alt.meldung("Saldo nicht geladen: " + r.fehler, "fehler"); return; }
-    setSaldo({ ...r, name: p.full_name });
-    setWahl(null);
-  }
   useEffect(() => {
     if (!fertig) return undefined;
     const t = setTimeout(() => { setFertig(null); setSuche(""); }, fertig.bild ? stempelBildDauer(fertig.bild, fertig.art) : 5000);
@@ -364,7 +316,7 @@ export default function Panel() {
   }
 
   const zeit = String(uhr.getHours()).padStart(2, "0") + ":" + String(uhr.getMinutes()).padStart(2, "0");
-  const listeSicht = !fertig && !saldo && !wahl && !kameraZuerst;
+  const listeSicht = !fertig && !wahl && !kameraZuerst;
   const sucheKlein = suche.trim().toLowerCase();
   const listeAlle = (leute || []).filter((p) => !sucheKlein || String(p.full_name || "").toLowerCase().includes(sucheKlein));
   const [kachelRef, kachelStil, kachelPasst] = useKachelMass(listeSicht ? listeAlle.length : 0);
@@ -380,32 +332,6 @@ export default function Panel() {
           <button className="knopf knopf--haupt" onClick={() => setFertig(null)}>Fertig</button>
         </div>
       </div>);
-  } else if (saldo) {
-    inhalt = (
-      <section className="ze-panel ze-panel--wahl" id="ze-panel-saldo">
-        <div className="ze-panel__person">{saldo.name}</div>
-        <div className="ze-panel__werte">
-          {saldo.saldo && <div className="ze-panel__wert">
-            <span>Gleitzeit</span>
-            <b className={saldo.saldo.min < 0 ? "ze-minus" : "ze-plus"} id="ze-panel-gleitzeit">{dauerText(saldo.saldo.min)}</b>
-          </div>}
-          {saldo.ferien && <div className="ze-panel__wert">
-            <span>Ferien übrig {new Date().getFullYear()}</span>
-            <b id="ze-panel-ferien">{alt.zahlText(saldo.ferien.rest)} Tage</b>
-            <span className="klein">bezogen {saldo.ferien.bezogen} · geplant {saldo.ferien.geplant}</span>
-          </div>}
-          {saldo.stunden != null && <div className="ze-panel__wert">
-            <span>Stunden-Saldo</span>
-            <b id="ze-panel-stunden">{dauerText(saldo.stunden)}</b>
-            <span className="klein">noch nicht ausbezahlt</span>
-          </div>}
-          <div className="ze-panel__wert"><span>Heute</span><b>{dauerText(saldo.heute)}</b></div>
-          <div className="ze-panel__wert"><span>Diese Woche</span><b>{dauerText(saldo.woche)}</b></div>
-        </div>
-        <div className="ze-panel__nach">
-          <button className="knopf knopf--haupt" id="ze-panel-saldo-zu" onClick={() => setSaldo(null)}>Fertig</button>
-        </div>
-      </section>);
   } else if (wahl) {
     const da = wahl.da;
     inhalt = (
@@ -418,7 +344,6 @@ export default function Panel() {
         <div className="ze-panel__nach">
           <button className="knopf" onClick={() => stempeln(da ? "kommen" : "gehen")} disabled={laeuft}>
             Doch {da ? "Kommen" : "Gehen"}</button>
-          <button className="knopf" id="ze-panel-saldo-knopf" onClick={saldoZeigen} disabled={laeuft}>Nur Saldo ansehen</button>
           <button className="knopf" id="ze-panel-weg" onClick={() => setWahl(null)}>Nicht ich, zurück</button>
         </div>
       </section>);

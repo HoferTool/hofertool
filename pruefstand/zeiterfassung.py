@@ -339,7 +339,7 @@ with sync_playwright() as p:
     pruefe(not pf, "keine Fehler im Browser: %s" % pf)
     br.close()
 
-    # Stempel-Panel: Person antippen, Kommen, Saldo ansehen
+    # Stempel-Panel: Person antippen, Kommen (Saldo gibt es dort seit 1.1306.0 nicht mehr)
     leute = [{"id": "u1", "full_name": "Patrick Ruch", "bild_url": None, "da": False, "seit": None},
              {"id": "u2", "full_name": "Anna Beispiel", "bild_url": None, "da": True, "seit": iso(heute.isoformat(), "07:10:00")}]
     saldo = {"einst": EINST[0], "stempel": STEMPEL, "ferien": FERIEN, "buchungen": [], "stufen": []}
@@ -367,12 +367,10 @@ with sync_playwright() as p:
     pruefe(pg.inner_text("#ze-panel-knopf") == "Gehen", "Anna ist da → Knopf Gehen")
     pg.click("#ze-panel-weg"); pg.click("[data-ze-panel='u1']"); pg.wait_for_selector("#ze-panel-knopf")
     pg.screenshot(path=BILD + "/zeit-panel-wahl.png")
-    pg.click("#ze-panel-saldo-knopf"); pg.wait_for_selector("#ze-panel-saldo")
-    pruefe(pg.locator("#ze-panel-gleitzeit").count() == 1 and pg.locator("#ze-panel-ferien").count() == 1, "Saldo am Panel: " + pg.inner_text("#ze-panel-saldo").replace("\n", " "))
-    st = [x for x in pg.evaluate("() => TEST.protokoll") if x.get("art") == "rpc" and x.get("name") == "zeit_panel_stempeln"]
-    pruefe(not st, "Saldo ansehen stempelt nicht")
-    pg.screenshot(path=BILD + "/zeit-panel-saldo.png")
-    pg.click("#ze-panel-saldo-zu"); pg.click("[data-ze-panel='u1']"); pg.click("#ze-panel-knopf"); pg.wait_for_selector("#ze-bestaetigt")
+    # 1.1306.0: am Panel nur Kommen und Gehen, kein Saldo (Patrick 18. Dezember 2026)
+    pruefe(pg.locator("#ze-panel-saldo-knopf").count() == 0, "Panel ohne Knopf Saldo ansehen")
+    pruefe("Saldo" not in pg.inner_text(".ze-panel-rahmen"), "Panel zeigt keinen Saldo")
+    pg.click("#ze-panel-knopf"); pg.wait_for_selector("#ze-bestaetigt")
     st = [x for x in pg.evaluate("() => TEST.protokoll") if x.get("art") == "rpc" and x.get("name") == "zeit_panel_stempeln"]
     pruefe(len(st) == 1 and st[0]["args"] == {"p_person": "u1", "p_art": "kommen"}, "Panel stempelt Kommen")
     pruefe(pg.locator(".ze-bestaetigt__haken").count() == 1 and pg.locator("[data-ze-stempelbild]").count() == 0, "Patrick: Haken ohne Animation")
