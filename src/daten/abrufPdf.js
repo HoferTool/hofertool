@@ -15,7 +15,7 @@ export const isoAus = (s) => {
 };
 
 // zeilen: Textzeilen aller Seiten (Seiten hintereinander)
-// Ergebnis: { bestellnr, datum, liefertermin, positionen: [{ pos, material, bezeichnung, menge, einheit,
+// Ergebnis: { bestellnr, datum, liefertermin, zeichen, ansprech, kontrakt (Mengenkontrakt = Rahmen), laufzeitEnde, positionen: [{ pos, material, bezeichnung, menge, einheit,
 //   preis, pe, zeichnung, index, kontrakt, kontraktPos, offen, termin }] }
 export function abrufLesen(zeilen) {
   const z = zeilen.map((s) => String(s || "").replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -28,7 +28,15 @@ export function abrufLesen(zeilen) {
     if (!r.bestellnr && /Bestellnummer\s+Datum/.test(s) && (m = (z[i + 1] || "").match(/(\d{6,})\s+(\d{1,2}\.\d{1,2}\.\d{4})/))) { r.bestellnr = m[1]; r.datum = r.datum || isoAus(m[2]); }
     if (!r.datum && (m = s.match(/(?:^|\s)Datum\s+(\d{1,2}\.\d{1,2}\.\d{4})/))) r.datum = isoAus(m[1]);
     if (!r.liefertermin && (m = s.match(/Liefertermin:?\s+(\d{1,2}\.\d{1,2}\.\d{4})/))) r.liefertermin = isoAus(m[1]);
+    // „Ihr Zeichen“ ist immer die Ansprechpartner/in (Patrick 18. Dezember 2026), z. B. „Planning 1“ oder „Mr. Bevilacqua“
+    if (!r.ansprech && (m = s.match(/Ansprechpartner(?:\/in)?:?\s+(.+)$/i))) r.ansprech = m[1].trim();
+    // Rahmen von Faulhaber: „Mengenkontrakt“ mit Laufzeit (Einkaufskontrakt 4600021270, Patrick 18. Dezember 2026)
+    if (/^Mengenkontrakt\b|\bMengenkontrakt$/.test(s)) r.kontrakt = true;
+    if (!r.laufzeitEnde && (m = s.match(/Laufzeitende:?\s+(\d{1,2}\.\d{1,2}\.\d{4})/))) r.laufzeitEnde = isoAus(m[1]);
   }
+  // Faulhaber-Nummern: 46… = Mengenkontrakt (Rahmen), 45… = Bestellung (Abruf oder Einzelbestellung)
+  if (/^46\d{8}$/.test(r.bestellnr)) r.kontrakt = true;
+  r.zeichen = r.ansprech || "";
   // Positionen: eine Zeile beginnt mit der 5-stelligen Pos. (00010) und der Materialnummer
   let p = null;
   const fertig = () => { if (p) r.positionen.push(p); p = null; };

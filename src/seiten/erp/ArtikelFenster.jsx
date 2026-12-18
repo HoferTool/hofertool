@@ -582,7 +582,7 @@ function ReklamationenReiter({ a }) {
 // Zeichnung der HOCO Nr. (hoco_parts.zeichnung_url, dieselbe wie auf der
 // Planwand), Wunsch Patrick 25. November 2026: „zeichnung??“
 const istBild = (u) => /\.(png|jpe?g|gif|webp)(\?|$)/i.test(u || "");
-function ZeichnungVorschau({ nr, titel, gross }) {
+export function ZeichnungVorschau({ nr, titel, gross }) {
   const [url, setUrl] = useState(undefined);
   useEffect(() => {
     let weg = false;

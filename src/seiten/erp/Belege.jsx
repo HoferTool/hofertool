@@ -642,24 +642,25 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos, abruf }) {
   // kommen beim nächsten Druck NICHT von selbst mit, nur die gerade hineingezogenen (abBest).
   const [abGesp, setAbGesp] = useState({ liste: [], fehlt: false });
   const [abGespOffen, setAbGespOffen] = useState(false);
-  const abGespLaden = async () => {
-    if (!b || b.typ !== "auftrag" || (alt.istExtern && alt.istExtern())) return;
+  // beleg: beim neuen Auftrag aus einer Einzelbestellung (seit 1.1305.0) gibt es b erst nach dem Speichern
+  const abGespLaden = async (beleg = b) => {
+    if (!beleg || beleg.typ !== "auftrag" || (alt.istExtern && alt.istExtern())) return;
     try {
-      const r = await alt.zeitlimit(alt.db.from("erp_beleg_dateien").select("*").eq("beleg_id", b.id).order("erstellt_am"), 15000, "Bestellungen laden");
+      const r = await alt.zeitlimit(alt.db.from("erp_beleg_dateien").select("*").eq("beleg_id", beleg.id).order("erstellt_am"), 15000, "Bestellungen laden");
       if (r.error) throw r.error;
       setAbGesp({ liste: r.data || [], fehlt: false });
     } catch (f) { setAbGesp({ liste: [], fehlt: fehltBelegDateien(f) }); }
   };
   useEffect(() => { abGespLaden(); }, [b && b.id]);
-  const abBestAblegen = async (dateien) => {
+  const abBestAblegen = async (dateien, beleg = b) => {
     let gut = 0;
     for (const f of dateien) {
-      const pfad = "erp/bestellungen/" + String(b.nr || b.id).replace(/[^\w-]/g, "") + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".pdf";
+      const pfad = "erp/bestellungen/" + String(beleg.nr || beleg.id).replace(/[^\w-]/g, "") + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".pdf";
       try {
         const r = await alt.zeitlimit(alt.db.storage.from("zeichnungen").upload(pfad, f, { contentType: "application/pdf", upsert: false }), 120000, "Bestellung ablegen");
         if (r.error) throw r.error;
         const url = alt.db.storage.from("zeichnungen").getPublicUrl(pfad).data.publicUrl;
-        const ein = await alt.zeitlimit(alt.db.from("erp_beleg_dateien").insert({ beleg_id: b.id, art: "bestellung", name: f.name || "Bestellung.pdf", url, pfad,
+        const ein = await alt.zeitlimit(alt.db.from("erp_beleg_dateien").insert({ beleg_id: beleg.id, art: "bestellung", name: f.name || "Bestellung.pdf", url, pfad,
           erstellt_von: (alt.meinName && alt.meinName()) || null }).select("*").single(), 15000, "Bestellung speichern");
         if (ein.error) {
           // Ohne Zeile bliebe die Datei verwaist in der Ablage
@@ -674,7 +675,7 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos, abruf }) {
         break;
       }
     }
-    if (gut) abGespLaden();
+    if (gut) abGespLaden(beleg);
   };
   const abGespWeg = async (x) => {
     if (!(await alt.nachfragen({ titel: "Löschen", gefahr: true, bestaetigen: "Löschen", text: "Bestellung „" + (x.name || "") + "“ beim Auftrag löschen?" }))) return;
@@ -772,7 +773,8 @@ function BelegFenster({ start, id, vorlage, aussen, zu, fokusPos, abruf }) {
     }
     alt.meldung(t.name + " " + bel.nr + " gespeichert.", "gut");
     // Das Abruf-PDF erst jetzt dauerhaft als Bestellung beim Auftrag ablegen (beim Abbrechen nicht)
-    if (abrufDatei.current && b) { const f = abrufDatei.current; abrufDatei.current = null; setAbrufHinweis(null); abBestAblegen([f]); }
+    // Beim neuen Auftrag aus einer Einzelbestellung (seit 1.1305.0) mit dem eben angelegten Beleg
+    if (abrufDatei.current && typ === "auftrag") { const f = abrufDatei.current; abrufDatei.current = null; setAbrufHinweis(null); abBestAblegen([f], bel); }
     // Erst frisch laden, dann Ansicht: sonst zeigt die Ansicht einen neuen Beleg, den sie noch nicht kennt.
     // Gespeichert ist aber schon: klappt das Nachladen nicht, geht ein bestehender Beleg trotzdem
     // in die Ansicht zurück (sonst blieb er im Bearbeiten stehen, Patrick 9. Dezember 2026)
@@ -1901,7 +1903,7 @@ function LieferplanAnsicht({ d, aussen, b, p, zeilen, setZeilen, typ, ohneMenge,
             </tbody>
           </table></div>
           <div className="gf-zeile gf-knoepfe">
-            {/* Lieferplan wie im Gewatec drucken (seit 1.1304.0, Patrick 18. Dezember 2026), nur bei Aufträgen */}
+            {/* Lieferplan wie im Gewatec drucken (seit 1.1305.0, Patrick 18. Dezember 2026), nur bei Aufträgen */}
             {typ !== "bestellung" && <button type="button" className="knopf knopf--klein" data-erp-lp-drucken="" title="Lieferplan wie im Gewatec drucken"
               onClick={() => lpDrucken(d, p, { b, zeilen, verteilt, lieferungen, plaetze, lager: lpLagerTotal(d, p),
                 summen: { rueck, geliefert: gesamt, offen: offenSumme, bestellt: summe, ueber: gesamt - faelligBis } })}>🖨 Lieferplan drucken</button>}
@@ -3549,10 +3551,10 @@ function ChargeSpur({ d, charge, setSuche, neu }) {
 function AbrufHinweis({ a }) {
   return (
     <div className="erp-abruf-hinweis" data-erp-abruf-hinweis="">
-      <b>Aus Abruf-PDF {a.datei ? "„" + a.datei.name + "“" : ""}: noch nicht gespeichert. Bitte prüfen und speichern.</b>
-      {a.zeilen.map((z) => (
-        <div key={z.posId + z.neu.bemerkung} className="erp-abruf-hinweis__zeile">
-          <div>Position {z.pos}: {datumText(z.neu.termin)} (KW {z.neu.kw}), {mengeText(z.neu.menge)} Stk, „{z.neu.bemerkung}“
+      <b>{a.neuerAuftrag ? (a.rahmen ? "Neuer Rahmenauftrag aus Mengenkontrakt" : "Neuer Auftrag aus Einzelbestellung") : "Aus Abruf-PDF"} {a.datei ? "„" + a.datei.name + "“" : ""}: noch nicht gespeichert. Bitte prüfen{a.neuerAuftrag ? " (Fälligkeit, Preis)" : ""} und speichern.</b>
+      {a.zeilen.map((z, i) => (
+        <div key={(z.posId || i) + z.neu.bemerkung} className="erp-abruf-hinweis__zeile">
+          <div>{z.pos ? "Position " + z.pos : "Neue Position"}: {z.neu.abruf ? "auf Abruf" + (z.neu.bis ? " bis " + datumText(z.neu.bis) : "") : datumText(z.neu.termin) + " (KW " + z.neu.kw + ")"}, {mengeText(z.neu.menge)} Stk, „{z.neu.bemerkung}“
             {z.abrufVorher != null ? " · auf Abruf " + mengeText(z.abrufVorher) + " → " + mengeText(z.abrufNachher) : ""}</div>
           <div data-erp-abruf-index={z.indexPdf && z.indexPdf.toUpperCase() !== String(z.indexWir || "").toUpperCase() ? "anders" : "gleich"}>
             Index: PDF {z.indexPdf || "–"}, Auftrag {z.indexWir || "–"} {z.indexPdf && z.indexPdf.toUpperCase() === String(z.indexWir || "").toUpperCase() ? "✓" : ""}</div>

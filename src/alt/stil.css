@@ -20647,3 +20647,18 @@ body.dunkel .erp-abruf-pdf--ueber { background: #24476b; }
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
   mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
 .ib-band--flach .ib-band__was { max-width: 360px; }
+
+/* 1.1305.0 Faulhaber-Einzelbestellung / Mengenkontrakt: Fenster mit Artikel, Index-Check, früheren Aufträgen */
+.erp-einzel { margin: 0 0 16px; padding: 12px 14px; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.erp-einzel__oben { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.erp-einzel__angaben { flex: 1 1 360px; min-width: 0; display: grid; gap: 6px; }
+.erp-einzel__angaben h3 { margin: 0; font-size: 1.05rem; }
+.erp-einzel__zeichnung { flex: 0 1 340px; min-width: 0; max-width: 100%; }
+.erp-einzel__zeichnung .erp-zvorschau { height: 240px; }
+.erp-einzel__index { padding: 6px 10px; border-radius: 6px; font-size: 1.05rem; }
+.erp-einzel__index--gut { background: #e3f4e6; color: #17602a; }
+.erp-einzel__index--rot { background: #fde4e1; color: #b3261e; }
+.erp-einzel h4 { margin: 14px 0 6px; }
+body.dunkel .erp-einzel { background: #1d2733; }
+body.dunkel .erp-einzel__index--gut { background: #1f3b26; }
+body.dunkel .erp-einzel__index--rot { background: #4a1f1c; }

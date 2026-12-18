@@ -10,11 +10,18 @@
 //  von „auf Abruf“ abgezogen, PDF als Bestellung angehängt, oben die Prüfung
 //  (Index, Zeichnung, Preis, offene Menge). Gespeichert wird erst mit Speichern.
 // =================================================================
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { kalkulationVonAussen } from "../Kalkulation.jsx";
+import { kalkPreiseText } from "../../daten/kalkulation.js";
+import { erpBereichDarf } from "../../daten/erpRechte.js";
 import { alt } from "../../bruecke.jsx";
-import { mengeText, kwText, posIdx, posPe, identNr, zahl, partnerText } from "../../daten/erp.js";
+import { mengeText, kwText, posIdx, posPe, identNr, zahl, partnerText, artikelText } from "../../daten/erp.js";
 import { abrufLesen, abrufBemerkung, abrufSchonDa, abrufEinfuegen } from "../../daten/abrufPdf.js";
-import { belegOeffnen } from "./Belege.jsx";
+import { belegOeffnen, belegStand } from "./Belege.jsx";
+import { fensterOeffnen } from "../../teile/Fenster.jsx";
+import { GFenster, KF, GTabelle } from "./Stamm.jsx";
+import { ZeichnungVorschau } from "./ArtikelFenster.jsx";
+import { datumText } from "../../daten/erp.js";
 
 
 const nurZiffern = (s) => String(s || "").replace(/\D/g, "");
@@ -112,7 +119,7 @@ export function AbrufAblage({ d, aussen }) {
   const los = async (liste) => { setLesen(true); try { await abrufPdfLesen(d, aussen, liste); } finally { setLesen(false); } };
   return (
     <label className={"erp-abruf-pdf" + (ueber ? " erp-abruf-pdf--ueber" : "")} data-abruf-ablage="" data-ohne-korb=""
-      title="Abruf-Bestellung von Faulhaber (PDF) hierher ziehen oder wählen: die Fälligkeit kommt in den Lieferplan des Rahmenauftrags"
+      title="Faulhaber-PDF hierher ziehen oder wählen: Abruf (45… mit Kontrakt) kommt in den Lieferplan des Rahmens, Einzelbestellung (45… ohne Kontrakt) und Mengenkontrakt (46…) werden ein neuer Auftrag"
       onDragOver={(e) => { e.preventDefault(); setUeber(true); }} onDragLeave={() => setUeber(false)}
       onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setUeber(false); los(e.dataTransfer && e.dataTransfer.files); }}>
       📄 {lesen ? "PDF wird gelesen …" : "Abruf-PDF hier hineinziehen"}
@@ -132,6 +139,11 @@ export async function abrufPdfLesen(d, aussen, liste) {
       if (!r.positionen.length) { alt.meldung(f.name + ": keine Bestellposition im PDF gefunden.", "fehler"); continue; }
       zeilen = r.positionen.map((ap) => pruefen(d, r, ap, f.name));
     } catch (e) { alt.meldung(f.name + ": PDF nicht lesbar: " + alt.fehlertext(e), "fehler"); continue; }
+    // Einzelbestellung ohne „Abruf zu Kontrakt“ (seit 1.1305.0): eigenes Fenster mit Artikel,
+    // früheren Aufträgen und Index-Abgleich, von dort „Auftrag erstellen“
+    const einzeln = zeilen.filter((z) => !z.ap.kontrakt || z.r.kontrakt);
+    if (einzeln.length) einzelOeffnen(d, aussen, f, einzeln[0].r, einzeln.map((z) => z.ap));
+    zeilen = zeilen.filter((z) => z.ap.kontrakt && !z.r.kontrakt);
     const ohne = zeilen.filter((z) => !z.b || z.schonDa);
     ohne.forEach((z) => alt.meldung(f.name + (z.ap.pos ? " Pos. " + z.ap.pos : "") + ": " + z.rot.join(", "), z.schonDa ? "warn" : "fehler"));
     // Je Auftrag ein Fenster, mit allen Positionen dieses PDFs
@@ -145,4 +157,186 @@ export async function abrufPdfLesen(d, aussen, liste) {
       });
     }
   }
+}
+
+// =================================================================
+//  EINZELBESTELLUNG OHNE RAHMEN (seit 1.1305.0)
+//  Patrick 18. Dezember 2026: „es gibt von faulhaber auch einzelbestellungen,
+//  welche nicht auf einen rahmen lauten. wenn ich so eine hineinziehe, möchte
+//  ich, dass ein fenster aufgeht, wo ich sehe um welchen artikel es sich
+//  handelt, und welche früheren aufträge bestehen. mach auch gleich einen
+//  index check. ich will dann sagen können: auftrag erstellen. eröffne mir dann
+//  den auftrag, befülle die fälligkeit und lass den lieferplan offen, damit ich
+//  ändern kann. die bestellung auch gleich anhängen.“
+//  Vorbild: Auftrag 2026007133 aus PO 4501079989 (Kunde, Bestelldatum, Ihre
+//  Bestellung, Ihr Zeichen, Preis pro Stk, eine Fälligkeit ohne Bemerkung).
+// =================================================================
+
+// Hofer-Artikel zur Material-/Zeichnungsnummer des Kunden; bei mehreren der mit passendem Index zuerst
+export function artikelZurBestellung(d, ap) {
+  const l = d.artikel.filter((a) => a.art === "hofer" && a.aktiv !== false && [identNr(a), a.zeichnung, (a.daten || {}).ident].filter(Boolean)
+    .some((n) => gleich(n, ap.material) || (ap.zeichnung && gleich(n, ap.zeichnung))));
+  return l.sort((x, y) => (gleich(y.idx, ap.index) ? 1 : 0) - (gleich(x.idx, ap.index) ? 1 : 0) || (gleich(identNr(y), ap.material) ? 1 : 0) - (gleich(identNr(x), ap.material) ? 1 : 0));
+}
+
+// Alle Auftragspositionen dieses Artikels, neueste zuerst
+function fruehereAuftraege(d, a) {
+  if (!a) return [];
+  const l = [];
+  for (const b of d.belege) {
+    if (b.typ !== "auftrag") continue;
+    for (const p of d.posJe.get(b.id) || []) if (p.artikel_id === a.id) l.push({ b, p });
+  }
+  return l.sort((x, y) => String(y.b.datum || "").localeCompare(String(x.b.datum || "")) || String(y.b.nr).localeCompare(String(x.b.nr)));
+}
+
+// Kunde: der des letzten Auftrags dieses Artikels, sonst der Kunde am Artikel, sonst ein Kunde „Faulhaber“
+function kundeFuer(d, a, frueher) {
+  if (frueher.length && frueher[0].b.partner_id) return frueher[0].b.partner_id;
+  if (a && a.kunde_id) return a.kunde_id;
+  const f = d.partner.find((x) => x.art === "kunde" && x.aktiv !== false && /faulhaber/i.test(x.name || ""));
+  return f ? f.id : "";
+}
+
+// Preis wie im Vorbild pro Stk (656,00 / 100 → 6.56); geht das nicht glatt auf 4 Stellen, bleibt die PE des PDFs
+export function preisProStk(ap) {
+  const pe = ap.pe || 1, je = ap.preis / pe;
+  if (pe === 1 || Math.abs(Math.round(je * 10000) - je * 10000) < 1e-6) return { preis: Math.round(je * 10000) / 10000, pe: 1 };
+  return { preis: ap.preis, pe };
+}
+
+function einzelOeffnen(d, aussen, datei, r, positionen) {
+  fensterOeffnen((zu) => <EinzelFenster d={d} aussen={aussen || (() => {})} datei={datei} r={r} positionen={positionen} zu={zu} />);
+}
+
+function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
+  // Je Position der gewählte Artikel (bei mehreren Treffern wählbar)
+  const [wahl, setWahl] = useState(() => positionen.map((ap) => (artikelZurBestellung(d, ap)[0] || {}).id || ""));
+  const schon = d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert" && nurZiffern((b.daten || {}).ihre_nr) === nurZiffern(r.bestellnr));
+  const infos = positionen.map((ap, i) => {
+    const kand = artikelZurBestellung(d, ap);
+    const a = d.artikelMap.get(wahl[i]) || null;
+    const frueher = fruehereAuftraege(d, a);
+    return { ap, kand, a, frueher };
+  });
+  const fehlt = infos.some((x) => !x.a);
+  const rahmen = !!r.kontrakt;
+  const kunde = d.partnerMap.get(kundeFuer(d, infos[0] && infos[0].a, (infos[0] && infos[0].frueher) || []));
+
+  const erstellen = () => {
+    if (fehlt) { alt.meldung("Zu jeder Position braucht es einen Artikel.", "warn"); return; }
+    const pos = infos.map(({ ap, a }) => {
+      const pr = preisProStk(ap);
+      const termin = rahmen ? "" : ap.termin || r.liefertermin || "";
+      // Mengenkontrakt: die ganze Menge „auf Abruf“ bis Laufzeitende (Patrick: „setzte die gesamtmenge auf abruf“)
+      const lp = rahmen ? { termin: "", kw: "", abruf: true, bis: r.laufzeitEnde || "", menge: ap.menge, bemerkung: "" }
+        : { termin, kw: termin ? kwText(termin) : "", menge: ap.menge, bemerkung: "" };
+      return { artikel_id: a.id, text: "", menge: ap.menge, einheit: a.einheit || "Stk", preis: pr.preis, termin, termin_kw: "",
+        daten: { pe: pr.pe, idx: a.idx || "", abrufe: [lp] } };
+    });
+    const vorlage = { typ: "auftrag", art: rahmen ? "rahmen" : "einzel", partner_id: kunde ? kunde.id : "", status: "offen",
+      daten: { ihre_nr: r.bestellnr, ihre_datum: r.datum || "", ...(r.zeichen ? { zeichen: r.zeichen } : {}) }, positionen: pos };
+    zu();
+    belegOeffnen(d, aussen, null, vorlage, null, {
+      datei, neuerAuftrag: true, rahmen,
+      zeilen: infos.map(({ ap, a }) => ({ pos: 0, neu: rahmen ? { abruf: true, bis: r.laufzeitEnde || "", menge: ap.menge, bemerkung: "" }
+        : { termin: ap.termin || r.liefertermin, kw: kwText(ap.termin || r.liefertermin), menge: ap.menge, bemerkung: "" },
+        rot: [], gelb: [], indexPdf: ap.index, indexWir: a.idx || "" })),
+    });
+  };
+
+  return (
+    <GFenster titel={(rahmen ? "Mengenkontrakt " + r.bestellnr + " (neuer Rahmenauftrag)" : "Einzelbestellung " + r.bestellnr + " (ohne Rahmen)")} zu={zu} attr={{ "data-erp-einzel": r.bestellnr }}
+      kopf={<>
+        <KF label="Bestellung" nurLesen wert={<b>{r.bestellnr}</b>} />
+        <KF label="Bestelldatum" nurLesen wert={datumText(r.datum)} />
+        <KF label="Kunde" nurLesen wert={kunde ? partnerText(kunde) : <span className="erp-abruf-hinweis--rot">nicht gefunden, im Auftrag wählen</span>} />
+        <KF label="Ihr Zeichen" nurLesen wert={r.zeichen || "–"} />
+        {rahmen && <KF label="Laufzeit bis" nurLesen wert={datumText(r.laufzeitEnde)} />}
+        <KF label="PDF" nurLesen wert={datei.name} />
+      </>}
+      fuss={<>
+        <button className="knopf knopf--still" data-nein="" onClick={zu}>Abbrechen</button>
+        <button className="knopf knopf--haupt" data-erp-einzel-erstellen="" disabled={fehlt} onClick={erstellen}>{rahmen ? "Rahmenauftrag erstellen" : "Auftrag erstellen"}</button>
+      </>}>
+      {schon.length > 0 && <div className="erp-abruf-hinweis" data-erp-einzel-schon="">
+        <div className="erp-abruf-hinweis--rot">✕ Diese Bestellung steht schon in {schon.map((b) => "Auftrag " + b.nr).join(", ")}.</div>
+        {schon.map((b) => <button key={b.id} className="knopf knopf--klein" onClick={() => { zu(); belegOeffnen(d, aussen, b); }}>Auftrag {b.nr} öffnen</button>)}
+      </div>}
+      {infos.map(({ ap, kand, a, frueher }, i) => {
+        const idxGleich = a && gleich(ap.index, a.idx);
+        const pr = preisProStk(ap);
+        const letzter = frueher[0];
+        const preisAlt = letzter ? zahl(letzter.p.preis) / (posPe(letzter.p) || 1) : null;
+        const indexe = ((a && a.daten && a.daten.indexe) || []).map((x) => x.idx).filter(Boolean);
+        return (
+          <div key={i} className="erp-einzel" data-erp-einzel-pos={ap.pos}>
+            <div className="erp-einzel__oben">
+              <div className="erp-einzel__angaben">
+                <h3>Pos. {ap.pos}: {ap.material} · {ap.bezeichnung}</h3>
+                <div>Menge <b>{mengeText(ap.menge)} {ap.einheit === "ST" ? "Stk" : ap.einheit}</b>{rahmen ? <> · auf Abruf bis <b>{datumText(r.laufzeitEnde)}</b></>
+                  : <> · Liefertermin <b>{datumText(ap.termin || r.liefertermin)}</b> (KW {kwText(ap.termin || r.liefertermin)})</>}
+                  {" "}· Preis <b>{ap.preis} {ap.waehrung || "CHF"}</b>{ap.pe > 1 ? " / " + ap.pe + " Stk" : " / Stk"}{pr.pe === 1 && ap.pe > 1 ? " = " + pr.preis + " pro Stk" : ""}</div>
+                {kand.length > 1 && <label className="klein">Artikel:{" "}
+                  <select value={wahl[i]} data-erp-einzel-artikel="" onChange={(e) => setWahl((w) => w.map((x, j) => (j === i ? e.target.value : x)))}>
+                    {kand.map((k) => <option key={k.id} value={k.id}>{artikelText(k)}</option>)}
+                  </select></label>}
+                {a ? <div className="erp-einzel__artikel" data-erp-einzel-gefunden="">
+                  <div>Artikel <b>{a.nr}</b> · {a.bezeichnung || ""}</div>
+                  <div>Zeichnung {a.zeichnung || "–"} · Ident-Nr. Kunde {identNr(a) || "–"}</div>
+                </div> : <div className="erp-abruf-hinweis--rot" data-erp-einzel-gefunden="nein">✕ Kein Hofer-Artikel mit Ident-Nr. oder Zeichnung {ap.material}{ap.zeichnung && ap.zeichnung !== ap.material ? " / " + ap.zeichnung : ""}. Zuerst den Artikel anlegen.</div>}
+                {a && <div className={"erp-einzel__index " + (idxGleich ? "erp-einzel__index--gut" : "erp-einzel__index--rot")} data-erp-abruf-index={idxGleich ? "gleich" : "anders"}>
+                  Index-Check: PDF <b>{ap.index || "–"}</b>, Artikel <b>{a.idx || "–"}</b> {idxGleich ? "✓ gleich" : "✕ anders"}
+                  {indexe.length > 0 && <span className="klein"> · frühere Indexe {indexe.join(", ")}</span>}</div>}
+                {a && ap.zeichnung && a.zeichnung && !gleich(ap.zeichnung, a.zeichnung) && <div className="erp-abruf-hinweis--gelb">! Zeichnung: PDF {ap.zeichnung}, Artikel {a.zeichnung}</div>}
+                {preisAlt != null && Math.abs(preisAlt - ap.preis / (ap.pe || 1)) > 0.00005 && <div className="erp-abruf-hinweis--gelb">! Preis: letzter Auftrag {letzter.b.nr} {Math.round(preisAlt * 10000) / 10000} pro Stk, PDF {Math.round(ap.preis / (ap.pe || 1) * 10000) / 10000} pro Stk</div>}
+              </div>
+              {a && a.nr && <div className="erp-einzel__zeichnung"><ZeichnungVorschau nr={a.nr} titel={a.nr} /></div>}
+            </div>
+            {a && !rahmen && <KalkListe nr={a.nr} />}
+            {a && <>
+              <h4>Frühere Aufträge ({frueher.length})</h4>
+              <GTabelle name="erp-einzel-frueher" leer="Noch kein Auftrag mit diesem Artikel."
+                kopf={["Auftrag", "Datum", "Ihre Bestellung", "Art", "Index", "Menge", "Preis pro Stk", "Termin", "Stand"]} rechts={[5, 6]}
+                zeilen={frueher.slice(0, 50).map(({ b, p }) => {
+                  const st = belegStand(d, b);
+                  return { key: p.id, klick: () => belegOeffnen(d, aussen, b),
+                    zellen: [b.nr, datumText(b.datum), (b.daten || {}).ihre_nr || "", b.art === "rahmen" ? "Rahmen" : "Einzel", posIdx(d, p) || "",
+                      mengeText(p.menge), String(Math.round(zahl(p.preis) / (posPe(p) || 1) * 10000) / 10000), p.termin ? datumText(p.termin) : "",
+                      <span className={"erp-schild " + st[1]}>{st[0]}</span>] };
+                })} />
+            </>}
+          </div>);
+      })}
+    </GFenster>
+  );
+}
+
+// Kalkulationen zum Artikel (seit 1.1305.0, Patrick 18. Dezember 2026: „bei einzelbestellungen kannst du
+// mir auch gleich die liste der bestehenden kalkulationen anzeigen, wenn ich auf eine draufklicke, öffnet
+// sie sich“). Dieselbe Abfrage wie im Artikelfenster an der Artikel-Nr.
+function KalkListe({ nr }) {
+  const darf = erpBereichDarf("kalk");
+  const [l, setL] = useState(null);
+  useEffect(() => {
+    if (!nr || !darf) return undefined;
+    let weg = false;
+    alt.zeitlimit(alt.db.from("kalkulationen").select("id, nr, kunde, artikel, geaendert_am, vorschau")
+      .ilike("artikel", "%" + nr + "%").order("geaendert_am", { ascending: false }).limit(100), 10000, "Kalkulationen")
+      .then((r) => { if (!weg) setL(r.error ? { fehler: r.error } : r.data || []); }, (f) => { if (!weg) setL({ fehler: f }); });
+    return () => { weg = true; };
+  }, [nr, darf]);
+  if (!darf) return null;
+  const liste = Array.isArray(l) ? l : [];
+  return (<>
+    <h4>Kalkulationen ({l ? liste.length : "…"})</h4>
+    {!l ? <div className="klein">Kalkulationen werden geladen …</div>
+      : l.fehler ? <div className="erp-abruf-hinweis--gelb">! Kalkulationen nicht ladbar: {alt.fehlertext ? alt.fehlertext(l.fehler) : String(l.fehler)}</div>
+        : <div data-erp-einzel-kalk=""><GTabelle name="erp-einzel-kalk" leer={"Keine Kalkulation zu " + nr + "."}
+          kopf={["Kalkulation", "Kunde", "Artikel", "Geändert", "Preise"]}
+          zeilen={liste.map((k) => ({ key: k.id, klick: () => {
+            window.dispatchEvent(new CustomEvent("hofer-erp-reiter", { detail: "kalk" }));
+            kalkulationVonAussen(k.id);
+          }, zellen: [k.nr || "ohne Nr.", k.kunde || "", k.artikel || "", k.geaendert_am ? datumText(k.geaendert_am.slice(0, 10)) : "", kalkPreiseText(k.vorschau) || ""] }))} /></div>}
+  </>);
 }
