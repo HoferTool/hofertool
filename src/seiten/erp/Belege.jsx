@@ -1903,11 +1903,11 @@ function LieferplanAnsicht({ d, aussen, b, p, zeilen, setZeilen, typ, ohneMenge,
             </tbody>
           </table></div>
           <div className="gf-zeile gf-knoepfe">
-            {/* Lieferplan wie im Gewatec drucken (seit 1.1305.0, Patrick 18. Dezember 2026), nur bei Aufträgen */}
+            <button type="button" className="knopf knopf--klein" data-erp-lp-neu="" onClick={() => setZeilen(lpSortieren(zeilen.concat([{ termin: "", kw: "", menge: "", bemerkung: "" }])))}>+ Fälligkeit</button>
+            {/* Lieferplan wie im Gewatec drucken (seit 1.1305.0, Patrick 18. Dezember 2026), nur bei Aufträgen; steht nach «+ Fälligkeit» und ist gleich gross (1.1305.2) */}
             {typ !== "bestellung" && <button type="button" className="knopf knopf--klein" data-erp-lp-drucken="" title="Lieferplan wie im Gewatec drucken"
               onClick={() => lpDrucken(d, p, { b, zeilen, verteilt, lieferungen, plaetze, lager: lpLagerTotal(d, p),
                 summen: { rueck, geliefert: gesamt, offen: offenSumme, bestellt: summe, ueber: gesamt - faelligBis } })}>🖨 Lieferplan drucken</button>}
-            <button type="button" className="knopf knopf--klein" data-erp-lp-neu="" onClick={() => setZeilen(lpSortieren(zeilen.concat([{ termin: "", kw: "", menge: "", bemerkung: "" }])))}>+ Fälligkeit</button>
             {ohneMenge ? <span className="klein" data-erp-lp-summe="">Menge {mengeText(summe)}
               {zeilen.some((z) => z.abruf) ? " · auf Abruf = Rahmen" : " · Fälligkeit auf Abruf macht einen Rahmen"}</span>
             : <span className={"klein" + (Math.abs(summe - menge) > 1e-9 ? " gf-warn" : "")} data-erp-lp-summe="">

@@ -50,6 +50,13 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-erp-lp]", timeout=8000)
     k = pg.locator("[data-erp-lp] [data-erp-lp-drucken]")
     pruefe(k.count() >= 1, "Knopf Lieferplan drucken bei den Fälligkeiten")
+    # Seit 1.1305.2: steht direkt nach «+ Fälligkeit» und ist gleich gross
+    lage = pg.evaluate("""() => { const n = document.querySelector('[data-erp-lp] [data-erp-lp-neu]'), d = document.querySelector('[data-erp-lp] [data-erp-lp-drucken]');
+      const a = n.getBoundingClientRect(), b = d.getBoundingClientRect();
+      return { nach: n.nextElementSibling === d, h: [a.height, b.height], fs: [getComputedStyle(n).fontSize, getComputedStyle(d).fontSize] }; }""")
+    print("     Grösse:", lage)
+    pruefe(lage["nach"], "Lieferplan drucken steht nach + Fälligkeit")
+    pruefe(abs(lage["h"][0] - lage["h"][1]) < 1 and lage["fs"][0] == lage["fs"][1], "gleich gross wie + Fälligkeit")
     k.first.click(); pg.wait_for_timeout(2500)
     html = pg.evaluate("window.TEST.letztesFormular || ''")
     t = re.sub(r"<[^>]+>", " ", html).replace("\u2019", "'")

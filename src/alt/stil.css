@@ -20108,14 +20108,14 @@ body.dunkel .rm-eingang__fehler { color: #ff8a80 !important; }
 .erp-pos .lp-tab th, .erp-pos .lp-tab td { padding-top: 3px; padding-bottom: 3px; }
 .erp-pos .lp-tab .knopf { padding: 1px 8px; min-height: 26px; }
 .erp-pos .lp .gf-knoepfe { margin: 4px 0 0; gap: 8px; align-items: center; }
-.erp-pos .lp [data-erp-lp-neu] { padding: 2px 10px; min-height: 26px; font-size: 13px; }
+.erp-pos .lp [data-erp-lp-neu], .erp-pos .lp [data-erp-lp-drucken] { padding: 2px 10px; min-height: 26px; font-size: 13px; }
 .erp-pos .lp-summen { display: flex; flex-wrap: wrap; gap: 4px; }
 .erp-pos .lp-summen > div > span { white-space: nowrap; }
 .erp-pos .lp-summen > div { flex: 1 1 130px; padding: 2px 8px; font-size: 12px; align-items: baseline; }
 @media (pointer: coarse) {
   .erp-pos .feld input:not([type="checkbox"]), .erp-pos .feld select, .erp-pos .erp-feld-nurlesen,
   .erp-pos .lp-tab input:not([type="checkbox"]), .erp-pos .erp-liste__zeile > [data-erp-pos-ls] { height: 34px; min-height: 34px; font-size: 16px; }
-  .erp-pos__kopf .knopf, .erp-pos .erp-up--edit > [data-erp-up-neu], .erp-pos .lp [data-erp-lp-neu], .erp-pos .lp-tab .knopf { min-height: 32px; }
+  .erp-pos__kopf .knopf, .erp-pos .erp-up--edit > [data-erp-up-neu], .erp-pos .lp [data-erp-lp-neu], .erp-pos .lp [data-erp-lp-drucken], .erp-pos .lp-tab .knopf { min-height: 32px; }
 }
 
 /* 1.1228.0 Partner-Suche im Belegkopf (Kunde/Lieferant tippen statt Auswahlliste) */
