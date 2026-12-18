@@ -171,10 +171,12 @@ function lieferplanDrucken(d, liste, von, bis) {
     + "g.zeilen.forEach(function(z){tb.insertAdjacentHTML('beforeend',z);if(voll(tb)){tb.lastElementChild.remove();tb=neu();tb.insertAdjacentHTML('beforeend',g.kunde+z);}});});"
     + "seiten.forEach(function(s,i){s.querySelector('.snr').textContent='Seite '+(i+1)+' von '+seiten.length;});"
     + "setTimeout(function(){print();},400);})();";
+  // 1.1303.1 (Patrick 18. Dezember 2026): oben 2 cm mehr Rand (32 statt 12 mm), damit der Kopf
+  // sichtbar bleibt, wenn das Blatt in der Klemmleiste hängt; die Seitenaufteilung passt sich selbst an.
   const roh = "<!doctype html><html><head><meta charset='utf-8'><title>Offene Lieferungen</title><style>"
     + "@page{size:A4 landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}"
     + "body{font:11pt Arial,sans-serif;color:#111;background:#ccc}"
-    + ".seite{width:297mm;height:210mm;padding:12mm 9mm 10mm 10mm;background:#fff;margin:0 auto 6mm;overflow:hidden;page-break-after:always;break-after:page}"
+    + ".seite{width:297mm;height:210mm;padding:32mm 9mm 10mm 10mm;background:#fff;margin:0 auto 6mm;overflow:hidden;page-break-after:always;break-after:page}"
     + ".seite:last-child{page-break-after:auto;break-after:auto}"
     + "@media print{body{background:#fff}.seite{margin:0}.test{display:none}}"
     + ".kopf{display:flex;align-items:baseline;padding:0 1mm 2.5mm;border-bottom:1px solid #111}"
