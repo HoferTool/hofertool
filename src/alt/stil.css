@@ -20662,3 +20662,6 @@ body.dunkel .erp-abruf-pdf--ueber { background: #24476b; }
 body.dunkel .erp-einzel { background: #1d2733; }
 body.dunkel .erp-einzel__index--gut { background: #1f3b26; }
 body.dunkel .erp-einzel__index--rot { background: #4a1f1c; }
+/* 1.1305.1 Abruf-PDF: Feld leuchtet schon, sobald eine Datei über der Seite ist (statt Basketball-Korb) */
+.erp-abruf-pdf.dz-feld-bereit { background: #d8ecff; border-color: #1a8f3c; border-style: solid; box-shadow: 0 0 0 4px rgba(26,143,60,.25); }
+body.dunkel .erp-abruf-pdf.dz-feld-bereit { background: #24476b; }

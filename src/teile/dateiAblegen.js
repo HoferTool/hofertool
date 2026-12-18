@@ -321,12 +321,32 @@ function werfen(x0, y0, treffer, fertig) {
 // Felder mit data-ohne-korb nehmen die Datei direkt, ohne Korbwurf (seit 1.1301.1, Patrick
 // 17. Dezember 2026 beim Abruf-PDF: „warum der basketball? … ich will das pdf ins feld ziehen“)
 const ohneKorb = (e) => !!(e.target && e.target.closest && e.target.closest("[data-ohne-korb]"));
+// Seit 1.1305.1 (Patrick 18. Dezember 2026: „etwas träge und der basketballkorb erscheint immer noch kurz
+// im ansatz“): liegt so ein Feld sichtbar und zuoberst auf der Seite, gibt es für den ganzen Zug keinen
+// Korb, das Feld leuchtet schon beim Hereinziehen, und ein Loslassen irgendwo geht in dieses Feld.
+function freiesFeld() {
+  for (const f of document.querySelectorAll("[data-ohne-korb]")) {
+    const r = f.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) continue;
+    const oben = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));
+    if (oben && f.contains(oben)) return f;
+  }
+  return null;
+}
+let bereitFeld = null, bereitWeg = null;
+function feldBereit(f) {
+  clearTimeout(bereitWeg);
+  if (bereitFeld !== f) { if (bereitFeld) bereitFeld.classList.remove("dz-feld-bereit"); bereitFeld = f; if (f) f.classList.add("dz-feld-bereit"); }
+  if (f) bereitWeg = setTimeout(() => feldBereit(null), 260);
+}
 
 window.addEventListener("dragover", (e) => {
   if (!hatDateien(e)) return;
   clearTimeout(verstecken);
-  if (ohneKorb(e)) {
+  const frei = ohneKorb(e) ? e.target.closest("[data-ohne-korb]") : bereitFeld && document.contains(bereitFeld) ? bereitFeld : freiesFeld();
+  if (frei) {
     if (!e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }
+    feldBereit(frei);
     allesWeg();
     return;
   }
@@ -366,7 +386,16 @@ window.addEventListener("dragleave", (e) => {
 
 // Zuerst, vor allen eigenen Ablagen: ein Fehlwurf kommt nirgends an
 window.addEventListener("drop", (e) => {
-  if (!hatDateien(e) || !korbAn()) return;
+  if (!hatDateien(e)) return;
+  // Loslassen neben dem freien Feld: trotzdem dorthin (synchron, solange die Dateien lesbar sind)
+  const frei = bereitFeld;
+  feldBereit(null);
+  if (frei && !ohneKorb(e) && document.contains(frei)) {
+    e.preventDefault(); e.stopPropagation(); allesWeg();
+    frei.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: e.dataTransfer }));
+    return;
+  }
+  if (!korbAn()) return;
   clearTimeout(verstecken);
   if (ohneKorb(e)) { allesWeg(); return; }
   if (!zug) return;   // kein Korb, dann wie bisher (Meldung unten)

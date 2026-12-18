@@ -109,6 +109,29 @@ with sync_playwright() as p:
     pruefe(len(ab) == 1 and ab[0].get("abruf") and ab[0].get("menge") == 500 and ab[0].get("bis") == "2027-12-31", "ganze Menge auf Abruf bis 31.12.2027 (%s)" % ab)
     pg.click("[data-erp-beleg] .gf-zu"); pg.wait_for_timeout(500)
 
+    # 4. Korb an, Datei irgendwo über der Seite: kein Korb, Feld leuchtet, Loslassen daneben geht ins Feld (1.1305.1)
+    import base64
+    b64 = base64.b64encode(pdf("4501999977", "A")).decode()
+    pg.evaluate("() => { window.TEST.korb = true; }")
+    r = pg.evaluate("""(b64) => {
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const dt = new DataTransfer(); dt.items.add(new File([bytes], 'PO_4501999977.pdf', { type: 'application/pdf' }));
+      const el = document.querySelector('[data-erp-liste], table') || document.body;
+      const o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 700, clientY: 600 };
+      const ziel = document.elementFromPoint(700, 600) || document.body;
+      ziel.dispatchEvent(new DragEvent('dragenter', o)); ziel.dispatchEvent(new DragEvent('dragover', o));
+      const korb = !!document.querySelector('.dz-korb.dz-an, .dz-ball.dz-an, .dz-an');
+      const bereit = !!document.querySelector('[data-abruf-ablage].dz-feld-bereit');
+      ziel.dispatchEvent(new DragEvent('drop', o));
+      return { korb, bereit };
+    }""", b64)
+    pruefe(not r["korb"], "kein Basketball-Korb, solange das Feld frei ist")
+    pruefe(r["bereit"], "Feld leuchtet schon beim Hereinziehen")
+    pg.wait_for_timeout(2500)
+    pruefe(pg.locator("[data-erp-einzel='4501999977']").count() == 1, "Loslassen neben dem Feld öffnet trotzdem das Fenster")
+    pruefe("Daneben" not in pg.inner_text("body"), "kein „Daneben!“")
+    if pg.locator("[data-erp-einzel]").count(): pg.click("[data-erp-einzel] [data-nein]"); pg.wait_for_timeout(400)
+
     # Echte PDFs (nur lokal): lesen und Fenster zeigen
     for pfad in [x for x in os.environ.get("ECHT_PDF", "").split(",") if x]:
         ablegen(pg, os.path.basename(pfad), open(pfad, "rb").read())

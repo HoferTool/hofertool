@@ -116,6 +116,12 @@ function pruefen(d, r, ap, datei) {
 export function AbrufAblage({ d, aussen }) {
   const [ueber, setUeber] = useState(false);
   const [lesen, setLesen] = useState(false);
+  // PDF-Leser schon beim Hereinziehen laden, nicht erst beim Loslassen (Patrick: „etwas träge“)
+  useEffect(() => {
+    const vorladen = (e) => { if ([...((e.dataTransfer && e.dataTransfer.types) || [])].includes("Files")) { import("../../teile/PdfAnsicht.jsx").then((m) => m.pdfjs()).catch(() => {}); import("../../daten/kreditoren.js").catch(() => {}); } };
+    window.addEventListener("dragenter", vorladen, { once: true });
+    return () => window.removeEventListener("dragenter", vorladen);
+  }, []);
   const los = async (liste) => { setLesen(true); try { await abrufPdfLesen(d, aussen, liste); } finally { setLesen(false); } };
   return (
     <label className={"erp-abruf-pdf" + (ueber ? " erp-abruf-pdf--ueber" : "")} data-abruf-ablage="" data-ohne-korb=""
