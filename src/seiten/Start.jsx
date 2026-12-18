@@ -21,6 +21,7 @@ import OhneWbg from "./start/OhneWbg.jsx";
 import KalenderKarte from "./start/Kalender.jsx";
 import Systemzustand from "./start/Systemzustand.jsx";
 import NeuesTutorial from "./start/NeuesTutorial.jsx";
+import Erklaervideos from "./start/Erklaervideos.jsx";
 import InterneLinks from "./start/InterneLinks.jsx";
 import Umfragen from "./start/Umfragen.jsx";
 import { Children } from "react";
@@ -181,6 +182,7 @@ export default function Start({ auffrischen, module }) {
           </div>
         </>}
         {admin && <Systemzustand auffrischen={auffrischen} />}
+        <Erklaervideos />
         <NeuesTutorial />
         {/* 1.723.0: alle Karten in einem Fluss mit zwei Spalten, die der
             Browser gleich hoch verteilt (Patrick 23. November 2026: „schön
@@ -228,7 +230,8 @@ export default function Start({ auffrischen, module }) {
       {/* Meldung: PCs auf die neuen internen Links umstellen (Wunsch Patrick 15. Dezember 2026) */}
       <InterneLinks />
       {/* Hinweis aufs neue HOFERCAM-Tutorial (Wunsch Patrick 17. November 2026) */}
-      <NeuesTutorial />
+      <Erklaervideos />
+        <NeuesTutorial />
       {probSehen && <Probleme liste={prob.daten} fehler={prob.fehler} neu={prob.neu} />}
       {/* Termine der nächsten zwei Wochen, statt des Reiters Kalender
           (Wunsch Patrick 30. Oktober 2026) */}

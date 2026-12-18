@@ -40,6 +40,7 @@ import OhneWbg from "./start/OhneWbg.jsx";
 import KalenderKarte from "./start/Kalender.jsx";
 import Systemzustand from "./start/Systemzustand.jsx";
 import NeuesTutorial from "./start/NeuesTutorial.jsx";
+import Erklaervideos from "./start/Erklaervideos.jsx";
 import Umfragen from "./start/Umfragen.jsx";
 import { Solaranlage } from "./Start.jsx";
 import { kombiDarf, planungOeffnen } from "../planwand/kombiTab.js";
@@ -394,6 +395,7 @@ export default function StartModule({ auffrischen }) {
       {/* Dieselben Karten wie die Startseite, nur anders angeordnet */}
       <div className="db3-raster" id="db3-raster">
         {alt.istAdmin() && <Z voll><Systemzustand auffrischen={a} /></Z>}
+        <Z voll><Erklaervideos /></Z>
         <Z voll><NeuesTutorial /></Z>
         <Z><Bestellstand auffrischen={a} /></Z>
         {intern() && <Z><SolarKarte auffrischen={a} /></Z>}

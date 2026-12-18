@@ -655,7 +655,11 @@ export function createClient(_url, _key, optionen) {
         return Promise.resolve({ data: { signedUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
           + "AAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==#" + pfad }, error: null });
       },
-      createSignedUrls: (pfade) => Promise.resolve({ data: pfade.map((pfad) => ({ path: pfad,
+      // Erklärvideos (1.1307.0) nur, wenn ein Test sie will: sonst ginge
+      // in jedem Test nach dem Start ihr Fenster auf
+      createSignedUrls: (pfade, _s, ev = TEST.erklaervideos || (typeof window !== "undefined" && window.TEST_ERKLAERVIDEOS)) => (ablage === "erklaervideos" && !ev)
+        ? Promise.resolve({ data: null, error: { message: "Object not found" } })
+        : Promise.resolve({ data: pfade.filter((pfad) => ablage !== "erklaervideos" || ev.includes(pfad)).map((pfad) => ({ path: pfad,
         signedUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
           + "AAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==#" + pfad })), error: null }),
       // Tests legen Inhalte in TEST.ablage["ablage/pfad"] ab (Text oder Uint8Array)

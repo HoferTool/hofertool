@@ -20665,3 +20665,7 @@ body.dunkel .erp-einzel__index--rot { background: #4a1f1c; }
 /* 1.1305.1 Abruf-PDF: Feld leuchtet schon, sobald eine Datei über der Seite ist (statt Basketball-Korb) */
 .erp-abruf-pdf.dz-feld-bereit { background: #d8ecff; border-color: #1a8f3c; border-style: solid; box-shadow: 0 0 0 4px rgba(26,143,60,.25); }
 body.dunkel .erp-abruf-pdf.dz-feld-bereit { background: #24476b; }
+
+/* Erklärvideos auf der Startseite (1.1307.0): blauer Rand statt orange,
+   damit die Karte nicht wie das HOFERCAM-Tutorial aussieht */
+.erklaervideos { border-left-color: #1f5fa8; }

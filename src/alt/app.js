@@ -99,6 +99,7 @@ import Hoco from "../hoco/Hoco.jsx";
 import { maschinenkopf } from "../seiten/rechner/kopf.jsx";
 import { einstellungenOeffnen } from "../einstellungen/Einstellungen.jsx";
 import { meldungenNachAnmeldung, meldungenWeg } from "../teile/anmeldeMeldungen.jsx";
+import { erklaervideosNachAnmeldung, GEZEIGT as ERKLAERVIDEOS_GEZEIGT } from "../seiten/start/Erklaervideos.jsx";
 import { eigeneFensterOffen, eigeneFensterZu } from "../teile/eigenesFenster.js";
 import { vorschauInsFenster, imVorschauFenster, vorschauFensterZu, vorschauFensterAbmelden, vorschauImmerOben } from "../planwand/vorschauFenster.js";
 import { zustandVorher, zustandVergessen, zustandFuerSpaeter, zustandNachAnmeldung, teilMerken, fensterArt } from "../teile/wiederherstellen.js";
@@ -189,7 +190,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1306.1";
+const APP_VERSION = "1.1307.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -527,6 +528,8 @@ function rueckLeeren() {
   rueckgaengigListe.length = 0;
   vorListe.length = 0;
   try { sessionStorage.removeItem(RUECK_SCHLUESSEL); sessionStorage.removeItem(VOR_SCHLUESSEL); } catch (f) { /* egal */ }
+  // Nach dem Abmelden zeigt die nächste Anmeldung die Erklärvideos wieder
+  try { sessionStorage.removeItem(ERKLAERVIDEOS_GEZEIGT); } catch (f) { /* egal */ }
   knopfRueckgaengigZeigen();
 }
 
@@ -2312,6 +2315,8 @@ async function profilLaden(frisch) {
     // Meldungen beim Anmelden (1.44.0): was noch nicht gelesen ist, liegt
     // über allem, bis die Person „Gelesen“ tippt
     setTimeout(meldungenNachAnmeldung, 600);
+    // Erklärvideos (1.1307.0): nach den Meldungen, bis „Nicht mehr anzeigen“
+    setTimeout(erklaervideosNachAnmeldung, 1500);
   } catch (f) {
     console.warn("Profil nicht ladbar:", f.message);
     profil = { id: s.user.id, email: s.user.email, full_name: null,
