@@ -75,10 +75,13 @@ $$;
 revoke all on function public.wichtel_namen() from public, anon;
 grant execute on function public.wichtel_namen() to authenticated;
 
--- 2026: Ledion macht nicht mit
+-- 2026: Ledion macht nicht mit; Michel am 18.12. nach der Verteilung
+-- herausgenommen (seine Nummer 3 bleibt leer, die übrigen behalten ihre)
 insert into wichtel_ohne (jahr, person_id)
-  select 2026, p.id from profiles p where trim(p.full_name) = 'Ledion Latifi'
+  select 2026, p.id from profiles p where trim(p.full_name) in ('Ledion Latifi', 'Michel Bolinger')
   on conflict do nothing;
+delete from wichtel_nummern w using wichtel_ohne o
+  where w.jahr = o.jahr and w.person_id = o.person_id;
 
 notify pgrst, 'reload schema';
 
