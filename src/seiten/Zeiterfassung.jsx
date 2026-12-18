@@ -415,6 +415,7 @@ function Person({ personId, name, konto, eigene, admin, ansicht, setAnsicht, bez
                       {buchungsartName(b.art)}: {buchungText(b)}
                     </span>))}
                   {t && t.gutschrift ? <span className="ze-abw ze-gutschrift">Spätschicht +{dauerText(t.gutschrift)}</span> : null}
+                  {t && t.aufgefuellt ? <span className="ze-abw ze-gutschrift" data-ze-aufgefuellt={d}>{t.auffuellName} +{dauerText(t.aufgefuellt)}</span> : null}
                   {t && t.spaetAus ? <span className="ze-abw ze-gutschrift ze-gutschrift--aus" data-ze-spaet-aus={d}>Spätschicht gelöscht</span> : null}
                   {t && t.fehler ? <span className="ze-hinweis">Stempelung fehlt</span> : null}
                 </span>

@@ -145,7 +145,36 @@ export function tageRechnen(paare, einst) {
     if (g && aus.includes(t.tag)) { t.gutschrift = 0; t.spaetAus = g; } else t.gutschrift = g;
     t.minuten += t.gutschrift;
   });
+  tage.forEach((t) => auffuellen(t, einst));
   return tage;
+}
+
+// Auffülltage (seit 1.1302.0, Wunsch Patrick 18. Dezember 2026: „bei allen
+// Leuten heute auf 8 h auffüllen, nur heute, weil heute Weihnachtsessen
+// ist“). Wer an so einem Tag gestempelt hat, bekommt die Zeit bis auf die
+// Minuten des Tages aufgefüllt; wer mehr hat, behält seine Zeit. Wie die
+// Gutschrift Spätschicht wird nichts gespeichert, sondern immer neu
+// gerechnet. Gefüllt wird erst, wenn die Person ausgestempelt hat und
+// keine Stempelung fehlt, sonst stünde schon am Morgen 8 h da.
+// Wer gar nicht stempelt (Ferien, krank), bekommt nichts.
+// `frei`: Personen, die nicht aufgefüllt werden, aber an dem Tag auch kein
+// Soll haben (Patrick: „Ledion nicht, er hat ja Schule“, „ist aber gleich
+// kein Minus, oder?“; der Schultag stand nicht auf der Planwand).
+export const AUFFUELLTAGE = {
+  "2026-12-18": { minuten: 8 * 60, name: "Weihnachtsessen", frei: ["9e8f4be9-5283-4b8f-9941-11fb72c62768"] },
+};
+function auffuellFrei(tag, einst) {
+  const a = AUFFUELLTAGE[tag];
+  return !!(a && a.frei && einst && a.frei.includes(einst.person_id));
+}
+function auffuellen(t, einst) {
+  const a = AUFFUELLTAGE[t.tag];
+  if (!a || auffuellFrei(t.tag, einst) || t.fehler || t.paare.some((p) => p.laeuft)) return;
+  if (!t.paare.some((p) => p.kommen && p.gehen && p.stempelart !== "kompensieren")) return;
+  if (t.minuten >= a.minuten) return;
+  t.aufgefuellt = a.minuten - t.minuten;
+  t.auffuellName = a.name;
+  t.minuten = a.minuten;
 }
 
 // Ist die Person gerade eingestempelt? Letzte Stempelung ist „kommen“
@@ -313,6 +342,7 @@ export function abwesenheitZaehlt(tag) { return !freierTag(tag) || betriebsferie
 
 export function sollTag(tag, einst, abwesend) {
   const a = abwesend && abwesend.get(tag);
+  if (auffuellFrei(tag, einst)) return 0;
   if (freierTag(tag)) return a === "kompensieren" && betriebsferienTag(tag) ? sollJeTag(einst, tag) : 0;
   if (a && a !== "kompensieren") return 0;
   return sollJeTag(einst, tag);

@@ -86,7 +86,7 @@ export function tagessummen(x, von, bis, stufen) {
     zeilen.push({
       tag: d, wt: WT[alt.ausIso(d).getDay()], frei: freierTag(d), soll, ist,
       diff: soll || ist ? ist - soll : null, gz: gzVor(d), ferien: ferienAm(d),
-      bem: [paare, t && t.gutschrift ? "Spätschicht +" + hm(t.gutschrift) : "", zaehlt ? ABW_NAMEN[a] || a : (a === "feiertag" ? "Feiertag" : "")].filter(Boolean).join(", "),
+      bem: [paare, t && t.gutschrift ? "Spätschicht +" + hm(t.gutschrift) : "", t && t.aufgefuellt ? t.auffuellName + " +" + hm(t.aufgefuellt) : "", zaehlt ? ABW_NAMEN[a] || a : (a === "feiertag" ? "Feiertag" : "")].filter(Boolean).join(", "),
       fehler: !!(t && t.fehler),
     });
   }
