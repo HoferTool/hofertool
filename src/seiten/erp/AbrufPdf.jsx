@@ -94,7 +94,9 @@ function pruefen(d, r, ap, datei) {
   zeile.idx = idx;
   if (ap.index && !gleich(ap.index, idx)) zeile.rot.push("Index: Faulhaber verlangt " + ap.index + ", Auftrag hat " + (idx || "keinen"));
   if (ap.index && a && a.idx && !gleich(a.idx, idx) && !gleich(ap.index, a.idx)) zeile.gelb.push("Artikel steht auf Index " + a.idx);
-  if (ap.zeichnung && a && a.zeichnung && !gleich(ap.zeichnung, a.zeichnung)) zeile.gelb.push("Zeichnung: PDF " + ap.zeichnung + ", Artikel " + a.zeichnung);
+  // Faulhaber schreibt bei „Zeichnungsnummer“ oft ihre Ident-Nr. (420.4455.01, Zeichnung ist 420.4455.00):
+  // nur warnen, wenn sie weder Zeichnung noch Ident-Nr. des Artikels ist (Patrick 18. Dezember 2026)
+  if (ap.zeichnung && a && a.zeichnung && !gleich(ap.zeichnung, a.zeichnung) && !gleich(ap.zeichnung, identNr(a))) zeile.gelb.push("Zeichnung: PDF " + ap.zeichnung + ", Artikel " + a.zeichnung);
   // Preis je Stück vergleichen
   const unser = zahl(p.preis) / (posPe(p) || 1), ihr = ap.preis / (ap.pe || 1);
   if (ap.preis && zahl(p.preis) && Math.abs(unser - ihr) > 0.00005) zeile.gelb.push("Preis: PDF " + ap.preis + " " + (ap.waehrung || "") + " / " + ap.pe + ", Auftrag " + p.preis + " / " + (posPe(p) || 1));
@@ -294,7 +296,7 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
                 {a && <div className={"erp-einzel__index " + (idxGleich ? "erp-einzel__index--gut" : "erp-einzel__index--rot")} data-erp-abruf-index={idxGleich ? "gleich" : "anders"}>
                   Index-Check: PDF <b>{ap.index || "–"}</b>, Artikel <b>{a.idx || "–"}</b> {idxGleich ? "✓ gleich" : "✕ anders"}
                   {indexe.length > 0 && <span className="klein"> · frühere Indexe {indexe.join(", ")}</span>}</div>}
-                {a && ap.zeichnung && a.zeichnung && !gleich(ap.zeichnung, a.zeichnung) && <div className="erp-abruf-hinweis--gelb">! Zeichnung: PDF {ap.zeichnung}, Artikel {a.zeichnung}</div>}
+                {a && ap.zeichnung && a.zeichnung && !gleich(ap.zeichnung, a.zeichnung) && !gleich(ap.zeichnung, identNr(a)) && <div className="erp-abruf-hinweis--gelb">! Zeichnung: PDF {ap.zeichnung}, Artikel {a.zeichnung}</div>}
                 {preisAlt != null && Math.abs(preisAlt - ap.preis / (ap.pe || 1)) > 0.00005 && <div className="erp-abruf-hinweis--gelb">! Preis: letzter Auftrag {letzter.b.nr} {Math.round(preisAlt * 10000) / 10000} pro Stk, PDF {Math.round(ap.preis / (ap.pe || 1) * 10000) / 10000} pro Stk</div>}
               </div>
               {a && a.nr && <div className="erp-einzel__zeichnung"><ZeichnungVorschau nr={a.nr} titel={a.nr} /></div>}
