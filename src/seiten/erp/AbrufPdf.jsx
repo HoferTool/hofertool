@@ -16,7 +16,7 @@ import { kalkPreiseText } from "../../daten/kalkulation.js";
 import { erpBereichDarf } from "../../daten/erpRechte.js";
 import { alt } from "../../bruecke.jsx";
 import { mengeText, kwText, posIdx, posPe, identNr, zahl, partnerText, artikelText } from "../../daten/erp.js";
-import { abrufLesen, abrufBemerkung, abrufSchonDa, abrufEinfuegen } from "../../daten/abrufPdf.js";
+import { abrufLesen, abrufBemerkung, abrufSchonDa, abrufEinfuegen, SEITE } from "../../daten/abrufPdf.js";
 import { belegOeffnen, belegStand } from "./Belege.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { GFenster, KF, GTabelle } from "./Stamm.jsx";
@@ -34,7 +34,8 @@ async function pdfZeilen(datei) {
   const doc = await lib.getDocument({ data: new Uint8Array(await datei.arrayBuffer()), isEvalSupported: false }).promise;
   const zeilen = [];
   try {
-    for (let i = 1; i <= doc.numPages; i++) zeilen.push(...zeilenAusStuecken((await (await doc.getPage(i)).getTextContent()).items));
+    // SEITE dazwischen, damit eine beigelegte Zeichnung für sich gelesen wird
+    for (let i = 1; i <= doc.numPages; i++) { if (i > 1) zeilen.push(SEITE); zeilen.push(...zeilenAusStuecken((await (await doc.getPage(i)).getTextContent()).items)); }
   } finally { try { doc.destroy(); } catch (f) { /* egal */ } }
   return zeilen;
 }
@@ -94,9 +95,6 @@ function pruefen(d, r, ap, datei) {
   zeile.idx = idx;
   if (ap.index && !gleich(ap.index, idx)) zeile.rot.push("Index: Faulhaber verlangt " + ap.index + ", Auftrag hat " + (idx || "keinen"));
   if (ap.index && a && a.idx && !gleich(a.idx, idx) && !gleich(ap.index, a.idx)) zeile.gelb.push("Artikel steht auf Index " + a.idx);
-  // Faulhaber schreibt bei „Zeichnungsnummer“ oft ihre Ident-Nr. (420.4455.01, Zeichnung ist 420.4455.00):
-  // nur warnen, wenn sie weder Zeichnung noch Ident-Nr. des Artikels ist (Patrick 18. Dezember 2026)
-  if (ap.zeichnung && a && a.zeichnung && !gleich(ap.zeichnung, a.zeichnung) && !gleich(ap.zeichnung, identNr(a))) zeile.gelb.push("Zeichnung: PDF " + ap.zeichnung + ", Artikel " + a.zeichnung);
   // Preis je Stück vergleichen
   const unser = zahl(p.preis) / (posPe(p) || 1), ihr = ap.preis / (ap.pe || 1);
   if (ap.preis && zahl(p.preis) && Math.abs(unser - ihr) > 0.00005) zeile.gelb.push("Preis: PDF " + ap.preis + " " + (ap.waehrung || "") + " / " + ap.pe + ", Auftrag " + p.preis + " / " + (posPe(p) || 1));
@@ -294,9 +292,9 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
                   <div>Zeichnung {a.zeichnung || "–"} · Ident-Nr. Kunde {identNr(a) || "–"}</div>
                 </div> : <div className="erp-abruf-hinweis--rot" data-erp-einzel-gefunden="nein">✕ Kein Hofer-Artikel mit Ident-Nr. oder Zeichnung {ap.material}{ap.zeichnung && ap.zeichnung !== ap.material ? " / " + ap.zeichnung : ""}. Zuerst den Artikel anlegen.</div>}
                 {a && <div className={"erp-einzel__index " + (idxGleich ? "erp-einzel__index--gut" : "erp-einzel__index--rot")} data-erp-abruf-index={idxGleich ? "gleich" : "anders"}>
-                  Index-Check: PDF <b>{ap.index || "–"}</b>, Artikel <b>{a.idx || "–"}</b> {idxGleich ? "✓ gleich" : "✕ anders"}
+                  Index-Check: PDF <b>{ap.index || "–"}</b>{ap.indexQuelle ? " (aus " + ap.indexQuelle + ")" : ""}, Artikel <b>{a.idx || "–"}</b> {idxGleich ? "✓ gleich" : "✕ anders"}
                   {indexe.length > 0 && <span className="klein"> · frühere Indexe {indexe.join(", ")}</span>}</div>}
-                {a && ap.zeichnung && a.zeichnung && !gleich(ap.zeichnung, a.zeichnung) && !gleich(ap.zeichnung, identNr(a)) && <div className="erp-abruf-hinweis--gelb">! Zeichnung: PDF {ap.zeichnung}, Artikel {a.zeichnung}</div>}
+                {a && <ZeichnungIndex a={a} />}
                 {preisAlt != null && Math.abs(preisAlt - ap.preis / (ap.pe || 1)) > 0.00005 && <div className="erp-abruf-hinweis--gelb">! Preis: letzter Auftrag {letzter.b.nr} {Math.round(preisAlt * 10000) / 10000} pro Stk, PDF {Math.round(ap.preis / (ap.pe || 1) * 10000) / 10000} pro Stk</div>}
               </div>
               {a && a.nr && <div className="erp-einzel__zeichnung"><ZeichnungVorschau nr={a.nr} titel={a.nr} /></div>}
@@ -347,4 +345,24 @@ function KalkListe({ nr }) {
             kalkulationVonAussen(k.id);
           }, zellen: [k.nr || "ohne Nr.", k.kunde || "", k.artikel || "", k.geaendert_am ? datumText(k.geaendert_am.slice(0, 10)) : "", kalkPreiseText(k.vorschau) || ""] }))} /></div>}
   </>);
+}
+
+// Index der hinterlegten Zeichnung im ERP (hoco_parts.index_nr) gegen den Artikel (seit 1.1305.5, Patrick
+// 18. Dezember 2026: „schauen ob der index im artikel mit dem index in der aktuellen zeichnung im erp
+// übereinstimmt und warnen falls nicht“). Die Zeichnungen sind meist Scans, darum der Index aus den Stammdaten.
+function ZeichnungIndex({ a }) {
+  const [z, setZ] = useState(undefined);
+  useEffect(() => {
+    let weg = false;
+    alt.zeitlimit(alt.db.from("hoco_parts").select("index_nr, zeichnung_url").eq("hoco_nr", a.nr).maybeSingle(), 8000, "Zeichnung")
+      .then((r) => { if (!weg) setZ(r.error ? null : r.data || null); }, () => { if (!weg) setZ(null); });
+    return () => { weg = true; };
+  }, [a.nr]);
+  if (z === undefined) return null;
+  const zi = String((z && z.index_nr) || "").trim();
+  if (!z || !z.zeichnung_url) return <div className="erp-abruf-hinweis--gelb" data-erp-einzel-zindex="fehlt">! Keine Zeichnung im ERP hinterlegt</div>;
+  if (!zi) return <div className="erp-abruf-hinweis--gelb" data-erp-einzel-zindex="leer">! Zeichnung im ERP ohne Index</div>;
+  return gleich(zi, a.idx)
+    ? <div className="klein" data-erp-einzel-zindex="gleich">Zeichnung im ERP: Index {zi} ✓</div>
+    : <div className="erp-abruf-hinweis--rot" data-erp-einzel-zindex="anders">✕ Zeichnung im ERP hat Index {zi}, Artikel {a.idx || "–"}</div>;
 }

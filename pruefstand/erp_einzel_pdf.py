@@ -11,7 +11,7 @@ def pruefe(ok, text):
     print(("ok   " if ok else "FEHLT") + " " + text)
     if not ok: fehler.append(text)
 
-def pdf(nr, index, kontrakt=False):
+def pdf(nr, index, kontrakt=False, zeichnung_idx=None):
     b = io.BytesIO(); c = canvas.Canvas(b)
     def t(x, y, s): c.drawString(x, y, s)
     t(300, 800, "Mengenkontrakt" if kontrakt else "Bestellung"); t(60, 780, "MUSTER SA, 9999 Musterhausen")
@@ -26,6 +26,12 @@ def pdf(nr, index, kontrakt=False):
     t(240, 565, "500 ST"); t(340, 565, "656,00 CHF"); t(420, 565, "100 ST"); t(520, 565, "3.280,00")
     t(80, 550, "Anlage: Zeichnungsnummer 416.9999.06 " + ("INDEX " if kontrakt else "Index ") + index)
     t(80, 480, "Gesamtnettowert ohne Mwst"); t(500, 480, "3.280,00")
+    if zeichnung_idx:
+        # Beigelegte Zeichnung als eigene Seite mit Schriftfeld
+        c.showPage(); t = lambda x, y, s: c.drawString(x, y, s)
+        t(300, 120, "General tol."); t(400, 120, "Material specification")
+        t(300, 100, "All dimensions in mm"); t(400, 100, "Drawing number"); t(500, 100, "Index")
+        t(400, 85, "416.9999.00"); t(500, 85, zeichnung_idx)
     c.save(); return b.getvalue()
 
 SAAT = """
@@ -35,6 +41,7 @@ TEST.daten.erp_artikel = [{ id: 'a1', art: 'hofer', nr: '10007-0999', idx: 'A', 
 TEST.daten.erp_belege = [{ id: 'au1', typ: 'auftrag', nr: '2026005001', partner_id: 'k1', art: 'einzel', status: 'offen', datum: '2026-05-04', daten: { ihre_nr: '4501000111' } }];
 TEST.daten.erp_positionen = [{ id: 'p1', beleg_id: 'au1', pos: 1, artikel_id: 'a1', menge: 300, einheit: 'Stk', preis: 6.4, termin: '2026-09-01', daten: { pe: 1, idx: 'A' } }];
 TEST.daten.erp_beleg_dateien = [];
+TEST.daten.hoco_parts = [{ hoco_nr: '10007-0999', index_nr: 'B', zeichnung_url: 'data:image/png;base64,iVBORw0KGgo=' }];
 TEST.daten.kalkulationen = [{ id: 'kk1', nr: '2026000042', kunde: 'Muster SA', artikel: '10007-0999 Flansch', geaendert_am: '2026-11-02T08:00:00Z', vorschau: {} }];
 """
 
@@ -65,6 +72,7 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-erp-einzel] [data-erp-abruf-index='gleich']").count() == 1, "Index-Check gleich")
     pruefe("2026005001" in t, "früherer Auftrag in der Liste")
     pruefe("Mr. Muster" in t, "Ihr Zeichen = Ansprechpartner/in")
+    pruefe(pg.locator("[data-erp-einzel-zindex='anders']").count() == 1, "Warnung: Zeichnung im ERP Index B, Artikel A")
     pruefe("6.56 pro Stk" in t and "Preis: letzter Auftrag" in t, "Preis pro Stk und Hinweis auf anderen Preis")
     pruefe("2026000042" in pg.inner_text("[data-erp-einzel-kalk]") if pg.locator("[data-erp-einzel-kalk]").count() else False, "Kalkulation zum Artikel in der Liste")
     pg.screenshot(path="/tmp/einzel-fenster.png")
@@ -108,6 +116,14 @@ with sync_playwright() as p:
     ab = ((pos or {}).get("daten") or {}).get("abrufe") or []
     pruefe(len(ab) == 1 and ab[0].get("abruf") and ab[0].get("menge") == 500 and ab[0].get("bis") == "2027-12-31", "ganze Menge auf Abruf bis 31.12.2027 (%s)" % ab)
     pg.click("[data-erp-beleg] .gf-zu"); pg.wait_for_timeout(500)
+
+    # 3b. Zeichnung im PDF: Index aus der Zeichnung zählt vor dem der Bestellung (1.1305.5)
+    ablegen(pg, "PO_4501999966.pdf", pdf("4501999966", "A", zeichnung_idx="C"))
+    pg.wait_for_selector("[data-erp-einzel]", timeout=15000); pg.wait_for_timeout(400)
+    t = pg.inner_text("[data-erp-einzel]")
+    pruefe(pg.locator("[data-erp-einzel] [data-erp-abruf-index='anders']").count() == 1 and "aus Zeichnung" in t and "PDF C" in t, "Index aus der Zeichnung (C) statt Bestellung (A): " + t.replace("\n", " | ")[:160])
+    pruefe("Zeichnung: PDF" not in t, "keine Zeichnungs-Warnung mehr")
+    pg.click("[data-erp-einzel] [data-nein]"); pg.wait_for_timeout(400)
 
     # 4. Korb an, Datei irgendwo über der Seite: kein Korb, Feld leuchtet, Loslassen daneben geht ins Feld (1.1305.1)
     import base64

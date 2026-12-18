@@ -17,8 +17,15 @@ export const isoAus = (s) => {
 // zeilen: Textzeilen aller Seiten (Seiten hintereinander)
 // Ergebnis: { bestellnr, datum, liefertermin, zeichen, ansprech, kontrakt (Mengenkontrakt = Rahmen), laufzeitEnde, positionen: [{ pos, material, bezeichnung, menge, einheit,
 //   preis, pe, zeichnung, index, kontrakt, kontraktPos, offen, termin }] }
-export function abrufLesen(zeilen) {
-  const z = zeilen.map((s) => String(s || "").replace(/\s+/g, " ").trim()).filter(Boolean);
+export function abrufLesen(zeilen0) {
+  // Seiten trennen (pdfZeilen setzt SEITE dazwischen): Zeichnungsseiten lesen wir für sich,
+  // die Bestellung nur aus den übrigen Seiten
+  const seiten = [[]];
+  for (const x of zeilen0) { if (x === SEITE) seiten.push([]); else seiten[seiten.length - 1].push(String(x || "").replace(/\s+/g, " ").trim()); }
+  const zeichnungen = [];
+  const zeilen = [];
+  for (const sz of seiten) { const zg = zeichnungLesen(sz); if (zg) zeichnungen.push(zg); else zeilen.push(...sz); }
+  const z = zeilen.filter(Boolean);
   const r = { bestellnr: "", datum: "", liefertermin: "", positionen: [] };
   for (let i = 0; i < z.length; i++) {
     const s = z[i];
@@ -68,7 +75,38 @@ export function abrufLesen(zeilen) {
   }
   fertig();
   r.positionen.forEach((x) => { if (!x.termin) x.termin = r.liefertermin; });
+  // Index zuerst aus der beigelegten Zeichnung, sonst aus der Bestellung (Patrick 18. Dezember 2026: „im pdf
+  // schau zuerst in der zeichnung falls dabei, danach in der bestellung nach dem index“)
+  r.zeichnungen = zeichnungen;
+  const stamm = (n) => String(n || "").match(/\d{3}\.\d{4}/)?.[0] || "";
+  r.positionen.forEach((x) => {
+    x.indexBestellung = x.index; x.indexQuelle = x.index ? "Bestellung" : "";
+    const mitIdx = zeichnungen.filter((zg) => zg.index);
+    const zg = mitIdx.find((y) => y.nr && (stamm(y.nr) === stamm(x.material) || stamm(y.nr) === stamm(x.zeichnung)))
+      || (mitIdx.length === 1 && r.positionen.length === 1 ? mitIdx[0] : null);
+    if (zg) { x.index = zg.index; x.indexQuelle = "Zeichnung"; }
+  });
   return r;
+}
+
+export const SEITE = "\fSEITE";
+// Ist die Seite eine Zeichnung? Dann Zeichnungsnummer und Index aus dem Schriftfeld. Eine Bestellseite
+// (Bestellnummer) oder die Einkaufsbedingungen (Lieferant …) zählen nicht.
+export function zeichnungLesen(zeilen) {
+  const t = zeilen.join("\n");
+  if (/Bestellnummer|Lieferant|Mengenkontrakt|Einkaufsbedingungen/i.test(t)) return null;
+  if (!/Drawing\s*n(?:o\b|umber)|Zeichnungs-?\s*(?:nr|nummer)|General\s*tol|All dimensions|Allgemeintol|Massstab|Ma[sß]stab|Scale/i.test(t)) return null;
+  const nr = (t.match(/(?:Drawing\s*n(?:o\.?|umber)|Zeichnungs-?\s*(?:nr\.?|nummer))[^\n\d]{0,40}(\d{3}\.\d{4}\.\d{2})/i) || t.match(/\b(\d{3}\.\d{4}\.\d{2})\b/) || [])[1] || "";
+  let index = "", m2;
+  for (let i = 0; i < zeilen.length && !index; i++) {
+    const s = zeilen[i];
+    const m = s.match(/\b(?:Änderungs-?index|Revision\s*index|Rev\.?\s*index|Index|Ind\.)\s*[:.]?\s+([A-Z])(?![A-Za-z])/);
+    if (m) { index = m[1]; break; }
+    // Kopf „Index“ als letzte Spalte im Schriftfeld, der Buchstabe steht darunter in derselben Spalte
+    const weiter = String(zeilen[i + 1] || "").trim();
+    if (/(^|\s)(Index|Ind\.)$/.test(s) && (m2 = weiter.match(/(?:^|\s)([A-Z])$/))) index = m2[1];
+  }
+  return { nr, index };
 }
 
 // Bemerkung im Lieferplan wie Patrick sie von Hand schreibt: „4501080293 Pos. 10 v. 15.12.26“
