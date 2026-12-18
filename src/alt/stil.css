@@ -20677,3 +20677,54 @@ body.dunkel .erp-abruf-pdf.dz-feld-bereit { background: #24476b; }
 .ev-info ul { margin: 0 0 8px; padding-left: 20px; }
 .ev-info li { margin-bottom: 3px; }
 #ev-fenster .ev-info { max-height: 30vh; overflow-y: auto; margin-bottom: 10px; padding-right: 6px; }
+
+/* ===== Schiffe versenken im Pausenraum (1.1309.0, Wunsch Patrick 18. Dezember 2026) ===== */
+.sv-start .sp-start__titel { font-size: 84px; }
+.sv-start__text { max-width: 1100px; text-align: center; }
+.sv-gegner { display: inline-flex; align-items: center; gap: 14px; background: #1f6feb; }
+.sv-monster { display: inline-block; width: 64px; height: 64px; }
+.sv-text { font-size: 28px; line-height: 1.35; opacity: .92; }
+.sv-reihe, .sv-kampf { position: relative; display: flex; align-items: center; justify-content: center; gap: 44px; width: 100%; height: 100%; }
+.sv-spalte { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.sv-feldtitel { font-size: 26px; font-weight: 700; opacity: .9; }
+.sv-feld { display: grid; gap: 3px; padding: 10px; border-radius: 20px; background: #0b2540; box-shadow: 0 10px 30px rgba(0,0,0,.35); user-select: none; }
+.sv-rand { display: flex; align-items: center; justify-content: center; font-weight: 700; color: #93c5fd; font-size: .62em; }
+.sv-zelle { position: relative; padding: 0; border: 0; border-radius: 6px; cursor: default; line-height: 1; font-weight: 800; color: #fff;
+  background: linear-gradient(160deg, #1d6fb8, #155a96); touch-action: none; }
+.sv-zelle--ziel { cursor: crosshair; }
+.sv-zelle--ziel:hover { background: #2b86d6; }
+.sv-zelle--schiff { background: linear-gradient(180deg, #9aa8b8, #64748b); border-radius: 2px; box-shadow: inset 0 0 0 2px rgba(15,23,42,.35); }
+.sv-bug-l { border-top-left-radius: 50%; border-bottom-left-radius: 50%; }
+.sv-bug-r { border-top-right-radius: 30%; border-bottom-right-radius: 30%; }
+.sv-bug-o { border-top-left-radius: 50%; border-top-right-radius: 50%; }
+.sv-bug-u { border-bottom-left-radius: 30%; border-bottom-right-radius: 30%; }
+.sv-zelle--gewaehlt { background: #fde047; }
+.sv-zelle--wasser { background: #0f4c80; color: #bfdbfe; font-size: 1.3em; }
+.sv-zelle--treffer { background: linear-gradient(180deg, #f97316, #b91c1c); font-size: .9em; }
+.sv-zelle--unten { background: linear-gradient(180deg, #7f1d1d, #450a0a); color: #fecaca; }
+.sv-zelle--letzter { outline: 4px solid #fde047; outline-offset: -2px; z-index: 1; animation: sv-blitz .5s ease-out; }
+.sv-zelle--falsch { background: rgba(239,68,68,.75); }
+@keyframes sv-blitz { from { transform: scale(1.35); } to { transform: scale(1); } }
+.sv-seite { gap: 22px; }
+.sv-seite--kampf { width: 380px; }
+.sv-titel { font-size: 38px; font-weight: 800; }
+.sv-hinweis { min-height: 76px; font-size: 26px; font-weight: 700; color: #fde047; }
+.sv-knoepfe { display: flex; flex-wrap: wrap; gap: 14px; }
+.sv-knoepfe .sp-klein { flex: 1; }
+.sp-gross:disabled { background: #475569; box-shadow: none; cursor: default; font-size: 30px; }
+.sv-knall { min-height: 110px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 16px;
+  border-radius: 20px; background: rgba(255,255,255,.1); font-size: 36px; font-weight: 800; animation: sv-blitz .4s ease-out; }
+.sv-knall--wasser { background: rgba(59,130,246,.35); }
+.sv-knall--treffer { background: rgba(249,115,22,.55); }
+.sv-knall--versenkt { background: rgba(185,28,28,.8); }
+.sv-liste { display: grid; gap: 6px; width: 100%; padding: 12px 16px; border-radius: 16px; background: rgba(255,255,255,.08); box-sizing: border-box; }
+.sv-liste__titel { font-size: 22px; font-weight: 700; opacity: .85; }
+.sv-liste__schiff { display: flex; justify-content: space-between; align-items: center; font-size: 22px; }
+.sv-liste__kaestchen { display: flex; gap: 4px; }
+.sv-liste__kaestchen i { width: 20px; height: 20px; border-radius: 4px; background: #94a3b8; }
+.sv-liste__schiff--unten { opacity: .55; text-decoration: line-through; }
+.sv-liste__schiff--unten .sv-liste__kaestchen i { background: #b91c1c; }
+.sv-schleier { position: absolute; background: #0b2540; }
+/* Neun Spiele: fünf Karten je Zeile, damit die Liste in zwei Zeilen passt */
+.sp-liste .sp-karte { flex-basis: calc(20% - 28px); }
+.sp-karte:nth-child(9) { background: linear-gradient(160deg, #0e7490, #164e63); }

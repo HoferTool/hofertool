@@ -24,6 +24,8 @@
 //    (seit 1.329.0, „ein Nachmache von Subway Surfers aber Hofer Style“)
 //  - Kugellager (seit 1.330.0, eigene Datei Kugellager.jsx): Werkstoff-
 //    kugeln schiessen, drei gleiche fallen („Bubble Shooter“, Patrick)
+//  - Schiffe versenken (seit 1.1309.0, eigene Datei SchiffeVersenken.jsx,
+//    Wunsch Patrick 18. Dezember 2026): gegen das Spänemonster oder zu zweit
 //  Die Kennungen (kloetzli, huehnerhof …) bleiben, weil Kacheln und
 //  Rekorde sie gespeichert haben.
 //  Alles mit grossen Knöpfen für den Finger; Rekorde je Gerät im
@@ -33,6 +35,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PauseKontext, usePause } from "./spielPause.js";
 import { Versandpalette } from "./SpielPalette.jsx";
 import Kugellager from "./Kugellager.jsx";
+import SchiffeVersenken from "./SchiffeVersenken.jsx";
 
 export const SPIELE = [
   { id: "dreigewinnt", name: "Tic Tac Toe", zeichen: "🔩", text: "Schraube gegen Zahnrad. Zu zweit oder gegen den Computer." },
@@ -43,6 +46,7 @@ export const SPIELE = [
   { id: "palette", name: "Versandpalette", zeichen: "🧩", text: "Gebinde auf die Palette ziehen. Volle Reihen gehen in den Versand." },
   { id: "hallensprint", name: "Hallensprint", zeichen: "🏃", text: "Renn durch die Werkhalle: Staplern ausweichen, über Paletten springen, Drehteile sammeln." },
   { id: "kugellager", name: "Kugellager", zeichen: "🔴", text: "Werkstoffkugeln schiessen. Drei gleiche fallen in die Kiste, bevor die Späne nachdrücken." },
+  { id: "schiffe", name: "Schiffe versenken", zeichen: "⚓", text: "Flotte aufstellen und die Schiffe des Spänemonsters versenken. Oder zu zweit." },
 ];
 export const spielName = (id) => id === "alle" || !id ? "Alle Spiele zur Auswahl"
   : (SPIELE.find((s) => s.id === id) || {}).name || "Spiel";
@@ -161,6 +165,7 @@ function SpielRahmen({ gewaehlt, liste, zurueck, breite, hoehe }) {
       {gewaehlt === "palette" && <Versandpalette breite={breite} hoehe={h} />}
       {gewaehlt === "hallensprint" && <Hallensprint breite={breite} hoehe={h} />}
       {gewaehlt === "kugellager" && <Kugellager breite={breite} hoehe={h} />}
+      {gewaehlt === "schiffe" && <SchiffeVersenken breite={breite} hoehe={h} />}
       {pause &&
         <div className="sp-ueber sp-pause" data-sp="pause-schleier" onPointerDown={(e) => e.stopPropagation()}>
           <div className="sp-ueber__titel">⏸ Pause</div>
