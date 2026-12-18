@@ -1,0 +1,1 @@
+import{rn as e}from"./NcFunktionen-BWbHrYv2.js";export{e as artikelFensterOeffnen};

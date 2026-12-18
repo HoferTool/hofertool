@@ -1,0 +1,1 @@
+import{a as e,i as t,n,r,t as i}from"./achtdBlatt-BiPRxtnh.js";export{i as STIL,n as achtdHtml,r as achtdVorschau,t as briefkopf,e as unterschriftSchrift};

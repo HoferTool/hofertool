@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+<base href="../">
+<meta charset="utf-8">
+<script>
+// Hängt der Start bei „Wird gestartet …“, weil die Programmdatei fehlt
+// (Patrick 3. November 2026): Gleich nach einer neuen Fassung liefert
+// GitHub Pages bis zehn Minuten noch die alte Seite aus, deren Dateien es
+// nicht mehr gibt. Dann einmal mit neuer Adresse (?fassung=…) laden, die
+// sicher frisch vom Server kommt. Höchstens einmal je Minute, damit es
+// ohne Netz nicht immer wieder lädt.
+(function () {
+  var los = false;
+  window.addEventListener("error", function (e) {
+    var t = e.target;
+    if (los || !t || (t.tagName !== "SCRIPT" && t.tagName !== "LINK")) return;
+    var src = t.src || t.href || "";
+    if (src.indexOf("/assets/") < 0) return;
+    try {
+      var vorher = +sessionStorage.getItem("hofer.startNeu") || 0;
+      if (Date.now() - vorher < 60000) return;
+      sessionStorage.setItem("hofer.startNeu", String(Date.now()));
+    } catch (f) { return; }
+    los = true;
+    var u = new URL(location.href);
+    u.searchParams.set("fassung", String(Date.now()));
+    location.replace(u.href);
+  }, true);
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HOFER-ERP</title>
+<meta name="apple-mobile-web-app-title" content="HOFER-ERP">
+<meta name="theme-color" content="#003884">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./erp/app.webmanifest">
+<link rel="icon" href="./erp/hofer-erp.ico" sizes="any">
+  <link rel="icon" type="image/png" href="./erp/icon-192.png">
+<link rel="apple-touch-icon" href="./erp/icon-192.png">
+  <script type="module" crossorigin src="./assets/index-CWIwGSsg.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-C0FnF6B9.js">
+  <link rel="modulepreload" crossorigin href="./assets/jsx-runtime-D3F0h15I.js">
+  <link rel="modulepreload" crossorigin href="./assets/bruecke-7xtTEsOE.js">
+  <link rel="modulepreload" crossorigin href="./assets/lokalZurueck-BvCpB7i0.js">
+  <link rel="modulepreload" crossorigin href="./assets/preload-helper-BaNbYf_w.js">
+  <link rel="modulepreload" crossorigin href="./assets/material-CfASQcpo.js">
+  <link rel="modulepreload" crossorigin href="./assets/Fenster-VGiOZpMs.js">
+  <link rel="modulepreload" crossorigin href="./assets/zeichenListe--DG0N1rI.js">
+  <link rel="modulepreload" crossorigin href="./assets/aufzaehlung-fddJ8vXi.js">
+  <link rel="modulepreload" crossorigin href="./assets/PdfAnsicht-BND62IZh.js">
+  <link rel="modulepreload" crossorigin href="./assets/Betrachter-ibqE5VxF.js">
+  <link rel="modulepreload" crossorigin href="./assets/jszip.min-B7Fa2WXl.js">
+  <link rel="modulepreload" crossorigin href="./assets/excelEinlesen-BjJP51y0.js">
+  <link rel="modulepreload" crossorigin href="./assets/TextFeld-BNsC0BDf.js">
+  <link rel="modulepreload" crossorigin href="./assets/Blatt-DAyK7z-J.js">
+  <link rel="modulepreload" crossorigin href="./assets/erpRechte-BeaEbMuN.js">
+  <link rel="modulepreload" crossorigin href="./assets/eigenesFenster-Chm-nLgp.js">
+  <link rel="modulepreload" crossorigin href="./assets/Suchfeld-CucS5N-1.js">
+  <link rel="modulepreload" crossorigin href="./assets/rkMassnahmen-CjFM4gvZ.js">
+  <link rel="modulepreload" crossorigin href="./assets/pruefbericht-DK4KdRU8.js">
+  <link rel="modulepreload" crossorigin href="./assets/za-v5t5lR36.js">
+  <link rel="modulepreload" crossorigin href="./assets/faStand-CHFd-ca8.js">
+  <link rel="modulepreload" crossorigin href="./assets/erp-DOn-b_Mc.js">
+  <link rel="modulepreload" crossorigin href="./assets/faDaten-D9L4zsKB.js">
+  <link rel="modulepreload" crossorigin href="./assets/vorschriftenRk-BkOPkSo3.js">
+  <link rel="modulepreload" crossorigin href="./assets/achtdBlatt-BiPRxtnh.js">
+  <link rel="modulepreload" crossorigin href="./assets/Werkzeuge508-v37KShH9.js">
+  <link rel="modulepreload" crossorigin href="./assets/Messberichte-qjAGoNJY.js">
+  <link rel="modulepreload" crossorigin href="./assets/Diagramm-CxBW8Rig.js">
+  <link rel="modulepreload" crossorigin href="./assets/RkMassnahmen-bxlAz6Og.js">
+  <link rel="modulepreload" crossorigin href="./assets/FaKontrollen-DIQRrrF0.js">
+  <link rel="modulepreload" crossorigin href="./assets/prodSelbst-BEZGf1I2.js">
+  <link rel="modulepreload" crossorigin href="./assets/briefkopf-rUur-3BJ.js">
+  <link rel="modulepreload" crossorigin href="./assets/browser-DkwGHqUD.js">
+  <link rel="modulepreload" crossorigin href="./assets/sicherung-B2A8MT_H.js">
+  <link rel="modulepreload" crossorigin href="./assets/lieferantenListe-CkKiQxmV.js">
+  <link rel="modulepreload" crossorigin href="./assets/qrcode-Bz1-Tz39.js">
+  <link rel="modulepreload" crossorigin href="./assets/modulTab-B1sa5OxE.js">
+  <link rel="modulepreload" crossorigin href="./assets/NcFunktionen-BWbHrYv2.js">
+  <link rel="modulepreload" crossorigin href="./assets/mahnbilder-Bx9CjrV2.js">
+  <link rel="modulepreload" crossorigin href="./assets/qmAlt-D_n3j7oW.js">
+  <link rel="modulepreload" crossorigin href="./assets/Diktat-DU-aHo28.js">
+  <link rel="modulepreload" crossorigin href="./assets/kreditoren-C97RvRTi.js">
+  <link rel="modulepreload" crossorigin href="./assets/AuditPlan-46Olu9S6.js">
+  <link rel="modulepreload" crossorigin href="./assets/teile-CrM-SgP_.js">
+  <link rel="modulepreload" crossorigin href="./assets/waschprog-DpoJnOUx.js">
+  <link rel="modulepreload" crossorigin href="./assets/faDrucken-BCI2ePhg.js">
+  <link rel="modulepreload" crossorigin href="./assets/Planer-kiaA1PmZ.js">
+  <link rel="modulepreload" crossorigin href="./assets/zeitAuswertung-BESOuVk6.js">
+  <link rel="modulepreload" crossorigin href="./assets/NeuesTutorial-LorGUB5n.js">
+  <link rel="modulepreload" crossorigin href="./assets/typeof-B5XbjTb1.js">
+  <link rel="modulepreload" crossorigin href="./assets/jspdf.es.min-CJhdme-F.js">
+  <link rel="modulepreload" crossorigin href="./assets/mbKatalog-DGYqFE78.js">
+  <link rel="modulepreload" crossorigin href="./assets/Lieferanten--QTfjWwa.js">
+  <link rel="modulepreload" crossorigin href="./assets/QmAlternativ-tP4FsvbJ.js">
+  <link rel="modulepreload" crossorigin href="./assets/feste-DGDXUEEX.js">
+  <link rel="modulepreload" crossorigin href="./assets/zeichnungNr-dsdpWVMz.js">
+  <link rel="modulepreload" crossorigin href="./assets/bestellFoto-CcZObuY_.js">
+  <link rel="modulepreload" crossorigin href="./assets/modulFehler-BhfuUKWJ.js">
+  <link rel="modulepreload" crossorigin href="./assets/erpReiter-DDYAE9YS.js">
+  <link rel="modulepreload" crossorigin href="./assets/allein-9DJi58Jm.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-Dc7Iddgi.css">
+</head>
+<body>
+<div id="boot" class="boot">Wird gestartet …</div>
+<div id="root" hidden></div>
+<!-- Das Programm liegt in src/. Vite baut daraus die fertige Seite. -->
+</body>
+</html>

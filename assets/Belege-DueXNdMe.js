@@ -1,0 +1,1 @@
+import{At as e}from"./NcFunktionen-BWbHrYv2.js";export{e as belegOeffnen};

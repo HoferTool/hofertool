@@ -1,0 +1,1 @@
+var e=`hofer.reihen.allein`,t=/^#\/?reihen(\/|$)/.test(location.hash),n=(()=>{try{return t&&sessionStorage.setItem(e,`1`),sessionStorage.getItem(e)===`1`}catch{return t}})(),r=()=>/^#\/?reihen(\/|$)/.test(location.hash);export{n,r as t};

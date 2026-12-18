@@ -1,0 +1,1 @@
+import{r as e}from"./angebotMail-DOKML9WB.js";export{e as angebotMailen};
