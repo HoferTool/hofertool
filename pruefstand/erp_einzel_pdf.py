@@ -55,6 +55,10 @@ with sync_playwright() as p:
     br = p.chromium.launch(executable_path=CH, args=["--no-sandbox", "--disable-dev-shm-usage"])
     pg = br.new_context(viewport={"width": 1440, "height": 900}).new_page()
     pg.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and PFL.append(m.text[:300])); pg.on("pageerror", lambda e: PFL.append(str(e)[:200]))
+    # ECHT_ARTIKEL=nr:ident:idx legt passende Artikel nur für diesen Lauf an (echte PDFs, nur lokal)
+    for e in [x for x in os.environ.get("ECHT_ARTIKEL", "").split(",") if x]:
+        nr, ident, idx = e.split(":")
+        SAAT += "TEST.daten.erp_artikel.push({ id: 'e%s', art: 'hofer', nr: '%s', idx: '%s', bezeichnung: 'Echt', zeichnung: '%s', einheit: 'Stk', aktiv: true, arbeitsplan: [], daten: { ident: '%s' } });\n" % (nr, nr, idx, ident, ident)
     body = FAKE + ";\n(TEST.daten.profiles.find(x => x.id === 'u1') || {}).einstellungen = { erpSehen: true, kalkulationSehen: true };\n" + SAAT
     pg.route("**/cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=body))
     for u in ["**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**", "**://esm.sh/**", "**://*.supabase.co/**", "**://api.open-meteo.com/**"]:
@@ -151,8 +155,8 @@ with sync_playwright() as p:
     # Echte PDFs (nur lokal): lesen und Fenster zeigen
     for pfad in [x for x in os.environ.get("ECHT_PDF", "").split(",") if x]:
         ablegen(pg, os.path.basename(pfad), open(pfad, "rb").read())
-        pg.wait_for_selector("[data-erp-einzel]", timeout=15000); pg.wait_for_timeout(500)
-        print("ECHT", pfad, "|", pg.inner_text("[data-erp-einzel]").replace("\n", " | ")[:400])
+        pg.wait_for_selector("[data-erp-einzel]", timeout=120000); pg.wait_for_timeout(500)
+        print("ECHT", pfad, "|", pg.inner_text("[data-erp-einzel]").replace("\n", " | ")[:900])
         pg.click("[data-erp-einzel] [data-nein]"); pg.wait_for_timeout(400)
     br.close()
 

@@ -21,7 +21,7 @@ export function abrufLesen(zeilen0) {
   // Seiten trennen (pdfZeilen setzt SEITE dazwischen): Zeichnungsseiten lesen wir für sich,
   // die Bestellung nur aus den übrigen Seiten
   const seiten = [[]];
-  for (const x of zeilen0) { if (x === SEITE) seiten.push([]); else seiten[seiten.length - 1].push(String(x || "").replace(/\s+/g, " ").trim()); }
+  for (const x of zeilen0) { if (x === SEITE) seiten.push([]); else seiten[seiten.length - 1].push(x === OCR ? x : String(x || "").replace(/\s+/g, " ").trim()); }
   const zeichnungen = [];
   const zeilen = [];
   for (const sz of seiten) { const zg = zeichnungLesen(sz); if (zg) zeichnungen.push(zg); else zeilen.push(...sz); }
@@ -90,10 +90,15 @@ export function abrufLesen(zeilen0) {
 }
 
 export const SEITE = "\fSEITE";
+// Am Anfang einer Seite: der Rest ist Texterkennung aus dem Schriftfeld einer Zeichnung
+export const OCR = "\fOCR";
 // Ist die Seite eine Zeichnung? Dann Zeichnungsnummer und Index aus dem Schriftfeld. Eine Bestellseite
 // (Bestellnummer) oder die Einkaufsbedingungen (Lieferant …) zählen nicht.
-export function zeichnungLesen(zeilen) {
+export function zeichnungLesen(zeilen0) {
+  const ocr = zeilen0[0] === OCR;
+  const zeilen = ocr ? zeilen0.slice(1) : zeilen0;
   const t = zeilen.join("\n");
+  if (ocr) return zeichnungOcr(zeilen, t);
   if (/Bestellnummer|Lieferant|Mengenkontrakt|Einkaufsbedingungen/i.test(t)) return null;
   if (!/Drawing\s*n(?:o\b|umber)|Zeichnungs-?\s*(?:nr|nummer)|General\s*tol|All dimensions|Allgemeintol|Massstab|Ma[sß]stab|Scale/i.test(t)) return null;
   const nr = (t.match(/(?:Drawing\s*n(?:o\.?|umber)|Zeichnungs-?\s*(?:nr\.?|nummer))[^\n\d]{0,40}(\d{3}\.\d{4}\.\d{2})/i) || t.match(/\b(\d{3}\.\d{4}\.\d{2})\b/) || [])[1] || "";
@@ -107,6 +112,20 @@ export function zeichnungLesen(zeilen) {
     if (/(^|\s)(Index|Ind\.)$/.test(s) && (m2 = weiter.match(/(?:^|\s)([A-Z])$/))) index = m2[1];
   }
   return { nr, index };
+}
+
+// Schriftfeld aus der Texterkennung (Faulhaber: „Revison | Date | Name“, darunter „C 02.12.2026 sali“).
+// Der Index ist der einzelne Grossbuchstabe vor einem Datum; „Rev.“ und „Appr.“ haben ein Wort davor.
+function zeichnungOcr(zeilen, t) {
+  let nr = (t.match(/\b(\d{3}[.,]\d{4}[.,]\d{2})\b/) || [])[1] || "";
+  // Texterkennung setzt gern einen Punkt zu viel („420.4.580.00“)
+  if (!nr) { const m = t.match(/\b(\d{3})[.,]((?:\d[.,]?){4})[.,](\d{2})\b/); if (m) nr = m[1] + "." + m[2].replace(/\D/g, "") + "." + m[3]; }
+  let index = "";
+  for (let i = 0; i < zeilen.length && !index; i++) {
+    const m = zeilen[i].match(/(?:^|[\s|\[(])([A-Z])[\s|\])]+\d{1,2}[.,]\d{1,2}[.,]\d{2,4}/);
+    if (m && (/Revis/i.test(zeilen.slice(Math.max(0, i - 3), i + 1).join(" ")) || !index)) index = m[1];
+  }
+  return { nr: nr.replace(/,/g, "."), index, ocr: true };
 }
 
 // Bemerkung im Lieferplan wie Patrick sie von Hand schreibt: „4501080293 Pos. 10 v. 15.12.26“

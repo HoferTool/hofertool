@@ -16,7 +16,7 @@ import { kalkPreiseText } from "../../daten/kalkulation.js";
 import { erpBereichDarf } from "../../daten/erpRechte.js";
 import { alt } from "../../bruecke.jsx";
 import { mengeText, kwText, posIdx, posPe, identNr, zahl, partnerText, artikelText } from "../../daten/erp.js";
-import { abrufLesen, abrufBemerkung, abrufSchonDa, abrufEinfuegen, SEITE } from "../../daten/abrufPdf.js";
+import { abrufLesen, abrufBemerkung, abrufSchonDa, abrufEinfuegen, SEITE, OCR } from "../../daten/abrufPdf.js";
 import { belegOeffnen, belegStand } from "./Belege.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { GFenster, KF, GTabelle } from "./Stamm.jsx";
@@ -35,9 +35,37 @@ async function pdfZeilen(datei) {
   const zeilen = [];
   try {
     // SEITE dazwischen, damit eine beigelegte Zeichnung für sich gelesen wird
-    for (let i = 1; i <= doc.numPages; i++) { if (i > 1) zeilen.push(SEITE); zeilen.push(...zeilenAusStuecken((await (await doc.getPage(i)).getTextContent()).items)); }
+    for (let i = 1; i <= doc.numPages; i++) {
+      if (i > 1) zeilen.push(SEITE);
+      const seite = await doc.getPage(i);
+      const tz = zeilenAusStuecken((await seite.getTextContent()).items);
+      // Faulhaber legt die Zeichnung als reine Vektorgrafik ohne Text bei (Kontrakt 4600021308): dann
+      // das Schriftfeld unten rechts mit der Texterkennung lesen, nur dort steht der Index („Revison C“)
+      if (i > 1 && tz.join("").replace(/\s/g, "").length < 20) {
+        try { const o = await schriftfeldLesen(seite); if (o.length) zeilen.push(OCR, ...o); } catch (f) { /* ohne Zeichnung weiter */ }
+      } else zeilen.push(...tz);
+    }
   } finally { try { doc.destroy(); } catch (f) { /* egal */ } }
   return zeilen;
+}
+
+// Schriftfeld einer Zeichnungsseite (rechte Hälfte, unterstes Viertel) gross rendern und lesen
+async function schriftfeldLesen(seite) {
+  const v0 = seite.getViewport({ scale: 1 });
+  const skala = Math.min(4, 4200 / Math.max(v0.width, v0.height));
+  const v = seite.getViewport({ scale: skala });
+  const c = document.createElement("canvas");
+  c.width = Math.round(v.width); c.height = Math.round(v.height);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  await seite.render({ canvasContext: ctx, viewport: v }).promise;
+  const x = Math.round(c.width * 0.5), y = Math.round(c.height * 0.75);
+  const aus = document.createElement("canvas");
+  aus.width = c.width - x; aus.height = c.height - y;
+  aus.getContext("2d").drawImage(c, x, y, aus.width, aus.height, 0, 0, aus.width, aus.height);
+  const { mitTexterkennung } = await import("../../daten/bestellFoto.js");
+  const r = await mitTexterkennung(null, (w) => w.recognize(aus));
+  return String((r && r.data && r.data.text) || "").split(/\n/).map((t) => t.trim()).filter(Boolean);
 }
 
 // Passt die Position zur Material-/Zeichnungsnummer des Kunden?
