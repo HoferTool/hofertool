@@ -20728,3 +20728,12 @@ body.dunkel .erp-abruf-pdf.dz-feld-bereit { background: #24476b; }
 /* Neun Spiele: fünf Karten je Zeile, damit die Liste in zwei Zeilen passt */
 .sp-liste .sp-karte { flex-basis: calc(20% - 28px); }
 .sp-karte:nth-child(9) { background: linear-gradient(160deg, #0e7490, #164e63); }
+
+/* Lagerbestand der HOCO-Einzelteile im Auftrag (1.1316.0): schmale Tabelle, rollt nur in sich selbst */
+.lp-stl__rahmen { overflow-x: auto; margin-top: 4px; }
+.lp-stl__tab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lp-stl__tab th { text-align: left; font-weight: 600; color: #5a6878; border-bottom: 1px solid #d3dbe4; padding: 2px 6px; white-space: nowrap; }
+.lp-stl__tab td { padding: 2px 6px; border-bottom: 1px solid #eef1f5; vertical-align: top; }
+.lp-stl__tab .r { text-align: right; white-space: nowrap; }
+body.dunkel .lp-stl__tab th { border-color: #34404f; }
+body.dunkel .lp-stl__tab td { border-color: #2a3442; }

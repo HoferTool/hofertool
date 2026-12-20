@@ -18,7 +18,7 @@ import { unterlieferungFragen } from "../../teile/Dialoge.jsx";
 import { rohmaterialEingangOeffnen } from "../../teile/RohmaterialEingang.jsx";
 import { planwandAuftragZeigen, planwandAuftragWaehlen, planwandNeuOeffnen } from "../../teile/planwandZeigen.js";
 import { erpApp } from "./erpFenster.js";
-import { BESTELLARTEN, lpDrucken } from "./formulare.js";
+import { BESTELLARTEN, lpDrucken, stuecklisteHoco } from "./formulare.js";
 import { beilagenFragen } from "./Beilagen.jsx";
 import { faAusCharge, useEndkontrolleJeFa, endkontrolleProbleme } from "../../daten/endkontrolleStand.js";
 import { Feld, Tabelle, Suche, passt, tun, formular, belegDrucken, abDrucken, lsDrucken, reDrucken, beDrucken, LagerEingabe, lagerStart, lagerAus, ohneSuche, sucheLeer, useListeAnzeigen } from "./teile.jsx";
@@ -1722,7 +1722,7 @@ function PositionFenster({ d, aussen, b, p, frisch, zu }) {
         </div>
       </div>
       {lpModus && <><h3 className="gf-zwischentitel">Lieferplan</h3>
-        <LieferplanAnsicht d={d} aussen={aussen} b={b} p={p} zeilen={lp} setZeilen={setLp} typ={b.typ} ohneMenge /></>}
+        <LieferplanAnsicht d={d} aussen={aussen} b={b} p={p} zeilen={lp} setZeilen={setLp} typ={b.typ} ohneMenge stlArtikel={w.artikel_id} /></>}
       <h3 className="gf-zwischentitel">Folgebelege</h3>
       <GTabelle kopf={["Beleg", "Nr.", "Datum", "Pos", "Menge"]} rechts={[4]} leer="Noch keine."
         zeilen={folge.map(({ x, f }) => ({ key: x.id, klick: () => belegOeffnen(d, aussen, f),
@@ -1787,7 +1787,7 @@ function lpZeileSetzen(z, name, x, typ) {
 
 // ohneMenge: die Menge der Position ist die Summe der Fälligkeiten (seit 1.1191.0), dann kein „von …“
 // weg: Wareneingang löschen (nur Bestellungen im Bearbeiten, seit 1.1268.0); ohne weg kein Löschknopf
-function LieferplanAnsicht({ d, aussen, b, p, zeilen, setZeilen, typ, ohneMenge, weg }) {
+function LieferplanAnsicht({ d, aussen, b, p, zeilen, setZeilen, typ, ohneMenge, weg, stlArtikel }) {
   // Menge einer festen Fälligkeit geht von der Menge „auf Abruf“ weg, die Gesamtmenge bleibt (seit 1.1194.1,
   // Patrick 12. Dezember 2026: „20000 auf abruf … fälligkeit von 2000 … muss sich auf 18000 reduzieren“).
   // Nur wo die Menge der Position die Summe ist (ohneMenge); reicht der Abruf nicht, wächst die Gesamtmenge.
@@ -1949,6 +1949,36 @@ function LieferplanAnsicht({ d, aussen, b, p, zeilen, setZeilen, typ, ohneMenge,
         <div><span>Fälligkeiten</span><b>{mengeText(summe)}</b></div>
       </div>
       <LpLagerbestand d={d} p={p} />
+      {typ === "auftrag" && <LpStuecklisteLager d={d} artikelId={stlArtikel || p.artikel_id} offen={offenSumme} />}
+    </div>
+  );
+}
+
+// Lagerbestand der HOCO-Einzelteile im Auftrag (seit 1.1316.0, Patrick 20. Dezember 2026: „im auftrag, falls es
+// eine bestellung mit stückliste ist, auch irgendwo den lagerbestand der hoco einzelteile angeben, sobald der
+// artikel in der position erfasst ist“). Dieselben Teile wie im Lieferplan-Druck (nur Art „hofer“); Bestand über
+// alle Indexe und Lagerplätze. „Für offen“ = offene Menge × Menge je Stück; reicht der Bestand nicht, steht er rot.
+function LpStuecklisteLager({ d, artikelId, offen }) {
+  const a = artikelId && d.artikelMap.get(artikelId);
+  const teile = a ? stuecklisteHoco(d, a) : [];
+  if (!teile.length) return null;
+  return (
+    <div className="lp-lager lp-stl" data-erp-lp-stl="">
+      <div className="lp-lager__kopf"><span className="lp-titel">Lagerbestand Einzelteile (HOCO Nr.)</span></div>
+      <div className="lp-stl__rahmen"><table className="lp-stl__tab"><thead><tr><th>HOCO Nr.</th><th>Bezeichnung</th>
+        <th className="r">je {a.einheit || "Stk"}</th><th className="r">für offen</th><th className="r">am Lager</th><th>Lagerplatz</th></tr></thead>
+        <tbody>{teile.map(({ x, t }, i) => {
+          const je = (zahl(x.menge) || 1) / (zahl(x.pro) || 1);
+          const liste = chargenWahl(d, t.id, null).map((c) => c[2]).sort((u, v) => v.menge - u.menge);
+          const total = liste.reduce((s, e) => s + e.menge, 0);
+          const bedarf = je * (offen || 0);
+          const plaetze = [...new Set(liste.map((e) => lagerText(d, e.lager_id).trim()).filter(Boolean))];
+          return <tr key={t.id + "|" + i} data-erp-lp-stl-zeile={t.nr}>
+            <td><b>{t.nr}</b>{t.idx ? " / " + t.idx : ""}</td><td>{t.bezeichnung || ""}</td>
+            <td className="r">{mengeText(je)}</td><td className="r">{bedarf > 0 ? mengeText(bedarf) : ""}</td>
+            <td className={"r" + (bedarf > total ? " erp-rot" : "")} data-erp-lp-stl-bestand=""><b>{mengeText(total)}</b> {t.einheit || "Stk"}</td>
+            <td className="klein">{plaetze.join(", ")}</td></tr>;
+        })}</tbody></table></div>
     </div>
   );
 }

@@ -1218,7 +1218,8 @@ const LP_CSS = `
 // ab, aus welchen Einzelteilen der Artikel besteht, aber nur die Einzelteile mit Hoco Nr.“, Info für die Montage
 // der Glutz-Panikstifte). Nur Teile, die HOCO-Artikel sind (Art „hofer“), keine Handelsware; ohne solche Teile
 // bleibt der Druck wie vorher. „Für offen“ = offene Menge × Menge je Stück der Baugruppe.
-function lpStueckliste(d, a, s, ein) {
+// Die HOCO-Einzelteile einer Stückliste (Einträge { x, t }): Druck und Lagerbestand im Auftrag nutzen dieselbe Auswahl
+export function stuecklisteHoco(d, a) {
   const sl = Array.isArray(a && a.daten && a.daten.stueckliste) ? a.daten.stueckliste : [];
   const teil = (x) => {
     const t = x.artikel_id && d.artikelMap.get(x.artikel_id);
@@ -1226,7 +1227,10 @@ function lpStueckliste(d, a, s, ein) {
     const k = String(x.nr || "").trim();
     return k ? d.artikel.find((y) => y.nr === k && y.art === "hofer") || null : null;
   };
-  const teile = sl.map((x) => ({ x, t: teil(x) })).filter((z) => z.t);
+  return sl.map((x) => ({ x, t: teil(x) })).filter((z) => z.t);
+}
+function lpStueckliste(d, a, s, ein) {
+  const teile = stuecklisteHoco(d, a);
   if (!teile.length) return "";
   const offen = zahl(s && s.offen) || 0;
   const zeilen = teile.map(({ x, t }, i) => {
