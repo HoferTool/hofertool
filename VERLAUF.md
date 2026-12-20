@@ -2900,3 +2900,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 - **20. Dezember 2026** (1.1312.0): Feld „Bestellung PDF“ liest auch Glutz-Bestellungen (`src/daten/abrufGlutz.js`): Abruf mit Block „Abruf Rahmen“ kommt in den Lieferplan des Rahmens (Bemerkung „<Bestellnr> v. TT.MM.JJ“ ohne Pos.), Einzelbestellung und Rahmen (815…) öffnen das Übersichtsfenster; Artikel über „Ihre Ref.“ = Hofer-Artikel-Nr., Preis pro wie im PDF (H = 100); Test `erp_glutz_pdf.py`.
 - **20. Dezember 2026** (1.1313.0): Feld „Bestellung PDF“ liest auch Christ-&-Heiri-Bestellungen (eine oder mehrere Positionen, je Lieferplan-Zeile eine Fälligkeit, Artikel über Ident-Nr. oder Zeichnung, Index-Check); Test `erp_christ_pdf.py`.
 - **20. Dezember 2026** (1.1314.0): Glutz-Rahmenbestellung als Scan ohne Text: Feld „Bestellung PDF“ liest die erste Seite mit der Texterkennung (Kopf separat), dazu „Gültig … bis“, Mindestmenge, Vertragsdatum als Bestelldatum; ohne Index im PDF nur gelber Hinweis.
+
+### 1.1317.0 (20. Dezember 2026)
+- AQL-Prüfprotokoll PDF: x̄ mit höchstens 3 Stellen nach dem Komma (auch schon gespeicherte), Spalten von Tabelle 1 neu verteilt (Ergebnis nicht mehr abgeschnitten), Tabelle 2 enger, so passen 20 Teile samt Min/Max/x̄ auf eine Seite.

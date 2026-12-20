@@ -2708,11 +2708,14 @@ export function aqlZusammen(m, t) {
   if (z.length) {
     const lo = z.reduce((a, b) => (b.x < a.x ? b : a)), hi = z.reduce((a, b) => (b.x > a.x ? b : a));
     min = lo.v; max = hi.v;
-    const st = Math.min(4, Math.max(...z.map((e) => stellen(e.v))) + 1);
+    // höchstens 3 Stellen nach dem Komma (Patrick 20. Dezember 2026: „3 Stellen nach Komma reichen“)
+    const st = Math.min(3, Math.max(...z.map((e) => stellen(e.v))) + 1);
     mw = (z.reduce((a, e) => a + e.x, 0) / z.length).toFixed(st);
   }
   return { geprueft: String(voll.length), nio: String(nio), min, max, mw };
 }
+// Schon gespeicherte Mittelwerte mit 4 Stellen („12.0487“) auf 3 Stellen zeigen (seit 1.1317.0)
+const mw3 = (x) => { const s = String(x ?? ""); return /^-?\d+\.\d{4,}$/.test(s) ? Number(s).toFixed(3) : s; };
 const hatMess = (v) => Array.isArray(v && v.m) && v.m.some((x) => String(x ?? "").trim() !== "");
 
 function MessFeld({ klasse, name, wert, an, setzen }) {
@@ -2852,7 +2855,7 @@ function AqlTabelle({ zeilen, w, schreibt, aendern }) {
                   <td className="pb-auto" data-pbgeprueft={z.id}>{v.geprueft}{plan && Number(v.geprueft) < plan.n ? <small className="pb-rot"> / {plan.n}</small> : null}</td>
                   <td className={"pb-auto" + (istPruefen(v.min, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{winmuxAnzeige(v.min)}</td>
                   <td className={"pb-auto" + (istPruefen(v.max, t) === "schlecht" ? " pb-ist--schlecht" : "")}>{winmuxAnzeige(v.max)}</td>
-                  <td className="pb-auto" data-pbmw={z.id}>{winmuxAnzeige(v.mw)}</td>
+                  <td className="pb-auto" data-pbmw={z.id}>{mw3(winmuxAnzeige(v.mw))}</td>
                 </> : <>
                   <td><input className="pb-ist" inputMode="numeric" disabled={!schreibt} value={v.geprueft ?? ""} placeholder={plan ? String(plan.n) : ""} onChange={(x) => setze(z.id, "geprueft", x.target.value.replace(/\D/g, ""))} /></td>
                   <td><IstFeld wert={v.min} t={t} an={schreibt} name={z.id + "-min"} setzen={(x) => setze(z.id, "min", x)} /></td>
@@ -2991,6 +2994,8 @@ const PBP_STIL = "<style>"
     + ".pbp{font-family:Arial,sans-serif;color:#111;font-size:10pt}"
     + ".pbp h1{font-size:15pt;margin:0 0 6px;color:#003884}.pbp .pbp-kf{display:grid;grid-template-columns:repeat(4,1fr);gap:3px 12px;margin-bottom:8px}.pbp .pbp-kf small{color:#666;display:block;font-size:8pt}"
     + ".pbp table{width:100%;border-collapse:collapse}.pbp th,.pbp td{border:1px solid #999;padding:2px 4px;text-align:left;font-size:9pt}.pbp th{background:#e8eef6}.pbp tr.ab td{background:#f3f3f3;font-weight:700}"
+    // Messdaten (Tabelle 2) enger, damit 20 Teile samt Min/Max/x̄ auf eine Seite passen (seit 1.1317.0)
+    + ".pbp table.pbp-eng td,.pbp table.pbp-eng th{padding:1px 4px;line-height:1.15}"
     + ".pbp .pbp-fuss{display:flex;gap:24px;margin-top:10px}.pbp .pbp-fuss div{flex:1}</style>";
 // kunde: nur Tabelle 1 (AQL), ohne Tabelle 2 Messdaten (seit 1.1077.0)
 function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
@@ -3011,7 +3016,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
       if (!aus.has(z.id)) return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td></td><td></td><td></td><td></td><td></td><td>" + h(pmAnzeige(z)) + "</td><td></td></tr>";
       const x = w.werte[z.id] || {}, t = tolVon(z);
       const erg = x.nio === undefined || x.nio === "" ? "" : (plan ? Number(x.nio) >= plan.re : Number(x.nio) > 0) ? "n.i.O." : "OK"; // Patrick 6. Dezember 2026: immer „OK“ oder „n.i.O.“
-      return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(x.mw) + "</td><td"
+      return "<tr><td>" + h(z.nr) + "</td><td>" + sollHtml(z) + "</td><td>" + h(x.geprueft || (plan ? plan.n : "")) + "</td><td" + farbe(x.min, t) + ">" + h(x.min) + "</td><td" + farbe(x.max, t) + ">" + h(x.max) + "</td><td>" + h(mw3(x.mw)) + "</td><td"
         + (erg === "n.i.O." ? " style='color:#c00;font-weight:700'" : "") + ">" + erg + "</td><td>" + h(pmAnzeige(z)) + "</td><td>" + h(x.bem) + "</td></tr>";
     }).join("");
   } else if (art === "ll") {
@@ -3043,7 +3048,7 @@ function protokollHtml(w, hoco, keyence = [], geschw = [], kunde = false) {
     // Material-Zeile nur bei der Erstteilprüfung (seit 1.1114.1)
     + (art === "erstteil" ? materialZeileHtml(k, materialZeileText(k.zeilen, k.material)) : "")
     + "<table" + (art === "aql" ? " style='table-layout:fixed'" : "") + ">"
-    + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:14%'><col style='width:18%'></colgroup>" : "")
+    + (art === "aql" ? "<colgroup><col style='width:4%'><col><col style='width:7%'><col style='width:8%'><col style='width:8%'><col style='width:8%'><col style='width:9%'><col style='width:16%'><col style='width:19%'></colgroup>" : "")
     + "<thead><tr><th>Nr.</th><th>Soll</th>" + kopfZ + "<th>Prüfmittel</th>" + (art === "aql" ? "<th>Bemerkung</th>" : "") + "</tr></thead><tbody>" + koerper + "</tbody></table>"
     // AQL: statt Prüf-Entscheid das AQL-Ergebnis; die anderen Arten ohne AQL-Ergebnis (seit 1.1109.0)
     + "<div class='pbp-fuss'><div>" + (art === "aql"
@@ -3067,11 +3072,11 @@ function messdatenHtml(w, plan) {
   const rot = (v, t) => (istPruefen(v, t) === "schlecht" ? " style='color:#c00;font-weight:700'" : "");
   return "<div class='pdf-neue-seite'></div>" + briefkopf() + "<div class='inhalt pbp'><h1>Messdaten (Tabelle 2, intern)</h1>"
     + "<div class='pbp-kf'><div><small>HOCO Nr.</small>" + h(w.hoco_nr) + "</div><div><small>FA Nr.</small>" + h(w.fa_nr) + "</div><div><small>Datum</small>" + h(datumText(w.datum)) + "</div><div><small>Visum</small>" + h(visumPerson(w.visum)) + "</div></div>"
-    + bloecke.map((b) => "<table style='margin-bottom:8px'><thead><tr><th>Teil</th>" + b.map((z) => "<th>" + h(z.nr) + "<br><small>" + gdtHtml(h(z.soll)) + "</small></th>").join("") + "</tr></thead><tbody>"
+    + bloecke.map((b) => "<table class='pbp-eng' style='margin-bottom:8px'><thead><tr><th>Teil</th>" + b.map((z) => "<th>" + h(z.nr) + "<br><small>" + gdtHtml(h(z.soll)) + "</small></th>").join("") + "</tr></thead><tbody>"
       + [...Array(n)].map((_, i) => "<tr><td>" + (i + 1) + "</td>" + b.map((z) => { const v = w.werte[z.id].m[i]; return "<td" + rot(v, tolVon(z)) + ">" + h(v) + "</td>"; }).join("") + "</tr>").join("")
       + "<tr><td><b>Min.</b></td>" + b.map((z) => "<td>" + h(w.werte[z.id].min) + "</td>").join("") + "</tr>"
       + "<tr><td><b>Max.</b></td>" + b.map((z) => "<td>" + h(w.werte[z.id].max) + "</td>").join("") + "</tr>"
-      + "<tr><td><b>x̄</b></td>" + b.map((z) => "<td>" + h(w.werte[z.id].mw) + "</td>").join("") + "</tr>"
+      + "<tr><td><b>x̄</b></td>" + b.map((z) => "<td>" + h(mw3(w.werte[z.id].mw)) + "</td>").join("") + "</tr>"
       + "</tbody></table>").join("") + "</div>";
 }
 
