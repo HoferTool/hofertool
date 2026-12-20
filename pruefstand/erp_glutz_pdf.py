@@ -11,6 +11,29 @@ def pruefe(ok, text):
     print(("ok   " if ok else "FEHLT") + " " + text)
     if not ok: fehler.append(text)
 
+def scan(nr):
+    # Eingescannte Rahmenbestellung ohne Textebene (wie vom Kopierer): Text als Bild, 300 dpi
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new("L", (2480, 3508), 255); dr = ImageDraw.Draw(im)
+    F = lambda g, fett=False: ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans" + ("-Bold" if fett else "") + ".ttf", g)
+    def t(x, y, s, g=38, fett=False): dr.text((x, y), s, font=F(g, fett), fill=0)
+    t(200, 160, "RAHMENBESTELLUNG: " + nr, 80, True); t(200, 270, "Bestellnummer zwingend auf allen Dokumenten angeben!", 34, True)
+    t(200, 330, "Datum: 15.06.2026", 38, True)
+    t(1280, 620, "Nr. / Datum   20269999 vom 03.06.2026"); t(1280, 670, "Gültig   01.10.2026 bis 30.09.2027")
+    t(200, 900, "Ansprechperson   Muster Fritz"); t(1280, 900, "Ihr Kontakt")
+    t(200, 1280, "Artikelnummer"); t(1280, 1280, "Menge, Einheit / Preis pro:")
+    t(200, 1330, "Pos.   Artikelbezeichnung"); t(1280, 1330, "E=Einheit H=Hundert T=Tausend"); t(2050, 1330, "Position CHF")
+    t(200, 1440, "1,0   299902 10099-0002", 38, True); t(1280, 1440, "10.000 St @ CHF 530,00 H", 38, True); t(2050, 1440, "53.000,00", 38, True)
+    t(350, 1495, "5920 Probestift 9x170 mm"); t(1280, 1495, "Mindestmenge: 2.000 St")
+    t(350, 1550, "blau verzinkt")
+    t(400, 1620, "Glutz Zeichnung      Ausf.", 32); t(400, 1665, "M99902                    2", 38, True)
+    t(200, 1780, "Gesamtwert", 38, True); t(1900, 1780, "CHF   53.000,00", 38, True)
+    t(200, 3150, "Glutz AG", 44, True)
+    bb = io.BytesIO(); im.save(bb, "PNG"); bb.seek(0)
+    from reportlab.lib.utils import ImageReader
+    b = io.BytesIO(); c = canvas.Canvas(b, pagesize=(595.3, 841.9)); c.drawImage(ImageReader(bb), 0, 0, 595.3, 841.9); c.save()
+    return b.getvalue()
+
 def pdf(nr, rahmen_nr=None, kopf="BESTELLUNG", index="001", ident="299901", ref="10099-0001", gueltig=None):
     b = io.BytesIO(); c = canvas.Canvas(b)
     def t(x, y, s): c.drawString(x, y, s)
@@ -116,6 +139,16 @@ with sync_playwright() as p:
     pos = pg.evaluate("(id) => TEST.daten.erp_positionen.find(p => p.beleg_id === id)", neu["id"] if neu else "")
     ab = ((pos or {}).get("daten") or {}).get("abrufe") or []
     pruefe(len(ab) == 1 and ab[0].get("abruf") and ab[0].get("menge") == 2000 and ab[0].get("bis") == "2027-12-31", "ganze Menge auf Abruf (%s)" % ab)
+    zu(pg)
+
+    # 4. Eingescannte Rahmenbestellung (1.1314.0): Texterkennung, Gültig bis, Mindestmenge, kein Index
+    ablegen(pg, "81599904.pdf", scan("81599904"))
+    pg.wait_for_selector("[data-erp-einzel]", timeout=180000); pg.wait_for_timeout(500)
+    t = pg.inner_text("[data-erp-einzel]")
+    pruefe("81599904" in t and "Rahmenauftrag erstellen" in t and "10099-0002" in t, "Scan: Rahmen mit Artikel erkannt: " + t.replace("\n", " | ")[:200])
+    pruefe("30.09.2027" in t and "2'000" in t and "Muster Fritz" in t, "Scan: gültig bis, Mindestmenge, Ansprechperson")
+    pruefe("03.06.2026" in t, "Scan: Bestelldatum = Vertragsdatum")
+    pruefe(pg.locator("[data-erp-einzel] [data-erp-abruf-index='ohne']").count() == 1, "Scan: ohne Index nur Hinweis")
     br.close()
 
 pruefe(not PFL, "keine Fehler in der Konsole: %s" % PFL[:3])

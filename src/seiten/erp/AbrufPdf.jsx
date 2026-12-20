@@ -44,12 +44,33 @@ async function pdfZeilen(datei) {
       const tz = zeilenAusStuecken((await seite.getTextContent()).items);
       // Faulhaber legt die Zeichnung als reine Vektorgrafik ohne Text bei (Kontrakt 4600021308): dann
       // das Schriftfeld unten rechts mit der Texterkennung lesen, nur dort steht der Index („Revison C“)
-      if (i > 1 && tz.join("").replace(/\s/g, "").length < 20) {
+      // Eingescannte Bestellung ohne Text (Glutz-Rahmenbestellung vom Kopierer, seit 1.1314.0): ganze Seite lesen
+      if (i === 1 && tz.join("").replace(/\s/g, "").length < 20) {
+        try { zeilen.push(...(await scanLesen(seite))); } catch (f) { /* ohne Text weiter */ }
+      } else if (i > 1 && tz.join("").replace(/\s/g, "").length < 20) {
         try { const o = await schriftfeldLesen(seite); if (o.length) zeilen.push(OCR, ...o); } catch (f) { /* ohne Zeichnung weiter */ }
       } else zeilen.push(...tz);
     }
   } finally { try { doc.destroy(); } catch (f) { /* egal */ } }
   return zeilen;
+}
+
+// Eingescannte erste Seite mit der Texterkennung lesen. Der grosse fette Titel („RAHMENBESTELLUNG: 815…“)
+// geht auf der ganzen Seite verloren, darum zuerst der Kopf oben links für sich, dann die ganze Seite.
+async function scanLesen(seite) {
+  const v0 = seite.getViewport({ scale: 1 });
+  const v = seite.getViewport({ scale: Math.min(4, 3500 / Math.max(v0.width, v0.height)) });
+  const c = document.createElement("canvas");
+  c.width = Math.round(v.width); c.height = Math.round(v.height);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  await seite.render({ canvasContext: ctx, viewport: v }).promise;
+  const kopf = document.createElement("canvas");
+  kopf.width = Math.round(c.width * 0.75); kopf.height = Math.round(c.height * 0.09);
+  kopf.getContext("2d").drawImage(c, 0, 0, kopf.width, kopf.height, 0, 0, kopf.width, kopf.height);
+  const { mitTexterkennung } = await import("../../daten/bestellFoto.js");
+  const text = (r) => String((r && r.data && r.data.text) || "").split(/\n/).map((t) => t.trim()).filter(Boolean);
+  return mitTexterkennung(null, async (w) => [...text(await w.recognize(kopf)), ...text(await w.recognize(c))]);
 }
 
 // Schriftfeld einer Zeichnungsseite (rechte Hälfte, unterstes Viertel) gross rendern und lesen
@@ -176,6 +197,8 @@ export async function abrufPdfLesen(d, aussen, liste) {
     let zeilen;
     try {
       const r = abrufLesen(await pdfZeilen(f));
+      // Texterkennung verpasst die Bestellnummer: Glutz-PDFs heissen wie die Bestellung („815…….pdf“)
+      if (!r.bestellnr && r.kunde === "Glutz" && /^\d{8}\b/.test(f.name || "")) r.bestellnr = f.name.slice(0, 8);
       if (!r.positionen.length) { alt.meldung(f.name + ": keine Bestellposition im PDF gefunden.", "fehler"); continue; }
       zeilen = r.positionen.map((ap) => pruefen(d, r, ap, f.name));
     } catch (e) { alt.meldung(f.name + ": PDF nicht lesbar: " + alt.fehlertext(e), "fehler"); continue; }
@@ -294,7 +317,7 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
   };
 
   return (
-    <GFenster titel={(rahmen ? "Mengenkontrakt " + r.bestellnr + " (neuer Rahmenauftrag)" : "Einzelbestellung " + r.bestellnr + " (ohne Rahmen)")} zu={zu} attr={{ "data-erp-einzel": r.bestellnr }}
+    <GFenster titel={(rahmen ? (r.kunde === "Glutz" ? "Rahmenbestellung " : "Mengenkontrakt ") + r.bestellnr + " (neuer Rahmenauftrag)" : "Einzelbestellung " + r.bestellnr + " (ohne Rahmen)")} zu={zu} attr={{ "data-erp-einzel": r.bestellnr }}
       kopf={<>
         <KF label="Bestellung" nurLesen wert={<b>{r.bestellnr}</b>} />
         <KF label="Bestelldatum" nurLesen wert={datumText(r.datum)} />
@@ -324,7 +347,7 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
             <div className="erp-einzel__oben">
               <div className="erp-einzel__angaben">
                 <h3>Pos. {ap.pos}: {ap.material} · {ap.bezeichnung}</h3>
-                <div>Menge <b>{mengeText(ap.menge)} {ap.einheit === "ST" ? "Stk" : ap.einheit}</b>{rahmen ? <> · auf Abruf bis <b>{datumText(r.laufzeitEnde)}</b></>
+                <div>Menge <b>{mengeText(ap.menge)} {/^ST$/i.test(ap.einheit) ? "Stk" : ap.einheit}</b>{rahmen ? <> · auf Abruf bis <b>{datumText(r.laufzeitEnde)}</b>{ap.mindestmenge ? <> · Mindestmenge je Abruf <b>{mengeText(ap.mindestmenge)}</b></> : null}</>
                   : tl.length > 1 ? <> · <b>{tl.length} Fälligkeiten</b></>
                     : <> · Liefertermin <b>{datumText(ap.termin || r.liefertermin)}</b> (KW {kwText(ap.termin || r.liefertermin)})</>}
                   {" "}· Preis <b>{ap.preis} {ap.waehrung || "CHF"}</b>{ap.pe > 1 ? " / " + ap.pe + " Stk" : " / Stk"}{ap.zeichnung && ap.ausfuehrung ? " · Zeichnung " + ap.zeichnung + " Ausf. " + ap.ausfuehrung : ""}{pr.pe === 1 && ap.pe > 1 ? " = " + pr.preis + " pro Stk" : ""}</div>
@@ -340,8 +363,9 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
                   <div>Artikel <b>{a.nr}</b> · {a.bezeichnung || ""}</div>
                   <div>Zeichnung {a.zeichnung || "–"} · Ident-Nr. Kunde {identNr(a) || "–"}</div>
                 </div> : <div className="erp-abruf-hinweis--rot" data-erp-einzel-gefunden="nein">✕ Kein Hofer-Artikel mit Ident-Nr. oder Zeichnung {ap.material}{ap.zeichnung && ap.zeichnung !== ap.material ? " / " + ap.zeichnung : ""}. Zuerst den Artikel anlegen.</div>}
-                {a && <div className={"erp-einzel__index " + (idxGleich ? "erp-einzel__index--gut" : "erp-einzel__index--rot")} data-erp-abruf-index={idxGleich ? "gleich" : "anders"}>
-                  Index-Check: PDF <b>{ap.index || "–"}</b>{ap.indexQuelle ? " (aus " + ap.indexQuelle + ")" : ""}, Artikel <b>{a.idx || "–"}</b> {idxGleich ? "✓ gleich" : "✕ anders"}
+                {/* Glutz-Rahmenbestellungen nennen keinen Index: dann nur Hinweis, nicht rot */}
+                {a && <div className={"erp-einzel__index " + (idxGleich ? "erp-einzel__index--gut" : ap.index ? "erp-einzel__index--rot" : "erp-abruf-hinweis--gelb")} data-erp-abruf-index={idxGleich ? "gleich" : ap.index ? "anders" : "ohne"}>
+                  Index-Check: PDF <b>{ap.index || "–"}</b>{ap.indexQuelle ? " (aus " + ap.indexQuelle + ")" : ""}, Artikel <b>{a.idx || "–"}</b> {idxGleich ? "✓ gleich" : ap.index ? "✕ anders" : "! kein Index im PDF"}
                   {indexe.length > 0 && <span className="klein"> · frühere Indexe {indexe.join(", ")}</span>}</div>}
                 {a && <ZeichnungIndex a={a} />}
                 {a && <PreisHinweis d={d} a={a} ap={ap} letzter={letzter} preisAlt={preisAlt} />}
