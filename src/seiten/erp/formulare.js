@@ -1206,7 +1206,40 @@ const LP_CSS = `
 .lpd .summen .r{text-align:right;font-weight:700}
 .lpd .rot{color:#c00}
 .lpd .lager td{font-size:11pt;padding-top:6pt}
+.lpd .stl{width:100%;margin-top:14pt;border-top:.8pt solid #000;table-layout:fixed;page-break-inside:avoid;break-inside:avoid}
+.lpd .stl td,.lpd .stl th{padding:1pt 3pt;text-align:left;vertical-align:top}
+.lpd .stl .r{text-align:right}
+.lpd .stl .ab th{font-weight:700;padding-top:4pt}
+.lpd .stl .sk th{font-weight:700;background:#e3e3e3}
+.lpd .stl td.f{font-weight:700;white-space:nowrap}
+.lpd .stl tbody tr{border-bottom:.4pt solid #bbb}
 `;
+// Stückliste unten im Lieferplan (seit 1.1315.0, Patrick 20. Dezember 2026: „unten beim Druck vom Lieferplan mit
+// ab, aus welchen Einzelteilen der Artikel besteht, aber nur die Einzelteile mit Hoco Nr.“, Info für die Montage
+// der Glutz-Panikstifte). Nur Teile, die HOCO-Artikel sind (Art „hofer“), keine Handelsware; ohne solche Teile
+// bleibt der Druck wie vorher. „Für offen“ = offene Menge × Menge je Stück der Baugruppe.
+function lpStueckliste(d, a, s, ein) {
+  const sl = Array.isArray(a && a.daten && a.daten.stueckliste) ? a.daten.stueckliste : [];
+  const teil = (x) => {
+    const t = x.artikel_id && d.artikelMap.get(x.artikel_id);
+    if (t && t.art === "hofer") return t;
+    const k = String(x.nr || "").trim();
+    return k ? d.artikel.find((y) => y.nr === k && y.art === "hofer") || null : null;
+  };
+  const teile = sl.map((x) => ({ x, t: teil(x) })).filter((z) => z.t);
+  if (!teile.length) return "";
+  const offen = zahl(s && s.offen) || 0;
+  const zeilen = teile.map(({ x, t }, i) => {
+    const je = (zahl(x.menge) || 1) / (zahl(x.pro) || 1);
+    return "<tr><td>" + (i + 1) + "</td><td class='f'>" + esc(t.nr) + "</td><td>" + esc(t.bezeichnung || "") + "</td>"
+      + "<td class='r'>" + mengeText(je) + "</td><td class='r'>" + (offen > 0 ? mengeText(je * offen) : "") + "</td></tr>";
+  }).join("");
+  return "<table class='stl'><colgroup><col style='width:26pt'><col style='width:80pt'><col><col style='width:70pt'><col style='width:80pt'></colgroup>"
+    + "<thead><tr class='ab'><th colspan='5'>Stückliste (Einzelteile mit HOCO Nr.):</th></tr>"
+    + "<tr class='sk'><th>Pos</th><th>HOCO Nr.</th><th>Bezeichnung</th><th class='r'>Menge je " + ein + "</th><th class='r'>für offen</th></tr></thead>"
+    + "<tbody>" + zeilen + "</tbody></table>";
+}
+
 // Häkchen im Kästchen wie das Zeichen „erledigt“ im Gewatec
 const LP_HAKEN = "<svg class='haken' viewBox='0 0 12 12'><rect x='1' y='2' width='9' height='9.4' rx='1' fill='none' stroke='#333' stroke-width='1'/>"
   + "<path d='M3 6.6l2 2.1 5.4-7' fill='none' stroke='#c0392b' stroke-width='1.6'/></svg>";
@@ -1286,6 +1319,6 @@ function lpBlatt(d, p, lp) {
     + "</table>";
 
   const kopf = "<style>" + LP_CSS + "</style><div class='lpd'><div class='kopfz'><span>Lieferplan zu Auftrag " + nr + "</span><span>Druck: "
-    + esc(datumText(heuteLokal())) + "</span></div>" + info + haupt + summen + "</div>";
+    + esc(datumText(heuteLokal())) + "</span></div>" + info + haupt + summen + lpStueckliste(d, a, s, ein) + "</div>";
   return blattOeffnen({ titel, kopf, inhalt: "", form: "lp" });
 }
