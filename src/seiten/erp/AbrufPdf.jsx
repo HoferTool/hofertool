@@ -22,6 +22,9 @@ import { fensterOeffnen } from "../../teile/Fenster.jsx";
 import { GFenster, KF, GTabelle } from "./Stamm.jsx";
 import { ZeichnungVorschau } from "./ArtikelFenster.jsx";
 import { datumText } from "../../daten/erp.js";
+import { planwandAuftragZeigen, planwandNeuOeffnen } from "../../teile/planwandZeigen.js";
+import { erpApp } from "./erpFenster.js";
+import { useGewatecBelege, gwPositionen, gwBelegOeffnen } from "./GewatecBelege.jsx";
 
 
 const nurZiffern = (s) => String(s || "").replace(/\D/g, "");
@@ -293,6 +296,7 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
         <button className="knopf knopf--still" data-nein="" onClick={zu}>Abbrechen</button>
         <button className="knopf knopf--haupt" data-erp-einzel-erstellen="" disabled={fehlt} onClick={erstellen}>{rahmen ? "Rahmenauftrag erstellen" : "Auftrag erstellen"}</button>
       </>}>
+      {infos[0] && infos[0].a && <PlanwandLetzter nr={infos[0].a.nr} />}
       {schon.length > 0 && <div className="erp-abruf-hinweis" data-erp-einzel-schon="">
         <div className="erp-abruf-hinweis--rot">✕ Diese Bestellung steht schon in {schon.map((b) => "Auftrag " + b.nr).join(", ")}.</div>
         {schon.map((b) => <button key={b.id} className="knopf knopf--klein" onClick={() => { zu(); belegOeffnen(d, aussen, b); }}>Auftrag {b.nr} öffnen</button>)}
@@ -323,27 +327,112 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
                   Index-Check: PDF <b>{ap.index || "–"}</b>{ap.indexQuelle ? " (aus " + ap.indexQuelle + ")" : ""}, Artikel <b>{a.idx || "–"}</b> {idxGleich ? "✓ gleich" : "✕ anders"}
                   {indexe.length > 0 && <span className="klein"> · frühere Indexe {indexe.join(", ")}</span>}</div>}
                 {a && <ZeichnungIndex a={a} />}
-                {preisAlt != null && Math.abs(preisAlt - ap.preis / (ap.pe || 1)) > 0.00005 && <div className="erp-abruf-hinweis--gelb">! Preis: letzter Auftrag {letzter.b.nr} {Math.round(preisAlt * 10000) / 10000} pro Stk, PDF {Math.round(ap.preis / (ap.pe || 1) * 10000) / 10000} pro Stk</div>}
+                {a && <PreisHinweis d={d} a={a} ap={ap} letzter={letzter} preisAlt={preisAlt} />}
               </div>
               {a && a.nr && <div className="erp-einzel__zeichnung"><ZeichnungVorschau nr={a.nr} titel={a.nr} /></div>}
             </div>
             {a && !rahmen && <KalkListe nr={a.nr} />}
-            {a && <>
-              <h4>Frühere Aufträge ({frueher.length})</h4>
-              <GTabelle name="erp-einzel-frueher" leer="Noch kein Auftrag mit diesem Artikel."
-                kopf={["Auftrag", "Datum", "Ihre Bestellung", "Art", "Index", "Menge", "Preis pro Stk", "Termin", "Stand"]} rechts={[5, 6]}
-                zeilen={frueher.slice(0, 50).map(({ b, p }) => {
-                  const st = belegStand(d, b);
-                  return { key: p.id, klick: () => belegOeffnen(d, aussen, b),
-                    zellen: [b.nr, datumText(b.datum), (b.daten || {}).ihre_nr || "", b.art === "rahmen" ? "Rahmen" : "Einzel", posIdx(d, p) || "",
-                      mengeText(p.menge), String(Math.round(zahl(p.preis) / (posPe(p) || 1) * 10000) / 10000), p.termin ? datumText(p.termin) : "",
-                      <span className={"erp-schild " + st[1]}>{st[0]}</span>] };
-                })} />
-            </>}
+            {a && <FruehereAuftraege d={d} aussen={aussen} a={a} frueher={frueher} />}
           </div>);
       })}
     </GFenster>
   );
+}
+
+// Frühere Aufträge: die HoferTool-Aufträge und dazu die alten Aufträge aus dem Gewatec-Verlauf
+// (seit 1.1310.0, Patrick 20. Dezember 2026: „warum findest du für das keinen früheren auftrag? in der
+// planwand gibt es objekte, im gewatec verlauf auch“). Bis dahin zählten nur Aufträge, die schon im
+// HoferTool-ERP stehen; die Faulhaber-Aufträge der letzten Jahre liegen aber in erp_belege_gewatec.
+const GW_ANZAHL = 50;
+function gwAuftraege(d, a, st) {
+  return gwPositionen(d, st.zeilen).filter((z) => z.artikel_id === a.id).map((z) => ({ gw: z, datum: z.datum || "", nr: z.nr }));
+}
+function FruehereAuftraege({ d, aussen, a, frueher }) {
+  const st = useGewatecBelege({ an: true, typen: ["auftrag"], artikelId: a.id, anzahl: GW_ANZAHL });
+  const liste = [...frueher.map((x) => ({ ...x, datum: x.b.datum || "", nr: x.b.nr })), ...gwAuftraege(d, a, st)]
+    .sort((x, y) => String(y.datum).localeCompare(String(x.datum)) || String(y.nr).localeCompare(String(x.nr)));
+  return (<>
+    <h4>Frühere Aufträge ({liste.length}{st.laedt ? " …" : ""})</h4>
+    <div data-erp-einzel-frueher=""><GTabelle name="erp-einzel-frueher" leer={st.laedt ? "Wird geladen …" : "Noch kein Auftrag mit diesem Artikel."}
+      kopf={["Auftrag", "Datum", "Ihre Bestellung", "Art", "Index", "Menge", "Preis pro Stk", "Termin", "Stand"]} rechts={[5, 6]}
+      zeilen={liste.slice(0, 80).map((x) => {
+        if (x.gw) {
+          const z = x.gw;
+          return { key: "gw" + z.gw_key, klick: () => gwBelegOeffnen(d, "auftrag", z.nr),
+            zellen: [z.nr, datumText(z.datum), z.ihre_nr || "", "Gewatec", "", mengeText(z.menge),
+              z.preis != null ? String(Math.round(Number(z.preis) / (Number(z.preis_pro) || 1) * 10000) / 10000) : "", "",
+              <span className="erp-schild">Gewatec</span>] };
+        }
+        const { b, p } = x;
+        const stand = belegStand(d, b);
+        return { key: p.id, klick: () => belegOeffnen(d, aussen, b),
+          zellen: [b.nr, datumText(b.datum), (b.daten || {}).ihre_nr || "", b.art === "rahmen" ? "Rahmen" : "Einzel", posIdx(d, p) || "",
+            mengeText(p.menge), String(Math.round(zahl(p.preis) / (posPe(p) || 1) * 10000) / 10000), p.termin ? datumText(p.termin) : "",
+            <span className={"erp-schild " + stand[1]}>{stand[0]}</span>] };
+      })} /></div>
+    {st.fehlt && <p className="klein">Gewatec-Verlauf nicht ladbar.</p>}
+  </>);
+}
+
+// Preis-Hinweis gegen den jüngsten früheren Auftrag, HoferTool oder Gewatec (gleiche Abfrage wie oben,
+// schonenderAbruf holt sie nur einmal)
+function PreisHinweis({ d, a, ap, letzter, preisAlt }) {
+  const st = useGewatecBelege({ an: true, typen: ["auftrag"], artikelId: a.id, anzahl: GW_ANZAHL });
+  const gw = gwAuftraege(d, a, st).filter((x) => x.gw.preis != null)[0];
+  let nr = letzter ? letzter.b.nr : null, alt_ = preisAlt;
+  if (gw && (!letzter || String(gw.datum) > String(letzter.b.datum || ""))) { nr = gw.nr; alt_ = Number(gw.gw.preis) / (Number(gw.gw.preis_pro) || 1); }
+  const neu = ap.preis / (ap.pe || 1);
+  if (alt_ == null || Math.abs(alt_ - neu) <= 0.00005) return null;
+  return <div className="erp-abruf-hinweis--gelb" data-erp-einzel-preis="">! Preis: letzter Auftrag {nr} {Math.round(alt_ * 10000) / 10000} pro Stk, PDF {Math.round(neu * 10000) / 10000} pro Stk</div>;
+}
+
+// Letzten Planwand-Auftrag des Artikels gleich markieren (seit 1.1310.0, Patrick 20. Dezember 2026:
+// „wenn es kein abruf ist, sondern eine einzelbestellung oder ein rahmen, dann soll, wenn das
+// übersichtsfenster aufgeht, in der planwand auch gleich der letzte auftrag angezeigt werden“).
+// „Letzter“ = der jüngste Balken mit dieser Artikelnummer (Planwand-Auftragsnummer), auch ein
+// geplanter in der Zukunft. Markiert wie „In der Planwand anzeigen“: im offenen HoferTool-Fenster,
+// ohne Auftragsfenster. Ist keines offen, öffnet erst ein Klick die Planwand (sonst Pop-up-Sperre).
+// Nur in der ERP-App: im HoferTool selbst würde der Sprung zur Planwand die ERP-Seite verlassen.
+export function letzterPlanwandAuftrag(l) {
+  return [...(l || [])].sort((a, b) => String(b.planned_from || "").localeCompare(String(a.planned_from || ""))
+    || String(b.ended_at || "").localeCompare(String(a.ended_at || "")))[0] || null;
+}
+
+function PlanwandLetzter({ nr }) {
+  const [st, setSt] = useState(null);
+  const zeigen = async (j) => {
+    const wo = await planwandAuftragZeigen(j.id, null);
+    setSt({ j, wo });
+  };
+  useEffect(() => {
+    if (!nr) return undefined;
+    let weg = false;
+    alt.zeitlimit(alt.db.from("planwand").select("id, job_number, planned_from, ended_at, maschine").eq("job_number", nr), 10000, "Planwand")
+      .then(async (r) => {
+        if (weg) return;
+        const j = r.error ? null : letzterPlanwandAuftrag(r.data);
+        if (!j) { setSt({ j: null }); return; }
+        if (!erpApp) { setSt({ j, wo: "nicht" }); return; }
+        const wo = await planwandAuftragZeigen(j.id, null);
+        if (!weg) setSt({ j, wo });
+      }, () => { if (!weg) setSt({ j: null }); });
+    return () => { weg = true; };
+  }, [nr]);
+  if (!st) return <div className="klein" data-erp-einzel-planwand="laden">Planwand: letzter Auftrag wird gesucht …</div>;
+  if (!st.j) return <div className="klein" data-erp-einzel-planwand="ohne">Planwand: noch kein Auftrag {nr}.</div>;
+  const j = st.j;
+  const was = "Auftrag " + j.job_number + (j.maschine ? " auf " + j.maschine : "") + (j.planned_from ? " ab " + datumText(String(j.planned_from).slice(0, 10)) : "")
+    + (j.ended_at ? " (beendet)" : "");
+  return (
+    <div className="erp-abruf-hinweis" data-erp-einzel-planwand={st.wo || ""}>
+      {st.wo === "anderes" || st.wo === "hier" ? <span>Planwand: letzter {was} ist markiert.</span>
+        : st.wo === "keiner" ? <span>Planwand: letzter {was}. Kein HoferTool-Fenster offen.</span>
+          : <span>Planwand: letzter {was}.</span>}
+      {" "}
+      {st.wo === "keiner"
+        ? <button className="knopf knopf--klein" data-erp-einzel-planwand-oeffnen="" onClick={() => { if (!planwandNeuOeffnen(j.id)) alt.meldung("Der Browser hat das Fenster gesperrt.", "warn"); }}>Planwand öffnen</button>
+        : erpApp && <button className="knopf knopf--klein" data-erp-einzel-planwand-zeigen="" onClick={() => zeigen(j)}>Nochmals zeigen</button>}
+    </div>);
 }
 
 // Kalkulationen zum Artikel (seit 1.1305.0, Patrick 18. Dezember 2026: „bei einzelbestellungen kannst du
