@@ -7,6 +7,8 @@
 //  damit es der Prüfstand allein prüfen kann. Eintragen: AbrufPdf.jsx.
 // =================================================================
 
+import { istGlutz, glutzLesen } from "./abrufGlutz.js";
+
 const zahlAus = (s) => Number(String(s || "").replace(/['’\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")) || 0;
 // 15.12.2026 → 2026-12-15
 export const isoAus = (s) => {
@@ -18,6 +20,8 @@ export const isoAus = (s) => {
 // Ergebnis: { bestellnr, datum, liefertermin, zeichen, ansprech, kontrakt (Mengenkontrakt = Rahmen), laufzeitEnde, positionen: [{ pos, material, bezeichnung, menge, einheit,
 //   preis, pe, zeichnung, index, kontrakt, kontraktPos, offen, termin }] }
 export function abrufLesen(zeilen0) {
+  // Glutz hat ein eigenes Bestellformular (seit 1.1312.0, abrufGlutz.js)
+  if (istGlutz(zeilen0.filter((x) => typeof x === "string" && x[0] !== "\f"))) return glutzLesen(zeilen0);
   // Seiten trennen (pdfZeilen setzt SEITE dazwischen): Zeichnungsseiten lesen wir für sich,
   // die Bestellung nur aus den übrigen Seiten
   const seiten = [[]];
@@ -214,9 +218,10 @@ function zeichnungOcr(zeilen, t) {
 }
 
 // Bemerkung im Lieferplan wie Patrick sie von Hand schreibt: „4501080293 Pos. 10 v. 15.12.26“
+// Glutz ohne Pos.: „81299901 v. 27.08.26“ wie im Rahmen 2026006880
 export function abrufBemerkung(r, p) {
   const d = r.datum ? r.datum.slice(8, 10) + "." + r.datum.slice(5, 7) + "." + r.datum.slice(2, 4) : "";
-  return r.bestellnr + " Pos. " + p.pos + (d ? " v. " + d : "");
+  return r.bestellnr + (r.kunde === "Glutz" ? "" : " Pos. " + p.pos) + (d ? " v. " + d : "");
 }
 
 // Steht diese Bestellung (samt Pos.) schon im Lieferplan? Auch „Pos.10“ ohne Leerzeichen

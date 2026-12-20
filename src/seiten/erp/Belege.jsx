@@ -46,7 +46,7 @@ import { teilegewichtFragen } from "../../daten/teilegewicht.js";
 import { PreisFeld } from "./PreisVorschlag.jsx";
 import { BelegVerlauf, useErsteller } from "./BelegVerlauf.jsx";
 import { AbrufAblage } from "./AbrufPdf.jsx";
-import { abrufEinfuegen } from "../../daten/abrufPdf.js";
+import { abrufEinfuegen, indexGleich } from "../../daten/abrufPdf.js";
 
 const heute = () => new Date().toISOString().slice(0, 10);
 // Heute nach Ortszeit (Lieferdatum-Vorschlag: kurz nach Mitternacht nicht noch der Vortag wie in UTC)
@@ -3556,8 +3556,8 @@ function AbrufHinweis({ a }) {
         <div key={(z.posId || i) + z.neu.bemerkung} className="erp-abruf-hinweis__zeile">
           <div>{z.pos ? "Position " + z.pos : "Neue Position"}: {z.neu.abruf ? "auf Abruf" + (z.neu.bis ? " bis " + datumText(z.neu.bis) : "") : datumText(z.neu.termin) + " (KW " + z.neu.kw + ")"}, {mengeText(z.neu.menge)} Stk, „{z.neu.bemerkung}“
             {z.abrufVorher != null ? " · auf Abruf " + mengeText(z.abrufVorher) + " → " + mengeText(z.abrufNachher) : ""}</div>
-          <div data-erp-abruf-index={z.indexPdf && z.indexPdf.toUpperCase() !== String(z.indexWir || "").toUpperCase() ? "anders" : "gleich"}>
-            Index: PDF {z.indexPdf || "–"}, Auftrag {z.indexWir || "–"} {z.indexPdf && z.indexPdf.toUpperCase() === String(z.indexWir || "").toUpperCase() ? "✓" : ""}</div>
+          <div data-erp-abruf-index={z.indexPdf && !indexGleich(z.indexPdf, z.indexWir) ? "anders" : "gleich"}>
+            Index: PDF {z.indexPdf || "–"}, Auftrag {z.indexWir || "–"} {z.indexPdf && indexGleich(z.indexPdf, z.indexWir) ? "✓" : ""}</div>
           {z.rot.map((t) => <div key={t} className="erp-abruf-hinweis--rot">✕ {t}</div>)}
           {z.gelb.map((t) => <div key={t} className="erp-abruf-hinweis--gelb">! {t}</div>)}
         </div>))}

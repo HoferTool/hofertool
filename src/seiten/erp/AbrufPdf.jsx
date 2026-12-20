@@ -76,8 +76,11 @@ function posPasst(d, p, ap) {
   const a = d.artikelMap.get(p.artikel_id);
   if (!a) return false;
   const nrn = [identNr(a), a.zeichnung, (a.daten || {}).ident].filter(Boolean).map((x) => String(x).trim());
-  return nrn.some((n) => gleich(n, ap.material) || (ap.zeichnung && gleich(n, ap.zeichnung)));
+  // Glutz nennt unsere Artikel-Nr. gleich mit („299901 > Ihre Ref. 10000-0001“)
+  return (ap.hoferNr && gleich(a.nr, ap.hoferNr)) || nrn.some((n) => gleich(n, ap.material) || (ap.zeichnung && gleich(n, ap.zeichnung)));
 }
+// Kunde des PDFs als Suchmuster für den Kundennamen (Faulhaber, Glutz)
+const kundeMuster = (ap) => new RegExp(ap.kunde || "faulhaber", "i");
 
 // Auftrag und Position zum Abruf suchen
 function zuordnen(d, ap) {
@@ -85,12 +88,12 @@ function zuordnen(d, ap) {
   const k = nurZiffern(ap.kontrakt);
   let kand = k ? auftraege.filter((b) => nurZiffern((b.daten || {}).ihre_nr) === k) : [];
   let ueberNr = true;
-  // Ohne passenden Kontrakt: offene Rahmenaufträge eines Kunden „Faulhaber“ mit diesem Artikel
+  // Ohne passenden Kontrakt: offene Rahmenaufträge dieses Kunden (Faulhaber, Glutz) mit diesem Artikel
   // (bei 2026007070 steht „400021164“ statt „4600021164“)
   if (!kand.length) {
     ueberNr = false;
     kand = auftraege.filter((b) => b.status !== "abgeschlossen" && b.art === "rahmen"
-      && /faulhaber/i.test(partnerText(d.partnerMap.get(b.partner_id)) || "")
+      && kundeMuster(ap).test(partnerText(d.partnerMap.get(b.partner_id)) || "")
       && (d.posJe.get(b.id) || []).some((p) => posPasst(d, p, ap)));
   }
   const treffer = [];
@@ -112,7 +115,7 @@ function pruefen(d, r, ap, datei) {
   if (!(ap.menge > 0)) zeile.rot.push("Menge nicht gelesen");
   if (!ap.termin) zeile.rot.push("Liefertermin nicht gelesen");
   const t = zuordnen(d, ap);
-  if (!t.length) { zeile.rot.push("Kein Auftrag mit „Ihre Bestellung“ " + (ap.kontrakt || "?") + " und Artikel " + ap.material); return zeile; }
+  if (!t.length) { zeile.rot.push("Kein Auftrag mit „Ihre Bestellung“ " + (ap.kontrakt || "?") + " und Artikel " + (ap.hoferNr || ap.material)); return zeile; }
   const { b, p, ueberNr } = t[0];
   if (t.length > 1) zeile.gelb.push("Mehrere Aufträge passen, genommen: " + b.nr);
   if (!ueberNr) zeile.gelb.push("Kontrakt " + ap.kontrakt + " steht in keinem Auftrag, gefunden über den Artikel (Ihre Bestellung: " + ((b.daten || {}).ihre_nr || "leer") + ")");
@@ -124,8 +127,8 @@ function pruefen(d, r, ap, datei) {
   // Index-Abgleich: Index der Position, sonst des Artikels
   const idx = posIdx(d, p);
   zeile.idx = idx;
-  if (ap.index && !gleich(ap.index, idx)) zeile.rot.push("Index: Faulhaber verlangt " + ap.index + ", Auftrag hat " + (idx || "keinen"));
-  if (ap.index && a && a.idx && !gleich(a.idx, idx) && !gleich(ap.index, a.idx)) zeile.gelb.push("Artikel steht auf Index " + a.idx);
+  if (ap.index && !indexGleich(ap.index, idx)) zeile.rot.push("Index: " + (ap.kunde || "Faulhaber") + " verlangt " + ap.index + ", Auftrag hat " + (idx || "keinen"));
+  if (ap.index && a && a.idx && !indexGleich(a.idx, idx) && !indexGleich(ap.index, a.idx)) zeile.gelb.push("Artikel steht auf Index " + a.idx);
   // Preis je Stück vergleichen
   const unser = zahl(p.preis) / (posPe(p) || 1), ihr = ap.preis / (ap.pe || 1);
   if (ap.preis && zahl(p.preis) && Math.abs(unser - ihr) > 0.00005) zeile.gelb.push("Preis: PDF " + ap.preis + " " + (ap.waehrung || "") + " / " + ap.pe + ", Auftrag " + p.preis + " / " + (posPe(p) || 1));
@@ -136,7 +139,7 @@ function pruefen(d, r, ap, datei) {
   zeile.abrufNachher = neu.restAbruf;
   if (vorher && zahl(vorher.menge) < ap.menge) zeile.rot.push("Nur noch " + mengeText(zahl(vorher.menge)) + " auf Abruf");
   if (!vorher) zeile.gelb.push("Keine Zeile „auf Abruf“: die Menge der Position wird grösser");
-  if (ap.offen != null && neu.restAbruf != null && neu.restAbruf !== ap.offen) zeile.gelb.push("Faulhaber offen " + mengeText(ap.offen) + ", bei uns danach " + mengeText(neu.restAbruf) + " auf Abruf");
+  if (ap.offen != null && neu.restAbruf != null && neu.restAbruf !== ap.offen) zeile.gelb.push((ap.kunde || "Faulhaber") + " offen " + mengeText(ap.offen) + ", bei uns danach " + mengeText(neu.restAbruf) + " auf Abruf");
   return zeile;
 }
 
@@ -156,7 +159,7 @@ export function AbrufAblage({ d, aussen }) {
   const los = async (liste) => { setLesen(true); try { await abrufPdfLesen(d, aussen, liste); } finally { setLesen(false); } };
   return (
     <label className={"erp-abruf-pdf" + (ueber ? " erp-abruf-pdf--ueber" : "")} data-abruf-ablage="" data-ohne-korb=""
-      title="Bestellung von Faulhaber oder Gysin als PDF hierher ziehen oder wählen: Faulhaber-Abruf (45… mit Kontrakt) kommt in den Lieferplan des Rahmens; Einzelbestellungen, Gysin-Bestellungen und Mengenkontrakte (46…) werden ein neuer Auftrag"
+      title="Bestellung von Faulhaber, Gysin oder Glutz als PDF hierher ziehen oder wählen: ein Abruf (Faulhaber 45… mit Kontrakt, Glutz mit „Abruf Rahmen“) kommt in den Lieferplan des Rahmens; Einzelbestellungen, Gysin-Bestellungen und Rahmen werden ein neuer Auftrag"
       onDragOver={(e) => { e.preventDefault(); setUeber(true); }} onDragLeave={() => setUeber(false)}
       onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setUeber(false); los(e.dataTransfer && e.dataTransfer.files); }}>
       📄 {lesen ? "PDF wird gelesen …" : "Bestellung PDF hier hineinziehen"}
@@ -213,9 +216,10 @@ export async function abrufPdfLesen(d, aussen, liste) {
 // Nummern ohne „ID “, Leerzeichen und Punkte verglichen (Gysin: Ident-Nr. Kunde „ID 5009999“, im PDF „ID-Gysin: 5009999“)
 export function artikelZurBestellung(d, ap) {
   const gl = (a, b) => !!nrNorm(a) && nrNorm(a) === nrNorm(b);
-  const l = d.artikel.filter((a) => a.art === "hofer" && a.aktiv !== false && [identNr(a), a.zeichnung, (a.daten || {}).ident].filter(Boolean)
-    .some((n) => gl(n, ap.material) || (ap.zeichnung && gl(n, ap.zeichnung))));
-  return l.sort((x, y) => (indexGleich(y.idx, ap.index) ? 1 : 0) - (indexGleich(x.idx, ap.index) ? 1 : 0) || (gl(identNr(y), ap.material) ? 1 : 0) - (gl(identNr(x), ap.material) ? 1 : 0));
+  // Glutz nennt unsere Artikel-Nr. gleich mit („299901 > Ihre Ref. 10000-0001“), die zählt zuerst
+  const l = d.artikel.filter((a) => a.art === "hofer" && a.aktiv !== false && ((ap.hoferNr && gleich(a.nr, ap.hoferNr))
+    || [identNr(a), a.zeichnung, (a.daten || {}).ident].filter(Boolean).some((n) => gl(n, ap.material) || (ap.zeichnung && gl(n, ap.zeichnung)))));
+  return l.sort((x, y) => (ap.hoferNr ? (gleich(y.nr, ap.hoferNr) ? 1 : 0) - (gleich(x.nr, ap.hoferNr) ? 1 : 0) : 0) || (indexGleich(y.idx, ap.index) ? 1 : 0) - (indexGleich(x.idx, ap.index) ? 1 : 0) || (gl(identNr(y), ap.material) ? 1 : 0) - (gl(identNr(x), ap.material) ? 1 : 0));
 }
 
 // Alle Auftragspositionen dieses Artikels, neueste zuerst
@@ -229,7 +233,7 @@ function fruehereAuftraege(d, a) {
   return l.sort((x, y) => String(y.b.datum || "").localeCompare(String(x.b.datum || "")) || String(y.b.nr).localeCompare(String(x.b.nr)));
 }
 
-// Kunde: der des letzten Auftrags dieses Artikels, sonst der Kunde am Artikel, sonst ein Kunde „Faulhaber“ bzw. „Gysin“
+// Kunde: der des letzten Auftrags dieses Artikels, sonst der Kunde am Artikel, sonst ein Kunde „Faulhaber“ bzw. „Gysin“ bzw. „Glutz“
 function kundeFuer(d, a, frueher, wer) {
   if (frueher.length && frueher[0].b.partner_id) return frueher[0].b.partner_id;
   if (a && a.kunde_id) return a.kunde_id;
@@ -239,8 +243,10 @@ function kundeFuer(d, a, frueher, wer) {
 }
 
 // Preis wie im Vorbild pro Stk (656,00 / 100 → 6.56); geht das nicht glatt auf 4 Stellen, bleibt die PE des PDFs
+// Glutz: Preis pro wie im PDF lassen (Preis pro H = pro 100 Stk), so stehen auch die Glutz-Aufträge im ERP
 export function preisProStk(ap) {
   const pe = ap.pe || 1, je = ap.preis / pe;
+  if (ap.peBehalten) return { preis: ap.preis, pe };
   if (pe === 1 || Math.abs(Math.round(je * 10000) - je * 10000) < 1e-6) return { preis: Math.round(je * 10000) / 10000, pe: 1 };
   return { preis: ap.preis, pe };
 }
@@ -321,7 +327,7 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
                 <div>Menge <b>{mengeText(ap.menge)} {ap.einheit === "ST" ? "Stk" : ap.einheit}</b>{rahmen ? <> · auf Abruf bis <b>{datumText(r.laufzeitEnde)}</b></>
                   : tl.length > 1 ? <> · <b>{tl.length} Fälligkeiten</b></>
                     : <> · Liefertermin <b>{datumText(ap.termin || r.liefertermin)}</b> (KW {kwText(ap.termin || r.liefertermin)})</>}
-                  {" "}· Preis <b>{ap.preis} {ap.waehrung || "CHF"}</b>{ap.pe > 1 ? " / " + ap.pe + " Stk" : " / Stk"}{pr.pe === 1 && ap.pe > 1 ? " = " + pr.preis + " pro Stk" : ""}</div>
+                  {" "}· Preis <b>{ap.preis} {ap.waehrung || "CHF"}</b>{ap.pe > 1 ? " / " + ap.pe + " Stk" : " / Stk"}{ap.zeichnung && ap.ausfuehrung ? " · Zeichnung " + ap.zeichnung + " Ausf. " + ap.ausfuehrung : ""}{pr.pe === 1 && ap.pe > 1 ? " = " + pr.preis + " pro Stk" : ""}</div>
                 {!rahmen && tl.length > 1 && <ul className="klein" data-erp-einzel-termine="">
                   {tl.map((t, j) => <li key={j}>{datumText(t.termin)} (KW {kwText(t.termin)}): <b>{mengeText(t.menge)} Stk</b></li>)}</ul>}
                 {!rahmen && tl.reduce((x, t) => x + (Number(t.menge) || 0), 0) !== ap.menge && <div className="erp-abruf-hinweis--gelb" data-erp-einzel-termin-summe="">! Die Fälligkeiten ergeben {mengeText(tl.reduce((x, t) => x + (Number(t.menge) || 0), 0))} Stk, bestellt sind {mengeText(ap.menge)} Stk.</div>}
