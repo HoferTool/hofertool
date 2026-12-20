@@ -26,7 +26,9 @@ export function abrufLesen(zeilen0) {
   const zeilen = [];
   for (const sz of seiten) { const zg = zeichnungLesen(sz); if (zg) zeichnungen.push(zg); else zeilen.push(...sz); }
   const z = zeilen.filter(Boolean);
-  const r = { bestellnr: "", datum: "", liefertermin: "", positionen: [] };
+  // Gysin AG hat einen ganz anderen Aufbau (seit 1.1311.0)
+  if (istGysin(z)) { const g = gysinLesen(z); g.zeichnungen = zeichnungen; return g; }
+  const r = { bestellnr: "", datum: "", liefertermin: "", kunde: "faulhaber", positionen: [] };
   for (let i = 0; i < z.length; i++) {
     const s = z[i];
     let m;
@@ -87,6 +89,89 @@ export function abrufLesen(zeilen0) {
     if (zg) { x.index = zg.index; x.indexQuelle = "Zeichnung"; }
   });
   return r;
+}
+
+// =================================================================
+//  GYSIN AG (seit 1.1311.0)
+//  Patrick 20. Dezember 2026: „ich brauche das ganze auch für Gysin Bestellungen.
+//  Dort gibt es nie Rahmenaufträge. Nur Einzelbestellungen oder Bestellungen mit
+//  mehreren Fälligkeiten, welche schon terminiert sind. Bei Gysin kommen die
+//  Zeichnungen nie mit der Bestellung. dort musst du den Index mit der Bestellung
+//  lesen … nicht explizit mit Titel angegeben.“
+//  Aufbau (Beispiel mit erfundenen Nummern): „Bestellung Nr. 65999007“, Datum hinter dem Ort
+//  („CH - 4452 Itingen, 16.11.2026“), „Unsere Referenz <Name>/<Kürzel>“, Positionen
+//  „10 Ritzelwelle … Stk 450 7.90 7.90 3'555.00“, darunter „ID-Gysin: 5009999“,
+//  „Zeichnung Nr.: 50999999/01“ (der Index ist die Zahl hinter dem Schrägstrich)
+//  und je Fälligkeit eine Zeile „Termin : 29.01.2027 450 Stk -0 / +10“.
+// =================================================================
+export function istGysin(z) {
+  return z.some((s) => /@@IDGysin:|\bID-Gysin\b|\bGYSIN AG\b/.test(s));
+}
+
+// „50999999/01“ → Zeichnung 50999999, Index 01; „… Index C“ bzw. „… Ind. C“ wie bei anderen Kunden
+export function gysinZeichnung(roh) {
+  const t = String(roh || "").trim();
+  let m = t.match(/^(.+?)\s*(?:,\s*)?(?:Index|Ind\.?|Rev\.?)\s*:?\s*([A-Z0-9]{1,3})$/i);
+  if (m) return { zeichnung: m[1].trim(), index: m[2] };
+  m = t.match(/^(.+?)\s*\/\s*([A-Z0-9]{1,3})$/i);
+  if (m) return { zeichnung: m[1].trim(), index: m[2] };
+  return { zeichnung: t, index: "" };
+}
+
+function gysinLesen(z) {
+  const r = { bestellnr: "", datum: "", liefertermin: "", kunde: "gysin", positionen: [] };
+  let tabelle = false, p = null;
+  const fertig = () => { if (p) r.positionen.push(p); p = null; };
+  for (const s of z) {
+    let m;
+    if (!r.bestellnr && (m = s.match(/Bestellung\s+Nr\.?\s*(\d{5,})/i))) r.bestellnr = m[1];
+    if (!r.bestellnr && (m = s.match(/@@DokumentenID:(\d{5,})/))) r.bestellnr = m[1];
+    if (!r.datum && (m = s.match(/Itingen,?\s+(\d{1,2}\.\d{1,2}\.\d{4})/))) r.datum = isoAus(m[1]);
+    if (!r.zeichen && (m = s.match(/Unsere Referenz\s+(.+?)(?:\s{2,}|$)/i))) r.zeichen = m[1].trim();
+    if (/^Pos\b.*Artikelbezeichnung/i.test(s)) { tabelle = true; continue; }
+    if (!tabelle) continue;
+    if (/^(\*\*\*|Total\b|Wir erwarten)/i.test(s)) { fertig(); if (!/^\*\*\*/.test(s)) tabelle = false; continue; }
+    // Positionszeile: Pos., Bezeichnung, Einheit, dann Menge, EP Brutto, (Rabatt), EP Netto, Betrag
+    if ((m = s.match(/^(\d{1,4})\s+(.+?)\s+(Stk|St|Stück|Pce|kg|m|Set)\s+([\d'’]+(?:\.\d+)?)((?:\s+-?[\d'’]+\.\d+%?)+)\s*$/i))) {
+      fertig();
+      const zahlen = m[5].trim().split(/\s+/).filter((x) => !/%$/.test(x)).map(zahlAus);
+      const menge = zahlAus(m[4]);
+      const betrag = zahlen[zahlen.length - 1], netto = zahlen.length >= 2 ? zahlen[zahlen.length - 2] : zahlen[0];
+      // Preis pro 100 o. ä.: Betrag / Menge passt nicht zum Einzelpreis
+      let pe = 1;
+      if (menge && betrag && netto && Math.abs(netto * menge - betrag) > 0.02) { const q = Math.round(netto * menge / betrag); if ([10, 100, 1000].includes(q)) pe = q; }
+      p = { pos: Number(m[1]), material: "", bezeichnung: m[2].trim(), menge, einheit: m[3], preis: netto, waehrung: "CHF", pe,
+        zeichnung: "", zeichnungRoh: "", index: "", kontrakt: "", kontraktPos: 0, offen: null, termin: "", termine: [] };
+      continue;
+    }
+    if (!p) continue;
+    if ((m = s.match(/ID-Gysin:?\s*(\S+)/i))) p.material = m[1];
+    else if ((m = s.match(/Zeichnung(?:s)?\s*-?\s*Nr\.?\s*:?\s*(.+)$/i))) {
+      p.zeichnungRoh = m[1].trim();
+      const g = gysinZeichnung(p.zeichnungRoh);
+      p.zeichnung = g.zeichnung; p.index = g.index;
+    } else if ((m = s.match(/^Termin\s*:?\s*(\d{1,2}\.\d{1,2}\.\d{4})(?:\s+([\d'’]+(?:\.\d+)?)\s*(?:Stk|St|Stück|Pce|kg|m|Set)?)?/i))) {
+      p.termine.push({ termin: isoAus(m[1]), menge: m[2] ? zahlAus(m[2]) : 0 });
+    } else if (!p.bezeichnung2 && /^Modul\b/i.test(s)) p.bezeichnung2 = s;
+  }
+  fertig();
+  r.positionen.forEach((x) => {
+    // Eine Terminzeile ohne Menge: die ganze Menge
+    if (x.termine.length === 1 && !x.termine[0].menge) x.termine[0].menge = x.menge;
+    x.termin = (x.termine[0] || {}).termin || "";
+    if (!x.material) x.material = x.zeichnung;
+    x.indexBestellung = x.index; x.indexQuelle = x.index ? "Bestellung" : "";
+  });
+  r.liefertermin = (r.positionen[0] || {}).termin || "";
+  return r;
+}
+
+// Nummern vergleichen ohne „ID “, Leerzeichen, Punkte und Gross/klein („ID 5009999“ = „5009999“)
+export const nrNorm = (s) => String(s || "").toUpperCase().replace(/^ID[\s-]*/, "").replace(/[^A-Z0-9]/g, "");
+// Index vergleichen: „01“ = „1“ (Gysin schreibt den Index zweistellig)
+export function indexGleich(a, b) {
+  const n = (x) => { const t = String(x || "").trim().toUpperCase(); return /^\d+$/.test(t) ? String(Number(t)) : t; };
+  return n(a) === n(b);
 }
 
 export const SEITE = "\fSEITE";
