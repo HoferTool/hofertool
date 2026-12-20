@@ -8,6 +8,7 @@
 // =================================================================
 
 import { istGlutz, glutzLesen } from "./abrufGlutz.js";
+import { istChristHeiri, christHeiriLesen } from "./bestellPdfChrist.js";
 
 const zahlAus = (s) => Number(String(s || "").replace(/['’\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")) || 0;
 // 15.12.2026 → 2026-12-15
@@ -32,6 +33,8 @@ export function abrufLesen(zeilen0) {
   const z = zeilen.filter(Boolean);
   // Gysin AG hat einen ganz anderen Aufbau (seit 1.1311.0)
   if (istGysin(z)) { const g = gysinLesen(z); g.zeichnungen = zeichnungen; return g; }
+  // Christ & Heiri: Einzelbestellungen mit Lieferplan je Position (seit 1.1313.0, eigene Datei)
+  if (istChristHeiri(z)) return christHeiriLesen(z);
   const r = { bestellnr: "", datum: "", liefertermin: "", kunde: "faulhaber", positionen: [] };
   for (let i = 0; i < z.length; i++) {
     const s = z[i];

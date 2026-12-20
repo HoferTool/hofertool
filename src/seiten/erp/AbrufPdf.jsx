@@ -159,7 +159,7 @@ export function AbrufAblage({ d, aussen }) {
   const los = async (liste) => { setLesen(true); try { await abrufPdfLesen(d, aussen, liste); } finally { setLesen(false); } };
   return (
     <label className={"erp-abruf-pdf" + (ueber ? " erp-abruf-pdf--ueber" : "")} data-abruf-ablage="" data-ohne-korb=""
-      title="Bestellung von Faulhaber, Gysin oder Glutz als PDF hierher ziehen oder wählen: ein Abruf (Faulhaber 45… mit Kontrakt, Glutz mit „Abruf Rahmen“) kommt in den Lieferplan des Rahmens; Einzelbestellungen, Gysin-Bestellungen und Rahmen werden ein neuer Auftrag"
+      title="Bestellung von Faulhaber, Gysin, Glutz oder Christ & Heiri als PDF hierher ziehen oder wählen: ein Abruf (Faulhaber 45… mit Kontrakt, Glutz mit „Abruf Rahmen“) kommt in den Lieferplan des Rahmens; Einzelbestellungen, Gysin- und Christ-&-Heiri-Bestellungen und Rahmen werden ein neuer Auftrag"
       onDragOver={(e) => { e.preventDefault(); setUeber(true); }} onDragLeave={() => setUeber(false)}
       onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setUeber(false); los(e.dataTransfer && e.dataTransfer.files); }}>
       📄 {lesen ? "PDF wird gelesen …" : "Bestellung PDF hier hineinziehen"}
@@ -216,7 +216,7 @@ export async function abrufPdfLesen(d, aussen, liste) {
 // Nummern ohne „ID “, Leerzeichen und Punkte verglichen (Gysin: Ident-Nr. Kunde „ID 5009999“, im PDF „ID-Gysin: 5009999“)
 export function artikelZurBestellung(d, ap) {
   const gl = (a, b) => !!nrNorm(a) && nrNorm(a) === nrNorm(b);
-  // Glutz nennt unsere Artikel-Nr. gleich mit („299901 > Ihre Ref. 10000-0001“), die zählt zuerst
+  // Glutz und Christ & Heiri nennen unsere Artikel-Nr. gleich mit („299901 > Ihre Ref. 10000-0001“), die zählt zuerst
   const l = d.artikel.filter((a) => a.art === "hofer" && a.aktiv !== false && ((ap.hoferNr && gleich(a.nr, ap.hoferNr))
     || [identNr(a), a.zeichnung, (a.daten || {}).ident].filter(Boolean).some((n) => gl(n, ap.material) || (ap.zeichnung && gl(n, ap.zeichnung)))));
   return l.sort((x, y) => (ap.hoferNr ? (gleich(y.nr, ap.hoferNr) ? 1 : 0) - (gleich(x.nr, ap.hoferNr) ? 1 : 0) : 0) || (indexGleich(y.idx, ap.index) ? 1 : 0) - (indexGleich(x.idx, ap.index) ? 1 : 0) || (gl(identNr(y), ap.material) ? 1 : 0) - (gl(identNr(x), ap.material) ? 1 : 0));
@@ -267,7 +267,7 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
   });
   const fehlt = infos.some((x) => !x.a);
   const rahmen = !!r.kontrakt;
-  const kunde = d.partnerMap.get(kundeFuer(d, infos[0] && infos[0].a, (infos[0] && infos[0].frueher) || [], r.kunde));
+  const kunde = d.partnerMap.get(kundeFuer(d, infos[0] && infos[0].a, (infos[0] && infos[0].frueher) || [], r.kundeSuche || r.kunde));
   // Fälligkeiten je Position: Gysin hat oft mehrere schon terminierte („Termin : 29.01.2027 450 Stk“), sonst eine
   const termineVon = (ap) => (ap.termine && ap.termine.length ? ap.termine : [{ termin: ap.termin || r.liefertermin || "", menge: ap.menge }]);
 
