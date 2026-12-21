@@ -98,7 +98,12 @@ with sync_playwright() as p:
   daten.profiles[0].role = 'extern';
   daten.machine_parks.push({ id: 'pe', name: 'Extern', is_active: true });
   daten.machines.push({ id: 'm-ex', park_id: 'pe', name: 'BNJ-42SY Zurbrügg', machine_number: '303', is_active: true, sort_order: 1 });
-  daten.jobs.push({ id: 'jx1', job_number: '10841-0013', machine_id: 'm-ex', planned_from: arbeitstagPlus(montag, 0),
+  // Externe lesen app_config nicht, für sie bleiben KW 52/53 immer
+  // ausgeblendet: der Auftrag beginnt darum am ersten Arbeitstag danach
+  // (21. Dezember 2026 sonst unsichtbar, Nachtprüfung rot).
+  let startExtern = arbeitstagPlus(montag, 0);
+  while (kwVon(new Date(startExtern + "T12:00:00")) >= 52) startExtern = arbeitstagPlus(startExtern, 1);
+  daten.jobs.push({ id: 'jx1', job_number: '10841-0013', machine_id: 'm-ex', planned_from: startExtern,
     planned_days: 8, plan_status: 'laeuft', started_at: new Date().toISOString(), target_quantity: 2000, color: '#0000ff',
     material_bez: 'CW614N rd 012', material_menge: '' });
 })();

@@ -58,6 +58,10 @@ Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neu
 
 
 
+## 1.1317.1 (22. Dezember 2026): Prüfung vorbereiten in den Betriebsferien
+
+Die Nachtprüfung vom 21. Dezember war rot: `vorbereiten` legt für Externe einen Auftrag ab dem heutigen Montag an, und für Externe bleiben KW 52/53 immer ausgeblendet (sie lesen app_config nicht). Der Auftrag beginnt jetzt am ersten Arbeitstag nach den Betriebsferien. App unverändert.
+
 ## 1.1277.1 (17. Dezember 2026): Prüfung reihen, falsche Antwort robuster
 
 `reihen` scheiterte auf GitHub einmal an „Lösung steht da“: die rote Rückmeldung mit der Lösung war schon weg, bis Playwright nachsah. Ein Beobachter im Browser merkt sich jetzt Rot und Lösung. App unverändert.
