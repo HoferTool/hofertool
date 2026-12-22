@@ -2908,3 +2908,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 ### 1.1317.0 (20. Dezember 2026)
 - AQL-Prüfprotokoll PDF: x̄ mit höchstens 3 Stellen nach dem Komma (auch schon gespeicherte), Spalten von Tabelle 1 neu verteilt (Ergebnis nicht mehr abgeschnitten), Tabelle 2 enger, so passen 20 Teile samt Min/Max/x̄ auf eine Seite.
+
+### 1.1318.0 (22. Dezember 2026)
+- ERP Aufträge, Suchliste: neue Spalte „Preis CHF“ = Preis pro Einheit je Position, mit Preiseinheit („54.00 /100“), bis 4 Stellen nach dem Komma, auch für Gewatec-Zeilen. Test `pruefstand/erp_preis_einheit.py`; Suchfeld-Auswahl in `erp_offene_menge.py` nachgeführt.

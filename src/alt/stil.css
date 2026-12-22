@@ -20737,3 +20737,6 @@ body.dunkel .erp-abruf-pdf.dz-feld-bereit { background: #24476b; }
 .lp-stl__tab .r { text-align: right; white-space: nowrap; }
 body.dunkel .lp-stl__tab th { border-color: #34404f; }
 body.dunkel .lp-stl__tab td { border-color: #2a3442; }
+
+/* Preis pro Einheit in der Auftragsliste nicht umbrechen („54.00 /100“ bleibt eine Zeile), seit 1.1318.0 */
+[data-erp-preis] { white-space: nowrap; }

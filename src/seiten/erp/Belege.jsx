@@ -446,7 +446,19 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
   // „unterteile in der suchliste für aufträge in auftragspositionen. sonst ist zu viel in einer zeile“).
   // Nr., Datum und Kunde stehen in jeder Zeile (Sortieren bleibt richtig), ab der zweiten Position grau.
   // Bei einer Suche nur die Positionen, auf die sie passt; passt sie nur zum Kopf (Nr., Kunde), alle.
-  const posKopf = ["Nr.", "Pos.", "Datum", "Kunde", "Artikel", "Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Material", bestName, "Menge", "Offene Menge", "Netto CHF", "Stand"];
+  const posKopf = ["Nr.", "Pos.", "Datum", "Kunde", "Artikel", "Bezeichnung", "Kunden-Art.-Nr.", "Zeichnungsnr.", "Material", bestName, "Menge", "Offene Menge", "Preis CHF", "Netto CHF", "Stand"];
+  // Preis pro Einheit je Position (seit 1.1318.0, Patrick 22. Dezember 2026: „in der suchliste bei aufträge muss auch
+  // der preis pro einheit angezeigt werden“): wie im Positionsfenster mit der Preiseinheit dahinter („54.00 /100“).
+  // Preise mit mehr als 2 Stellen (z. B. 0.355) zeigen bis 4 Stellen, sonst stünde ein falscher Preis da.
+  const preisZelle = (preis, pe, pauschal) => {
+    if (preis == null || preis === "") return "";
+    const n = Number(preis) || 0;
+    const zwei = Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+    const [g, k] = n.toFixed(4).replace(/0+$/, "").split(".");
+    const t = zwei ? chf(n) : g.replace(/\B(?=(\d{3})+(?!\d))/g, "'") + "." + k;
+    return <span data-erp-preis="">{t + (pauschal ? " pauschal" : peZahl(pe) > 1 ? " " + peKurz(pe) : "")}</span>;
+  };
+
   // Offene Menge je Position (seit 1.1197.0, Patrick 12. Dezember 2026: „in der auftragsliste soll auch eine spalte
   // mit der offenen menge angezeigt werden“): wie im Positionsfenster `auftragOffen`, also bei Rahmen mit Lieferplan
   // die noch offenen Fälligkeiten plus nicht Eingeplantes; storniert und abgeschlossen sind nicht mehr offen.
@@ -475,7 +487,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
           <span data-erp-bezeichnung="">{k.bz.join(", ")}</span>, <span data-erp-kunden-art="">{k.ka.join(", ")}</span>,
           <span data-erp-zeichnung="">{k.zn.join(", ")}</span>, <span data-erp-material="">{k.mat.join(", ")}</span>,
           <span data-erp-bestellnr="">{kurzListe(x ? posBest(b, x) : posBest(b, {}))}</span>,
-          x ? mengeText(zahl(x.menge)) : "", offenZelle(b, x), x ? chf(posBetrag(x)) : "", stand[0]],
+          x ? mengeText(zahl(x.menge)) : "", offenZelle(b, x), x ? preisZelle(x.preis, posPe(x), x.daten && x.daten.pauschal) : "", x ? chf(posBetrag(x)) : "", stand[0]],
       };
     });
   };
@@ -533,7 +545,7 @@ export function BelegListe({ d, neu, typ, ohneNeu, hinweis, mitStk }) {
         key: b.key + ":" + i, artikel: z.artikel_id, klasse: "erp-gewatec" + (i ? " erp-pos-folge" : ""), klick: () => gwBelegOeffnen(d, b.typ, b.nr),
         zellen: [<b>{b.nr}</b>, (z.daten && z.daten.pos) || "", datumText(b.datum), gwPartner(d, b), gwArtikel(d, z) || "",
           k.bz.join(", "), k.ka.join(", "), k.zn.join(", "), k.mat.join(", "), kurzListe(posBest({}, z)),
-          mengeText(Number(z.menge) || 0) + (z.einheit ? " " + z.einheit : ""), z.erledigt ? "0" : "", chf(gwBetrag(z) || 0), stand],
+          mengeText(Number(z.menge) || 0) + (z.einheit ? " " + z.einheit : ""), z.erledigt ? "0" : "", preisZelle(z.preis, z.preis_pro), chf(gwBetrag(z) || 0), stand],
       };
     });
   };

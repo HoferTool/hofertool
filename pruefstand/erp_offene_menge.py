@@ -38,7 +38,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("#inhalt"); pg.wait_for_timeout(1200)
     pg.goto(f"http://127.0.0.1:{PORT}/index.html#/erp", wait_until="domcontentloaded"); pg.wait_for_timeout(1500)
     pg.click("[data-erp-reiter='auftrag']"); pg.wait_for_timeout(500)
-    such = pg.locator(".mat-kopf input").first
+    such = pg.locator("input[placeholder^='Nr., Kunde']").first
     such.fill("Probe"); pg.wait_for_timeout(600)
     kopfT = pg.inner_text("table thead")
     pruefe("Offene Menge" in kopfT, "Spaltenkopf Offene Menge")
