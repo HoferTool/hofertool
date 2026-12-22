@@ -10,7 +10,7 @@ import {
   einfuegen, aendern, loeschen, naechstePartnerNr, ARTIKELART, HOFER_NR, bestand, mengeText, chf,
   mapsLink, artikelText, zahl, buchen, peKurz, LAGERARTEN, lagerartText, lagerName, istHoferLager, HOFER_LAGERARTEN, lagerplatzId,
   NUMMERNKREISE, kreisTypen, naechsteNummer, nummerText, nummernSpeichern,
-  artikelSuchZusatz, artikelMaterial,
+  artikelSuchZusatz, artikelMaterial, identNr,
 } from "../../daten/erp.js";
 import { stundensatz } from "../../daten/kalkulation.js";
 import { artikelFensterOeffnen, neuerIndex } from "./ArtikelFenster.jsx";
@@ -302,7 +302,7 @@ export function Artikel({ d, neu }) {
           zellen: art === "hofer"
             // Kunden-Art.-Nr. und Material als Spalte, weil die Suche sie findet (seit 1.1054.0, Patrick 3. Dezember 2026)
             ? [<b>{a.nr}</b>, a.idx || "–", a.bezeichnung || "", a.zeichnung || "",
-              <span data-erp-art-kundennr="">{(a.daten || {}).kunden_nr || (a.daten || {}).ident || ""}</span>, <span data-erp-art-material="">{artikelMaterial(d, a)}</span>, (d.partnerMap.get(a.kunde_id) || {}).name || "",
+              <span data-erp-art-kundennr="">{identNr(a)}</span>, <span data-erp-art-material="">{artikelMaterial(d, a)}</span>, (d.partnerMap.get(a.kunde_id) || {}).name || "",
               a.preis != null ? <>{chf(a.preis)} <small>{peKurz((a.daten || {}).pe)}</small>{((a.daten || {}).preisliste || {}).kalkulation_nr ? <small> · {a.daten.preisliste.kalkulation_nr}</small> : null}</> : "",
               ...lz(a).zellen, la(a).zelle, (a.arbeitsplan || []).length || "",
               <button className="knopf knopf--klein erp-idx-knopf" title="Neuen Index setzen, der Artikel bleibt derselbe"

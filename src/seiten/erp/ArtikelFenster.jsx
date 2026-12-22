@@ -16,7 +16,7 @@ import { tun, formular } from "./teile.jsx";
 import { GFenster, KF, Gruppe, GTabelle, BildFlaeche, schliessenFragen, standText } from "./Stamm.jsx";
 import {
   allesLaden, einfuegen, aendern, loeschen, artikelText, chf, mengeText, datumText, preisliste, peKurz, peZahl, zahl,
-  PE_AUSWAHL, ARTIKELART, HOFER_NR, BELEGTYP, bestand, partnerText, posPe,
+  PE_AUSWAHL, ARTIKELART, HOFER_NR, BELEGTYP, bestand, partnerText, posPe, identNr,
 } from "../../daten/erp.js";
 import { cockpitOeffnen } from "./Cockpit.jsx";
 import { belegOeffnen, belegStand } from "./Belege.jsx";
@@ -109,7 +109,10 @@ function formAus(a, art, was, d) {
     bezeichnung: (a && a.bezeichnung) || "", zeichnung: (a && a.zeichnung) || "", kunde_id: (a && a.kunde_id) || "",
     einheit: (a && a.einheit) || (art === "rohmaterial" ? "kg" : "Stk"), preis: a && a.preis != null ? String(a.preis) : "",
     aktiv: a ? a.aktiv !== false : true,
-    kunden_nr: ad.kunden_nr || "", wkst_nr: ad.wkst_nr || "",
+    // Ident-Nr. Kunde wie in den Listen (Aufträge, Lieferscheine): von Hand, sonst aus dem Gewatec übernommen.
+    // Vorher stand hier nur kunden_nr, das Feld blieb bei übernommenen Artikeln leer, obwohl die Auftragsliste
+    // „ID 5001308“ zeigte (seit 1.1317.2, Patrick 22. Dezember 2026). Beim Speichern landet die Nummer in kunden_nr.
+    kunden_nr: (a && identNr(a)) || "", wkst_nr: ad.wkst_nr || "",
     // Teilegewicht in g/Stk eingeben, gespeichert in kg/Stk (daten.gewicht, wie der Lieferschein-Druck rechnet)
     gewicht_g: ad.gewicht != null && ad.gewicht !== "" ? String(Math.round(Number(ad.gewicht) * 1e6) / 1e3) : "",
     rohmaterial_id: ad.rohmaterial_id || "", material: ad.material || "",

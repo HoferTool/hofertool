@@ -15,7 +15,7 @@ import { SortKopf } from "./teile.jsx";
 import { useSpalten } from "./spalten.jsx";
 import { belegOeffnen, geliefert, bestellArt, abrufVerteilung } from "./Belege.jsx";
 import { useGewatecBelege, gwBelegOeffnen, gwBestellArt } from "./GewatecBelege.jsx";
-import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, eingegangen, posErledigt, belegSumme } from "../../daten/erp.js";
+import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, eingegangen, posErledigt, belegSumme, identNr } from "../../daten/erp.js";
 import { erpDarfSchreiben } from "../../daten/erpRechte.js";
 
 const JOURNALE = [["auftrag", "Auftragsjournal"], ["bestellung", "Bestelljournal"], ["umsatz", "Umsatzentwicklung"]];
@@ -68,7 +68,7 @@ function journalZeilen(d, typ) {
         const offen = b.status === "abgeschlossen" || posErledigt(p) ? 0 : Math.max(0, m - weg);
         z.push({ key: p.id + ":" + ti, b, p, echt: true, partnerCode: partner.nr || "", partnerName: partner.name || "",
           artCode: a.nr ? a.nr + (pd.idx || a.idx ? " " + (pd.idx || a.idx) : "") : p.text || "", artName: a.bezeichnung || p.text || "",
-          zeichnung: a.zeichnung || "", ident: (a.daten || {}).kunden_nr || "", nr: b.nr, pos: p.pos || (pi + 1) * 10,
+          zeichnung: a.zeichnung || "", ident: identNr(a), nr: b.nr, pos: p.pos || (pi + 1) * 10,
           ihre: (b.daten || {}).ihre_nr || (b.daten || {}).bestellung || "", datum: b.datum || "", art: b.art || "einzel",
           beArt: typ === "bestellung" ? bestellArt(d, b) : "", abruf: !!x.abruf, termin: terminIso(x), terminText: terminAnzeige(x),
           menge: m, da: weg, offen, me: p.einheit || a.einheit || "", wert: offen * preis });
@@ -84,7 +84,7 @@ function gwZeilen(d, typ, zeilen) {
     const a = (g.artikel_id && d.artikelMap.get(g.artikel_id)) || {};
     const pa = (g.partner_id && d.partnerMap.get(g.partner_id)) || {};
     return { key: g.gw_key, gw: g, echt: false, partnerCode: pa.nr || "", partnerName: pa.name || g.partner || "",
-      artCode: a.nr || g.artikelcode || "", artName: a.bezeichnung || g.text || "", zeichnung: a.zeichnung || "", ident: (a.daten || {}).kunden_nr || "",
+      artCode: a.nr || g.artikelcode || "", artName: a.bezeichnung || g.text || "", zeichnung: a.zeichnung || "", ident: identNr(a),
       nr: g.nr, pos: (g.daten || {}).pos || "", ihre: g.ihre_nr || "", datum: g.datum || "", art: "einzel",
       beArt: typ === "bestellung" ? gwBestellArt(d, { pos: [g] }) : "", abruf: false, termin: "", terminText: "Gewatec",
       menge: zahl(g.menge), da: zahl(g.menge), offen: 0, me: g.einheit || "", wert: 0 };
@@ -404,7 +404,7 @@ function umsatzPasst(d, f, x) {
   const pa = (x.partner_id && d.partnerMap.get(x.partner_id)) || {};
   const a = (x.artikel_id && d.artikelMap.get(x.artikel_id)) || {};
   return enthaelt([pa.nr, pa.name, x.partner].filter(Boolean).join(" "), f.kunde)
-    && enthaelt([a.nr, a.bezeichnung, a.zeichnung, (a.daten || {}).kunden_nr, x.artikel].filter(Boolean).join(" "), f.artikel);
+    && enthaelt([a.nr, a.bezeichnung, a.zeichnung, identNr(a), x.artikel].filter(Boolean).join(" "), f.artikel);
 }
 
 function umsatzRechnen(d, jahr, gwZeilen, gwLs, f, altFa) {

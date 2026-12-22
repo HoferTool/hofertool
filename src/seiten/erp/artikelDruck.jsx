@@ -12,7 +12,7 @@
 import { useState } from "react";
 import { alt } from "../../bruecke.jsx";
 import { fensterOeffnen } from "../../teile/Fenster.jsx";
-import { ARTIKELART, chf, mengeText, peKurz, artikelMaterial } from "../../daten/erp.js";
+import { ARTIKELART, chf, mengeText, peKurz, artikelMaterial, identNr } from "../../daten/erp.js";
 import { lagerWerte } from "./lagerSpalten.jsx";
 import { imRahmenDrucken, aufGeraetDrucken } from "./DruckVorschau.jsx";
 
@@ -51,7 +51,7 @@ export const DRUCK_SPALTEN = [
   ["idx", "Index", (d, a) => a.idx || "", false, "hofer"],
   ["bez", "Bezeichnung", (d, a) => a.bezeichnung || ""],
   ["zeichnung", "Zeichnung", (d, a) => a.zeichnung || "", false, "hofer"],
-  ["kundennr", "Kunden-Art.-Nr.", (d, a) => dt(a).kunden_nr || dt(a).ident || "", false, "hofer"],
+  ["kundennr", "Kunden-Art.-Nr.", (d, a) => identNr(a), false, "hofer"],
   ["material", "Material", (d, a) => artikelMaterial(d, a), false, "hofer"],
   ["werkstoff", "Werkstoff", (d, a) => [...new Set([dt(a).material, dt(a).werkstoff, dt(a).wkst_nr].filter(Boolean))].join(" · "), false, "andere"],
   ["kunde", "Kunde", (d, a) => kunde(d, a), false, "hofer"],
