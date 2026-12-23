@@ -1,0 +1,1 @@
+import{r as e}from"./angebotMail-CIHLPqMC.js";export{e as angebotMailen};

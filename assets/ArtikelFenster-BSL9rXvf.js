@@ -1,0 +1,1 @@
+import{on as e}from"./NcFunktionen-J3HItNbc.js";export{e as artikelFensterOeffnen};

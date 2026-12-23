@@ -1,0 +1,1 @@
+import{o as e}from"./TextFeld-BNsC0BDf.js";export{e as textBearbeiten};
