@@ -108,6 +108,8 @@ function zuordnen(d, ap) {
   const auftraege = d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert");
   const k = nurZiffern(ap.kontrakt);
   let kand = k ? auftraege.filter((b) => nurZiffern((b.daten || {}).ihre_nr) === k) : [];
+  // GT: ER2799941 (Rahmen) und BE2799941 (Bestellung) haben dieselben Ziffern, dann zählen auch die Buchstaben
+  if (/[A-Z]/i.test(ap.kontrakt || "") && kand.length) kand = kand.filter((b) => nrNorm((b.daten || {}).ihre_nr) === nrNorm(ap.kontrakt));
   let ueberNr = true;
   // Ohne passenden Kontrakt: offene Rahmenaufträge dieses Kunden (Faulhaber, Glutz) mit diesem Artikel
   // (bei 2026007070 steht „400021164“ statt „4600021164“)
@@ -180,7 +182,7 @@ export function AbrufAblage({ d, aussen }) {
   const los = async (liste) => { setLesen(true); try { await abrufPdfLesen(d, aussen, liste); } finally { setLesen(false); } };
   return (
     <label className={"erp-abruf-pdf" + (ueber ? " erp-abruf-pdf--ueber" : "")} data-abruf-ablage="" data-ohne-korb=""
-      title="Bestellung von Faulhaber, Gysin, Glutz oder Christ & Heiri als PDF hierher ziehen oder wählen: ein Abruf (Faulhaber 45… mit Kontrakt, Glutz mit „Abruf Rahmen“) kommt in den Lieferplan des Rahmens; Einzelbestellungen, Gysin- und Christ-&-Heiri-Bestellungen und Rahmen werden ein neuer Auftrag"
+      title="Bestellung von Faulhaber, Gysin, Glutz, Christ & Heiri oder GT Joysticks als PDF hierher ziehen oder wählen: ein Abruf (Faulhaber 45… mit Kontrakt, Glutz mit „Abruf Rahmen“) kommt in den Lieferplan des Rahmens; Einzelbestellungen, Gysin- und Christ-&-Heiri-Bestellungen und Rahmen werden ein neuer Auftrag"
       onDragOver={(e) => { e.preventDefault(); setUeber(true); }} onDragLeave={() => setUeber(false)}
       onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setUeber(false); los(e.dataTransfer && e.dataTransfer.files); }}>
       📄 {lesen ? "PDF wird gelesen …" : "Bestellung PDF hier hineinziehen"}
@@ -281,7 +283,8 @@ function einzelOeffnen(d, aussen, datei, r, positionen) {
 function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
   // Je Position der gewählte Artikel (bei mehreren Treffern wählbar)
   const [wahl, setWahl] = useState(() => positionen.map((ap) => (artikelZurBestellung(d, ap)[0] || {}).id || ""));
-  const schon = d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert" && nurZiffern((b.daten || {}).ihre_nr) === nurZiffern(r.bestellnr));
+  const schon = d.belege.filter((b) => b.typ === "auftrag" && b.status !== "storniert" && nurZiffern((b.daten || {}).ihre_nr) === nurZiffern(r.bestellnr)
+    && (!/[A-Z]/i.test(r.bestellnr || "") || nrNorm((b.daten || {}).ihre_nr) === nrNorm(r.bestellnr)));
   const infos = positionen.map((ap, i) => {
     const kand = artikelZurBestellung(d, ap);
     const a = d.artikelMap.get(wahl[i]) || null;
@@ -304,7 +307,20 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
         : termineVon(ap).map((t) => ({ termin: t.termin, kw: t.termin ? kwText(t.termin) : "", menge: t.menge, bemerkung: "" }));
       return { artikel_id: a.id, text: "", menge: ap.menge, einheit: a.einheit || "Stk", preis: pr.preis, termin, termin_kw: "",
         daten: { pe: pr.pe, idx: a.idx || "", abrufe: lp } };
-    });
+    // Gleicher Artikel mehrmals in der Bestellung (je Lieferung eine Position): eine Position mit mehreren
+    // Fälligkeiten (Patrick 23. Dezember 2026: „mach nicht mehrere positionen im auftrag, sondern eine position
+    // mit mehreren fälligkeiten“, für alle Kunden). Nur bei gleichem Preis, sonst ginge ein Preis verloren.
+    }).reduce((l, p) => {
+      const da = l.find((x) => x.artikel_id === p.artikel_id && x.preis === p.preis && x.daten.pe === p.daten.pe);
+      if (!da) { l.push(p); return l; }
+      da.menge = zahl(da.menge) + zahl(p.menge);
+      if (rahmen) da.daten.abrufe[0].menge = da.menge;
+      else {
+        da.daten.abrufe = da.daten.abrufe.concat(p.daten.abrufe).sort((x, y) => String(x.termin || "9").localeCompare(String(y.termin || "9")));
+        da.termin = (da.daten.abrufe[0] || {}).termin || da.termin;
+      }
+      return l;
+    }, []);
     const vorlage = { typ: "auftrag", art: rahmen ? "rahmen" : "einzel", partner_id: kunde ? kunde.id : "", status: "offen",
       daten: { ihre_nr: r.bestellnr, ihre_datum: r.datum || "", ...(r.zeichen ? { zeichen: r.zeichen } : {}) }, positionen: pos };
     zu();
@@ -317,7 +333,7 @@ function EinzelFenster({ d, aussen, datei, r, positionen, zu }) {
   };
 
   return (
-    <GFenster titel={(rahmen ? (r.kunde === "Glutz" ? "Rahmenbestellung " : "Mengenkontrakt ") + r.bestellnr + " (neuer Rahmenauftrag)" : "Einzelbestellung " + r.bestellnr + " (ohne Rahmen)")} zu={zu} attr={{ "data-erp-einzel": r.bestellnr }}
+    <GFenster titel={(rahmen ? (r.rahmenName || (r.kunde === "Glutz" ? "Rahmenbestellung " : "Mengenkontrakt ")) + r.bestellnr + " (neuer Rahmenauftrag)" : "Einzelbestellung " + r.bestellnr + " (ohne Rahmen)")} zu={zu} attr={{ "data-erp-einzel": r.bestellnr }}
       kopf={<>
         <KF label="Bestellung" nurLesen wert={<b>{r.bestellnr}</b>} />
         <KF label="Bestelldatum" nurLesen wert={datumText(r.datum)} />

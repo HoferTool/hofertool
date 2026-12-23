@@ -9,6 +9,7 @@
 
 import { istGlutz, glutzLesen } from "./abrufGlutz.js";
 import { istChristHeiri, christHeiriLesen } from "./bestellPdfChrist.js";
+import { istGt, gtLesen } from "./abrufGt.js";
 
 const zahlAus = (s) => Number(String(s || "").replace(/['’\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")) || 0;
 // 15.12.2026 → 2026-12-15
@@ -35,6 +36,8 @@ export function abrufLesen(zeilen0) {
   if (istGysin(z)) { const g = gysinLesen(z); g.zeichnungen = zeichnungen; return g; }
   // Christ & Heiri: Einzelbestellungen mit Lieferplan je Position (seit 1.1313.0, eigene Datei)
   if (istChristHeiri(z)) return christHeiriLesen(z);
+  // GT Joysticks (Genge & Thoma): BE… Bestellung oder Abruf, ER… Rahmen (seit 1.1319.0, abrufGt.js)
+  if (istGt(z)) return gtLesen(z);
   const r = { bestellnr: "", datum: "", liefertermin: "", kunde: "faulhaber", positionen: [] };
   for (let i = 0; i < z.length; i++) {
     const s = z[i];
@@ -224,7 +227,8 @@ function zeichnungOcr(zeilen, t) {
 // Glutz ohne Pos.: „81299901 v. 27.08.26“ wie im Rahmen 2026006880
 export function abrufBemerkung(r, p) {
   const d = r.datum ? r.datum.slice(8, 10) + "." + r.datum.slice(5, 7) + "." + r.datum.slice(2, 4) : "";
-  return r.bestellnr + (r.kunde === "Glutz" ? "" : " Pos. " + p.pos) + (d ? " v. " + d : "");
+  // Glutz und GT ohne Pos. (so stehen ihre Abrufe im Lieferplan, z. B. „BE2799001 v. 24.07.26“)
+  return r.bestellnr + (r.kunde === "Glutz" || r.kunde === "GT Joysticks" ? "" : " Pos. " + p.pos) + (d ? " v. " + d : "");
 }
 
 // Steht diese Bestellung (samt Pos.) schon im Lieferplan? Auch „Pos.10“ ohne Leerzeichen
