@@ -11,6 +11,7 @@ TEST.daten.erp_belege = [
  { id:'ls2', typ:'lieferschein', nr:'2026015002', partner_id:'k1', art:'einzel', status:'offen', datum:'2026-11-20', daten:{} },
  { id:'ls3', typ:'lieferschein', nr:'15627', partner_id:'k1', art:'einzel', status:'abgeschlossen', datum:'2026-10-27', daten:{ gewatec:{ Lieferscheinkopf:'1' } } },
  { id:'ls4', typ:'lieferschein', nr:'2026015485', partner_id:'k1', art:'einzel', status:'offen', datum:'2026-10-14', daten:{ gewatec:{ Lieferscheinkopf:'2' } } },
+ { id:'ls5', typ:'lieferschein', nr:'2026015003', partner_id:'k1', art:'einzel', status:'offen', datum:'2026-11-25', daten:{ lieferdatum:'2026-12-15' } },
  { id:'re1', typ:'rechnung', nr:'2026009001', partner_id:'k1', art:'einzel', status:'abgeschlossen', datum:'2026-02-06', daten:{} },
  { id:'be1', typ:'bestellung', nr:'2026008001', partner_id:'l1', art:'einzel', status:'offen', datum:'2026-11-01', daten:{} } ];
 TEST.daten.erp_positionen = [
@@ -22,6 +23,7 @@ TEST.daten.erp_positionen = [
  { id:'p5', beleg_id:'ls2', pos:1, artikel_id:'a1', menge:100, einheit:'Stk', bezug_id:'p2', daten:{ idx:'B' } },
  { id:'p7', beleg_id:'ls4', pos:1, artikel_id:'a1', menge:100, preis:5, einheit:'Stk', daten:{} },
  { id:'p8', beleg_id:'re1', pos:2, artikel_id:'a1', menge:100, preis:0, einheit:'Stk', bezug_id:'p7', daten:{ pe:1 } },
+ { id:'p9', beleg_id:'ls5', pos:1, artikel_id:'a1', menge:10, preis:5, einheit:'Stk', daten:{ pe:1 } },
  { id:'p6', beleg_id:'be1', pos:1, artikel_id:'r1', menge:200, preis:3, einheit:'kg', termin:'2026-12-01', daten:{ pe:1 } } ];
 TEST.daten.erp_belege_gewatec = [
  { gw_key:'RE7', typ:'rechnung', nr:'2025008001', datum:'2025-05-10', partner_id:'k1', partner:'Muster AG', artikel_id:'a1', artikelcode:'10007-0589',
@@ -81,6 +83,7 @@ with sync_playwright() as p:
     pruefe(f[2] == "2000", "fakturiert Feb 2'000: %s" % f[:4])
     pruefe(l[11] == "150", "geliefert Nov 150 (100 Stk zu 1.50): %s" % l[11])
     pruefe(l[10] == "200", "geliefert Okt 200 aus Gewatec-LS ohne Rechnung (verrechnete, doppelte und im HOFER-ERP schon verrechnete nicht): %s" % l[10])
+    pruefe(l[12] == "50", "LS erstellt im November mit Lieferdatum Dezember zählt im Dezember (nicht im November): %s" % l[12])
     pruefe(f[10] in ("", "0"), "Gewatec-LS zählen nicht als fakturiert: %s" % f[10])
     pruefe(b[11] == "600" and b[12] == "2200", "Bestand Nov 600, Dez 2'000 + Abruf bis 31.12.2026 200 (ohne Abruf ohne Datum, ohne 2027): %s %s" % (b[11], b[12]))
     d = zeile("differenz")

@@ -2917,3 +2917,4 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 - **1.1319.0** (23. Dezember 2026): Bestellung-PDF von GT Joysticks (Genge & Thoma) einlesen: Einzelbestellung BE…, Abruf „aus Rahmenauftrag ER…“ und Rahmenauftrag ER… (`abrufGt.js`, Prüfstand `erp_gt_pdf.py`). Neuer Auftrag aus PDF: gleicher Artikel mehrmals = eine Position mit mehreren Fälligkeiten (alle Kunden).
 - **1.1319.1** (23. Dezember 2026): GT-Rahmenauftrag ohne Index findet den Artikel auch, wenn bei uns der Index-Buchstabe an der Zeichnung hängt.
+- **1.1319.2** (23. Dezember 2026): Umsatzentwicklung rechnet Lieferscheine ohne Rechnung nach ihrem Lieferdatum statt nach dem Erstellungsdatum (im Dezember erstellt, im Januar geliefert = Januar).

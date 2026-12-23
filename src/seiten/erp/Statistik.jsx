@@ -15,7 +15,7 @@ import { SortKopf } from "./teile.jsx";
 import { useSpalten } from "./spalten.jsx";
 import { belegOeffnen, geliefert, bestellArt, abrufVerteilung } from "./Belege.jsx";
 import { useGewatecBelege, gwBelegOeffnen, gwBestellArt } from "./GewatecBelege.jsx";
-import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, eingegangen, posErledigt, belegSumme, identNr } from "../../daten/erp.js";
+import { zahl, chf, mengeText, datumText, kwText, kwZuDatum, posPe, posBetrag, gebucht, eingegangen, posErledigt, belegSumme, identNr, lsLieferdatum } from "../../daten/erp.js";
 import { erpDarfSchreiben } from "../../daten/erpRechte.js";
 
 const JOURNALE = [["auftrag", "Auftragsjournal"], ["bestellung", "Bestelljournal"], ["umsatz", "Umsatzentwicklung"]];
@@ -476,15 +476,20 @@ function umsatzRechnen(d, jahr, gwZeilen, gwLs, f, altFa) {
   // Aus dem Gewatec übernommene Lieferscheine zählen unten über den Gewatec-Verlauf (dort steht, ob
   // verrechnet); sonst fiel ein übernommener, noch nicht verrechneter LS ganz weg (Patrick 29.11.2026)
   const ausGw = (b) => !!(b.daten && b.daten.gewatec);
-  d.belege.filter((b) => b.typ === "lieferschein" && !ausGw(b) && b.status !== "storniert" && b.status !== "abgeschlossen" && imJahr(b.datum)).forEach((b) => {
+  // Seit 1.1319.2 (Patrick 23. Dezember 2026: „wenn lieferscheine jetzt im dezember erstellt sind, das
+  // lieferdatum aber auf einen späteren zeitpunkt lautet, darfst du sie nicht im dezember in die
+  // umsatzstatistik rechnen“): Monat und Jahr kommen vom Lieferdatum (lsLieferdatum), nicht vom
+  // Erstellungsdatum. Ein im Dezember erstellter LS mit Lieferdatum Januar zählt also im Januar.
+  d.belege.filter((b) => b.typ === "lieferschein" && !ausGw(b) && b.status !== "storniert" && b.status !== "abgeschlossen" && imJahr(lsLieferdatum(b))).forEach((b) => {
+    const ld = lsLieferdatum(b);
     (d.posJe.get(b.id) || []).forEach((p) => {
       if (verrechnet.has(p.id)) return;
-      const k = passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, text: p.text, up: !!(p.daten && p.daten.up) }, mi ? mi.lsPos(p, b.datum) : "");
+      const k = passt({ partner_id: b.partner_id, artikel_id: p.artikel_id, artikel: p.text, text: p.text, up: !!(p.daten && p.daten.up) }, mi ? mi.lsPos(p, ld) : "");
       if (!k) return;
       const ap = p.bezug_id && posMap.get(p.bezug_id);
       const quelle = p.preis != null ? p : ap;
       if (!quelle || quelle.preis == null) return;
-      buche("lief", monat(b.datum), zahl(p.menge) * zahl(quelle.preis) / (posPe(quelle) || 1) * (1 - zahl((quelle.daten || {}).rabatt) / 100), k);
+      buche("lief", monat(ld), zahl(p.menge) * zahl(quelle.preis) / (posPe(quelle) || 1) * (1 - zahl((quelle.daten || {}).rabatt) / 100), k);
     });
   });
   // Gewatec-Lieferscheine, die dort noch nicht verrechnet sind (wie die Gewatec-Umsatzentwicklung:
