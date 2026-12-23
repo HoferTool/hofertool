@@ -35,11 +35,13 @@ const einst = () => {
   const p = alt.pad;
   if (!p.planer) p.planer = { tage: 10, ansicht: "lieferant" };
   if (!ZEITRAUM.some(([t]) => t === p.planer.tage)) p.planer.tage = 10;
+  // ERP-Daten im Planer (Vorschau seit 1.1321.0): Vorgabe an
+  if (p.planer.erp === undefined) p.planer.erp = true;
   return p.planer;
 };
 
 export async function planerSichtLaden() {
-  return { art: "planer", ...(await planerLaden(einst().tage)) };
+  return { art: "planer", ...(await planerLaden(einst().tage, einst().erp !== false)) };
 }
 
 // Den Reiter Planwand im Planer (1.511.0 bis 1.524.x) gibt es seit 1.525.0 nicht mehr (Wunsch
@@ -151,7 +153,11 @@ function Dashboard({ d, e, um, neu }) {
             <h2>Material für die nächsten Aufträge</h2>
             <button className="pl-knopf" id="pl-lieferanten" onClick={() => lieferantenFenster(neu)}>⚙ Lieferanten</button>
             <MatErledigtKnopf d={d} neu={neu} />
+            <button className={"pl-knopf" + (e.erp !== false ? " pl-knopf--an" : "")} id="pl-erp"
+              title="Stand, Termine und Kundentermine aus dem HOFER-ERP (Vorschau)"
+              onClick={() => um((x) => { x.erp = x.erp === false; })}>ERP {e.erp !== false ? "an" : "aus"}</button>
           </div>
+          {d.erp && d.erp.fehler && <p className="pl-erp-hinweis" id="pl-erp-fehler">ERP nicht erreichbar: {d.erp.fehler}. Der Planer zeigt den Stand aus den Aufträgen.</p>}
           <div className="pl-filter">
             <span className="pl-gruppe">
               <button className={"pl-knopf" + (e.ansicht === "lieferant" ? " pl-knopf--an" : "")} data-plansicht="lieferant"
@@ -215,9 +221,22 @@ function Todos({ d, neu, titel, oeffnen = planwandZeigen, titelKlick, suche = ""
     const titelM = (z.liefertSpaet ? "Liefertermin nach Start" : "Material " + (z.stand === "offen" ? "offen" : z.stand === "teil" ? "reicht nicht" : "fehlt"))
       + ": Start " + tagText(z.start) + (z.maschine ? " auf " + z.maschine : "");
     const unterM = [z.j.job_number, z.j.material_bez, z.stand === "offen" ? "„" + z.j.material_menge + "“" : "", z.stand === "teil" ? "fehlen noch " + zahl(z.fehltKg) + " kg" : "",
-      z.liefertSpaet ? "geliefert " + z.j.material_liefertermin : z.zuSpaet ? "kommt zu spät" : ""].filter(Boolean).join(" · ");
+      z.liefertSpaet ? "geliefert " + (z.j.material_liefertermin || (z.erp && z.erp.termin ? alt.kurzDatum(z.erp.termin) + " (ERP)" : "?")) : z.zuSpaet ? "kommt zu spät" : ""].filter(Boolean).join(" · ");
     posten.push({ k, art: "m", rot: z.zuSpaet, sort: "2" + z.start, titel: titelM, unter: unterM,
       haken: quittieren(k, titelM, unterM), auf: () => oeffnen(z.j) });
+  }
+  // Kundentermine aus dem ERP (Vorschau seit 1.1321.0): Ende auf der Planwand
+  // nach der nächsten offenen Fälligkeit des Kunden
+  const kundeSpaet = admin && d.erp && d.erp.kunde ? d.erp.kunde.filter((x) => x.spaet) : [];
+  for (const x of kundeSpaet) {
+    const k = "k" + x.j.id;
+    if (quitt[k]) continue;
+    const titelK = "Kundentermin " + (x.kw ? "KW " + x.kw + " (" + tagText(x.termin) + ")" : tagText(x.termin))
+      + ", Planwand fertig " + tagText(x.ende);
+    const unterK = [x.j.job_number, x.j.maschine_nr || (d.nrVon || {})[x.j.machine_id] || "", x.kunde, zahl(x.menge) + " Stk", "AB " + x.nr,
+      x.vorbei ? "Termin vorbei" : ""].filter(Boolean).join(" · ");
+    posten.push({ k, art: "kunde", rot: true, sort: "1" + x.termin, titel: titelK, unter: unterK,
+      haken: quittieren(k, titelK, unterK), auf: () => oeffnen(x.j) });
   }
   for (const j of admin ? d.offen : []) {
     if (j.plan_status !== "laeuft" || j.wbg_url) continue;
@@ -248,7 +267,7 @@ function Todos({ d, neu, titel, oeffnen = planwandZeigen, titelKlick, suche = ""
   // Gemeldete Probleme zuerst, gleich darunter die eigenen, dann was von
   // selbst kommt (Patrick 13. November 2026: „eigene sollen gleich unter
   // den gemeldeten kommen“)
-  const RANG = { problem: 0, eigen: 2, m: 3, wbg: 4 };
+  const RANG = { problem: 0, kunde: 1, eigen: 2, m: 3, wbg: 4 };
   posten.sort((a, b) => RANG[a.art] - RANG[b.art] || a.sort.localeCompare(b.sort));
   const alle = posten.length;
   if (suche.trim()) posten.splice(0, posten.length, ...posten.filter((p) => passtWoerter(suche, [p.titel, p.unter])));
@@ -257,13 +276,16 @@ function Todos({ d, neu, titel, oeffnen = planwandZeigen, titelKlick, suche = ""
     prob: posten.filter((p) => p.art === "problem").length,
     mat: d.zeilen.filter(zuBestellen).length,
     spaet: d.zeilen.filter((x) => x.zuSpaet).length,
+    kunde: kundeSpaet.length,
   };
+  const mitKunde = admin && d.erp && !d.erp.fehler && Array.isArray(d.erp.kunde);
   return (
     <div className="pl-links">
-      {admin && <div className="pl-zahlen">
+      {admin && <div className={"pl-zahlen" + (mitKunde ? " pl-zahlen--4" : "")}>
         <div className="pl-zahl"><span>Probleme offen</span><b className={z.prob ? "pl-rot" : ""}>{z.prob}</b></div>
         <div className="pl-zahl"><span>Material fehlt</span><b className={z.mat ? "pl-gelb" : ""}>{z.mat}</b></div>
         <div className="pl-zahl"><span>Kommt zu spät</span><b className={z.spaet ? "pl-rot" : ""}>{z.spaet}</b></div>
+        {mitKunde && <div className="pl-zahl" id="pl-zahl-kunde"><span>Kundentermin in Gefahr</span><b className={z.kunde ? "pl-rot" : ""}>{z.kunde}</b></div>}
       </div>}
       <section className="pl-karte pl-todo">
         <div className="pl-kopf">
@@ -286,7 +308,7 @@ function Todos({ d, neu, titel, oeffnen = planwandZeigen, titelKlick, suche = ""
                 : <span className="pl-haken pl-haken--leer" />}
               <button className="pl-todo__text" onClick={p.auf || p.haken}>
                 <span className="pl-todo__titel"><span className={"pl-schild pl-schild--" + p.art}>
-                  {{ problem: "PROBLEM", m: "M", wbg: "WBG", eigen: "EIGEN" }[p.art]}</span>{p.titel}</span>
+                  {{ problem: "PROBLEM", kunde: "KUNDE", m: "M", wbg: "WBG", eigen: "EIGEN" }[p.art]}</span>{p.titel}</span>
                 {p.unter && <span className="pl-todo__unter">{p.unter}</span>}
               </button>
               {p.weg && <button className="pl-todo__weg" data-pltodoweg="" title="Todo löschen" aria-label="Todo löschen"
@@ -500,6 +522,9 @@ function Material({ d, e, neu, suche = "" }) {
               <span className="pl-frei" />
               {fehlt.length > 0 && k.indexOf("__") !== 0 && <button className="pl-knopf" data-plkopieren={k}
                 onClick={() => listeKopieren(k, fehlt)}>⧉ Liste kopieren</button>}
+              {fehlt.length > 0 && k.indexOf("__") !== 0 && d.erp && d.erp.daten && <button className="pl-knopf pl-knopf--erp" data-plerpbestellen={k}
+                title="Bestellung im HOFER-ERP vorbereiten: Fenster mit Lieferant, Material und Mengen, gespeichert wird erst mit Speichern"
+                onClick={() => erpBestellen(k, fehlt, d, neu)}>🛒 Im ERP bestellen</button>}
             </div>
             {l && l.notiz && <div className="pl-lief__notiz" data-plnotiz="">{l.notiz}</div>}
             <Tabelle zeilen={liste} d={d} neu={neu} mitLieferant={k === "__offen"} />
@@ -519,6 +544,57 @@ async function listeKopieren(name, zeilen) {
   const text = name + "\n" + zeilen.map((z) => "- " + z.j.material_bez + ": " + (z.stand === "teil" ? "noch " + zahl(z.fehltKg) + " kg" : bedarfText(z)) + " (für " + z.j.job_number + ", Start " + alt.kurzDatum(z.start) + ")").join("\n");
   try { await navigator.clipboard.writeText(text); alt.meldung("Liste kopiert.", "gut"); }
   catch (f) { alt.meldung("Kopieren ging nicht.", "warn"); }
+}
+
+// Was das ERP zur Zeile weiss (Vorschau seit 1.1321.0)
+function ErpInfo({ z }) {
+  const x = z.erp;
+  const dat = (iso) => (iso ? alt.kurzDatum(iso) : "");
+  if (x.fehlt) return <small className="pl-erp pl-erp--grau" data-plerp="fehlt">ERP: {x.fehlt.join(", ")} nicht gefunden</small>;
+  if (x.vorschlag) {
+    return <small className="pl-erp pl-erp--gelb" data-plerp="vorschlag">Im ERP offen bestellt: {x.vorschlag.map((v) => v.nr + " " + v.lieferant
+      + (v.offen ? " · " + zahl(Math.round(v.offen)) + " " + v.einheit + (v.rahmen ? " im Rahmen" : " offen") : "")
+      + (v.termin ? " · Termin " + dat(v.termin) : "")).join("; ")} → im Auftrag eintragen?</small>;
+  }
+  const teile = ["ERP " + x.nr, x.lieferant];
+  if (x.menge) teile.push(x.ganz ? "ganz eingegangen" : zahl(Math.round(x.eingang)) + " von " + zahl(Math.round(x.menge)) + " " + x.einheit + " da" + (x.rahmen ? " (Rahmen)" : ""));
+  if (x.termin && !x.ganz) teile.push("Termin " + dat(x.termin));
+  const spaet = !x.ganz && x.termin && x.termin > z.start && !z.anMaschine;
+  return <small className={"pl-erp" + (spaet ? " pl-erp--rot" : x.ganz ? " pl-erp--gruen" : "")} data-plerp={x.ganz ? "da" : "bestellt"}>
+    {teile.filter(Boolean).join(" · ")}{spaet ? " · nach Start!" : ""}</small>;
+}
+
+// Bestellung im HOFER-ERP vorbereiten (Vorschau seit 1.1321.0): öffnet das
+// Fenster der ERP-Bestellung mit Lieferant, Rohmaterial-Artikeln, Mengen und
+// Termin (ein Arbeitstag vor dem Start). Gespeichert wird erst mit Speichern
+// im Fenster; bis zum Echtstart steht sie nur im HOFER-ERP, nicht im Gewatec.
+async function erpBestellen(name, zeilen, d, neu) {
+  try {
+    alt.meldung("HOFER-ERP wird geladen …");
+    const [{ allesLaden }, { belegOeffnen }, { partnerFuer }] = await Promise.all([
+      import("../daten/erp.js"), import("../seiten/erp/Belege.jsx"), import("../daten/planerErp.js")]);
+    const e = await allesLaden();
+    const p = partnerFuer(name, d.erp.daten, d.erp.gelernt || {});
+    const heute = d.heute;
+    const je = new Map();
+    for (const z of zeilen) {
+      const kg = z.stand === "teil" ? z.fehltKg : z.bedarf ? z.bedarf.kg : 0;
+      const vor = alt.arbeitstagePlus ? alt.arbeitstagePlus(z.start, -1) : z.start;
+      const termin = vor < heute ? heute : vor;
+      const k = z.erpArtikel ? z.erpArtikel.id : "t" + z.j.material_bez;
+      const alt0 = je.get(k);
+      if (alt0) { alt0.menge = (Number(alt0.menge) || 0) + (kg || 0); if (termin < alt0.termin) alt0.termin = termin; alt0.fuer.push(z.j.job_number); continue; }
+      je.set(k, { artikel_id: z.erpArtikel ? z.erpArtikel.id : "", text: z.erpArtikel ? "" : z.j.material_bez, menge: kg || "", einheit: "kg",
+        preis: "", termin, termin_kw: "", fuer: [z.j.job_number] });
+    }
+    // Für welche Aufträge steht nicht in der Position: die Bemerkung käme mit auf die Bestellung an den Lieferanten
+    const positionen = [...je.values()].map(({ fuer, ...x }) => ({ ...x, menge: x.menge ? Math.ceil(x.menge) : "", daten: {} }));
+    belegOeffnen(e, () => neu(), null, { typ: "bestellung", partner_id: p ? p.id : "", art: "einzel", status: "offen", datum: heute,
+      daten: { bestellart: "rohmaterial" }, positionen });
+    if (!p) alt.meldung("Lieferant „" + name + "“ im ERP nicht gefunden, bitte im Fenster wählen.", "warn");
+    const ohne = zeilen.filter((z) => !z.erpArtikel).length;
+    if (ohne) alt.meldung(ohne + " Material ohne ERP-Artikel, steht als Text in der Bestellung.", "warn");
+  } catch (f) { alt.meldung(alt.fehlertext(f), "fehler"); }
 }
 
 function Tabelle({ zeilen, d, neu, mitLieferant }) {
@@ -549,6 +625,7 @@ function Tabelle({ zeilen, d, neu, mitLieferant }) {
                 {z.liefertSpaet ? " · Liefertermin nach Start!" : z.zuSpaet ? " · zu spät!" : ""}</span>
               {fehlt && (mitLieferant || z.quelle) && <LieferantWahl z={z} d={d} neu={neu} />}
               {(z.stand === "offen" || z.stand === "teil") && <small className="pl-text">„{z.j.material_menge}“</small>}
+              {z.erp && <ErpInfo z={z} />}
             </span>
           </div>
         );

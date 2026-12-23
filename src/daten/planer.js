@@ -269,7 +269,7 @@ export function lieferbarText(l) {
 
 // ---------- Laden ----------
 
-export async function planerLaden(tage) {
+export async function planerLaden(tage, mitErp = false) {
   const heute = heuteIso();
   const bis = werktagPlus(heute, tage || 10);
   const [lieferanten, regeln, wahl, quittiert, offenR, histR, qsR, todoR, maschinen] = await Promise.all([
@@ -357,9 +357,20 @@ export async function planerLaden(tage) {
         .sort((a, b) => b[1].anzahl - a[1].anzahl || b[1].zuletzt.localeCompare(a[1].zuletzt)).map(([n, e]) => ({ name: n, ...e })) : [] });
   }
   zeilen.sort((a, b) => a.start.localeCompare(b.start) || String(a.maschine).localeCompare(String(b.maschine), "de", { numeric: true }));
+  // ERP-Daten als Vorschau (seit 1.1321.0, src/daten/planerErp.js): nur mit
+  // Schalter, und ohne ERP bleibt alles wie bisher
+  let erp = null;
+  if (mitErp) {
+    try {
+      const m = await import("./planerErp.js");
+      erp = { ...(await m.planerErpErgaenzen({ zeilen, offen, lieferanten, heute })), lieferantAusErp: m.lieferantAusErp };
+    } catch (f) { erp = { fehler: alt.fehlertext ? alt.fehlertext(f) : String(f && f.message || f) }; }
+  }
   lieferantenVerteilen(zeilen, lieferanten, wahl);
+  if (erp && erp.lieferantAusErp) erp.lieferantAusErp(zeilen);
 
   return { heute, bis, tage, lieferanten, regeln, wahl, zeilen, offen, nrVon, quittiert,
+    erp: erp && { fehler: erp.fehler || "", kunde: erp.kunde || [], gelernt: erp.gelernt || {}, daten: erp.erp || null },
     qs: qsR.error ? [] : (qsR.data || []).filter((q) => !q.quittiert_am),
     todos: todoR.error ? null : (todoR.data || []) };
 }

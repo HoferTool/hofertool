@@ -20740,3 +20740,20 @@ body.dunkel .lp-stl__tab td { border-color: #2a3442; }
 
 /* Preis pro Einheit in der Auftragsliste nicht umbrechen („54.00 /100“ bleibt eine Zeile), seit 1.1318.0 */
 [data-erp-preis] { white-space: nowrap; }
+
+/* ---------- Planer: ERP-Daten als Vorschau (seit 1.1321.0) ---------- */
+:is(#pad, .pl-seite) .pl-zahlen--4 { grid-template-columns: repeat(2, 1fr); }
+:is(#pad, .pl-seite) .pl-erp { display: block; width: 100%; font-size: .76rem; color: #9fc4ff; overflow-wrap: anywhere; }
+:is(#pad, .pl-seite) .pl-erp--gruen { color: #7ee0a2 !important; }
+:is(#pad, .pl-seite) .pl-erp--rot { color: #ff9a9a !important; font-weight: 700; }
+:is(#pad, .pl-seite) .pl-erp--gelb { color: #f2cf6a !important; }
+:is(#pad, .pl-seite) .pl-erp--grau { color: #8a96aa !important; }
+:is(#pad, .pl-seite) .pl-erp-hinweis { margin: 0 0 8px; font-size: .82rem; color: #f2cf6a; }
+:is(#pad, .pl-seite) .pl-schild--kunde { background: #f0a020; color: #1a1200 !important; }
+:is(#pad, .pl-seite) .pl-knopf--erp { border-color: #2f6b45; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp { color: #1a56b8 !important; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp--gruen { color: #1d7a43 !important; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp--rot { color: #c0281f !important; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp--gelb { color: #8a5a00 !important; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp--grau { color: #5a6475 !important; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp-hinweis { color: #8a5a00; }
