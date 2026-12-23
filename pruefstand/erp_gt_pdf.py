@@ -26,7 +26,7 @@ def pdf(nr, rahmen=None, art="999-001", idx="a", menge="2'000", termin="18.05.20
     y = 600
     if rahmen: t(140, y, "aus Rahmenauftrag " + rahmen + " vom 20.07.2026:"); y -= 20
     t(40, y, "1"); t(70, y, art); t(140, y, "Stange Probe"); t(330, y, menge); t(370, y, "Stk"); t(420, y, "1.38"); t(520, y, "2'760.00")
-    t(140, y - 15, "Index: " + idx)
+    if idx: t(140, y - 15, "Index: " + idx)
     if termin: t(140, y - 30, "Eintrefftermin: " + termin)
     if zweite:
         y -= 50; t(40, y, "2"); t(70, y, art); t(140, y, "Stange Probe"); t(330, y, zweite[0]); t(370, y, "Stk"); t(420, y, "1.38"); t(520, y, "1.00")
@@ -108,8 +108,8 @@ with sync_playwright() as p:
     pruefe([(x.get("termin"), x.get("menge")) for x in ab] == [("2027-07-09", 350), ("2027-09-03", 150)], "zwei Fälligkeiten in einer Position (%s)" % ab)
     zu(pg)
 
-    # 3. Rahmenauftrag ER…: neuer Rahmenauftrag, ganze Menge auf Abruf bis Gültigkeit
-    ablegen(pg, "ER2799010.pdf", pdf("ER2799010", menge="30'000", termin=None, gueltig="31.12.2027"))
+    # 3. Rahmenauftrag ER… ohne Index (wie GT ihn schickt), Artikel 999-001a trotzdem gefunden: neuer Rahmenauftrag, ganze Menge auf Abruf bis Gültigkeit
+    ablegen(pg, "ER2799010.pdf", pdf("ER2799010", menge="30'000", termin=None, gueltig="31.12.2027", idx=None))
     pg.wait_for_selector("[data-erp-einzel]", timeout=15000); pg.wait_for_timeout(500)
     t = pg.inner_text("[data-erp-einzel]")
     pruefe("Rahmenauftrag ER2799010" in t and "Rahmenauftrag erstellen" in t and "19997-0001" in t and "31.12.2027" in t, "Rahmen erkannt mit Artikel und Laufzeit: " + t.replace("\n", " | ")[:160])

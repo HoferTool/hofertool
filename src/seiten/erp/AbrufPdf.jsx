@@ -243,7 +243,9 @@ export function artikelZurBestellung(d, ap) {
   const gl = (a, b) => !!nrNorm(a) && nrNorm(a) === nrNorm(b);
   // Glutz und Christ & Heiri nennen unsere Artikel-Nr. gleich mit („299901 > Ihre Ref. 10000-0001“), die zählt zuerst
   const l = d.artikel.filter((a) => a.art === "hofer" && a.aktiv !== false && ((ap.hoferNr && gleich(a.nr, ap.hoferNr))
-    || [identNr(a), a.zeichnung, (a.daten || {}).ident].filter(Boolean).some((n) => gl(n, ap.material) || (ap.zeichnung && gl(n, ap.zeichnung)))));
+    || [identNr(a), a.zeichnung, (a.daten || {}).ident].filter(Boolean).some((n) => gl(n, ap.material) || (ap.zeichnung && gl(n, ap.zeichnung))
+      // GT-Rahmen nennen keinen Index, bei uns steht die Zeichnung aber oft mit Index-Buchstabe dran („…-144a“)
+      || (ap.mitIndexBuchstabe && !!nrNorm(ap.material) && new RegExp("^" + nrNorm(ap.material) + "[A-Z]$").test(nrNorm(n))))));
   return l.sort((x, y) => (ap.hoferNr ? (gleich(y.nr, ap.hoferNr) ? 1 : 0) - (gleich(x.nr, ap.hoferNr) ? 1 : 0) : 0) || (indexGleich(y.idx, ap.index) ? 1 : 0) - (indexGleich(x.idx, ap.index) ? 1 : 0) || (gl(identNr(y), ap.material) ? 1 : 0) - (gl(identNr(x), ap.material) ? 1 : 0));
 }
 

@@ -87,6 +87,7 @@ export function gtLesen(zeilen0) {
   r.positionen.forEach((x) => {
     // Bei uns steht die Zeichnung oft mit dem Index dran („999-001a“)
     x.zeichnung = x.index ? x.material + x.index : "";
+    x.mitIndexBuchstabe = true;
     if (x.termine.length === 1 && !x.termine[0].menge) x.termine[0].menge = x.menge;
     if (x.termine.some((t) => !t.menge)) x.termine = x.termine.slice(0, 1).map((t) => ({ ...t, menge: x.menge }));
     x.termin = (x.termine[0] || {}).termin || "";

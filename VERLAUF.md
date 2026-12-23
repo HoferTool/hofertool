@@ -2916,3 +2916,4 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 - Druckvorschau „Auf diesem Gerät drucken“ (z. B. Lieferplan drucken im abgelösten Auftragsfenster): das Druckfenster geht jetzt vom Fenster aus auf, in dem geklickt wurde, statt vom Hauptfenster; der Browser sperrte es sonst als Popup. Sperrt er trotzdem, druckt am PC ein unsichtbarer Rahmen. Die Vorschau schliesst erst, wenn gedruckt ist. Test `pruefstand/erp_lp_eigenes_fenster.py`.
 
 - **1.1319.0** (23. Dezember 2026): Bestellung-PDF von GT Joysticks (Genge & Thoma) einlesen: Einzelbestellung BE…, Abruf „aus Rahmenauftrag ER…“ und Rahmenauftrag ER… (`abrufGt.js`, Prüfstand `erp_gt_pdf.py`). Neuer Auftrag aus PDF: gleicher Artikel mehrmals = eine Position mit mehreren Fälligkeiten (alle Kunden).
+- **1.1319.1** (23. Dezember 2026): GT-Rahmenauftrag ohne Index findet den Artikel auch, wenn bei uns der Index-Buchstabe an der Zeichnung hängt.
