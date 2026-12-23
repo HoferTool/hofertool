@@ -77,7 +77,7 @@ with sync_playwright() as p:
     sicht("bestellt")
     t1 = zeile(jobs[1]).inner_text().replace("\n", " ")
     pruefe("nach Start" in t1 and "kommt" in t1, "Termin aus dem ERP, nach Start: " + t1[:160])
-    pruefe(pg.locator("[data-pllieferant='Steeltec']").locator(f"[data-plzeile='{jobs[1]}']").count() == 1, "Gruppe Steeltec aus dem ERP-Namen")
+    pruefe("Steeltec" in t1, "Lieferant Steeltec aus dem ERP-Namen")
     t3 = zeile(jobs[3]).inner_text().replace("\n", " ")
     pruefe("nicht im ERP" in t3, "Nummer nicht im ERP: " + t3[:160])
     pg.screenshot(path=BILD + "/planer-erp-bestellt.png")

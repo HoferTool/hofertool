@@ -501,85 +501,114 @@ function dringlichkeit(z, l, heute) {
 }
 const DRING_TON = ["rot", "orange", "gelb", "grau"];
 
+// Eine Tabelle wie die Listen im HOFER-ERP (seit 1.1323.0, Patrick 23. Dezember 2026:
+// „zu bestellen, bestellt und schon da sind Zustände, soll alles auf einen Blick
+// ersichtlich sein … passe an wie es im ERP dargestellt ist, aber etwas einfacher“).
+// Jede Zeile ein Auftrag, Spalte Zustand vorne; oben Knöpfe je Lieferant zum
+// Bestellen. Spaltenkopf antippen sortiert.
+const ZUSTAND_RANG = { bestellen: 0, bestellt: 1, da: 2 };
+const SPALTEN = [
+  ["zustand", "Zustand"], ["start", "Start"], ["hoco", "HOCO Nr."], ["mat", "Material"],
+  ["menge", "Menge"], ["lief", "Lieferant"], ["termin", "Termin"], ["x", ""],
+];
+
 function Material({ d, e, neu, suche = "" }) {
   const quitt = d.quittiert || {};
+  const [sort, setSort] = useState({ k: "zustand", ab: false });
+  const vonName = Object.fromEntries(d.lieferanten.map((l) => [l.name, l]));
   const alle = d.zeilen.filter((z) => !quitt["z" + z.j.id] && passtWoerter(suche, zeileFelder(z)));
-  const sicht = ["bestellen", "bestellt", "da"].includes(e.ansicht) ? e.ansicht : "bestellen";
-  const zahlen = { bestellen: 0, bestellt: 0, da: 0 };
+  const filter = ["bestellen", "bestellt", "da"].includes(e.matFilter) ? e.matFilter : "alle";
+  const zahlen = { alle: alle.length, bestellen: 0, bestellt: 0, da: 0 };
   alle.forEach((z) => { zahlen[art(z)]++; });
-  const reiter = [["bestellen", "Zu bestellen"], ["bestellt", "Bestellt"], ["da", "Schon da"]];
-  const kopf = (
-    <div className="pl-segmente" role="tablist">
-      {reiter.map(([k, t]) => (
-        <button key={k} role="tab" aria-selected={sicht === k} className={"pl-segment pl-segment--" + k + (sicht === k ? " pl-segment--an" : "")}
-          data-plsicht={k} onClick={() => { e.ansicht = k; neu(); }}>
-          {t} <b>{zahlen[k]}</b>
-        </button>
-      ))}
-    </div>
+  const zeilen = alle.filter((z) => filter === "alle" || art(z) === filter).map((z) => {
+    const a = art(z);
+    const dr = a === "bestellen" ? dringlichkeit(z, vonName[z.lieferant], d.heute) : null;
+    return { z, a, dr, t: a === "bestellt" ? termin(z) : dr && dr[2] ? (dr[2] < d.heute ? d.heute : dr[2]) : "9999" };
+  });
+  const wert = (x, k) => ({
+    zustand: ZUSTAND_RANG[x.a] * 10 + (x.dr ? x.dr[0] : 0) + "|" + x.z.start,
+    start: x.z.start, masch: String(x.z.maschine || ""), hoco: x.z.j.job_number, mat: x.z.j.material_bez || "",
+    menge: String(x.z.bedarf ? x.z.bedarf.kg : 0).padStart(8, "0"), lief: x.z.lieferant || "~", best: String(x.z.j.material_menge || ""),
+    termin: x.t, x: "",
+  })[k];
+  zeilen.sort((p, q) => {
+    const v = String(wert(p, sort.k)).localeCompare(String(wert(q, sort.k)), "de", { numeric: true });
+    return (sort.ab ? -v : v) || p.z.start.localeCompare(q.z.start);
+  });
+  // Zu bestellen je Lieferant: Knöpfe über der Tabelle
+  const jeLief = new Map();
+  for (const z of alle) if (art(z) === "bestellen" && z.lieferant) { if (!jeLief.has(z.lieferant)) jeLief.set(z.lieferant, []); jeLief.get(z.lieferant).push(z); }
+  const kopfKlick = (k) => setSort((s0) => ({ k, ab: s0.k === k ? !s0.ab : false }));
+  return (
+    <>
+      <div className="pl-segmente" role="tablist">
+        {[["alle", "Alle"], ["bestellen", "Zu bestellen"], ["bestellt", "Bestellt"], ["da", "Schon da"]].map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={filter === k} className={"pl-segment pl-segment--" + k + (filter === k ? " pl-segment--an" : "")}
+            data-plsicht={k} onClick={() => { e.matFilter = k; neu(); }}>{t} <b>{zahlen[k]}</b></button>
+        ))}
+      </div>
+      {jeLief.size > 0 && filter !== "bestellt" && filter !== "da" && <div className="pl-bestellleiste" data-plbestellleiste="">
+        <span className="pl-bestellleiste__titel">Bestellen bei:</span>
+        {[...jeLief.entries()].sort((a, b) => a[0].localeCompare(b[0], "de")).map(([name, liste]) => {
+          const l = vonName[name];
+          const kg = liste.reduce((s0, z) => s0 + (z.stand === "teil" ? z.fehltKg || 0 : z.bedarf ? z.bedarf.kg : 0), 0);
+          const an = liste.find((z) => z.ankunft);
+          return (
+            <span key={name} className="pl-bestelllief" data-pllieferant={name}>
+              <span className="pl-lief__logo"><Logo lief={lieferantLogoDaten(l || { name })} name={name} /></span>
+              <span className="pl-bestelllief__text"><b>{name}</b>
+                <small>{liste.length} {liste.length === 1 ? "Pos." : "Pos."}{kg ? " · ca. " + zahl(Math.round(kg)) + " kg" : ""}{an ? " · heute bestellt: da " + tagText(an.ankunft.da) : l && l.tage == null ? " · Lieferzeit ?" : ""}</small></span>
+              <button className="pl-knopf pl-knopf--klein" data-plkopieren={name} title="Liste kopieren" onClick={() => listeKopieren(name, liste)}>⧉</button>
+              {d.erp && d.erp.daten && <button className="pl-knopf pl-knopf--klein pl-knopf--erp" data-plerpbestellen={name}
+                title="Bestellung im HOFER-ERP vorbereiten (gespeichert wird erst mit Speichern)" onClick={() => erpBestellen(name, liste, d, neu)}>🛒 Bestellen</button>}
+            </span>
+          );
+        })}
+      </div>}
+      {!zeilen.length
+        ? <p className="pl-leer" data-plsuche-leer={suche.trim() ? "" : undefined}>{suche.trim() ? "Kein Material gefunden für „" + suche.trim() + "“." : "Nichts bis " + tagText(d.bis) + "."}</p>
+        : <div className="pl-tab-huelle">
+          <table className="pl-tab">
+            <thead><tr>{SPALTEN.map(([k, t]) => (
+              <th key={k} className={"pl-tab__" + k + (t ? " pl-tab__sort" : "")} onClick={t ? () => kopfKlick(k) : undefined}>
+                {t}{sort.k === k ? (sort.ab ? " ▼" : " ▲") : ""}</th>))}</tr></thead>
+            <tbody>{zeilen.map((x) => <MatZeile key={x.z.j.id} x={x} d={d} neu={neu} />)}</tbody>
+          </table>
+        </div>}
+    </>
   );
-  const zeilen = alle.filter((z) => art(z) === sicht);
-  let inhalt;
-  if (!alle.length && suche.trim()) inhalt = <p className="pl-leer" data-plsuche-leer="">Kein Material gefunden für „{suche.trim()}“.</p>;
-  else if (!zeilen.length) inhalt = <p className="pl-leer">{sicht === "bestellen" ? "Alles bestellt bis " + tagText(d.bis) + ". 🎉" : "Nichts bis " + tagText(d.bis) + "."}</p>;
-  else if (sicht === "da") inhalt = <div className="pl-gruppen"><div className="pl-lief"><DaListe zeilen={zeilen} d={d} neu={neu} /></div></div>;
-  else inhalt = <LieferantenGruppen zeilen={zeilen} d={d} neu={neu} sicht={sicht} />;
-  return <>{kopf}{inhalt}</>;
 }
 
-function LieferantenGruppen({ zeilen, d, neu, sicht }) {
-  const vonName = Object.fromEntries(d.lieferanten.map((l) => [l.name, l]));
-  const gruppen = new Map();
-  for (const z of zeilen) {
-    const k = z.lieferant || (sicht === "bestellt" ? "__unbekannt" : "__offen");
-    if (!gruppen.has(k)) gruppen.set(k, []);
-    gruppen.get(k).push(z);
-  }
-  const mitDring = new Map();
-  if (sicht === "bestellen") {
-    for (const [k, l] of gruppen) for (const z of l) mitDring.set(z, dringlichkeit(z, vonName[k], d.heute));
-    for (const l of gruppen.values()) l.sort((a, b) => mitDring.get(a)[0] - mitDring.get(b)[0] || a.start.localeCompare(b.start));
-  } else {
-    for (const l of gruppen.values()) l.sort((a, b) => termin(a).localeCompare(termin(b)) || a.start.localeCompare(b.start));
-  }
-  const stufe = (k) => Math.min(...gruppen.get(k).map((z) => (mitDring.get(z) || [9])[0]));
-  const reihe = [...gruppen.keys()].sort((a, b) => (a.indexOf("__") === 0) - (b.indexOf("__") === 0)
-    || (sicht === "bestellen" ? stufe(a) - stufe(b) : 0)
-    || gruppen.get(b).some((z) => z.zuSpaet || z.liefertSpaet) - gruppen.get(a).some((z) => z.zuSpaet || z.liefertSpaet)
-    || a.localeCompare(b, "de"));
+const ZUSTAND_TEXT = { bestellen: "Zu bestellen", bestellt: "Bestellt", da: "Da" };
+function MatZeile({ x, d, neu }) {
+  const { z, a, dr, t } = x;
+  const farbe = alt.auftragFarbe ? alt.auftragFarbe(z.j, z.j.material_bez) : null;
+  const erp = z.erp && !z.erp.fehlt && !z.erp.vorschlag ? z.erp : null;
+  const nrn = String(z.j.material_menge || "").match(/20\d{8}/g) || [];
+  const spaet = a === "bestellt" && (z.liefertSpaet || (t !== "9999" && t > z.start && !z.anMaschine));
+  const ton = a === "da" ? "gruen" : a === "bestellt" ? (spaet ? "rot" : "blau") : DRING_TON[dr ? dr[0] : 3];
+  const unter = a === "bestellen" ? (dr ? dr[1] : "") : a === "bestellt" ? (spaet ? "kommt nach Start!" : "") : (erp && erp.ganz ? "eingegangen" : "");
+  let menge = z.stand === "teil" ? "noch " + zahl(z.fehltKg) + " kg" : z.bedarf ? (z.bedarf.sicher ? "" : "ca. ") + zahl(z.bedarf.kg) + " kg" : "–";
+  if (a === "bestellt" && erp && erp.menge) menge = (erp.eingang > 0 ? zahl(Math.round(erp.eingang)) + "/" : "") + zahl(Math.round(erp.menge)) + " " + (erp.einheit || "kg");
   return (
-    <div className="pl-gruppen">
-      {reihe.map((k) => {
-        const l = vonName[k];
-        const liste = gruppen.get(k);
-        const titel = k === "__offen" ? "Lieferant noch offen" : k === "__unbekannt" ? "Lieferant nicht erkannt" : k;
-        const lb = lieferbarText(l);
-        const an = sicht === "bestellen" && liste.find((z) => z.ankunft);
-        const kg = liste.reduce((s, z) => s + (z.stand === "teil" ? z.fehltKg || 0 : z.bedarf ? z.bedarf.kg : 0), 0);
-        return (
-          <div key={k} className="pl-lief" data-pllieferant={titel}>
-            <div className="pl-lief__kopf">
-              {k.indexOf("__") !== 0 && <span className="pl-lief__logo"><Logo lief={lieferantLogoDaten(l || { name: k })} name={k} /></span>}
-              <span className="pl-lief__name">{titel}</span>
-              <span className="pl-marke pl-marke--grau">{liste.length} {liste.length === 1 ? "Auftrag" : "Aufträge"}{sicht === "bestellen" && kg ? " · ca. " + zahl(Math.round(kg)) + " kg" : ""}</span>
-              {sicht === "bestellen" && lb && <span className="pl-marke pl-marke--grau">{lb}</span>}
-              {an && <span className={"pl-marke " + (liste.some((z) => z.zuSpaet) ? "pl-marke--rot" : "pl-marke--gruen")}>heute bestellt: da {tagText(an.ankunft.da)}</span>}
-              <span className="pl-frei" />
-              {sicht === "bestellen" && k.indexOf("__") !== 0 && <button className="pl-knopf" data-plkopieren={k}
-                onClick={() => listeKopieren(k, liste)}>⧉ Liste kopieren</button>}
-              {sicht === "bestellen" && k.indexOf("__") !== 0 && d.erp && d.erp.daten && <button className="pl-knopf pl-knopf--erp" data-plerpbestellen={k}
-                title="Bestellung im HOFER-ERP vorbereiten: Fenster mit Lieferant, Material und Mengen, gespeichert wird erst mit Speichern"
-                onClick={() => erpBestellen(k, liste, d, neu)}>🛒 Im ERP bestellen</button>}
-            </div>
-            {sicht === "bestellen" && l && l.notiz && <div className="pl-lief__notiz" data-plnotiz="">{l.notiz}</div>}
-            <div className="pl-tabelle">
-              {sicht === "bestellen" ? liste.map((z) => <ZeileBestellen key={z.j.id} z={z} dr={mitDring.get(z)} d={d} neu={neu} mitWahl={k === "__offen" || !!z.quelle} />)
-                : liste.map((z) => <ZeileBestellt key={z.j.id} z={z} d={d} neu={neu} />)}
-            </div>
-          </div>
-        );
-      })}
-    </div>
+    <tr className={"pl-tab__zeile pl-tab__zeile--" + a + (ton === "rot" ? " pl-tab__zeile--rot" : "")} data-plzeile={z.j.job_number} data-plzustand={a}
+      data-pldring={dr ? dr[0] : undefined}>
+      <td><span className={"pl-chip pl-chip--" + ton}>{ZUSTAND_TEXT[a]}</span>{unter && <small className="pl-tab__unter">{unter}</small>}</td>
+      <td className={"pl-tab__nw" + (z.zuSpaet ? " pl-rot" : "")}>{z.anMaschine ? "jetzt" : tagText(z.start)}</td>
+      <td className="pl-tab__nw"><button className="pl-hoco" title="Auf der Planwand zeigen" onClick={() => planwandZeigen(z.j)}>{z.j.job_number}</button>
+        {z.maschine && <small className="pl-tab__unter">{z.maschine}</small>}</td>
+      <td className="pl-tab__mat"><span className="pl-mat"><i className="pl-punkt" style={{ background: farbe ? farbe.hex : "#667" }} /><span>{z.j.material_bez}
+        {z.rest.length > 0 && a === "bestellen" && <small className="pl-rest">Rest im Haus: {z.rest.map((p) => (p.menge ? zahl(p.menge) + " " + (p.einheit || "kg") : "") + (p.ort ? " " + p.ort : "")).join(", ")}</small>}
+        {z.erp && z.erp.vorschlag && <small className="pl-erp pl-erp--gelb" data-plerp="vorschlag">Im ERP offen: {z.erp.vorschlag.map((v) => v.nr + " " + v.lieferant).join("; ")}</small>}
+        {z.stand === "offen" && <small className="pl-text">„{z.j.material_menge}“</small>}</span></span></td>
+      <td className="pl-tab__nw">{menge}</td>
+      <td>{a === "bestellen" ? <LieferantWahl z={z} d={d} neu={neu} /> : (z.lieferant || (erp && erp.lieferant) || "")}
+        {nrn.length > 0 && a !== "bestellen" && <small className="pl-tab__unter">{nrn.join(", ")}{z.erp && z.erp.fehlt ? " · nicht im ERP" : ""}{erp && erp.rahmen ? " · Rahmen" : ""}</small>}</td>
+      <td className={"pl-tab__nw" + (spaet || (dr && dr[0] === 0) ? " pl-rot" : "")} data-plerp={a === "bestellt" && erp ? "bestellt" : a === "da" && erp && erp.ganz ? "da" : undefined}>
+        {a === "bestellt" ? (t === "9999" ? "–" : "kommt " + alt.kurzDatum(t)) : a === "bestellen" ? (dr && dr[0] === 0 ? "sofort" : t !== "9999" ? "bis " + alt.kurzDatum(t) : "") : ""}</td>
+      <td><button className="pl-haken" data-plzerledigt={z.j.id} title="Erledigt, anders geregelt: aus der Liste nehmen" aria-label="Erledigt"
+        onClick={() => positionErledigt(z, d, neu)} /></td>
+    </tr>
   );
 }
 
@@ -588,77 +617,6 @@ function termin(z) {
   if (z.erp && z.erp.termin) return z.erp.termin;
   const t = z.j.material_liefertermin ? lieferterminIso(z.j.material_liefertermin) : null;
   return t || "9999";
-}
-
-function Kern({ z, d, neu }) {
-  const farbe = alt.auftragFarbe ? alt.auftragFarbe(z.j, z.j.material_bez) : null;
-  return <>
-    <button className="pl-haken pl-zeile__haken" data-plzerledigt={z.j.id} title="Erledigt, anders geregelt: aus der Liste nehmen"
-      aria-label="Erledigt" onClick={() => positionErledigt(z, d, neu)} />
-    <span className="pl-mat">
-      <i className="pl-punkt" style={{ background: farbe ? farbe.hex : "#667" }} />
-      <span><b className="pl-mat__bez">{z.j.material_bez}</b>
-        <small className="pl-mat__unter">
-          <button className="pl-hoco" onClick={() => planwandZeigen(z.j)} title="Auf der Planwand zeigen">{z.j.job_number}</button>
-          {" · "}{z.maschine ? z.maschine + " · " : ""}Start {z.anMaschine ? "jetzt" : tagText(z.start)}
-        </small>
-      </span>
-    </span>
-  </>;
-}
-
-function ZeileBestellen({ z, dr, d, neu, mitWahl }) {
-  const [stufe, text, bis] = dr || [3, "", null];
-  const menge = z.stand === "teil" ? "noch " + zahl(z.fehltKg) + " kg" : z.bedarf ? (z.bedarf.sicher ? "" : "ca. ") + zahl(z.bedarf.kg) + " kg" : "Menge ?";
-  return (
-    <div className={"pl-zeile2" + (stufe === 0 ? " pl-zeile--spaet" : "")} data-plzeile={z.j.job_number} data-pldring={stufe}>
-      <Kern z={z} d={d} neu={neu} />
-      <span className="pl-menge" title={z.bedarf ? z.bedarf.stangen + " Stangen" : z.ohneBedarf || ""}>{menge}
-        {z.rest.length > 0 && <small className="pl-rest">Rest im Haus: {z.rest.map((p) => (p.menge ? zahl(p.menge) + " " + (p.einheit || "kg") : "") + (p.ort ? " " + p.ort : "")).join(", ")}</small>}
-      </span>
-      <span className="pl-dring">
-        <span className={"pl-chip pl-chip--" + DRING_TON[stufe]}>{text}</span>
-        {bis && stufe > 0 && <small className="pl-text">bestellen bis {tagText(bis < d.heute ? d.heute : bis)}</small>}
-        {z.erp && z.erp.vorschlag && <small className="pl-erp pl-erp--gelb" data-plerp="vorschlag">Im ERP offen: {z.erp.vorschlag.map((v) => v.nr + " " + v.lieferant
-          + (v.termin ? " (" + alt.kurzDatum(v.termin) + ")" : "")).join("; ")}</small>}
-        {z.stand === "offen" && <small className="pl-text">„{z.j.material_menge}“</small>}
-      </span>
-      <span className="pl-wahl">{mitWahl && <LieferantWahl z={z} d={d} neu={neu} />}</span>
-    </div>
-  );
-}
-
-function ZeileBestellt({ z, d, neu }) {
-  const x = z.erp && !z.erp.fehlt && !z.erp.vorschlag ? z.erp : null;
-  const t = termin(z);
-  const nrn = (String(z.j.material_menge || "").match(/20\d{8}/g) || []);
-  const spaet = z.liefertSpaet || (t !== "9999" && t > z.start && !z.anMaschine);
-  const menge = x && x.menge ? (x.eingang > 0 ? zahl(Math.round(x.eingang)) + " von " : "") + zahl(Math.round(x.menge)) + " " + (x.einheit || "kg") + (x.eingang > 0 ? " da" : "")
-    : (z.j.material_menge || "").replace(/20\d{8}/g, "").replace(/\s*·\s*$/, "").trim();
-  return (
-    <div className={"pl-zeile2" + (spaet ? " pl-zeile--spaet" : "")} data-plzeile={z.j.job_number}>
-      <Kern z={z} d={d} neu={neu} />
-      <span className="pl-menge">{menge}{x && x.rahmen ? <small className="pl-text">Rahmen</small> : null}</span>
-      <span className="pl-dring">
-        <span className={"pl-chip pl-chip--" + (spaet ? "rot" : t === "9999" ? "grau" : "gruen")} data-plerp={x ? "bestellt" : undefined}>
-          {t === "9999" ? "kein Liefertermin" : "kommt " + tagText(t)}{spaet ? " · nach Start!" : ""}</span>
-        <small className="pl-text">{nrn.length ? "Bestellung " + nrn.join(", ") : ""}{z.erp && z.erp.fehlt ? " (nicht im ERP)" : ""}</small>
-      </span>
-      <span className="pl-wahl" />
-    </div>
-  );
-}
-
-function DaListe({ zeilen, d, neu }) {
-  return <div className="pl-tabelle">{zeilen.map((z) => (
-    <div key={z.j.id} className="pl-zeile2" data-plzeile={z.j.job_number}>
-      <Kern z={z} d={d} neu={neu} />
-      <span className="pl-menge">{z.bedarf ? zahl(z.bedarf.kg) + " kg" : ""}</span>
-      <span className="pl-dring"><span className="pl-chip pl-chip--gruen" data-plerp={z.erp && z.erp.ganz ? "da" : undefined}>{z.erp && z.erp.ganz ? "eingegangen (ERP)" : "da"}</span>
-        <small className="pl-text">{z.j.material_menge || ""}</small></span>
-      <span className="pl-wahl" />
-    </div>
-  ))}</div>;
 }
 
 function bedarfText(z) {

@@ -20794,3 +20794,50 @@ body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-zeile2 { border-top-color: #e
 body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment--an { background: #1f6fe0; border-color: #1f6fe0; }
 body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment--bestellen.pl-segment--an { background: #c2362f; border-color: #c2362f; }
 body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment--da.pl-segment--an { background: #23864b; border-color: #23864b; }
+
+/* ---------- Planer: Materialliste als Tabelle wie im ERP (seit 1.1323.0) ---------- */
+:is(#pad, .pl-seite) .pl-tab-huelle { overflow: auto; min-height: 0; border: 1px solid #284066; border-radius: 10px; }
+:is(#pad, .pl-seite) .pl-tab { width: 100%; border-collapse: collapse; font-size: .9rem; }
+:is(#pad, .pl-seite) .pl-tab th { position: sticky; top: 0; z-index: 1; background: #1a2b45; color: #cfe0ff; text-align: left; font-weight: 700;
+  padding: 7px 8px; white-space: nowrap; border-bottom: 1px solid #284066; }
+:is(#pad, .pl-seite) .pl-tab__sort { cursor: pointer; user-select: none; }
+:is(#pad, .pl-seite) .pl-tab td { padding: 6px 8px; border-bottom: 1px solid #1b2b47; vertical-align: middle; }
+:is(#pad, .pl-seite) .pl-tab__nw { white-space: nowrap; }
+:is(#pad, .pl-seite) .pl-tab__unter { display: block; font-size: .74rem; color: #8aa3c7; margin-top: 2px; white-space: nowrap; }
+:is(#pad, .pl-seite) .pl-tab__zeile--rot td { background: rgba(226, 67, 59, .10); }
+:is(#pad, .pl-seite) .pl-tab__zeile--da td { opacity: .75; }
+:is(#pad, .pl-seite) .pl-tab .pl-haken { width: 28px; height: 28px; }
+:is(#pad, .pl-seite) .pl-tab .pl-hoco { padding: 0; }
+:is(#pad, .pl-seite) .pl-tab .pl-lwahl { padding: 3px 8px; }
+:is(#pad, .pl-seite) .pl-bestellleiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+:is(#pad, .pl-seite) .pl-bestellleiste__titel { font-weight: 700; color: #9fb6d8; font-size: .85rem; }
+:is(#pad, .pl-seite) .pl-bestelllief { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 8px; border: 1px solid #284066;
+  border-radius: 10px; background: #0b1527; }
+:is(#pad, .pl-seite) .pl-bestelllief__text { display: flex; flex-direction: column; line-height: 1.2; }
+:is(#pad, .pl-seite) .pl-bestelllief__text small { color: #8aa3c7; font-size: .74rem; }
+:is(#pad, .pl-seite) .pl-knopf--klein { min-height: 32px; padding: 4px 9px; font-size: .8rem; }
+:is(#pad, .pl-seite) .pl-segment--alle.pl-segment--an { background: #1f6fe0; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-tab-huelle { border-color: #bccad8; background: #fff; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-tab th { background: #eef2f7; color: #1d3557; border-bottom-color: #d5dee9; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-tab td { border-bottom-color: #e3e8ee; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-tab tbody tr:hover td { background: #f3f7fc; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-tab__zeile--rot td { background: #fdecea; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-tab__unter, body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-bestelllief__text small { color: #52627a; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-bestelllief { background: #fff; border-color: #c9d6ea; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-bestellleiste__titel { color: #52627a; }
+:is(#pad, .pl-seite) .pl-tab__mat { min-width: 190px; }
+:is(#pad, .pl-seite) .pl-tab .pl-mat { overflow-wrap: normal; word-break: normal; }
+:is(#pad, .pl-seite) .pl-tab .pl-mat small { display: block; }
+:is(#pad, .pl-seite) .pl-tab .pl-lwahl small { display: block; }
+:is(#pad, .pl-seite) .pl-tab { font-size: .86rem; }
+:is(#pad, .pl-seite) .pl-tab td, :is(#pad, .pl-seite) .pl-tab th { padding: 5px 6px; }
+:is(#pad, .pl-seite) .pl-tab .pl-lwahl { max-width: 150px; white-space: normal; }
+:is(#pad, .pl-seite) .pl-tab__unter { white-space: normal; }
+:is(#pad, .pl-seite) .pl-tab__mat { min-width: 140px; }
+@media (max-width: 1300px) and (min-width: 1001px) {
+  :is(#pad, .pl-seite) .pl { grid-template-columns: minmax(240px, 290px) 1fr; }
+}
+:is(#pad, .pl-seite) .pl-tab__mat { min-width: 120px; }
+:is(#pad, .pl-seite) .pl-tab .pl-lwahl { max-width: 120px; }
+:is(#pad, .pl-seite) .pl-tab td:nth-child(5) { white-space: normal; min-width: 60px; }
+:is(#pad, .pl-seite) .pl-tab .pl-chip { white-space: nowrap; display: inline-block; }
