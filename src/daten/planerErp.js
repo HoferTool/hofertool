@@ -176,7 +176,9 @@ export function zeilenErgaenzen(zeilen, offen, erp, lieferanten) {
 // Ende auf der Planwand nach dem Kundentermin liegt.
 // Mehrere Lose desselben Artikels: der Reihe nach je eine Fälligkeit
 // (frühestes Los zur frühesten Fälligkeit), Lose ohne Fälligkeit bleiben weg.
-export function kundentermine(offen, erp, heute) {
+// Nur Fälligkeiten im gewählten Zeitraum (bis), seit 1.1324.0: vorher zählte jede
+// offene Fälligkeit, die Kachel stand bei über hundert
+export function kundentermine(offen, erp, heute, bis) {
   const raus = [];
   const jeArtikel = new Map();
   for (const j of offen) {
@@ -194,6 +196,7 @@ export function kundentermine(offen, erp, heute) {
       const von = String(j.planned_from).slice(0, 10);
       const ende = j.planned_to ? String(j.planned_to).slice(0, 10)
         : alt.arbeitstagePlus ? alt.arbeitstagePlus(von, Math.max(0, Math.ceil(Number(j.planned_days) || 1) - 1)) : von;
+      if (bis && f.termin > bis) return;
       raus.push({ j, ende, ...f, spaet: ende > f.termin, vorbei: f.termin < heute });
     });
   }
@@ -207,7 +210,7 @@ export async function planerErpErgaenzen(r) {
   const artikelNrn = r.offen.map((j) => j.job_number).filter(Boolean);
   const erp = await alt.zeitlimit(erpLaden(nummern, artikelNrn), 15000, "ERP für den Planer");
   const gelernt = zeilenErgaenzen(r.zeilen, r.offen, erp, r.lieferanten);
-  return { kunde: kundentermine(r.offen, erp, r.heute), gelernt, erp };
+  return { kunde: kundentermine(r.offen, erp, r.heute, r.bis), gelernt, erp };
 }
 // Nach lieferantenVerteilen: kennt das ERP den Lieferanten, der Text nicht,
 // gilt der Name aus dem ERP

@@ -20841,3 +20841,23 @@ body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-bestellleiste__titel { color:
 :is(#pad, .pl-seite) .pl-tab .pl-lwahl { max-width: 120px; }
 :is(#pad, .pl-seite) .pl-tab td:nth-child(5) { white-space: normal; min-width: 60px; }
 :is(#pad, .pl-seite) .pl-tab .pl-chip { white-space: nowrap; display: inline-block; }
+
+/* ---------- Planer: Wochen-Schieber und Lieferant-Filter (seit 1.1324.0) ---------- */
+:is(#pad, .pl-seite) .pl-schieber { display: inline-flex; align-items: center; gap: 12px; font-size: .92rem; }
+:is(#pad, .pl-seite) .pl-schieber input[type=range] { width: 260px; accent-color: #1f6fe0; }
+:is(#pad, .pl-seite) .pl-liefwahl { font: inherit; font-size: .92rem; padding: 8px 10px; border-radius: 12px; border: 1px solid #284066;
+  background: #0b1527; color: #e8eef8; min-height: 42px; margin-left: auto; }
+:is(#pad, .pl-seite) .pl-liefname { font: inherit; font-weight: 800; background: none; border: 0; padding: 0; color: inherit; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 3px; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-liefwahl { background: #fff; color: #1d3557; border-color: #c9d6ea; }
+/* Trenner zum Ziehen der Todo-Breite (seit 1.1324.0) */
+:is(#pad, .pl-seite) .pl-material { position: relative; }
+:is(#pad, .pl-seite) .pl-trenner { position: absolute; left: -12px; top: 12px; bottom: 12px; width: 10px; cursor: col-resize; border-radius: 6px; z-index: 2;
+  touch-action: none; }
+:is(#pad, .pl-seite) .pl-trenner::after { content: ""; position: absolute; left: 3px; top: 50%; height: 48px; margin-top: -24px; width: 4px; border-radius: 3px;
+  background: #4a6a96; opacity: .55; }
+:is(#pad, .pl-seite) .pl-trenner:hover::after, body.pl-zieht .pl-trenner::after { opacity: 1; background: #1f6fe0; }
+body.pl-zieht { cursor: col-resize; user-select: none; }
+@media (max-width: 1000px) { :is(#pad, .pl-seite) .pl-trenner { display: none; } }
+:is(#pad, .pl-seite) .pl-filter { align-items: center; gap: 16px; } :is(#pad, .pl-seite) .pl-liefwahl { margin-left: 0; min-width: 200px; }
+:is(#pad, .pl-seite) .pl-filter .pl-liefwahl { width: auto !important; flex: 0 0 auto; }

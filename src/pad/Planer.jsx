@@ -30,11 +30,12 @@ export { planerSichtbar };
 // Seit 1.646.0 2, 4 oder 6 Wochen und immer alles, ohne „Nur zu bestellen“ und
 // „Auch Vorhandenes“ (Wunsch Patrick 19. November 2026: „mach 2 Wochen, 4, dann 6 …
 // einfach alles immer anzeigen“)
-const ZEITRAUM = [[10, "2 Wochen"], [20, "4 Wochen"], [30, "6 Wochen"]];
 const einst = () => {
   const p = alt.pad;
   if (!p.planer) p.planer = { tage: 10, ansicht: "lieferant" };
-  if (!ZEITRAUM.some(([t]) => t === p.planer.tage)) p.planer.tage = 10;
+  // Seit 1.1324.0 Wochen mit Schieber 1 bis 12 (Patrick 23. Dezember 2026: „wochen
+  // einstellen mit schieber“); tage = Arbeitstage = Wochen × 5
+  if (!(p.planer.tage >= 5 && p.planer.tage <= 60 && p.planer.tage % 5 === 0)) p.planer.tage = 10;
   // ERP-Daten im Planer (Vorschau seit 1.1321.0): Vorgabe an
   if (p.planer.erp === undefined) p.planer.erp = true;
   return p.planer;
@@ -135,7 +136,25 @@ function zeileFelder(z) {
     z.quelle, STAND[z.stand] && STAND[z.stand][0], z.anMaschine ? "jetzt" : tagText(z.start)];
 }
 
+// Breite der Todo-Spalte mit Ziehen (seit 1.1324.0, Patrick 23. Dezember 2026:
+// „todos breite einstellbar mit drücken und ziehen“), je Gerät gemerkt
+const BREITE_SCHL = "hofer.planer.todoBreite";
 function Dashboard({ d, e, um, neu }) {
+  const plRef = useRef(null);
+  const [breite, setBreite] = useState(() => { const n = Number(localStorage.getItem(BREITE_SCHL)); return n >= 200 ? n : null; });
+  const breiteSetzen = (n) => { setBreite(n); try { if (n) localStorage.setItem(BREITE_SCHL, String(n)); else localStorage.removeItem(BREITE_SCHL); } catch (f) { /* egal */ } };
+  const trennerZiehen = (ev) => {
+    const pl = plRef.current;
+    if (!pl) return;
+    ev.preventDefault();
+    const links = pl.getBoundingClientRect().left + 16;
+    const max = pl.getBoundingClientRect().width - 420;
+    const bewegen = (m) => breiteSetzen(Math.round(Math.max(200, Math.min(max, m.clientX - links - 7))));
+    const los = () => { window.removeEventListener("pointermove", bewegen); window.removeEventListener("pointerup", los); document.body.classList.remove("pl-zieht"); };
+    document.body.classList.add("pl-zieht");
+    window.addEventListener("pointermove", bewegen);
+    window.addEventListener("pointerup", los);
+  };
   const [suche, setSuche] = useState("");
   const ref = useRef(null);
   useSucheTaste(ref, setSuche);
@@ -146,9 +165,11 @@ function Dashboard({ d, e, um, neu }) {
           data-ohne-leiste="" onChange={(ev) => setSuche(ev.target.value)} />
         {suche && <button className="pl-knopf" id="pl-suche-weg" onClick={() => { setSuche(""); ref.current && ref.current.focus(); }}>✕ Leeren</button>}
       </div>
-      <div className="pl" id="pad-planer">
+      <div className="pl" id="pad-planer" ref={plRef} style={breite ? { gridTemplateColumns: breite + "px 1fr" } : undefined}>
         <Todos d={d} neu={neu} suche={suche} />
         <section className="pl-karte pl-material">
+          <span className="pl-trenner" id="pl-trenner" title="Ziehen: Todo breiter oder schmaler (Doppelklick: zurück)"
+            onPointerDown={trennerZiehen} onDoubleClick={() => breiteSetzen(null)} />
           <div className="pl-kopf">
             <h2>Material für die nächsten Aufträge</h2>
             <button className="pl-knopf" id="pl-lieferanten" onClick={() => lieferantenFenster(neu)}>⚙ Lieferanten</button>
@@ -158,15 +179,7 @@ function Dashboard({ d, e, um, neu }) {
               onClick={() => um((x) => { x.erp = x.erp === false; })}>ERP {e.erp !== false ? "an" : "aus"}</button>
           </div>
           {d.erp && d.erp.fehler && <p className="pl-erp-hinweis" id="pl-erp-fehler">ERP nicht erreichbar: {d.erp.fehler}. Der Planer zeigt den Stand aus den Aufträgen.</p>}
-          <div className="pl-filter">
-            <span className="pl-gruppe">
-              {ZEITRAUM.map(([t, text]) => (
-                <button key={t} className={"pl-knopf" + (e.tage === t ? " pl-knopf--an" : "")} data-plzeit={t}
-                  onClick={() => um((x) => { x.tage = t; })}>{text}</button>
-              ))}
-            </span>
-          </div>
-          <Material d={d} e={e} neu={neu} suche={suche} />
+          <Material d={d} e={e} neu={neu} suche={suche} wochen={<WochenSchieber tage={e.tage} setzen={(t) => um((x) => { x.tage = t; })} />} />
         </section>
       </div>
     </>
@@ -512,15 +525,40 @@ const SPALTEN = [
   ["menge", "Menge"], ["lief", "Lieferant"], ["termin", "Termin"], ["x", ""],
 ];
 
-function Material({ d, e, neu, suche = "" }) {
+// Zeitraum mit Schieber 1 bis 12 Wochen; lädt erst, wenn der Schieber kurz ruht
+function WochenSchieber({ tage, setzen }) {
+  const [w, setW] = useState(Math.round(tage / 5));
+  useEffect(() => { setW(Math.round(tage / 5)); }, [tage]);
+  useEffect(() => {
+    if (w * 5 === tage) return undefined;
+    const t = setTimeout(() => setzen(w * 5), 450);
+    return () => clearTimeout(t);
+  }, [w]);
+  return (
+    <label className="pl-schieber" id="pl-wochen">
+      <span>Nächste <b data-plwochen={w}>{w} {w === 1 ? "Woche" : "Wochen"}</b></span>
+      <input type="range" min="1" max="12" step="1" value={w} data-plzeit="" aria-label="Wochen"
+        onChange={(ev) => setW(Number(ev.target.value))} />
+    </label>
+  );
+}
+
+function Material({ d, e, neu, suche = "", wochen = null }) {
   const quitt = d.quittiert || {};
   const [sort, setSort] = useState({ k: "zustand", ab: false });
   const vonName = Object.fromEntries(d.lieferanten.map((l) => [l.name, l]));
   const alle = d.zeilen.filter((z) => !quitt["z" + z.j.id] && passtWoerter(suche, zeileFelder(z)));
-  const filter = ["bestellen", "bestellt", "da"].includes(e.matFilter) ? e.matFilter : "alle";
+  // Die Knöpfe Alle / Zu bestellen / Bestellt / Schon da sind seit 1.1324.0 weg (Patrick:
+  // „anderes Zeug dort zum Filtern weg, braucht's nicht“): immer alles, Zustand als Spalte
+  const filter = "alle";
   const zahlen = { alle: alle.length, bestellen: 0, bestellt: 0, da: 0 };
   alle.forEach((z) => { zahlen[art(z)]++; });
-  const zeilen = alle.filter((z) => filter === "alle" || art(z) === filter).map((z) => {
+  // Nach Lieferant filtern (seit 1.1324.0): Auswahl oder Tipp auf den Lieferanten oben
+  const liefVon = (z) => z.lieferant || (z.erp && z.erp.lieferant) || "";
+  const lieferantenDa = [...new Set(alle.map(liefVon).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
+  const lf = e.matLief && (e.matLief === "__ohne" || lieferantenDa.includes(e.matLief)) ? e.matLief : "";
+  const passtLief = (z) => !lf || (lf === "__ohne" ? !liefVon(z) : liefVon(z) === lf);
+  const zeilen = alle.filter((z) => (filter === "alle" || art(z) === filter) && passtLief(z)).map((z) => {
     const a = art(z);
     const dr = a === "bestellen" ? dringlichkeit(z, vonName[z.lieferant], d.heute) : null;
     return { z, a, dr, t: a === "bestellt" ? termin(z) : dr && dr[2] ? (dr[2] < d.heute ? d.heute : dr[2]) : "9999" };
@@ -537,15 +575,18 @@ function Material({ d, e, neu, suche = "" }) {
   });
   // Zu bestellen je Lieferant: Knöpfe über der Tabelle
   const jeLief = new Map();
-  for (const z of alle) if (art(z) === "bestellen" && z.lieferant) { if (!jeLief.has(z.lieferant)) jeLief.set(z.lieferant, []); jeLief.get(z.lieferant).push(z); }
+  for (const z of alle) if (art(z) === "bestellen" && z.lieferant && passtLief(z)) { if (!jeLief.has(z.lieferant)) jeLief.set(z.lieferant, []); jeLief.get(z.lieferant).push(z); }
   const kopfKlick = (k) => setSort((s0) => ({ k, ab: s0.k === k ? !s0.ab : false }));
   return (
     <>
-      <div className="pl-segmente" role="tablist">
-        {[["alle", "Alle"], ["bestellen", "Zu bestellen"], ["bestellt", "Bestellt"], ["da", "Schon da"]].map(([k, t]) => (
-          <button key={k} role="tab" aria-selected={filter === k} className={"pl-segment pl-segment--" + k + (filter === k ? " pl-segment--an" : "")}
-            data-plsicht={k} onClick={() => { e.matFilter = k; neu(); }}>{t} <b>{zahlen[k]}</b></button>
-        ))}
+      <div className="pl-filter">
+        {wochen}
+        <select className="pl-liefwahl" id="pl-liefwahl" value={lf} aria-label="Lieferant"
+          onChange={(ev) => { e.matLief = ev.target.value; neu(); }}>
+          <option value="">Alle Lieferanten</option>
+          {lieferantenDa.map((n) => <option key={n} value={n}>{n}</option>)}
+          <option value="__ohne">Ohne Lieferant</option>
+        </select>
       </div>
       {jeLief.size > 0 && filter !== "bestellt" && filter !== "da" && <div className="pl-bestellleiste" data-plbestellleiste="">
         <span className="pl-bestellleiste__titel">Bestellen bei:</span>
@@ -556,7 +597,8 @@ function Material({ d, e, neu, suche = "" }) {
           return (
             <span key={name} className="pl-bestelllief" data-pllieferant={name}>
               <span className="pl-lief__logo"><Logo lief={lieferantLogoDaten(l || { name })} name={name} /></span>
-              <span className="pl-bestelllief__text"><b>{name}</b>
+              <span className="pl-bestelllief__text"><b><button className="pl-liefname" title="Nur diesen Lieferanten zeigen"
+                onClick={() => { e.matLief = lf === name ? "" : name; neu(); }}>{name}</button></b>
                 <small>{liste.length} {liste.length === 1 ? "Pos." : "Pos."}{kg ? " · ca. " + zahl(Math.round(kg)) + " kg" : ""}{an ? " · heute bestellt: da " + tagText(an.ankunft.da) : l && l.tage == null ? " · Lieferzeit ?" : ""}</small></span>
               <button className="pl-knopf pl-knopf--klein" data-plkopieren={name} title="Liste kopieren" onClick={() => listeKopieren(name, liste)}>⧉</button>
               {d.erp && d.erp.daten && <button className="pl-knopf pl-knopf--klein pl-knopf--erp" data-plerpbestellen={name}

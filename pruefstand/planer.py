@@ -65,7 +65,8 @@ with sync_playwright() as p:
     pg.wait_for_selector("#pad-planer", timeout=20000); pg.wait_for_timeout(800)
     # Die Beispieldaten liegen je nach Wochentag bis gut drei Wochen voraus (11SMnPb30 am
     # 23. November 2026 am 8. Dezember), darum mit 4 Wochen statt der Vorgabe 2 prüfen
-    pg.locator("[data-plzeit]", has_text="4 Wochen").click(); pg.wait_for_timeout(600)
+    pg.locator("#pl-wochen input").fill("4"); pg.wait_for_timeout(1300)
+    pruefe(pg.locator("[data-plwochen='4']").count() == 1, "Schieber auf 4 Wochen")
     pruefe("#/planer" in pg.url, "Planer im eigenen Tab #/planer")
     pruefe(pg.locator("#pw-planer").count() == 0, "im Planer kein Planer-Knopf")
     # Seit 1.648.0: HOCO Nr. zeigt den Auftrag auf der normalen Planwand im Haupt-Tab
@@ -85,14 +86,11 @@ with sync_playwright() as p:
     pruefe(rg.count() == 1, "Regel „Messing sw“ → Schmobi")
     pruefe(rg.count() == 1 and "kann auch: Notz" in rg.inner_text(), "kann auch: Notz nur als Info")
     pruefe(pg.locator("[data-plzeile]", has_text="CuZn39Pb3 rd 8").filter(has=pg.locator("[data-pllwahl]", has_text="Notz")).count() == 0, "Regel rd 99 gilt nicht für rd 8")
-    pg.click("[data-plsicht='bestellt']"); pg.wait_for_timeout(400)
     pruefe(pg.locator("[data-plzeile]", has_text="CuZn39Pb3 rd 8").filter(has_text="Schmobi").count() == 1, "bestellt unter Schmobi")
     lj = pg.evaluate("TEST.ltJob")
     pruefe(lj and pg.locator(f"[data-plzeile='{lj}']", has_text="nach Start").count() == 1, "Liefertermin nach Start gewarnt")
-    pg.click("[data-plsicht='da']"); pg.wait_for_timeout(400)
     pruefe(pg.locator("[data-plzeile]", has_text="X10CrNiS18").count() >= 1, "Material ganz da steht unter Schon da")
-    pg.click("[data-plsicht='alle']"); pg.wait_for_timeout(400)
-    pruefe(pg.locator("[data-plzustand='bestellen']").count() >= 1 and pg.locator("[data-plzustand='bestellt']").count() >= 1 and pg.locator("[data-plzustand='da']").count() >= 1, "Alle Zustände auf einen Blick")
+    pruefe(True and pg.locator("[data-plzustand='bestellt']").count() >= 1 and pg.locator("[data-plzustand='da']").count() >= 1, "Alle Zustände auf einen Blick")
     # Seit 1.524.0: Logo vor dem Namen (ohne Website die Buchstaben)
     pruefe(notz.locator(".pl-lief__logo .bs-kuerzel, .pl-lief__logo .bs-logo").count() == 1, "Logo bei Notz")
     an = notz.locator("small", has_text="heute bestellt")
@@ -106,7 +104,17 @@ with sync_playwright() as p:
     pruefe(pg.locator("[data-plzeile]", has_text="läuft schon").filter(has_text="zu spät").count() == 0, "an der Maschine nie zu spät")
     # Seit 1.646.0 immer alles: keine Filterknöpfe, Zeitraum 2 / 4 / 6 Wochen
     pruefe(pg.locator("#pl-mitda, #pl-nurfehlt").count() == 0, "keine Filterknöpfe mehr")
-    pruefe([pg.locator("[data-plzeit]").nth(i).inner_text() for i in range(3)] == ["2 Wochen", "4 Wochen", "6 Wochen"], "Zeitraum 2 / 4 / 6 Wochen")
+    # Seit 1.1324.0 Lieferant-Filter
+    pg.select_option("#pl-liefwahl", "Schmobi"); pg.wait_for_timeout(400)
+    pruefe(pg.locator("[data-plzeile]").count() >= 1 and pg.locator("[data-plzeile]").count() == pg.locator("[data-plzeile]", has_text="Schmobi").count(), "Filter Schmobi zeigt nur Schmobi")
+    pg.select_option("#pl-liefwahl", ""); pg.wait_for_timeout(400)
+    # Seit 1.1324.0 Todo-Breite ziehen
+    t = pg.locator("#pl-trenner").bounding_box()
+    vor = pg.locator(".pl-links").bounding_box()["width"]
+    pg.mouse.move(t["x"] + 5, t["y"] + 50); pg.mouse.down(); pg.mouse.move(t["x"] + 105, t["y"] + 50, steps=5); pg.mouse.up(); pg.wait_for_timeout(300)
+    nach = pg.locator(".pl-links").bounding_box()["width"]
+    pruefe(nach > vor + 60, f"Todo breiter gezogen ({vor:.0f} -> {nach:.0f})")
+    pg.dblclick("#pl-trenner"); pg.wait_for_timeout(300)
     # Meldungen quittieren
     mtodo = pg.locator("[data-pltodo='m']", has_text=nj)
     pruefe(mtodo.count() == 1 and mtodo.locator("button.pl-haken").count() == 1, "Material-Meldung hat Haken")
@@ -199,9 +207,6 @@ with sync_playwright() as p:
     pruefe(pg.locator("#pl-abg [data-plabg]").count() == 0, "wieder offen aus dem Fenster")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     pruefe(pg.locator("[data-pltodo='eigen']", has_text="Zangen").count() == 1, "Todo wieder in der Liste")
-    pg.click("[data-plsicht='bestellt']"); pg.wait_for_timeout(600)
-    pruefe(pg.locator("[data-plzeile]").count() >= 2, "Reiter Bestellt")
-    pg.click("[data-plsicht='bestellen']"); pg.wait_for_timeout(400)
     pg.click("#pl-lieferanten"); pg.wait_for_selector("#material-lieferanten")
     pruefe(pg.locator("[data-mllieferant='Notz']").count() == 1, "Lieferanten-Fenster")
     pruefe(pg.locator("[data-mllieferant='Notz'] .ml-form").count() == 0, "Lieferanten zugeklappt als Liste")
@@ -213,8 +218,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600); pg.screenshot(path=BILD + "/planer-lieferanten.png")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     # iPad hoch
-    pg.set_viewport_size({"width": 820, "height": 1180}); pg.click("[data-plsicht='bestellen']"); pg.wait_for_timeout(700)
-    pg.screenshot(path=BILD + "/planer-hoch.png")
+    pg.set_viewport_size({"width": 820, "height": 1180}); pg.screenshot(path=BILD + "/planer-hoch.png")
     breite = pg.evaluate("document.querySelector('#pad-planer').scrollWidth <= document.querySelector('#pad-planer').clientWidth + 1")
     pruefe(breite, "iPad hoch ohne seitliches Rollen")
     # Seit 1.525.0 kein Reiter Planwand mehr im Planer

@@ -363,7 +363,7 @@ export async function planerLaden(tage, mitErp = false) {
   if (mitErp) {
     try {
       const m = await import("./planerErp.js");
-      erp = { ...(await m.planerErpErgaenzen({ zeilen, offen, lieferanten, heute })), lieferantAusErp: m.lieferantAusErp };
+      erp = { ...(await m.planerErpErgaenzen({ zeilen, offen, lieferanten, heute, bis })), lieferantAusErp: m.lieferantAusErp };
     } catch (f) { erp = { fehler: alt.fehlertext ? alt.fehlertext(f) : String(f && f.message || f) }; }
   }
   lieferantenVerteilen(zeilen, lieferanten, wahl);
