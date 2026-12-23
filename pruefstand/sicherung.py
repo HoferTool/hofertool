@@ -21,7 +21,10 @@ ORDNER = """
     getFile: async () => { const d = dateien.get(name); if (!d) throw new DOMException('weg', 'NotFoundError');
       return new File([d.daten], name, { lastModified: d.zeit }); },
     createWritable: async () => { const teile = [];
-      return { write: async (x) => { teile.push(x instanceof Uint8Array ? x.slice() : x); },
+      // Seit 1.1320.0: window.VOLL > 0 spielt einmal eine volle Festplatte vor
+      return { abort: async () => {}, write: async (x) => { if (window.VOLL > 0 && name.endsWith('.teil')) { window.VOLL--;
+          throw new DOMException('The operation failed because it would cause the application to exceed its storage quota.', 'QuotaExceededError'); }
+        teile.push(x instanceof Uint8Array ? x.slice() : x); },
         close: async () => { dateien.set(name, { daten: new Uint8Array(await new Blob(teile).arrayBuffer()), zeit: Date.now() }); } }; },
     move: async (neu) => { dateien.set(neu, dateien.get(name)); dateien.delete(name); },
   });
@@ -37,13 +40,16 @@ ORDNER = """
   ['2025-01-01-1800', '2025-01-02-1800', '2025-01-03-1800', '2025-01-04-1800'].forEach((d, i) =>
     dateien.set('Hofer-Sicherung-' + d + '.zip', { daten: new Uint8Array([1, 2, 3]), zeit: Date.UTC(2025, 0, 1 + i) }));
   dateien.set('anderes.txt', { daten: new Uint8Array([1]), zeit: Date.now() });
+  // Rest einer abgebrochenen Sicherung
+  dateien.set('Hofer-Sicherung-2025-01-05-0100.zip.teil', { daten: new Uint8Array([9]), zeit: Date.UTC(2025, 0, 5) });
+  window.VOLL = 1;
 })();
 """
 K = """
 TEST.ablage = { 'zeichnungen/dok/a.pdf': '%PDF-1.4 a', 'zeichnungen/dok/ü b.pdf': '%PDF-1.4 b', 'profilbilder/u1.png': 'PNG',
   'zeichnungen/dok/z1.pdf': '%PDF-1.4 z1', 'zeichnungen/dok/z2.pdf': '%PDF-1.4 z2', 'zeichnungen/dok/blatt ü.xlsx': 'XLSX',
   'zeichnungen/dok/vorlage.xlsx': 'XLSX', 'zeichnungen/zeichnung/alt.pdf': '%PDF-1.4 alt', 'zeichnungen/wbg/wz.html': '<html>',
-  'zeichnungen/maschinen/m1/hb.pdf': '%PDF-1.4 hb', 'zeichnungen/maschinen/m1/notiz.pdf': '%PDF-1.4 notiz' };
+  'zeichnungen/maschinen/m1/hb.pdf': '%PDF-1.4 hb', 'zeichnungen/maschinen/m1/notiz.pdf': '%PDF-1.4 notiz', 'zeichnungen/gewatec-fa/10007/FA1.pdf': '%PDF-1.4 fa' };
 const A = 'https://api.hofertool.ch/storage/v1/object/public/zeichnungen/';
 TEST.rpc.sicherung_lesen = () => [
   { t: 'jobs', nr: 2, zeilen: [{ id: 'j1', job_number: '10844-0049', plan_note: 'Notiz mit „Umlaut“ ä', drawing_url: A + 'dok/z1.pdf', wbg_url: A + 'dok/weg.pdf' }, { id: 'j2', job_number: '10007-0381' }] },
@@ -71,7 +77,8 @@ TEST.rpc.sicherung_dateien = () => TEST.dateienJetzt || [
   { b: 'zeichnungen', p: 'zeichnung/alt.pdf', g: 9, a: 'application/pdf' },
   { b: 'zeichnungen', p: 'wbg/wz.html', g: 6, a: 'text/html' },
   { b: 'zeichnungen', p: 'maschinen/m1/hb.pdf', g: 11, a: 'application/pdf' },
-  { b: 'zeichnungen', p: 'maschinen/m1/notiz.pdf', g: 14, a: 'application/pdf' }];
+  { b: 'zeichnungen', p: 'maschinen/m1/notiz.pdf', g: 14, a: 'application/pdf' },
+  { b: 'zeichnungen', p: 'gewatec-fa/10007/FA1.pdf', g: 99, a: 'application/pdf' }];
 TEST.rpc.sicherung_puffern = (a) => a.p_zeilen.length;
 // Seit 1.871.0 liest die Sicherung stückweise; mit STUECK=1 antworten sicherung_liste und sicherung_teil
 // (je Stück eine Zeile); seit 1.873.1 immer.
@@ -121,6 +128,8 @@ with sync_playwright() as p:
     pruefe("Eine Datei nicht lesbar gezählt", st["letzte"]["fehlt"] == 1 and st["letzte"]["dateien"] == 5)
     pruefe("Zeichnungen, Einrichtblätter und Altes gezählt", st["letzte"]["ohneZeichnungen"] == 2 and st["letzte"]["ohneEinrichtblaetter"] == 2
            and st["letzte"]["ohneAlt"] == 1)
+    pruefe("Gewatec-FAs nicht in der Sicherung", st["letzte"].get("ohneGewatec") == 1)
+    pruefe("Volle Festplatte: nochmals versucht", pg.evaluate("window.VOLL") == 0 and not st.get("fehler"))
     namen = pg.evaluate("[...window.ORDNER.keys()].sort()"); print("Ordner:", namen)
     pruefe("Alte aufgeräumt, neueste drei bleiben", "Hofer-Sicherung-2025-01-01-1800.zip" not in namen
            and "Hofer-Sicherung-2025-01-02-1800.zip" not in namen and "Hofer-Sicherung-2025-01-04-1800.zip" in namen
@@ -137,7 +146,7 @@ with sync_playwright() as p:
            {"t": "hoco_parts", "n": 1}, {"t": "hoco_type_data", "n": 1}, {"t": "dokumente", "n": 4}, {"t": "maschinen_unterlagen", "n": 2}, {"t": "irgendwas", "n": 1}, {"t": "leer", "n": 0}])
     print("Ausgelassen:", kopf.get("ausgelassen"))
     pruefe("Zeichnungen und Einrichtblatt nicht in der ZIP", not any(n.startswith("dateien/zeichnungen/dok/z") or "blatt" in n for n in z.namelist())
-           and sorted((o["p"], o["art"]) for o in kopf["ausgelassen"]) == [("dok/blatt ü.xlsx", "einrichtblatt"), ("dok/vorlage.xlsx", "einrichtblatt"), ("dok/z1.pdf", "zeichnung"), ("dok/z2.pdf", "zeichnung"), ("maschinen/m1/hb.pdf", "handbuch"), ("zeichnung/alt.pdf", "alt")]
+           and sorted((o["p"], o["art"]) for o in kopf["ausgelassen"]) == [("dok/blatt ü.xlsx", "einrichtblatt"), ("dok/vorlage.xlsx", "einrichtblatt"), ("dok/z1.pdf", "zeichnung"), ("dok/z2.pdf", "zeichnung"), ("gewatec-fa/10007/FA1.pdf", "gewatec"), ("maschinen/m1/hb.pdf", "handbuch"), ("zeichnung/alt.pdf", "alt")]
            and not any(o["p"] == "dok/z1.pdf" for o in kopf["dateien"]))
     pruefe("Handbuch draussen, andere Unterlage drin", "dateien/zeichnungen/maschinen/m1/hb.pdf" not in z.namelist()
            and z.read("dateien/zeichnungen/maschinen/m1/notiz.pdf") == b"%PDF-1.4 notiz")
@@ -156,8 +165,8 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelector('#si-auftrag') && document.querySelector('#si-auftrag').textContent.includes('Gesichert')", timeout=20000)
     print(pg.inner_text("#si-auftrag"))
     pruefe("Jetzt sichern meldet Datei", ".zip" in pg.inner_text("#si-auftrag") and "12 Einträge" in pg.inner_text("#si-auftrag")
-           and "ohne 2 Zeichnungen, 2 Einrichtblätter, 1 alte Datei und 1 Handbuch" in pg.inner_text("#si-auftrag"))
-    pruefe("Stand nennt Ausgelassenes", "ohne 2 Zeichnungen, 2 Einrichtblätter, 1 alte Datei und 1 Handbuch" in pg.inner_text("#si-stand"))
+           and "ohne 2 Zeichnungen, 2 Einrichtblätter, 1 alte Datei, 1 Handbuch und 1 Gewatec-FA" in pg.inner_text("#si-auftrag"))
+    pruefe("Stand nennt Ausgelassenes", "ohne 2 Zeichnungen, 2 Einrichtblätter, 1 alte Datei, 1 Handbuch und 1 Gewatec-FA" in pg.inner_text("#si-stand"))
     pruefe("Text nennt die Aufgabe", "Zeichnungen und Einrichtblätter" in pg.inner_text("#si") and "HoferTool" in pg.inner_text("#si"))
     pruefe("Liste im Fenster", pg.locator("#si-liste tbody tr").count() == 3)
     pruefe("Letzte Sicherung angezeigt", "Letzte Sicherung" in pg.inner_text("#si-stand"))
@@ -184,7 +193,8 @@ with sync_playwright() as p:
     pruefe("Fehlende Dateien wieder hoch", "upload:zeichnungen/dok/ü b.pdf" in prot and "upload:profilbilder/u1.png" in prot
            and "upload:zeichnungen/dok/a.pdf" not in prot and "upload:zeichnungen/dok/vorlage.xlsx" not in prot)
     pruefe("Zeichnungen nicht hochgeladen", not any(n in prot for n in ["upload:zeichnungen/dok/z1.pdf", "upload:zeichnungen/dok/z2.pdf", "upload:zeichnungen/dok/blatt ü.xlsx"]))
-    pruefe("Meldet, was fehlt", "nicht mehr da: 1 Zeichnung und 2 Einrichtblätter" in pg.inner_text("#si-auftrag") and "Pool-Rechner" in pg.inner_text("#si-auftrag"))
+    pruefe("Meldet, was fehlt", "nicht mehr da: 1 Zeichnung und 2 Einrichtblätter" in pg.inner_text("#si-auftrag") and "Pool-Rechner" in pg.inner_text("#si-auftrag")
+           and "1 Gewatec-FA, die liegen weiter im Gewatec" in pg.inner_text("#si-auftrag"))
     pruefe("Keine zweite Rückfrage", pg.locator(".dialog-huelle [data-ja]").count() == 0)
     pruefe("Neu-laden-Knopf", pg.locator("#si-auftrag button").count() == 1)
 

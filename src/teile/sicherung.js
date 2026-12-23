@@ -240,6 +240,12 @@ export function ohneSammler() {
       for (const d of dateien || []) {
         if (!d || d.b !== "zeichnungen") continue;
         const k = d.b + "|" + d.p;
+        // Die eingescannten FAs aus dem Gewatec (rund 6 GB, seit 29. November
+        // 2026) liegen weiter unter G:\Dokumente und lassen sich neu hochladen.
+        // Mit ihnen wurde jede Sicherung 7 GB gross, 30 Stück füllten die
+        // Festplatte am Sicherungsgerät, und ab dem 21. Dezember 2026 brach
+        // jede Sicherung mit „storage quota“ ab (seit 1.1320.0).
+        if (/^gewatec-fa\//.test(d.p)) { ohne.set(k, "gewatec"); continue; }
         if (!ohne.has(k) && !verwendet.has(k)) ohne.set(k, "alt");
       }
       return ohne;
@@ -249,9 +255,10 @@ export function ohneSammler() {
 
 // Zählt, wie viele Zeichnungen, Einrichtblätter und alte Dateien in einer Liste stehen
 export function ohneZaehlen(liste) {
-  const n = { zeichnungen: 0, einrichtblaetter: 0, alt: 0, handbuecher: 0 };
+  const n = { zeichnungen: 0, einrichtblaetter: 0, alt: 0, handbuecher: 0, gewatec: 0 };
   (liste || []).forEach((o) => {
     if (o.art === "einrichtblatt") n.einrichtblaetter++; else if (o.art === "alt") n.alt++;
+    else if (o.art === "gewatec") n.gewatec++;
     else if (o.art === "handbuch") n.handbuecher++; else n.zeichnungen++;
   });
   return n;
@@ -260,6 +267,7 @@ export function ohneZaehlen(liste) {
 // fortschritt(text) meldet, wie weit es ist. Gibt { datei, mb, zeilen, dateien, fehlt } zurück.
 export async function sichern(h, grund, fortschritt) {
   if (laeuft) throw new Error("Es läuft schon eine Sicherung.");
+  let abbrechen = null;
   laeuft = (async () => {
     const melde = (t) => { try { if (fortschritt) fortschritt(t); } catch (f) { /* egal */ } };
     // Seit 1.871.0 Tabelle für Tabelle in kleinen Stücken (sql/sicherung-stueckweise.sql):
@@ -281,8 +289,15 @@ export async function sichern(h, grund, fortschritt) {
     let name = dateiName(jetzt, grund);
     // Erst unter anderem Namen schreiben, damit nie eine halbe Sicherung in der Liste steht
     const halb = name + ".teil";
+    // Reste abgebrochener Sicherungen weg, sie belegen nur Platz
+    await teileWeg(h);
     const dateiGriff = await h.getFileHandle(halb, { create: true });
     const aus = await dateiGriff.createWritable();
+    // Bricht etwas ab, die halbe Datei nicht liegen lassen (seit 1.1320.0)
+    abbrechen = async () => {
+      try { await aus.abort(); } catch (f) { /* schon zu */ }
+      try { await h.removeEntry(halb); } catch (f) { /* dann beim nächsten Mal */ }
+    };
     let kette = Promise.resolve();
     let schreibFehler = null;
     const zip = new Zip((f, stueck, ende) => {
@@ -393,15 +408,47 @@ export async function sichern(h, grund, fortschritt) {
     const groesse = (await (await h.getFileHandle(ziel)).getFile()).size;
     return { zeit: jetzt.toISOString(), datei: ziel, mb: Math.round(groesse / 104857.6) / 10, tabellen: kopfTabellen.length,
       zeilen, dateien: liste.length - fehlt, fehlt, ohneZeichnungen: ohneZahl.zeichnungen, ohneEinrichtblaetter: ohneZahl.einrichtblaetter, ohneAlt: ohneZahl.alt,
-      ohneHandbuecher: ohneZahl.handbuecher, grund, geraet: geraetName() };
+      ohneHandbuecher: ohneZahl.handbuecher, ohneGewatec: ohneZahl.gewatec, grund, geraet: geraetName() };
   })();
-  try { return await laeuft; } finally { laeuft = null; }
+  try { return await laeuft; }
+  catch (f) { if (abbrechen) await abbrechen(); throw f; }
+  finally { laeuft = null; }
+}
+
+// Halbe Sicherungen („….zip.teil“) im Ordner löschen
+async function teileWeg(h) {
+  const weg = [];
+  for await (const [name, e] of h.entries()) {
+    if (e.kind === "file" && name.startsWith(PRAEFIX) && name.endsWith(".zip.teil")) weg.push(name);
+  }
+  for (const name of weg) { try { await h.removeEntry(name); } catch (f) { /* gesperrt */ } }
+}
+
+// Festplatte voll? (Chrome/Edge: QuotaExceededError „… exceed its storage quota“)
+export function istPlatzVoll(f) {
+  const t = String((f && (f.name + " " + f.message)) || f || "");
+  return /QuotaExceeded|storage quota|not enough space|nicht genügend speicher/i.test(t);
 }
 
 // Sichern, aufräumen und den Stand für alle Geräte melden
 export async function sichernUndMelden(h, grund, fortschritt, tage) {
   try {
-    const l = await sichern(h, grund, fortschritt);
+    let l = null;
+    // Ist die Festplatte voll, kommt die älteste Sicherung weg und es geht
+    // nochmals los; die neuesten drei bleiben immer. Vorher räumte nur eine
+    // gelungene Sicherung auf, bei voller Platte gelang aber keine mehr
+    // (21. bis 23. Dezember 2026).
+    for (let versuch = 0; ; versuch++) {
+      try { l = await sichern(h, grund, fortschritt); break; }
+      catch (f) {
+        if (!istPlatzVoll(f) || versuch >= 5) throw f;
+        const liste = await ordnerListe(h);
+        if (liste.length <= 3) throw f;
+        const aelteste = liste[liste.length - 1].d;
+        if (fortschritt) { try { fortschritt("Festplatte voll, lösche die älteste Sicherung " + aelteste + " …"); } catch (x) { /* egal */ } }
+        await h.removeEntry(aelteste);
+      }
+    }
     try { await aufraeumen(h, tage || 30); } catch (f) { /* nächstes Mal */ }
     let liste = [];
     try { liste = (await ordnerListe(h)).slice(0, 100); } catch (f) { /* leer */ }
@@ -511,7 +558,7 @@ export async function zurueckspielen(datei, fortschritt) {
   const ohneFehlt = ohneZaehlen(listeDa ? (kopf.ausgelassen || []).filter((o) => o && o.b && o.p && o.art !== "alt" && !jetzt.has(o.b + "|" + o.p)) : []);
   return { tabellen: antw.tabellen, zeilen: antw.zeilen, ohneKonto: antw.ohne_konto, dateien: wieder, dateienFehlt: fehlt,
     ohneZeichnungen: ohneFehlt.zeichnungen, ohneEinrichtblaetter: ohneFehlt.einrichtblaetter,
-    ohneHandbuecher: ohneFehlt.handbuecher, stand: kopf.erstellt };
+    ohneHandbuecher: ohneFehlt.handbuecher, ohneGewatec: ohneFehlt.gewatec, stand: kopf.erstellt };
 }
 
 // ---------- Ausschuss aus den Sicherungen nachholen (1.186.1) ----------
