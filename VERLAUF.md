@@ -2911,3 +2911,6 @@ Lieferschein-Druck: Formularkopf (Titel, Angaben, Anschrift) und Einleitung begi
 
 ### 1.1318.0 (22. Dezember 2026)
 - ERP Aufträge, Suchliste: neue Spalte „Preis CHF“ = Preis pro Einheit je Position, mit Preiseinheit („54.00 /100“), bis 4 Stellen nach dem Komma, auch für Gewatec-Zeilen. Test `pruefstand/erp_preis_einheit.py`; Suchfeld-Auswahl in `erp_offene_menge.py` nachgeführt.
+
+### 1.1318.1 (23. Dezember 2026)
+- Druckvorschau „Auf diesem Gerät drucken“ (z. B. Lieferplan drucken im abgelösten Auftragsfenster): das Druckfenster geht jetzt vom Fenster aus auf, in dem geklickt wurde, statt vom Hauptfenster; der Browser sperrte es sonst als Popup. Sperrt er trotzdem, druckt am PC ein unsichtbarer Rahmen. Die Vorschau schliesst erst, wenn gedruckt ist. Test `pruefstand/erp_lp_eigenes_fenster.py`.

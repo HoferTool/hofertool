@@ -18,12 +18,31 @@ import { ohneBriefkopf } from "../../teile/briefkopf.js";
 // Druckfenster des Browsers mit dem Formular (wie vor 1.973.0)
 // seiten (seit 1.1217.0): fertige Seitenbilder mit Beilagen bzw. angehängter Bestellung; vorher
 // gingen die Beilagen über „Auf diesem Gerät drucken“ verloren, gedruckt wurde nur das Formular
-export function aufGeraetDrucken(html, seiten, titel) {
+// fertig: wird gerufen, wenn das Druckfenster zu ist (bzw. gleich, wenn ein neues Fenster aufging)
+export function aufGeraetDrucken(html, seiten, titel, fertig) {
   if (seiten && seiten.length) html = bilderHtml(seiten, titel || ((html.match(/<title>([^<]*)<\/title>/i) || [])[1] || ""));
-  const w = window.open("", "_blank");
-  if (!w) { alt.meldung("Das Druckfenster wurde vom Browser blockiert. Bitte Popups für das HoferTool erlauben.", "warn"); return; }
+  // Seit 1.1318.1 (Patrick 23. Dezember 2026: „beim lieferplandruck werden popups gesperrt, wenn
+  // ich den button auf diesem gerät drucken drücke“): Die Vorschau steht oft im eigenen
+  // Browserfenster (Auftrag abgelöst). window.open lief aber über das Hauptfenster, das den Klick
+  // nicht bekommen hat, darum sperrte der Browser das neue Fenster als Popup. Jetzt öffnet das
+  // Fenster, in dem geklickt wurde; sperrt der Browser trotzdem, druckt ein unsichtbarer Rahmen
+  // dort (ohne Popup, nur am PC; iPad und iPhone drucken aus einem Rahmen nicht).
+  let quelle = window;
+  try {
+    const d = window.__hoferMeldungDok && window.__hoferMeldungDok();
+    const eigen = d && d.defaultView && !d.defaultView.closed ? d.defaultView : null;
+    const aktiv = (f) => { try { return !!(f.navigator.userActivation && f.navigator.userActivation.isActive); } catch (e) { return false; } };
+    if (eigen && (aktiv(eigen) || !aktiv(window))) quelle = eigen;
+  } catch (e) { /* Hauptfenster */ }
   const mitDruck = /setTimeout\(\(\)=>print\(\)/.test(html) ? html : html.replace("</body>", "<script>setTimeout(()=>print(),400)</script></body>");
+  let w = null;
+  try { w = quelle.open("", "_blank"); } catch (e) { w = null; }
+  if (!w) {
+    if (imRahmenDrucken(html, fertig)) return;
+    alt.meldung("Das Druckfenster wurde vom Browser blockiert. Bitte Popups für das HoferTool erlauben.", "warn"); return;
+  }
   w.document.open(); w.document.write(mitDruck); w.document.close();
+  if (fertig) fertig();
 }
 
 // Druckfenster des Browsers ohne neues Fenster (seit 1.1208.0, Patrick 13. Dezember 2026:
@@ -271,7 +290,9 @@ function Vorschau({ zu, html: mitKopf, titel, druck, extra }) {
           onClick={() => {
             const mehr = anzahl(kopien) > 1;
             if (window.TEST && mehr) window.TEST.exemplare = { seiten: seiten.length, kopien: anzahl(kopien) };
-            aufGeraetDrucken(html, extra || mehr ? exemplare(seiten, kopien) : null, titel); if (!extra && !mehr) zu();
+            // Die Vorschau erst schliessen, wenn das Druckfenster zu ist: sie kann im eigenen
+            // Browserfenster stehen, und dort hängt der Druckrahmen (1.1318.1)
+            aufGeraetDrucken(html, extra || mehr ? exemplare(seiten, kopien) : null, titel, !extra && !mehr ? zu : null);
           }}>Auf diesem Gerät drucken</button>
         <label className="erp-vorschau__kopien" title="Anzahl Exemplare (Vorgabe aus den Druckeinstellungen)">Exemplare
           <input type="number" min="1" max="20" value={kopien} data-erp-vorschau-kopien=""
