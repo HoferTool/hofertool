@@ -321,9 +321,9 @@ function Kopfleiste({ b, mobil }) {
         {/* Planer-Dashboard als eigener Tab (seit 1.521.0, Wunsch Patrick 13. November 2026:
             „als Button bei Planwand neben Symbole, soll immer als extra Tab aufgehen“);
             nur Admins, nie Externe, nicht im Archiv und nicht im Planer selbst */}
-        {planerSichtbar() && !(alt.istArchiv && alt.istArchiv()) && !istPlanerTab() && !(alt.neuerLook && alt.neuerLook()) && <button
+        {planerSichtbar() && !(alt.istArchiv && alt.istArchiv()) && !istPlanerTab() && <button
           className="knopf knopf--klein pw-eck pw-eck--plus" id="pw-planer"
-          title="Planer (eigener Tab)" aria-label="Planer" onClick={planerTabOeffnen}>
+          title="Planer (eigenes Fenster)" aria-label="Planer" onClick={planerTabOeffnen}>
           <svg viewBox="0 0 24 24" className="pw-ecksym" fill="none" stroke="currentColor"
             strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
             <rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4V3h6v1" />

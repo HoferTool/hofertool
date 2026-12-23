@@ -20,15 +20,24 @@ export const todosSichtbar = () => {
 };
 // Im neuen Look ist der Planer seit 1.736.0 eine normale Seite unter Planwand
 // (Wunsch Patrick 23. November 2026), ausser im gemeinsamen Tab (…/kombi)
-export const planerEingebettet = () => !!(alt.neuerLook && alt.neuerLook()) && !/\/kombi(\/|$)/.test(location.hash);
+// Seit 1.1322.0 nie mehr als Seite (Wunsch Patrick 23. Dezember 2026: „planer soll
+// kein eigenen reiter bekommen sondern wieder als button zu planwand und externes
+// fenster bekommen“): immer im eigenen Fenster über den Knopf auf der Planwand
+export const planerEingebettet = () => false;
 export const istPlanerTab = () => /^#\/?planer(\/|$)/.test(location.hash) && !planerEingebettet();
 
 export function planerTabOeffnen() {
   if (planerEingebettet()) { location.hash = "#/planer"; return; }
   const basis = location.href.split("#")[0].replace(/([?&])fassung=[^&]*&?/, "$1").replace(/[?&]$/, "");
-  const w = window.open(basis + "#/planer", "hofer-planer");
+  // Eigenes Browserfenster statt Tab (seit 1.1322.0); gleicher Name holt dasselbe
+  // Fenster nach vorne. Gross, aber etwas kleiner als der Bildschirm, damit die
+  // Planwand dahinter sichtbar bleibt.
+  const sw = (window.screen && window.screen.availWidth) || 1400, sh = (window.screen && window.screen.availHeight) || 900;
+  const breit = Math.max(900, Math.round(sw * 0.8)), hoch = Math.max(650, Math.round(sh * 0.85));
+  const w = window.open(basis + "#/planer", "hofer-planer",
+    "popup=yes,width=" + breit + ",height=" + hoch + ",left=" + Math.round((sw - breit) / 2) + ",top=" + Math.round((sh - hoch) / 2));
   if (w) { try { w.focus(); } catch (f) { /* egal */ } }
-  else alt.meldung("Der Browser hat den Tab gesperrt. Bitte Pop-ups für das HoferTool erlauben.", "warn");
+  else alt.meldung("Der Browser hat das Fenster gesperrt. Bitte Pop-ups für das HoferTool erlauben.", "warn");
 }
 
 // Planer verlassen: der Tab geht zu. Hat ihn nicht die App geöffnet

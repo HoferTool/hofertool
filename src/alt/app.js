@@ -190,7 +190,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1321.0";
+const APP_VERSION = "1.1322.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -3677,7 +3677,8 @@ function seiteSichtbar(pfad) {
   // Nur im neuen Look eigene Seiten (seit 1.731.0)
   if (pfad === "hilfsprogramme") return neuerLook() && SEITEN.some((s) => s.gruppe === "hilfsprogramme" && seiteSichtbar(s.pfad));
   if (pfad === "rechner") return neuerLook() && !istExtern();
-  if (pfad === "planer") return neuerLook() && istAdmin() && !istExtern();
+  // Planer seit 1.1322.0 kein Menüpunkt mehr, nur Knopf auf der Planwand (eigenes Fenster)
+  if (pfad === "planer") return false;
   if (pfad === "wz508") return neuerLook() && !istExtern() && meineRolle() !== "dienst";
   if (pfad === "werkzeuge") return neuerLook() && !istExtern() && meineRolle() !== "dienst";
   if (pfad === "kalkulation") return kalkulationSehen(profil) && !istExtern();
@@ -6452,7 +6453,9 @@ document.addEventListener("keydown", (e) => {
 // (Wunsch 12. Oktober 2026: „beim suchen den auftrag nie direkt öffnen“).
 // Der Planer-Tab ruft das über window.opener, damit seine Links die
 // normale Planwand zeigen (seit 1.648.0)
-window.hoferBalkenZeigen = (id) => { if (!istArchiv()) balkenZeigen(id); };
+// ohneFenster: nur hinblättern und markieren (Planer seit 1.1322.0, Patrick: „kein
+// neues Fenster öffnen … in der Planwand selber zeigen, welcher gemeint ist“)
+window.hoferBalkenZeigen = (id, ohneFenster) => { if (!istArchiv()) balkenZeigen(id, ohneFenster); };
 // Aus dem HOFER-ERP (eigene App, „In der Planwand anzeigen“ im Lieferplan, seit 1.1297.0):
 // Balken markieren, Auftragsfenster nicht öffnen
 if (!ARCHIV && !erpApp && !zeitApp) planwandZeigenEmpfangen((id) => balkenZeigen(id, true));
@@ -12295,7 +12298,8 @@ function zeichneSeite() {
   // Im neuen Look ist der Planer seit 1.736.0 eine normale Seite unter
   // Planwand (Wunsch Patrick 23. November 2026), nur im gemeinsamen Tab
   // (…/kombi) bleibt er wie bisher
-  if (roh === "planer" && !ARCHIV && !(neuerLook() && !/\/kombi(\/|$)/.test(location.hash))) {
+  // Seit 1.1322.0 wieder immer so, auch im neuen Look (eigenes Fenster)
+  if (roh === "planer" && !ARCHIV) {
     if (!profil) return;
     if (!istAdmin() || istExtern()) { location.hash = "#/planwand"; return; }
     document.title = "Planer · Hofer Tool";

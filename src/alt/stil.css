@@ -20757,3 +20757,40 @@ body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp--rot { color: #c0281f !im
 body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp--gelb { color: #8a5a00 !important; }
 body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp--grau { color: #5a6475 !important; }
 body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-erp-hinweis { color: #8a5a00; }
+
+/* ---------- Planer: Materialliste übersichtlicher (seit 1.1322.0) ----------
+   Drei Reiter Zu bestellen / Bestellt / Schon da, Zeilen mit Material gross,
+   HOCO Nr. und Start klein darunter, rechts Menge und Dringlichkeit bzw. Termin. */
+:is(#pad, .pl-seite) .pl-segmente { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+:is(#pad, .pl-seite) .pl-segment { font: inherit; font-size: .95rem; font-weight: 700; padding: 9px 16px; border-radius: 12px; border: 1px solid #284066;
+  background: #0b1527; color: #cfe0ff; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; min-height: 42px; }
+:is(#pad, .pl-seite) .pl-segment b { background: #22304a; border-radius: 20px; padding: 1px 9px; font-size: .85rem; }
+:is(#pad, .pl-seite) .pl-segment--an { background: #1f6fe0; border-color: #1f6fe0; color: #fff; }
+:is(#pad, .pl-seite) .pl-segment--bestellen.pl-segment--an { background: #c2362f; border-color: #c2362f; }
+:is(#pad, .pl-seite) .pl-segment--da.pl-segment--an { background: #23864b; border-color: #23864b; }
+:is(#pad, .pl-seite) .pl-segment--an b { background: rgba(255,255,255,.22); color: #fff; }
+:is(#pad, .pl-seite) .pl-zeile2 { display: grid; grid-template-columns: 34px minmax(180px, 2fr) minmax(90px, .8fr) minmax(150px, 1.2fr) minmax(110px, .9fr);
+  gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid #1b2b47; font-size: .92rem; }
+:is(#pad, .pl-seite) .pl-mat__bez { font-weight: 700; font-size: .98rem; }
+:is(#pad, .pl-seite) .pl-mat__unter { display: block; color: #8aa3c7; margin-top: 2px; }
+:is(#pad, .pl-seite) .pl-mat__unter .pl-hoco { padding: 0; font-size: inherit; }
+:is(#pad, .pl-seite) .pl-menge { font-weight: 700; white-space: nowrap; }
+:is(#pad, .pl-seite) .pl-menge small { display: block; font-weight: 500; white-space: normal; }
+:is(#pad, .pl-seite) .pl-dring { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+:is(#pad, .pl-seite) .pl-wahl { min-width: 0; }
+:is(#pad, .pl-seite) .pl-chip--gelb { background: #e8c547; color: #1a1400 !important; }
+:is(#pad, .pl-seite) .pl-chip--grau { background: #3a4558; color: #dfe7f3 !important; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment { background: #fff; color: #1d3557; border-color: #c9d6ea; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment b { background: #e7eef9; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment--an { color: #fff; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment--an b { background: rgba(255,255,255,.25); }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-mat__unter { color: #52627a; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-chip--grau { background: #dfe5ee; color: #2a3445 !important; }
+@media (max-width: 1000px) {
+  :is(#pad, .pl-seite) .pl-zeile2 { grid-template-columns: 34px 1fr auto; }
+  :is(#pad, .pl-seite) .pl-zeile2 .pl-dring, :is(#pad, .pl-seite) .pl-zeile2 .pl-wahl { grid-column: 2 / -1; }
+}
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-zeile2 { border-top-color: #eef1f6; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment--an { background: #1f6fe0; border-color: #1f6fe0; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment--bestellen.pl-segment--an { background: #c2362f; border-color: #c2362f; }
+body.pl-hell:not(.dunkel) :is(#pad, .pl-seite) .pl-segment--da.pl-segment--an { background: #23864b; border-color: #23864b; }
