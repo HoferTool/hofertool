@@ -58,7 +58,7 @@ export default function Material({ auffrischen }) {
     eintraege: () => ((daten && daten.posten) || []).filter((p) => p.art !== "bestellt").map((p) => ({
       gruppe: p.ort || "Ohne Ort", zeichen: "▥", titel: p.material || "Material",
       // Werkstoffnummer und Kurzname dazu, wo bekannt (Wunsch Patrick 24. Oktober 2026)
-      zeile: [werkstoffBeide(p.material), postenMengeText(p), p.ort || "ohne Ort", p.notiz].filter(Boolean).join(" · "),
+      zeile: [werkstoffBeide(p.material), postenMengeText(p), p.ort || "ohne Ort", p.maschine ? "von Maschine " + p.maschine : "", p.notiz].filter(Boolean).join(" · "),
       such: werkstoffSuchtext(p.material) + " " + (p.be_nr || ""), id: p.id })),
     springen: (x) => { setSuche(""); hinzeigen('[data-posten="' + x.id + '"]'); },
   });
@@ -174,6 +174,7 @@ function PostenZeile({ p, neu, mitMaterial, erfassen, personen, auftraege }) {
       <span className="mat-posten__wo">
         {mitMaterial && <b>{p.material} </b>}
         {p.ort || "ohne Ort"}{p.be_nr ? <span className="klein"> · {p.be_nr}</span> : null}
+        {p.maschine ? <span className="klein mat-posten__maschine"> · von Maschine {p.maschine}</span> : null}
         {p.notiz ? <span className="klein"> · {p.notiz}</span> : null}
         <WerWann p={p} personen={personen} />
       </span>
@@ -206,7 +207,7 @@ async function orteAendern() {
 function Lager({ d, suche, neu, erfassen }) {
   const s = suche.trim().toLowerCase();
   const liste = d.posten.filter((p) => p.art !== "bestellt")
-    .filter((p) => !s || s.split(/\s+/).every((w) => (p.material + " " + werkstoffSuchtext(p.material) + " " + (p.ort || "") + " " + (p.notiz || "")).toLowerCase().includes(w)));
+    .filter((p) => !s || s.split(/\s+/).every((w) => (p.material + " " + werkstoffSuchtext(p.material) + " " + (p.ort || "") + " " + (p.maschine || "") + " " + (p.notiz || "")).toLowerCase().includes(w)));
   const jeWerkstoff = farbeJeWerkstoff(d.auftraege);
   const jeOrt = new Map();
   liste.forEach((p) => {

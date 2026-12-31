@@ -191,7 +191,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1327.0";
+const APP_VERSION = "1.1328.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -7968,7 +7968,16 @@ async function restMaterialFragen(j) {
       const r = await zeitlimit(db.from("planwand").select("*").is("ended_at", null), 8000, "Aufträge");
       if (!r.error) gebraucht = nochGebraucht(j, r.data || []);
     } catch (f) { /* ohne Hinweis weiter */ }
-    await postenFenster({ rest: true, material: j.material_bez, auftrag: j, vorhandene, gebraucht,
+    // Von welcher Maschine der Rest kommt, steht beim Posten (Wunsch
+    // Patrick 31. Dezember 2026, Spalte material_posten.maschine)
+    let maschine = null;
+    try {
+      if (j.machine_id) {
+        const r = await zeitlimit(db.from("machines").select("name,machine_number").eq("id", j.machine_id).maybeSingle(), 5000, "Maschine");
+        if (!r.error && r.data) maschine = r.data.machine_number || r.data.name || null;
+      }
+    } catch (f) { /* ohne Maschine weiter */ }
+    await postenFenster({ rest: true, material: j.material_bez, auftrag: j, vorhandene, gebraucht, maschine,
       titel: "Wie viel Material zurück?", text: "Ungefähr genügt, in Stangen oder kg." });
   } catch (f) {
     console.warn("Rest Material:", f.message);

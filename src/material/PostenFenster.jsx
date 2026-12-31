@@ -130,6 +130,12 @@ async function ohneNeueSpalten(daten, senden) {
     daten = ohne;
     r = await senden(daten);
   }
+  // Ohne sql/material-maschine.sql kennt die Datenbank „maschine“ noch nicht
+  if (r.error && /\bmaschine\b/.test(r.error.message || "")) {
+    const { maschine, ...ohne } = daten;
+    daten = ohne;
+    r = await senden(daten);
+  }
   if (r.error && /fuer_hoco|platz/.test(r.error.message || "")) {
     const { fuer_hoco, platz, ...rest } = daten;
     if (fuer_hoco || platz) alt.meldung("Zuweisen geht erst nach sql/material-zuweisen.sql.", "warn");
@@ -268,6 +274,8 @@ function PostenDialog({ o, orte, liste, fertig }) {
     daten.job_id = null;
     daten.fuer_hoco = null;
     daten.platz = null;
+    // Beim Beenden: von welcher Maschine der Rest kommt (seit 1.1328.0)
+    if (o.rest && o.maschine && !p.id) daten.maschine = String(o.maschine);
     try {
       let r;
       if (p.id && !p.aus_notiz) {

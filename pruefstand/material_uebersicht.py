@@ -270,10 +270,16 @@ with sync_playwright() as p:
     pg.click(".mat-dialog [data-ja]"); pg.wait_for_timeout(1500)
     pruefe("Rest gespeichert", pg.evaluate("TEST.daten.material_posten.some(p => !p.job_id && p.einheit === 'kg' && p.menge > 20 && p.menge < 30 && p.ort === 'Restelager')"))
     pruefe("Posten aufgebraucht", pg.evaluate("!!TEST.daten.material_posten.find(p => p.notiz === 'Regal 3 unten').weg_am"))
+    # Seit 1.1328.0 steht beim Rest, von welcher Maschine er kommt
+    nr = pg.evaluate("TEST.daten.machines.find(x => x.id === 'm-k1').machine_number")
+    rest_m = pg.evaluate("(TEST.daten.material_posten.find(p => p.ort === 'Restelager' && p.menge > 20 && p.menge < 30) || {}).maschine")
+    pruefe("Rest mit Maschinen-Nr. " + str(rest_m), bool(nr) and rest_m == nr)
     pruefe("Auftrag fertig", pg.evaluate("TEST.daten.jobs.find(j => j.id === 'mA').plan_status") == "fertig")
 
     # Löschen für jeden (1.144.0, Wunsch Patrick 22. Oktober 2026)
     pg.evaluate("location.hash = '#/material'"); pg.wait_for_selector(".mat-loeschen", timeout=8000)
+    pg.wait_for_timeout(500)
+    pruefe("Seite Material zeigt „von Maschine …“", pg.locator(".mat-posten__maschine:has-text('von Maschine " + str(nr) + "')").count() >= 1)
     vorher = pg.evaluate("TEST.daten.material_posten.length")
     pg.locator(".mat-loeschen").first.click(); pg.wait_for_selector(".dialog-huelle [data-ja]")
     t = pg.inner_text(".dialog-huelle")
