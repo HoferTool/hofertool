@@ -343,6 +343,50 @@ async function altGeprueft(t) {
   return true;
 }
 
+// Zurücksetzen nur für Admins (seit 1.1326.0, Patrick 31. Dezember 2026: „als Admin die
+// Möglichkeit, die Berichte zu resetten, dass man wieder von vorne beginnt, also Sachen,
+// die ausgebucht worden sind, wieder einbuchen und wieder zum ersten Feld schicken
+// bezüglich Checkliste“). Seit 1.1327.0 in der Liste neben „Skip“ und ohne Grund (Patrick:
+// „kein Grund nötig, ist mehr dafür gedacht, wenn man aus Versehen einfach weitergeklickt
+// hat, dass ich ohne KI eingreifen kann … neben Skip, nicht im Protokoll selber“).
+// Eine Rückfrage, dann sind Messwerte, Entscheid, Visum, Unterschrift, Checkliste und
+// gewählte Prüfmittel leer; bei der Erstteilprüfung kommen die auf den Auftrag ausgebuchten
+// Prüfmittel zurück in den Schrank (Einsatztage bis jetzt bleiben gezählt, wie beim
+// Quittieren der Rückgabekiste). Der Vermerk in aenderung_grund lässt die Datenbank auch
+// einen abgeschlossenen Bericht ändern; nach Produktionsende bleibt er gesperrt.
+async function berichtZuruecksetzen(t) {
+  const p0 = t.p;
+  if (!p0) return false;
+  if (await produktionDurch(p0)) { alt.meldung(GESPERRT_TEXT, "warn"); return false; }
+  const erst = (p0.kopf || {}).art === "erstteil" || t.art === "erstteil";
+  if (!(await alt.nachfragen({ titel: "Bericht zurücksetzen?",
+    text: artName(p0.kopf || { art: t.art }).name + " " + p0.hoco_nr + (p0.fa_nr ? " (FA " + p0.fa_nr + ")" : "") + " beginnt wieder von vorne: Messwerte, Entscheid und Visum werden gelöscht"
+      + (erst ? ", die Checkliste kommt nochmals und die ausgebuchten Prüfmittel gehen zurück in den Schrank." : "."),
+    bestaetigen: "Zurücksetzen", gefahr: true }))) return false;
+  // Frisch lesen: die Liste kann älter sein, sonst ginge ein neuer Kopf (Masse) verloren
+  const { data: frisch } = await alt.db.from("pruefprotokolle").select("*").eq("id", p0.id).maybeSingle();
+  const kopf = { ...((frisch || p0).kopf || {}), aenderung_grund: { text: "Zurückgesetzt", am: new Date().toISOString() } };
+  delete kopf.checkliste; delete kopf.abschluss; delete kopf.pm_ist;
+  const { error } = await alt.db.from("pruefprotokolle").update({ kopf, werte: {}, entscheid: null, visum: null, datum: null, bemerkung: null, abgeschlossen_am: null }).eq("id", p0.id);
+  if (error) { alt.meldung("Zurücksetzen ging nicht: " + fehlerText(error), "fehler"); return false; }
+  let n = 0;
+  const job = p0.job_id || (t.j && t.j.id);
+  if (erst && job) {
+    try {
+      const { data: pms, error: fl } = await alt.db.from("pruefmittel").select("*").eq("job_id", job).eq("ort_art", "maschine");
+      if (fl) throw fl;
+      const fehler = (await Promise.all((pms || []).map((p) => alt.db.from("pruefmittel").update({
+        ort_art: "schrank", machine_id: null, job_id: null, ort_text: null,
+        einsatz_tage: Math.round(einsatzTage(p) * 1000) / 1000, zaehlt_seit: null,
+      }).eq("id", p.id)))).find((r) => r.error);
+      if (fehler) throw fehler.error;
+      n = (pms || []).length;
+    } catch (f) { alt.meldung("Bericht zurückgesetzt, aber die Prüfmittel gingen nicht zurück in den Schrank: " + fehlerText(f), "warn"); return true; }
+  }
+  alt.meldung("Bericht " + p0.hoco_nr + " zurückgesetzt" + (n ? ", " + n + " Prüfmittel wieder eingebucht." : "."), "gut");
+  return true;
+}
+
 // Material samt Durchmesser aus dem Auftrag (seit 1.786.0, Wunsch Patrick
 // 24. November 2026: „bei Material soll auch Durchmesser stehen, ist wichtig“)
 
@@ -1083,6 +1127,8 @@ function Uebersicht({ daten, neu, oeffnen, zeichnen }) {
                     </button>
                     {darf() ? <button type="button" className="pb-todo__alt" data-pbalt={t.j.id} title="Von Hand ohne System geprüft: überspringen, der Ablauf geht weiter"
                       onClick={async () => { if (await altGeprueft(t)) neu(); }}>Skip</button> : null}
+                    {alt.istAdmin() && t.p ? <button type="button" className="pb-todo__alt" data-pbzurueck={t.j.id} title="Bericht von vorne beginnen: Werte leeren, Checkliste nochmals, ausgebuchte Prüfmittel wieder einbuchen"
+                      onClick={async () => { if (await berichtZuruecksetzen(t)) neu(); }}>Zurücksetzen</button> : null}
                     {id === "endkontrolle" && faFuer(t.j) ? <span className="pb-todo__fa" data-pbfa={faFuer(t.j).fa.nr} data-pbfa-art={faFuer(t.j).ag.art}
                       title={"FA " + faFuer(t.j).fa.nr + " · " + faText(faFuer(t.j))}><FaKnopf t={faFuer(t.j)} fk={fk} /></span> : null}
                   </li>
@@ -1861,46 +1907,6 @@ function Protokoll({ p, zurueck }) {
     clearTimeout(timer.current); timer.current = null;
     if (await protokollLoeschen(w)) zurueck();
   };
-  // Zurücksetzen nur für Admins (seit 1.1326.0, Patrick 31. Dezember 2026: „als Admin die
-  // Möglichkeit, die Berichte zu resetten, dass man wieder von vorne beginnt, also Sachen,
-  // die ausgebucht worden sind, wieder einbuchen und wieder zum ersten Feld schicken
-  // bezüglich Checkliste“). Fragt genau einmal, mit Grund für den Änderungsverlauf (die
-  // Datenbank verlangt ihn bei abgeschlossenen Berichten). Messwerte, Entscheid, Visum,
-  // Unterschrift, Checkliste und gewählte Prüfmittel sind danach leer; die Prüfmittel, die
-  // auf diesen Auftrag ausgebucht sind, kommen zurück in den Schrank (Einsatztage bis jetzt
-  // bleiben gezählt, wie beim Quittieren der Rückgabekiste). Nach Produktionsende gesperrt.
-  const zuruecksetzen = async () => {
-    if (await produktionDurch(w)) { alt.meldung(GESPERRT_TEXT, "warn"); return; }
-    const erst = art === "erstteil";
-    const e = await alt.dialogFelder({ titel: "Bericht zurücksetzen",
-      text: artName(w.kopf).name + " " + hoco + (w.fa_nr ? " · FA " + w.fa_nr : "") + " beginnt wieder von vorne: alle Messwerte, Entscheid, Visum und Unterschrift werden gelöscht"
-        + (erst ? ", die Checkliste muss nochmals quittiert werden und die ausgebuchten Prüfmittel kommen zurück in den Schrank." : ".")
-        + " Der Grund steht im Änderungsverlauf.",
-      felder: [{ name: "grund", label: "Warum?", pflicht: true }], bestaetigen: "Zurücksetzen" });
-    const text = e && String(e.grund || "").trim();
-    if (!text) return;
-    clearTimeout(timer.current); timer.current = null;
-    const x0 = letzt.current;
-    const kopf = { ...x0.kopf, aenderung_grund: { text: "Zurückgesetzt: " + text, am: new Date().toISOString() } };
-    delete kopf.checkliste; delete kopf.abschluss; delete kopf.pm_ist;
-    const n = { ...x0, kopf, werte: {}, entscheid: null, visum: null, datum: null, bemerkung: null, abgeschlossen_am: null };
-    if (!(await speichern(n))) { alt.meldung("Zurücksetzen ging nicht.", "fehler"); return; }
-    setW(n);
-    let zurueckInSchrank = 0;
-    if (erst && w.job_id) {
-      try {
-        const { data: pms, error: fl } = await alt.db.from("pruefmittel").select("*").eq("job_id", w.job_id).eq("ort_art", "maschine");
-        if (fl) throw fl;
-        const fehler = (await Promise.all((pms || []).map((p) => alt.db.from("pruefmittel").update({
-          ort_art: "schrank", machine_id: null, job_id: null, ort_text: null,
-          einsatz_tage: Math.round(einsatzTage(p) * 1000) / 1000, zaehlt_seit: null,
-        }).eq("id", p.id)))).find((r) => r.error);
-        if (fehler) throw fehler.error;
-        zurueckInSchrank = (pms || []).length;
-      } catch (f) { alt.meldung("Bericht zurückgesetzt, aber die Prüfmittel gingen nicht zurück in den Schrank: " + fehlerText(f), "warn"); return; }
-    }
-    alt.meldung("Bericht zurückgesetzt" + (zurueckInSchrank ? ", " + zurueckInSchrank + " Prüfmittel wieder eingebucht." : "."), "gut");
-  };
   // Einem FA zuweisen, auch abgeschlossen (seit 1.1090.0); vorher Ungespeichertes sichern
   const zuweisen = async () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; await speichern(letzt.current); }
@@ -1953,8 +1959,6 @@ function Protokoll({ p, zurueck }) {
         <button type="button" className="knopf knopf--klein" id="pb-drucken" onClick={() => drucken(false)}>🖨 Drucken</button>
         {darf() && !endgueltig ? <button type="button" className="knopf knopf--klein" id="pb-fa-zuweisen" title="Protokoll einem Fertigungsauftrag zuweisen oder die Zuweisung ändern" onClick={zuweisen}>{istOhneFa(w) ? "FA zuweisen" : "FA ändern"}</button> : null}
         {/* Löschen nur noch Admins (seit 1.1179.0, auditfest) */}
-        {/* Zurücksetzen nur Admins (seit 1.1326.0), nicht mehr nach Produktionsende */}
-        {alt.istAdmin() && !endgueltig ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-zuruecksetzen" title="Bericht von vorne beginnen: Werte leeren, ausgebuchte Prüfmittel wieder einbuchen" onClick={zuruecksetzen}>Zurücksetzen</button> : null}
         {alt.istAdmin() ? <button type="button" className="knopf knopf--klein knopf--gefahr-leise" id="pb-loeschen" onClick={loeschen}>Löschen</button> : null}
       </div>
 
