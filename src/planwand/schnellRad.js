@@ -12,7 +12,8 @@
 //  (radGeste() fragt balkenVerhalten in app.js ab). Verschoben wird
 //  wie bisher, indem man gleich losfährt.
 //
-//  Externe bekommen das Rad (noch) nicht, bis Patrick entscheidet.
+//  Externe bekommen das Rad auch, mit allen vier Feldern (Entscheid
+//  Patrick 31. Dezember 2026: „Ja, alles“).
 // =================================================================
 import { alt } from "../bruecke.jsx";
 
@@ -176,7 +177,6 @@ export function schnellRadAnmelden(b) {
     geste = false;
     wartenWeg();
     if (e.button !== undefined && e.button !== 0) return;
-    if (alt.istExtern && alt.istExtern()) return;
     const el = e.target.closest && e.target.closest(".pw-tafel [data-auftrag]");
     if (!el || e.target.closest("[data-griff]")) return;
     warten = { x: e.clientX, y: e.clientY, art: e.pointerType || "mouse", id: el.dataset.auftrag,
