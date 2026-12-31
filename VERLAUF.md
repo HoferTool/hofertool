@@ -2,6 +2,7 @@
 
 Kurzfassung der Entwicklung, damit klar ist, warum etwas so ist, wie es ist. Neueste Version zuerst. Die Regeln und Entscheidungen stehen in CLAUDE.md.
 
+- **1.1326.2** (31. Dezember 2026, Patrick: „in der Mitte nix … keine Bilder … Teilkreis-Felder, nicht so Blöcke, etwas durchsichtiger“): Schnellrad als vier Kreisstücke um eine leere Mitte, nur Text, durchsichtiger.
 - **1.1326.1** (31. Dezember 2026, Patrick zu Externen beim Schnellrad: „Ja, alles“): Schnellrad auf der Planwand auch für Externe, mit allen vier Feldern.
 - **1.1325.0** (31. Dezember 2026, Patrick: „wenn man bei planwand lange drückt das ein weel kommt wo man dann mit der maus gedrückt auf eines der felder gehen kann … ohne das das fenster aufgeht“): Schnellrad auf der Planwand (`src/planwand/schnellRad.js`): langer Druck auf einen Auftrag zeigt Zeichnung, Einrichtblatt, WBG, Problem; hinfahren und loslassen öffnet direkt. Langes Halten verschiebt den Auftrag nicht. Nicht für Externe. Prüfstand `schnellrad.py`.
 - **1.1324.0** (23. Dezember 2026, Patrick: „nach Lieferant filtern … Wochen einstellen mit Schieber“, „Todos Breite einstellbar mit Drücken und Ziehen“, „anderes Zeug zum Filtern weg“): Planer mit Wochen-Schieber 1 bis 12, Auswahl Lieferant (auch Tipp auf den Namen bei „Bestellen bei“), ohne Knöpfe Alle/Zu bestellen/Bestellt/Schon da; Todo-Spalte mit Trenner breiter oder schmaler ziehen (je Gerät gemerkt, Doppelklick zurück); Kundentermine nur noch im gewählten Zeitraum.

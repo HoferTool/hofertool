@@ -18,7 +18,10 @@
 import { alt } from "../bruecke.jsx";
 
 const HALTEN_MS = 500;
-const RADIUS = 92;          // Abstand der Felder von der Mitte
+const INNEN = 38;           // leere Mitte
+const AUSSEN = 128;         // äusserer Rand der Kreisstücke
+const LUECKE = 2.5;         // Grad Abstand zwischen den Stücken
+const RADIUS = (INNEN + AUSSEN) / 2;   // dort steht die Schrift
 const MITTE = 26;           // innerhalb davon ist nichts gewählt
 
 const FELDER = [
@@ -95,7 +98,7 @@ function oeffnen() {
   if (navigator.vibrate) navigator.vibrate(25);
 
   // Ganz im Bild halten, auch am Rand und am Handy
-  const rand = RADIUS + 52;
+  const rand = AUSSEN + 8;
   const x = Math.max(rand, Math.min(window.innerWidth - rand, w.x));
   const y = Math.max(rand, Math.min(window.innerHeight - rand, w.y));
 
@@ -103,16 +106,22 @@ function oeffnen() {
   el.className = "schnellrad";
   el.style.left = x + "px";
   el.style.top = y + "px";
-  const nr = auftrag.job_number || "";
-  el.innerHTML = '<div class="schnellrad__ring"></div>'
-    + '<div class="schnellrad__mitte" title="Schliessen">' + alt.esc(nr || "✕") + "</div>"
+  // Vier Kreisstücke um eine leere Mitte, nur Text (Wunsch Patrick
+  // 31. Dezember 2026: „in der Mitte nix, keine Bilder, Teilkreis-Felder,
+  // nicht so Blöcke, etwas durchsichtiger“)
+  const punkt = (r, w) => (Math.cos(w * Math.PI / 180) * r).toFixed(1) + " " + (Math.sin(w * Math.PI / 180) * r).toFixed(1);
+  const stueck = (w) => {
+    const a = w - 45 + LUECKE, z = w + 45 - LUECKE;
+    return "M" + punkt(AUSSEN, a) + " A" + AUSSEN + " " + AUSSEN + " 0 0 1 " + punkt(AUSSEN, z)
+      + " L" + punkt(INNEN, z) + " A" + INNEN + " " + INNEN + " 0 0 0 " + punkt(INNEN, a) + " Z";
+  };
+  const g = AUSSEN + 2;
+  el.innerHTML = '<svg class="schnellrad__svg" width="' + 2 * g + '" height="' + 2 * g + '" viewBox="' + (-g) + " " + (-g) + " " + 2 * g + " " + 2 * g + '">'
     + FELDER.map((f) => {
-      const r = f.winkel * Math.PI / 180;
-      return '<button type="button" class="schnellrad__feld" data-radfeld="' + f.id + '" style="left:'
-        + Math.round(Math.cos(r) * RADIUS) + "px;top:" + Math.round(Math.sin(r) * RADIUS) + 'px">'
-        + '<span class="schnellrad__zeichen">' + f.zeichen + "</span>"
-        + '<span class="schnellrad__text">' + f.text + "</span></button>";
-    }).join("");
+      const t = punkt(RADIUS, f.winkel).split(" ");
+      return '<g class="schnellrad__feld" data-radfeld="' + f.id + '"><path d="' + stueck(f.winkel) + '"/>'
+        + '<text x="' + t[0] + '" y="' + t[1] + '" text-anchor="middle" dominant-baseline="central">' + f.text + "</text></g>";
+    }).join("") + "</svg>";
   document.body.appendChild(el);
   document.documentElement.classList.add("schnellrad-offen");
   rad = { el, x, y, sx: w.x, sy: w.y, auftrag, gewaehlt: null, gedrueckt: true };

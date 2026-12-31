@@ -20865,20 +20865,16 @@ body.pl-zieht { cursor: col-resize; user-select: none; }
 /* Schnellrad auf der Planwand (Langdruck auf einen Auftrag, 1.1325.0).
    Dunkel in beiden Modi, darum ist die Schrift ohnehin weiss. */
 html.schnellrad-offen, html.schnellrad-offen * { user-select: none !important; -webkit-user-select: none !important; -webkit-touch-callout: none; }
+/* Seit 1.1326.2: vier Kreisstücke um eine leere Mitte, nur Text, durchsichtiger */
 .schnellrad { position: fixed; z-index: 100000; width: 0; height: 0; touch-action: none; }
-.schnellrad__ring { position: absolute; left: -132px; top: -132px; width: 264px; height: 264px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(15,30,55,.55) 0 30px, rgba(15,30,55,.82) 31px);
-  box-shadow: 0 10px 40px rgba(0,0,0,.35); animation: schnellrad-auf .14s ease-out; }
-.schnellrad__mitte { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; background: #1d3557; color: #fff;
-  font: 600 11px/1.1 system-ui, sans-serif; text-align: center; overflow: hidden; border: 2px solid rgba(255,255,255,.35); }
-.schnellrad__feld { position: absolute; width: 86px; height: 62px; margin: -31px 0 0 -43px; border-radius: 14px;
-  border: 2px solid rgba(255,255,255,.25); background: rgba(255,255,255,.1); color: #fff; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0;
-  font: 600 13px/1.1 system-ui, sans-serif; transition: transform .08s, background .08s; animation: schnellrad-auf .14s ease-out; }
-.schnellrad__zeichen { font-size: 22px; line-height: 1; }
-.schnellrad__feld--an { background: #1f6fe0; border-color: #fff; transform: scale(1.12); }
-.schnellrad__feld[data-radfeld="problem"].schnellrad__feld--an { background: #c0392b; }
-body.dunkel .schnellrad__feld { color: #fff; }
-@keyframes schnellrad-auf { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .schnellrad__ring, .schnellrad__feld { animation: none; } }
+.schnellrad__svg { position: absolute; transform: translate(-50%, -50%); overflow: visible; max-width: none !important; max-height: none !important; flex: none;
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,.25)); animation: schnellrad-auf .14s ease-out; }
+.schnellrad__feld { cursor: pointer; }
+.schnellrad__feld path { fill: rgba(15,30,55,.55); stroke: rgba(255,255,255,.35); stroke-width: 1;
+  transition: fill .08s; }
+.schnellrad__feld text { fill: #fff; font: 600 13px system-ui, sans-serif; pointer-events: none;
+  paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: 2px; }
+.schnellrad__feld--an path { fill: rgba(31,111,224,.8); stroke: #fff; stroke-width: 1.5; }
+.schnellrad__feld--an[data-radfeld="problem"] path { fill: rgba(192,57,43,.8); }
+@keyframes schnellrad-auf { from { opacity: 0; scale: .8; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .schnellrad__svg { animation: none; } }
