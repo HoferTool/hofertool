@@ -15,6 +15,7 @@ import { aehnlicheTreffer } from "../daten/aehnlich.js";
 // Symbol der Kachel Werkzeuge (Datei von Patrick, 9. Dezember 2026)
 import werkzeugeIcon from "./werkzeuge-icon.svg?raw";
 import { hocoNachErp } from "../daten/hocoErp.js";
+import { schnellRadAnmelden, radGeste } from "../planwand/schnellRad.js";
 import { abwesenheit } from "../daten/abwesenheit.js";
 import NcFunktionen, { ncAnsicht } from "../seiten/NcFunktionen.jsx";
 import { statistikZurueck } from "../seiten/Statistik.jsx";
@@ -190,7 +191,7 @@ const LOGO_WEISS = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 // Zählweise seit 9. Oktober 2026 (Wunsch Patrick): neu ab 1.0.0. Die
 // früheren 111.x-Nummern bleiben nur in Kommentaren und im Verlauf. Nirgends
 // wird die Nummer verglichen; Neuladen erkennt neue Fassungen am Dateinamen.
-const APP_VERSION = "1.1324.0";
+const APP_VERSION = "1.1325.0";
 
 // -----------------------------------------------------------------
 //  Kleine Helfer
@@ -6665,13 +6666,13 @@ function balkenAnsehenVerhalten(b) {
     const balken = e.target.closest && e.target.closest("[data-auftrag]");
     start = { x: e.clientX, y: e.clientY, maus: e.pointerType === "mouse", balken: !!balken };
     clearTimeout(lang);
-    if (balken && !start.maus) lang = setTimeout(nurAnsehenMelden, 600);
+    if (balken && !start.maus) lang = setTimeout(() => { if (!radGeste()) nurAnsehenMelden(); }, 600);
   };
   tafel.onpointermove = (e) => {
     if (!start) return;
     const weg = Math.hypot(e.clientX - start.x, e.clientY - start.y);
     if (weg > 8) clearTimeout(lang);
-    if (start.maus && start.balken && weg > 12) { start = null; nurAnsehenMelden(); }
+    if (start.maus && start.balken && weg > 12 && !radGeste()) { start = null; nurAnsehenMelden(); }
   };
   const ende = () => { start = null; clearTimeout(lang); };
   tafel.onpointerup = ende;
@@ -7552,6 +7553,7 @@ function zeichnePlanwand(b) {
   planBalkenGleiten(vorherLagen);
   planNormalisierenSpaeter();
   balkenVerhalten(b);
+  schnellRadAnmelden(b);   // Langdruck: Rad mit Zeichnung, EB, WBG, Problem
   zeilenVerschieben(b);
   griffVerhalten(b);
   zellenVerhalten(b);
@@ -8590,6 +8592,8 @@ function balkenVerhalten(b) {
 
     el.addEventListener("pointermove", (e) => {
       if (!gestartet) return;
+      // Hat langes Drücken das Schnellrad geöffnet, wird nicht verschoben
+      if (radGeste()) return;
       // Fährt der Finger los, bevor das Halten greift, ist es ein
       // Wischen — dann lassen wir die Tafel scrollen.
       if (!zieht) {
@@ -8641,6 +8645,8 @@ function balkenVerhalten(b) {
 
     el.addEventListener("pointerup", async (e) => {
       if (!gestartet) return;
+      // Die Geste gehörte dem Schnellrad: kein Klick, kein Verschieben
+      if (radGeste()) { aufraeumen(); return; }
       const warZiehen = zieht;
       const ziel = warZiehen ? zielUnter(e.clientX, e.clientY) : null;
       aufraeumen();
