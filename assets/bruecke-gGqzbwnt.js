@@ -1,0 +1,1 @@
+import{n as e}from"./bruecke-7xtTEsOE.js";export{e as alt};

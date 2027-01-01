@@ -1,0 +1,1 @@
+import{s as e}from"./prodSelbst-BEZGf1I2.js";export{e as prodSpeichern};

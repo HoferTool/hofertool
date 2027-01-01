@@ -1,0 +1,1 @@
+import{a as e,i as t,n,r,t as i}from"./bestellFoto-CcZObuY_.js";export{i as bestellFotoLesen,n as bestellungAuswerten,r as mitTexterkennung,t as schraegeSchaetzen,e as zahlAusText};

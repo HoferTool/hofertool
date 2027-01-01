@@ -1,0 +1,1 @@
+function e(e,t){let n=e&&e.daten||{},r=t&&t.daten||{};return r.fa_id||r.fa_nr?{fa_id:r.fa_id||null,fa_nr:r.fa_nr?String(r.fa_nr):``,ag_pos:r.ag_pos??n.ag_pos??null}:{fa_id:n.fa_id||null,fa_nr:n.fa_nr?String(n.fa_nr):``,ag_pos:n.ag_pos??r.ag_pos??null}}var t=(t,n,r)=>{let i=e(t,n);return i.fa_id&&i.fa_id===r.id||!!i.fa_nr&&i.fa_nr===String(r.nr)};export{e as n,t};

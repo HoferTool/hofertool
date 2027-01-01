@@ -1,0 +1,1 @@
+import{t as e}from"./ColladaLoader-PhXzlI0N.js";export{e as ColladaLoader};

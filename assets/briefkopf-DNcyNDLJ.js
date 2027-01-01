@@ -1,0 +1,1 @@
+import{a as e,c as t,i as n,l as r,n as i,o as a,r as o,s,t as c,u as l}from"./briefkopf-rUur-3BJ.js";export{c as BRIEF_CSS,i as BRIEF_HOEHE,o as BRIEF_OBEN,n as OHNE_BRIEFKOPF,e as briefBlatt,a as briefDruckHtml,s as briefkopfAufSeite,t as briefkopfBild,r as briefkopfHtml,l as ohneBriefkopf};

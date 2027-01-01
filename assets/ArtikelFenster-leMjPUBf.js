@@ -1,0 +1,1 @@
+import{on as e}from"./NcFunktionen-Cxu94mMn.js";export{e as artikelFensterOeffnen};
