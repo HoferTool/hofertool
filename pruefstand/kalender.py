@@ -79,7 +79,7 @@ with sync_playwright() as p:
       return e && e.scrollWidth <= e.clientWidth + 1; }""")
     pruefe(ganz, "Countdown-Text im Infoboard nicht abgeschnitten")
     if os.environ.get("BILD1"): pg.locator("[data-ib='band']").screenshot(path=os.environ["BILD1"])
-    pruefe("Heute" in b and "wird 41" in b, "Geburtstag heute auf dem Infoboard")
+    pruefe("Heute" in b and ("wird %d" % (heute.year - 1985)) in b, "Geburtstag heute auf dem Infoboard")
     gz = pg.locator("[data-ib='band-geburtstage'] .ib-band__zeile").count()
     pruefe(gz == 1, "nur Geburtstage der nächsten 30 Tage, nicht in 60 Tagen: %d" % gz)
     lage = pg.evaluate("""() => { const t = document.querySelector('.ib-blatt'), k = document.querySelector('.ib-kopf'), b = document.querySelector('.ib-band');

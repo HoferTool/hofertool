@@ -6,6 +6,9 @@ import json
 # Ablauf: Bestellung → Wareneingang, Auftrag → FA → Material → Fertig →
 # Lieferschein (nur gleicher Index) → Rechnung → Fibu.
 import time, os
+from datetime import date
+# Montag der KW 50 im laufenden Jahr (bis 2027 fest 2026-12-07, am 1. Januar 2027 rot)
+KW50_MONTAG = date.fromisocalendar(date.today().year, 50, 1).isoformat()
 from pruefstand import server_starten, FAKE, CH, PORT
 from playwright.sync_api import sync_playwright
 server_starten(); time.sleep(0.4)
@@ -72,7 +75,7 @@ with sync_playwright() as p:
     kwf.fill("06/27"); pg.wait_for_timeout(200)
     pruefe(kwf.input_value() == "06/27" and tf.input_value() == "2027-02-08", "06/27 mit Schrägstrich geht weiter")
     kwf.fill("50"); pg.wait_for_timeout(200)
-    pruefe(kwf.input_value() == "50" and tf.input_value() == "2026-12-07", "KW 50 dieses Jahr geht weiter: %s" % tf.input_value())
+    pruefe(kwf.input_value() == "50" and tf.input_value() == KW50_MONTAG, "KW 50 dieses Jahr geht weiter: %s" % tf.input_value())
     kwf.fill("6027"); pg.wait_for_timeout(200)
     pruefe(kwf.input_value() == "6027", "ungültige Woche 60 bleibt, wie sie ist")
     pg.screenshot(path=BILD + "/erp-kw-eingabe.png")
